@@ -340,9 +340,11 @@ fail-closed batch-API check (operator decision 2026-09-07, #946, DRIFT-3). The e
 
 ## How core binds it
 
-Core binds the service itself, once a `service-v*` release carries this write core. This mission
-cuts no tag; a release that carries it is what core's binding (#6195) pins
-(core `docs/plans/events-domain-move/plan.md` §4 step 7):
+This section describes the binding core's code implements (#6195; core
+`docs/plans/events-domain-move/plan.md` §4 step 7), as read at core `main` `75752b6`. Every
+`service-v*` release since `service-v0.1.0-rc.2` carries this write service. Core's `pins/`
+holds only `read-service` there: core does not pin the write service, so no core release
+launches it today.
 
 - **Pin.** `spec-kitty service vendor` writes `pins/<service>.source.yaml` from the release's
   `SHA256SUMS`. The asset prefix is `command-cli` (core `src/kernel/service_pin.py`,
@@ -351,18 +353,22 @@ cuts no tag; a release that carries it is what core's binding (#6195) pins
   resolves to the jar.
 - **Resolve.** Core resolves the binary in this order (core
   `src/specify_cli/services/resolution.py`):
-  1. `SPEC_KITTY_WRITE_SERVICE_BINARY`;
-  2. the entry point;
-  3. the native build cached in the XDG cache, fetched on first use and digest-checked;
-  4. the jar on Java 25, only when no native build is pinned for the host, or when the native
+  1. `SPEC_KITTY_WRITE_SERVICE_BINARY`, accepted only when its bytes are the pinned host build or
+     the pinned jar;
+  2. the pinned native build for the host, from the cache, an offline asset directory or a
+     download, digest-checked;
+  3. the jar on Java 25, only when no native build is pinned for the host, or when the native
      build is unavailable and the jar is already in the cache or the asset directory;
-  5. otherwise, a refusal.
+  4. otherwise, a refusal.
+
+  Core re-hashes the chosen file just before it runs it. The `spec_kitty.service_binaries`
+  entry-point slot that once stood second is gone (open-kitty/spec-kitty#8366, #361).
 - **Launch.** Core starts the binary with
   `<argv prefix> serve --git-common-dir <abs> [--idle-timeout <s>]` (core
   `src/specify_cli/services/policies.py` `WRITE_SERVICE` and `launcher.py`).
 - **Bind.** Core calls
   `bind_event_bridge(*, emitter_factory, transition_port)` (core
-  `src/runtime/next/_internal_runtime/events.py:304`).
+  `src/runtime/next/_internal_runtime/events.py`).
   - The transition port's `record_work_package_transition(transition)` (core
     `src/runtime/next/event_bridge.py`) sends one `TransitionUnit` to
     `POST /api/v1/missions/{missionId}/work-package-transitions`.
