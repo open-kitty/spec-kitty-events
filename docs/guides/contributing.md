@@ -2,7 +2,7 @@
 title: Contributing
 description: How a change lands in spec-kitty-events — the one-issue-one-branch-one-PR flow, the tests and conformance gate to run, and a review proportionate to risk.
 doc_status: active
-updated: 2026-12-17T00:00:00Z
+updated: 2026-12-19T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -55,7 +55,8 @@ open-kitty, and the re-run went with it.
 - **Review in proportion to risk.** A change to envelopes, payload fields, schema versioning or
   conformance fixtures still needs a deliberate compatibility review (charter). The
   adversarial squad is a recommended way to carry out a review, not a mandated one. State the
-  change's risk and say in the PR who reviewed and how independent that review was; the merging
+  change's risk and describe in the PR the review actually performed and the limitations that
+  materially affect confidence in it; the merging
   maintainer may ask for a fuller review. Fix blocking findings (must-fix, conventionally
   `[MAJOR]`) before merge and file the rest as issues. The binding rule is the "Purpose before proxy" directive in
   [`AGENTS.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/AGENTS.md) (#326).
