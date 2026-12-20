@@ -1,0 +1,101 @@
+# TEMPORARY diagnostic for #363. It lives on branch issue-363-gradle-429-diagnosis only and is never merged.
+# It mirrors service.yml's `native-command-cli (linux-x64)`: the same job id and matrix, so setup-gradle
+# restores the same read-only cache entries a PR run restores. It then records:
+#   1. what the restored Gradle home holds for the artifact that drew the 429s;
+#   2. whether the build configures --offline, i.e. whether the cache alone suffices;
+#   3. every download the real build makes (--info).
+name: diag-363
+
+on:
+  push:
+    branches: [issue-363-gradle-429-diagnosis]
+    paths: [".github/workflows/diag-363.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  native-command-cli:
+    name: native-command-cli (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x64
+            exe: ""
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173 # v1.6.7
+        with:
+          java-version: "25.0.2"
+          distribution: "graalvm-community"
+          github-token: ${{ github.token }}
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - name: "1. Inspect the restored Gradle home"
+        run: |
+          home="$HOME/.gradle/caches/modules-2"
+          {
+            echo "### Restored Gradle home"
+            echo '```'
+            echo "files-2.1 artifact files: $(find "$home"/files-2.1 -type f 2>/dev/null | wc -l)"
+            echo "metadata dirs: $(ls -d "$home"/metadata-* 2>/dev/null | tr '\n' ' ')"
+            echo "--- kotlin-gradle-plugins-bom in files-2.1:"
+            find "$home"/files-2.1/org.jetbrains.kotlin/kotlin-gradle-plugins-bom -type f 2>/dev/null || echo "(absent)"
+            echo "--- kotlin-gradle-plugins-bom in metadata descriptors:"
+            find "$home"/metadata-*/descriptors/org.jetbrains.kotlin/kotlin-gradle-plugins-bom 2>/dev/null | head -20 || true
+            [ -n "$(find "$home"/metadata-*/descriptors/org.jetbrains.kotlin/kotlin-gradle-plugins-bom 2>/dev/null)" ] || echo "(absent)"
+            echo "--- kotlin-dsl plugin marker in files-2.1:"
+            find "$home"/files-2.1/org.gradle.kotlin.kotlin-dsl -type f 2>/dev/null || echo "(absent)"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: "2. Configure offline: does the restored cache suffice?"
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --offline :command-cli:nativeCompile :command-cli:nativeTest --dry-run 2>&1 | tee "$RUNNER_TEMP/offline.log"
+      - name: "2b. Record the offline verdict"
+        if: always()
+        run: |
+          {
+            echo "### Offline configuration"
+            echo '```'
+            if grep -q 'BUILD SUCCESSFUL' "$RUNNER_TEMP/offline.log"; then echo "succeeded: the cache suffices to configure"; else
+              echo "failed; the artifacts it lacked:"
+              grep -E "No cached version|Could not resolve|Could not find" "$RUNNER_TEMP/offline.log" | sed 's/^ *//' | sort -u | head -40
+            fi
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: "3. The real build with --info"
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --info :command-cli:nativeCompile :command-cli:nativeTest "-PreleaseVersion=0.0.0-dev+${GITHUB_SHA::7}" > "$RUNNER_TEMP/info.log" 2>&1
+      - name: "3b. Record what the build downloaded"
+        if: always()
+        run: |
+          {
+            echo "### Downloads during the real build"
+            echo '```'
+            echo "outcome: $(grep -E 'BUILD (SUCCESSFUL|FAILED)' "$RUNNER_TEMP/info.log" | tail -1)"
+            echo "download lines: $(grep -c 'Downloading https' "$RUNNER_TEMP/info.log")"
+            echo "429 lines: $(grep -c '429' "$RUNNER_TEMP/info.log")"
+            grep -o 'Downloading https[^ ]*' "$RUNNER_TEMP/info.log" | sed 's/Downloading //' | head -60
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: diag-363-logs
+          path: |
+            ${{ runner.temp }}/offline.log
+            ${{ runner.temp }}/info.log
+          if-no-files-found: warn
