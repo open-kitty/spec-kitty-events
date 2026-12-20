@@ -111,7 +111,8 @@ for ADR-0003's owner once D-5's amendment lands.
     `service.yml` (`MACOS_PATHS` in `service.yml`'s `detect` job). A macOS regression from a
     code change or a dependency bump (#354 came from Spring Boot 4's default) is caught before
     the merge. `lock-interop (macos)` runs on a pull request that touches the same surface, the
-    Python peer's pin (`service/core-pin.json`) or the interop tests (amended 2026-12-20, #337).
+    Python peer's pin (`service/core-pin.json`) or the interop tests (`LOCK_PATHS` alongside
+    `MACOS_PATHS` in `service.yml`'s `detect` job; amended 2026-12-20, #337).
   - **At release.** `jar-journey` stays in every release run as the gate. It costs about 5 minutes
     of one macOS runner and catches runner and JDK drift since the change.
   - **Periodically.** The nightly schedule runs `lock-interop (macos)`, which catches runner,
@@ -120,8 +121,11 @@ for ADR-0003's owner once D-5's amendment lands.
     runner is rerun at most twice; if it still cannot run, the release is deferred and the
     infrastructure limitation reported. The qualification is never waived
     ([release guide](../guides/service-protocol-and-releases.md#cut-a-release), #337).
-  - **Not per main push.** A change that can break either check has already run it on its pull
-    request. Neither holds `main` hostage to scarce macOS runners (#337).
+  - **Not per main push.** A change that can break either check usually ran it on its pull
+    request, but not always: "up to date before merging" is off, so two pull requests can each
+    pass on a stale merge ref and break together, and a `pr:pause-ci` pull request skips the leg.
+    For those cases the nightly run is the backstop and the release qualification the gate.
+    Neither check holds `main` hostage to scarce macOS runners (#337).
   - **Why Events gates while Charter reports.** The write service holds the Mission ledger lock,
     shared with core's Python writer, and the launcher's stop contract. Both behave differently on
     macOS, and #354 showed it. Wayfinder #89 records this against Wayfinder ADR-0010's open

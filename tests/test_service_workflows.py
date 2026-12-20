@@ -239,6 +239,12 @@ def test_lock_interop_takes_its_legs_from_detect_and_runs_nightly() -> None:
     assert jobs["detect"]["outputs"]["lock-interop-legs"] == (
         "${{ steps.lock-legs.outputs.lock-interop-legs }}"
     )
+    # The legs step reads detect's macOS lock surface verdict; a broken reference here would drop
+    # the macOS leg from every pull request while the step tests above still pass.
+    legs_step = next(
+        s for s in jobs["detect"]["steps"] if s.get("name") == "Choose the lock-interop legs"
+    )
+    assert legs_step["env"]["LOCK_MACOS"] == "${{ steps.changes.outputs.lock-macos }}"
     assert job["strategy"]["matrix"]["include"] == (
         "${{ fromJSON(needs.detect.outputs.lock-interop-legs) }}"
     )

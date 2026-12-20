@@ -203,7 +203,7 @@ jobs:
       #   - schedule: macos alone, the periodic check of runner, JDK and Python drift on macOS;
       #   - workflow_dispatch: all three. A release run never runs this job (it executes core's
       #     Python), so the release qualification is a dispatch on the commit to tag
-      #     (docs/guides/service-protocol-and-releases.md, "Cut a service release").
+      #     (docs/guides/service-protocol-and-releases.md, "Cut a release", step 3).
       - name: Choose the lock-interop legs
         id: lock-legs
         env:
