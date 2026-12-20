@@ -56,8 +56,8 @@ PRs show the same pattern: `50322350850` had `lock-interop (macos)` not acquired
    - **c.** Keep it as it is on PRs, and drop it from `main` pushes only. This would give an honest `main` signal, and the PR already verified the same SHA's surface.
 
    My recommendation is **(a)**, with `core-pin.json` added to the paths. Its guarantee, Java/Python lock exclusion on Darwin, can only break when the lock code, the core pin or the toolchain changes. Those are exactly the paths it would watch.
-3. **Diagnose the 429 before fixing it.** Open a narrow issue, or reuse #337: one `--info` run of a failing leg, to see why the cached plugin POM is fetched. Then decide between correcting the cache scope and adding a mirror. A mirror is a supply-chain change; `verification-metadata.xml` would still verify the checksums.
-4. **#337 can close** once (1) and (2) land and the 429 has its own issue. The `acceptance.yml` PyPI drift point it raises is a separate concern.
+3. **Diagnose the 429 before fixing it.** Filed as #363 (2026-12-20): one `--info` run of a failing leg, to see why the cached plugin POM is fetched. Then decide between correcting the cache scope and adding a mirror. A mirror is a supply-chain change; `verification-metadata.xml` would still verify the checksums.
+4. **#337 can close** once (1) and (2) land and the 429 has its own issue (#363). The `acceptance.yml` PyPI drift point it raises is a separate concern.
 
 ## Decisions needed from the Operator
 
