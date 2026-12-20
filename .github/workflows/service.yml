@@ -69,9 +69,11 @@ permissions:
 
 # When called, github.workflow is the caller's name, so a release run gets its own group and is never
 # cancelled by, nor cancels, a run of this workflow on the same ref. Only this workflow's own pull
-# request runs cancel a superseded run.
+# request runs cancel a superseded run. The event is part of the group (#337): the nightly run and a
+# dispatch (the release qualification) wait for a scarce macOS runner, and must neither hold up a
+# main push nor be replaced by one while pending.
 concurrency:
-  group: service-${{ github.workflow }}-${{ github.ref }}
+  group: service-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.workflow == 'service' && github.event_name == 'pull_request' }}
 
 env:
@@ -164,10 +166,11 @@ jobs:
         # MACOS_PATHS is the surface whose behaviour can differ on macOS (#359, ADR-0009): the
         # services' main code (ledger lock, file ops, lifecycle, HTTP edge), the jar-journey tests
         # and their floor, the dependency and toolchain files, and this workflow.
-        # LOCK_PATHS adds what changes the macOS lock-interop verdict without touching that surface:
-        # the Python peer's pin (core-pin.json) and the interop tests themselves (#337).
+        # LOCK_PATHS adds what changes the macOS lock-interop verdict without touching that surface
+        # (#337): the core pin (core's Python peer), the interop tests, their Python status writer
+        # and test fixtures, and domain-model, which event-log takes as an api dependency.
         run: |
-          LOCK_PATHS='^(service/core-pin\.json$|service/event-log/src/test/java/org/speckitty/missionstatus/spike/lockinterop/|service/event-log/src/test/java/org/speckitty/missionstatus/adapter/out/statuslog/StatusLogInteropTest\.java$)'
+          LOCK_PATHS='^(service/core-pin\.json$|service/event-log/src/test/java/org/speckitty/missionstatus/(spike/lockinterop|adapter/out/statuslog)/|service/event-log/src/test/resources/statuslog/|service/event-log/src/testFixtures/|service/domain-model/(src/main/|build\.gradle\.kts$))'
           MACOS_PATHS='^(service/command-cli/src/main/|service/event-log/src/main/|service/src/main/|service/command-cli/src/test/java/org/speckitty/commandcli/process/|service/src/test/java/org/speckitty/missionstatus/nativesmoke/|service/src/test/resources/nativesmoke/|service/(command-cli/|event-log/)?build\.gradle\.kts$|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|scripts/ci/mission_status_gate_checks\.py$|\.github/workflows/service\.yml$)'
           PATTERN='^(service/|contracts/|java/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|src/spec_kitty_events/producer_contract/|src/spec_kitty_events/conformance/fixtures/status_append/|src/spec_kitty_events/conformance/status_transition_parity/|scripts/conformance/|tests/scenarios/|\.github/workflows/service\.yml$)'
           case "$EVENT" in

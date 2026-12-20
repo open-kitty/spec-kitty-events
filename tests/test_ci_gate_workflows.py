@@ -288,6 +288,14 @@ def test_detect_runs_the_heavy_jobs_only_for_their_paths(
             "service/event-log/src/test/java/org/speckitty/missionstatus/spike/lockinterop/PythonPeer.java",
             "true",
         ),
+        # The Python status writer the macOS leg locks against.
+        ("service/event-log/src/test/resources/statuslog/status_writer_peer.py", "true"),
+        # event-log's api dependency.
+        (
+            "service/domain-model/src/main/java/org/speckitty/missionstatus/domain/LedgerLine.java",
+            "true",
+        ),
+        ("service/domain-model/build.gradle.kts", "true"),
         # The macOS-sensitive surface (MACOS_PATHS) includes the lock itself and the toolchain.
         (
             "service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/ledger/FlockLedgerLock.java",
@@ -300,6 +308,7 @@ def test_detect_runs_the_heavy_jobs_only_for_their_paths(
             "false",
         ),
         ("contracts/mission-status/openapi.yaml", "false"),
+        ("service/domain-model/src/test/java/org/speckitty/missionstatus/domain/X.java", "false"),
     ],
 )
 def test_detect_flags_the_macos_lock_surface(tmp_path: Path, changed: str, expected: str) -> None:
