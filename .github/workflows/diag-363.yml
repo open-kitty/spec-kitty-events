@@ -53,6 +53,13 @@ jobs:
             echo "--- kotlin-gradle-plugins-bom in metadata descriptors:"
             find "$home"/metadata-*/descriptors/org.jetbrains.kotlin/kotlin-gradle-plugins-bom 2>/dev/null | head -20 || true
             [ -n "$(find "$home"/metadata-*/descriptors/org.jetbrains.kotlin/kotlin-gradle-plugins-bom 2>/dev/null)" ] || echo "(absent)"
+            echo "--- Spring Boot plugin marker and plugin in files-2.1:"
+            find "$home"/files-2.1/org.springframework.boot -maxdepth 2 2>/dev/null | head -20 || true
+            [ -n "$(find "$home"/files-2.1/org.springframework.boot -maxdepth 1 2>/dev/null)" ] || echo "(absent)"
+            echo "--- Spring Boot plugin marker in metadata descriptors:"
+            find "$home"/metadata-*/descriptors/org.springframework.boot -maxdepth 1 2>/dev/null | head -20 || true
+            echo "--- every plugin marker group in files-2.1:"
+            find "$home"/files-2.1 -maxdepth 2 -name '*.gradle.plugin' 2>/dev/null | sed "s|$home/files-2.1/||" || true
             echo "--- kotlin-dsl plugin marker in files-2.1:"
             find "$home"/files-2.1/org.gradle.kotlin.kotlin-dsl -type f 2>/dev/null || echo "(absent)"
             echo '```'
@@ -70,7 +77,7 @@ jobs:
             echo '```'
             if grep -q 'BUILD SUCCESSFUL' "$RUNNER_TEMP/offline.log"; then echo "succeeded: the cache suffices to configure"; else
               echo "failed; the artifacts it lacked:"
-              grep -E "No cached version|Could not resolve|Could not find" "$RUNNER_TEMP/offline.log" | sed 's/^ *//' | sort -u | head -40
+              grep -E "No cached version|Could not resolve|Could not find|was not found" "$RUNNER_TEMP/offline.log" | sed 's/^ *//' | sort -u | head -40 || true
             fi
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -85,10 +92,11 @@ jobs:
           {
             echo "### Downloads during the real build"
             echo '```'
+            touch "$RUNNER_TEMP/info.log"
             echo "outcome: $(grep -E 'BUILD (SUCCESSFUL|FAILED)' "$RUNNER_TEMP/info.log" | tail -1)"
-            echo "download lines: $(grep -c 'Downloading https' "$RUNNER_TEMP/info.log")"
-            echo "429 lines: $(grep -c '429' "$RUNNER_TEMP/info.log")"
-            grep -o 'Downloading https[^ ]*' "$RUNNER_TEMP/info.log" | sed 's/Downloading //' | head -60
+            echo "download lines: $(grep -c 'Downloading https' "$RUNNER_TEMP/info.log" || true)"
+            echo "429 lines: $(grep -c '429' "$RUNNER_TEMP/info.log" || true)"
+            grep -o 'Downloading https[^ ]*' "$RUNNER_TEMP/info.log" | sed 's/Downloading //' | head -80 || true
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
