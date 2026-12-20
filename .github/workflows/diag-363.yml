@@ -19,7 +19,7 @@ permissions:
 # DIAG_RUN only changes to trigger a new run.
 env:
   CLEANUP: never
-  DIAG_RUN: "1"
+  DIAG_RUN: "2"
 
 jobs:
   native-command-cli:
