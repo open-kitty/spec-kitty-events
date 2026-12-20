@@ -226,6 +226,13 @@ def test_lock_interop_legs_run_each_os_lock(tmp_path: Path) -> None:
     )
 
 
+def test_scheduled_and_dispatched_runs_do_not_queue_with_main_pushes() -> None:
+    # #337: the nightly and the release-qualification dispatch wait for a scarce macOS runner; in
+    # the push's group they would hold up main pushes or be replaced by them while pending.
+    workflow = _load(SERVICE)
+    assert "github.event_name" in workflow["concurrency"]["group"]
+
+
 def test_lock_interop_takes_its_legs_from_detect_and_runs_nightly() -> None:
     jobs = _load(SERVICE)["jobs"]
     job = jobs["lock-interop"]

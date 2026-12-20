@@ -376,8 +376,9 @@ section 4 item 7, holds the same record.
 - **Lock interop is a gate wherever it runs, but not inside a release run** (operator decision,
   2026-10-31). `service-gate` needs it, so a red lock-interop fails the gate. It never runs inside
   a release run, because it executes core's Python at the SHA in `service/core-pin.json`; cut a
-  tag only from a `main` commit whose `service-gate` is green and whose macOS qualification
-  dispatch passed ([Cut a release](#cut-a-release), step 3). (Core treated it as evidence only;
+  tag only from a `main` commit whose push run's `service-gate` is green and whose macOS
+  qualification dispatch passed (a red nightly run on the same commit, for example from a
+  macOS runner that was not acquired, is a reason to look, not a verdict on that commit) ([Cut a release](#cut-a-release), step 3). (Core treated it as evidence only;
   this repository keeps it blocking.) Its legs differ by event (#337, Operator decision of
   2026-12-19). The Linux and Windows legs run on every pull request that touches the build and
   on `main` pushes. The macOS leg runs on a pull request that touches the macOS lock surface (the
