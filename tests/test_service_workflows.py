@@ -397,6 +397,22 @@ def test_release_runs_restore_no_gradle_cache() -> None:
         assert step["with"]["cache-disabled"] == "${{ inputs.release-version != '' }}"
 
 
+def test_the_saved_gradle_cache_is_not_pruned() -> None:
+    # #363: setup-gradle's post-build cleanup dropped the root build's plugin classpath from the
+    # entry main saves, so every job that restored it fetched ~239 files from Maven Central and drew
+    # 429s. A diagnostic on the branch showed 0 downloads once the saved entry was left whole.
+    jobs = _load(SERVICE)["jobs"]
+    gradle_steps = [
+        step
+        for job in jobs.values()
+        for step in job.get("steps", [])
+        if step.get("uses", "").startswith("gradle/actions/setup-gradle@")
+    ]
+    assert gradle_steps
+    for step in gradle_steps:
+        assert step["with"].get("cache-cleanup") == "never"
+
+
 def test_publish_uploads_only_the_listed_assets() -> None:
     publish = _load(RELEASE)["jobs"]["publish"]
     script = "\n".join(step.get("run", "") for step in publish["steps"])
