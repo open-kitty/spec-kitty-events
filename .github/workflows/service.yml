@@ -284,7 +284,11 @@ jobs:
           cache-disabled: ${{ inputs.release-version != '' }}
           # No post-build cleanup (#363). Cleanup purged the root build's plugin classpath as "not used"
           # from the entry main saves, so every job that restored it fetched ~239 files from Maven
-          # Central and drew its 429s. Old entries age out of the Actions cache instead.
+          # Central and drew its 429s. Without cleanup, superseded dependency versions and build-cache-1
+          # content roll forward into every new entry; GitHub evicts only whole entries and never trims
+          # one. The bound is Gradle's own Gradle User Home retention, run when setup-gradle stops the
+          # daemon at job end (not verified on these runners). If the cache grows too large, a maintainer
+          # deletes the gradle-home/gradle-dependencies entries (Actions → Caches).
           cache-cleanup: never
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.detect.outputs.service == 'true'
