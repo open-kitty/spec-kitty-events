@@ -340,6 +340,9 @@ def test_detect_runs_everything_when_it_cannot_fetch_the_shas(
         _step(*detect), _detect_env("pull_request", "c" * 40, "d" * 40), clone, tmp_path
     )
     assert (out["__rc__"], out["run"]) == ("0", "true"), out["__stderr__"]
+    if detect == SERVICE_DETECT:
+        # Fail open: a PR whose change cannot be diffed still runs the macOS lock-interop leg (#337).
+        assert out["lock-macos"] == "true", out["__stderr__"]
 
 
 @pytest.mark.skipif(not HAS_BASH, reason="bash not available")
