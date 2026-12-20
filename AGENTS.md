@@ -75,6 +75,13 @@ a question turns on a part of `PROGRAM.md` they do not carry, ask a maintainer r
 - On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` / `gh issue`
   (the planning repo's `bin/GH-API.md` gave the details; it is not readable from open-kitty sessions).
 
+## Entering work
+
+On entering new work here, orient by Open Packs' procedure
+[`orient-on-entering-work`](https://github.com/open-kitty/open-packs/blob/71814e0f1eb17c7c8dcbc2da14cd74ab1759f125/packs/foundation/procedures/orient-on-entering-work.procedure.yaml),
+in proportion to the risk of the work. It is available guidance, not a gate,
+and it hands work that already has a record to `rehydrate-an-undertaking`. The rules in this file still apply.
+
 ## Engineering directive: Purpose before proxy
 
 Binding by operator instruction of 2026-12-08 (#326). Where other guidance in this repository
