@@ -1,0 +1,8 @@
+{
+  "event": "completed",
+  "invocation_id": "01MA9JA8K9M2WV3MCNRFPX9B6Y",
+  "completed_at": "2026-12-20T11:21:56.922416+00:00",
+  "outcome": "done",
+  "closed_by": "agent",
+  "evidence_ref": ".kittify/evidence/01MA9JA8K9M2WV3MCNRFPX9B6Y/evidence.md"
+}
