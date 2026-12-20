@@ -14,6 +14,13 @@ on:
 permissions:
   contents: read
 
+# Verification of the candidate fix (#363): this branch saves its own cache (read-only off), so a
+# second run restores what the first saved. CLEANUP is setup-gradle's cache-cleanup for this run.
+# DIAG_RUN only changes to trigger a new run.
+env:
+  CLEANUP: never
+  DIAG_RUN: "1"
+
 jobs:
   native-command-cli:
     name: native-command-cli (${{ matrix.target }})
@@ -40,6 +47,9 @@ jobs:
           distribution: "graalvm-community"
           github-token: ${{ github.token }}
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-read-only: false
+          cache-cleanup: ${{ env.CLEANUP }}
       - name: "1. Inspect the restored Gradle home"
         run: |
           home="$HOME/.gradle/caches/modules-2"
