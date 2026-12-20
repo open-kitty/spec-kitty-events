@@ -15,7 +15,8 @@
 #                   launcher-contract smoke on the same three targets                    [guarded]
 #   jar-journey     macOS: both services' jars on Temurin 25 (launcher contract, replay); per PR on the
 #                   macOS-sensitive paths and in every release run, not per main push (#359)  [guarded]
-#   lock-interop    Java vs Python event-log lock, Python peer from the pinned core       [guarded]
+#   lock-interop    Java vs Python event-log lock, Python peer from the pinned core; macOS leg on
+#                   lock-relevant PRs, nightly and dispatch (#337)                       [guarded]
 #   write-core-parity  core-backed fixture and corpus drift checks at the pinned core SHA [guarded]
 #   nightly-corpus  schedule / workflow_dispatch: Python oracle vs service on the corpus  [guarded]
 #   service-gate    terminal: fails when any needed job failed; skipped counts as success
@@ -51,7 +52,7 @@ on:
   # every PR to be a required check. `detect` diffs the change against the same paths as `push`
   # above and the heavy jobs skip when it misses them; skipped counts as passing for the gate.
   pull_request:
-  # The one cron: `nightly-corpus` only. 03:41 UTC, off the hour.
+  # The one cron: `nightly-corpus` and the macOS `lock-interop` leg (#337). 03:41 UTC, off the hour.
   schedule:
     - cron: "41 3 * * *"
   workflow_dispatch:
@@ -89,6 +90,8 @@ jobs:
       # 'true' when a PR touches the macOS-sensitive surface (MACOS_PATHS below), which gates
       # jar-journey on pull requests (#359). Outside pull requests it is 'true' and unused.
       macos-journey: ${{ steps.changes.outputs.macos }}
+      # The lock-interop legs (JSON), from the "Choose the lock-interop legs" step (#337).
+      lock-interop-legs: ${{ steps.lock-legs.outputs.lock-interop-legs }}
       core-sha: ${{ steps.detect.outputs.core-sha }}
       core-repository: ${{ steps.detect.outputs.core-repository }}
       # The native and native-command-cli matrix (JSON), from the "Choose the native targets" step.
@@ -161,28 +164,63 @@ jobs:
         # MACOS_PATHS is the surface whose behaviour can differ on macOS (#359, ADR-0009): the
         # services' main code (ledger lock, file ops, lifecycle, HTTP edge), the jar-journey tests
         # and their floor, the dependency and toolchain files, and this workflow.
+        # LOCK_PATHS adds what changes the macOS lock-interop verdict without touching that surface:
+        # the Python peer's pin (core-pin.json) and the interop tests themselves (#337).
         run: |
+          LOCK_PATHS='^(service/core-pin\.json$|service/event-log/src/test/java/org/speckitty/missionstatus/spike/lockinterop/|service/event-log/src/test/java/org/speckitty/missionstatus/adapter/out/statuslog/StatusLogInteropTest\.java$)'
           MACOS_PATHS='^(service/command-cli/src/main/|service/event-log/src/main/|service/src/main/|service/command-cli/src/test/java/org/speckitty/commandcli/process/|service/src/test/java/org/speckitty/missionstatus/nativesmoke/|service/src/test/resources/nativesmoke/|service/(command-cli/|event-log/)?build\.gradle\.kts$|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|scripts/ci/mission_status_gate_checks\.py$|\.github/workflows/service\.yml$)'
           PATTERN='^(service/|contracts/|java/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|src/spec_kitty_events/producer_contract/|src/spec_kitty_events/conformance/fixtures/status_append/|src/spec_kitty_events/conformance/status_transition_parity/|scripts/conformance/|tests/scenarios/|\.github/workflows/service\.yml$)'
           case "$EVENT" in
             pull_request) base="$PR_BASE"; fetch_base="$PR_BASE"; head="$PR_HEAD" ;;
-            *) { echo "run=true"; echo "macos=true"; } >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
+            *) { echo "run=true"; echo "macos=true"; echo "lock-macos=true"; } >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
           esac
           if [ "$EVENT" = pull_request ] && [ "$PAUSED" = true ]; then
-            { echo "run=false"; echo "macos=false"; } >> "$GITHUB_OUTPUT"; echo "pr:pause-ci: nothing builds"; exit 0
+            { echo "run=false"; echo "macos=false"; echo "lock-macos=false"; } >> "$GITHUB_OUTPUT"; echo "pr:pause-ci: nothing builds"; exit 0
           fi
           if ! git fetch -q --no-tags --depth=1 origin "$fetch_base" "$head"; then
             echo "::warning::could not fetch $base and $head; every job runs"
-            { echo "run=true"; echo "macos=true"; } >> "$GITHUB_OUTPUT"; exit 0
+            { echo "run=true"; echo "macos=true"; echo "lock-macos=true"; } >> "$GITHUB_OUTPUT"; exit 0
           fi
           if ! changed="$(git diff --no-renames --name-only "$base" "$head")"; then
-            echo "::warning::could not diff $base..$head; every job runs"; run=true; macos=true
+            echo "::warning::could not diff $base..$head; every job runs"; run=true; macos=true; lock_macos=true
           else
             if grep -qE "$PATTERN" <<<"$changed"; then run=true; else run=false; fi
             if grep -qE "$MACOS_PATHS" <<<"$changed"; then macos=true; else macos=false; fi
+            if [ "$macos" = true ] || grep -qE "$LOCK_PATHS" <<<"$changed"; then lock_macos=true; else lock_macos=false; fi
           fi
-          { echo "run=$run"; echo "macos=$macos"; } >> "$GITHUB_OUTPUT"
-          echo "$EVENT $base..$head touches the Gradle build: $run; the macOS-sensitive surface: $macos" >> "$GITHUB_STEP_SUMMARY"
+          { echo "run=$run"; echo "macos=$macos"; echo "lock-macos=$lock_macos"; } >> "$GITHUB_OUTPUT"
+          echo "$EVENT $base..$head touches the Gradle build: $run; the macOS-sensitive surface: $macos; the macOS lock surface: $lock_macos" >> "$GITHUB_STEP_SUMMARY"
+      # The lock-interop legs (#337, Operator decision of 2026-12-19). The assurance stays (Java's
+      # lock excludes core's Python writers on every OS the service runs on); only how often the
+      # macOS leg runs changes, because hosted macOS arm64 runners are scarce and a leg that is never
+      # acquired fails service-gate without saying anything about the code:
+      #   - pull request: linux and windows; macos too when the change touches the macOS lock surface
+      #     (MACOS_PATHS or LOCK_PATHS above);
+      #   - main push: linux and windows (the change that could break macOS ran it on its PR);
+      #   - schedule: macos alone, the periodic check of runner, JDK and Python drift on macOS;
+      #   - workflow_dispatch: all three. A release run never runs this job (it executes core's
+      #     Python), so the release qualification is a dispatch on the commit to tag
+      #     (docs/guides/service-protocol-and-releases.md, "Cut a service release").
+      - name: Choose the lock-interop legs
+        id: lock-legs
+        env:
+          EVENT: ${{ github.event_name }}
+          LOCK_MACOS: ${{ steps.changes.outputs.lock-macos }}
+        run: |
+          set -euo pipefail
+          linux='{"runner":"ubuntu-24.04","os":"linux","results":2,"python":"core/.venv/bin/python"}'
+          macos='{"runner":"macos-15","os":"macos","results":2,"python":"core/.venv/bin/python"}'
+          windows='{"runner":"windows-2025","os":"windows","results":1,"python":"core/.venv/Scripts/python.exe"}'
+          case "$EVENT" in
+            pull_request)
+              if [ "$LOCK_MACOS" = true ]; then legs="[$linux,$macos,$windows]"; else legs="[$linux,$windows]"; fi ;;
+            push) legs="[$linux,$windows]" ;;
+            schedule) legs="[$macos]" ;;
+            *) legs="[$linux,$macos,$windows]" ;;
+          esac
+          legs="$(printf '%s' "$legs" | jq -c .)"
+          echo "lock-interop-legs=$legs" >> "$GITHUB_OUTPUT"
+          echo "lock-interop legs ($EVENT): $(printf '%s' "$legs" | jq -r 'map(.os) | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
 
   # The contract document is built once, outside the checkout, so every leg serves the same bytes.
   # bundle.py without --module writes every module (bundle/mission-status, bundle/mission-write).
@@ -588,36 +626,26 @@ jobs:
   # Peer path: PythonPeer reads SPEC_KITTY_LOCK_INTEROP_PEER first (WP07, #147) and falls back to
   # core's relative walk for "scripts/ci/lock_interop_peer.py", which never reaches core/scripts/ci/
   # from here. This job sets the variable; Gradle's test JVM inherits the build's environment.
-  # Gating: never inside a release run (it executes core's Python). On pull requests and main it is a
-  # hard need of service-gate, so a red run fails the gate (operator decision 2026-10-31; core treated
-  # it as evidence only).
+  # Gating: never inside a release run (it executes core's Python). Where it runs it is a hard need
+  # of service-gate, so a red leg fails the gate (operator decision 2026-10-31; core treated it as
+  # evidence only). Which legs run per event comes from detect ("Choose the lock-interop legs", #337).
   # The macos-15 leg is part of the macOS jar journey (ADR-0009): StatusLogInteropTest drives the
   # production lock, LedgerLocks.forThisOs() (FlockLedgerLock with the Darwin constants), on the JVM
-  # against core's fcntl.flock writers. Keep it.
+  # against core's fcntl.flock writers. Keep it: it runs on lock-relevant PRs, nightly and on the
+  # release qualification dispatch, not on every change.
   lock-interop:
     # Runs core's Python at the pinned SHA, so it stays out of release runs (release-version set):
     # a release run then executes only this repository's code beside its artifacts.
     needs: detect
-    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true' && github.event_name != 'schedule' && inputs.release-version == ''
+    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true' && inputs.release-version == ''
     name: lock-interop (${{ matrix.os }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            os: linux
-            results: 2
-            python: core/.venv/bin/python
-          - runner: macos-15
-            os: macos
-            results: 2
-            python: core/.venv/bin/python
-          - runner: windows-2025
-            os: windows
-            results: 1
-            python: core/.venv/Scripts/python.exe
+        # Legs per event (#337): runner, os, the expected lock-interop result count, core's venv python.
+        include: ${{ fromJSON(needs.detect.outputs.lock-interop-legs) }}
     defaults:
       run:
         shell: bash

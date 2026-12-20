@@ -2,7 +2,7 @@
 title: 'ADR-0009: macOS runs the service jars; no native macOS distribution'
 description: 'Accepted: no macos-arm64 natives of the services. macOS stays supported through the jar on Java 25, qualified on macOS in CI and at release. Operator decision, wayfinder#81.'
 doc_status: active
-updated: 2026-12-19T00:00:00Z
+updated: 2026-12-20T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -78,13 +78,15 @@ for ADR-0003's owner once D-5's amendment lands.
      - `command-cli`'s `processTest` starts the boot jar as core's launcher does. It drives the
        launcher contract (start, readiness, shutdown, idle, signal) and real locked writes.
      - The read service's golden replay (`nativeSmoke`) runs against `java -jar` of its boot jar.
-   - `lock-interop (macos)` runs on pull requests that touch the build and on `main`, but not in
+   - `lock-interop (macos)` runs on pull requests that touch the macOS lock surface, nightly and on
+     a manual dispatch, but not on pushes to `main` (amended 2026-12-20, #337). It never runs in
      release runs, because it executes core's code. It runs the production lock,
      `LedgerLocks.forThisOs()` (`FlockLedgerLock` with the Darwin constants), on the JVM against
      core's `fcntl.flock` writers.
 
    `service-gate` needs both jobs. A release run includes `jar-journey`, so a release is gated
-   on the macOS jar journey.
+   on the macOS jar journey. The lock-interop qualification for a release is a dispatch of
+   `service` on the commit to tag, which the release guide requires before tagging.
 4. **No native macOS work only for symmetry.** Do not spend engineering effort on native macOS
    runners, signing, notarisation or native-build timeout tuning merely to keep distribution
    formats symmetric. Useful existing material stays where it costs little. Examples are the
@@ -108,11 +110,18 @@ for ADR-0003's owner once D-5's amendment lands.
     the services' main code, the jar-journey tests, the dependency and toolchain files, and
     `service.yml` (`MACOS_PATHS` in `service.yml`'s `detect` job). A macOS regression from a
     code change or a dependency bump (#354 came from Spring Boot 4's default) is caught before
-    the merge. `lock-interop (macos)` keeps running on every pull request that touches the build.
+    the merge. `lock-interop (macos)` runs on a pull request that touches the same surface, the
+    Python peer's pin (`service/core-pin.json`) or the interop tests (amended 2026-12-20, #337).
   - **At release.** `jar-journey` stays in every release run as the gate. It costs about 5 minutes
     of one macOS runner and catches runner and JDK drift since the change.
-  - **Not per main push.** A change that can break the journey has already run it on its pull
-    request.
+  - **Periodically.** The nightly schedule runs `lock-interop (macos)`, which catches runner,
+    JDK and Python drift on macOS between changes (#337).
+  - **For a release, `lock-interop`.** A dispatch on the commit to tag. A leg that gets no macOS
+    runner is rerun at most twice; if it still cannot run, the release is deferred and the
+    infrastructure limitation reported. The qualification is never waived
+    ([release guide](../guides/service-protocol-and-releases.md#cut-a-release), #337).
+  - **Not per main push.** A change that can break either check has already run it on its pull
+    request. Neither holds `main` hostage to scarce macOS runners (#337).
   - **Why Events gates while Charter reports.** The write service holds the Mission ledger lock,
     shared with core's Python writer, and the launcher's stop contract. Both behave differently on
     macOS, and #354 showed it. Wayfinder #89 records this against Wayfinder ADR-0010's open

@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-12-19T00:00:00Z
+updated: 2026-12-20T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -235,6 +235,17 @@ A core change that needs a new package and a new service release bumps both pins
    every asset and uploads them as the `service-release` artifact; it publishes nothing.
    Check the artifact holds the table's files and that `sha256sum --check --strict SHA256SUMS`
    passes.
+
+   **Qualify on macOS.** Run `service` by hand on `main` once `main` is at the commit you will tag
+   (`gh workflow run service.yml --ref main`). Check that the run's head SHA is that commit, and
+   that `lock-interop (macos)` and `jar-journey (macos)` both passed. The release run cannot carry
+   the lock-interop check itself, because it executes core's Python
+   (see [What CI does not gate](#what-ci-does-not-gate)). A leg that GitHub cannot give a macOS
+   runner is cancelled with "The job was not acquired by Runner of type hosted"; that is an
+   infrastructure limitation, not a verdict. Rerun only that leg, at most twice. If it still
+   cannot run, do not tag: defer the release and report the limitation on the release pull request
+   (#337, Operator decision of 2026-12-19). There is no waiver of the macOS qualification. The
+   same bound applies to `jar-journey (macos)` inside the release run (step 5).
 4. **Tag the release pull request's merge commit on `main`** and push the tag only:
 
    ```bash
@@ -362,11 +373,16 @@ section 4 item 7, holds the same record.
   (`scripts/ci/mission_status_gate_checks.py digests`) and ran `nativePerf`; neither is wired
   here yet. Each leg still uploads its `digest-<target>` artifact, so compare them by hand
   before you tag.
-- **Lock interop is a gate on pull requests and `main`, not on releases** (operator decision,
-  2026-10-31). It runs on pull requests and `main` pushes, where `service-gate` needs it, so a
-  red lock-interop fails the gate. It never runs inside a release run, because it executes
-  core's Python at the SHA in `service/core-pin.json`; cut a tag only from a `main` commit
-  whose `service-gate` is green. (Core treated it as evidence only; this repository keeps it
-  blocking.)
+- **Lock interop is a gate wherever it runs, but not inside a release run** (operator decision,
+  2026-10-31). `service-gate` needs it, so a red lock-interop fails the gate. It never runs inside
+  a release run, because it executes core's Python at the SHA in `service/core-pin.json`; cut a
+  tag only from a `main` commit whose `service-gate` is green and whose macOS qualification
+  dispatch passed ([Cut a release](#cut-a-release), step 3). (Core treated it as evidence only;
+  this repository keeps it blocking.) Its legs differ by event (#337, Operator decision of
+  2026-12-19). The Linux and Windows legs run on every pull request that touches the build and
+  on `main` pushes. The macOS leg runs on a pull request that touches the macOS lock surface (the
+  services' main code, the toolchain, `service/core-pin.json` and the interop tests), on the
+  nightly schedule, and on a dispatch, which is the release qualification. It does not run on
+  `main` pushes, so an unrelated change is not held up by scarce macOS runners.
 - **Reachability metadata** is uploaded by each `native` leg as
   `reachability-metadata-<target>` for review; nothing checks it.

@@ -158,12 +158,85 @@ def test_gradle_job_survives_the_skipped_contract_bundle() -> None:
     assert "needs.contract-bundle.result != 'failure'" in condition
 
 
-def test_lock_interop_keeps_the_macos_leg() -> None:
-    # With no macos-arm64 native (wayfinder#81 option C), this JVM leg is the only run of the write
+def _lock_interop_legs(event: str, lock_macos: str, tmp_path: Path) -> dict[str, dict]:
+    """Run detect's "Choose the lock-interop legs" step; the legs it outputs, keyed by os."""
+    import json
+
+    steps = _load(SERVICE)["jobs"]["detect"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Choose the lock-interop legs")
+    out = tmp_path / "github_output"
+    out.write_text("", encoding="utf-8")
+    script = tmp_path / "step.sh"
+    script.write_text(step["run"], encoding="utf-8")
+    env = {
+        **os.environ,
+        "EVENT": event,
+        "LOCK_MACOS": lock_macos,
+        "GITHUB_OUTPUT": str(out),
+        "GITHUB_STEP_SUMMARY": os.devnull,
+    }
+    subprocess.run(["bash", "--noprofile", "--norc", "-e", str(script)], env=env, check=True)
+    line = next(
+        ln
+        for ln in out.read_text(encoding="utf-8").splitlines()
+        if ln.startswith("lock-interop-legs=")
+    )
+    return {leg["os"]: leg for leg in json.loads(line.split("=", 1)[1])}
+
+
+@pytest.mark.skipif(
+    shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
+)
+@pytest.mark.parametrize(
+    ("event", "lock_macos", "expected"),
+    [
+        # A PR that touches the macOS lock surface keeps the macOS leg; an unrelated one is not
+        # held up by scarce macOS runners (#337, Operator decision of 2026-12-19).
+        ("pull_request", "true", {"linux", "macos", "windows"}),
+        ("pull_request", "false", {"linux", "windows"}),
+        ("push", "true", {"linux", "windows"}),
+        # The periodic macOS verification.
+        ("schedule", "true", {"macos"}),
+        # The release qualification is a dispatch on the commit to tag: every OS.
+        ("workflow_dispatch", "true", {"linux", "macos", "windows"}),
+    ],
+)
+def test_lock_interop_legs_per_event(
+    event: str, lock_macos: str, expected: set[str], tmp_path: Path
+) -> None:
+    legs = _lock_interop_legs(event, lock_macos, tmp_path)
+    assert set(legs) == expected
+
+
+@pytest.mark.skipif(
+    shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
+)
+def test_lock_interop_legs_run_each_os_lock(tmp_path: Path) -> None:
+    # With no macos-arm64 native (wayfinder#81 option C), the macOS leg is the only run of the write
     # service's macOS lock path (FlockLedgerLock's Darwin constants) against core's fcntl.flock.
-    job = _load(SERVICE)["jobs"]["lock-interop"]
-    runners = {leg["os"]: leg["runner"] for leg in job["strategy"]["matrix"]["include"]}
-    assert runners.get("macos", "").startswith("macos-")
+    legs = _lock_interop_legs("workflow_dispatch", "true", tmp_path)
+    assert legs["macos"]["runner"].startswith("macos-")
+    assert legs["linux"]["runner"].startswith("ubuntu-")
+    assert legs["windows"]["runner"].startswith("windows-")
+    # The result count the job requires per OS: two Java locks on POSIX, one on Windows.
+    assert (legs["linux"]["results"], legs["macos"]["results"], legs["windows"]["results"]) == (
+        2,
+        2,
+        1,
+    )
+
+
+def test_lock_interop_takes_its_legs_from_detect_and_runs_nightly() -> None:
+    jobs = _load(SERVICE)["jobs"]
+    job = jobs["lock-interop"]
+    assert jobs["detect"]["outputs"]["lock-interop-legs"] == (
+        "${{ steps.lock-legs.outputs.lock-interop-legs }}"
+    )
+    assert job["strategy"]["matrix"]["include"] == (
+        "${{ fromJSON(needs.detect.outputs.lock-interop-legs) }}"
+    )
+    # The schedule run carries the periodic macOS leg, so the job must not exclude it.
+    assert "schedule" not in job["if"]
     steps = job["steps"]
     runs = "\n".join(s.get("run", "") for s in steps)
     assert "*StatusLogInteropTest" in runs
