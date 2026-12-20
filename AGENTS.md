@@ -77,9 +77,9 @@ a question turns on a part of `PROGRAM.md` they do not carry, ask a maintainer r
 
 ## Entering work
 
-For entering new work here, Open Packs' foundation procedure
+On entering new work here, use Open Packs' foundation procedure
 [`orient-on-entering-work`](https://github.com/open-kitty/open-packs/blob/71814e0f1eb17c7c8dcbc2da14cd74ab1759f125/packs/foundation/procedures/orient-on-entering-work.procedure.yaml)
-is available guidance, not a gate; use it in proportion to the risk of the work.
+in proportion to the risk of the work; it is available guidance, not a gate.
 Without web access, read it in a clone of open-kitty/open-packs at `71814e0`,
 under `packs/foundation/procedures/`.
 
