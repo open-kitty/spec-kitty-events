@@ -136,15 +136,17 @@ Pin a **released version** (a `v<version>` tag), not a mainline commit — a pac
 is frozen only when it is tagged, so `main` may still move an unreleased version
 ([versioning policy](contracts/versioning-and-compatibility.md)).
 
-From a GitHub release (pin an explicit version — see [`COMPATIBILITY.md`](COMPATIBILITY.md)
-for the current release and what a major bump means). The package is no longer published to
-PyPI (#339); each `v<version>` release carries the wheel and sdist, a `SHA256SUMS` and build
-provenance:
+From a GitHub release. Pin an explicit version: replace `<version>` below with a released
+version from the [Releases](https://github.com/open-kitty/spec-kitty-events/releases) page
+(`main` can declare a version that is not released yet), and see
+[`COMPATIBILITY.md`](COMPATIBILITY.md) for what a major bump means. The package is no longer
+published to PyPI (#339); each `v<version>` release carries the wheel and sdist, a `SHA256SUMS`
+and build provenance:
 
 ```bash
-pip install "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v13.0.0/spec_kitty_events-13.0.0-py3-none-any.whl"
+pip install "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v<version>/spec_kitty_events-<version>-py3-none-any.whl"
 # with conformance-validation support:
-pip install "spec-kitty-events[conformance] @ https://github.com/open-kitty/spec-kitty-events/releases/download/v13.0.0/spec_kitty_events-13.0.0-py3-none-any.whl"
+pip install "spec-kitty-events[conformance] @ https://github.com/open-kitty/spec-kitty-events/releases/download/v<version>/spec_kitty_events-<version>-py3-none-any.whl"
 ```
 
 The same release files are also served from the open-kitty package index. Its dependencies
@@ -152,7 +154,7 @@ The same release files are also served from the open-kitty package index. Its de
 the exact pin: PyPI still holds the earlier releases under the same name.
 
 ```bash
-pip install --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ "spec-kitty-events==12.0.0"
+pip install --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ "spec-kitty-events==<version>"
 ```
 
 With [uv](https://docs.astral.sh/uv/), install the exact versions pinned by the committed
