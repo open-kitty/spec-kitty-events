@@ -16,7 +16,7 @@ The repository ships two release lines, each with its own changelog
 
 | Line | Folder | Folds into |
 |---|---|---|
-| Package: PyPI `v*`, the Java binding (`src/`, schemas, fixtures, `java/`) | `docs/changelog/unreleased/` (this one) | `CHANGELOG.md` |
+| Package: GitHub release `v*`, the Java binding (`src/`, schemas, fixtures, `java/`) | `docs/changelog/unreleased/` (this one) | `CHANGELOG.md` |
 | Service: `service-v*` (`service/`, `contracts/`, the service release and its protection) | [`docs/changelog/unreleased-service/`](../unreleased-service/README.md) | `service/CHANGELOG.md` |
 
 File an entry under the line whose artifact the change ships in. A repository-only change
@@ -67,7 +67,7 @@ them; the other line's fragments stay where they are:
 
 ```bash
 uv run python scripts/changelog.py preview                         # package [Unreleased]
-uv run python scripts/changelog.py collect --version 11.5.0 --date 2026-12-01            # PyPI v*
+uv run python scripts/changelog.py collect --version 11.5.0 --date 2026-12-01            # package v*
 uv run python scripts/changelog.py preview --line service          # service [Unreleased]
 uv run python scripts/changelog.py collect --service-version service-v0.1.0-rc.3 --date 2026-12-01
 ```
