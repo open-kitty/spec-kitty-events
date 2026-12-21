@@ -86,6 +86,19 @@ Every build also writes the agent API (`api/index.json`, version 3), a content g
 `site/.npmrc` maps the `@open-kitty` scope to GitHub Packages and everything else to the
 public npm registry; it holds no secret.
 
+## Reading the docs from an assistant
+
+The published site is also readable through the generic doc-kitty MCP server,
+`@open-kitty/doc-kitty-mcp` on GitHub Packages, so an assistant working in another repository
+can look up an event family, schema or guide here. It needs the same `read:packages` token as
+the site build. Point your MCP client at
+`doc-kitty-mcp --site https://open-kitty.github.io/spec-kitty-events`, or at a local build with
+`doc-kitty-mcp --dir site/dist`; the
+[MCP server quickstart](https://github.com/open-kitty/doc-kitty/blob/v0.9.0/docs/guides/mcp-server-quickstart.md)
+has the client configuration. `llms.txt` and `api/index.json` name the server too (`links.mcp`).
+The server is not a dependency of this repository, and in a checkout the Markdown under `docs/`
+is the same content.
+
 ## The Build Kitty theme
 
 The site uses the Spec Kitty theme with the Build Kitty brand mark (the Aegean-blue bow-tie
