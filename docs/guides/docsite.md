@@ -2,7 +2,7 @@
 title: Building the docsite
 description: How the docs/ tree becomes a doc-kitty site — building it locally with OpenAPI and schema staging and build-time diagrams, writing links, and what CI runs.
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-21T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -12,13 +12,13 @@ related:
 # Building the docsite
 
 The `docs/` tree is rendered by [doc-kitty](https://github.com/open-kitty/doc-kitty)'s
-published toolkit, `@open-kitty/doc-toolkit` (pinned to the latest release, `0.8.2`, on Astro 7 and Starlight 0.42). The
+published toolkit, `@open-kitty/doc-toolkit` (pinned to `0.9.0`, on Astro 7.4.13 or later and Starlight 0.42). The
 Astro project that renders it lives in `site/`; it owns no content and reads `../docs`
 directly. The docs tree lives at the **repository root**, not under `site/`.
 
 ## Build locally
 
-You need Node 22.22 or later and a GitHub token with the `read:packages` scope, because the
+You need Node 22.23.4 or later and a GitHub token with the `read:packages` scope, because the
 toolkit is published to GitHub Packages.
 
 1. Put the token in your **user-level** `~/.npmrc`, never in the project file:
