@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/generation_blocked_by_semantic_conflict_payload.schema.json
+editUrl: false
 ---
 
 # Schema: generation_blocked_by_semantic_conflict_payload

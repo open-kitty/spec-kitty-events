@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/sync_lane_v1.schema.json
+editUrl: false
 ---
 
 # Schema: sync_lane_v1

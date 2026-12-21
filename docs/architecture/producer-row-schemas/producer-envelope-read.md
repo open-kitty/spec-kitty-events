@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Architecture
 kind: Schematic
 schematic_path: schemas/envelope.read.schema.json
+editUrl: false
 ---
 
 # Schema: producer envelope (read profile)

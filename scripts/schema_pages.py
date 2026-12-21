@@ -459,6 +459,10 @@ def _page_body(page: Page, hubs: dict[str, Hub], run_date: str) -> str:
         ("type", page.section_type),
         ("kind", "Schematic"),
         ("schematic_path", page.staged_rel),
+        # No "Edit page" link: this file is regenerated, and a hand edit fails --check.
+        # doc-kitty treats only its own producers as generated, so the page opts out of
+        # Starlight's edit link itself (#371).
+        ("editUrl", "false"),
     ):
         lines.append(f"{key}: {value}")
     lines.append("---")

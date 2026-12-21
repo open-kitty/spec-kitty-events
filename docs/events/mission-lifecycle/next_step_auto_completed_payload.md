@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/next_step_auto_completed_payload.schema.json
+editUrl: false
 ---
 
 # Schema: next_step_auto_completed_payload

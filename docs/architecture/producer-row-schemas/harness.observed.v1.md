@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Architecture
 kind: Schematic
 schematic_path: schemas/producer-rows/harness.observed.v1.schema.json
+editUrl: false
 ---
 
 # Schema: harness.observed v1 (producer row)

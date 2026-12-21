@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/mission_closed_payload.schema.json
+editUrl: false
 ---
 
 # Schema: mission_closed_payload

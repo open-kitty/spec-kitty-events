@@ -216,6 +216,8 @@ def test_page_frontmatter_carries_the_pinned_fields(tmp_path: Path) -> None:
     assert "\ntype: Integration\n" in page
     assert "\nkind: Schematic\n" in page
     assert "\nschematic_path: schemas/alpha_payload.schema.json\n" in page
+    # Generated pages carry no "Edit page" link: a hand edit fails --check (#371).
+    assert "\neditUrl: false\n" in page
     row = (root / "docs/architecture/producer-row-schemas/alpha.done.v1.md").read_text(
         encoding="utf-8"
     )
