@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: API
 kind: Schematic
 schematic_path: schemas/event.schema.json
+editUrl: false
 ---
 
 # Schema: event envelope

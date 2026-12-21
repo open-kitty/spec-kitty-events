@@ -6,6 +6,7 @@ updated: 2026-11-04T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/retrospective_failed_payload.schema.json
+editUrl: false
 ---
 
 # Schema: retrospective_failed_payload

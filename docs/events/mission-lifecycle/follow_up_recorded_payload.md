@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/follow_up_recorded_payload.schema.json
+editUrl: false
 ---
 
 # Schema: follow_up_recorded_payload

@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Architecture
 kind: Schematic
 schematic_path: schemas/producer-rows/lane.transitioned.v1.schema.json
+editUrl: false
 ---
 
 # Schema: lane.transitioned v1 (producer row)

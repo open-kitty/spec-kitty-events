@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/auth_principal_binding.schema.json
+editUrl: false
 ---
 
 # Schema: auth_principal_binding

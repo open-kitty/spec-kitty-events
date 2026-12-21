@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/default_channel_ref.schema.json
+editUrl: false
 ---
 
 # Schema: default_channel_ref

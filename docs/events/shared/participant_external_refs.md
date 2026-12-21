@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/participant_external_refs.schema.json
+editUrl: false
 ---
 
 # Schema: participant_external_refs

@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/concurrent_driver_warning_payload.schema.json
+editUrl: false
 ---
 
 # Schema: concurrent_driver_warning_payload

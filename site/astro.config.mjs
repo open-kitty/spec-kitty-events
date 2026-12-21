@@ -53,5 +53,13 @@ export default defineConfig({
     diagrams: true,
     // MUST match the loader in src/content.config.ts.
     indexBasename: ['README'],
+    // A `source` link on each page to its file on GitHub. siteDir makes the ../docs
+    // paths resolve to docs/… in the repository (doc-toolkit >= 0.9.0, #371).
+    repository: { provider: 'github', repo: 'open-kitty/spec-kitty-events', branch: 'main', siteDir: 'site' },
+    starlight: {
+      // Ends in the site folder: a page's ../docs/… path then leads to docs/…. The pages
+      // scripts/schema_pages.py generates opt out with `editUrl: false`.
+      editLink: { baseUrl: 'https://github.com/open-kitty/spec-kitty-events/edit/main/site/' },
+    },
   }),
 });

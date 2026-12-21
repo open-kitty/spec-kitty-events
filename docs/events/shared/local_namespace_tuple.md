@@ -6,6 +6,7 @@ updated: 2026-11-03T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/local_namespace_tuple.schema.json
+editUrl: false
 ---
 
 # Schema: local_namespace_tuple
