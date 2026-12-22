@@ -1,0 +1,8 @@
+{
+  "event": "completed",
+  "invocation_id": "01MAF962MV5CSY4PNSHYMEPMCV",
+  "completed_at": "2026-12-22T16:32:21.137866+00:00",
+  "outcome": "done",
+  "closed_by": "agent",
+  "evidence_ref": "kitty-ops/01MAF962MV5CSY4PNSHYMEPMCV-label-alignment.md"
+}
