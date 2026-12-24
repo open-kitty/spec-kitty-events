@@ -92,9 +92,11 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "ANNOTATION_KIND",
+    "IMPLICIT_DEFINITION",
     "NON_DISPLAY_LANES",
     "SNAPSHOT_FILENAME",
     "ActorField",
+    "DefinitionRef",
     "DiaryError",
     "DoneEvidence",
     "EventStream",
@@ -118,6 +120,7 @@ __all__ = [
     "is_terminal_subtask",
     "mission_identity_fields",
     "mission_number_from_slug",
+    "open_state_name",
     "parse_diary",
     "reduce",
     "reduce_parsed",
@@ -252,6 +255,82 @@ TERMINAL_SUBTASK_STATUSES: frozenset[SubtaskStatus] = frozenset(
 def is_terminal_subtask(value: SubtaskStatus) -> bool:
     """Return ``True`` iff ``value`` is ``done`` or ``skipped``."""
     return value in TERMINAL_SUBTASK_STATUSES
+
+
+# ---------------------------------------------------------------------------
+# Definition reference and open state names (spec-kitty-events#377, 13.0.0)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DefinitionRef:
+    """The lifecycle definition a lane-transition row was made under.
+
+    ``lifecycle_id`` names the lifecycle, ``definition_ref`` the Mission Type
+    definition Core recorded at create, and ``revision`` that definition's
+    fingerprint. Events checks the form only: it never checks a state name
+    against a lifecycle and never consults Charter (wayfinder ADR-0008 §3, §7).
+
+    A row that carries ``definition`` is *referenced*: its state names are open
+    and it folds by record-level continuity only. A row without one is a 12.x
+    row, read under :data:`IMPLICIT_DEFINITION` with the frozen 12.x rules.
+    """
+
+    lifecycle_id: str
+    definition_ref: str | None
+    revision: str
+
+    _KEYS: ClassVar[tuple[str, ...]] = ("lifecycle_id", "definition_ref", "revision")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "lifecycle_id": self.lifecycle_id,
+            "definition_ref": self.definition_ref,
+            "revision": self.revision,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Any) -> DefinitionRef:
+        """Decode an explicit ``definition``: exactly three non-empty strings."""
+        if not isinstance(data, Mapping):
+            raise ValueError(f"definition must be an object, got {type(data).__name__}")
+        keys = set(data)
+        if keys != set(cls._KEYS):
+            missing = sorted(set(cls._KEYS) - keys)
+            extra = sorted(str(k) for k in keys - set(cls._KEYS))
+            raise ValueError(f"definition keys: missing {missing}, unexpected {extra}")
+        for key in cls._KEYS:
+            value = data[key]
+            if not isinstance(value, str) or not value or value != value.strip():
+                raise ValueError(
+                    f"definition.{key} must be a non-empty string without surrounding "
+                    f"whitespace, got {value!r}"
+                )
+            if not value.isprintable():
+                raise ValueError(f"definition.{key} has a non-printable character: {value!r}")
+        return cls(data["lifecycle_id"], data["definition_ref"], data["revision"])
+
+
+#: The fixed reference under which a 12.x row (one without ``definition``) is
+#: read and folded with the 12.x rules, until the Operator retires it. It cannot
+#: be written explicitly: an explicit ``definition_ref`` is never ``null``.
+IMPLICIT_DEFINITION = DefinitionRef(
+    lifecycle_id="spec-kitty-incumbent-lanes", definition_ref=None, revision="events-12"
+)
+
+
+def open_state_name(value: Any, member: str = "state") -> str:
+    """Return *value* if it is a well-formed open state name, else raise ``ValueError``.
+
+    A state name on a referenced row is any non-empty string without whitespace
+    or non-printable characters. Nothing else is checked: the vocabulary is the
+    definition's (wayfinder ADR-0008 §4).
+    """
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{member} must be a non-empty string, got {value!r}")
+    if any(ch.isspace() or not ch.isprintable() for ch in value):
+        raise ValueError(f"{member} must have no whitespace or control characters: {value!r}")
+    return value
 
 
 # ---------------------------------------------------------------------------
@@ -557,8 +636,10 @@ class StatusEvent:
     event_id: str  # ULID
     mission_slug: str  # e.g. "034-feature-name"
     wp_id: str  # e.g. "WP01"
-    from_lane: Lane
-    to_lane: Lane
+    # ``Lane`` on a 12.x row; the open state name as written (``str``) on a
+    # referenced row (``definition`` set, spec-kitty-events#377).
+    from_lane: Lane | str
+    to_lane: Lane | str
     at: str  # ISO 8601 UTC
     # ``str`` identity OR a ``{role, profile, tool, model}`` structured
     # resolved binding; see :data:`ActorField` / :func:`decode_actor`.
@@ -572,9 +653,17 @@ class StatusEvent:
     policy_metadata: dict[str, Any] | None = None
     # mission_id added later; None for legacy rows that pre-date it.
     mission_id: str | None = None
+    # The lifecycle definition the row was made under (13.0.0, #377). ``None``
+    # on a 12.x row, which is read under :data:`IMPLICIT_DEFINITION`.
+    definition: DefinitionRef | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "actor", decode_actor(self.actor))
+
+    @property
+    def referenced(self) -> bool:
+        """Whether the row carries its own ``definition`` (folds by continuity only)."""
+        return self.definition is not None
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -596,6 +685,8 @@ class StatusEvent:
             d["review_result"] = self.review_result.to_dict()
         if self.mission_id is not None:
             d["mission_id"] = self.mission_id
+        if self.definition is not None:
+            d["definition"] = self.definition.to_dict()
         return d
 
     # Legacy lane name aliases from older event log formats.
@@ -612,12 +703,28 @@ class StatusEvent:
         _refuse_float(data, ("event_id", "wp_id", "at"), "StatusEvent")
         evidence_data = data.get("evidence")
         review_result_data = data.get("review_result")
+        definition: DefinitionRef | None = None
+        from_lane: Lane | str
+        to_lane: Lane | str
+        if "definition" in data:
+            # A referenced row (13.0.0, #377): open state names, form only. An
+            # explicit ``null`` is refused, not read as a 12.x row.
+            definition = DefinitionRef.from_dict(data["definition"])
+            if not isinstance(data["event_id"], str) or not data["event_id"]:
+                raise ValueError(f"event_id must be a non-empty string, got {data['event_id']!r}")
+            if not isinstance(data["at"], str) or not data["at"]:
+                raise ValueError(f"at must be a non-empty string, got {data['at']!r}")
+            from_lane = open_state_name(data["from_lane"], "from_lane")
+            to_lane = open_state_name(data["to_lane"], "to_lane")
+        else:
+            from_lane = cls._coerce_lane(data["from_lane"])
+            to_lane = cls._coerce_lane(data["to_lane"])
         return cls(
             event_id=data["event_id"],
             mission_slug=data.get("mission_slug") or data.get("feature_slug", ""),
             wp_id=_wp_id(data, "StatusEvent"),
-            from_lane=cls._coerce_lane(data["from_lane"]),
-            to_lane=cls._coerce_lane(data["to_lane"]),
+            from_lane=from_lane,
+            to_lane=to_lane,
             at=data["at"],
             # Preserve a structured (dict) resolved-binding actor on read-back;
             # a scalar is coerced to ``str`` (decode_actor guards the trap).
@@ -632,6 +739,7 @@ class StatusEvent:
             ),
             policy_metadata=data.get("policy_metadata"),
             mission_id=data.get("mission_id"),  # None for legacy events
+            definition=definition,
         )
 
 
@@ -1924,6 +2032,141 @@ def _dedup_transitions(transitions: list[StatusEvent]) -> list[StatusEvent]:
     return unique
 
 
+# ---------------------------------------------------------------------------
+# Record-level continuity fold of referenced rows (spec-kitty-events#377)
+# ---------------------------------------------------------------------------
+
+#: ``State.anomalies`` reasons. A referenced row whose ``from_lane`` is not the
+#: state the record holds is not applied.
+ANOMALY_DISCONTINUOUS = "discontinuous"
+#: Two referenced rows share an ``event_id`` but not their content: the
+#: canonical-minimum row is kept (order-independent) and the others reported.
+ANOMALY_DUPLICATE_DISAGREES = "duplicate_event_id_disagrees"
+
+
+def _record_key(event: StatusEvent) -> tuple[str, str]:
+    """The record's ``(at, event_id)`` order, total over any row a referenced log can hold."""
+    return (str(event.at), event.event_id if isinstance(event.event_id, str) else "")
+
+
+def _anomaly(event: StatusEvent, lane_in_force: str | None, reason: str) -> dict[str, Any]:
+    return {
+        "event_id": event.event_id,
+        "wp_id": event.wp_id,
+        "from_lane": str(event.from_lane),
+        "to_lane": str(event.to_lane),
+        "lane_in_force": lane_in_force,
+        "reason": reason,
+    }
+
+
+def _dedup_referenced(
+    transitions: list[StatusEvent],
+) -> tuple[list[StatusEvent], list[dict[str, Any]]]:
+    """Deduplicate a log that holds referenced rows.
+
+    A group of rows sharing an ``event_id`` with no referenced row is
+    deduplicated exactly as :func:`_dedup_transitions` does. A group with one:
+    rows that agree are one event; rows that disagree keep the canonical-minimum
+    row, and each other row is reported.
+    """
+    groups: dict[Any, list[StatusEvent]] = {}
+    for event in transitions:
+        groups.setdefault(event.event_id, []).append(event)
+    unique: list[StatusEvent] = []
+    anomalies: list[dict[str, Any]] = []
+    for rows in groups.values():
+        if not any(row.referenced for row in rows):
+            unique.extend(_dedup_transitions(rows))
+            continue
+        kept = min(rows, key=_canonical_key)
+        unique.append(kept)
+        kept_key = _canonical_key(kept)
+        reported: set[str] = set()
+        for row in sorted(rows, key=_canonical_key):
+            key = _canonical_key(row)
+            if key != kept_key and key not in reported:
+                reported.add(key)
+                anomalies.append(_anomaly(row, None, ANOMALY_DUPLICATE_DISAGREES))
+    return unique, anomalies
+
+
+def _split_at_first_reference(
+    events: list[StatusEvent],
+) -> tuple[list[StatusEvent], list[StatusEvent]]:
+    """Partition rows per WP: before its first referenced row, and from it on.
+
+    The first part folds with the frozen 12.x rules; the second by continuity
+    only, including any later row without ``definition`` (read under
+    :data:`IMPLICIT_DEFINITION`). A WP with no referenced row is all first part.
+    """
+    first: dict[str, tuple[str, str]] = {}
+    for event in events:
+        if event.referenced:
+            key = _record_key(event)
+            if event.wp_id not in first or key < first[event.wp_id]:
+                first[event.wp_id] = key
+    legacy: list[StatusEvent] = []
+    continuity: list[StatusEvent] = []
+    for event in events:
+        boundary = first.get(event.wp_id)
+        if boundary is not None and (event.referenced or _record_key(event) >= boundary):
+            continuity.append(event)
+        else:
+            legacy.append(event)
+    return legacy, continuity
+
+
+def _continuity_wp_state(event: StatusEvent, previous: dict[str, Any] | None) -> dict[str, Any]:
+    """The per-WP slot after a continuity-folded row: the state as written.
+
+    No slot rule keyed on a state name runs here: the ``planned -> claimed``
+    sidecar writes no claim slot and an exit from ``in_review`` writes no
+    verdict. A row that carries a ``review_result`` lands it; otherwise the
+    slot, and every runtime slot, carries forward. ``definition`` is the
+    reference the row was made under.
+    """
+    state: dict[str, Any] = {
+        "lane": str(event.to_lane),
+        "actor": actor_identity_str(event.actor),
+        "last_transition_at": event.at,
+        "last_event_id": event.event_id,
+        "force_count": (previous or {}).get("force_count", 0) + (1 if event.force else 0),
+    }
+    if previous is not None:
+        for slot in _RUNTIME_SLOTS:
+            if slot in previous:
+                state[slot] = previous[slot]
+    if event.review_result is not None:
+        state[_VERDICT_SLOT] = event.review_result.to_dict()
+    elif previous is not None and _VERDICT_SLOT in previous:
+        state[_VERDICT_SLOT] = previous[_VERDICT_SLOT]
+    state["definition"] = (event.definition or IMPLICIT_DEFINITION).to_dict()
+    return state
+
+
+def _fold_continuity(
+    events: list[StatusEvent],
+    wp_states: dict[str, dict[str, Any]],
+    anomalies: list[dict[str, Any]],
+) -> None:
+    """Fold rows by record-level continuity only, in ``(at, event_id)`` order.
+
+    A row applies when the record holds no state for its WP or its
+    ``from_lane`` names the state the record holds. Otherwise it is not applied
+    and is reported (:data:`ANOMALY_DISCONTINUOUS`). Nothing else is judged: no
+    terminal set, rollback family, approval lift, seed authority or ``force``
+    exemption (wayfinder ADR-0008 §3). A change of ``definition`` is recorded
+    as it is.
+    """
+    for event in sorted(events, key=_record_key):
+        current = wp_states.get(event.wp_id)
+        if current is None or current.get("lane") == str(event.from_lane):
+            wp_states[event.wp_id] = _continuity_wp_state(event, current)
+        else:
+            anomalies.append(_anomaly(event, current.get("lane"), ANOMALY_DISCONTINUOUS))
+
+
 def _runtime_only_wp_state(actor: ActorField) -> dict[str, Any]:
     """Seed a per-WP snapshot entry for an annotation with no prior transition.
 
@@ -1967,6 +2210,9 @@ class State:
     summary: dict[str, int]  # lane -> count
     mission_number: str | None = None
     mission_type: str | None = None
+    #: Referenced rows the record did not apply, with why (13.0.0, #377).
+    #: Serialized only when non-empty, so a 12.x log's snapshot is unchanged.
+    anomalies: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -1981,6 +2227,8 @@ class State:
             "work_packages": self.work_packages,
             "summary": self.summary,
         }
+        if self.anomalies:
+            d["anomalies"] = self.anomalies
         result: dict[str, Any] = with_tracked_mission_slug_aliases(d)
         return result
 
@@ -1998,6 +2246,7 @@ class State:
             summary=data["summary"],
             mission_number=data.get("mission_number"),
             mission_type=data.get("mission_type"),
+            anomalies=data.get("anomalies", []),
         )
 
 
@@ -2149,11 +2398,21 @@ def reduce_parsed(
             summary={lane.value: 0 for lane in Lane if lane not in NON_DISPLAY_LANES},
         )
 
-    # Step 1: Deduplicate by event_id (keep first occurrence; same-id seeds by content)
-    unique_events = _dedup_transitions(transitions)
+    anomalies: list[dict[str, Any]] = []
+    referenced = any(event.referenced for event in transitions)
+    if referenced:
+        # A log with referenced rows (13.0.0, #377): per WP, the frozen 12.x
+        # fold up to its first referenced row, continuity only from it on.
+        unique_events, anomalies = _dedup_referenced(transitions)
+        legacy_events, continuity_events = _split_at_first_reference(unique_events)
+        sorted_events = sorted(unique_events, key=_record_key)
+    else:
+        # Step 1: Deduplicate by event_id (keep first occurrence; same-id seeds by content)
+        unique_events = _dedup_transitions(transitions)
+        legacy_events, continuity_events = unique_events, []
 
-    # Step 2: Sort by (at, event_id) ascending
-    sorted_events = _order_transitions(unique_events)
+        # Step 2: Sort by (at, event_id) ascending
+        sorted_events = _order_transitions(unique_events)
 
     # Step 3 & 4: Iterate and apply events by from_lane continuity
     # The event's mission_slug is UNTRUSTED (verbatim from a status.events.jsonl
@@ -2165,7 +2424,11 @@ def reduce_parsed(
     # An annotation-only stream has no transition to source the slug from.
     mission_slug = safe_mission_slug(sorted_events[0].mission_slug, "") if sorted_events else ""
 
-    wp_states, claim_writers = _fold_transitions(sorted_events)
+    if referenced:
+        wp_states, claim_writers = _fold_transitions(_order_transitions(legacy_events))
+        _fold_continuity(continuity_events, wp_states, anomalies)
+    else:
+        wp_states, claim_writers = _fold_transitions(sorted_events)
 
     # Step 4: Annotation post-pass (event-kind partition -- folded AFTER every
     # transition, never interleaved by timestamp). A single O(annotations) walk
@@ -2198,6 +2461,9 @@ def reduce_parsed(
         lane_val = wp_state["lane"]
         if lane_val in summary:
             summary[lane_val] += 1
+        elif "definition" in wp_state:
+            # A state written under a definition counts under its own name.
+            summary[lane_val] = summary.get(lane_val, 0) + 1
 
     # ``materialized_at``/``last_event_id`` derive from the last transition
     # (deterministic). Annotations are off-axis and do not move these markers.
@@ -2209,6 +2475,7 @@ def reduce_parsed(
         last_event_id=last_transition.event_id if last_transition is not None else None,
         work_packages=wp_states,
         summary=summary,
+        anomalies=anomalies,
     )
 
 

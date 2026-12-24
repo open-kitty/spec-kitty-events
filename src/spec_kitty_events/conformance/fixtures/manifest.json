@@ -3044,6 +3044,60 @@
       "min_version": "13.0.0"
     },
     {
+      "id": "status-diary-referenced-research-inquiry",
+      "path": "status_diary/referenced/status_diary_referenced_research_inquiry.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "#377: an authored research-inquiry lifecycle written with a definition reference. WP01 open -> investigating -> challenged -> investigating (the back-edge) -> accepted; WP02 open -> investigating -> rejected, with an agreeing duplicate. Open state names reduce to the states as written; no terminal set applies",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-referenced-research-inquiry-output",
+      "path": "status_diary/referenced/status_diary_referenced_research_inquiry_output.json",
+      "fixture_type": "reducer_output",
+      "event_type": "State",
+      "expected_result": "valid",
+      "notes": "Golden reduce() output for status_diary_referenced_research_inquiry.jsonl (#377): WP01 accepted, WP02 rejected, each slot carrying its definition; no anomaly",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-referenced-anomalies",
+      "path": "status_diary/referenced/status_diary_referenced_anomalies.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "#377: record-level continuity only. Referenced rows whose from_lane is not the state the record holds (a stale exit, a forced row, a migration: actor) are not applied and are reported; a duplicate event_id with a disagreeing payload keeps the canonical-minimum row and reports the other",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-referenced-anomalies-output",
+      "path": "status_diary/referenced/status_diary_referenced_anomalies_output.json",
+      "fixture_type": "reducer_output",
+      "event_type": "State",
+      "expected_result": "valid",
+      "notes": "Golden reduce() output for status_diary_referenced_anomalies.jsonl (#377): WP01 accepted, WP02 challenged, four anomalies",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-referenced-mixed-log",
+      "path": "status_diary/referenced/status_diary_referenced_mixed_log.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "#377: a mixed log. WP01 folds its 12.x rows with the frozen rules (the planned -> claimed claim sidecar) up to its first referenced row and by continuity only from it, an unreferenced row after it included, recording a change of definition; WP02 is 12.x only (a stale rejection after done is dropped); WP03's referenced in_review exit writes no verdict slot",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-referenced-mixed-log-output",
+      "path": "status_diary/referenced/status_diary_referenced_mixed_log_output.json",
+      "fixture_type": "reducer_output",
+      "event_type": "State",
+      "expected_result": "valid",
+      "notes": "Golden reduce() output for status_diary_referenced_mixed_log.jsonl (#377): WP01 approved under the second definition with the 12.x claim slots carried, WP02 done, WP03 planned",
+      "min_version": "13.0.0"
+    },
+    {
       "id": "status-diary-replay-seed-payload-fold",
       "path": "status_diary/replay/status_diary_seed_payload_fold.jsonl",
       "fixture_type": "replay_stream",
