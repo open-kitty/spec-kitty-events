@@ -1165,6 +1165,10 @@ def _unwrap_optional(annotation: Any) -> Any:
         args = tuple(a for a in get_args(annotation) if a is not type(None))
         if len(args) == 1:
             return args[0]
+        if len(args) < len(get_args(annotation)):
+            # ``Optional[Union[X, Y]]`` (``StatusTransitionPayload.from_lane``, 13.0.0):
+            # the union beneath, which is not ``annotation``, so the field stays optional.
+            return Union[args]
     return annotation
 
 
