@@ -209,6 +209,7 @@ the review_ref-less variants (invalid). Their manifest ids start with
 ``-to-in-progress-...``.
 """
 
+import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime
@@ -229,11 +230,16 @@ from typing import (
     cast,
 )
 
+from pydantic_core.core_schema import (
+    SerializerFunctionWrapHandler,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+)
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    SerializerFunctionWrapHandler,
+    TypeAdapter,
     field_validator,
     model_serializer,
     model_validator,
@@ -369,7 +375,15 @@ DISPLAY_LANES: Tuple[Lane, ...] = tuple(lane for lane in Lane if lane not in NON
 
 LANE_ALIASES: Dict[str, Lane] = {"doing": Lane.IN_PROGRESS}
 
-_LANE_VALUES: FrozenSet[str] = frozenset(lane.value for lane in Lane)
+_LANE_ADAPTER: TypeAdapter[Lane] = TypeAdapter(Lane)
+
+
+def _without_unset_definition(data: Any) -> Any:
+    """``data`` without a ``definition`` key whose value is ``None`` (13.0.0, #377)."""
+    if isinstance(data, dict) and data.get("definition", ...) is None:
+        data.pop("definition")
+    return data
+
 
 WP_STATUS_CHANGED: str = "WPStatusChanged"
 
@@ -496,6 +510,20 @@ class ForceMetadata(BaseModel):
     reason: str = Field(..., min_length=1, description="Why the transition was forced")
 
 
+#: JSON Schema approximations of the two form rules; the model's validators
+#: (``diary.open_state_name``, ``diary.DefinitionRef.from_dict``, which refuse every
+#: non-printable character) are authoritative.
+_NO_SPACE_OR_CONTROL = (
+    "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$"
+)
+_DEFINITION_STRING_PATTERN = "^(?=\\S)(?!.*\\s$)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$"
+
+
+def _definition_string_patterns(schema: Dict[str, Any]) -> None:
+    for member in schema["properties"].values():
+        member["pattern"] = _DEFINITION_STRING_PATTERN
+
+
 class DefinitionReference(BaseModel):
     """The lifecycle definition a transition was made under (13.0.0, #377).
 
@@ -504,13 +532,25 @@ class DefinitionReference(BaseModel):
     state name against the lifecycle or consults Charter.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    lifecycle_id: str = Field(..., min_length=1, description="The lifecycle's id")
-    definition_ref: str = Field(
-        ..., min_length=1, description="The Mission Type definition the row was made under"
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", json_schema_extra=_definition_string_patterns
     )
-    revision: str = Field(..., min_length=1, description="That definition's fingerprint")
+
+    lifecycle_id: str = Field(
+        ...,
+        min_length=1,
+        description="The lifecycle's id",
+    )
+    definition_ref: str = Field(
+        ...,
+        min_length=1,
+        description="The Mission Type definition the row was made under",
+    )
+    revision: str = Field(
+        ...,
+        min_length=1,
+        description="That definition's fingerprint",
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -521,7 +561,11 @@ class DefinitionReference(BaseModel):
 
 #: A referenced payload's ``from_lane``/``to_lane`` (open state name) JSON Schema form;
 #: :func:`spec_kitty_events.diary.open_state_name` is the rule.
-_OPEN_STATE_SCHEMA: Dict[str, Any] = {"type": "string", "minLength": 1, "pattern": "^\\S+$"}
+_OPEN_STATE_SCHEMA: Dict[str, Any] = {
+    "type": "string",
+    "minLength": 1,
+    "pattern": _NO_SPACE_OR_CONTROL,
+}
 
 
 def _closed_lanes_unless_referenced(schema: Dict[str, Any]) -> None:
@@ -581,6 +625,14 @@ class StatusTransitionPayload(BaseModel):
         ),
     )
     wp_id: str = Field(..., min_length=1, description="Work-package identifier")
+    definition: Optional[DefinitionReference] = Field(
+        None,
+        description=(
+            "The lifecycle definition the transition was made under (13.0.0). Set: "
+            "from_lane/to_lane are open state names and no lane-keyed rule applies. "
+            "Absent: a 12.x payload, read with the closed Lane vocabulary."
+        ),
+    )
     from_lane: Optional[Union[Lane, str]] = Field(
         None,
         description=(
@@ -632,48 +684,41 @@ class StatusTransitionPayload(BaseModel):
     evidence: Optional[DoneEvidence] = Field(
         None, description="Evidence bundle (required when to_lane=DONE)"
     )
-    definition: Optional[DefinitionReference] = Field(
-        None,
-        description=(
-            "The lifecycle definition the transition was made under (13.0.0). Set: "
-            "from_lane/to_lane are open state names and no lane-keyed rule applies. "
-            "Absent: a 12.x payload, read with the closed Lane vocabulary."
-        ),
-    )
 
-    @model_validator(mode="before")
+    @field_validator("from_lane", "to_lane", mode="wrap")
     @classmethod
-    def _decode_states(cls, data: Any) -> Any:
-        """Open names on a referenced payload; the closed ``Lane`` (and aliases) otherwise."""
-        if not isinstance(data, dict):
-            return data
-        data = dict(data)
-        # ``definition: None`` is a 12.x payload: ``model_dump()`` writes the unset
-        # field as ``None``, and a dumped payload must validate again as it was.
-        if data.get("definition") is not None:
-            if data.get("from_lane") is not None:
-                data["from_lane"] = open_state_name(data["from_lane"], "from_lane")
-            if "to_lane" in data:
-                data["to_lane"] = open_state_name(data["to_lane"], "to_lane")
-            return data
-        for member in ("from_lane", "to_lane"):
-            value = data.get(member)
-            if isinstance(value, str) and not isinstance(value, Lane):
-                if value in LANE_ALIASES:
-                    data[member] = LANE_ALIASES[value]
-                elif value in _LANE_VALUES:
-                    data[member] = Lane(value)
-                else:
-                    raise ValueError(
-                        f"{member} {value!r} is not a Lane; a payload without definition "
-                        f"keeps the closed vocabulary {sorted(_LANE_VALUES)}"
-                    )
-        return data
+    def _decode_state(
+        cls, value: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
+    ) -> Any:
+        """The closed ``Lane`` (aliases included) on a 12.x payload; an open name otherwise.
+
+        ``definition`` is declared before both lanes, so ``info.data`` holds it.
+        A payload without one, or with ``definition: None`` (the Python default),
+        validates exactly as the 12.x ``Lane`` field did, with the same errors.
+        """
+        if info.data.get("definition") is None:
+            if value is None and info.field_name == "from_lane":
+                return None
+            if isinstance(value, str) and value in LANE_ALIASES:
+                value = LANE_ALIASES[value].value
+            return _LANE_ADAPTER.validate_python(value)
+        if isinstance(value, str) and not isinstance(value, Lane):
+            return open_state_name(value, info.field_name or "state")
+        return handler(value)
 
     @property
     def referenced(self) -> bool:
         """Whether the payload carries its own ``definition`` (13.0.0, #377)."""
         return self.definition is not None
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_definition(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        """Serialize ``definition`` only when set: a 12.x payload dumps exactly as before.
+
+        Unannotated on purpose: a return annotation replaces the model's
+        serialization JSON schema with the annotation's.
+        """
+        return _without_unset_definition(handler(self))
 
     @field_validator("actor", mode="after")
     @classmethod
@@ -827,6 +872,10 @@ class TransitionValidationResult:
 
     valid: bool
     violations: Tuple[str, ...] = ()
+    #: ``False`` for a referenced payload (13.0.0, #377): no transition rule was
+    #: applied, so ``valid`` says only that the form was checked, never that the
+    #: move is permitted. Legality is operational coordination's (ADR-0008 §3).
+    judged: bool = True
 
 
 def validate_transition(payload: StatusTransitionPayload) -> TransitionValidationResult:
@@ -846,7 +895,7 @@ def validate_transition(payload: StatusTransitionPayload) -> TransitionValidatio
     # no lane-keyed rule applies. Legality is operational coordination's
     # (wayfinder ADR-0008 §3).
     if payload.referenced:
-        return TransitionValidationResult(valid=True)
+        return TransitionValidationResult(valid=True, judged=False)
 
     # A 12.x payload: the model coerced both members to ``Lane``.
     from_lane = cast(Optional[Lane], payload.from_lane)
@@ -949,12 +998,13 @@ class WPState(BaseModel):
     definition: Optional[DefinitionReference] = None
 
     @model_serializer(mode="wrap")
-    def _omit_unset_definition(self, handler: SerializerFunctionWrapHandler) -> Dict[str, Any]:
-        """Serialize ``definition`` only when set, so a 12.x state dumps as before."""
-        data: Dict[str, Any] = handler(self)
-        if data.get("definition") is None:
-            data.pop("definition", None)
-        return data
+    def _omit_unset_definition(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        """Serialize ``definition`` only when set, so a 12.x state dumps as before.
+
+        Unannotated on purpose: a return annotation replaces the model's
+        serialization JSON schema with the annotation's.
+        """
+        return _without_unset_definition(handler(self))
 
 
 class TransitionAnomaly(BaseModel):
@@ -985,6 +1035,56 @@ def _state_value(lane: Optional[Union[Lane, str]]) -> Optional[str]:
     if isinstance(lane, Lane):
         return lane.value
     return lane
+
+
+def _carries_definition(event: Event) -> bool:
+    return isinstance(event.payload, dict) and event.payload.get("definition") is not None
+
+
+def _dedup_referenced_status_events(
+    sorted_events: List[Event],
+) -> Tuple[List[Event], List[TransitionAnomaly]]:
+    """:func:`dedup_events`, except for an ``event_id`` shared with a referenced payload.
+
+    Such a group keeps its canonical-minimum event, whatever the input order, and
+    reports each event that disagrees with it (13.0.0, #377); identical events are
+    one event. A group with no referenced payload keeps its first event, as before.
+    """
+    groups: Dict[str, List[Event]] = {}
+    for event in sorted_events:
+        groups.setdefault(event.event_id, []).append(event)
+    if all(
+        len(group) == 1 or not any(map(_carries_definition, group)) for group in groups.values()
+    ):
+        return dedup_events(sorted_events), []
+    kept: List[Event] = []
+    anomalies: List[TransitionAnomaly] = []
+    for group in groups.values():
+        if len(group) == 1 or not any(map(_carries_definition, group)):
+            kept.append(group[0])
+            continue
+
+        def _key(event: Event) -> str:
+            return json.dumps(event.model_dump(mode="json"), sort_keys=True)
+
+        winner = min(group, key=_key)
+        kept.append(winner)
+        reported: Set[str] = {_key(winner)}
+        for event in sorted(group, key=_key):
+            key = _key(event)
+            if key in reported:
+                continue
+            reported.add(key)
+            payload = event.payload if isinstance(event.payload, dict) else {}
+            wp_id = payload.get("wp_id")
+            anomalies.append(
+                TransitionAnomaly(
+                    event_id=event.event_id,
+                    wp_id=wp_id if isinstance(wp_id, str) and wp_id else "<unknown>",
+                    reason="duplicate_event_id_disagrees: another event with this id was kept",
+                )
+            )
+    return sorted(kept, key=status_event_sort_key), anomalies
 
 
 def _rollback_aware_order(
@@ -1021,13 +1121,11 @@ def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
     # 2. Sort: deterministic ordering
     sorted_events = sorted(status_events, key=status_event_sort_key)
 
-    # 3. Dedup
-    unique_events = dedup_events(sorted_events)
+    # 3. Dedup (a disagreeing duplicate of a referenced payload is reported)
+    unique_events, anomalies = _dedup_referenced_status_events(sorted_events)
 
     if not unique_events:
         return ReducedStatus()
-
-    anomalies: List[TransitionAnomaly] = []
 
     def _safe_lane(raw_lane: object) -> Optional[Lane]:
         if isinstance(raw_lane, Lane):
@@ -1115,7 +1213,11 @@ def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
             if event.event_id in continuity_only:
                 # Record-level continuity only: no bootstrap rule, no force
                 # exemption, no transition validation (wayfinder ADR-0008 §3).
-                held = snapped.current_lane if snapped else None
+                # Against the state the record holds now, not the group's
+                # snapshot: of two referenced writes from one state at one
+                # clock, the one folded first holds and the other is reported.
+                current = wp_states.get(wp_id)
+                held = current.current_lane if current else None
                 if _state_value(payload.from_lane) != _state_value(held):
                     anomalies.append(
                         TransitionAnomaly(

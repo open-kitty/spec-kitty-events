@@ -718,30 +718,35 @@ class StatusEvent:
         _refuse_float(data, ("event_id", "wp_id", "at"), "StatusEvent")
         evidence_data = data.get("evidence")
         review_result_data = data.get("review_result")
+        # Members are read in 12.0.0's order, so a row missing several fails on the same one.
+        event_id = data["event_id"]
+        mission_slug = data.get("mission_slug") or data.get("feature_slug", "")
+        wp_id = _wp_id(data, "StatusEvent")
         definition: DefinitionRef | None = None
         from_lane: Lane | str | None
         to_lane: Lane | str
-        if "definition" in data:
+        if data.get("definition") is not None:
             # A referenced row (13.0.0, #377): open state names, form only. An
-            # explicit ``null`` is refused, not read as a 12.x row.
+            # absent or ``null`` ``definition`` is a 12.x row, as for
+            # ``StatusTransitionPayload``.
             definition = DefinitionRef.from_dict(data["definition"])
-            if not isinstance(data["event_id"], str) or not data["event_id"]:
-                raise ValueError(f"event_id must be a non-empty string, got {data['event_id']!r}")
-            if not isinstance(data["at"], str) or not data["at"]:
-                raise ValueError(f"at must be a non-empty string, got {data['at']!r}")
             from_lane = (
                 None
                 if data["from_lane"] is None
                 else open_state_name(data["from_lane"], "from_lane")
             )
             to_lane = open_state_name(data["to_lane"], "to_lane")
+            if not isinstance(event_id, str) or not event_id:
+                raise ValueError(f"event_id must be a non-empty string, got {event_id!r}")
+            if not isinstance(data["at"], str) or not data["at"]:
+                raise ValueError(f"at must be a non-empty string, got {data['at']!r}")
         else:
             from_lane = cls._coerce_lane(data["from_lane"])
             to_lane = cls._coerce_lane(data["to_lane"])
         return cls(
-            event_id=data["event_id"],
-            mission_slug=data.get("mission_slug") or data.get("feature_slug", ""),
-            wp_id=_wp_id(data, "StatusEvent"),
+            event_id=event_id,
+            mission_slug=mission_slug,
+            wp_id=wp_id,
             from_lane=from_lane,
             to_lane=to_lane,
             at=data["at"],
@@ -2063,9 +2068,16 @@ ANOMALY_DISCONTINUOUS = "discontinuous"
 ANOMALY_DUPLICATE_DISAGREES = "duplicate_event_id_disagrees"
 
 
-def _record_key(event: StatusEvent) -> tuple[str, str]:
-    """The record's ``(at, event_id)`` order, total over any row a referenced log can hold."""
-    return (str(event.at), event.event_id if isinstance(event.event_id, str) else "")
+def _record_key(event: StatusEvent) -> tuple[str, int, str]:
+    """The record's ``(at, event_id)`` order, total over any row a referenced log can hold.
+
+    A string ``event_id`` sorts by itself; a hand-written non-string one (only
+    a 12.x row can carry one) after every string id at the same ``at``, by its
+    JSON spelling, so the order never falls back to input order.
+    """
+    if isinstance(event.event_id, str):
+        return (str(event.at), 0, event.event_id)
+    return (str(event.at), 1, json.dumps(event.event_id, sort_keys=True, default=str))
 
 
 def _anomaly(event: StatusEvent, lane_in_force: str | None, reason: str) -> dict[str, Any]:
@@ -2084,30 +2096,55 @@ def _dedup_referenced(
 ) -> tuple[list[StatusEvent], list[dict[str, Any]]]:
     """Deduplicate a log that holds referenced rows.
 
-    A group of rows sharing an ``event_id`` with no referenced row is
-    deduplicated exactly as :func:`_dedup_transitions` does. A group with one:
-    rows that agree are one event; rows that disagree keep the canonical-minimum
-    row, and each other row is reported.
+    A group of rows sharing an ``event_id`` that holds a referenced row, or a row
+    of a WP at or after that WP's first referenced row (the continuity region),
+    keeps its canonical-minimum row whatever the input order; rows that agree
+    with it are the same event, and each other row is reported. Any other group
+    is deduplicated exactly as :func:`_dedup_transitions` does. The anomalies
+    are ordered by ``event_id`` and content, never by input order.
     """
-    groups: dict[Any, list[StatusEvent]] = {}
+    groups: dict[str, list[StatusEvent]] = {}
     for event in transitions:
-        groups.setdefault(event.event_id, []).append(event)
+        groups.setdefault(json.dumps(event.event_id, sort_keys=True, default=str), []).append(event)
+    # Each WP's first referenced row, over the referenced groups' kept rows.
+    referenced_kept = [
+        min(rows, key=_canonical_key) for rows in groups.values() if any(r.referenced for r in rows)
+    ]
+    boundaries = _first_reference(referenced_kept)
+
+    def in_continuity(row: StatusEvent) -> bool:
+        boundary = boundaries.get(row.wp_id)
+        return boundary is not None and _record_key(row) >= boundary
+
     unique: list[StatusEvent] = []
-    anomalies: list[dict[str, Any]] = []
-    for rows in groups.values():
-        if not any(row.referenced for row in rows):
+    anomalies: list[tuple[str, str, dict[str, Any]]] = []
+    for group_key, rows in groups.items():
+        if not any(row.referenced or in_continuity(row) for row in rows):
             unique.extend(_dedup_transitions(rows))
             continue
         kept = min(rows, key=_canonical_key)
         unique.append(kept)
-        kept_key = _canonical_key(kept)
-        reported: set[str] = set()
+        seen = {_canonical_key(kept)}
         for row in sorted(rows, key=_canonical_key):
-            key = _canonical_key(row)
-            if key != kept_key and key not in reported:
-                reported.add(key)
-                anomalies.append(_anomaly(row, None, ANOMALY_DUPLICATE_DISAGREES))
-    return unique, anomalies
+            content = _canonical_key(row)
+            if content not in seen:
+                seen.add(content)
+                anomalies.append(
+                    (group_key, content, _anomaly(row, None, ANOMALY_DUPLICATE_DISAGREES))
+                )
+    anomalies.sort(key=lambda item: (item[0], item[1]))
+    return unique, [anomaly for _, _, anomaly in anomalies]
+
+
+def _first_reference(events: Iterable[StatusEvent]) -> dict[str, tuple[str, int, str]]:
+    """Each WP's first referenced row, by :func:`_record_key`."""
+    first: dict[str, tuple[str, int, str]] = {}
+    for event in events:
+        if event.referenced:
+            key = _record_key(event)
+            if event.wp_id not in first or key < first[event.wp_id]:
+                first[event.wp_id] = key
+    return first
 
 
 def _split_at_first_reference(
@@ -2119,12 +2156,7 @@ def _split_at_first_reference(
     only, including any later row without ``definition`` (read under
     :data:`IMPLICIT_DEFINITION`). A WP with no referenced row is all first part.
     """
-    first: dict[str, tuple[str, str]] = {}
-    for event in events:
-        if event.referenced:
-            key = _record_key(event)
-            if event.wp_id not in first or key < first[event.wp_id]:
-                first[event.wp_id] = key
+    first = _first_reference(events)
     legacy: list[StatusEvent] = []
     continuity: list[StatusEvent] = []
     for event in events:
@@ -2427,7 +2459,17 @@ def reduce_parsed(
         # fold up to its first referenced row, continuity only from it on.
         unique_events, anomalies = _dedup_referenced(transitions)
         legacy_events, continuity_events = _split_at_first_reference(unique_events)
-        sorted_events = sorted(unique_events, key=_record_key)
+        # The 12.x rows keep their own order (the approved-departure lift); the
+        # mission-level markers come from it and the continuity rows by
+        # ``(at, event_id)``, so a 12.x-only WP's markers do not move.
+        ordered_legacy = _order_transitions(legacy_events)
+        ordered_continuity = sorted(continuity_events, key=_record_key)
+        first_transition: StatusEvent | None = min(
+            [*ordered_legacy[:1], *ordered_continuity[:1]], key=_record_key
+        )
+        last_transition: StatusEvent | None = max(
+            [*ordered_legacy[-1:], *ordered_continuity[-1:]], key=_record_key
+        )
     else:
         # Step 1: Deduplicate by event_id (keep first occurrence; same-id seeds by content)
         unique_events = _dedup_transitions(transitions)
@@ -2435,6 +2477,8 @@ def reduce_parsed(
 
         # Step 2: Sort by (at, event_id) ascending
         sorted_events = _order_transitions(unique_events)
+        first_transition = sorted_events[0] if sorted_events else None
+        last_transition = sorted_events[-1] if sorted_events else None
 
     # Step 3 & 4: Iterate and apply events by from_lane continuity
     # The event's mission_slug is UNTRUSTED (verbatim from a status.events.jsonl
@@ -2444,11 +2488,13 @@ def reduce_parsed(
     # trusted feature_dir.name when the slug is empty (`slug or feature_dir.name`),
     # so this one chokepoint fail-closes all current and future path sinks.
     # An annotation-only stream has no transition to source the slug from.
-    mission_slug = safe_mission_slug(sorted_events[0].mission_slug, "") if sorted_events else ""
+    mission_slug = (
+        safe_mission_slug(first_transition.mission_slug, "") if first_transition is not None else ""
+    )
 
     if referenced:
-        wp_states, claim_writers = _fold_transitions(_order_transitions(legacy_events))
-        _fold_continuity(continuity_events, wp_states, anomalies)
+        wp_states, claim_writers = _fold_transitions(ordered_legacy)
+        _fold_continuity(ordered_continuity, wp_states, anomalies)
     else:
         wp_states, claim_writers = _fold_transitions(sorted_events)
 
@@ -2489,11 +2535,10 @@ def reduce_parsed(
 
     # ``materialized_at``/``last_event_id`` derive from the last transition
     # (deterministic). Annotations are off-axis and do not move these markers.
-    last_transition = sorted_events[-1] if sorted_events else None
     return State(
         mission_slug=mission_slug,
         materialized_at=last_transition.at if last_transition is not None else "",
-        event_count=len(sorted_events),
+        event_count=len(unique_events),
         last_event_id=last_transition.event_id if last_transition is not None else None,
         work_packages=wp_states,
         summary=summary,
