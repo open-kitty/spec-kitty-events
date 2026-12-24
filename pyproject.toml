@@ -118,6 +118,8 @@ spec_kitty_events = [
     "conformance/status_transition_parity/cases/*.json",
     "conformance/fixtures/status_diary/replay/*.jsonl",
     "conformance/fixtures/status_diary/replay/*.json",
+    "conformance/fixtures/status_diary/referenced/*.jsonl",
+    "conformance/fixtures/status_diary/referenced/*.json",
     "conformance/fixtures/work_observation/valid/*.json",
     "conformance/fixtures/work_observation/invalid/*.json",
     "conformance/fixtures/work_observation/replay/*.jsonl",
