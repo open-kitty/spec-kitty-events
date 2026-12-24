@@ -31,7 +31,8 @@ This document is the public compatibility policy for consumers of:
 status diary fold reduces some recorded logs differently. The envelope `schema_version` is
 unchanged (`3.0.0`), as are the edge table and the `Lane` values. #331 changes no payload field;
 spec-kitty-events#377, also in this release, adds the optional `definition` and open state names
-under it (see its own section below).
+under it, and spec-kitty-events#379 adds typed operational facts to the status diary (see their own
+sections below).
 
 **Interim arrangement.** Events records outcomes and keeps the record consistent; it does not
 decide which Mission transitions are legitimate. The architectural disposition "Operation Event
@@ -430,64 +431,88 @@ Ruled in by the Operator on 24 December 2026 ("Operational facts in Events 13"),
 consumer experiment found no typed way to record the facts it produces. Events owns their
 structure, record consistency, durable storage and retrieval. It does not adjudicate methodological
 legality, reviewer independence, authorisation or lifecycle progression (wayfinder ADR-0008 §3).
+The vocabulary is not a software one: a lifecycle with no commits or branches records the same
+facts (the Operator's decision of 24 December 2026).
 
 **What changed**
 
-- **A new row kind.** A status-diary row may be `kind: "operational_fact"`, decoded by
-  `spec_kitty_events.operational_fact.OperationalFactRow`. The published schema is
-  `operational_fact_row.schema.json`, generated from the same models.
+- **A new row kind.** A status-diary row may be `kind: "operational_fact"`. Its models are in
+  `spec_kitty_events.operational_fact` (`OperationalFactRow`), and the published schema
+  `operational_fact_row.schema.json` is generated from them.
 - **Common members:**
   - `event_id` (a ULID);
-  - `mission_id`, `mission_slug` and `wp_id`;
-  - `at` (RFC 3339 with offset);
-  - `actor`: a non-blank string or a structured actor of the lane row's two key sets. Unlike on a
+  - `mission_id`, `mission_slug` and `wp_id` (`wp_id` non-blank, required on every fact in `13.0.0`;
+    facts about a whole undertaking are an open question);
+  - `at` (RFC 3339 with an offset);
+  - `actor`: a non-blank string, or a structured actor of the lane row's two key sets. Unlike on a
     12.x lane row, no other value is coerced to a string, so attribution is kept as written;
   - `fact_type`, and a typed `payload`.
 - **The four types:**
-  - `admission`: `{decision: admit|exclude, content_sha, basis: {kind: review|attestation|none, ref?}, lane_event_id?}`;
+  - `admission`: `{decision: admit|exclude, content_revision, basis: {kind, ref?}, lane_event_id?}`.
+    `content_revision` is the content the decision is about (a commit, a document version);
+    `basis.kind` is Core's opaque name for what the decision rests on;
   - `contribution_boundary`: `{contribution_id}`. Before a work package's first boundary, it is in
     its implicit first contribution;
-  - `landing`: `{consolidation_id, content_sha, target_ref, target_sha, strategy}`;
+  - `landing`: `{consolidation_id, content_revision, target, target_revision?, strategy?}`: the
+    content one consolidation incorporated, and where;
   - `progression_outcome`, plus a required `definition`:
     `{occurrence, from_state?, transition: {to, event}, result: taken|refused, reason?, guard_outcomes: [{guard, result: pass|fail|indeterminate, blocking?, findings?: [{message, path?, severity?}]}], lane_event_id?}`.
     A taken move names the lane row that carried it in `lane_event_id`; a refused move writes no
     lane row. `from_state` and `transition.to` follow the open-name rule, and `blocking` is a
-    strict boolean.
-- **What each closed value means.** It types what a fact says, never whether it should have
-  happened. Core's vocabulary stays open: `occurrence`, `strategy`, `basis.ref`, a guard's name.
+    strict boolean. A guard outcome has Charter's guard/1 verdict shape (Charter ADR-0054).
+- **What a closed value means.** `decision`, `result` and a guard's `result` type what a fact says,
+  never whether it should have happened. Core's vocabulary stays open: `occurrence`, `strategy`,
+  `basis.kind`, `basis.ref`, a guard's name.
+- **Strict for producers, tolerant for readers** (the Operator's decision of 24 December 2026).
+  - A producer is held to the models and the published schema, which refuse an unknown member,
+    `fact_type` or closed value.
+  - `diary.reduce` reads tolerantly (`operational_fact.read_fact`):
+    - members it does not know are ignored, at the top level and in the payload;
+    - an unknown `fact_type` is reported (`fact_type_unknown`, with the row) and not recorded;
+    - an unknown closed value is reported (`value_unknown`, with its `path` and `value`), and the
+      fact is recorded with the value as written.
+  - **What still refuses the whole log** (`DiaryError`): a malformed member the reader knows. That
+    covers a common member (`event_id`, `mission_id`, `mission_slug`, `wp_id`, `at`, `actor`,
+    `kind`), a missing required payload member, a member of the wrong type, and a malformed
+    `definition`.
+  - The model is the gate, not the schema. The schema agrees with it except for one approximation:
+    the open-name and definition-string patterns refuse whitespace and control characters, but not
+    every non-printable code point the model refuses (a soft hyphen, an unassigned or tag
+    character; #386).
 - **The fold** (`diary.reduce`):
   - facts are recorded per work package in `(at, event_id)` order, in the new
-    `State.operational_facts`, which is emitted only when non-empty. Each fact appears as
-    validated: an absent or `null` optional member is omitted, and an absent `guard_outcomes` is
-    `[]`;
+    `State.operational_facts`, emitted only when non-empty. Each fact appears as read: members the
+    reader does not know are dropped, an absent or `null` optional member is omitted, and an absent
+    `guard_outcomes` is `[]`;
   - rows sharing an `event_id` that agree are one fact. Rows that disagree keep the
     canonical-minimum row, and each other row is reported in `State.anomalies` with its content
     (`{event_id, wp_id, fact_type, reason: "duplicate_event_id_disagrees", row}`);
   - record consistency is reported in `State.anomalies`, never refused:
-    - `lane_event_id_unknown`: a `payload.lane_event_id` names no lane row in the log;
+    - `lane_event_id_unknown`: a `payload.lane_event_id` names no lane row in the log. **Only its
+      existence is checked**: not whether the named row is the same work package's, whether the
+      fold applied it, or whether it is earlier than the fact;
     - `taken_without_lane_event_id` / `refused_with_lane_event_id`: a progression outcome that
       does not keep to the taken/refused rule above;
-    - `event_id_shared_with_lane_row`: a fact whose `event_id` is also a lane row's.
+    - `event_id_shared_with_lane_row`: a fact whose `event_id` is also a lane row's;
   - facts move no lane, no slot and no snapshot marker. No fact supersedes, validates or
     authorises another: "the newest admission in force" is the reader's own reading of the
-    ordered facts.
-- `reduce_parsed` takes a third, optional `facts` argument, and `EventStream.facts` is new.
+    ordered facts. A log of facts alone reduces with `mission_slug: ""`, since the slug is taken
+    from a lane row;
+  - `reduce_parsed` takes two more optional arguments, `facts` and `fact_anomalies`, and
+    `EventStream` gains `facts` and `fact_anomalies`.
 
 **Why major.** A `12.x` reader fails closed on a log that holds a fact row: an unknown `kind` is
 refused (`DiaryError: Unknown event kind 'operational_fact'`), so one such row makes the whole log
-unreadable to it. A producer therefore writes a fact only once every reader of that log reads
-`13.0.0`. Core has said it will write none until both this release and its service release are
-out.
-
-**The published schema** (`operational_fact_row.schema.json`) is generated from the models and
-agrees with them, with one approximation: the open-name and definition-string patterns refuse
-whitespace and control characters, but not every non-printable code point the model refuses (a
-soft hyphen, an unassigned or tag character). The model is authoritative.
+unreadable to it. **Reader prerequisite:** a producer writes a fact, as it writes a referenced lane
+row, only once every reader of that log reads it. That means this package and the Events services
+(`service-v*`, #380). The services released before #380 refuse such a log on a request route, and
+their change stream skips the row without saying so (`Resume.isUnparseable` / `ChangeFeed`) and
+stays open. The Operator decided that no `v13.0.0` tag is cut before #380 has landed, and Core has
+said it will write no fact before both are released.
 
 **Not in `13.0.0`**
-- **No CloudEvents type.** The upcaster passes a fact row through with `UNRECOGNISED_ROW`.
+- **No CloudEvents type.** The upcaster passes a fact row through with `UNRECOGNISED_ROW` (#382).
 - **No `override` fact type.** It waits on the Operator's ruling.
-- **The services** read and write facts in their own release (#380), which ships with this one.
 
 Fixtures: the replay golden `status-diary-referenced-operational-facts` (and its `-output`).
 

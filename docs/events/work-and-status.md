@@ -139,6 +139,6 @@ does not know are passed through unchanged.
 <!-- BEGIN GENERATED: schemas -->
 ## Schemas
 
-- [Schema: operational_fact_row](/events/work-and-status/operational_fact_row/) — JSON Schema operational_fact_row.
+- [Schema: operational_fact_row](/events/work-and-status/operational_fact_row/) — A status-diary row of kind operational_fact (13.0.0): an attributed fact Core produces about its operation, typed by fact_type.
 - [Schema: status_transition_payload](/events/work-and-status/status_transition_payload/) — Payload for a WPStatusChanged event describing a lane transition.
 <!-- END GENERATED: schemas -->

@@ -1,6 +1,6 @@
 ---
 title: "Schema: operational_fact_row"
-description: "JSON Schema operational_fact_row."
+description: "A status-diary row of kind operational_fact (13.0.0): an attributed fact Core produces about its operation, typed by fact_type."
 doc_status: active
 updated: 2026-12-24T00:00:00Z
 type: Integration

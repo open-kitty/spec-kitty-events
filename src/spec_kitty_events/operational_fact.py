@@ -21,7 +21,7 @@ published JSON Schema (``operational_fact_row.schema.json``) is generated from t
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Dict, List, Literal, Optional, Union
+from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Union, get_args, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, StrictBool, field_validator
 
@@ -29,7 +29,7 @@ from spec_kitty_events.definition_reference import (
     NO_SPACE_OR_CONTROL_PATTERN,
     DefinitionReference,
 )
-from spec_kitty_events.diary import decode_actor, open_state_name
+from spec_kitty_events.diary import OPERATIONAL_FACT_KIND, decode_actor, open_state_name
 
 __all__ = [
     "OPERATIONAL_FACT_KIND",
@@ -49,19 +49,19 @@ __all__ = [
     "ProgressionTransition",
 ]
 
-#: The diary ``kind`` of an operational-fact row.
-OPERATIONAL_FACT_KIND = "operational_fact"
 
 _ULID_PATTERN = "^[0-9A-HJKMNP-TV-Z]{26}$"
 #: RFC 3339 with a mandatory offset (the lane row's ``at`` form in the producer contract).
 _RFC3339_PATTERN = (
-    "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?"
-    "([Zz]|[+-][0-9]{2}:[0-9]{2})$"
+    "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]"
+    "(\\.[0-9]{1,9})?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
 )
 _FROZEN = ConfigDict(frozen=True, extra="forbid")
 
 #: A non-empty opaque string: Events checks presence only.
 _Opaque = Annotated[str, Field(min_length=1)]
+#: An identifier Events keeps as written: non-empty, no whitespace, no control or zero-width character.
+_Identifier = Annotated[str, Field(min_length=1, pattern=NO_SPACE_OR_CONTROL_PATTERN)]
 #: An open state name, by the lane row's rule (:func:`spec_kitty_events.diary.open_state_name`).
 _StateName = Annotated[str, Field(min_length=1, pattern=NO_SPACE_OR_CONTROL_PATTERN)]
 
@@ -71,7 +71,10 @@ class AdmissionBasis(BaseModel):
 
     model_config = _FROZEN
 
-    kind: Literal["review", "attestation", "none"]
+    kind: _Opaque = Field(
+        ...,
+        description="Core's name for the basis (e.g. review, attestation, none); opaque to Events",
+    )
     ref: Optional[_Opaque] = Field(None, description="A pointer to the review or attestation")
 
 
@@ -81,9 +84,11 @@ class AdmissionPayload(BaseModel):
     model_config = _FROZEN
 
     decision: Literal["admit", "exclude"]
-    content_sha: _Opaque = Field(..., description="The content the decision is about")
+    content_revision: _Opaque = Field(
+        ..., description="The content the decision is about: a commit, a document version, ..."
+    )
     basis: AdmissionBasis
-    lane_event_id: Optional[_Opaque] = Field(
+    lane_event_id: Optional[_Identifier] = Field(
         None, description="The lane row the decision was made on, when there is one"
     )
 
@@ -102,10 +107,16 @@ class LandingPayload(BaseModel):
     model_config = _FROZEN
 
     consolidation_id: _Opaque = Field(..., description="Groups the facts of one consolidation run")
-    content_sha: _Opaque = Field(..., description="The content incorporated")
-    target_ref: _Opaque
-    target_sha: _Opaque
-    strategy: _Opaque = Field(..., description="Core's name for how it was incorporated")
+    content_revision: _Opaque = Field(..., description="The content incorporated")
+    target: _Opaque = Field(
+        ..., description="Where it was incorporated: a branch, a manuscript, ..."
+    )
+    target_revision: Optional[_Opaque] = Field(
+        None, description="The target's revision after the incorporation, when it has one"
+    )
+    strategy: Optional[_Opaque] = Field(
+        None, description="Core's name for how it was incorporated, when it has one"
+    )
 
 
 class GuardFinding(BaseModel):
@@ -159,7 +170,7 @@ class ProgressionOutcomePayload(BaseModel):
     result: Literal["taken", "refused"]
     reason: Optional[_Opaque] = None
     guard_outcomes: List[GuardOutcome] = Field(default_factory=list)
-    lane_event_id: Optional[_Opaque] = None
+    lane_event_id: Optional[_Identifier] = None
 
     @field_validator("from_state")
     @classmethod
@@ -171,19 +182,43 @@ def _fact_row_schema(schema: Dict[str, Any]) -> None:
     """The published form of ``actor``: a non-blank string or one of the two structured key sets."""
     nullable = {"type": ["string", "null"]}
     keys = ["role", "profile", "tool", "model"]
+    four = {k: nullable for k in keys}
+    sources = ["invocation", "flag", "agent_string", "wp_frontmatter"]
     structured = [
+        {"type": "object", "properties": four, "required": keys, "additionalProperties": False},
+        # profile_source is null exactly when profile is (diary.decode_actor).
         {
             "type": "object",
-            "properties": {k: nullable for k in members},
-            "required": members,
+            "properties": {
+                **four,
+                "profile": {"type": "string"},
+                "profile_source": {"enum": sources},
+            },
+            "required": [*keys, "profile_source"],
             "additionalProperties": False,
-        }
-        for members in (keys, [*keys, "profile_source"])
+        },
+        {
+            "type": "object",
+            "properties": {**four, "profile": {"type": "null"}, "profile_source": {"type": "null"}},
+            "required": [*keys, "profile_source"],
+            "additionalProperties": False,
+        },
     ]
     schema["properties"]["actor"]["anyOf"] = [
         {"type": "string", "pattern": "\\S"},
         *structured,
     ]
+
+
+def _actor_as_written(value: Any) -> Any:
+    """Attribution as written: no coercion of a non-string scalar (unlike a 12.x lane row)."""
+    if isinstance(value, str):
+        if not value.strip():
+            raise ValueError("actor must not be blank")
+        return value
+    if isinstance(value, dict):
+        return decode_actor(value)
+    raise ValueError(f"actor must be a string or a structured actor, got {type(value).__name__}")
 
 
 class _FactRow(BaseModel):
@@ -195,7 +230,7 @@ class _FactRow(BaseModel):
     event_id: str = Field(..., pattern=_ULID_PATTERN, description="ULID of the fact")
     mission_id: _Opaque
     mission_slug: _Opaque
-    wp_id: _Opaque
+    wp_id: _Identifier
     at: str = Field(..., pattern=_RFC3339_PATTERN, description="When the fact occurred")
     actor: Union[_Opaque, Dict[str, Any]] = Field(
         ...,
@@ -205,16 +240,7 @@ class _FactRow(BaseModel):
     @field_validator("actor", mode="before")
     @classmethod
     def _actor(cls, value: Any) -> Any:
-        """Attribution as written: no coercion of a non-string scalar (unlike a 12.x lane row)."""
-        if isinstance(value, str):
-            if not value.strip():
-                raise ValueError("actor must not be blank")
-            return value
-        if isinstance(value, dict):
-            return decode_actor(value)
-        raise ValueError(
-            f"actor must be a string or a structured actor, got {type(value).__name__}"
-        )
+        return _actor_as_written(value)
 
 
 class AdmissionFact(_FactRow):
@@ -243,7 +269,14 @@ class ProgressionOutcomeFact(_FactRow):
 #: One operational-fact row, discriminated by ``fact_type``.
 OperationalFact = Annotated[
     Union[AdmissionFact, ContributionBoundaryFact, LandingFact, ProgressionOutcomeFact],
-    Field(discriminator="fact_type"),
+    Field(
+        discriminator="fact_type",
+        title="OperationalFactRow",
+        description=(
+            "A status-diary row of kind operational_fact (13.0.0): an attributed fact Core produces "
+            "about its operation, typed by fact_type. Strict for producers; readers read it tolerantly."
+        ),
+    ),
 ]
 
 
@@ -254,3 +287,124 @@ class OperationalFactRow(RootModel[OperationalFact]):
         """The row as written: unset optional members are omitted."""
         data: Dict[str, Any] = self.root.model_dump(mode="json", exclude_none=True)
         return data
+
+
+# ---------------------------------------------------------------------------
+# Tolerant reading (the Operator's decision of 24 December 2026)
+# ---------------------------------------------------------------------------
+
+#: The models a reader knows, by ``fact_type``.
+_FACT_MODELS: Dict[str, type[BaseModel]] = {
+    "admission": AdmissionFact,
+    "contribution_boundary": ContributionBoundaryFact,
+    "landing": LandingFact,
+    "progression_outcome": ProgressionOutcomeFact,
+}
+
+#: ``State.anomalies`` reasons of tolerant reading.
+ANOMALY_FACT_TYPE_UNKNOWN = "fact_type_unknown"
+ANOMALY_VALUE_UNKNOWN = "value_unknown"
+
+_Path = Tuple[Union[str, int], ...]
+
+
+class _CommonRow(BaseModel):
+    """The members every fact row carries, read before its ``fact_type`` is known."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    kind: Literal["operational_fact"]
+    event_id: str = Field(..., pattern=_ULID_PATTERN)
+    mission_id: _Opaque
+    mission_slug: _Opaque
+    wp_id: _Identifier
+    at: str = Field(..., pattern=_RFC3339_PATTERN)
+    actor: Union[_Opaque, Dict[str, Any]]
+    fact_type: _Opaque
+
+    @field_validator("actor", mode="before")
+    @classmethod
+    def _actor(cls, value: Any) -> Any:
+        return _actor_as_written(value)
+
+
+def _members(annotation: Any) -> Tuple[Optional[type[BaseModel]], bool, Tuple[Any, ...]]:
+    """What a field holds: a nested model (and whether in a list), or the values of a closed Literal."""
+    origin = get_origin(annotation)
+    if origin is Union:
+        inner = [a for a in get_args(annotation) if a is not type(None)]
+        return _members(inner[0]) if len(inner) == 1 else (None, False, ())
+    if origin in (list, List):
+        model, _, _ = _members(get_args(annotation)[0])
+        return model, True, ()
+    if origin is Literal:
+        return None, False, get_args(annotation)
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return annotation, False, ()
+    return None, False, ()
+
+
+def _tolerate(
+    model: type[BaseModel], data: Any, path: _Path, unknown: Dict[_Path, Any], top: bool
+) -> Any:
+    """``data`` without members ``model`` does not know; an unknown closed value is noted and stood in for."""
+    if not isinstance(data, dict):
+        return data
+    kept: Dict[str, Any] = {}
+    for name, field in model.model_fields.items():
+        if name not in data:
+            continue
+        value = data[name]
+        nested, in_list, literals = _members(field.annotation)
+        if literals and not (top and name in ("kind", "fact_type")) and value not in literals:
+            unknown[(*path, name)] = value
+            value = literals[0]
+        elif nested is not None and in_list and isinstance(value, list):
+            value = [
+                _tolerate(nested, item, (*path, name, i), unknown, False)
+                for i, item in enumerate(value)
+            ]
+        elif nested is not None:
+            value = _tolerate(nested, value, (*path, name), unknown, False)
+        kept[name] = value
+    return kept
+
+
+def _put(target: Any, path: _Path, value: Any) -> None:
+    for step in path[:-1]:
+        target = target[step]
+    target[path[-1]] = value
+
+
+def read_fact(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Read one fact row as a reader does: tolerant of what a later producer may add.
+
+    Members the reader does not know are ignored, at the top level and in the
+    payload. An unknown ``fact_type`` is reported (``fact_type_unknown``) and
+    the row is not recorded; an unknown value of a closed member (``decision``,
+    a guard's ``result``, ...) is reported (``value_unknown``) and the fact is
+    recorded with the value as written. Anything else malformed, a common
+    member or a ``definition`` included, raises ``ValueError`` (pydantic's
+    ``ValidationError``): the row cannot be read. Producers are held to the
+    strict models and the published schema.
+    """
+    common = _CommonRow.model_validate(row)
+    model = _FACT_MODELS.get(common.fact_type)
+    base = {"event_id": common.event_id, "wp_id": common.wp_id, "fact_type": common.fact_type}
+    if model is None:
+        return None, [{**base, "reason": ANOMALY_FACT_TYPE_UNKNOWN, "row": row}]
+    unknown: Dict[_Path, Any] = {}
+    probe = _tolerate(model, row, (), unknown, True)
+    fact: Dict[str, Any] = model.model_validate(probe).model_dump(mode="json", exclude_none=True)
+    anomalies = []
+    for path, value in unknown.items():
+        _put(fact, path, value)
+        anomalies.append(
+            {
+                **base,
+                "reason": ANOMALY_VALUE_UNKNOWN,
+                "path": ".".join(map(str, path)),
+                "value": value,
+            }
+        )
+    return fact, anomalies
