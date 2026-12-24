@@ -3049,7 +3049,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "#377: an authored research-inquiry lifecycle written with a definition reference. WP01 open -> investigating -> challenged -> investigating (the back-edge) -> accepted; WP02 open -> investigating -> rejected, with an agreeing duplicate. Open state names reduce to the states as written; no terminal set applies",
+      "notes": "#377: an authored research-inquiry lifecycle written with a definition reference. WP01 null -> proposed -> investigating -> challenged -> investigating (the back-edge) -> accepted; WP02 null -> proposed -> investigating -> rejected, with an agreeing duplicate. Open state names reduce to the states as written; no terminal set applies",
       "min_version": "13.0.0"
     },
     {
@@ -3067,7 +3067,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "#377: record-level continuity only. Referenced rows whose from_lane is not the state the record holds (a stale exit, a forced row, a migration: actor) are not applied and are reported; a duplicate event_id with a disagreeing payload keeps the canonical-minimum row and reports the other",
+      "notes": "#377: record-level continuity only. Referenced rows whose from_lane is not the state the record holds (a stale exit, a forced row, a migration: actor, a null from_lane on a WP holding a state, a named one on a WP holding none) are not applied and are reported; a duplicate event_id with a disagreeing payload keeps the canonical-minimum row and reports the other",
       "min_version": "13.0.0"
     },
     {
@@ -3076,7 +3076,7 @@
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_referenced_anomalies.jsonl (#377): WP01 accepted, WP02 challenged, four anomalies",
+      "notes": "Golden reduce() output for status_diary_referenced_anomalies.jsonl (#377): WP01 accepted, WP02 investigating, six anomalies (WP03 holds no state)",
       "min_version": "13.0.0"
     },
     {
@@ -3085,7 +3085,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "#377: a mixed log. WP01 folds its 12.x rows with the frozen rules (the planned -> claimed claim sidecar) up to its first referenced row and by continuity only from it, an unreferenced row after it included, recording a change of definition; WP02 is 12.x only (a stale rejection after done is dropped); WP03's referenced in_review exit writes no verdict slot",
+      "notes": "#377: a mixed log. WP01 folds its 12.x rows with the frozen rules (the planned -> claimed claim sidecar) up to its first referenced row and by continuity only from it, an unreferenced row after it included, recording a change of definition; WP02 is 12.x only (a stale rejection after done is dropped); WP03's referenced null -> in_review -> planned writes no verdict slot: the incumbent names carry no meaning under a definition",
       "min_version": "13.0.0"
     },
     {

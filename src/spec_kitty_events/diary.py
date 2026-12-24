@@ -319,6 +319,11 @@ IMPLICIT_DEFINITION = DefinitionRef(
 )
 
 
+def _state_name(value: Lane | str | None) -> str | None:
+    """A row's state as a plain name (``None`` stays ``None``: no state held)."""
+    return None if value is None else str(value)
+
+
 def open_state_name(value: Any, member: str = "state") -> str:
     """Return *value* if it is a well-formed open state name, else raise ``ValueError``.
 
@@ -637,8 +642,9 @@ class StatusEvent:
     mission_slug: str  # e.g. "034-feature-name"
     wp_id: str  # e.g. "WP01"
     # ``Lane`` on a 12.x row; the open state name as written (``str``) on a
-    # referenced row (``definition`` set, spec-kitty-events#377).
-    from_lane: Lane | str
+    # referenced row (``definition`` set, spec-kitty-events#377), whose
+    # ``from_lane`` may be ``None``: no state held.
+    from_lane: Lane | str | None
     to_lane: Lane | str
     at: str  # ISO 8601 UTC
     # ``str`` identity OR a ``{role, profile, tool, model}`` structured
@@ -670,7 +676,7 @@ class StatusEvent:
             "event_id": self.event_id,
             "mission_slug": self.mission_slug,
             "wp_id": self.wp_id,
-            "from_lane": str(self.from_lane),
+            "from_lane": _state_name(self.from_lane),
             "to_lane": str(self.to_lane),
             "at": self.at,
             "actor": self.actor,
@@ -704,7 +710,7 @@ class StatusEvent:
         evidence_data = data.get("evidence")
         review_result_data = data.get("review_result")
         definition: DefinitionRef | None = None
-        from_lane: Lane | str
+        from_lane: Lane | str | None
         to_lane: Lane | str
         if "definition" in data:
             # A referenced row (13.0.0, #377): open state names, form only. An
@@ -714,7 +720,11 @@ class StatusEvent:
                 raise ValueError(f"event_id must be a non-empty string, got {data['event_id']!r}")
             if not isinstance(data["at"], str) or not data["at"]:
                 raise ValueError(f"at must be a non-empty string, got {data['at']!r}")
-            from_lane = open_state_name(data["from_lane"], "from_lane")
+            from_lane = (
+                None
+                if data["from_lane"] is None
+                else open_state_name(data["from_lane"], "from_lane")
+            )
             to_lane = open_state_name(data["to_lane"], "to_lane")
         else:
             from_lane = cls._coerce_lane(data["from_lane"])
@@ -2053,7 +2063,7 @@ def _anomaly(event: StatusEvent, lane_in_force: str | None, reason: str) -> dict
     return {
         "event_id": event.event_id,
         "wp_id": event.wp_id,
-        "from_lane": str(event.from_lane),
+        "from_lane": _state_name(event.from_lane),
         "to_lane": str(event.to_lane),
         "lane_in_force": lane_in_force,
         "reason": reason,
@@ -2152,19 +2162,22 @@ def _fold_continuity(
 ) -> None:
     """Fold rows by record-level continuity only, in ``(at, event_id)`` order.
 
-    A row applies when the record holds no state for its WP or its
-    ``from_lane`` names the state the record holds. Otherwise it is not applied
-    and is reported (:data:`ANOMALY_DISCONTINUOUS`). Nothing else is judged: no
+    A row applies when its ``from_lane`` names the state the record holds for
+    its WP, ``None`` standing for no state held (a WP's first referenced row).
+    Otherwise it is not applied and is reported (:data:`ANOMALY_DISCONTINUOUS`):
+    a ``None`` ``from_lane`` on a WP that holds a state, and a named one on a WP
+    that holds none, alike. Nothing else is judged: no
     terminal set, rollback family, approval lift, seed authority or ``force``
     exemption (wayfinder ADR-0008 §3). A change of ``definition`` is recorded
     as it is.
     """
     for event in sorted(events, key=_record_key):
         current = wp_states.get(event.wp_id)
-        if current is None or current.get("lane") == str(event.from_lane):
+        held = None if current is None else current.get("lane")
+        if held == _state_name(event.from_lane):
             wp_states[event.wp_id] = _continuity_wp_state(event, current)
         else:
-            anomalies.append(_anomaly(event, current.get("lane"), ANOMALY_DISCONTINUOUS))
+            anomalies.append(_anomaly(event, held, ANOMALY_DISCONTINUOUS))
 
 
 def _runtime_only_wp_state(actor: ActorField) -> dict[str, Any]:
