@@ -74,6 +74,15 @@ order, and a real event may break continuity against a seed-set lane
 exceptions wait on the semantics of exceptional records. This is an interim
 arrangement, not a ruling that Events holds the authority over Mission
 transitions: Events records, and keeps the record consistent.
+
+Referenced rows (spec-kitty-events#377, 13.0.0). A row carrying ``definition``
+(:class:`DefinitionRef`) has open state names, form-checked only. Per WP, rows
+before its first referenced row fold with the rules above; from that row on,
+every row folds by record-level continuity only (:func:`_fold_continuity`): a
+row applies when its ``from_lane`` names the state the record holds (``None``:
+none), and is otherwise reported in :attr:`State.anomalies`, not applied. No
+rule keyed on a lane name runs on those rows. A row without ``definition`` is
+read under :data:`IMPLICIT_DEFINITION`.
 """
 
 from __future__ import annotations
