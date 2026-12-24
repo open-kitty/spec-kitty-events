@@ -249,8 +249,11 @@ from pydantic import (
 # kanban-state reducer moved to :mod:`spec_kitty_events.diary`; re-exported
 # here so every consumer finds the shared entry point at
 # ``spec_kitty_events.status.reduce``.
+from spec_kitty_events.definition_reference import (
+    NO_SPACE_OR_CONTROL_PATTERN,
+    DefinitionReference,
+)
 from spec_kitty_events.diary import (
-    DefinitionRef,
     DiaryError,
     State,
     open_state_name,
@@ -510,61 +513,12 @@ class ForceMetadata(BaseModel):
     reason: str = Field(..., min_length=1, description="Why the transition was forced")
 
 
-#: JSON Schema approximations of the two form rules; the model's validators
-#: (``diary.open_state_name``, ``diary.DefinitionRef.from_dict``, which refuse every
-#: non-printable character) are authoritative.
-_NO_SPACE_OR_CONTROL = (
-    "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$"
-)
-_DEFINITION_STRING_PATTERN = "^(?=\\S)(?!.*\\s$)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$"
-
-
-def _definition_string_patterns(schema: Dict[str, Any]) -> None:
-    for member in schema["properties"].values():
-        member["pattern"] = _DEFINITION_STRING_PATTERN
-
-
-class DefinitionReference(BaseModel):
-    """The lifecycle definition a transition was made under (13.0.0, #377).
-
-    Three opaque, non-empty strings; Events checks the form only (the one rule,
-    :meth:`spec_kitty_events.diary.DefinitionRef.from_dict`) and never checks a
-    state name against the lifecycle or consults Charter.
-    """
-
-    model_config = ConfigDict(
-        frozen=True, extra="forbid", json_schema_extra=_definition_string_patterns
-    )
-
-    lifecycle_id: str = Field(
-        ...,
-        min_length=1,
-        description="The lifecycle's id",
-    )
-    definition_ref: str = Field(
-        ...,
-        min_length=1,
-        description="The Mission Type definition the row was made under",
-    )
-    revision: str = Field(
-        ...,
-        min_length=1,
-        description="That definition's fingerprint",
-    )
-
-    @model_validator(mode="before")
-    @classmethod
-    def _check_form(cls, data: Any) -> Any:
-        DefinitionRef.from_dict(data)
-        return data
-
-
 #: A referenced payload's ``from_lane``/``to_lane`` (open state name) JSON Schema form;
 #: :func:`spec_kitty_events.diary.open_state_name` is the rule.
 _OPEN_STATE_SCHEMA: Dict[str, Any] = {
     "type": "string",
     "minLength": 1,
-    "pattern": _NO_SPACE_OR_CONTROL,
+    "pattern": NO_SPACE_OR_CONTROL_PATTERN,
 }
 
 

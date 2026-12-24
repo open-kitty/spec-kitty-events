@@ -423,6 +423,62 @@ Fixtures:
 - Not attempted: lifecycle evaluation, any mapping to the nine lanes, a shared terminal or
   outcome vocabulary, and override representation (ADR-0008 §6).
 
+
+### Also in `13.0.0`: typed operational facts in the status diary (breaking reader boundary; spec-kitty-events#379)
+
+Ruled in by the Operator on 24 December 2026 ("Operational facts in Events 13"), after Core's
+consumer experiment found no typed way to record the facts it produces. Events owns their
+structure, record consistency, durable storage and retrieval. It does not adjudicate methodological
+legality, reviewer independence, authorisation or lifecycle progression (wayfinder ADR-0008 §3).
+
+**What changed**
+
+- **A new row kind.** A status-diary row may be `kind: "operational_fact"`, decoded by
+  `spec_kitty_events.operational_fact.OperationalFactRow`. The published schema is
+  `operational_fact_row.schema.json`, generated from the same models.
+- **Common members:**
+  - `event_id` (a ULID);
+  - `mission_id`, `mission_slug` and `wp_id`;
+  - `at` (RFC 3339 with offset);
+  - `actor` (the lane row's encoding);
+  - `fact_type`, and a typed `payload`.
+- **The four types:**
+  - `admission`: `{decision: admit|exclude, content_sha, basis: {kind: review|attestation|none, ref?}, lane_event_id?}`;
+  - `contribution_boundary`: `{contribution_id}`. Before a work package's first boundary, it is in
+    its implicit first contribution;
+  - `landing`: `{consolidation_id, content_sha, target_ref, target_sha, strategy}`;
+  - `progression_outcome`, plus a required `definition`:
+    `{occurrence, from_state?, transition: {to, event}, result: taken|refused, reason?, guard_outcomes: [{guard, result: pass|fail|indeterminate, blocking?, findings?: [{message, path?, severity?}]}], lane_event_id?}`.
+    `lane_event_id` is required when the result is `taken` and absent when it is `refused`, because
+    a refused move writes no lane row. `from_state` and `transition.to` follow the open-name rule.
+- **What each closed value means.** It types what a fact says, never whether it should have
+  happened. Core's vocabulary stays open: `occurrence`, `strategy`, `basis.ref`, a guard's name.
+- **The fold** (`diary.reduce`):
+  - facts are recorded per work package in `(at, event_id)` order, in the new
+    `State.operational_facts`, which is emitted only when non-empty. Each fact appears as
+    validated, with unset optional members omitted;
+  - rows sharing an `event_id` that agree are one fact. Rows that disagree keep the
+    canonical-minimum row, and each other row is reported in `State.anomalies`
+    (`{event_id, wp_id, fact_type, reason: "duplicate_event_id_disagrees"}`);
+  - a `payload.lane_event_id` that names no lane row in the log is reported
+    (`reason: "lane_event_id_unknown"`), never refused;
+  - facts move no lane, no slot and no snapshot marker. No fact supersedes, validates or
+    authorises another: "the newest admission in force" is the reader's own reading of the
+    ordered facts.
+- `reduce_parsed` takes a third, optional `facts` argument, and `EventStream.facts` is new.
+
+**Why major.** A `12.x` reader fails closed on a log that holds a fact row: an unknown `kind` is
+refused (`DiaryError: Unknown event kind 'operational_fact'`), so one such row makes the whole log
+unreadable to it. A producer therefore writes a fact only once every reader of that log reads
+`13.0.0`. Core will write none until both this release and its service release are out.
+
+**Not in `13.0.0`**
+- **No CloudEvents type.** The upcaster passes a fact row through with `UNRECOGNISED_ROW`.
+- **No `override` fact type.** It waits on the Operator's ruling.
+- **The services** read and write facts in their own release (#380), which ships with this one.
+
+Fixtures: the replay golden `status-diary-referenced-operational-facts` (and its `-output`).
+
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
 `12.0.0` (spec-kitty-events#334; operator decision 2026-12-15) is a SemVer major. The

@@ -1,0 +1,223 @@
+{
+  "anomalies": [
+    {
+      "event_id": "01JQPFT0000000000000000F08",
+      "fact_type": "contribution_boundary",
+      "reason": "duplicate_event_id_disagrees",
+      "wp_id": "WP02"
+    },
+    {
+      "event_id": "01JQPFT0000000000000000F07",
+      "fact_type": "admission",
+      "lane_event_id": "01JQPFT0000000000000000W99",
+      "reason": "lane_event_id_unknown",
+      "wp_id": "WP02"
+    }
+  ],
+  "event_count": 2,
+  "last_event_id": "01JQPFT0000000000000000W02",
+  "materialized_at": "2026-12-24T10:02:00+00:00",
+  "mission_number": "44",
+  "mission_slug": "044-operational-facts",
+  "mission_type": "software-dev",
+  "operational_facts": {
+    "WP01": [
+      {
+        "actor": "claude",
+        "at": "2026-12-24T10:01:01+00:00",
+        "definition": {
+          "definition_ref": "kitty-specs/044-crossroads/mission-type/",
+          "lifecycle_id": "research-inquiry",
+          "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+        },
+        "event_id": "01JQPFT0000000000000000F01",
+        "fact_type": "progression_outcome",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "guard_outcomes": [
+            {
+              "blocking": true,
+              "guard": "question-stated",
+              "result": "pass"
+            }
+          ],
+          "lane_event_id": "01JQPFT0000000000000000W01",
+          "occurrence": "requested",
+          "result": "taken",
+          "transition": {
+            "event": "propose",
+            "to": "proposed"
+          }
+        },
+        "wp_id": "WP01"
+      },
+      {
+        "actor": "claude",
+        "at": "2026-12-24T10:02:30+00:00",
+        "event_id": "01JQPFT0000000000000000F02",
+        "fact_type": "contribution_boundary",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "contribution_id": "WP01-c2"
+        },
+        "wp_id": "WP01"
+      },
+      {
+        "actor": "claude",
+        "at": "2026-12-24T10:03:00+00:00",
+        "definition": {
+          "definition_ref": "kitty-specs/044-crossroads/mission-type/",
+          "lifecycle_id": "research-inquiry",
+          "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+        },
+        "event_id": "01JQPFT0000000000000000F03",
+        "fact_type": "progression_outcome",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "from_state": "investigating",
+          "guard_outcomes": [
+            {
+              "blocking": true,
+              "findings": [
+                {
+                  "message": "no source cited",
+                  "path": "research.md",
+                  "severity": "error"
+                }
+              ],
+              "guard": "evidence-cited",
+              "result": "fail"
+            }
+          ],
+          "occurrence": "requested",
+          "reason": "blocking guard failed",
+          "result": "refused",
+          "transition": {
+            "event": "accept",
+            "to": "accepted"
+          }
+        },
+        "wp_id": "WP01"
+      },
+      {
+        "actor": "reviewer-renata",
+        "at": "2026-12-24T10:04:00+00:00",
+        "event_id": "01JQPFT0000000000000000F04",
+        "fact_type": "admission",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "basis": {
+            "kind": "review",
+            "ref": "review-cycle://WP01/1"
+          },
+          "content_sha": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+          "decision": "admit",
+          "lane_event_id": "01JQPFT0000000000000000W02"
+        },
+        "wp_id": "WP01"
+      },
+      {
+        "actor": "claude",
+        "at": "2026-12-24T10:05:00+00:00",
+        "event_id": "01JQPFT0000000000000000F05",
+        "fact_type": "landing",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "consolidation_id": "cons-1",
+          "content_sha": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+          "strategy": "squash",
+          "target_ref": "refs/heads/main",
+          "target_sha": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+        },
+        "wp_id": "WP01"
+      },
+      {
+        "actor": "claude",
+        "at": "2026-12-24T10:06:00+00:00",
+        "event_id": "01JQPFT0000000000000000F06",
+        "fact_type": "admission",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "basis": {
+            "kind": "none"
+          },
+          "content_sha": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+          "decision": "exclude"
+        },
+        "wp_id": "WP01"
+      }
+    ],
+    "WP02": [
+      {
+        "actor": "claude",
+        "at": "2026-12-24T10:01:00+00:00",
+        "event_id": "01JQPFT0000000000000000F07",
+        "fact_type": "admission",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "basis": {
+            "kind": "attestation",
+            "ref": "attest://x"
+          },
+          "content_sha": "aaaa",
+          "decision": "admit",
+          "lane_event_id": "01JQPFT0000000000000000W99"
+        },
+        "wp_id": "WP02"
+      },
+      {
+        "actor": "claude",
+        "at": "2026-12-24T10:02:00+00:00",
+        "event_id": "01JQPFT0000000000000000F08",
+        "fact_type": "contribution_boundary",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "contribution_id": "WP02-c2"
+        },
+        "wp_id": "WP02"
+      }
+    ]
+  },
+  "summary": {
+    "approved": 0,
+    "blocked": 0,
+    "canceled": 0,
+    "claimed": 0,
+    "done": 0,
+    "for_review": 0,
+    "in_progress": 0,
+    "in_review": 0,
+    "investigating": 1,
+    "planned": 0
+  },
+  "work_packages": {
+    "WP01": {
+      "actor": "claude",
+      "definition": {
+        "definition_ref": "kitty-specs/044-crossroads/mission-type/",
+        "lifecycle_id": "research-inquiry",
+        "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+      },
+      "force_count": 0,
+      "lane": "investigating",
+      "last_event_id": "01JQPFT0000000000000000W02",
+      "last_transition_at": "2026-12-24T10:02:00+00:00"
+    }
+  }
+}

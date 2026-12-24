@@ -1,0 +1,691 @@
+{
+  "$defs": {
+    "AdmissionBasis": {
+      "additionalProperties": false,
+      "description": "What an admission decision rests on, as Core recorded it.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "review",
+            "attestation",
+            "none"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A pointer to the review or attestation",
+          "title": "Ref"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "AdmissionBasis",
+      "type": "object"
+    },
+    "AdmissionFact": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          ],
+          "description": "Who produced it, in the lane row's encoding (diary.decode_actor)",
+          "title": "Actor"
+        },
+        "at": {
+          "description": "When the fact occurred",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})$",
+          "title": "At",
+          "type": "string"
+        },
+        "event_id": {
+          "description": "ULID of the fact",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "fact_type": {
+          "const": "admission",
+          "title": "Fact Type",
+          "type": "string"
+        },
+        "kind": {
+          "const": "operational_fact",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mission_id": {
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "mission_slug": {
+          "minLength": 1,
+          "title": "Mission Slug",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AdmissionPayload"
+        },
+        "wp_id": {
+          "minLength": 1,
+          "title": "Wp Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "event_id",
+        "mission_id",
+        "mission_slug",
+        "wp_id",
+        "at",
+        "actor",
+        "fact_type",
+        "payload"
+      ],
+      "title": "AdmissionFact",
+      "type": "object"
+    },
+    "AdmissionPayload": {
+      "additionalProperties": false,
+      "description": "A decision to admit or exclude content of a work package.",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/AdmissionBasis"
+        },
+        "content_sha": {
+          "description": "The content the decision is about",
+          "minLength": 1,
+          "title": "Content Sha",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "admit",
+            "exclude"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "lane_event_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The lane row the decision was made on, when there is one",
+          "title": "Lane Event Id"
+        }
+      },
+      "required": [
+        "decision",
+        "content_sha",
+        "basis"
+      ],
+      "title": "AdmissionPayload",
+      "type": "object"
+    },
+    "ContributionBoundaryFact": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          ],
+          "description": "Who produced it, in the lane row's encoding (diary.decode_actor)",
+          "title": "Actor"
+        },
+        "at": {
+          "description": "When the fact occurred",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})$",
+          "title": "At",
+          "type": "string"
+        },
+        "event_id": {
+          "description": "ULID of the fact",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "fact_type": {
+          "const": "contribution_boundary",
+          "title": "Fact Type",
+          "type": "string"
+        },
+        "kind": {
+          "const": "operational_fact",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mission_id": {
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "mission_slug": {
+          "minLength": 1,
+          "title": "Mission Slug",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ContributionBoundaryPayload"
+        },
+        "wp_id": {
+          "minLength": 1,
+          "title": "Wp Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "event_id",
+        "mission_id",
+        "mission_slug",
+        "wp_id",
+        "at",
+        "actor",
+        "fact_type",
+        "payload"
+      ],
+      "title": "ContributionBoundaryFact",
+      "type": "object"
+    },
+    "ContributionBoundaryPayload": {
+      "additionalProperties": false,
+      "description": "The start of a new contribution; before the first, a WP is in its implicit first one.",
+      "properties": {
+        "contribution_id": {
+          "minLength": 1,
+          "title": "Contribution Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contribution_id"
+      ],
+      "title": "ContributionBoundaryPayload",
+      "type": "object"
+    },
+    "DefinitionReference": {
+      "additionalProperties": false,
+      "description": "The lifecycle definition a transition was made under (13.0.0, #377).\n\nThree opaque, non-empty strings; Events checks the form only (the one rule,\n:meth:`spec_kitty_events.diary.DefinitionRef.from_dict`) and never checks a\nstate name against the lifecycle or consults Charter.",
+      "properties": {
+        "definition_ref": {
+          "description": "The Mission Type definition the row was made under",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s$)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$",
+          "title": "Definition Ref",
+          "type": "string"
+        },
+        "lifecycle_id": {
+          "description": "The lifecycle's id",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s$)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$",
+          "title": "Lifecycle Id",
+          "type": "string"
+        },
+        "revision": {
+          "description": "That definition's fingerprint",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s$)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$",
+          "title": "Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lifecycle_id",
+        "definition_ref",
+        "revision"
+      ],
+      "title": "DefinitionReference",
+      "type": "object"
+    },
+    "GuardFinding": {
+      "additionalProperties": false,
+      "description": "One finding of a guard evaluation (Charter ADR-0054's guard/1 verdict shape).",
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Severity"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "GuardFinding",
+      "type": "object"
+    },
+    "GuardOutcome": {
+      "additionalProperties": false,
+      "description": "The outcome of one guard Core evaluated.",
+      "properties": {
+        "blocking": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocking"
+        },
+        "findings": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/GuardFinding"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Findings"
+        },
+        "guard": {
+          "minLength": 1,
+          "title": "Guard",
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "pass",
+            "fail",
+            "indeterminate"
+          ],
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "guard",
+        "result"
+      ],
+      "title": "GuardOutcome",
+      "type": "object"
+    },
+    "LandingFact": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          ],
+          "description": "Who produced it, in the lane row's encoding (diary.decode_actor)",
+          "title": "Actor"
+        },
+        "at": {
+          "description": "When the fact occurred",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})$",
+          "title": "At",
+          "type": "string"
+        },
+        "event_id": {
+          "description": "ULID of the fact",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "fact_type": {
+          "const": "landing",
+          "title": "Fact Type",
+          "type": "string"
+        },
+        "kind": {
+          "const": "operational_fact",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mission_id": {
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "mission_slug": {
+          "minLength": 1,
+          "title": "Mission Slug",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/LandingPayload"
+        },
+        "wp_id": {
+          "minLength": 1,
+          "title": "Wp Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "event_id",
+        "mission_id",
+        "mission_slug",
+        "wp_id",
+        "at",
+        "actor",
+        "fact_type",
+        "payload"
+      ],
+      "title": "LandingFact",
+      "type": "object"
+    },
+    "LandingPayload": {
+      "additionalProperties": false,
+      "description": "The content one consolidation incorporated for a work package.",
+      "properties": {
+        "consolidation_id": {
+          "description": "Groups the facts of one consolidation run",
+          "minLength": 1,
+          "title": "Consolidation Id",
+          "type": "string"
+        },
+        "content_sha": {
+          "description": "The content incorporated",
+          "minLength": 1,
+          "title": "Content Sha",
+          "type": "string"
+        },
+        "strategy": {
+          "description": "Core's name for how it was incorporated",
+          "minLength": 1,
+          "title": "Strategy",
+          "type": "string"
+        },
+        "target_ref": {
+          "minLength": 1,
+          "title": "Target Ref",
+          "type": "string"
+        },
+        "target_sha": {
+          "minLength": 1,
+          "title": "Target Sha",
+          "type": "string"
+        }
+      },
+      "required": [
+        "consolidation_id",
+        "content_sha",
+        "target_ref",
+        "target_sha",
+        "strategy"
+      ],
+      "title": "LandingPayload",
+      "type": "object"
+    },
+    "ProgressionOutcomeFact": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          ],
+          "description": "Who produced it, in the lane row's encoding (diary.decode_actor)",
+          "title": "Actor"
+        },
+        "at": {
+          "description": "When the fact occurred",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})$",
+          "title": "At",
+          "type": "string"
+        },
+        "definition": {
+          "$ref": "#/$defs/DefinitionReference",
+          "description": "The definition the progression was evaluated under"
+        },
+        "event_id": {
+          "description": "ULID of the fact",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "fact_type": {
+          "const": "progression_outcome",
+          "title": "Fact Type",
+          "type": "string"
+        },
+        "kind": {
+          "const": "operational_fact",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mission_id": {
+          "minLength": 1,
+          "title": "Mission Id",
+          "type": "string"
+        },
+        "mission_slug": {
+          "minLength": 1,
+          "title": "Mission Slug",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ProgressionOutcomePayload"
+        },
+        "wp_id": {
+          "minLength": 1,
+          "title": "Wp Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "event_id",
+        "mission_id",
+        "mission_slug",
+        "wp_id",
+        "at",
+        "actor",
+        "fact_type",
+        "definition",
+        "payload"
+      ],
+      "title": "ProgressionOutcomeFact",
+      "type": "object"
+    },
+    "ProgressionOutcomePayload": {
+      "additionalProperties": false,
+      "description": "A progression attempted after an occurrence or a mover's request: taken or refused.\n\n``lane_event_id`` names the lane row that carried the move: required when the\nresult is ``taken``, absent when it is ``refused`` (a refused move writes no lane\nrow). Whether it names a row in the log is record consistency, reported by the\nreducer and never refused here.",
+      "properties": {
+        "from_state": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The state held; null for none",
+          "title": "From State"
+        },
+        "guard_outcomes": {
+          "items": {
+            "$ref": "#/$defs/GuardOutcome"
+          },
+          "title": "Guard Outcomes",
+          "type": "array"
+        },
+        "lane_event_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lane Event Id"
+        },
+        "occurrence": {
+          "description": "What prompted it, e.g. landed or requested",
+          "minLength": 1,
+          "title": "Occurrence",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "result": {
+          "enum": [
+            "taken",
+            "refused"
+          ],
+          "title": "Result",
+          "type": "string"
+        },
+        "transition": {
+          "$ref": "#/$defs/ProgressionTransition"
+        }
+      },
+      "required": [
+        "occurrence",
+        "transition",
+        "result"
+      ],
+      "title": "ProgressionOutcomePayload",
+      "type": "object"
+    },
+    "ProgressionTransition": {
+      "additionalProperties": false,
+      "description": "The transition a progression attempted.",
+      "properties": {
+        "event": {
+          "description": "The definition's event that names the move",
+          "minLength": 1,
+          "title": "Event",
+          "type": "string"
+        },
+        "to": {
+          "description": "The state it would move to",
+          "minLength": 1,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "event"
+      ],
+      "title": "ProgressionTransition",
+      "type": "object"
+    }
+  },
+  "$id": "spec-kitty-events/operational_fact_row",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "admission": "#/$defs/AdmissionFact",
+      "contribution_boundary": "#/$defs/ContributionBoundaryFact",
+      "landing": "#/$defs/LandingFact",
+      "progression_outcome": "#/$defs/ProgressionOutcomeFact"
+    },
+    "propertyName": "fact_type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AdmissionFact"
+    },
+    {
+      "$ref": "#/$defs/ContributionBoundaryFact"
+    },
+    {
+      "$ref": "#/$defs/LandingFact"
+    },
+    {
+      "$ref": "#/$defs/ProgressionOutcomeFact"
+    }
+  ]
+}

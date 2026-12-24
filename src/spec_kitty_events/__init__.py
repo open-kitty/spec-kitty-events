@@ -274,6 +274,7 @@ from spec_kitty_events.zeitgeist_attrs import (
 )
 
 # Status state model contracts
+from spec_kitty_events.definition_reference import DefinitionReference
 from spec_kitty_events.status import (
     Lane,
     SyncLaneV1,
@@ -288,7 +289,6 @@ from spec_kitty_events.status import (
     ReviewVerdict,
     DoneEvidence,
     ForceMetadata,
-    DefinitionReference,
     StatusTransitionPayload,
     TransitionError,
     TransitionValidationResult,

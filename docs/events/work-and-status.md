@@ -139,5 +139,6 @@ does not know are passed through unchanged.
 <!-- BEGIN GENERATED: schemas -->
 ## Schemas
 
+- [Schema: operational_fact_row](/events/work-and-status/operational_fact_row/) — JSON Schema operational_fact_row.
 - [Schema: status_transition_payload](/events/work-and-status/status_transition_payload/) — Payload for a WPStatusChanged event describing a lane transition.
 <!-- END GENERATED: schemas -->
