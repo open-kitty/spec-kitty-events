@@ -2,7 +2,7 @@
 title: Event ledger writers and readers
 description: 'Core-side map of every event log and ledger core writes and reads, the target the event ADRs set, and the cited gaps with remedies. Imported from core with its history.'
 doc_status: active
-updated: 2026-11-13T00:00:00Z
+updated: 2026-12-24T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -293,7 +293,12 @@ somewhere unexpected:
   and `ManifestCouplingTest` holds it equal to the version the conformance goldens were
   generated with, but a behaviour change no golden exercises passes that check: the 10.5.1
   approved-departure lift did until #170 ported it with a golden that covers it (G-4, closed).
-  The write service holds its own copy of that ordering (#249).
+  The write service holds its own copy of that ordering (#249). Since `13.0.0` (#377) the pin
+  attests parity for rows without `definition` only: the read service does not see `definition`,
+  folds a referenced row that uses only `Lane` names with the 12.x rules, and on its stream path
+  skips a row it cannot use (an open state name, a `null` `from_lane`) silently
+  (`RowClassifier`). Making it refuse any row that carries `definition` is a prerequisite for core
+  integrating through the services on `13` (`COMPATIBILITY.md`, 13.0.0).
 
 The history of the recent bumps shows one recurring class: the library ships reducer
 behaviour changes as **patch** releases (its `COMPATIBILITY.md` records each), and the

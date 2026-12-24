@@ -30,8 +30,9 @@ status-diary row or a `WPStatusChanged` payload) that carries
 - this package checks the name's form only: a non-empty string without whitespace or control
   characters (`diary.open_state_name`);
 - it never checks a name against a lifecycle, maps it to a `Lane`, or consults Charter;
-- `genesis` is 12.x vocabulary. On a referenced row it is a name like any other, and a Work
-  Package's first referenced row has `from_lane: null`.
+- `genesis` is 12.x vocabulary. On a referenced row it is a name like any other. A Work Package
+  without 12.x history starts its referenced rows at `from_lane: null`; one with 12.x history
+  continues from the 12.x lane it holds.
 
 `Lane` stays the closed vocabulary of 12.x rows. A consumer displays a referenced state as written.
 
