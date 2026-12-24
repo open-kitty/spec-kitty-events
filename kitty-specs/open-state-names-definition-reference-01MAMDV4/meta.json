@@ -1,0 +1,16 @@
+{
+  "created_at": "2026-12-24T16:23:43.651238+00:00",
+  "flattened": false,
+  "friendly_name": "Open state names with a definition reference (Events 13.0.0)",
+  "mid8": "01MAMDV4",
+  "mission_id": "01MAMDV4E331CGE7RVGPF89MY9",
+  "mission_number": null,
+  "mission_slug": "open-state-names-definition-reference-01MAMDV4",
+  "mission_type": "software-dev",
+  "purpose_context": "open-kitty/spec-kitty-events#377: Core's work-package rebuild records lifecycles authored by the Mission Type (wayfinder ADR-0008). Events 12's closed Lane and name-keyed fold rules refuse them; this mission opens the names for referenced rows and moves the name-keyed rules out of the record for them.",
+  "purpose_tldr": "Let a lane-transition row carry a definition reference and open state names; fold referenced rows by record-level continuity only; keep every 12.x log reading as before.",
+  "slug": "open-state-names-definition-reference-01MAMDV4",
+  "target_branch": "issue-377-open-state-names",
+  "topology": "single_branch",
+  "topology_source": "explicit"
+}
