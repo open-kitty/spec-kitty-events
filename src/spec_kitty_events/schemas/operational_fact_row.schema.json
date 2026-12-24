@@ -40,15 +40,90 @@
         "actor": {
           "anyOf": [
             {
-              "minLength": 1,
+              "pattern": "\\S",
               "type": "string"
             },
             {
-              "additionalProperties": true,
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model",
+                "profile_source"
+              ],
               "type": "object"
             }
           ],
-          "description": "Who produced it, in the lane row's encoding (diary.decode_actor)",
+          "description": "Who produced it: a non-blank string, or a structured actor (diary.decode_actor)",
           "title": "Actor"
         },
         "at": {
@@ -156,15 +231,90 @@
         "actor": {
           "anyOf": [
             {
-              "minLength": 1,
+              "pattern": "\\S",
               "type": "string"
             },
             {
-              "additionalProperties": true,
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model",
+                "profile_source"
+              ],
               "type": "object"
             }
           ],
-          "description": "Who produced it, in the lane row's encoding (diary.decode_actor)",
+          "description": "Who produced it: a non-blank string, or a structured actor (diary.decode_actor)",
           "title": "Actor"
         },
         "at": {
@@ -373,15 +523,90 @@
         "actor": {
           "anyOf": [
             {
-              "minLength": 1,
+              "pattern": "\\S",
               "type": "string"
             },
             {
-              "additionalProperties": true,
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model",
+                "profile_source"
+              ],
               "type": "object"
             }
           ],
-          "description": "Who produced it, in the lane row's encoding (diary.decode_actor)",
+          "description": "Who produced it: a non-blank string, or a structured actor (diary.decode_actor)",
           "title": "Actor"
         },
         "at": {
@@ -488,15 +713,90 @@
         "actor": {
           "anyOf": [
             {
-              "minLength": 1,
+              "pattern": "\\S",
               "type": "string"
             },
             {
-              "additionalProperties": true,
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model",
+                "profile_source"
+              ],
               "type": "object"
             }
           ],
-          "description": "Who produced it, in the lane row's encoding (diary.decode_actor)",
+          "description": "Who produced it: a non-blank string, or a structured actor (diary.decode_actor)",
           "title": "Actor"
         },
         "at": {
@@ -561,7 +861,7 @@
     },
     "ProgressionOutcomePayload": {
       "additionalProperties": false,
-      "description": "A progression attempted after an occurrence or a mover's request: taken or refused.\n\n``lane_event_id`` names the lane row that carried the move: required when the\nresult is ``taken``, absent when it is ``refused`` (a refused move writes no lane\nrow). Whether it names a row in the log is record consistency, reported by the\nreducer and never refused here.",
+      "description": "A progression attempted after an occurrence or a mover's request: taken or refused.\n\n``lane_event_id`` names the lane row that carried a taken move; a refused move\nwrites no lane row. Whether a fact keeps to that, and whether the row it names is\nin the log, is record consistency: the reducer reports it and never refuses it.",
       "properties": {
         "from_state": {
           "anyOf": [

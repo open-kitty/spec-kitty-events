@@ -70,15 +70,50 @@ def test_a_malformed_fact_is_refused_by_the_model_and_the_schema(
     assert not _schema_validator().is_valid(row)
 
 
-def test_a_taken_progression_names_its_lane_row_and_a_refused_one_names_none() -> None:
-    taken = next(f for f in _facts() if f["payload"].get("result") == "taken")
-    refused = next(f for f in _facts() if f["payload"].get("result") == "refused")
-    taken = copy.deepcopy(taken)
+def test_progression_lane_row_rules_are_reported_not_refused() -> None:
+    """A taken outcome naming no lane row, or a refused one naming one, is an anomaly."""
+    taken = copy.deepcopy(next(f for f in _facts() if f["payload"].get("result") == "taken"))
     taken["payload"].pop("lane_event_id")
-    _refused(taken)
-    refused = copy.deepcopy(refused)
+    refused = copy.deepcopy(next(f for f in _facts() if f["payload"].get("result") == "refused"))
     refused["payload"]["lane_event_id"] = "01JQPFT0000000000000000W01"
-    _refused(refused)
+    validator = _schema_validator()
+    assert validator.is_valid(taken) and validator.is_valid(refused)
+    reasons = {
+        (a["event_id"], a["reason"]) for a in reduce([taken, refused]).to_dict()["anomalies"]
+    }
+    assert (taken["event_id"], "taken_without_lane_event_id") in reasons
+    assert (refused["event_id"], "refused_with_lane_event_id") in reasons
+
+
+@pytest.mark.parametrize("actor", [None, 5, True, [1], "  ", {"a": 1}])
+def test_attribution_is_never_coerced(actor: Any) -> None:
+    row = _fact("landing")
+    row["actor"] = actor
+    _refused(row)
+    assert not _schema_validator().is_valid(row)
+
+
+def test_a_structured_actor_is_kept_as_written() -> None:
+    row = _fact("landing")
+    row["actor"] = {"role": "implementer", "profile": "ivan", "tool": "claude", "model": None}
+    assert _schema_validator().is_valid(row)
+    kept = reduce([row]).to_dict()["operational_facts"]["WP01"][0]
+    assert kept["actor"] == row["actor"]
+
+
+def test_guard_blocking_is_a_strict_boolean() -> None:
+    row = _fact("progression_outcome")
+    row["payload"]["guard_outcomes"][0]["blocking"] = "yes"
+    _refused(row)
+    assert not _schema_validator().is_valid(row)
+
+
+def test_a_fact_sharing_an_id_with_a_lane_row_is_reported() -> None:
+    lane = next(r for r in load_replay_stream(GOLDEN) if r.get("kind") is None)
+    row = _fact("landing")
+    row["event_id"] = lane["event_id"]
+    anomalies = reduce([lane, row]).to_dict()["anomalies"]
+    assert [a["reason"] for a in anomalies] == ["event_id_shared_with_lane_row"]
 
 
 def test_every_golden_fact_row_is_valid_against_the_published_schema() -> None:

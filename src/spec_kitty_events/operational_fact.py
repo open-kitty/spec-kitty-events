@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, RootModel, StrictBool, field_validator
 
 from spec_kitty_events.definition_reference import (
     NO_SPACE_OR_CONTROL_PATTERN,
@@ -125,7 +125,7 @@ class GuardOutcome(BaseModel):
 
     guard: _Opaque
     result: Literal["pass", "fail", "indeterminate"]
-    blocking: Optional[bool] = None
+    blocking: Optional[StrictBool] = None
     findings: Optional[List[GuardFinding]] = None
 
 
@@ -146,10 +146,9 @@ class ProgressionTransition(BaseModel):
 class ProgressionOutcomePayload(BaseModel):
     """A progression attempted after an occurrence or a mover's request: taken or refused.
 
-    ``lane_event_id`` names the lane row that carried the move: required when the
-    result is ``taken``, absent when it is ``refused`` (a refused move writes no lane
-    row). Whether it names a row in the log is record consistency, reported by the
-    reducer and never refused here.
+    ``lane_event_id`` names the lane row that carried a taken move; a refused move
+    writes no lane row. Whether a fact keeps to that, and whether the row it names is
+    in the log, is record consistency: the reducer reports it and never refuses it.
     """
 
     model_config = _FROZEN
@@ -167,19 +166,30 @@ class ProgressionOutcomePayload(BaseModel):
     def _open_name(cls, value: Optional[str]) -> Optional[str]:
         return None if value is None else open_state_name(value, "from_state")
 
-    @model_validator(mode="after")
-    def _lane_row_iff_taken(self) -> "ProgressionOutcomePayload":
-        if self.result == "taken" and self.lane_event_id is None:
-            raise ValueError("a taken progression names the lane row that carried it")
-        if self.result == "refused" and self.lane_event_id is not None:
-            raise ValueError("a refused progression writes no lane row; omit lane_event_id")
-        return self
+
+def _fact_row_schema(schema: Dict[str, Any]) -> None:
+    """The published form of ``actor``: a non-blank string or one of the two structured key sets."""
+    nullable = {"type": ["string", "null"]}
+    keys = ["role", "profile", "tool", "model"]
+    structured = [
+        {
+            "type": "object",
+            "properties": {k: nullable for k in members},
+            "required": members,
+            "additionalProperties": False,
+        }
+        for members in (keys, [*keys, "profile_source"])
+    ]
+    schema["properties"]["actor"]["anyOf"] = [
+        {"type": "string", "pattern": "\\S"},
+        *structured,
+    ]
 
 
 class _FactRow(BaseModel):
     """Members every operational-fact row carries."""
 
-    model_config = _FROZEN
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_fact_row_schema)
 
     kind: Literal["operational_fact"]
     event_id: str = Field(..., pattern=_ULID_PATTERN, description="ULID of the fact")
@@ -188,15 +198,23 @@ class _FactRow(BaseModel):
     wp_id: _Opaque
     at: str = Field(..., pattern=_RFC3339_PATTERN, description="When the fact occurred")
     actor: Union[_Opaque, Dict[str, Any]] = Field(
-        ..., description="Who produced it, in the lane row's encoding (diary.decode_actor)"
+        ...,
+        description="Who produced it: a non-blank string, or a structured actor (diary.decode_actor)",
     )
 
     @field_validator("actor", mode="before")
     @classmethod
     def _actor(cls, value: Any) -> Any:
-        if isinstance(value, str) and not value.strip():
-            raise ValueError("actor must be non-empty")
-        return decode_actor(value)
+        """Attribution as written: no coercion of a non-string scalar (unlike a 12.x lane row)."""
+        if isinstance(value, str):
+            if not value.strip():
+                raise ValueError("actor must not be blank")
+            return value
+        if isinstance(value, dict):
+            return decode_actor(value)
+        raise ValueError(
+            f"actor must be a string or a structured actor, got {type(value).__name__}"
+        )
 
 
 class AdmissionFact(_FactRow):
