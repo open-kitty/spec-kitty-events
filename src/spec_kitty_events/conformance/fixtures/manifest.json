@@ -1821,6 +1821,38 @@
       "min_version": "3.0.0"
     },
     {
+      "id": "wp-status-changed-referenced-open-states-valid",
+      "path": "edge_cases/valid/wp_status_changed_referenced_open_states.json",
+      "expected_result": "valid",
+      "event_type": "WPStatusChanged",
+      "notes": "#377: a referenced payload (definition set) moving between open state names under an authored research-inquiry lifecycle; no evidence needed, no lane-keyed rule applies",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "wp-status-changed-referenced-first-row-valid",
+      "path": "edge_cases/valid/wp_status_changed_referenced_first_row.json",
+      "expected_result": "valid",
+      "event_type": "WPStatusChanged",
+      "notes": "#377: a work package's first referenced payload, from no state held (null) to the authored initial state",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "wp-status-changed-unreferenced-open-state-invalid",
+      "path": "edge_cases/invalid/wp_status_changed_unreferenced_open_state.json",
+      "expected_result": "invalid",
+      "event_type": "WPStatusChanged",
+      "notes": "#377: the same open state names without definition: a 12.x payload keeps the closed Lane vocabulary and is refused",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "wp-status-changed-referenced-malformed-definition-invalid",
+      "path": "edge_cases/invalid/wp_status_changed_referenced_malformed_definition.json",
+      "expected_result": "invalid",
+      "event_type": "WPStatusChanged",
+      "notes": "#377: a definition with a key outside {lifecycle_id, definition_ref, revision} is refused; Events checks the reference's form only",
+      "min_version": "13.0.0"
+    },
+    {
       "id": "wp-status-changed-unforced-in-review-to-planned-valid",
       "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json",
       "expected_result": "valid",

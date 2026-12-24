@@ -1,5 +1,36 @@
 {
   "$defs": {
+    "DefinitionReference": {
+      "additionalProperties": false,
+      "description": "The lifecycle definition a transition was made under (13.0.0, #377).\n\nThree opaque, non-empty strings; Events checks the form only (the one rule,\n:meth:`spec_kitty_events.diary.DefinitionRef.from_dict`) and never checks a\nstate name against the lifecycle or consults Charter.",
+      "properties": {
+        "definition_ref": {
+          "description": "The Mission Type definition the row was made under",
+          "minLength": 1,
+          "title": "Definition Ref",
+          "type": "string"
+        },
+        "lifecycle_id": {
+          "description": "The lifecycle's id",
+          "minLength": 1,
+          "title": "Lifecycle Id",
+          "type": "string"
+        },
+        "revision": {
+          "description": "That definition's fingerprint",
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lifecycle_id",
+        "definition_ref",
+        "revision"
+      ],
+      "title": "DefinitionReference",
+      "type": "object"
+    },
     "DoneEvidence": {
       "description": "Evidence bundle required when a WP transitions to DONE.",
       "properties": {
@@ -180,7 +211,49 @@
   "$id": "spec-kitty-events/status_transition_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Payload for a WPStatusChanged event describing a lane transition.",
+  "allOf": [
+    {
+      "if": {
+        "anyOf": [
+          {
+            "not": {
+              "required": [
+                "definition"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "definition": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "definition"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "from_lane": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Lane"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to_lane": {
+            "$ref": "#/$defs/Lane"
+          }
+        }
+      }
+    }
+  ],
+  "description": "Payload for a WPStatusChanged event describing a lane transition.\n\nWith ``definition`` (13.0.0, #377) the payload is *referenced*: ``from_lane``\nand ``to_lane`` are open state names, kept as written (``str``), and no rule\nkeyed on a lane name applies to it. Without it, the 12.x closed ``Lane``\nvocabulary and rules hold.",
   "properties": {
     "actor": {
       "anyOf": [
@@ -194,6 +267,18 @@
       ],
       "description": "Who initiated the transition. Accepts either a plain string identifier (e.g. 'claude', 'user', 'migration') or a structured dict carrying richer audit fields such as {role, profile, tool, model}. Use ``actor_label`` for a canonical string form. The status diary (``diary.decode_actor``) accepts exactly {role, profile, tool, model}, or those four plus profile_source (one of invocation, flag, agent_string, wp_frontmatter, or null; null exactly when profile is null).",
       "title": "Actor"
+    },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DefinitionReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The lifecycle definition the transition was made under (13.0.0). Set: from_lane/to_lane are open state names and no lane-keyed rule applies. Absent: a 12.x payload, read with the closed Lane vocabulary."
     },
     "evidence": {
       "anyOf": [
@@ -223,11 +308,17 @@
           "$ref": "#/$defs/Lane"
         },
         {
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "type": "string"
+        },
+        {
           "type": "null"
         }
       ],
       "default": null,
-      "description": "Lane the WP is transitioning from (None for initial)"
+      "description": "Lane the WP is transitioning from (None for initial); an open state name when definition is set",
+      "title": "From Lane"
     },
     "mission_id": {
       "anyOf": [
@@ -289,8 +380,18 @@
       "title": "Summary"
     },
     "to_lane": {
-      "$ref": "#/$defs/Lane",
-      "description": "Lane the WP is transitioning to"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Lane"
+        },
+        {
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "type": "string"
+        }
+      ],
+      "description": "Lane the WP is transitioning to; an open state name when definition is set",
+      "title": "To Lane"
     },
     "wp_id": {
       "description": "Work-package identifier",

@@ -1,0 +1,12 @@
+{
+  "wp_id": "WP01",
+  "actor": "reviewer-renata",
+  "force": false,
+  "reason": null,
+  "execution_mode": "worktree",
+  "review_ref": null,
+  "evidence": null,
+  "mission_slug": "044-research-inquiry",
+  "from_lane": "investigating",
+  "to_lane": "accepted"
+}
