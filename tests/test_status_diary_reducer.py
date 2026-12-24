@@ -1630,6 +1630,7 @@ _GOLDEN_REPLAYS = (
     "status-diary-referenced-research-inquiry",
     "status-diary-referenced-anomalies",
     "status-diary-referenced-mixed-log",
+    "status-diary-referenced-operational-facts",
 )
 
 

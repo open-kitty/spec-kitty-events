@@ -3112,6 +3112,24 @@
       "min_version": "13.0.0"
     },
     {
+      "id": "status-diary-referenced-operational-facts",
+      "path": "status_diary/referenced/status_diary_referenced_operational_facts.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "#379: typed operational facts beside referenced lane rows. WP01: a taken progression_outcome naming its lane row, a contribution_boundary, a refused requested move with failing blocking guard findings and no lane row, an admission naming its lane row, a landing with an agreeing duplicate, a later exclude (recorded in order, no supersede rule). WP02: an admission naming no lane row in the log, and a disagreeing duplicate",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-referenced-operational-facts-output",
+      "path": "status_diary/referenced/status_diary_referenced_operational_facts_output.json",
+      "fixture_type": "reducer_output",
+      "event_type": "State",
+      "expected_result": "valid",
+      "notes": "Golden reduce() output for status_diary_referenced_operational_facts.jsonl (#379): State.operational_facts per WP in record order; two anomalies (duplicate_event_id_disagrees, lane_event_id_unknown); the lane fold is unaffected",
+      "min_version": "13.0.0"
+    },
+    {
       "id": "status-diary-referenced-mixed-log",
       "path": "status_diary/referenced/status_diary_referenced_mixed_log.jsonl",
       "fixture_type": "replay_stream",

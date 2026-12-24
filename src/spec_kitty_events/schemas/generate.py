@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 # Import all models to generate schemas for
 from spec_kitty_events.models import Event
+from spec_kitty_events.operational_fact import OperationalFact
 from spec_kitty_events.status import (
     Lane,
     SyncLaneV1,
@@ -350,6 +351,8 @@ UNION_ADAPTERS: List[tuple[str, TypeAdapter[Any]]] = [
     ("decision_point_opened_payload", _OPENED_ADAPTER),
     ("decision_point_discussing_payload", _DISCUSSING_ADAPTER),
     ("decision_point_resolved_payload", _RESOLVED_ADAPTER),
+    # 13.0.0 (#379): the status diary's operational-fact row, by fact_type.
+    ("operational_fact_row", TypeAdapter(OperationalFact)),
 ]
 
 

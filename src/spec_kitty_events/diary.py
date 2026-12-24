@@ -40,6 +40,9 @@ Row partition rules (:func:`parse_diary`):
 
 * ``kind == "annotation"`` decodes as an off-axis :class:`InnerStateChanged`
   runtime-state annotation and is folded by the reducer.
+* ``kind == "operational_fact"`` decodes as a typed operational fact
+  (:class:`spec_kitty_events.operational_fact.OperationalFactRow`, 13.0.0, #379),
+  recorded per WP in ``State.operational_facts``; it moves no lane.
 * A row carrying an unknown ``kind`` value fails loud
   (:class:`DiaryError`) -- silently skipping it would lose runtime state.
 * Any other row carrying an ``event_type`` key (mission-level events from
@@ -101,6 +104,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "ANNOTATION_KIND",
+    "OPERATIONAL_FACT_KIND",
     "IMPLICIT_DEFINITION",
     "NON_DISPLAY_LANES",
     "SNAPSHOT_FILENAME",
@@ -152,6 +156,10 @@ class DiaryError(SpecKittyEventsError):
 #: skip-and-dropped -- and are decoded by :meth:`InnerStateChanged.from_dict`,
 #: never :meth:`StatusEvent.from_dict`.
 ANNOTATION_KIND = "annotation"
+
+#: Wire discriminator for an operational-fact row (13.0.0, #379), decoded by
+#: :class:`spec_kitty_events.operational_fact.OperationalFactRow`.
+OPERATIONAL_FACT_KIND = "operational_fact"
 
 #: Filename of the derived snapshot the CLI writes next to the diary. The
 #: dossier read model reduces the diary itself; this constant names the
@@ -1082,6 +1090,9 @@ class EventStream:
 
     transitions: list[StatusEvent] = field(default_factory=list)
     annotations: list[InnerStateChanged] = field(default_factory=list)
+    #: Operational-fact rows (13.0.0, #379), as
+    #: :class:`spec_kitty_events.operational_fact.OperationalFactRow` values.
+    facts: list[Any] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -2242,6 +2253,74 @@ def _runtime_only_wp_state(actor: ActorField) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Operational facts (spec-kitty-events#379, 13.0.0)
+# ---------------------------------------------------------------------------
+
+#: ``State.anomalies`` reason: a fact's ``payload.lane_event_id`` names no lane row in the log.
+ANOMALY_LANE_EVENT_UNKNOWN = "lane_event_id_unknown"
+
+
+def _decode_fact(row: dict[str, Any]) -> Any:
+    """Validate an operational-fact row with its one authoritative model."""
+    from pydantic import ValidationError
+
+    from spec_kitty_events.operational_fact import OperationalFactRow
+
+    try:
+        return OperationalFactRow.model_validate(row)
+    except ValidationError as exc:
+        raise DiaryError(f"Invalid operational_fact row: {exc}") from exc
+
+
+def _fact_anomaly(fact: dict[str, Any], reason: str) -> dict[str, Any]:
+    anomaly = {
+        "event_id": fact["event_id"],
+        "wp_id": fact["wp_id"],
+        "fact_type": fact["fact_type"],
+        "reason": reason,
+    }
+    if reason == ANOMALY_LANE_EVENT_UNKNOWN:
+        anomaly["lane_event_id"] = fact["payload"]["lane_event_id"]
+    return anomaly
+
+
+def _fold_facts(
+    facts: list[Any], transitions: list[StatusEvent]
+) -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]]:
+    """Record operational facts per WP in ``(at, event_id)`` order; report what is inconsistent.
+
+    Rows sharing an ``event_id`` that agree are one fact; rows that disagree keep the
+    canonical-minimum row and report the others. A ``payload.lane_event_id`` that
+    names no lane row in the log is reported, never refused. Nothing else is judged:
+    no fact supersedes, validates or authorises another (wayfinder ADR-0008 §3).
+    """
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for fact in facts:
+        row = fact.to_dict()
+        groups.setdefault(row["event_id"], []).append(row)
+    kept: list[dict[str, Any]] = []
+    anomalies: list[dict[str, Any]] = []
+    for event_id in sorted(groups):
+        rows = sorted(groups[event_id], key=lambda r: json.dumps(r, sort_keys=True))
+        kept.append(rows[0])
+        seen = {json.dumps(rows[0], sort_keys=True)}
+        for row in rows[1:]:
+            key = json.dumps(row, sort_keys=True)
+            if key not in seen:
+                seen.add(key)
+                anomalies.append(_fact_anomaly(row, ANOMALY_DUPLICATE_DISAGREES))
+    kept.sort(key=lambda r: (r["at"], r["event_id"]))
+    lane_ids = {event.event_id for event in transitions}
+    by_wp: dict[str, list[dict[str, Any]]] = {}
+    for row in kept:
+        by_wp.setdefault(row["wp_id"], []).append(row)
+        lane_event_id = row["payload"].get("lane_event_id")
+        if lane_event_id is not None and lane_event_id not in lane_ids:
+            anomalies.append(_fact_anomaly(row, ANOMALY_LANE_EVENT_UNKNOWN))
+    return by_wp, anomalies
+
+
+# ---------------------------------------------------------------------------
 # Reduced state + public entry points
 # ---------------------------------------------------------------------------
 
@@ -2264,9 +2343,13 @@ class State:
     summary: dict[str, int]  # lane -> count
     mission_number: str | None = None
     mission_type: str | None = None
-    #: Referenced rows the record did not apply, with why (13.0.0, #377).
-    #: Serialized only when non-empty, so a 12.x log's snapshot is unchanged.
+    #: Referenced rows the record did not apply, and operational facts it could
+    #: not keep consistent, with why (13.0.0, #377, #379). Serialized only when
+    #: non-empty, so a 12.x log's snapshot is unchanged.
     anomalies: list[dict[str, Any]] = field(default_factory=list)
+    #: Operational facts per WP, in record order, as written (13.0.0, #379).
+    #: Serialized only when non-empty.
+    operational_facts: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -2283,6 +2366,8 @@ class State:
         }
         if self.anomalies:
             d["anomalies"] = self.anomalies
+        if self.operational_facts:
+            d["operational_facts"] = self.operational_facts
         result: dict[str, Any] = with_tracked_mission_slug_aliases(d)
         return result
 
@@ -2301,6 +2386,7 @@ class State:
             mission_number=data.get("mission_number"),
             mission_type=data.get("mission_type"),
             anomalies=data.get("anomalies", []),
+            operational_facts=data.get("operational_facts", {}),
         )
 
 
@@ -2373,6 +2459,7 @@ def parse_diary(rows: Iterable[dict[str, Any]]) -> EventStream:
     """
     transitions: list[StatusEvent] = []
     annotations: list[InnerStateChanged] = []
+    facts: list[Any] = []
     for row in rows:
         if not isinstance(row, dict):
             raise DiaryError(f"Invalid diary row: expected JSON object, got {type(row).__name__}")
@@ -2385,6 +2472,9 @@ def parse_diary(rows: Iterable[dict[str, Any]]) -> EventStream:
                 except (KeyError, ValueError, TypeError) as exc:
                     raise DiaryError(f"Invalid annotation row: {exc}") from exc
                 continue
+            if kind == OPERATIONAL_FACT_KIND:
+                facts.append(_decode_fact(row))
+                continue
             # An unknown kind is never silently skipped — fail loud.
             raise DiaryError(f"Unknown event kind {kind!r}")
 
@@ -2395,12 +2485,13 @@ def parse_diary(rows: Iterable[dict[str, Any]]) -> EventStream:
             transitions.append(StatusEvent.from_dict(row))
         except (KeyError, ValueError, TypeError) as exc:
             raise DiaryError(f"Invalid lane-transition row: {exc}") from exc
-    return EventStream(transitions=transitions, annotations=annotations)
+    return EventStream(transitions=transitions, annotations=annotations, facts=facts)
 
 
 def reduce_parsed(
     transitions: list[StatusEvent],
     annotations: list[InnerStateChanged] | None = None,
+    facts: list[Any] | None = None,
 ) -> State:
     """Deterministically reduce parsed events (+ annotations) into a :class:`State`.
 
@@ -2442,7 +2533,8 @@ def reduce_parsed(
     ``mission_slug=""``, all zero counts, and no work packages.
     """
     annotations = annotations or []
-    if not transitions and not annotations:
+    facts = facts or []
+    if not transitions and not annotations and not facts:
         return State(
             mission_slug="",
             materialized_at="",  # No events → no last-event timestamp; stable empty string
@@ -2533,6 +2625,10 @@ def reduce_parsed(
             # A state written under a definition counts under its own name.
             summary[lane_val] = summary.get(lane_val, 0) + 1
 
+    # Operational facts (13.0.0, #379): off-axis like annotations; they move no
+    # lane and no marker.
+    operational_facts, fact_anomalies = _fold_facts(facts, unique_events)
+
     # ``materialized_at``/``last_event_id`` derive from the last transition
     # (deterministic). Annotations are off-axis and do not move these markers.
     return State(
@@ -2542,7 +2638,8 @@ def reduce_parsed(
         last_event_id=last_transition.event_id if last_transition is not None else None,
         work_packages=wp_states,
         summary=summary,
-        anomalies=anomalies,
+        anomalies=anomalies + fact_anomalies,
+        operational_facts=operational_facts,
     )
 
 
@@ -2564,4 +2661,4 @@ def reduce(events: Iterable[dict[str, Any]]) -> State:
             ``retrospective.*`` entries) are ignored, not fatal.
     """
     stream = parse_diary(events)
-    return reduce_parsed(stream.transitions, stream.annotations)
+    return reduce_parsed(stream.transitions, stream.annotations, stream.facts)

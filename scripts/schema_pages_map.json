@@ -35,6 +35,7 @@
     "work-and-status": {
       "hub": "docs/events/work-and-status.md",
       "schemas": [
+        "operational_fact_row.schema.json",
         "status_transition_payload.schema.json"
       ]
     },
