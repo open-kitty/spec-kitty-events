@@ -2256,8 +2256,15 @@ def _runtime_only_wp_state(actor: ActorField) -> dict[str, Any]:
 # Operational facts (spec-kitty-events#379, 13.0.0)
 # ---------------------------------------------------------------------------
 
-#: ``State.anomalies`` reason: a fact's ``payload.lane_event_id`` names no lane row in the log.
+#: ``State.anomalies`` reasons for operational facts (13.0.0, #379).
+#: A fact's ``payload.lane_event_id`` names no lane row in the log.
 ANOMALY_LANE_EVENT_UNKNOWN = "lane_event_id_unknown"
+#: A ``taken`` progression outcome names no lane row (``lane_event_id`` absent).
+ANOMALY_TAKEN_WITHOUT_LANE_EVENT = "taken_without_lane_event_id"
+#: A ``refused`` progression outcome names a lane row, though a refused move writes none.
+ANOMALY_REFUSED_WITH_LANE_EVENT = "refused_with_lane_event_id"
+#: A fact's ``event_id`` is also a lane row's, so a ``lane_event_id`` naming it is ambiguous.
+ANOMALY_EVENT_ID_SHARED = "event_id_shared_with_lane_row"
 
 
 def _decode_fact(row: dict[str, Any]) -> Any:
@@ -2273,14 +2280,17 @@ def _decode_fact(row: dict[str, Any]) -> Any:
 
 
 def _fact_anomaly(fact: dict[str, Any], reason: str) -> dict[str, Any]:
-    anomaly = {
+    anomaly: dict[str, Any] = {
         "event_id": fact["event_id"],
         "wp_id": fact["wp_id"],
         "fact_type": fact["fact_type"],
         "reason": reason,
     }
-    if reason == ANOMALY_LANE_EVENT_UNKNOWN:
+    if fact["payload"].get("lane_event_id") is not None:
         anomaly["lane_event_id"] = fact["payload"]["lane_event_id"]
+    if reason == ANOMALY_DUPLICATE_DISAGREES:
+        # Which row was not kept, as written, so the reports of several are told apart.
+        anomaly["row"] = fact
     return anomaly
 
 
@@ -2290,8 +2300,10 @@ def _fold_facts(
     """Record operational facts per WP in ``(at, event_id)`` order; report what is inconsistent.
 
     Rows sharing an ``event_id`` that agree are one fact; rows that disagree keep the
-    canonical-minimum row and report the others. A ``payload.lane_event_id`` that
-    names no lane row in the log is reported, never refused. Nothing else is judged:
+    canonical-minimum row and report the others, each with its content. Reported,
+    never refused: a ``payload.lane_event_id`` that names no lane row in the log; a
+    ``taken`` progression that names none, or a ``refused`` one that names one; a
+    fact sharing its ``event_id`` with a lane row. Nothing else is judged:
     no fact supersedes, validates or authorises another (wayfinder ADR-0008 §3).
     """
     groups: dict[str, list[dict[str, Any]]] = {}
@@ -2314,7 +2326,15 @@ def _fold_facts(
     by_wp: dict[str, list[dict[str, Any]]] = {}
     for row in kept:
         by_wp.setdefault(row["wp_id"], []).append(row)
-        lane_event_id = row["payload"].get("lane_event_id")
+        payload = row["payload"]
+        lane_event_id = payload.get("lane_event_id")
+        if row["event_id"] in lane_ids:
+            anomalies.append(_fact_anomaly(row, ANOMALY_EVENT_ID_SHARED))
+        if row["fact_type"] == "progression_outcome":
+            if payload["result"] == "taken" and lane_event_id is None:
+                anomalies.append(_fact_anomaly(row, ANOMALY_TAKEN_WITHOUT_LANE_EVENT))
+            if payload["result"] == "refused" and lane_event_id is not None:
+                anomalies.append(_fact_anomaly(row, ANOMALY_REFUSED_WITH_LANE_EVENT))
         if lane_event_id is not None and lane_event_id not in lane_ids:
             anomalies.append(_fact_anomaly(row, ANOMALY_LANE_EVENT_UNKNOWN))
     return by_wp, anomalies

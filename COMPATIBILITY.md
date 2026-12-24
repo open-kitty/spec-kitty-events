@@ -440,7 +440,8 @@ legality, reviewer independence, authorisation or lifecycle progression (wayfind
   - `event_id` (a ULID);
   - `mission_id`, `mission_slug` and `wp_id`;
   - `at` (RFC 3339 with offset);
-  - `actor` (the lane row's encoding);
+  - `actor`: a non-blank string or a structured actor of the lane row's two key sets. Unlike on a
+    12.x lane row, no other value is coerced to a string, so attribution is kept as written;
   - `fact_type`, and a typed `payload`.
 - **The four types:**
   - `admission`: `{decision: admit|exclude, content_sha, basis: {kind: review|attestation|none, ref?}, lane_event_id?}`;
@@ -449,19 +450,24 @@ legality, reviewer independence, authorisation or lifecycle progression (wayfind
   - `landing`: `{consolidation_id, content_sha, target_ref, target_sha, strategy}`;
   - `progression_outcome`, plus a required `definition`:
     `{occurrence, from_state?, transition: {to, event}, result: taken|refused, reason?, guard_outcomes: [{guard, result: pass|fail|indeterminate, blocking?, findings?: [{message, path?, severity?}]}], lane_event_id?}`.
-    `lane_event_id` is required when the result is `taken` and absent when it is `refused`, because
-    a refused move writes no lane row. `from_state` and `transition.to` follow the open-name rule.
+    A taken move names the lane row that carried it in `lane_event_id`; a refused move writes no
+    lane row. `from_state` and `transition.to` follow the open-name rule, and `blocking` is a
+    strict boolean.
 - **What each closed value means.** It types what a fact says, never whether it should have
   happened. Core's vocabulary stays open: `occurrence`, `strategy`, `basis.ref`, a guard's name.
 - **The fold** (`diary.reduce`):
   - facts are recorded per work package in `(at, event_id)` order, in the new
     `State.operational_facts`, which is emitted only when non-empty. Each fact appears as
-    validated, with unset optional members omitted;
+    validated: an absent or `null` optional member is omitted, and an absent `guard_outcomes` is
+    `[]`;
   - rows sharing an `event_id` that agree are one fact. Rows that disagree keep the
-    canonical-minimum row, and each other row is reported in `State.anomalies`
-    (`{event_id, wp_id, fact_type, reason: "duplicate_event_id_disagrees"}`);
-  - a `payload.lane_event_id` that names no lane row in the log is reported
-    (`reason: "lane_event_id_unknown"`), never refused;
+    canonical-minimum row, and each other row is reported in `State.anomalies` with its content
+    (`{event_id, wp_id, fact_type, reason: "duplicate_event_id_disagrees", row}`);
+  - record consistency is reported in `State.anomalies`, never refused:
+    - `lane_event_id_unknown`: a `payload.lane_event_id` names no lane row in the log;
+    - `taken_without_lane_event_id` / `refused_with_lane_event_id`: a progression outcome that
+      does not keep to the taken/refused rule above;
+    - `event_id_shared_with_lane_row`: a fact whose `event_id` is also a lane row's.
   - facts move no lane, no slot and no snapshot marker. No fact supersedes, validates or
     authorises another: "the newest admission in force" is the reader's own reading of the
     ordered facts.
@@ -470,7 +476,13 @@ legality, reviewer independence, authorisation or lifecycle progression (wayfind
 **Why major.** A `12.x` reader fails closed on a log that holds a fact row: an unknown `kind` is
 refused (`DiaryError: Unknown event kind 'operational_fact'`), so one such row makes the whole log
 unreadable to it. A producer therefore writes a fact only once every reader of that log reads
-`13.0.0`. Core will write none until both this release and its service release are out.
+`13.0.0`. Core has said it will write none until both this release and its service release are
+out.
+
+**The published schema** (`operational_fact_row.schema.json`) is generated from the models and
+agrees with them, with one approximation: the open-name and definition-string patterns refuse
+whitespace and control characters, but not every non-printable code point the model refuses (a
+soft hyphen, an unassigned or tag character). The model is authoritative.
 
 **Not in `13.0.0`**
 - **No CloudEvents type.** The upcaster passes a fact row through with `UNRECOGNISED_ROW`.

@@ -4,6 +4,19 @@
       "event_id": "01JQPFT0000000000000000F08",
       "fact_type": "contribution_boundary",
       "reason": "duplicate_event_id_disagrees",
+      "row": {
+        "actor": "claude",
+        "at": "2026-12-24T10:02:00+00:00",
+        "event_id": "01JQPFT0000000000000000F08",
+        "fact_type": "contribution_boundary",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "contribution_id": "WP02-c3"
+        },
+        "wp_id": "WP02"
+      },
       "wp_id": "WP02"
     },
     {
