@@ -249,8 +249,8 @@ byte-identical.
   - all three are opaque, non-empty strings, and Events checks only their form;
   - such a row's `from_lane` and `to_lane` are open state names: any non-empty string without
     whitespace or control characters, kept as written (`str`, not `Lane`);
-  - a referenced row's `from_lane` may be `null`, meaning no state held. That is how a Work
-    Package's first referenced row starts.
+  - a referenced row's `from_lane` may be `null`, meaning no state held. That is how the first
+    referenced row of a Work Package without 12.x history starts.
 
   Events never checks a name against a lifecycle, and no module of the package imports or
   consults Charter.
@@ -322,16 +322,39 @@ predecessors, duplicates, competing writes and recovery open
 For referenced rows this release takes record-integrity choices that keep the reduction
 deterministic, without selecting an operational outcome by lifecycle:
 - a discontinuous row is kept in the log and reported, not applied;
-- a work package's first referenced row is expected from no state (`null`);
-- a disagreeing duplicate keeps its canonical-minimum row;
-- `force` and `migration:` actors carry no exemption.
+- a work package without 12.x history starts its referenced rows at `null -> <initial>`; one
+  with 12.x history continues from the 12.x lane it holds (the `-mixed-log` golden continues from
+  `claimed`);
+- a disagreeing duplicate keeps its canonical-minimum row. The minimum is computed per path:
+  the diary compares the row, `reduce_status_events` the whole event, so the two can keep
+  different rows of one disagreeing duplicate;
+- `force` and `migration:` actors carry no exemption;
+- `at` is ordered as a string, as in 12.x. Writers should use one UTC form: mixed offsets, or `Z`
+  against `+00:00`, can misorder rows, and under continuity a misordered row is dropped as an
+  anomaly;
+- on the status path, the 12.x evidence rule (`StatusTransitionPayload`'s own check) still
+  applies to a 12.x payload inside a Work Package's continuity region;
+- a continuity break is reported, not raised; a malformed referenced row still raises
+  `DiaryError` for the whole log, as in 12.x;
+- the mixed-log bridge (`_split_at_first_reference`, the continuity-region dedup) retires
+  together with `IMPLICIT_DEFINITION`.
 
 Core agreed to these (24 December 2026), and carries override authority as provenance of its own
 (ADR-0008 §6). They are interim, pending that open item, and are not a ruling on it.
 
 **Why major.** By #377, a row and a payload that `12.0.0` refused are accepted, and the closed
-vocabulary is no longer the whole wire vocabulary (`contracts/lane-vocabulary.md`). #377 itself
-refuses nothing `12.0.0` accepted, and reduces no 12.x log differently.
+vocabulary is no longer the whole wire vocabulary (`contracts/lane-vocabulary.md`). It also
+changes rows `12.0.0` accepted, because `12.0.0`'s `StatusEvent.from_dict` ignores keys it does not
+know:
+- a row with `definition: {}` or a malformed `definition` is accepted by `12.0.0` and refused by
+  `13.0.0` (`DiaryError`);
+- a well-formed referenced row that uses only `Lane` names is folded by `12.0.0` with the 12.x
+  rules, and by `13.0.0` by continuity. For one Work Package with `genesis -> planned`,
+  `planned -> claimed`, then a referenced, forced `in_review -> done`, `12.0.0` gives `done` with
+  `force_count` 1, and `13.0.0` gives `claimed` with a `discontinuous` anomaly.
+
+A row without `definition` (absent or `null`) reads as it did before #377: #377 reduces no log of
+such rows differently, and its goldens and fixtures are byte-identical.
 
 Fixtures:
 - New replay goldens `status-diary-referenced-research-inquiry`, `-anomalies` and `-mixed-log`
@@ -342,6 +365,19 @@ Fixtures:
 
 **Migration**
 
+- **Prerequisite: every reader on `13`** (Operator, 24 December 2026). No log that carries
+  referenced rows may be read by a reader below `13.0.0`, or by the current Events read service.
+  Core writes referenced rows only once its readers, SaaS and the Events services included, read
+  with `13`. An old reader fails closed on an open state name or a `null` `from_lane`
+  (`DiaryError`), and on a `WPStatusChanged` with `definition` (`extra="forbid"`); on a referenced
+  row that uses only `Lane` names it reduces differently without saying so (see "Why major").
+- **The CLI↔SaaS contract.** `WPStatusChanged` gains `definition` and open state names. This
+  repository cannot see whether that payload crosses the CLI↔SaaS boundary today. Before Core
+  sends referenced payloads to SaaS, the central contract
+  (`spec-kitty-saas/contracts/cli-saas-current-api.yaml`) must represent them.
+- **Consumers of `validate_transition`.** When `judged` is `False`, `valid` means that no rule
+  was applied, not that the move is permitted (Operator, 24 December 2026). A consumer that gates
+  writes on `.valid` must read `judged`.
 - **Core.**
   - Core writes `definition` on every new transition and stops reading Events' terminal, rollback
     and approval semantics for referenced rows. It moves legality, guards and review/approval
@@ -370,16 +406,19 @@ Fixtures:
   - A reader of upcast rows must validate them before relying on them.
 - **The Events services** (`service-v*`) are unchanged (Operator, 24 December 2026: "No ports").
   The read service's row classifier ignores keys it does not know, so `definition` is not seen:
-  - it refuses a referenced row whose state is not a `Lane` value, or whose `from_lane` is
-    `null`;
+  - a referenced row whose state is not a `Lane` value, or whose `from_lane` is `null`, is an
+    unusable row: a request route refuses the ledger, and the stream path skips the row silently
+    and stays open (`RowClassifier`, `Resume.isUnparseable`);
   - it folds a referenced row that uses only `Lane` values with the 12.x rules (approval lift,
     seed authority, force exemption), so on such a log it can reduce differently from
     `diary.reduce`, without saying so.
 
-  `StatusReducer.PORTED_EVENTS_VERSION` stays `13.0.0`, and on 12.x logs the read service still
-  agrees with the package. The services' contracts (`contracts/mission-status`,
-  `contracts/mission-write`) keep the closed nine-lane vocabulary. How the services carry
-  referenced rows is service-line work on their own contracts, and is not decided here.
+  `StatusReducer.PORTED_EVENTS_VERSION` stays `13.0.0`, but the pin attests parity with the
+  package for rows without `definition` only. Making the read service refuse any row that carries
+  `definition` is a prerequisite for Core integrating through the services on `13`. The
+  services' contracts (`contracts/mission-status`, `contracts/mission-write`) keep the closed
+  nine-lane vocabulary. How the services carry referenced rows is service-line work on their own
+  contracts, and is not decided here.
   command-cli's `LaneMachine` and guards are not extended (ADR-0008 §8).
 - Not attempted: lifecycle evaluation, any mapping to the nine lanes, a shared terminal or
   outcome vocabulary, and override representation (ADR-0008 §6).
