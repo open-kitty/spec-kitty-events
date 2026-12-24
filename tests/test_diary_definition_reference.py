@@ -27,7 +27,7 @@ DEFINITION = {
 }
 
 
-def _row(from_lane: str, to_lane: str, **extra: Any) -> dict[str, Any]:
+def _row(from_lane: str | None, to_lane: str, **extra: Any) -> dict[str, Any]:
     row: dict[str, Any] = {
         "event_id": "01JRSRCH000000000000000001",
         "mission_slug": "044-research-inquiry",
@@ -121,11 +121,20 @@ def test_the_implicit_reference_is_fixed() -> None:
 
 def test_name_keyed_slot_rules_do_not_run_on_a_referenced_row() -> None:
     """``planned -> claimed`` under a definition writes no claim slot; an ``in_review`` exit no verdict."""
+    seed_wp01 = _row(None, "planned", definition=DEFINITION, event_id="01JRSRCH000000000000000003")
     claim = _row(
         "planned",
         "claimed",
         definition=DEFINITION,
+        at="2026-12-24T10:01:00+00:00",
         policy_metadata={"agent": "claude", "shell_pid": 1, "shell_pid_created_at": "x"},
+    )
+    seed_wp02 = _row(
+        None,
+        "in_review",
+        definition=DEFINITION,
+        event_id="01JRSRCH000000000000000004",
+        wp_id="WP02",
     )
     exit_review = _row(
         "in_review",
@@ -133,23 +142,50 @@ def test_name_keyed_slot_rules_do_not_run_on_a_referenced_row() -> None:
         definition=DEFINITION,
         event_id="01JRSRCH000000000000000002",
         wp_id="WP02",
+        at="2026-12-24T10:01:00+00:00",
     )
-    state = reduce([claim, exit_review]).to_dict()["work_packages"]
+    reduced = reduce([seed_wp01, claim, seed_wp02, exit_review]).to_dict()
+    assert "anomalies" not in reduced
+    state = reduced["work_packages"]
+    assert (state["WP01"]["lane"], state["WP02"]["lane"]) == ("claimed", "planned")
     assert not {"agent", "shell_pid", "shell_pid_created_at"} & set(state["WP01"])
     assert "review_result" not in state["WP02"]
 
 
 def test_a_referenced_verdict_lands_as_written() -> None:
     verdict = {"reviewer": "r", "verdict": "accepted", "reference": "review-cycle://1"}
-    row = _row("investigating", "accepted", definition=DEFINITION, review_result=verdict)
+    row = _row(None, "accepted", definition=DEFINITION, review_result=verdict)
     state = reduce([row]).to_dict()["work_packages"]["WP01"]
     assert state["review_result"]["verdict"] == "accepted"
 
 
 def test_a_continuous_referenced_log_reports_nothing_and_keeps_the_snapshot_shape() -> None:
-    state = reduce([_row("open", "investigating", definition=DEFINITION)]).to_dict()
+    state = reduce([_row(None, "proposed", definition=DEFINITION)]).to_dict()
     assert "anomalies" not in state
-    assert state["summary"]["investigating"] == 1
+    assert state["summary"]["proposed"] == 1
+
+
+def test_a_null_from_lane_is_no_state_held() -> None:
+    """``from_lane: null`` opens a WP's referenced history; later, it is discontinuous."""
+    first = _row(None, "proposed", definition=DEFINITION)
+    again = _row(
+        None,
+        "proposed",
+        definition=DEFINITION,
+        event_id="01JRSRCH000000000000000009",
+        at="2026-12-24T10:05:00+00:00",
+    )
+    state = reduce([first, again]).to_dict()
+    assert state["work_packages"]["WP01"]["last_event_id"] == first["event_id"]
+    assert [(a["event_id"], a["lane_in_force"]) for a in state["anomalies"]] == [
+        (again["event_id"], "proposed")
+    ]
+    assert StatusEvent.from_dict(first).to_dict()["from_lane"] is None
+
+
+def test_a_12x_row_still_refuses_a_null_from_lane() -> None:
+    with pytest.raises(DiaryError):
+        reduce([_row(None, "planned")])
 
 
 def test_no_module_imports_charter() -> None:
