@@ -2,7 +2,7 @@
 title: 'ADR-0002: spec-kitty-events is canonical for the events domain and its services'
 description: 'Accepted: this repo owns the events domain, the Mission Status Read API, the Mission Write API write core and their OpenAPI contracts; core consumes released artifacts.'
 doc_status: active
-updated: 2026-11-05T00:00:00Z
+updated: 2026-12-24T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -138,6 +138,15 @@ and the existing code moves here with its history.
    Test-only peers use a core SHA pinned in this repository and moved only by a reviewed PR:
    the lock-interop peer, the nightly corpus compare against core's Python oracle, and golden
    regeneration (D5). The pinned SHA never reaches a shipped artifact.
+
+   **Amended 2026-12-24 (#389).** Byte-level core-vs-Java parity is retired: each
+   component's contract table is the authority (Operator ruling "Golden Calf" of
+   2026-12-23, confirmed on 2026-12-24 to cover the read-side compare, "Yes, retire it").
+   The nightly corpus compare (`nightly-corpus`) and the drift checks of the core-generated
+   fixtures against the pinned core (`write-core-parity`) no longer run, and the committed
+   fixtures are this repository's contract. The lock-interop peer is the one test-only peer
+   left; it is interoperability of the lock protocol, not output parity. The rest of this
+   decision is unchanged.
 5. **Work moves with ownership.** Queued Java work on these services is retargeted to this
    repository: issues are transferred, or split into a core half and an events half. The
    issue table lives in the cutover runbook, not in this record. At cutover core issue

@@ -33,8 +33,7 @@ SERVICE_JOBS = [
     "native",
     "native-command-cli",
     "lock-interop",
-    "write-core-parity",
-    "nightly-corpus",
+    "fromisoformat-vectors",
 ]
 DEPLOYABLES = ["mission-status-api", "command-cli"]
 
@@ -338,50 +337,34 @@ def test_the_macos_sensitive_surface(path: str, sensitive: bool) -> None:
     assert bool(re.search(_macos_pattern(), path)) is sensitive
 
 
-def test_release_runs_execute_no_core_code() -> None:
-    # Both jobs run core's Python at the pinned SHA; a release run must not, so a compromised
-    # peer cannot touch the artifacts the release attests.
+def _checks_out_core(job: dict) -> bool:
+    return any(s.get("with", {}).get("path") == "core" for s in job.get("steps", []))
+
+
+def test_only_lock_interop_runs_core_and_never_in_a_release() -> None:
+    # Byte-level core-vs-Java parity is retired (Operator rulings of 2026-12-23 and 2026-12-24,
+    # #389): lock interop is the one peer left that executes core. It runs core's Python at the
+    # pinned SHA, so a release run must not run it: a compromised peer cannot touch the artifacts
+    # the release attests.
     jobs = _load(SERVICE)["jobs"]
-    for name in ("lock-interop", "write-core-parity"):
-        assert "inputs.release-version == ''" in jobs[name]["if"]
+    assert [name for name, job in jobs.items() if _checks_out_core(job)] == ["lock-interop"]
+    assert "inputs.release-version == ''" in jobs["lock-interop"]["if"]
 
 
-def test_write_core_parity_checks_oracles_with_core_python() -> None:
-    job = _load(SERVICE)["jobs"]["write-core-parity"]
-    assert job["runs-on"] == "ubuntu-24.04"
-    assert job["timeout-minutes"] == 30
+def test_fromisoformat_vectors_are_checked_on_cpython_311_without_core() -> None:
+    # vectors.json is the oracle the Java PyIsoDateTime port and the package's 3.10 parser follow;
+    # only this job proves it equals what CPython 3.11's fromisoformat produces.
+    job = _load(SERVICE)["jobs"]["fromisoformat-vectors"]
     assert "github.event_name != 'schedule'" in job["if"]
-    # pipefail keeps tee from hiding a generator's non-zero exit status.
+    # pipefail keeps tee from hiding the generator's non-zero exit status.
     assert job["defaults"]["run"]["shell"] == "bash"
-
-    checkouts = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
-    assert len(checkouts) == 2
-    assert all(s["with"]["persist-credentials"] is False for s in checkouts)
+    assert not _checks_out_core(job)
     runs = [s.get("run", "") for s in job["steps"]]
-    # The oracles refuse any interpreter but core's own (.python-version), and the job-wide UV_PYTHON
-    # from setup-uv would otherwise pick 3.12 for core's venv (#230, 7ae9dde9).
-    core_pin = 'UV_PYTHON="$(cat .python-version)"'
-    core_sync = [
-        s
-        for s in job["steps"]
-        if s.get("working-directory") == "core" and "uv sync" in s.get("run", "")
-    ]
-    assert len(core_sync) == 1
-    assert core_sync[0]["run"].startswith(f"{core_pin} uv sync")
-    sync_packs = [s for s in job["steps"] if "sync_packs.py" in s.get("run", "")]
-    assert len(sync_packs) == 1
-    assert sync_packs[0]["run"].index(core_pin) < sync_packs[0]["run"].index("uv run")
-    commands = [
-        'SPEC_KITTY_CORE_CHECKOUT="$GITHUB_WORKSPACE/core" core/.venv/bin/python '
-        "scripts/conformance/generate_status_append.py --check",
-        'SPEC_KITTY_CORE_CHECKOUT="$GITHUB_WORKSPACE/core" core/.venv/bin/python '
-        "scripts/conformance/generate_transition_parity.py --check",
-        'SPEC_KITTY_CORE_CHECKOUT="$GITHUB_WORKSPACE/core" core/.venv/bin/python '
-        "scripts/conformance/extract_ack_bytes.py --check",
-        "core/.venv/bin/python scripts/conformance/generate_fromisoformat_vectors.py --check",
-    ]
-    for command in commands:
-        assert any(command in run and 'tee -a "$GITHUB_STEP_SUMMARY"' in run for run in runs)
+    command = (
+        "uv run --no-project --python 3.11 python "
+        "scripts/conformance/generate_fromisoformat_vectors.py --check"
+    )
+    assert any(command in run and 'tee -a "$GITHUB_STEP_SUMMARY"' in run for run in runs)
 
 
 def test_release_runs_restore_no_gradle_cache() -> None:

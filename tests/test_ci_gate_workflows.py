@@ -378,7 +378,7 @@ def test_service_jobs_skip_through_detect_and_the_gate_still_always_reports() ->
         "native",
         "native-command-cli",
         "lock-interop",
-        "write-core-parity",
+        "fromisoformat-vectors",
     ):
         assert "needs.detect.outputs.run == 'true'" in jobs[name]["if"], name
     assert jobs["service-gate"]["if"] == "always()"
@@ -412,11 +412,10 @@ def test_core_peer_checkouts_use_the_pinned_repository() -> None:
     assert jobs["detect"]["outputs"]["core-repository"] == (
         "${{ steps.detect.outputs.core-repository }}"
     )
-    for name in ("lock-interop", "write-core-parity", "nightly-corpus"):
-        peers = [s for s in jobs[name]["steps"] if s.get("with", {}).get("path") == "core"]
-        assert [s["with"]["repository"] for s in peers] == [
-            "${{ needs.detect.outputs.core-repository }}"
-        ], name
+    peers = [s for s in jobs["lock-interop"]["steps"] if s.get("with", {}).get("path") == "core"]
+    assert [s["with"]["repository"] for s in peers] == [
+        "${{ needs.detect.outputs.core-repository }}"
+    ]
 
 
 def test_docs_build_steps_after_detect_skip_when_nothing_changed() -> None:

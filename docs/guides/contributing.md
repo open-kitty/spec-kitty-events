@@ -91,7 +91,7 @@ the `acceptance` check does.
 An informational [SonarCloud](https://sonarcloud.io/dashboard?id=spec-kitty_spec-kitty-events)
 analysis of project `spec-kitty_spec-kitty-events` (organization `spec-kitty`) runs from
 `.github/workflows/sonar.yml`, configured by `sonar-project.properties`. It listens on
-`schedule` (nightly at 04:17 UTC, clear of the nightly corpus and the CI canary) and
+`schedule` (nightly at 04:17 UTC, clear of `service.yml`'s nightly run and the CI canary) and
 `workflow_dispatch` **only**: there is no `pull_request` trigger, so it reports no required
 check and never gates a merge. A red quality gate is surfaced in the run summary and in
 SonarCloud, not as a failed workflow.
