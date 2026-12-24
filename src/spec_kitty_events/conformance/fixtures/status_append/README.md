@@ -11,7 +11,9 @@ Expected lines are generated, never hand-written, by
 `512567eee71e31bb39f580c4f7acf8b865e9d1b2`. The oracle interpreter is pinned to
 Python 3.11 (the supplied checkout runs 3.11.15); the generator refuses another
 major.minor version. Its `--check` mode diffs every committed case without
-writing.
+writing. No CI job runs that check since #389 retired byte-level core parity
+(Operator rulings of 2026-12-23 and 2026-12-24): the committed documents are this
+package's contract.
 
 ## Document keys
 

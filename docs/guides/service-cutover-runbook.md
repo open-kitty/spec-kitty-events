@@ -316,6 +316,10 @@ Each edit is its own commit after the merge commit.
    With `service/build.gradle.kts` and the pin present, `service.yml`'s `detect` job turns
    the guarded jobs on (`contract-bundle`, `native`, `lock-interop`, `nightly-corpus`) with
    no edit to the workflow.
+
+   *Since 2026-12-24 (#389):* `nightly-corpus`, and the later `write-core-parity`, are
+   retired; byte-level core-vs-Java parity ended by the Operator's rulings of 2026-12-23 and
+   2026-12-24. The pin now serves lock interop alone, and its `purpose` says so.
 4. **The lock-interop peer.** `service.yml`'s `lock-interop` job already sets
    `SPEC_KITTY_LOCK_INTEROP_PEER` (the peer script in the pinned core checkout,
    `core/scripts/ci/lock_interop_peer.py`) and `SPEC_KITTY_LOCK_INTEROP_PYTHON`. Make

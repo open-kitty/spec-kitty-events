@@ -66,7 +66,9 @@ Mission metadata and tasks, uses core calls to build prior logs, then calls the
 operation's real core entry point. Caller-supplied core arguments are restricted
 to fields present in the request rows; all other guard inputs are core-derived.
 It stops batches at their first refusal. `--check` writes nothing, reports
-differing core ids (including deleted intents), and exits nonzero on drift.
+differing core ids (including deleted intents), and exits nonzero on drift. CI no longer
+runs it: #389 retired the `write-core-parity` job with byte-level core parity (Operator
+rulings of 2026-12-23 and 2026-12-24), so the committed corpus is this repository's contract.
 Generation also renders two families of protocol cases: the stale-from-lane refusal overlay,
 adding the events-side `stale_from_lane` expectation under research §11 decision 17, and the
 frontmatter-fact refusals (R15, R19-R29), which reuse a core case's request and log with the
@@ -81,12 +83,11 @@ Every `ack` case also fixes the bytes the service appends to the log. They live 
 a test resource of the service and not part of the packaged contract; the Java tests read only that
 committed file (operator ruling M2-R2). A unit's text is `""` when the unit is a replay, else its
 request rows serialised one per line, in order, each ending in LF. `scripts/conformance/extract_ack_bytes.py`
-produces it: in its default `core` mode it uses core's `serialize_event_line` at the pinned SHA, and
-CI's `write-core-parity` job runs it with `--check` to prove the committed file equals core's output.
+produces it: in its default `core` mode it uses core's `serialize_event_line` at the pinned SHA.
 The file was bootstrapped in `--serializer encoder` mode (the package's `encode_status_row`, which the
-`status_append` oracle proves core-exact) because the authoring session could not execute core; the
-core check in CI is what upgrades it to core-extracted. Drift there means the encoder is not
-core-exact for some row: escalate, never edit the file by hand.
+`status_append` oracle holds to its committed bytes). CI's `write-core-parity` job ran the core mode
+with `--check` until #389 retired it; the suite's `tests/test_extract_ack_bytes.py` still proves the
+encoder mode reproduces the committed file byte for byte. Never edit the file by hand.
 
 `unreachable.json` maps a wholly unreachable reason URN to its proven cause. Its
 `partial` object records an unreachable half of a reason that remains reachable

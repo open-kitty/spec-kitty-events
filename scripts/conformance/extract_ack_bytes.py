@@ -17,12 +17,13 @@ Modes (``--serializer``):
 
 * ``core`` (default): imports core's ``serialize_event_line`` from the pinned checkout named
   by ``SPEC_KITTY_CORE_CHECKOUT``, with core's own Python 3.11 and the pinned SHA, exactly
-  like ``generate_status_append.py``. This is the authoritative mode and the only one CI's
-  ``write-core-parity`` job runs (``--check``), proving the committed file equals core's output.
+  like ``generate_status_append.py``. CI's ``write-core-parity`` job ran this mode with
+  ``--check`` until #389 retired byte-level core parity; no CI job runs it now.
 * ``encoder``: the package's ``encode_status_row``. The committed ``status_append`` oracle
   proves that encoder core-exact for such rows. The committed resource was BOOTSTRAPPED in this
-  mode because the authoring session could not execute core code. If CI's core ``--check``
-  reports drift, the encoder is not core-exact for some row: escalate, never hand-edit the file.
+  mode because the authoring session could not execute core code. The suite's
+  ``tests/test_extract_ack_bytes.py`` proves this mode reproduces the committed file; never
+  hand-edit it.
 
 ``--check`` writes nothing and exits 1, listing the drifting case ids, when the committed file
 differs from the extraction.

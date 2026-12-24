@@ -94,9 +94,11 @@ runner is `test_ledger_append.py`.
 `NonFiniteNumber` and `SessionTimesNotSubtractable`. The Java encoder in
 `service/command-cli` (`adapter/out/statuslog`) is held to the same bytes. Each document pairs
 `input_json` with `expected_line`, or with `expected_error` and the `core_behaviour` the
-protocol deliberately diverges from. The lines are generated, never hand-written, by
+protocol deliberately diverges from. The lines were generated, never hand-written, by
 `scripts/conformance/generate_status_append.py` from the pinned core commit; its `--check`
-mode diffs the committed cases without writing. The packaged runner is
+mode diffs the committed cases without writing. The committed cases are this package's
+contract: no CI job checks them against core since #389 retired byte-level core parity
+(Operator rulings of 2026-12-23 and 2026-12-24). The packaged runner is
 `test_status_append.py`.
 
 ## Status-transition parity corpus (`status_transition_parity`)
@@ -110,8 +112,8 @@ fold, persistence and acknowledgement over HTTP). A unit may carry the request-o
 (#224). `unreachable.json` records the guard reasons no wire request can reach (only
 `workspace_context_required` now; no reason is half-reached).
 `scripts/conformance/generate_transition_parity.py` regenerates the
-corpus and `--check`s it, and the `write-core-parity` job in `.github/workflows/service.yml`
-runs that drift check at the pinned core SHA. The packaged runner is
+corpus and `--check`s it against core. The `write-core-parity` job that ran that drift check in
+CI is retired (#389): the committed corpus is this repository's contract. The packaged runner is
 `test_status_transition_parity.py`.
 
 ## Determinism convention (R-06)

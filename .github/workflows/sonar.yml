@@ -15,7 +15,7 @@
 # the run shows a `::warning::`. It never substitutes another commit's coverage.
 #
 # Nightly cron: 04:17 UTC, off the hour and clear of `service.yml`'s
-# nightly-corpus (03:41 UTC) and the CI canary (05:23 UTC).
+# nightly run (03:41 UTC, the macOS lock-interop leg) and the CI canary (05:23 UTC).
 name: sonar
 
 on:
