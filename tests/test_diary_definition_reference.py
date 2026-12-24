@@ -7,6 +7,8 @@ a referenced row must meet and the 12.x boundary it must not move.
 from __future__ import annotations
 
 import ast
+import json
+from itertools import permutations
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +67,6 @@ def test_a_referenced_row_round_trips_and_a_12x_row_gains_no_key() -> None:
 @pytest.mark.parametrize(
     "definition",
     [
-        None,
         "research-inquiry",
         {k: v for k, v in DEFINITION.items() if k != "revision"},
         {**DEFINITION, "extra": "x"},
@@ -76,7 +77,6 @@ def test_a_referenced_row_round_trips_and_a_12x_row_gains_no_key() -> None:
         {**DEFINITION, "definition_ref": "kitty-specs/\x00/"},
     ],
     ids=[
-        "null",
         "not-an-object",
         "missing-key",
         "extra-key",
@@ -201,3 +201,19 @@ def test_no_module_imports_charter() -> None:
                 names = [node.module]
             offenders += [f"{path.name}: {n}" for n in names if "charter" in n.lower()]
     assert offenders == []
+
+
+def test_duplicates_in_the_continuity_region_are_order_independent_and_reported() -> None:
+    """An unreferenced duplicate after a WP's first referenced row follows the referenced rule."""
+    start = _row(None, "planned", definition=DEFINITION, event_id="01JRSRCH00000000000000000A")
+    late = {"event_id": "01JRSRCH00000000000000000B", "at": "2026-12-24T10:02:00+00:00"}
+    claimed, blocked = _row("planned", "claimed", **late), _row("planned", "blocked", **late)
+    other_wp = [
+        _row(None, "x", definition=DEFINITION, event_id="01JRSRCH00000000000000000C", wp_id="WP02"),
+        _row(None, "y", definition=DEFINITION, event_id="01JRSRCH00000000000000000C", wp_id="WP02"),
+    ]
+    rows = [start, claimed, blocked, *other_wp]
+    outputs = {json.dumps(reduce(order).to_dict(), sort_keys=True) for order in permutations(rows)}
+    assert len(outputs) == 1
+    state = reduce(rows).to_dict()
+    assert [a["reason"] for a in state["anomalies"]] == ["duplicate_event_id_disagrees"] * 2

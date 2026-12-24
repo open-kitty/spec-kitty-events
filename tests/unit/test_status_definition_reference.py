@@ -58,7 +58,7 @@ def _event(n: int, payload: dict[str, Any]) -> Event:
 
 
 def test_open_states_need_a_definition() -> None:
-    with pytest.raises(ValidationError, match="not a Lane"):
+    with pytest.raises(ValidationError, match="Input should be 'genesis'"):
         StatusTransitionPayload.model_validate(_payload("investigating", "accepted"))
     referenced = StatusTransitionPayload.model_validate(
         _payload("investigating", "accepted", definition=DEFINITION)
@@ -145,3 +145,50 @@ def test_a_referenced_payload_crosses_the_zeitgeist_codec() -> None:
     assert attrs["to_lane"] == "accepted"
     assert attrs["definition.revision"] == DEFINITION["revision"]
     from_zeitgeist_attrs(WP_STATUS_CHANGED, attrs)
+
+
+def test_validate_transition_does_not_judge_a_referenced_payload() -> None:
+    payload = StatusTransitionPayload.model_validate(
+        _payload("investigating", "accepted", definition=DEFINITION)
+    )
+    result = validate_transition(payload)
+    assert (result.valid, result.judged) == (True, False)
+    assert validate_transition(
+        StatusTransitionPayload.model_validate(_payload(None, "planned"))
+    ).judged
+
+
+def test_a_12x_payload_dumps_without_definition_and_keeps_its_lane_errors() -> None:
+    assert (
+        "definition"
+        not in StatusTransitionPayload.model_validate(_payload(None, "planned")).model_dump()
+    )
+    with pytest.raises(ValidationError) as caught:
+        StatusTransitionPayload.model_validate(_payload(None, "bogus", zzz=1))
+    assert {(e["type"], e["loc"]) for e in caught.value.errors()} == {
+        ("enum", ("to_lane",)),
+        ("extra_forbidden", ("zzz",)),
+    }
+
+
+def test_two_referenced_writes_at_one_clock_keep_the_first_and_report_the_other() -> None:
+    """Continuity is judged against the state held, not the concurrent group's snapshot."""
+    first = _event(1, _payload(None, "proposed", definition=DEFINITION))
+    a = _event(2, _payload("proposed", "investigating", definition=DEFINITION))
+    b = _event(3, _payload("proposed", "rejected", definition=DEFINITION))
+    b = b.model_copy(update={"lamport_clock": a.lamport_clock, "timestamp": a.timestamp})
+    for events in ([first, a, b], [b, a, first]):
+        reduced = reduce_status_events(events)
+        assert reduced.wp_states["WP01"].current_lane == "investigating"
+        assert [x.event_id for x in reduced.anomalies] == [b.event_id]
+
+
+def test_a_disagreeing_referenced_duplicate_is_reported_whatever_the_order() -> None:
+    kept = _event(1, _payload(None, "investigating", definition=DEFINITION))
+    other = _event(1, _payload(None, "proposed", definition=DEFINITION))
+    outcomes = {
+        reduce_status_events(order).model_dump_json() for order in ([kept, other], [other, kept])
+    }
+    assert len(outcomes) == 1
+    reduced = reduce_status_events([kept, other])
+    assert [a.reason.split(":")[0] for a in reduced.anomalies] == ["duplicate_event_id_disagrees"]

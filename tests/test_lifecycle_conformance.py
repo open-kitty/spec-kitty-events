@@ -68,6 +68,8 @@ def test_every_lane_appears_in_a_valid_wp_status_changed_fixture() -> None:
         for case in load_fixtures(category):
             if case.expected_valid and case.event_type == "WPStatusChanged":
                 payload = case.payload.get("payload", case.payload)
+                if payload.get("definition") is not None:
+                    continue  # open state names under a definition (13.0.0, #377)
                 for key in ("from_lane", "to_lane"):
                     value = payload.get(key)
                     if value:

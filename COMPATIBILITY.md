@@ -260,17 +260,19 @@ byte-identical.
   `{lifecycle_id: "spec-kitty-incumbent-lanes", definition_ref: null, revision: "events-12"}`
   (`diary.IMPLICIT_DEFINITION`), with the closed `Lane` vocabulary and the 12.x rules. That
   reference cannot be written explicitly, because an explicit `definition_ref` is never `null`.
-  - A diary row's `definition: null` is refused (`DiaryError`).
-  - A `WPStatusChanged` payload's `definition: null` reads as a 12.x payload, because
-    `model_dump()` writes the unset field as `null` and a dumped payload must validate again.
+  `definition: null` reads as absent, in the diary and in `WPStatusChanged` alike. Nothing on the
+  wire tells a 13 writer's omission from a genuine 12.x row: the requirement is Core's, as the
+  writer.
 - **Record-level continuity only, for referenced rows** (`diary.reduce`/`reduce_parsed`):
   - rows fold in `(at, event_id)` order;
   - a row applies when its `from_lane` names the state the record holds, with `null` standing
     for none. Otherwise it is **not applied, and is reported** in `State.anomalies` as
     `{event_id, wp_id, from_lane, to_lane, lane_in_force, reason: "discontinuous"}`;
-  - duplicate `event_id`s whose rows agree are one event. If they disagree, the
-    canonical-minimum row is kept, independent of file order, and each other row is reported
-    (`reason: "duplicate_event_id_disagrees"`);
+  - duplicate `event_id`s whose rows agree are one event. If they disagree, and any of them is
+    referenced or belongs to a Work Package's continuity region (below), the canonical-minimum
+    row is kept, independent of file order, and each other row is reported
+    (`reason: "duplicate_event_id_disagrees"`, `lane_in_force: null`). Anomalies are ordered by
+    `event_id` and content, never by input order;
   - a referenced row gets no terminal set, no rollback family, no approval-departure lift, no
     seed authority (`migration:` actors) and no `force` exemption. `force_count` is still
     counted;
@@ -285,23 +287,51 @@ byte-identical.
   - The per-WP slot of a referenced Work Package carries the state as written, its
     `last_event_id`, `actor` and `last_transition_at`, `force_count`, the runtime slots, and
     the `definition` of the row in force.
-  - `summary` adds a key for a referenced state outside the nine lanes.
+  - `summary` adds a key for a referenced state outside the nine lanes. A referenced state that
+    shares a name with a lane (`done`, `planned`) counts in that lane's key: `summary` is a
+    display count by name and says nothing about which lifecycle a name belongs to.
+  - The mission-level markers (`mission_slug`, `materialized_at`, `last_event_id`) are taken from
+    the 12.x rows in their own order and from the continuity rows by `(at, event_id)`, so adding
+    a referenced Work Package does not move a 12.x-only Work Package's markers.
   - `State.to_dict()` emits `anomalies` only when there is one, and `definition` only on a
     referenced slot, so a 12.x log's snapshot is unchanged.
 - **`WPStatusChanged`** (`status`):
   - `StatusTransitionPayload.definition` (`DefinitionReference`) is added;
-  - on a referenced payload, `validate_transition` is valid by construction, since the model has
-    checked the form, and the `approved`/`done` evidence rule does not run. `force=True` still
-    needs a `reason`;
-  - `reduce_status_events` folds a WP by continuity only from its first referenced payload, and
-    reports a mismatch as a `TransitionAnomaly` even when forced;
-  - `WPState` gains `definition`, serialized only when set;
+  - on a referenced payload, `validate_transition` returns `valid=True, judged=False`:
+    `TransitionValidationResult.judged` (new, `True` for every 12.x payload) says no transition
+    rule was applied, so `valid` means only that the model checked the form, never that the move
+    is permitted (ADR-0008 §3). The `approved`/`done` evidence rule does not run. `force=True`
+    still needs a `reason`;
+  - `reduce_status_events` folds a WP by continuity only from its first referenced payload, in
+    its own order (Lamport clock first), and checks each such payload against the state the
+    record holds as it folds, not against the concurrent group's snapshot. A mismatch is reported
+    as a `TransitionAnomaly` even when forced, so of two referenced writes from one state at one
+    clock the one folded first holds and the other is reported. A disagreeing duplicate of a
+    referenced payload keeps the canonical-minimum event and is reported;
+  - `StatusTransitionPayload` and `WPState` serialize `definition` only when set, so a 12.x
+    payload's `model_dump()` and a 12.x state's dump are byte-identical to `12.0.0`'s, and a 12.x
+    reader reads what this release writes. 12.x payloads keep `12.0.0`'s validation errors
+    (`enum`, at `from_lane`/`to_lane`), with one difference: `model_validate(..., strict=True)` no
+    longer refuses a 12.x lane given as a string;
   - `status_transition_payload.schema.json` keeps the closed `Lane` enum unless `definition` is
     set.
 
-**Why major.** A row and a payload that `12.0.0` refused are accepted, and the closed
-vocabulary is no longer the whole wire vocabulary (`contracts/lane-vocabulary.md`). Nothing
-`12.0.0` accepted is refused or reduced differently.
+**Interim record semantics.** Wayfinder leaves the record-level handling of missing
+predecessors, duplicates, competing writes and recovery open
+([operational history](https://github.com/open-kitty/wayfinder/blob/main/docs/architecture/domain/decisions-and-operational-history.md#legality-and-the-consistency-of-the-record)).
+For referenced rows this release takes record-integrity choices that keep the reduction
+deterministic, without selecting an operational outcome by lifecycle:
+- a discontinuous row is kept in the log and reported, not applied;
+- a work package's first referenced row is expected from no state (`null`);
+- a disagreeing duplicate keeps its canonical-minimum row;
+- `force` and `migration:` actors carry no exemption.
+
+Core agreed to these (24 December 2026), and carries override authority as provenance of its own
+(ADR-0008 §6). They are interim, pending that open item, and are not a ruling on it.
+
+**Why major.** By #377, a row and a payload that `12.0.0` refused are accepted, and the closed
+vocabulary is no longer the whole wire vocabulary (`contracts/lane-vocabulary.md`). #377 itself
+refuses nothing `12.0.0` accepted, and reduces no 12.x log differently.
 
 Fixtures:
 - New replay goldens `status-diary-referenced-research-inquiry`, `-anomalies` and `-mixed-log`
@@ -328,16 +358,29 @@ Fixtures:
 
 **Not in `13.0.0`**
 
-- The CloudEvents producer contract (`lane.transitioned.v1` data, its composed read and legacy
-  schemas, the upcaster) is unchanged. A referenced diary row is therefore refused by the
-  upcaster and by `composed/legacy/lane.transitioned.v1.legacy.schema.json`, so it fails closed.
-  Core emits no `lane.transitioned.v1`.
+- **Known gap: the CloudEvents producer contract.** `lane.transitioned.v1` data, its composed
+  read and legacy schemas, and the upcaster are unchanged, and Core emits no `lane.transitioned.v1`.
+  - The published schema of the persisted diary row
+    (`composed/legacy/lane.transitioned.v1.legacy.schema.json`) therefore refuses a referenced
+    row that `diary.reduce` accepts.
+  - The upcaster does **not** refuse one. Like any row member it does not recognise, `upcast`
+    maps `definition` and an open name into `data` (outcome `mapped`, no issue, also with
+    `strict=True`), and only `validate_cloudevent` refuses the result
+    (`'definition' was unexpected`, the closed `to_lane` enum).
+  - A reader of upcast rows must validate them before relying on them.
 - **The Events services** (`service-v*`) are unchanged (Operator, 24 December 2026: "No ports").
-  The read service's `StatusReducer` decodes the closed `Lane`, so it refuses a log that holds a
-  referenced row. `PORTED_EVENTS_VERSION` stays `13.0.0`: for 12.x rows the read service folds
-  as before. How the services carry referenced rows is service-line work on its own contract,
-  and is not decided here. command-cli's `LaneMachine` and guards are not extended
-  (ADR-0008 §8).
+  The read service's row classifier ignores keys it does not know, so `definition` is not seen:
+  - it refuses a referenced row whose state is not a `Lane` value, or whose `from_lane` is
+    `null`;
+  - it folds a referenced row that uses only `Lane` values with the 12.x rules (approval lift,
+    seed authority, force exemption), so on such a log it can reduce differently from
+    `diary.reduce`, without saying so.
+
+  `StatusReducer.PORTED_EVENTS_VERSION` stays `13.0.0`, and on 12.x logs the read service still
+  agrees with the package. The services' contracts (`contracts/mission-status`,
+  `contracts/mission-write`) keep the closed nine-lane vocabulary. How the services carry
+  referenced rows is service-line work on their own contracts, and is not decided here.
+  command-cli's `LaneMachine` and guards are not extended (ADR-0008 §8).
 - Not attempted: lifecycle evaluation, any mapping to the nine lanes, a shared terminal or
   outcome vocabulary, and override representation (ADR-0008 §6).
 
