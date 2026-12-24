@@ -249,9 +249,13 @@ from pydantic import (
 # kanban-state reducer moved to :mod:`spec_kitty_events.diary`; re-exported
 # here so every consumer finds the shared entry point at
 # ``spec_kitty_events.status.reduce``.
+# ``DefinitionReference`` moved to :mod:`spec_kitty_events.definition_reference` (#379); it is
+# re-exported here, where #377 introduced it.
 from spec_kitty_events.definition_reference import (
     NO_SPACE_OR_CONTROL_PATTERN,
-    DefinitionReference,
+)
+from spec_kitty_events.definition_reference import (
+    DefinitionReference as DefinitionReference,
 )
 from spec_kitty_events.diary import (
     DiaryError,

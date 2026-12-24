@@ -3,8 +3,20 @@ section: Breaking
 ---
 
 - The status diary records typed operational facts (#379, ruled into 13.0.0 by the Operator on 2026-12-24). See `COMPATIBILITY.md` 13.0.0, "typed operational facts".
-  - **The row kind:** `kind: "operational_fact"` with `fact_type` `admission`, `contribution_boundary`, `landing` or `progression_outcome` and a typed `payload`. The models are `spec_kitty_events.operational_fact`; the generated schema is `operational_fact_row.schema.json`.
-  - **What Events does:** it checks the structure, dedupes ids (a disagreeing duplicate keeps the canonical-minimum row and is reported), orders facts by `(at, event_id)` and returns them per WP in the new `State.operational_facts`, emitted only when non-empty. Record consistency is reported in `State.anomalies`, never refused: a `lane_event_id` naming no lane row, a taken progression naming none or a refused one naming one, and a fact sharing its id with a lane row. Attribution is kept as written, with no coercion of a non-string `actor`.
+  - **The row kind:** `kind: "operational_fact"`, with `fact_type` `admission`, `contribution_boundary`, `landing` or `progression_outcome` and a typed `payload` in a vocabulary that is not tied to software: `content_revision`, `target`, `target_revision?`, `strategy?`. The models are in `spec_kitty_events.operational_fact`, and the generated schema is `operational_fact_row.schema.json`.
+  - **Strict for producers, tolerant for readers:** the models and the schema refuse an unknown member, `fact_type` or closed value. `diary.reduce` reads tolerantly:
+    - unknown members are ignored;
+    - an unknown `fact_type` is reported (`fact_type_unknown`) and not recorded;
+    - an unknown closed value is reported (`value_unknown`) and recorded as written;
+    - a malformed member it knows (a common member, a required payload member, `definition`) still refuses the log.
+  - **What Events does:**
+    - it checks structure and dedupes ids; a disagreeing duplicate keeps the canonical-minimum row and is reported;
+    - it orders facts by `(at, event_id)` and returns them per WP in the new `State.operational_facts`, emitted only when non-empty.
+  - **Record consistency is reported in `State.anomalies`, never refused:**
+    - a `lane_event_id` naming no lane row in the log (only its existence is checked);
+    - a taken progression naming none, or a refused one naming one;
+    - a fact sharing its id with a lane row.
+  - **Attribution** is kept as written: a non-string `actor` is not coerced.
   - **What it does not do:** adjudicate legality, authorisation, reviewer independence or progression. Facts move no lane.
-  - **Breaking for readers:** a 12.x reader refuses a log that holds a fact row, because the `kind` is unknown. Write facts only once every reader of the log is on 13.0.0.
+  - **Breaking for readers:** a 12.x reader refuses a log that holds a fact row, because its `kind` is unknown. A producer writes facts only once every reader of the log reads them: this package and the Events services of #380. The services released before #380 refuse such a log on a request route, and their change stream skips the row.
   - Fixture: the replay golden `status-diary-referenced-operational-facts`.

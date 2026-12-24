@@ -1090,9 +1090,10 @@ class EventStream:
 
     transitions: list[StatusEvent] = field(default_factory=list)
     annotations: list[InnerStateChanged] = field(default_factory=list)
-    #: Operational-fact rows (13.0.0, #379), as
-    #: :class:`spec_kitty_events.operational_fact.OperationalFactRow` values.
-    facts: list[Any] = field(default_factory=list)
+    #: Operational-fact rows (13.0.0, #379) as read: unknown members dropped.
+    facts: list[dict[str, Any]] = field(default_factory=list)
+    #: What tolerant reading of the fact rows reported (unknown ``fact_type`` or value).
+    fact_anomalies: list[dict[str, Any]] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -2267,14 +2268,14 @@ ANOMALY_REFUSED_WITH_LANE_EVENT = "refused_with_lane_event_id"
 ANOMALY_EVENT_ID_SHARED = "event_id_shared_with_lane_row"
 
 
-def _decode_fact(row: dict[str, Any]) -> Any:
-    """Validate an operational-fact row with its one authoritative model."""
+def _decode_fact(row: dict[str, Any]) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """Read an operational-fact row tolerantly (:func:`spec_kitty_events.operational_fact.read_fact`)."""
     from pydantic import ValidationError
 
-    from spec_kitty_events.operational_fact import OperationalFactRow
+    from spec_kitty_events.operational_fact import read_fact
 
     try:
-        return OperationalFactRow.model_validate(row)
+        return read_fact(row)
     except ValidationError as exc:
         raise DiaryError(f"Invalid operational_fact row: {exc}") from exc
 
@@ -2295,7 +2296,7 @@ def _fact_anomaly(fact: dict[str, Any], reason: str) -> dict[str, Any]:
 
 
 def _fold_facts(
-    facts: list[Any], transitions: list[StatusEvent]
+    facts: list[dict[str, Any]], transitions: list[StatusEvent]
 ) -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]]:
     """Record operational facts per WP in ``(at, event_id)`` order; report what is inconsistent.
 
@@ -2307,8 +2308,7 @@ def _fold_facts(
     no fact supersedes, validates or authorises another (wayfinder ADR-0008 §3).
     """
     groups: dict[str, list[dict[str, Any]]] = {}
-    for fact in facts:
-        row = fact.to_dict()
+    for row in facts:
         groups.setdefault(row["event_id"], []).append(row)
     kept: list[dict[str, Any]] = []
     anomalies: list[dict[str, Any]] = []
@@ -2479,7 +2479,8 @@ def parse_diary(rows: Iterable[dict[str, Any]]) -> EventStream:
     """
     transitions: list[StatusEvent] = []
     annotations: list[InnerStateChanged] = []
-    facts: list[Any] = []
+    facts: list[dict[str, Any]] = []
+    fact_anomalies: list[dict[str, Any]] = []
     for row in rows:
         if not isinstance(row, dict):
             raise DiaryError(f"Invalid diary row: expected JSON object, got {type(row).__name__}")
@@ -2493,7 +2494,10 @@ def parse_diary(rows: Iterable[dict[str, Any]]) -> EventStream:
                     raise DiaryError(f"Invalid annotation row: {exc}") from exc
                 continue
             if kind == OPERATIONAL_FACT_KIND:
-                facts.append(_decode_fact(row))
+                fact, reported = _decode_fact(row)
+                if fact is not None:
+                    facts.append(fact)
+                fact_anomalies.extend(reported)
                 continue
             # An unknown kind is never silently skipped — fail loud.
             raise DiaryError(f"Unknown event kind {kind!r}")
@@ -2505,13 +2509,16 @@ def parse_diary(rows: Iterable[dict[str, Any]]) -> EventStream:
             transitions.append(StatusEvent.from_dict(row))
         except (KeyError, ValueError, TypeError) as exc:
             raise DiaryError(f"Invalid lane-transition row: {exc}") from exc
-    return EventStream(transitions=transitions, annotations=annotations, facts=facts)
+    return EventStream(
+        transitions=transitions, annotations=annotations, facts=facts, fact_anomalies=fact_anomalies
+    )
 
 
 def reduce_parsed(
     transitions: list[StatusEvent],
     annotations: list[InnerStateChanged] | None = None,
-    facts: list[Any] | None = None,
+    facts: list[dict[str, Any]] | None = None,
+    fact_anomalies: list[dict[str, Any]] | None = None,
 ) -> State:
     """Deterministically reduce parsed events (+ annotations) into a :class:`State`.
 
@@ -2647,7 +2654,13 @@ def reduce_parsed(
 
     # Operational facts (13.0.0, #379): off-axis like annotations; they move no
     # lane and no marker.
-    operational_facts, fact_anomalies = _fold_facts(facts, unique_events)
+    operational_facts, folded_fact_anomalies = _fold_facts(facts, unique_events)
+    # Reading reports are ordered by id and content; a row read twice (a duplicate) reports once.
+    read_reports = {json.dumps(a, sort_keys=True): a for a in fact_anomalies or []}
+    fact_anomalies = [
+        read_reports[key]
+        for key in sorted(read_reports, key=lambda k: (read_reports[k]["event_id"], k))
+    ] + folded_fact_anomalies
 
     # ``materialized_at``/``last_event_id`` derive from the last transition
     # (deterministic). Annotations are off-axis and do not move these markers.
@@ -2681,4 +2694,6 @@ def reduce(events: Iterable[dict[str, Any]]) -> State:
             ``retrospective.*`` entries) are ignored, not fatal.
     """
     stream = parse_diary(events)
-    return reduce_parsed(stream.transitions, stream.annotations, stream.facts)
+    return reduce_parsed(
+        stream.transitions, stream.annotations, stream.facts, stream.fact_anomalies
+    )

@@ -5,11 +5,8 @@
       "description": "What an admission decision rests on, as Core recorded it.",
       "properties": {
         "kind": {
-          "enum": [
-            "review",
-            "attestation",
-            "none"
-          ],
+          "description": "Core's name for the basis (e.g. review, attestation, none); opaque to Events",
+          "minLength": 1,
           "title": "Kind",
           "type": "string"
         },
@@ -89,16 +86,52 @@
                   ]
                 },
                 "profile": {
+                  "type": "string"
+                },
+                "profile_source": {
+                  "enum": [
+                    "invocation",
+                    "flag",
+                    "agent_string",
+                    "wp_frontmatter"
+                  ]
+                },
+                "role": {
                   "type": [
                     "string",
                     "null"
                   ]
                 },
-                "profile_source": {
+                "tool": {
                   "type": [
                     "string",
                     "null"
                   ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model",
+                "profile_source"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": "null"
+                },
+                "profile_source": {
+                  "type": "null"
                 },
                 "role": {
                   "type": [
@@ -128,7 +161,7 @@
         },
         "at": {
           "description": "When the fact occurred",
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})$",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
           "title": "At",
           "type": "string"
         },
@@ -163,6 +196,7 @@
         },
         "wp_id": {
           "minLength": 1,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
           "title": "Wp Id",
           "type": "string"
         }
@@ -188,10 +222,10 @@
         "basis": {
           "$ref": "#/$defs/AdmissionBasis"
         },
-        "content_sha": {
-          "description": "The content the decision is about",
+        "content_revision": {
+          "description": "The content the decision is about: a commit, a document version, ...",
           "minLength": 1,
-          "title": "Content Sha",
+          "title": "Content Revision",
           "type": "string"
         },
         "decision": {
@@ -206,6 +240,7 @@
           "anyOf": [
             {
               "minLength": 1,
+              "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
               "type": "string"
             },
             {
@@ -219,7 +254,7 @@
       },
       "required": [
         "decision",
-        "content_sha",
+        "content_revision",
         "basis"
       ],
       "title": "AdmissionPayload",
@@ -280,16 +315,52 @@
                   ]
                 },
                 "profile": {
+                  "type": "string"
+                },
+                "profile_source": {
+                  "enum": [
+                    "invocation",
+                    "flag",
+                    "agent_string",
+                    "wp_frontmatter"
+                  ]
+                },
+                "role": {
                   "type": [
                     "string",
                     "null"
                   ]
                 },
-                "profile_source": {
+                "tool": {
                   "type": [
                     "string",
                     "null"
                   ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model",
+                "profile_source"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": "null"
+                },
+                "profile_source": {
+                  "type": "null"
                 },
                 "role": {
                   "type": [
@@ -319,7 +390,7 @@
         },
         "at": {
           "description": "When the fact occurred",
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})$",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
           "title": "At",
           "type": "string"
         },
@@ -354,6 +425,7 @@
         },
         "wp_id": {
           "minLength": 1,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
           "title": "Wp Id",
           "type": "string"
         }
@@ -572,16 +644,52 @@
                   ]
                 },
                 "profile": {
+                  "type": "string"
+                },
+                "profile_source": {
+                  "enum": [
+                    "invocation",
+                    "flag",
+                    "agent_string",
+                    "wp_frontmatter"
+                  ]
+                },
+                "role": {
                   "type": [
                     "string",
                     "null"
                   ]
                 },
-                "profile_source": {
+                "tool": {
                   "type": [
                     "string",
                     "null"
                   ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model",
+                "profile_source"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": "null"
+                },
+                "profile_source": {
+                  "type": "null"
                 },
                 "role": {
                   "type": [
@@ -611,7 +719,7 @@
         },
         "at": {
           "description": "When the fact occurred",
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})$",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
           "title": "At",
           "type": "string"
         },
@@ -646,6 +754,7 @@
         },
         "wp_id": {
           "minLength": 1,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
           "title": "Wp Id",
           "type": "string"
         }
@@ -674,35 +783,51 @@
           "title": "Consolidation Id",
           "type": "string"
         },
-        "content_sha": {
+        "content_revision": {
           "description": "The content incorporated",
           "minLength": 1,
-          "title": "Content Sha",
+          "title": "Content Revision",
           "type": "string"
         },
         "strategy": {
-          "description": "Core's name for how it was incorporated",
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Core's name for how it was incorporated, when it has one",
+          "title": "Strategy"
+        },
+        "target": {
+          "description": "Where it was incorporated: a branch, a manuscript, ...",
           "minLength": 1,
-          "title": "Strategy",
+          "title": "Target",
           "type": "string"
         },
-        "target_ref": {
-          "minLength": 1,
-          "title": "Target Ref",
-          "type": "string"
-        },
-        "target_sha": {
-          "minLength": 1,
-          "title": "Target Sha",
-          "type": "string"
+        "target_revision": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The target's revision after the incorporation, when it has one",
+          "title": "Target Revision"
         }
       },
       "required": [
         "consolidation_id",
-        "content_sha",
-        "target_ref",
-        "target_sha",
-        "strategy"
+        "content_revision",
+        "target"
       ],
       "title": "LandingPayload",
       "type": "object"
@@ -762,16 +887,52 @@
                   ]
                 },
                 "profile": {
+                  "type": "string"
+                },
+                "profile_source": {
+                  "enum": [
+                    "invocation",
+                    "flag",
+                    "agent_string",
+                    "wp_frontmatter"
+                  ]
+                },
+                "role": {
                   "type": [
                     "string",
                     "null"
                   ]
                 },
-                "profile_source": {
+                "tool": {
                   "type": [
                     "string",
                     "null"
                   ]
+                }
+              },
+              "required": [
+                "role",
+                "profile",
+                "tool",
+                "model",
+                "profile_source"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": "null"
+                },
+                "profile_source": {
+                  "type": "null"
                 },
                 "role": {
                   "type": [
@@ -801,7 +962,7 @@
         },
         "at": {
           "description": "When the fact occurred",
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})$",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
           "title": "At",
           "type": "string"
         },
@@ -840,6 +1001,7 @@
         },
         "wp_id": {
           "minLength": 1,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
           "title": "Wp Id",
           "type": "string"
         }
@@ -889,6 +1051,7 @@
           "anyOf": [
             {
               "minLength": 1,
+              "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
               "type": "string"
             },
             {
@@ -965,6 +1128,7 @@
   },
   "$id": "spec-kitty-events/operational_fact_row",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A status-diary row of kind operational_fact (13.0.0): an attributed fact Core produces about its operation, typed by fact_type. Strict for producers; readers read it tolerantly.",
   "discriminator": {
     "mapping": {
       "admission": "#/$defs/AdmissionFact",
@@ -987,5 +1151,6 @@
     {
       "$ref": "#/$defs/ProgressionOutcomeFact"
     }
-  ]
+  ],
+  "title": "OperationalFactRow"
 }

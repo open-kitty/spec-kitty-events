@@ -13,15 +13,22 @@ from typing import Any
 
 import jsonschema
 import pytest
+from pydantic import ValidationError
 
 from spec_kitty_events.conformance.loader import load_replay_stream
 from spec_kitty_events.diary import DiaryError, reduce
+from spec_kitty_events.operational_fact import OperationalFactRow
 
 GOLDEN = "status-diary-referenced-operational-facts"
 
 
 def _facts() -> list[dict[str, Any]]:
     return [r for r in load_replay_stream(GOLDEN) if r.get("kind") == "operational_fact"]
+
+
+def _lanes() -> list[dict[str, Any]]:
+    """The golden's lane rows, which its facts' ``lane_event_id`` values name."""
+    return [r for r in load_replay_stream(GOLDEN) if r.get("kind") is None]
 
 
 def _fact(fact_type: str) -> dict[str, Any]:
@@ -45,27 +52,104 @@ def _refused(row: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     ("fact_type", "mutate"),
     [
-        ("admission", lambda f: f.update(fact_type="verdict")),
-        ("admission", lambda f: f["payload"].update(decision="maybe")),
-        ("admission", lambda f: f["payload"]["basis"].update(kind="gut-feeling")),
-        ("admission", lambda f: f["payload"].pop("content_sha")),
-        ("admission", lambda f: f["payload"].update(extra="x")),
+        ("admission", lambda f: f["payload"].pop("decision")),
         ("admission", lambda f: f.update(event_id="not-a-ulid")),
         ("admission", lambda f: f.update(at="yesterday")),
+        ("admission", lambda f: f.update(at="2026-13-45T25:61:61Z")),
         ("admission", lambda f: f.pop("mission_id")),
         ("admission", lambda f: f.update(actor="")),
+        ("admission", lambda f: f.update(wp_id="\u200b")),
+        ("admission", lambda f: f["payload"].update(lane_event_id=" ")),
         ("contribution_boundary", lambda f: f["payload"].update(contribution_id="")),
-        ("landing", lambda f: f["payload"].pop("target_sha")),
+        ("landing", lambda f: f["payload"].pop("consolidation_id")),
         ("progression_outcome", lambda f: f.pop("definition")),
+        ("progression_outcome", lambda f: f["definition"].update(revision=" r")),
         ("progression_outcome", lambda f: f["payload"]["transition"].update(to="in review")),
-        ("progression_outcome", lambda f: f["payload"]["guard_outcomes"][0].update(result="ok")),
     ],
 )
-def test_a_malformed_fact_is_refused_by_the_model_and_the_schema(
+def test_a_malformed_fact_cannot_be_read_and_the_schema_refuses_it(
     fact_type: str, mutate: Any
 ) -> None:
+    """What still refuses the whole log under tolerant reading: a malformed member it knows."""
     row = _fact(fact_type)
     mutate(row)
+    _refused(row)
+    assert not _schema_validator().is_valid(row)
+
+
+@pytest.mark.parametrize(
+    ("fact_type", "mutate", "reason"),
+    [
+        ("admission", lambda f: f.update(fact_type="verdict"), "fact_type_unknown"),
+        ("admission", lambda f: f["payload"].update(decision="defer"), "value_unknown"),
+        (
+            "progression_outcome",
+            lambda f: f["payload"]["guard_outcomes"][0].update(result="waived"),
+            "value_unknown",
+        ),
+        ("admission", lambda f: f["payload"].update(extra="x"), None),
+        ("admission", lambda f: f.update(added_later={"a": 1}), None),
+    ],
+)
+def test_a_producer_is_held_strictly_and_a_reader_reads_tolerantly(
+    fact_type: str, mutate: Any, reason: str | None
+) -> None:
+    """The Operator's decision of 24 Dec 2026: strict for producers, tolerant for readers."""
+    row = _fact(fact_type)
+    mutate(row)
+    with pytest.raises(ValidationError):
+        OperationalFactRow.model_validate(row)
+    assert not _schema_validator().is_valid(row)
+    state = reduce([*_lanes(), row]).to_dict()
+    reported = [a["reason"] for a in state.get("anomalies", [])]
+    assert reported == ([reason] if reason else [])
+    recorded = state.get("operational_facts", {}).get(row["wp_id"], [])
+    if reason == "fact_type_unknown":
+        assert recorded == []
+    else:
+        assert [r["event_id"] for r in recorded] == [row["event_id"]]
+        assert "extra" not in recorded[0]["payload"] and "added_later" not in recorded[0]
+
+
+def test_an_unknown_value_is_recorded_as_written() -> None:
+    row = _fact("admission")
+    row["payload"]["decision"] = "defer"
+    state = reduce([*_lanes(), row]).to_dict()
+    assert state["operational_facts"]["WP01"][0]["payload"]["decision"] == "defer"
+    assert state["anomalies"][0]["path"] == "payload.decision"
+
+
+def test_basis_kind_is_opaque() -> None:
+    row = _fact("admission")
+    row["payload"]["basis"]["kind"] = "editor_approval"
+    OperationalFactRow.model_validate(row)
+    assert _schema_validator().is_valid(row)
+    assert "anomalies" not in reduce([*_lanes(), row]).to_dict()
+
+
+def test_facts_order_by_at_before_event_id() -> None:
+    """A smaller id with a later ``at`` sorts after: the record's order is ``(at, event_id)``."""
+    first = _fact("contribution_boundary")
+    later = copy.deepcopy(first)
+    first["event_id"], first["at"] = "01JQPFT0000000000000000Z09", "2026-12-24T10:00:00+00:00"
+    later["event_id"], later["at"] = "01JQPFT0000000000000000Z01", "2026-12-24T11:00:00+00:00"
+    later["payload"]["contribution_id"] = "WP01-c9"
+    for rows in ([first, later], [later, first]):
+        recorded = reduce(rows).to_dict()["operational_facts"]["WP01"]
+        assert [r["event_id"] for r in recorded] == [first["event_id"], later["event_id"]]
+
+
+@pytest.mark.parametrize(
+    "actor",
+    [
+        {"role": "r", "profile": "p", "tool": "t", "model": None, "profile_source": "bogus"},
+        {"role": "r", "profile": None, "tool": "t", "model": None, "profile_source": "flag"},
+        {"role": "r", "profile": "p", "tool": "t", "model": None, "profile_source": None},
+    ],
+)
+def test_the_schema_holds_the_profile_source_rule(actor: dict[str, Any]) -> None:
+    row = _fact("landing")
+    row["actor"] = actor
     _refused(row)
     assert not _schema_validator().is_valid(row)
 
