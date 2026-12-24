@@ -71,6 +71,24 @@ recorded in COMPATIBILITY.md.
 
 Sequential, one implementer; review on the PR.
 
+### Scope widened by the Operator (24 Dec 2026)
+
+Three rulings, relayed by the Root Dispatcher: "Yes, in this work" (open state names in the service
+contracts), "Recorder only" (the write service) and "Operational facts in Events 13". One release
+cycle: package `v13.0.0` and one service release, shipped together, each released only with the
+Operator's confirmation.
+
+| Unit | Issue / PR | Scope |
+|---|---|---|
+| P1 | #377 / #378 | This plan's WP01, WP02, WP04 |
+| P2 | #379 | Typed operational facts in the diary: models, schema, fold, golden |
+| S1 | #380 | Service contracts: open names, referenced-row read fold, recorder-only write service, operational facts, the per-WP history route |
+| D | (in #380) | Demonstration through the real service boundary, with the Core rebuild session |
+| W | (Wayfinder lander) | A note on ADR-0008 §8: `LaneMachine` is not extended, it stops applying to referenced writes |
+
+Deferred to the backlog: `coordination_ref_commit` before migration step 4 (D-E3), `/events` stream
+enrichment and the other #957 routes (rest of D-E2), and read-service fault isolation.
+
 ## Complexity Tracking
 
 Two folds coexist in `diary` until the Operator retires the implicit reference; the legacy one is
