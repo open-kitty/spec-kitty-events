@@ -1,6 +1,35 @@
 {
   "anomalies": [
     {
+      "event_id": "01JQPFT0000000000000000F0A",
+      "fact_type": "admission",
+      "path": "payload.decision",
+      "reason": "value_unknown",
+      "value": "defer",
+      "wp_id": "WP03"
+    },
+    {
+      "event_id": "01JQPFT0000000000000000F0B",
+      "fact_type": "override",
+      "reason": "fact_type_unknown",
+      "row": {
+        "actor": "claude",
+        "at": "2026-12-24T10:09:00+00:00",
+        "event_id": "01JQPFT0000000000000000F0B",
+        "fact_type": "override",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "scope": {
+            "step": "accept"
+          }
+        },
+        "wp_id": "WP03"
+      },
+      "wp_id": "WP03"
+    },
+    {
       "event_id": "01JQPFT0000000000000000F08",
       "fact_type": "contribution_boundary",
       "reason": "duplicate_event_id_disagrees",
@@ -204,6 +233,38 @@
           "contribution_id": "WP02-c2"
         },
         "wp_id": "WP02"
+      }
+    ],
+    "WP03": [
+      {
+        "actor": "claude",
+        "at": "2026-12-24T10:07:00+00:00",
+        "event_id": "01JQPFT0000000000000000F09",
+        "fact_type": "contribution_boundary",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "contribution_id": "WP03-c2"
+        },
+        "wp_id": "WP03"
+      },
+      {
+        "actor": "reviewer-renata",
+        "at": "2026-12-24T10:08:00+00:00",
+        "event_id": "01JQPFT0000000000000000F0A",
+        "fact_type": "admission",
+        "kind": "operational_fact",
+        "mission_id": "01J0000000000000000000MSN4",
+        "mission_slug": "044-operational-facts",
+        "payload": {
+          "basis": {
+            "kind": "editor_approval"
+          },
+          "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+          "decision": "defer"
+        },
+        "wp_id": "WP03"
       }
     ]
   },

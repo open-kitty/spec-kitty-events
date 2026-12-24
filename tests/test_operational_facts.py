@@ -65,6 +65,12 @@ def _refused(row: dict[str, Any]) -> None:
         ("progression_outcome", lambda f: f.pop("definition")),
         ("progression_outcome", lambda f: f["definition"].update(revision=" r")),
         ("progression_outcome", lambda f: f["payload"]["transition"].update(to="in review")),
+        ("admission", lambda f: f["payload"].update(decision=5)),
+        ("admission", lambda f: f["payload"].update(decision=None)),
+        ("admission", lambda f: f["payload"].update(decision=["admit"])),
+        ("admission", lambda f: f["payload"].update(decision="")),
+        ("progression_outcome", lambda f: f["payload"].update(result=1)),
+        ("progression_outcome", lambda f: f["payload"]["guard_outcomes"][0].update(result=None)),
     ],
 )
 def test_a_malformed_fact_cannot_be_read_and_the_schema_refuses_it(
@@ -200,10 +206,23 @@ def test_a_fact_sharing_an_id_with_a_lane_row_is_reported() -> None:
     assert [a["reason"] for a in anomalies] == ["event_id_shared_with_lane_row"]
 
 
-def test_every_golden_fact_row_is_valid_against_the_published_schema() -> None:
+#: The golden's WP03 rows pin tolerant reading: what a later producer may write, which this
+#: release's producers may not.
+TOLERANT_WP = "WP03"
+
+
+def test_every_golden_producer_row_is_valid_against_the_published_schema() -> None:
     validator = _schema_validator()
     for row in _facts():
-        assert validator.is_valid(row), list(validator.iter_errors(row))
+        if row["wp_id"] != TOLERANT_WP:
+            assert validator.is_valid(row), list(validator.iter_errors(row))
+
+
+def test_the_golden_tolerant_rows_are_outside_the_producer_schema() -> None:
+    validator = _schema_validator()
+    tolerant = [row for row in _facts() if row["wp_id"] == TOLERANT_WP]
+    assert len(tolerant) == 3
+    assert not any(validator.is_valid(row) for row in tolerant)
 
 
 def test_facts_move_no_lane_and_no_marker() -> None:
@@ -218,4 +237,13 @@ def test_facts_move_no_lane_and_no_marker() -> None:
 def test_a_log_of_facts_alone_reduces() -> None:
     state = reduce(_facts()).to_dict()
     assert state["work_packages"] == {}
-    assert sum(len(v) for v in state["operational_facts"].values()) == 8
+    assert sum(len(v) for v in state["operational_facts"].values()) == 10
+
+
+def test_a_log_of_unknown_fact_types_alone_reports_them() -> None:
+    """Reported and not recorded, even when nothing else is in the log."""
+    row = _fact("admission")
+    row["fact_type"] = "admision"
+    state = reduce([row]).to_dict()
+    assert [a["reason"] for a in state["anomalies"]] == ["fact_type_unknown"]
+    assert "operational_facts" not in state

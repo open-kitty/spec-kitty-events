@@ -356,7 +356,15 @@ def _tolerate(
             continue
         value = data[name]
         nested, in_list, literals = _members(field.annotation)
-        if literals and not (top and name in ("kind", "fact_type")) and value not in literals:
+        # Only a non-empty string can be a value a later producer adds; any other type is a
+        # malformed known member, left to validation to refuse.
+        if (
+            literals
+            and not (top and name in ("kind", "fact_type"))
+            and isinstance(value, str)
+            and value
+            and value not in literals
+        ):
             unknown[(*path, name)] = value
             value = literals[0]
         elif nested is not None and in_list and isinstance(value, list):

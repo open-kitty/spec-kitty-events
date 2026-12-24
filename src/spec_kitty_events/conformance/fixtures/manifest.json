@@ -3117,7 +3117,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "#379: typed operational facts beside referenced lane rows. WP01: a taken progression_outcome naming its lane row, a contribution_boundary, a refused requested move with failing blocking guard findings and no lane row, an admission naming its lane row, a landing with an agreeing duplicate, a later exclude (recorded in order, no supersede rule). WP02: an admission naming no lane row in the log, and a disagreeing duplicate",
+      "notes": "#379: typed operational facts beside referenced lane rows. WP01: a taken progression_outcome naming its lane row, a contribution_boundary, a refused requested move with failing blocking guard findings and no lane row, an admission naming its lane row, a landing with an agreeing duplicate, a later exclude (recorded in order, no supersede rule). WP02: an admission naming no lane row in the log, and a disagreeing duplicate. WP03: tolerant reading (the Operator, 24 Dec 2026): a fact with members the reader does not know (ignored), an admission with an unknown decision (recorded as written, reported value_unknown), and an unknown fact_type (reported fact_type_unknown, not recorded)",
       "min_version": "13.0.0"
     },
     {
@@ -3126,7 +3126,7 @@
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_referenced_operational_facts.jsonl (#379): State.operational_facts per WP in record order; two anomalies (duplicate_event_id_disagrees, lane_event_id_unknown); the lane fold is unaffected",
+      "notes": "Golden reduce() output for status_diary_referenced_operational_facts.jsonl (#379): State.operational_facts per WP in record order; anomalies duplicate_event_id_disagrees and lane_event_id_unknown, and from tolerant reading value_unknown and fact_type_unknown; the lane fold is unaffected",
       "min_version": "13.0.0"
     },
     {

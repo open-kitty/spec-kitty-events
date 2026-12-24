@@ -2561,7 +2561,7 @@ def reduce_parsed(
     """
     annotations = annotations or []
     facts = facts or []
-    if not transitions and not annotations and not facts:
+    if not transitions and not annotations and not facts and not fact_anomalies:
         return State(
             mission_slug="",
             materialized_at="",  # No events → no last-event timestamp; stable empty string
