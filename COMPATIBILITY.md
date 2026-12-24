@@ -464,6 +464,9 @@ facts (the Operator's decision of 24 December 2026).
   never whether it should have happened. Core's vocabulary stays open: `occurrence`, `strategy`,
   `basis.kind`, `basis.ref`, a guard's name.
 - **Strict for producers, tolerant for readers** (the Operator's decision of 24 December 2026).
+  Fact rows deliberately depart from the package's fail-closed reading for unknown members, types
+  and values: a consumer joins `State.anomalies` with the facts, and treats a value outside a
+  closed set as unknown, never as one it knows.
   - A producer is held to the models and the published schema, which refuse an unknown member,
     `fact_type` or closed value.
   - `diary.reduce` reads tolerantly (`operational_fact.read_fact`):
@@ -473,14 +476,21 @@ facts (the Operator's decision of 24 December 2026).
       fact is recorded with the value as written.
   - **What still refuses the whole log** (`DiaryError`): a malformed member the reader knows. That
     covers a common member (`event_id`, `mission_id`, `mission_slug`, `wp_id`, `at`, `actor`,
-    `kind`), a missing required payload member, a member of the wrong type, and a malformed
-    `definition`.
+    `kind`), a missing required payload member, a member of the wrong type (a closed member's value
+    counts as unknown only when it is a non-empty string), and a malformed `definition`. A
+    structured `actor`'s key sets are closed, as on a lane row, so an unknown actor key refuses the
+    log too.
+  - **What tolerance costs:** a misspelt or old-name optional member (`target_sha`,
+    `lane_event_ld`) is dropped without a report. Producers are held to the schema to prevent
+    it; no writer of the pre-rename names exists, because Core writes no fact before #380.
   - The model is the gate, not the schema. The schema agrees with it except for one approximation:
     the open-name and definition-string patterns refuse whitespace and control characters, but not
     every non-printable code point the model refuses (a soft hyphen, an unassigned or tag
     character; #386).
 - **The fold** (`diary.reduce`):
-  - facts are recorded per work package in `(at, event_id)` order, in the new
+  - facts are recorded per work package in `(at, event_id)` order, `at` compared as text as for
+    lane rows: not chronological across offsets or fractional seconds, so writers use one UTC
+    form. They are recorded in the new
     `State.operational_facts`, emitted only when non-empty. Each fact appears as read: members the
     reader does not know are dropped, an absent or `null` optional member is omitted, and an absent
     `guard_outcomes` is `[]`;
