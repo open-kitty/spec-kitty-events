@@ -19,6 +19,22 @@ sentinels (for example, the CLI's non-persisted `uninitialized` read state), but
 they must translate those states before the event boundary and must never emit
 them as canonical lane values.
 
+### Open state names under a definition (`13.0.0`, #377)
+
+The rule above governs every row **without** `definition`: a 12.x row. A lane-transition row (a
+status-diary row or a `WPStatusChanged` payload) that carries
+`definition: {lifecycle_id, definition_ref, revision}` is *referenced*. Its `from_lane` and
+`to_lane` are open state names, owned by the authored lifecycle definition and not by this package
+(open-kitty/wayfinder ADR-0008 §4, proposed). For such a row:
+
+- this package checks the name's form only: a non-empty string without whitespace or control
+  characters (`diary.open_state_name`);
+- it never checks a name against a lifecycle, maps it to a `Lane`, or consults Charter;
+- `genesis` is 12.x vocabulary. On a referenced row it is a name like any other, and a Work
+  Package's first referenced row has `from_lane: null`.
+
+`Lane` stays the closed vocabulary of 12.x rows. A consumer displays a referenced state as written.
+
 ## Authoritative location
 
 [`src/spec_kitty_events/status.py`](../src/spec_kitty_events/status.py) — the
@@ -128,3 +144,4 @@ canonical `Lane` value or is translated before the event boundary.
 |---|---|
 | `5.0.0` | `in_review` became canonical; contract first written, as a mission artifact |
 | `6.0.0` | `genesis` added; `NON_DISPLAY_LANES` / `DISPLAY_LANES` introduced |
+| `13.0.0` | Open state names on a row that carries `definition` (#377); `Lane` unchanged, and closed for rows without it |

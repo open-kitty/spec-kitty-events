@@ -29,7 +29,9 @@ This document is the public compatibility policy for consumers of:
 `13.0.0` (spec-kitty#8177, spec-kitty-events#331) is a SemVer major under
 `contracts/versioning-and-compatibility.md`: an event `12.0.0` rejected is now accepted, and the
 status diary fold reduces some recorded logs differently. The envelope `schema_version` is
-unchanged (`3.0.0`), as are the payload fields, the edge table and the `Lane` values.
+unchanged (`3.0.0`), as are the edge table and the `Lane` values. #331 changes no payload field;
+spec-kitty-events#377, also in this release, adds the optional `definition` and open state names
+under it (see its own section below).
 
 **Interim arrangement.** Events records outcomes and keeps the record consistent; it does not
 decide which Mission transitions are legitimate. The architectural disposition "Operation Event
@@ -222,6 +224,122 @@ every log in which no transition breaks `from_lane` continuity.
 - `validate_transition` still decides transition legality (edges, guards, the review-rejection
   family), and the fold still orders a real `approved -> X` after its approval by lane name. Both
   are part of the retirement undertaking.
+
+
+### Also in `13.0.0`: open state names with a definition reference (breaking accept boundary; spec-kitty-events#377)
+
+Commissioned by the Operator on 24 December 2026. It follows open-kitty/wayfinder ADR-0008
+(proposed): §3, Events records and keeps record-level continuity, and does not adjudicate; §4,
+the state vocabulary belongs to the authored lifecycle definition; §5, history is interpreted,
+never rewritten; §7, Events does not consult Charter. Core needs it to record a Work Package
+lifecycle authored by the Mission Type, such as Crossroads research-inquiry. `12.0.0` refused
+such a row (`DiaryError: Invalid lane-transition row: 'open' is not a valid Lane`).
+
+**What "12.x" means here.** A *12.x row* is a row without `definition`, read with the rules of
+the `13.0.0` that ships. That means the fold above, including #331's continuity change. Every
+replay golden, fold-differential case, upcast case and fixture committed before this change is
+byte-identical.
+
+**What changed**
+
+- **A referenced row.** A status-diary lane-transition row, and a `WPStatusChanged` payload, may
+  carry `definition: {lifecycle_id, definition_ref, revision}`:
+  - `lifecycle_id` is the lifecycle's id; `definition_ref` names the Mission Type definition Core
+    recorded at create; `revision` is that definition's fingerprint (Core writes `sha256:<hex>`);
+  - all three are opaque, non-empty strings, and Events checks only their form;
+  - such a row's `from_lane` and `to_lane` are open state names: any non-empty string without
+    whitespace or control characters, kept as written (`str`, not `Lane`);
+  - a referenced row's `from_lane` may be `null`, meaning no state held. That is how a Work
+    Package's first referenced row starts.
+
+  Events never checks a name against a lifecycle, and no module of the package imports or
+  consults Charter.
+- **`definition` on the wire.** #377 requires `definition` on every new row, and Core writes it
+  on every row it writes on `13.0.0`. The reader cannot require it, because old logs have none:
+  a row without it is a 12.x row, read under the fixed implicit reference
+  `{lifecycle_id: "spec-kitty-incumbent-lanes", definition_ref: null, revision: "events-12"}`
+  (`diary.IMPLICIT_DEFINITION`), with the closed `Lane` vocabulary and the 12.x rules. That
+  reference cannot be written explicitly, because an explicit `definition_ref` is never `null`.
+  - A diary row's `definition: null` is refused (`DiaryError`).
+  - A `WPStatusChanged` payload's `definition: null` reads as a 12.x payload, because
+    `model_dump()` writes the unset field as `null` and a dumped payload must validate again.
+- **Record-level continuity only, for referenced rows** (`diary.reduce`/`reduce_parsed`):
+  - rows fold in `(at, event_id)` order;
+  - a row applies when its `from_lane` names the state the record holds, with `null` standing
+    for none. Otherwise it is **not applied, and is reported** in `State.anomalies` as
+    `{event_id, wp_id, from_lane, to_lane, lane_in_force, reason: "discontinuous"}`;
+  - duplicate `event_id`s whose rows agree are one event. If they disagree, the
+    canonical-minimum row is kept, independent of file order, and each other row is reported
+    (`reason: "duplicate_event_id_disagrees"`);
+  - a referenced row gets no terminal set, no rollback family, no approval-departure lift, no
+    seed authority (`migration:` actors) and no `force` exemption. `force_count` is still
+    counted;
+  - no slot rule keyed on a lane name runs: `planned -> claimed`'s `policy_metadata` sidecar
+    writes no claim slot (Core writes claims as `kind: annotation` rows), and an exit from
+    `in_review` writes no verdict. A row carrying a `review_result` lands it.
+- **Mixed logs.** Per Work Package, rows before its first referenced row, in stored
+  `(at, event_id)` order, fold with the 12.x rules. From that row on, every row folds by
+  continuity only, including any later row without `definition`, read under the implicit
+  reference. A change of `definition` within a history is recorded, never re-adjudicated.
+- **The snapshot.**
+  - The per-WP slot of a referenced Work Package carries the state as written, its
+    `last_event_id`, `actor` and `last_transition_at`, `force_count`, the runtime slots, and
+    the `definition` of the row in force.
+  - `summary` adds a key for a referenced state outside the nine lanes.
+  - `State.to_dict()` emits `anomalies` only when there is one, and `definition` only on a
+    referenced slot, so a 12.x log's snapshot is unchanged.
+- **`WPStatusChanged`** (`status`):
+  - `StatusTransitionPayload.definition` (`DefinitionReference`) is added;
+  - on a referenced payload, `validate_transition` is valid by construction, since the model has
+    checked the form, and the `approved`/`done` evidence rule does not run. `force=True` still
+    needs a `reason`;
+  - `reduce_status_events` folds a WP by continuity only from its first referenced payload, and
+    reports a mismatch as a `TransitionAnomaly` even when forced;
+  - `WPState` gains `definition`, serialized only when set;
+  - `status_transition_payload.schema.json` keeps the closed `Lane` enum unless `definition` is
+    set.
+
+**Why major.** A row and a payload that `12.0.0` refused are accepted, and the closed
+vocabulary is no longer the whole wire vocabulary (`contracts/lane-vocabulary.md`). Nothing
+`12.0.0` accepted is refused or reduced differently.
+
+Fixtures:
+- New replay goldens `status-diary-referenced-research-inquiry`, `-anomalies` and `-mixed-log`
+  (each with `-output`), under `status_diary/referenced/`. They sit outside `status_diary/replay/`,
+  so the upcast corpus, which reads every line there, is unchanged.
+- New `WPStatusChanged` fixtures: `wp-status-changed-referenced-{open-states,first-row}-valid` and
+  `wp-status-changed-{unreferenced-open-state,referenced-malformed-definition}-invalid`.
+
+**Migration**
+
+- **Core.**
+  - Core writes `definition` on every new transition and stops reading Events' terminal, rollback
+    and approval semantics for referenced rows. It moves legality, guards and review/approval
+    semantics into coordination over the recorded lifecycle (ADR-0008 §2), and stops assuming the
+    nine names.
+  - A Mission created before Core's move keeps writing 12.x rows.
+  - Existing logs need no migration.
+  - The pin bump to `13` needs the Operator.
+- **Readers of `State`, `WPState`, `TransitionAnomaly`.**
+  - `lane`/`current_lane` may be an open state name (`str`), and a diary row's `from_lane` may
+    be `None`.
+  - Display unknown names as written. The closed `Lane` export stays for 12.x interpretation
+    only.
+
+**Not in `13.0.0`**
+
+- The CloudEvents producer contract (`lane.transitioned.v1` data, its composed read and legacy
+  schemas, the upcaster) is unchanged. A referenced diary row is therefore refused by the
+  upcaster and by `composed/legacy/lane.transitioned.v1.legacy.schema.json`, so it fails closed.
+  Core emits no `lane.transitioned.v1`.
+- **The Events services** (`service-v*`) are unchanged (Operator, 24 December 2026: "No ports").
+  The read service's `StatusReducer` decodes the closed `Lane`, so it refuses a log that holds a
+  referenced row. `PORTED_EVENTS_VERSION` stays `13.0.0`: for 12.x rows the read service folds
+  as before. How the services carry referenced rows is service-line work on its own contract,
+  and is not decided here. command-cli's `LaneMachine` and guards are not extended
+  (ADR-0008 §8).
+- Not attempted: lifecycle evaluation, any mapping to the nine lanes, a shared terminal or
+  outcome vocabulary, and override representation (ADR-0008 §6).
 
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
