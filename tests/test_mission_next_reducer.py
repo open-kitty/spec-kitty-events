@@ -257,6 +257,56 @@ class TestSecondStart:
         assert state.anomalies == ()
 
 
+class TestRunIdentity:
+    """13.0.0 (#397, review of #398): the recorded start names the run."""
+
+    def test_stray_event_of_another_run_sorting_first_does_not_take_over(self) -> None:
+        actor = _make_actor_dict()
+        events = [
+            make_event(
+                NEXT_STEP_ISSUED,
+                {"run_id": "run-STRAY", "step_id": "X", "agent_id": "a1", "actor": actor},
+                lamport_clock=1,
+            ),
+            make_event(
+                MISSION_RUN_STARTED,
+                {"run_id": "run-1", "mission_type": "software-dev", "actor": actor},
+                lamport_clock=2,
+            ),
+            make_event(
+                NEXT_STEP_ISSUED,
+                {"run_id": "run-1", "step_id": "S1", "agent_id": "a1", "actor": actor},
+                lamport_clock=3,
+            ),
+        ]
+        state = reduce_mission_next_events(events)
+        assert state.run_id == "run-1"
+        assert state.run_status == MissionRunStatus.RUNNING
+        assert state.current_step_id == "S1"
+        assert [a.reason for a in state.anomalies] == [
+            "run_id mismatch: expected 'run-1', got 'run-STRAY'"
+        ]
+
+    def test_without_a_start_the_first_valid_event_names_the_run(self) -> None:
+        actor = _make_actor_dict()
+        events = [
+            make_event(
+                NEXT_STEP_ISSUED,
+                {"run_id": "run-1", "step_id": "S1", "agent_id": "a1", "actor": actor},
+                lamport_clock=1,
+            ),
+            make_event(
+                NEXT_STEP_ISSUED,
+                {"run_id": "run-2", "step_id": "S2", "agent_id": "a1", "actor": actor},
+                lamport_clock=2,
+            ),
+        ]
+        state = reduce_mission_next_events(events)
+        assert state.run_id == "run-1"
+        assert state.current_step_id == "S1"
+        assert len(state.anomalies) == 1
+
+
 # ── Events After Completion ──────────────────────────────────────────────────
 
 
