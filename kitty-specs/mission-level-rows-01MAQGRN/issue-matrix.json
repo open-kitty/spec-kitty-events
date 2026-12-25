@@ -1,7 +1,7 @@
 {
   "rows": {
     "#402": {
-      "evidence_ref": "<link or commit>",
+      "evidence_ref": "kitty-specs/mission-level-rows-01MAQGRN/spec.md",
       "fr": null,
       "nfr": null,
       "repo": null,
@@ -9,7 +9,7 @@
       "scope": null,
       "source_file": "spec.md",
       "title": "<fill at WP-implementation time>",
-      "verdict": "unknown",
+      "verdict": "in-mission",
       "wp": null
     },
     "#411": {
