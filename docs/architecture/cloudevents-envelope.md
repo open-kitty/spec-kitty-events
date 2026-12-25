@@ -166,6 +166,14 @@ a new type; and because 13.0.0 reads no Events 12 row (#396), `v1` was removed f
 registry in the same release rather than kept beside `v2` (ADR 0001, amendment of 2026-12-25;
 rows of `v1` are read with a 12.x release).
 
+The Mission-level rows (`mission.created` and the run-journal types `run.started`,
+`run.step.issued`, `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered`,
+`run.completed`) moved to `.v2` in 13.0.0 by the same rule and ruling (#402): their `data`
+requires a non-null `mission_id` and a `definition` (a reference or a declared marker), and the
+two moves record `from_step` and `event`. Their data schemas are derived from the payload models
+(`scripts/generate_mission_row_data_schemas.py`). A row of one of them without `definition` is
+not mapped (`EVENTS_12_LOG`), as a lane row is not.
+
 ## 4. Attribute mapping: diary row `StatusEvent` (shape B)
 
 All fifteen fields (checked against `StatusEvent`). The diary row has no envelope-level

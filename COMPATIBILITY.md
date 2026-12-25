@@ -289,6 +289,78 @@ longer reads.
 - **A strict ingress** that upcasts and then validates gets `EVENTS_12_LOG` for a 12.x row, before
   validation.
 
+### Also in `13.0.0`: Mission-level rows name their Mission and carry `definition`; the moves record their source and event (breaking contract, API and reader boundary; spec-kitty-events#402)
+
+Ruled by the Operator on 25 December 2026: every row carries `definition`, Mission-level rows
+included; a row with no executable definition carries a declared marker; the existing Mission-level
+rows are extended, not replaced; and, for their versioning, "Remove v1, ship v2", as for the lane row
+(ADR 0001, amendment of 2026-12-25 for #402). `MissionCreated` requires a non-null `mission_id`:
+the unresolved-Mission fallback is dropped from its persisted form. Every item below is an
+**intentional change**, not preserved compatibility.
+
+**What changed: the package API**
+
+- **New `MissionDefinition`** (`spec_kitty_events.definition_reference`, exported at the top level
+  with `MissionDefinitionReference`, `MissionDefinitionMarker` and `MISSION_DEFINITION_MARKERS`):
+  exactly one of a reference `{definition_ref, revision, lifecycle_id?}` (the Mission Type as frozen
+  at creation, with its fingerprint; the lifecycle is optional here) or a marker
+  `{marker: "ungoverned" | "user-defined", label?}`. Both are closed. Form only: each string is
+  non-empty, has no surrounding whitespace and no non-printable character (the rule
+  `DefinitionRef.from_dict` applies, now `diary.definition_string`), and an optional member is
+  absent, not `null`. Events never interprets `definition_ref`, `revision` or `label`.
+- **The six `mission_next` payloads and `MissionCreatedPayload`** require `definition` and a
+  non-null `mission_id` (it was optional and nullable). `NextStepIssuedPayload` and
+  `MissionRunCompletedPayload` also require `from_step` (`str | None`: the step left, `null` only on
+  the Mission's first move; the key is required) and `event` (a non-empty string, never `null`;
+  Core writes `next` when no declared event applies). `NextStepIssuedPayload.step_id` is the step
+  moved to; `MissionRunCompletedPayload` has no to-step. Their published payload schemas follow.
+- **`reduce_mission_next_events`** is unchanged, and validates each row with these models: a row
+  written for Events 12 (no `definition` or `mission_id`) is now an `Invalid … payload` anomaly and
+  is not applied. Events 12 journals are read with a `12.x` release.
+- **Zeitgeist attrs:** `definition` stays local on the seven kinds (`UNBROADCAST_FIELDS`): it has two
+  shapes, and a marker's `label` is free text. `mission_id` now always rides on them (it is
+  required); `from_step` (when not `null`) and `event` ride on the two moves.
+
+**What changed: the producer contract** (`producer_contract/`; `registry_version` stays `2.0.0`,
+unpublished before this release)
+
+- **`.v2` replaces `.v1`** for `mission.created`, `run.started`, `run.step.issued`,
+  `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered` and `run.completed`:
+  `data` requires `definition` and a non-null `mission_id`, and `run.step.issued.v2` and
+  `run.completed.v2` also `from_step` (present, string or `null`) and `event` (string). Every other
+  member is as in `v1`. The `.v1` types, their `data`, composed and legacy schemas and pages are
+  removed (`get_entry("run.step.issued.v1")` raises `RegistryError`). Their data schemas are now
+  derived from the payload models by `scripts/generate_mission_row_data_schemas.py` (`--check`; a
+  test pins them).
+- Events checks form only. No step graph, terminal set or transition legality is stated: a back-edge
+  move (`report` → `assess`) is a valid row.
+
+**What changed: the upcaster** (Python `spec_kitty_events.cloudevents` and the Java binding)
+
+- **A Mission-level row without `definition` is not mapped** (`EVENTS_12_LOG`), in the lifecycle and
+  run-journal legacy forms and in the 3.0.0 transport envelope, as a lane row is not. Which types
+  need it is read from each type's data schema (`definition` required), in both bindings.
+
+**Fixtures**
+
+- Producer rows: `*.v1.*` of the seven types become `*.v2.*` with the new members; removed
+  `valid/mission.created.v1.unresolved_mission`; new `valid/run.step.issued.v2.back_edge_marker_with_label`,
+  `valid/run.started.v2.ungoverned_marker`, `valid/mission.created.v2.reference_with_lifecycle`,
+  `invalid/run.step.issued.v2.{definition_missing,definition_marker_and_reference,mission_id_null,event_null}`,
+  `invalid/run.started.v2.definition_marker_unknown`, `invalid/mission.created.v2.mission_id_null`,
+  `invalid/run.completed.v2.from_step_missing` and `legacy_invalid/run.step.issued.v2.definition_missing`.
+- Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
+  `edge/journal-events-12-row` and `edge/lifecycle-events-12-row` (`EVENTS_12_LOG`).
+- Conformance: every `MissionCreated` and `mission_next` fixture (payload, envelope, replay and
+  zeitgeist) carries `definition` and a `mission_id`, and the moves `from_step` and `event`.
+
+**Migration**
+
+- **Core** writes `definition` (its frozen Mission Type reference, or a marker) and its `mission_id`
+  on `MissionCreated` and every `mission_next` row, and `from_step`/`event` on `NextStepIssued` and
+  `MissionRunCompleted`. Its current `null` `mission_id` on the progression rows is not accepted.
+- **A reader of producer rows** reads the `.v2` types; a `.v1` row is not a `13.0.0` row.
+
 ### Also in `13.0.0`: review rejections need no force; the status fold judges continuity, not lifecycle (spec-kitty#8177, spec-kitty-events#331)
 
 > **Superseded for every Events 12 log by #396 (above).** This section records #331's decisions as

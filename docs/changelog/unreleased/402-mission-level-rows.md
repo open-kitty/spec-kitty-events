@@ -1,0 +1,11 @@
+---
+section: Breaking
+---
+
+- Mission-level rows name their Mission and carry `definition`, and the two moves record their source and event (#402). The Operator ruled on 2026-12-25 that every row carries `definition`, that a row with no executable definition carries a declared marker, that the existing Mission-level rows are extended rather than replaced, and, for their versioning, "Remove v1, ship v2"; `MissionCreated` requires a non-null `mission_id`. See `COMPATIBILITY.md`, 13.0.0, "Mission-level rows name their Mission".
+  - **`MissionDefinition`** (new, exported): exactly one of a reference `{definition_ref, revision, lifecycle_id?}` or a marker `{marker: ungoverned | user-defined, label?}`, both closed and checked on form only; Events never interprets the values. The string rule of `DefinitionRef.from_dict` is now `diary.definition_string`, shared by both.
+  - **Payload models:** `MissionCreatedPayload` and the six `mission_next` payloads require `definition` and a non-null `mission_id`; `NextStepIssuedPayload` and `MissionRunCompletedPayload` also require `from_step` (`null` only on a first move) and `event` (never `null`). `reduce_mission_next_events` reports an Events 12 row as an invalid payload.
+  - **Producer contract:** `mission.created`, `run.started`, `run.step.issued`, `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered` and `run.completed` move to `.v2`, and their `.v1` types are removed (ADR 0001 amendment of 2026-12-25 for #402). Their data schemas are derived from the payload models by `scripts/generate_mission_row_data_schemas.py`. No step graph or legality is stated: a back-edge move is a valid row.
+  - **Upcaster (Python and Java):** a Mission-level row without `definition` is not mapped (`EVENTS_12_LOG`); which types need it is read from their data schemas.
+  - **Zeitgeist attrs:** `definition` stays local on the seven kinds; `mission_id` always rides.
+  - **Fixtures:** producer rows renamed to `.v2` with valid reference, marker-with-label, ungoverned-marker, first-move, back-edge and end rows, and invalid missing-definition, two-forms, unknown-marker, null-`mission_id`, null-`event` and missing-`from_step` rows; the unresolved-Mission `MissionCreated` fixture is removed; new upcast edge cases `journal-events-12-row` and `lifecycle-events-12-row`.

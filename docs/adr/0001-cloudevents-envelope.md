@@ -31,6 +31,15 @@ Events 12. Operator decision, 2026-12-25: "Remove v1, ship v2". The registry hol
 included for every type whose old rows the package still reads. Rows of the old type are read
 with a 12.x release of this package.
 
+**Amended 2026-12-25 ([#402](https://github.com/open-kitty/spec-kitty-events/issues/402)):** the
+Mission-level rows follow the same ruling. `mission.created`, `run.started`, `run.step.issued`,
+`run.step.autocompleted`, `run.decision.requested`, `run.decision.answered` and `run.completed` move
+to `.v2` (`data` requires a non-null `mission_id` and `definition`, and the two moves,
+`run.step.issued` and `run.completed`, also `from_step` and `event`), and their `.v1` types are
+removed rather than kept. Operator decision, 2026-12-25: "Remove v1, ship v2". Package 13.0.0 does
+not read their Events 12 rows; those are read with a 12.x release. `registry_version` stays `2.0.0`:
+it was never published before this change, and both removals ship in the same release.
+
 **Amended 2026-12-26 ([#421](https://github.com/open-kitty/spec-kitty-events/issues/421)):** the
 hosted SaaS product is discontinued (Operator ruling: "The SaaS system is gone and will not be
 maintained any longer"), and with it the readers this ADR names under Consumers as
