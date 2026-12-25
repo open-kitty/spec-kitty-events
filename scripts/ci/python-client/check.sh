@@ -10,8 +10,8 @@
 # requirements.txt is installed with --require-hashes, wheels only; each client wheel is then installed with
 # --no-index, so pip refuses it unless the pinned set meets its Requires-Dist, and nothing is fetched unpinned.
 # exercise.py then makes real calls through each installed package: against the write service, started as core's
-# launcher starts it on a throwaway Events 13 repository holding one Mission, one transition row with its definition
-# is written; against the read service, started on that repository, the Mission is listed and the row is read back
+# launcher starts it (on a root, with its own state directory, #404) on a throwaway Events 13 project holding one
+# Mission, one transition row with its definition is written; against the read service, started on that root, the Mission is listed and the row is read back
 # from the work package's history in the Mission directory the probe names (missionDirectory), and the same request
 # without missionDirectory is refused 400 invalid_mission_directory.
 # Exit 0 when every probe answers as expected; 1 when one does not; 2 when the check could not run.
@@ -67,22 +67,24 @@ mission_id=01J6XW9KQT7M0YB3N4R5CQZ2EX
 repo="$work/repo"
 mission="$repo/kitty-specs/mission"
 mkdir -p "$mission/tasks" "$repo/.kittify"
-git init -q "$repo"
 printf 'project:\n  slug: python-client-check\n' > "$repo/.kittify/config.yaml"
 printf 'spec_kitty:\n  version: 4.0.0\n  schema_version: 3\n' > "$repo/.kittify/metadata.yaml"
 printf '{"created_at": "2026-11-07T09:00:00+00:00", "friendly_name": "Python client check", "mission_id": "%s", "mission_number": null, "mission_slug": "mission", "mission_type": "software-dev", "slug": "mission", "target_branch": "main"}\n' \
   "$mission_id" > "$mission/meta.json"
+# The seeded row names its Mission (mission_id): the services take a ledger's identity from its rows, never from
+# meta.json (#404), so the write probe's request for another Mission on this ledger is refused MISSION_NOT_FOUND.
 printf -- '---\nwork_package_id: WP01\ndependencies: []\nsubtasks: []\n---\n' > "$mission/tasks/WP01.md"
-printf '%s\n' '{"actor": "python-client-check", "at": "2026-11-07T09:00:00+00:00", "definition": {"definition_ref": "kitty-specs/mission/mission-type/", "lifecycle_id": "python-client-check", "revision": "sha256:0"}, "event_id": "00000000000000000000000001", "evidence": null, "execution_mode": "direct_repo", "force": false, "from_lane": null, "policy_metadata": null, "reason": null, "review_ref": null, "to_lane": "planned", "wp_id": "WP01"}' \
+printf '%s\n' '{"actor": "python-client-check", "at": "2026-11-07T09:00:00+00:00", "definition": {"definition_ref": "kitty-specs/mission/mission-type/", "lifecycle_id": "python-client-check", "revision": "sha256:0"}, "event_id": "00000000000000000000000001", "evidence": null, "execution_mode": "direct_repo", "force": false, "from_lane": null, "mission_id": "01J6XW9KQT7M0YB3N4R5CQZ2EX", "policy_metadata": null, "reason": null, "review_ref": null, "to_lane": "planned", "wp_id": "WP01"}' \
   > "$mission/status.events.jsonl"
 
 dump_logs() { for log in "$work"/*.log; do [[ -f "$log" ]] && { echo "--- $log" >&2; cat "$log" >&2; }; done; return 0; }
 
 # The write service, as the launcher starts it (contracts/mission-write/LAUNCHER.md); ready once endpoint.json exists.
-"$java" -jar "$write_jar" serve --git-common-dir "$repo/.git" > "$work/write.log" 2>&1 &
+# The service runs no git (#404): the root is the storage boundary, and the state directory is where it publishes.
+"$java" -jar "$write_jar" serve --root "$repo" --state-dir "$work/write-state" > "$work/write.log" 2>&1 &
 write_pid=$!
 pids+=("$write_pid")
-endpoint="$repo/.git/spec-kitty-write-service/endpoint.json"
+endpoint="$work/write-state/endpoint.json"
 for _ in $(seq 1 60); do
   [[ -f "$endpoint" ]] && break
   kill -0 "$write_pid" 2>/dev/null || { dump_logs; could_not_run "the write service exited"; }

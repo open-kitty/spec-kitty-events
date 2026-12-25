@@ -86,10 +86,7 @@ def write(endpoint_file: str, mission_id: str) -> None:
                 ],
                 "context": {
                     "actor": "python-client-check",
-                    "checkout": ".",
                     "missionDirectory": MISSION_DIRECTORY,
-                    "writeSurface": "checkout_append",
-                    "destinationRef": None,
                 },
             }
         )
@@ -101,7 +98,9 @@ def write(endpoint_file: str, mission_id: str) -> None:
         )
         check(ack.event_ids == [WRITTEN], f"acknowledged {ack.event_ids}")
 
-        # A real refusal decodes as a WriteRefusal; the same answer with a code the client does not know is kept.
+        # A real refusal decodes as a WriteRefusal; the same answer with a code the client does not know is kept. The
+        # ledger at MISSION_DIRECTORY holds rows of mission_id, so a write naming another Mission there is refused (#404:
+        # identity from the rows, never meta.json).
         try:
             work_packages.record_work_package_transition(ABSENT_MISSION, 1, unit)
             check(False, f"a write to the absent Mission {ABSENT_MISSION} was acknowledged")
