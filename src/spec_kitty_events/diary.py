@@ -97,6 +97,7 @@ __all__ = [
     "actor_identity_str",
     "assert_safe_path_segment",
     "decode_actor",
+    "definition_string",
     "mission_identity_fields",
     "mission_number_from_slug",
     "open_state_name",
@@ -253,15 +254,24 @@ class DefinitionRef:
             extra = sorted(str(k) for k in keys - set(cls._KEYS))
             raise ValueError(f"definition keys: missing {missing}, unexpected {extra}")
         for key in cls._KEYS:
-            value = data[key]
-            if not isinstance(value, str) or not value or value != value.strip():
-                raise ValueError(
-                    f"definition.{key} must be a non-empty string without surrounding "
-                    f"whitespace, got {value!r}"
-                )
-            if not value.isprintable():
-                raise ValueError(f"definition.{key} has a non-printable character: {value!r}")
+            definition_string(data[key], f"definition.{key}")
         return cls(data["lifecycle_id"], data["definition_ref"], data["revision"])
+
+
+def definition_string(value: Any, member: str) -> str:
+    """Return *value* if it is a well-formed definition string, else raise ``ValueError``.
+
+    The one form rule for the opaque strings of a ``definition``: a non-empty string,
+    no surrounding whitespace, no non-printable character. Nothing else is checked;
+    Events never interprets the value.
+    """
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError(
+            f"{member} must be a non-empty string without surrounding whitespace, got {value!r}"
+        )
+    if not value.isprintable():
+        raise ValueError(f"{member} has a non-printable character: {value!r}")
+    return value
 
 
 def open_state_name(value: Any, member: str = "state") -> str:
