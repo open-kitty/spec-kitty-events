@@ -1,0 +1,7 @@
+description: >-
+  The missionDirectory is absent or not of the form, refused with 400 before any file is read. The body is
+  a problem details object whose code is invalid_mission_directory.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/MissionDirectoryRefusal.yaml

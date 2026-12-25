@@ -1,91 +1,83 @@
 title: WorkPackageSummary
 description: >-
-  The short form of a work package that a Mission detail lists. It carries identity, position
-  in the plan, status lane and readiness. It never carries the prompt body and none of the
-  review or history detail; those are on the work package resource.
+  The latest recorded state of one work package: the open state its last applied lane row entered, as
+  the package's diary.reduce reconstructs it (record-level continuity only), with that row's definition,
+  event_id and at as written. Nothing is derived from the state: no lane, readiness, completion or next
+  action (Events does not interpret a lifecycle; open-kitty/wayfinder ADR-0008 §3). A work package whose
+  only rows are annotations holds no state: state, definition, lastEventId and lastTransitionAt are null.
 type: object
 additionalProperties: false
 required:
   - wpId
-  - title
-  - phaseLabel
-  - statusLane
-  - dependencies
-  - readiness
-  - readyToStart
-  - subtaskProgress
+  - state
+  - definition
+  - lastEventId
   - lastTransitionAt
 properties:
   wpId:
-    $ref: WpId.yaml
-    description: The identifier of the work package inside its Mission.
-    x-source:
-      path: src/specify_cli/status/wp_metadata.py
-      symbol: WPMetadata
-  title:
     type: string
     minLength: 1
-    description: The human title of the work package. Human text. A host path inside it is replaced by `[path]` and an e-mail address by `[email]`; only the matching text is replaced.
+    maxLength: 64
+    description: >-
+      The work package's id as the log writes it (Core writes WP and two or more digits). An id holding a
+      host path, an address or a secret refuses the read.
     x-source:
-      path: src/specify_cli/status/wp_metadata.py
-      symbol: read_authored_wp_frontmatter
-  phaseLabel:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent
+  state:
+    oneOf:
+      - $ref: StateName.yaml
+      - type: 'null'
+    description: >-
+      The open state the work package's last applied lane row entered, as written; null when no lane row of
+      the work package is applied.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: reduce_parsed
+  definition:
+    oneOf:
+      - $ref: DefinitionReference.yaml
+      - type: 'null'
+    description: >-
+      The definition the work package's last applied lane row was made under; null exactly when state is.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: DefinitionRef
+  lastEventId:
     type:
       - string
       - 'null'
+    minLength: 1
+    maxLength: 64
     description: >-
-      The grouping label the planning file gives the work package, or null. It is a label
-      written by the author of the plan; it is not a Mission phase and not the glossary term phase.
-      Human text. A host path inside it is replaced by `[path]` and an e-mail address by `[email]`.
+      The event_id of the last applied lane row, as written; it names a record of the work package history
+      route. Null when no lane row is recorded, or when the id cannot be served (longer than 64 characters,
+      or shaped like a host path, an address or a secret).
     x-source:
-      path: src/specify_cli/status/wp_metadata.py
-      symbol: WPMetadata
-  statusLane:
-    oneOf:
-      - $ref: StatusLane.yaml
-      - type: 'null'
-    description: The status lane of the work package in the status snapshot, or null when it has no events.
-    x-source:
-      path: src/specify_cli/status/wp_view.py
-      symbol: ResolvedGroup
-  dependencies:
-    type: array
-    description: The work packages this one depends on, as authored; empty when there are none.
-    items:
-      $ref: WpId.yaml
-    x-source:
-      path: src/specify_cli/status/wp_view.py
-      symbol: AuthoredGroup
-  readiness:
-    $ref: Readiness.yaml
-    description: Whether the dependencies have reached an acceptable ending.
-    x-source:
-      path: src/specify_cli/core/dependency_graph.py
-      symbol: dependency_readiness_for_wp
-  readyToStart:
-    type: boolean
-    description: True only when the status lane is planned and the dependencies are satisfied; false in every other case, including a null status lane.
-    x-derived:
-      rule: True when statusLane is planned and readiness.satisfied is true; false otherwise, including when statusLane is null.
-      inputs:
-        - statusLane
-        - readiness.satisfied
-        - path: src/specify_cli/core/dependency_graph.py
-          symbol: dependency_readiness_for_wp
-  subtaskProgress:
-    $ref: SubtaskProgress.yaml
-    description: How many subtasks are done, from the resolved subtask map.
-    x-derived:
-      rule: The counts of the resolved subtask map, as written on SubtaskProgress.
-      inputs:
-        - path: src/specify_cli/status/wp_view.py
-          symbol: ResolvedGroup
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent
   lastTransitionAt:
     type:
       - string
       - 'null'
-    format: date-time
-    description: When the work package last changed status lane, or null when it has no events.
+    minLength: 1
+    description: >-
+      The at of the last applied lane row, as written (records are ordered by it as text, never as a parsed
+      instant); null when no lane row is recorded or the value cannot be served.
     x-source:
-      path: src/specify_cli/status/models.py
-      symbol: StatusSnapshot
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent
+examples:
+  - wpId: WP01
+    state: accepted
+    definition:
+      lifecycleId: research-inquiry
+      definitionRef: kitty-specs/044-crossroads/mission-type/
+      revision: 'sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d'
+    lastEventId: 01JRSRCH000000000000000004
+    lastTransitionAt: '2026-12-24T10:03:00+00:00'
+  - wpId: WP02
+    state: null
+    definition: null
+    lastEventId: null
+    lastTransitionAt: null

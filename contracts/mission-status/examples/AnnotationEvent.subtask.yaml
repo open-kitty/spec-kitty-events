@@ -1,0 +1,14 @@
+missionId: 01JZAB3C4D5E6F7G8H9JKMNPQR
+eventId: 01JZAB3C4D5E6F7G8H9JKMNQ40
+wpId: WP01
+at: '2026-09-26T09:35:00+02:00'
+actor:
+  tool: claude
+  role: null
+  profile: null
+delta:
+  subtasks:
+    T001: done
+streamCursor:
+  offset: 2120
+  invariant: 1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e

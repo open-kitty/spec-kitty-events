@@ -1,9 +1,31 @@
 title: MissionHead
 description: >-
-  The fields every Mission record carries: its identity, branch shape, work package counts,
-  progress, lifecycle state and the position of its event log. Every field is defined here and
-  nowhere else; displayNumber is display-only and is never an identifier. This piece is left
-  open so that MissionOverview and MissionDetail can each compose it and close the result.
+  The fields every Mission record carries: its identity as created, whether its status log was read,
+  the latest recorded state of each work package, a count of those states and the position of its
+  event log. Every field is defined here and nowhere else; displayNumber is display-only and is never
+  an identifier. This piece is left open so that MissionOverview and MissionDetail can each compose it
+  and close the result.
+
+  Records and factual views only (Operator ruling of 25 December 2026, "Records + factual views").
+  Everything here is read from the Mission's status log, or is the Mission's identity as created
+  (read from its meta.json, the same members Core's MissionCreated row records). Events serves no
+  lifecycle status, progress, lane counts, blockage or next action, and infers no completion from a
+  state name: those are interpretations of a lifecycle, and interpreting a Mission under its lifecycle
+  is Core's. The dates Core keeps only in meta.json (accepted, merged, discarded) are not records and
+  are not served.
+
+  A Mission whose log was not read. The record members (workPackages, stateCounts, wpTotal,
+  lastTransitionEventId, transitionCount, streamCursor) are read from the status log, so they are
+  served only when ledger is read. When it is unreadable or events_12 they are null: nothing was read,
+  and Events serves no empty list, zero count or cursor in place of what it did not read. MissionOverview
+  and MissionDetail, which close this piece, state that rule as a condition on ledger (it sits there, not
+  here, so that the listing's generated model keeps its shape).
+
+  A Mission with no work package. When the log was read and records no row of any work package,
+  workPackages is empty and wpTotal is 0 (an absent log has no row). Events does not call such a
+  Mission draft or anything else: whether it has started is the reader's question. A log that holds
+  Mission-level rows only has transitionCount 0 and a streamCursor past those rows; its rows are served
+  by GET /missions/{missionId}/history.
 type: object
 required:
   - missionId
@@ -13,21 +35,14 @@ required:
   - displayNumber
   - missionType
   - targetBranch
-  - topology
   - createdAt
-  - statusLaneCounts
+  - ledger
+  - workPackages
+  - stateCounts
   - wpTotal
-  - blockedCount
-  - progress
-  - lifecycleStatus
-  - acceptedAt
-  - mergedAt
-  - discardedAt
-  - lastEventId
-  - lastActivityAt
-  - eventCount
+  - lastTransitionEventId
+  - transitionCount
   - streamCursor
-  - nextAction
 properties:
   missionId:
     $ref: MissionId.yaml
@@ -88,14 +103,6 @@ properties:
     x-source:
       path: src/specify_cli/mission_metadata.py
       symbol: MissionMetaRequired
-  topology:
-    $ref: Topology.yaml
-    description: >-
-      The stored shape of the Mission's branches and lanes; unknown when none is stored or
-      the stored value is not one of the four known shapes.
-    x-source:
-      path: src/mission_runtime/context.py
-      symbol: MissionTopology
   createdAt:
     type: string
     format: date-time
@@ -103,144 +110,94 @@ properties:
     x-source:
       path: src/specify_cli/mission_metadata.py
       symbol: MissionMetaRequired
-  statusLaneCounts:
-    $ref: StatusLaneCounts.yaml
-    description: How many work packages sit in each of the nine status lanes; every key is present and none are grouped.
-    x-source:
-      path: src/specify_cli/status/models.py
-      symbol: StatusSnapshot
-  wpTotal:
-    type: integer
-    minimum: 0
+  ledger:
+    $ref: LedgerState.yaml
     description: >-
-      The number of work packages the status model holds for the Mission, that is the length
-      of the snapshot's work package map. It can differ from the number of work package
-      files, because a work package without events is not counted.
-    x-source:
-      path: src/specify_cli/status/progress.py
-      symbol: ProgressResult
-  blockedCount:
-    type: integer
-    minimum: 0
-    description: The number of work packages in the blocked status lane.
+      Whether the record members below were read from the Mission's status log. unreadable: the log
+      exists but could not be read (permission, I/O, a link, over the size cap). events_12: the log holds
+      a lane row without a definition (an Events 12 log, which this release does not read; the Mission's
+      history routes and its scoped stream answer 422 EVENTS_12_LOG). In both, every record member is
+      null because nothing was read, and a diagnostic is written to the service log.
     x-derived:
-      rule: Equal to statusLaneCounts.blocked.
+      rule: read when the status log was read (an absent log reads as one with no row); unreadable when it exists and cannot be read; events_12 when it holds a lane row without a definition.
       inputs:
-        - statusLaneCounts.blocked
-  progress:
-    $ref: MissionProgress.yaml
-    description: Weighted readiness and done-only completion of the Mission, computed from the status lanes of its work packages.
-    x-source:
-      path: src/specify_cli/status/progress.py
-      symbol: compute_weighted_progress
-  lifecycleStatus:
-    $ref: LifecycleStatus.yaml
+        - path: src/spec_kitty_events/diary.py
+          symbol: parse_diary
+  workPackages:
+    type:
+      - array
+      - 'null'
     description: >-
-      The Mission lifecycle state, derived in this order. 1: discardedAt is set, so
-      discarded. 2: wpTotal is 0 (including an unreadable event log), so draft. 3: any work
-      package is claimed, in_progress, for_review, in_review or approved, so active. 4:
-      otherwise, any work package planned or blocked, so planned. 5: otherwise (every work
-      package done or canceled), active until acceptedAt is set, then done. Two quirks are
-      part of the rule: a Mission whose only remaining work packages are blocked reads as
-      planned, and a Mission whose work packages are all canceled reads as done once
-      acceptedAt is set.
+      The latest recorded state of each work package the log records a row of, ordered by wpId as text
+      by code point. Empty when the read log records no work package; null when the log was not read.
+    items:
+      $ref: WorkPackageSummary.yaml
     x-derived:
       rule: >-
-        Evaluated in order: discardedAt set gives discarded; wpTotal 0 gives draft; any work
-        package claimed, in_progress, for_review, in_review or approved gives active; any
-        planned or blocked work package gives planned; otherwise active until acceptedAt is
-        set, then done.
+        One entry per work package of the reduced status diary (spec_kitty_events.diary.reduce): the state
+        its last applied lane row entered and that row's definition, event_id and at.
       inputs:
-        - statusLaneCounts
-        - wpTotal
-        - discardedAt
-        - acceptedAt
-  acceptedAt:
-    type:
-      - string
-      - 'null'
-    format: date-time
-    description: When the Mission was accepted, or null while it is not accepted.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: MissionMetaOptional
-  mergedAt:
-    type:
-      - string
-      - 'null'
-    format: date-time
-    description: When the Mission was consolidated into its target branch, or null before that. Recorded together with the post-consolidation review baseline.
-    x-source:
-      path: src/specify_cli/consolidation/baseline.py
-      symbol: record_baseline_merge_commit
-  discardedAt:
-    type:
-      - string
-      - 'null'
-    format: date-time
+        - path: src/spec_kitty_events/diary.py
+          symbol: reduce_parsed
+  stateCounts:
+    oneOf:
+      - $ref: StateCounts.yaml
+      - type: 'null'
     description: >-
-      When the Mission was abandoned, or null. It is the discarded_at key of the raw mapping
-      that load_meta returns; no typed dictionary declares it.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: load_meta
-  lastEventId:
-    type:
-      - string
-      - 'null'
-    description: The identifier of the last event in the Mission's event log, or null when the log is empty.
-    x-source:
-      path: src/specify_cli/status/models.py
-      symbol: StatusSnapshot
-  lastActivityAt:
-    type:
-      - string
-      - 'null'
-    format: date-time
-    description: >-
-      The latest moment any work package changed status lane, or null when none has. There is
-      no Mission-level event time, so this is the maximum over the work packages.
+      How many work packages hold each recorded state, keyed by the state's name as written; a work
+      package with no applied lane row (annotations only) is not counted. A count of names as recorded,
+      never a classification: the same name written under two definitions is counted under one key, and
+      which is which is each work package's definition in workPackages. Empty when no
+      work package holds a state; null when the log was not read.
     x-derived:
-      rule: The maximum last_transition_at over the work packages of the status snapshot; null when no work package has one.
+      rule: Over workPackages, the number of entries holding each non-null state.
       inputs:
-        - path: src/specify_cli/status/models.py
-          symbol: StatusSnapshot
-  eventCount:
-    type: integer
+        - workPackages
+  wpTotal:
+    type:
+      - integer
+      - 'null'
     minimum: 0
-    description: The number of events in the Mission's event log.
+    description: >-
+      The number of work packages the log records a row of: the length of workPackages. A work package
+      without a row in the log is not counted. Null when the log was not read.
+    x-derived:
+      rule: The length of workPackages.
+      inputs:
+        - workPackages
+  lastTransitionEventId:
+    type:
+      - string
+      - 'null'
+    description: >-
+      The event_id of the last lane-transition row in the order the record folds them (at, then
+      event_id), or null when the log holds no lane-transition row or was not read. It names a
+      lane-transition row only: a Mission-level row, an annotation or an operational fact is never it.
+      An id that is not a ULID is served as null.
     x-source:
-      path: src/specify_cli/status/models.py
-      symbol: StatusSnapshot
+      path: src/spec_kitty_events/diary.py
+      symbol: State
+  transitionCount:
+    type:
+      - integer
+      - 'null'
+    minimum: 0
+    description: >-
+      The number of distinct lane-transition rows (by event_id) the log records; null when the log was
+      not read. It counts lane transitions only: Mission-level rows, annotations and operational facts
+      are not counted, so 0 does not mean an empty log (streamCursor says where the log ends); GET
+      /missions/{missionId}/history and the work package history route serve those rows.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: State
   streamCursor:
-    $ref: StreamCursor.yaml
-    description: The position at the end of the Mission's event log, from which a stream resumes. Offset 0 with the empty-input digest means an empty log.
+    oneOf:
+      - $ref: StreamCursor.yaml
+      - type: 'null'
+    description: >-
+      The position at the end of the Mission's event log, from which a stream resumes. Offset 0 with the
+      empty-input digest means an empty (or absent) log. Null when the log was not read: a cursor is never
+      served for a log that was not read.
     x-source:
       path: src/specify_cli/status/tail_reader.py
       symbol: TailCursor
-  nextAction:
-    type:
-      - string
-      - 'null'
-    description: >-
-      A provisional hint for the operator, or null. It is one of two English sentences, both
-      embedding the Mission slug: the review-then-accept sentence when the Mission carries a
-      merge baseline and is not accepted, or the consolidate sentence when every work package
-      is done or canceled with at least one done and the Mission is not accepted. It is null
-      once the Mission is accepted and in every other case. A Mission whose work packages are all
-      canceled has no done work package, so its hint is null; that is a deliberate divergence from
-      the replaced dashboard, not an omission. Human text. A host path inside it is replaced by
-      `[path]` and an e-mail address by `[email]`. The shape is undecided; see the open decision
-      on #5528.
-    x-provisional:
-      open_decision: Whether v1 carries a next-action hint at all, and whether it is prose or a structured value, is open on #5528.
-    x-derived:
-      rule: >-
-        Null when acceptedAt is set. Otherwise the review-then-accept sentence when the
-        meta.json carries a baseline_merge_commit; otherwise the consolidate sentence when
-        every work package is done or canceled and at least one is done; otherwise null.
-      inputs:
-        - statusLaneCounts
-        - acceptedAt
-        - path: src/specify_cli/consolidation/baseline.py
-          symbol: record_baseline_merge_commit

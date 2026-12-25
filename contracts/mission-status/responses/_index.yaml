@@ -1,15 +1,8 @@
 files:
-  - ArtifactListingUnreadable.yaml
-  - ArtifactNotFound.yaml
-  - ArtifactNotText.yaml
-  - ArtifactPathRefused.yaml
-  - ArtifactSecretRefused.yaml
-  - ArtifactTooLarge.yaml
-  - ArtifactUnreadable.yaml
-  - DriftMissionNotFound.yaml
-  - DriftScanUnreadable.yaml
-  - OpsUnreadable.yaml
+  - Events12Ledger.yaml
+  - MissionDirectoryRefused.yaml
+  - MissionHistoryNotFound.yaml
   - PageCursorRefused.yaml
   - StreamRefused.yaml
-  - WorkPackageDetailNotFound.yaml
-  - WorkPackageDetailUnreadable.yaml
+  - WorkPackageHistoryNotFound.yaml
+  - WorkPackageHistoryUnreadable.yaml

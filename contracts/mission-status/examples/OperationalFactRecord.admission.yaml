@@ -1,0 +1,16 @@
+actor:
+  profile: null
+  role: null
+  tool: reviewer-renata
+at: '2026-12-24T10:04:00+00:00'
+definition: null
+eventId: 01JQPFT0000000000000000F04
+factType: admission
+kind: operational_fact
+payload:
+  basis:
+    kind: review
+    ref: review-cycle://WP01/1
+  content_revision: 4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  decision: admit
+  lane_event_id: 01JQPFT0000000000000000W02

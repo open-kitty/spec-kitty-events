@@ -1,0 +1,70 @@
+title: AnnotationEvent
+description: >-
+  The data of an annotation event: one annotation row (kind annotation) was appended to the Mission's
+  status log. It moves no work package; it is forwarded as recorded, its delta whole. A row whose at is
+  not text, or whose members cannot be served, is dropped with one projection_refused diagnostic. The
+  schema is closed; delta is deliberately open, because its members are its writer's.
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - eventId
+  - wpId
+  - at
+  - actor
+  - delta
+  - streamCursor
+properties:
+  missionId:
+    $ref: MissionId.yaml
+    description: The identity of the Mission whose log carried the row, from the Mission's metadata.
+    x-derived:
+      rule: The mission_id of the Mission's meta.json, whichever row the event came from; aggregate_id is never used.
+      inputs:
+        - path: src/specify_cli/mission_metadata.py
+          symbol: load_meta
+  eventId:
+    type: string
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    description: The row's event_id, a ULID.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: InnerStateChanged
+  wpId:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The work package the annotation is about, its wp_id as written.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: InnerStateChanged
+  at:
+    type: string
+    minLength: 1
+    description: The row's at, as written.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: InnerStateChanged
+  actor:
+    $ref: Actor.yaml
+    description: Who wrote the annotation, as three handles.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: decode_actor
+  delta:
+    type: object
+    description: >-
+      The row's delta as recorded, member names as written. Each text value inside it is human text: a host
+      path is replaced by `[path]` and an e-mail address by `[email]`, and a value holding a secret drops
+      the event.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: WPInnerStateDelta
+  streamCursor:
+    $ref: StreamCursor.yaml
+    description: The position just after this row in the Mission's own event log; resume from it.
+    x-source:
+      path: src/specify_cli/status/tail_reader.py
+      symbol: poll_once
+examples:
+  - $ref: ../examples/AnnotationEvent.subtask.yaml

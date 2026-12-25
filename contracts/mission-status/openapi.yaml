@@ -1,43 +1,32 @@
 openapi: 3.1.0
 info:
   title: Mission Status API
-  version: 1.0.0-SNAPSHOT
-  summary: Read-only status of the Missions of one project.
+  version: 1.0.1-SNAPSHOT
+  summary: Read-only records of the Missions of one project.
   description: >-
-    The contract of the Mission Status read API. This file holds the document header and the
-    map from each path to the file that defines it; every definition lives in a small file
-    next to it.
+    The contract of the Mission Status read API: the records of each Mission's status log, served as
+    recorded, and factual views of them (the latest recorded state of each work package and a count of
+    those states). It serves no lifecycle status, progress or next action: interpreting a Mission under
+    its lifecycle is Core's (Operator ruling of 25 December 2026, "Records + factual views"). This file
+    holds the document header and the map from each path to the file that defines it; every definition
+    lives in a small file next to it.
 servers:
   - url: /api/v1
 tags:
-  - name: Project
-    description: The project header.
   - name: Missions
-    description: Mission overviews.
+    description: Mission overviews and the records of a Mission.
   - name: Events
-    description: The change stream of Missions.
-  - name: Drift
-    description: Where derived state disagrees with its source.
-  - name: Ops
-    description: The Op invocation records of the project.
+    description: The change feed of the Missions' status logs.
 paths:
-  /project:
-    $ref: paths/project.yaml
   /missions:
     $ref: paths/missions.yaml
   /missions/{missionId}:
     $ref: paths/missions_missionId.yaml
+  /missions/{missionId}/history:
+    $ref: paths/missions_missionId_history.yaml
   /missions/{missionId}/work-packages/{wpId}:
     $ref: paths/missions_missionId_work-packages_wpId.yaml
-  /missions/{missionId}/work-packages/{wpId}/detail:
-    $ref: paths/missions_missionId_work-packages_wpId_detail.yaml
-  /missions/{missionId}/artifacts:
-    $ref: paths/missions_missionId_artifacts.yaml
-  /missions/{missionId}/artifacts/content:
-    $ref: paths/missions_missionId_artifacts_content.yaml
+  /missions/{missionId}/work-packages/{wpId}/history:
+    $ref: paths/missions_missionId_work-packages_wpId_history.yaml
   /events:
     $ref: paths/events.yaml
-  /drift:
-    $ref: paths/drift.yaml
-  /ops/invocations:
-    $ref: paths/ops_invocations.yaml

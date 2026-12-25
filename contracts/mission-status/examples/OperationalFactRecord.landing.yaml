@@ -1,0 +1,15 @@
+actor:
+  profile: null
+  role: null
+  tool: claude
+at: '2026-12-24T10:05:00+00:00'
+definition: null
+eventId: 01JQPFT0000000000000000F05
+factType: landing
+kind: operational_fact
+payload:
+  consolidation_id: cons-1
+  content_revision: 4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  strategy: squash
+  target: refs/heads/main
+  target_revision: 9fceb02d0ae598e95dc970b74767f19372d61af8

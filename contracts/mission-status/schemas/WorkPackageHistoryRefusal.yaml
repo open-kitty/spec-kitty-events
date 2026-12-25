@@ -1,0 +1,28 @@
+title: WorkPackageHistoryRefusal
+description: >-
+  The problem details body of a history read (a work package's or a Mission's) refused with 404: a
+  Problem whose code is not_found. The body carries no row content, no host path and no Mission directory. Consumers branch
+  on code, never on title.
+type: object
+allOf:
+  - $ref: ../../_shared/schemas/Problem.yaml
+  - type: object
+    required:
+      - code
+      - status
+    properties:
+      code:
+        type: string
+        const: not_found
+        description: The reason of the refusal; not_found, the only code this body carries.
+        x-derived:
+          rule: >-
+            The Mission is unknown, or (on the work package history route) its log holds no lane row and no
+            operational fact of the work package.
+          inputs:
+            - path: src/spec_kitty_events/diary.py
+              symbol: reduce_parsed
+      status:
+        const: 404
+examples:
+  - $ref: ../examples/WorkPackageHistoryRefusal.not-found.yaml

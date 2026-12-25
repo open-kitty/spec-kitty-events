@@ -1,0 +1,8 @@
+description: >-
+  No Mission has the missionId, the identifier is ill-formed, or the Mission's status log holds no
+  lane-transition row and no operational fact of the work package (annotations alone are not a history),
+  refused with 404. The body is a problem details object whose code is not_found.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/WorkPackageHistoryRefusal.yaml

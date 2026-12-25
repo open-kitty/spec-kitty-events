@@ -1,20 +1,24 @@
 get:
   operationId: getMission
-  summary: Read one Mission in detail.
+  summary: Read the overview of one Mission.
   description: >-
-    Returns the Mission overview fields, the five Mission phases and a summary of each work
-    package. The Mission is selected by its missionId only.
+    Returns the overview of one Mission, the same members as one item of GET /missions. The Mission is
+    selected by its missionId only, in the Mission directory the caller names (missionDirectory). Not served yet: the service answers 404 here like any unknown path
+    until the detail routes are built (spec-kitty-events#385).
   tags:
     - Missions
   parameters:
     - $ref: ../parameters/MissionId.yaml
+    - $ref: ../parameters/MissionDirectory.yaml
   responses:
     '200':
-      description: The Mission in detail.
+      description: The overview of the Mission.
       content:
         application/json:
           schema:
             $ref: ../schemas/MissionDetail.yaml
+    '400':
+      $ref: ../responses/MissionDirectoryRefused.yaml
     '404':
       $ref: ../../_shared/responses/Problem.yaml
     default:

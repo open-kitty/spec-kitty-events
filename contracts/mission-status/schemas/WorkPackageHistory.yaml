@@ -1,0 +1,73 @@
+title: WorkPackageHistory
+description: >-
+  The history of one work package as the status diary records it: every lane-transition row the record
+  keeps (after deduplication), applied or not, and every operational fact, in record order, with the
+  anomalies the record reports for the work package. It is the package's reading of the rows
+  (spec_kitty_events.diary.reduce): every row carries a definition and folds by record-level continuity
+  only. Annotations and Mission-level rows
+  are not records. Events records and does not adjudicate (open-kitty/wayfinder ADR-0008 §3).
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - wpId
+  - records
+  - anomalies
+properties:
+  missionId:
+    $ref: MissionId.yaml
+    description: The Mission the work package belongs to, the one the request named.
+    x-derived:
+      rule: The missionId of the request, which selected the Mission.
+      inputs:
+        - MissionHead.missionId
+  wpId:
+    $ref: WpId.yaml
+    description: The work package, the one the request named.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.wp_id
+  records:
+    type: array
+    description: >-
+      The lane-transition rows and operational facts of the work package, ordered by at and then eventId,
+      each compared as text by code point; a lane row comes before a fact with the same at and eventId.
+      Empty when the work package has anomalies but no kept row: for example, when its only rows are facts of
+      a fact_type this reader does not know, or facts that lost a disagreeing duplicate to another work
+      package. A work package with neither a row nor an anomaly is answered 404.
+    x-derived:
+      rule: The deduplicated lane rows of the work package and its kept operational facts, merged in (at, event_id) order.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: _dedup_referenced
+        - path: src/spec_kitty_events/diary.py
+          symbol: _fold_facts
+    items:
+      oneOf:
+        - $ref: HistoryTransitionRecord.yaml
+        - $ref: AdmissionFactRecord.yaml
+        - $ref: ContributionBoundaryFactRecord.yaml
+        - $ref: LandingFactRecord.yaml
+        - $ref: ProgressionOutcomeFactRecord.yaml
+  anomalies:
+    type: array
+    description: >-
+      What the record could not keep consistent for this work package, in the package's order: the
+      disagreeing duplicate lane rows (by eventId, then content), the lane rows not applied (in fold
+      order), what reading the fact rows reported (fact_type_unknown, value_unknown; once each, by
+      eventId, then content), then the facts' anomalies. Empty when there is none.
+    x-derived:
+      rule: The entries of the reduced state's anomalies whose work package is this one, in their order.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: State.anomalies
+    items:
+      oneOf:
+        - $ref: HistoryTransitionAnomaly.yaml
+        - $ref: HistoryFactAnomaly.yaml
+        - $ref: HistoryFactReadingAnomaly.yaml
+examples:
+  - $ref: ../examples/WorkPackageHistory.research-inquiry.yaml
+  - $ref: ../examples/WorkPackageHistory.anomalies.yaml
+  - $ref: ../examples/WorkPackageHistory.operational-facts.yaml
+  - $ref: ../examples/WorkPackageHistory.tolerant-reading.yaml

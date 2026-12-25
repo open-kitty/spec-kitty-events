@@ -1,0 +1,64 @@
+title: OperationalFactEvent
+description: >-
+  The data of an operational-fact event: one operational-fact row was appended to the Mission's status
+  log. record is the fact in the shape the work package history route serves it. Every fact row is
+  forwarded as it is appended, a duplicate included; the consistency the record reports (a duplicate
+  that disagrees, a lane_event_id it does not know) is read on the history route. A fact row of a
+  fact_type this reader does not know is forwarded too: it is not recorded, so record is null, and
+  readingReports says what reading it reported (fact_type_unknown, with the row as written), as the
+  history route reports it. The schema is closed.
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - wpId
+  - record
+  - readingReports
+  - streamCursor
+properties:
+  missionId:
+    $ref: MissionId.yaml
+    description: The identity of the Mission whose log carried the row, from the Mission's metadata.
+    x-derived:
+      rule: The mission_id of the Mission's meta.json, whichever row the event came from; aggregate_id is never used.
+      inputs:
+        - path: src/specify_cli/mission_metadata.py
+          symbol: load_meta
+  wpId:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The work package the fact is about, its wp_id as written.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: OperationalFactRow
+  record:
+    oneOf:
+      - $ref: AdmissionFactRecord.yaml
+      - $ref: ContributionBoundaryFactRecord.yaml
+      - $ref: LandingFactRecord.yaml
+      - $ref: ProgressionOutcomeFactRecord.yaml
+      - type: 'null'
+    description: The fact, as the work package history route serves it; null when the row is not recorded (a fact_type this reader does not know).
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: OperationalFactRow
+  readingReports:
+    type: array
+    items:
+      $ref: HistoryFactReadingAnomaly.yaml
+    description: >-
+      What tolerant reading of the row reported, in the shape the work package history route serves it:
+      fact_type_unknown for a row not recorded, value_unknown for each value a recorded fact holds that
+      this reader does not know. Empty when reading reported nothing.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: read_fact
+  streamCursor:
+    $ref: StreamCursor.yaml
+    description: The position just after this row in the Mission's own event log; resume from it.
+    x-source:
+      path: src/specify_cli/status/tail_reader.py
+      symbol: poll_once
+examples:
+  - $ref: ../examples/OperationalFactEvent.landing.yaml

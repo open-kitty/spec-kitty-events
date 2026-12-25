@@ -1,0 +1,5 @@
+code: not_found
+detail: No work package history with this identifier exists in the Mission.
+status: 404
+title: The work package history was not found.
+type: about:blank

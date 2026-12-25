@@ -1,0 +1,89 @@
+title: AdmissionFactRecord
+description: >-
+  A decision to admit or exclude content of the work package, and its basis.
+type: object
+allOf:
+  - $ref: OperationalFactRecordHead.yaml
+required:
+  - payload
+properties:
+  factType:
+    const: admission
+    description: The fact type, admission.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: AdmissionFact.fact_type
+  definition:
+    type: 'null'
+    description: Null; only a progression outcome carries a definition.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow
+  payload:
+    type: object
+    additionalProperties: false
+    description: >-
+      The admission payload. The payload as the package writes the row (an unset optional member is absent, never null); each text value is human text, so a host path inside it is replaced by `[path]` and an e-mail address by `[email]`.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: AdmissionFact.payload
+    required:
+      - decision
+      - content_revision
+      - basis
+    properties:
+      decision:
+        type: string
+        minLength: 1
+        description: >-
+          Whether the content was admitted or excluded: admit or exclude. Any other text is a value a later
+          producer wrote, recorded as written and reported in the anomalies (value_unknown, path
+          payload.decision); a reader that does not know it treats it as unknown, never as admit or exclude.
+        examples:
+          - admit
+          - exclude
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: AdmissionPayload.decision
+      content_revision:
+        type: string
+        minLength: 1
+        description: The content the decision is about (a commit, a document version, ...).
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: AdmissionPayload.content_revision
+      basis:
+        type: object
+        additionalProperties: false
+        required:
+          - kind
+        description: What the decision rests on, as Core recorded it.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: AdmissionPayload.basis
+        properties:
+          kind:
+            type: string
+            minLength: 1
+            description: Core's name for what the decision rests on (for example review, attestation or none); opaque to Events.
+            x-source:
+              path: src/spec_kitty_events/operational_fact.py
+              symbol: AdmissionBasis.kind
+          ref:
+            type: string
+            minLength: 1
+            description: A pointer to the review or attestation; absent when none was recorded.
+            x-source:
+              path: src/spec_kitty_events/operational_fact.py
+              symbol: AdmissionBasis.ref
+      lane_event_id:
+        type: string
+        minLength: 1
+        pattern: '^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])'
+        description: The lane row the decision was made on; absent when there is none.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: AdmissionPayload.lane_event_id
+unevaluatedProperties: false
+examples:
+  - $ref: ../examples/OperationalFactRecord.admission.yaml

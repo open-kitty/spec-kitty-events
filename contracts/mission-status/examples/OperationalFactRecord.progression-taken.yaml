@@ -1,0 +1,23 @@
+actor:
+  profile: null
+  role: null
+  tool: claude
+at: '2026-12-24T10:01:01+00:00'
+definition:
+  definitionRef: kitty-specs/044-crossroads/mission-type/
+  lifecycleId: research-inquiry
+  revision: sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d
+eventId: 01JQPFT0000000000000000F01
+factType: progression_outcome
+kind: operational_fact
+payload:
+  guard_outcomes:
+  - blocking: true
+    guard: question-stated
+    result: pass
+  lane_event_id: 01JQPFT0000000000000000W01
+  occurrence: requested
+  result: taken
+  transition:
+    event: propose
+    to: proposed

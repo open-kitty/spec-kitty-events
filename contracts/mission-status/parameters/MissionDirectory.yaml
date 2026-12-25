@@ -1,0 +1,9 @@
+name: missionDirectory
+in: query
+required: true
+description: >-
+  The Mission directory whose status log is read, relative to the project root: the caller names the
+  ledger, the service resolves no layout. Absent or not of the form: 400 invalid_mission_directory. A
+  directory that holds no meta.json whose mission_id is missionId: 404, as an unknown Mission.
+schema:
+  $ref: ../schemas/MissionDirectory.yaml

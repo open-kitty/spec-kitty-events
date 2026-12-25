@@ -1,0 +1,14 @@
+missionId: 01KS7JM3HSNXGCWV2E9X3JGAEP
+record:
+  eventId: 01KS7JM3NQR038FZEXXE74E9BZ
+  eventType: SpecifyCompleted
+  at: '2026-05-22T10:20:00.000000+00:00'
+  row:
+    event_id: 01KS7JM3NQR038FZEXXE74E9BZ
+    event_type: SpecifyCompleted
+    payload:
+      artifact: spec.md
+    timestamp: '2026-05-22T10:20:00.000000+00:00'
+streamCursor:
+  offset: 2048
+  invariant: 9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6b5a4

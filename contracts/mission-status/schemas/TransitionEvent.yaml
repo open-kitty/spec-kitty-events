@@ -1,0 +1,48 @@
+title: TransitionEvent
+description: >-
+  The data of a transition event: one lane-transition row was appended to the Mission's status log.
+  record is the row in the shape the work package history route serves it (HistoryTransitionRecord): a
+  row carries its definition and open state names. Every
+  lane-transition row is forwarded as it is appended, whether or not the record's fold applies it and
+  whether or not it repeats an earlier event_id: the feed is the log's, and the reading of it (which
+  rows apply, which state a work package holds) is the overview's and the history route's. A row whose
+  members cannot be served is dropped with one projection_refused diagnostic. The schema is closed.
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - wpId
+  - record
+  - streamCursor
+properties:
+  missionId:
+    $ref: MissionId.yaml
+    description: The identity of the Mission whose log carried the row, from the Mission's metadata and never from aggregate_id.
+    x-derived:
+      rule: The mission_id of the Mission's meta.json, whichever row the event came from; aggregate_id is never used.
+      inputs:
+        - path: src/specify_cli/mission_metadata.py
+          symbol: load_meta
+  wpId:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The work package of the row, its wp_id as written.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent
+  record:
+    $ref: HistoryTransitionRecord.yaml
+    description: The row, as the work package history route serves it.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent
+  streamCursor:
+    $ref: StreamCursor.yaml
+    description: The position just after this row in the Mission's own event log; resume from it.
+    x-source:
+      path: src/specify_cli/status/tail_reader.py
+      symbol: poll_once
+examples:
+  - $ref: ../examples/TransitionEvent.moved.yaml
+  - $ref: ../examples/TransitionEvent.referenced.yaml

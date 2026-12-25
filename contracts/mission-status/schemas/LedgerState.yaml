@@ -1,0 +1,21 @@
+title: LedgerState
+description: >-
+  Whether a Mission's record members were read from its status log. read: the log was read (an absent
+  log reads as one with no row). unreadable: the log exists but could not be read, so nothing of it is
+  served and the counts beside it are 0 because nothing was read. events_12: the log holds a lane row
+  without a definition, so it was written for Events 12, which this release does not read (Operator
+  ruling of 25 December 2026, "Require definition"); nothing of it is served or folded, the counts beside
+  it are 0 for that reason, and a 12.x release reads it. A consumer that meets another value treats it as
+  unknown and does not fail.
+type: string
+enum:
+  - read
+  - unreadable
+  - events_12
+x-derived:
+  rule: >-
+    read when the status log was read or is absent; unreadable when it exists and cannot be read; events_12
+    when a lane row of it carries no definition (the first unreadable row of the log decides).
+  inputs:
+    - path: src/spec_kitty_events/diary.py
+      symbol: parse_diary

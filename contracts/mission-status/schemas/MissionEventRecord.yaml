@@ -1,0 +1,71 @@
+title: MissionEventRecord
+description: >-
+  One Mission-level row of a status log as recorded: a row that is no work-package lane transition,
+  annotation or operational fact (an envelope row with an event_type, such as MissionCreated,
+  SpecifyCompleted, WPCreated or DecisionPointOpened, and a retrospective row). Events does not interpret
+  it: eventId, eventType and at are read from the row for addressing and ordering, and row is the row
+  itself. The schema is closed; row is deliberately open, because its members are its writer's.
+type: object
+additionalProperties: false
+required:
+  - eventId
+  - eventType
+  - at
+  - row
+properties:
+  eventId:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    maxLength: 64
+    description: >-
+      The row's event_id as written, or null when it has none as text or it cannot be served (longer than
+      64 characters, or shaped like a host path, an address or a secret).
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _is_non_lane_row
+  eventType:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    description: >-
+      The row's event_type as written, else its type, else its event_name; null when it has none as text
+      or it cannot be served. An open value: Events keeps no list of Mission-level types.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _is_non_lane_row
+  at:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    description: >-
+      The row's timestamp as written, else its at; null when it has neither as text or it cannot be
+      served. Not checked as an instant.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _is_non_lane_row
+  row:
+    type: object
+    description: >-
+      The row as recorded, member names as written. Each text value inside it is human text: a host path is
+      replaced by `[path]` and an e-mail address by `[email]`, and a value holding a secret refuses the
+      read. Member names are served as written, unredacted (the accepted risk stated for policyMetadata).
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: parse_diary
+examples:
+  - eventId: 01KS7JM3NQR038FZEXXE74E9BZ
+    eventType: MissionCreated
+    at: '2026-05-22T10:10:16.887903+00:00'
+    row:
+      event_id: 01KS7JM3NQR038FZEXXE74E9BZ
+      event_type: MissionCreated
+      aggregate_id: 01KS7JM3HSNXGCWV2E9X3JGAEP
+      payload:
+        mission_slug: canonical-producer-contracts-01KS7JM3
+        mission_type: software-dev
+        target_branch: main
+      timestamp: '2026-05-22T10:10:16.887903+00:00'

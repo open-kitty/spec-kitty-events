@@ -1,0 +1,35 @@
+title: MissionLevelEvent
+description: >-
+  The data of a mission-event event: one Mission-level row was appended to the Mission's status log.
+  record is the row in the shape GET /missions/{missionId}/history serves it. Every Mission-level row is
+  forwarded, whatever its type: Events keeps no list of Mission-level types. A row whose members cannot
+  be served is dropped with one projection_refused diagnostic. The schema is closed.
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - record
+  - streamCursor
+properties:
+  missionId:
+    $ref: MissionId.yaml
+    description: The identity of the Mission whose log carried the row, from the Mission's metadata and never from aggregate_id.
+    x-derived:
+      rule: The mission_id of the Mission's meta.json, whichever row the event came from; aggregate_id is never used.
+      inputs:
+        - path: src/specify_cli/mission_metadata.py
+          symbol: load_meta
+  record:
+    $ref: MissionEventRecord.yaml
+    description: The row, as the Mission history route serves it.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _is_non_lane_row
+  streamCursor:
+    $ref: StreamCursor.yaml
+    description: The position just after this row in the Mission's own event log; resume from it.
+    x-source:
+      path: src/specify_cli/status/tail_reader.py
+      symbol: poll_once
+examples:
+  - $ref: ../examples/MissionLevelEvent.mission-created.yaml

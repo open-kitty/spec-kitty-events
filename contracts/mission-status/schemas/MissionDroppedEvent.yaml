@@ -1,0 +1,37 @@
+title: MissionDroppedEvent
+description: >-
+  The data of a mission-dropped event: the stream no longer carries the Mission. On a Mission-scoped
+  stream it is the last event, and the connection ends after it; on an unscoped stream the connection
+  goes on with the other Missions and sends nothing more of this one. It carries no id line. A consumer
+  that needs the Mission again reads its overview or its history routes, which answer for the same log
+  the way the code says (a 422 EVENTS_12_LOG, or a 500 with the code). The schema is closed.
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - code
+properties:
+  missionId:
+    $ref: MissionId.yaml
+    description: The identity of the Mission the stream no longer carries, from the Mission's metadata.
+    x-source:
+      path: src/specify_cli/mission_metadata.py
+      symbol: MissionIdentity
+  code:
+    type: string
+    minLength: 1
+    description: >-
+      Why, as the diagnostic code the service writes for it. One of EVENTS_12_LOG (spelt as the package
+      spells it), ledger_unparseable, ledger_unreadable, mission_vanished and projection_refused. EVENTS_12_LOG: a row without a definition was appended (an Events 12 row, which this release
+      does not read). ledger_unparseable: a blank line or a line that is not a JSON object was appended.
+      ledger_unreadable: the log can no longer be read. mission_vanished: the Mission directory is gone.
+      projection_refused: a row holds a value that cannot be served (shaped like a host path, an address
+      or a secret where the contract has no redaction for it); the row is not sent and the stream does
+      not go on past it. A consumer that meets another value treats it as unknown.
+    x-derived:
+      rule: The diagnostic code the service writes for the same fault; EVENTS_12_LOG is spelt as the package spells it.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: EVENTS_12_LOG
+examples:
+  - $ref: ../examples/MissionDroppedEvent.events-12.yaml

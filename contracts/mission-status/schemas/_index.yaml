@@ -1,76 +1,42 @@
 files:
   - Actor.yaml
   - ActorHandle.yaml
-  - ArtifactContent.yaml
-  - ArtifactEntry.yaml
-  - ArtifactKind.yaml
-  - ArtifactListing.yaml
-  - ArtifactPath.yaml
-  - ArtifactReference.yaml
-  - ArtifactReferences.yaml
-  - ArtifactRefusal.yaml
-  - ArtifactRefusalCode.yaml
-  - Assignment.yaml
-  - Authored.yaml
-  - Cancellation.yaml
-  - ChangeState.yaml
-  - DependencyRef.yaml
-  - DriftAuthority.yaml
-  - DriftFinding.yaml
-  - DriftKind.yaml
-  - DriftRefusal.yaml
-  - DriftRefusalCode.yaml
-  - DriftRemedy.yaml
-  - DriftReport.yaml
-  - DriftSeverity.yaml
-  - DriftSide.yaml
-  - HistoryEntry.yaml
-  - LaneComparison.yaml
-  - LifecycleStatus.yaml
+  - AdmissionFactRecord.yaml
+  - AnnotationEvent.yaml
+  - ContributionBoundaryFactRecord.yaml
+  - DefinitionReference.yaml
+  - Events12Refusal.yaml
+  - HistoryAnomalyReason.yaml
+  - HistoryFactAnomaly.yaml
+  - HistoryFactReadingAnomaly.yaml
+  - HistoryTransitionAnomaly.yaml
+  - HistoryTransitionRecord.yaml
+  - LandingFactRecord.yaml
+  - LedgerState.yaml
   - LogTruncatedEvent.yaml
   - MissionDetail.yaml
+  - MissionDirectory.yaml
+  - MissionDirectoryRefusal.yaml
+  - MissionDroppedEvent.yaml
+  - MissionEventRecord.yaml
   - MissionHead.yaml
+  - MissionHistory.yaml
   - MissionId.yaml
-  - MissionLifecycleEvent.yaml
+  - MissionLevelEvent.yaml
   - MissionOverview.yaml
   - MissionOverviewPage.yaml
-  - MissionPhase.yaml
-  - MissionProgress.yaml
-  - OwnedFile.yaml
-  - OpsClosedBy.yaml
-  - OpsEvidence.yaml
-  - OpsEvidenceKind.yaml
-  - OpsInvocation.yaml
-  - OpsInvocationPage.yaml
-  - OpsInvocationStatus.yaml
-  - OpsModeOfWork.yaml
-  - OpsOutcome.yaml
-  - OpsRefusal.yaml
-  - OpsRefusalCode.yaml
+  - OperationalFactEvent.yaml
+  - OperationalFactRecordHead.yaml
   - PageCursorRefusal.yaml
-  - Project.yaml
-  - ProjectHealth.yaml
-  - Readiness.yaml
-  - RelativeReference.yaml
-  - Review.yaml
-  - ReviewCycle.yaml
-  - ReviewOverride.yaml
-  - ReviewResult.yaml
-  - ReviewVerdict.yaml
-  - Staleness.yaml
-  - StatusLane.yaml
-  - StatusLaneCounts.yaml
-  - StatusTransitionEvent.yaml
+  - ProgressionOutcomeFactRecord.yaml
+  - StateCounts.yaml
+  - StateName.yaml
   - StreamCursor.yaml
   - StreamCursorString.yaml
   - StreamRefusal.yaml
-  - Subtask.yaml
-  - SubtaskProgress.yaml
-  - Topology.yaml
+  - TransitionEvent.yaml
   - WorkPackage.yaml
-  - WorkPackageDetail.yaml
-  - WorkPackageDetailRefusal.yaml
-  - WorkPackageDetailRefusalCode.yaml
+  - WorkPackageHistory.yaml
+  - WorkPackageHistoryRefusal.yaml
   - WorkPackageSummary.yaml
-  - Workspace.yaml
   - WpId.yaml

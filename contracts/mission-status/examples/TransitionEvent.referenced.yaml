@@ -1,0 +1,23 @@
+missionId: 01J38000000000000000000001
+wpId: WP01
+record:
+  kind: transition
+  eventId: 01JRSRCH000000000000000002
+  at: '2026-12-24T10:02:00+00:00'
+  fromState: proposed
+  toState: investigating
+  definition:
+    lifecycleId: research-inquiry
+    definitionRef: kitty-specs/044-crossroads/mission-type/
+    revision: 'sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d'
+  actor:
+    tool: claude
+    role: null
+    profile: null
+  force: false
+  reason: null
+  reviewVerdict: null
+  policyMetadata: null
+streamCursor:
+  offset: 1188
+  invariant: 4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d

@@ -1,0 +1,9 @@
+description: >-
+  The Mission's status log holds a lane row without a definition: it was written for Events 12, which
+  this release does not read (Operator ruling of 25 December 2026, "Require definition"). Refused with 422
+  and the code EVENTS_12_LOG; the fixed detail says to read the log with an Events 12.x release. The
+  log is neither folded nor served, in part or raw.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Events12Refusal.yaml

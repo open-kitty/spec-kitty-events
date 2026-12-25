@@ -1,0 +1,38 @@
+get:
+  operationId: getWorkPackageHistory
+  summary: Get the recorded history of one work package of a Mission.
+  description: >-
+    Returns what the status diary records for one work package: every lane-transition row the record
+    keeps, applied or not, and every operational fact, in record order (at, then eventId, each as text),
+    with the anomalies the record reports for it. Rows are read as the spec-kitty-events package reads
+    them (diary.reduce): every row carries a definition and open state names (StateName) and folds by
+    record-level continuity only. A log that holds a lane row without a definition was written for
+    Events 12, which this release does not read: the Mission is refused with 422 EVENTS_12_LOG, and a
+    12.x release reads it.
+    Events records and does not adjudicate: nothing here says whether a move or a fact should have
+    happened. The Mission is selected by its missionId only. A log that cannot be read whole (a malformed
+    or unknown row, a torn final line) is refused with 500, as the Mission overview is. The event stream
+    (GET /events) forwards the same rows as they are appended, each in the same record shape.
+  tags:
+    - Missions
+  parameters:
+    - $ref: ../parameters/MissionId.yaml
+    - $ref: ../parameters/MissionDirectory.yaml
+    - $ref: ../parameters/WpId.yaml
+  responses:
+    '200':
+      description: The history of the work package.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/WorkPackageHistory.yaml
+    '400':
+      $ref: ../responses/MissionDirectoryRefused.yaml
+    '404':
+      $ref: ../responses/WorkPackageHistoryNotFound.yaml
+    '422':
+      $ref: ../responses/Events12Ledger.yaml
+    '500':
+      $ref: ../responses/WorkPackageHistoryUnreadable.yaml
+    default:
+      $ref: ../../_shared/responses/Problem.yaml

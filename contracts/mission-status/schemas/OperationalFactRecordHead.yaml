@@ -1,0 +1,64 @@
+title: OperationalFactRecordHead
+description: >-
+  The members every operational-fact record carries: an attributed fact about Core's operation
+  (kind operational_fact in the status diary) that Events records and returns without judging it.
+  Left open so that each fact type composes it with its own payload and closes the result.
+type: object
+required:
+  - kind
+  - eventId
+  - at
+  - factType
+  - actor
+  - definition
+properties:
+  kind:
+    type: string
+    const: operational_fact
+    description: The kind of record; operational_fact for a fact row.
+    x-derived:
+      rule: The constant operational_fact, the kind of every operational-fact row of the status diary.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: OPERATIONAL_FACT_KIND
+  eventId:
+    type: string
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    description: The fact's event_id, a ULID.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.event_id
+  at:
+    type: string
+    format: date-time
+    description: When the fact occurred, the row's at as written (RFC 3339 with an offset).
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.at
+  factType:
+    type: string
+    enum:
+      - admission
+      - contribution_boundary
+      - landing
+      - progression_outcome
+    description: >-
+      The type of the fact, which fixes the shape of its payload. The four values type what a fact says,
+      never whether it should have happened.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: OperationalFact
+  actor:
+    $ref: Actor.yaml
+    description: Who produced the fact, as three handles.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.actor
+  definition:
+    oneOf:
+      - $ref: DefinitionReference.yaml
+      - type: 'null'
+    description: The definition a progression was evaluated under; null for the other three fact types, which carry none.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: ProgressionOutcomeFact.definition
