@@ -156,7 +156,8 @@ Two performers advance the same Mission concurrently.
 
 ## Open items (not blocking the spec)
 
-- **`MissionNextInvoked`.** Core writes this invocation record, but the Events package defines no such type (found in WP01 review). Whether it belongs in the Events ledger is asked of Core S1b. Until answered, it is not among the route's accepted types.
+- **`MissionNextInvoked`: resolved, out of scope.** Core S1b (25 Dec): nothing in Core reads it, and its content is already carried by the progression rows. WP15 retires it. The route does not accept it.
+- **Client-side ordering data:** the route validates the recovered row forms (journal and lifecycle envelopes). It does not validate the CloudEvents `write` profile, so clients send no `lamportclock` or `nodeid`. Ordering and ids are the service's.
 
 - **Field names:** the exact names for from-step, to-step and the event on `NextStepIssued`, and how `MissionRunCompleted` records the final move (C-003). These go to the plan, agreed with Core S1b.
 - **Request and ack shape:** these depend on #418, which has no branch on origin yet.
