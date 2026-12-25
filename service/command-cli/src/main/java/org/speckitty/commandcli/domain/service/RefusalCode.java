@@ -19,7 +19,6 @@ public enum RefusalCode {
   STATUS_LOCK_HELD(409, "Status lock held"),
   BOOKKEEPING_DOUBLE_EVENT_ID(409, "Bookkeeping double event ID"),
   EVENT_ID_CONFLICT(409, "Event ID conflict"),
-  WRITE_LOCATION_UNVERIFIED(422, "Write location unverified"),
   SERVICE_BUSY(503, "Service busy");
 
   private final int status;

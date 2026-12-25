@@ -1,5 +1,4 @@
 files:
-  - PlacementRefused.yaml
   - RequestMalformed.yaml
   - RequestRefused.yaml
   - RequestTooLarge.yaml

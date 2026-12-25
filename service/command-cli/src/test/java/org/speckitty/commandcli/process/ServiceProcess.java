@@ -53,8 +53,8 @@ public final class ServiceProcess implements AutoCloseable {
     return List.of("--root", root.toAbsolutePath().toString(), "--state-dir", stateDirectory(root).toAbsolutePath().toString());
   }
 
-  /** Starts the service the way the launcher does: it creates the state directory 0700 and opens the log for appending first. */
-  public static ServiceProcess launch(Path root, String... extraArgs) throws IOException {
+  /** Creates the state directory as the launcher does, owner-only (0700), when it is absent. */
+  public static Path createStateDirectory(Path root) throws IOException {
     Path state = stateDirectory(root);
     if (!Files.isDirectory(state)) {
       Files.createDirectory(state);
@@ -62,6 +62,12 @@ public final class ServiceProcess implements AutoCloseable {
         Files.setPosixFilePermissions(state, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
       }
     }
+    return state;
+  }
+
+  /** Starts the service the way the launcher does: it creates the state directory 0700 and opens the log for appending first. */
+  public static ServiceProcess launch(Path root, String... extraArgs) throws IOException {
+    createStateDirectory(root);
     List<String> command = new ArrayList<>(argvPrefix());
     command.add("serve");
     command.addAll(serveFlags(root));

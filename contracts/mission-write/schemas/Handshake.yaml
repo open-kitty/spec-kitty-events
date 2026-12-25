@@ -40,9 +40,18 @@ properties:
   repositoryId:
     type: string
     pattern: '^[0-9a-f]{64}$'
-    description: The lowercase hex SHA-256 of the real path of the root the service was started on (its --root), written with forward slashes (spec-kitty-events#404; formerly of the git common dir).
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: repository_id
+    description: >-
+      The lowercase hex SHA-256 of the real path of the root the service was started on (its --root),
+      written with forward slashes (spec-kitty-events#404; formerly of the git common dir). A client
+      computes the same digest of the root it starts the service on and refuses to write when they
+      differ (LAUNCHER.md).
+    x-derived:
+      rule: >-
+        SHA-256 over the UTF-8 bytes of the real path of the root the service was started on (serve --root),
+        its separators written as forward slashes, as lowercase hex. The client's repository_id computes the
+        digest it compares with this one, over the root it starts the service on (not the git common dir).
+      inputs:
+        - path: src/specify_cli/status/write_service_protocol.py
+          symbol: repository_id
 examples:
   - $ref: ../examples/Handshake.example.yaml

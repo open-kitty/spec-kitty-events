@@ -85,12 +85,11 @@ class StatusLogRepairHttpTest {
       rig.seedLog(PRIOR + FRAGMENT);
       assertAck(rig.repair(), "quarantined", FRAGMENT.length(), QUARANTINE, true); // the positive control: this fixture does change
 
-      List<String> states = List.of("already repaired", "healthy", "empty", "missing");
+      List<String> states = List.of("already repaired", "healthy", "empty");
       for (String state : states) {
         switch (state) {
           case "healthy" -> rig.seedLog(PRIOR + WriteRig.expectedClaimLine(ID1));
           case "empty" -> rig.seedLog("");
-          case "missing" -> Files.delete(rig.log());
           default -> { }
         }
         Path quarantine = rig.quarantine();
@@ -106,6 +105,12 @@ class StatusLogRepairHttpTest {
         if (logBefore != null) assertThat(Files.readAllBytes(rig.log())).as(state).isEqualTo(logBefore);
         assertThat(Files.exists(quarantine)).as(state + ": no file created").isEqualTo(quarantineExisted);
       }
+      // #418: a Mission whose ledger is missing has nothing to repair; the repair is refused and creates no ledger
+      Files.delete(rig.log());
+      List<String> before = stable(rig);
+      assertRefusal(rig.repair(), 404, "MISSION_NOT_FOUND");
+      assertThat(stable(rig)).isEqualTo(before);
+      assertThat(rig.log()).doesNotExist();
     }
   }
 
@@ -175,37 +180,22 @@ class StatusLogRepairHttpTest {
     }
   }
 
+  /** #418: a Mission with no ledger in the storage has nothing to repair: 404, and no folder, ledger or lock file is created. */
   @Test
-  void scenarioSevenALocationTheWritePathCannotVerifyIsRefusedAndNothingChanges() throws Exception {
+  void scenarioSevenAMissionWithoutALedgerIsNotFoundAndNothingIsCreated() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       rig.seedLog(PRIOR + FRAGMENT);
       byte[] before = Files.readAllBytes(rig.log());
       List<String> tree = stable(rig);
-      Path outside = Files.createTempDirectory("repair-outside");
-      Files.createSymbolicLink(rig.repository.resolve("kitty-specs/escape"), outside);
-      String escaping = WriteRig.context().replace(WriteRig.DIRECTORY, "kitty-specs/escape");
-      String absent = WriteRig.context().replace(WriteRig.DIRECTORY, "kitty-specs/another");
+      String another = "01J6XW9KQT7M0YB3N4R5CQZ2Z9";
 
-      try {
-        for (String context : List.of(escaping, absent)) {
-          RawClient.Reply reply = rig.postRepair(WriteRig.MISSION, WriteRig.repairRequest(context));
+      RawClient.Reply reply = rig.postRepair(another, WriteRig.repairRequest(WriteRig.context()));
 
-          if (context.equals(escaping)) {
-            assertRefusal(reply, 422, "WRITE_LOCATION_UNVERIFIED");
-          } else {
-            assertRefusal(reply, 404, "MISSION_NOT_FOUND");
-          }
-          assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
-          assertThat(stable(rig)).isEqualTo(tree);
-          assertThat(Files.exists(rig.quarantine())).isFalse();
-        }
-        try (java.util.stream.Stream<Path> files = Files.list(outside)) {
-          assertThat(files).isEmpty();
-        }
-      } finally {
-        Files.deleteIfExists(outside);
-      }
-      assertAck(rig.repair(), "quarantined", FRAGMENT.length(), QUARANTINE, true); // the control: the verified location repairs
+      assertRefusal(reply, 404, "MISSION_NOT_FOUND");
+      assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
+      assertThat(stable(rig)).isEqualTo(tree);
+      assertThat(rig.storage.resolve(another)).doesNotExist();
+      assertAck(rig.repair(), "quarantined", FRAGMENT.length(), QUARANTINE, true); // the control: the Mission's own ledger repairs
     }
   }
 
@@ -226,7 +216,7 @@ class StatusLogRepairHttpTest {
           "{\"context\":" + context.replace("}", ",\"writeSurface\":\"checkout_append\"}") + "}",
           "{\"context\":" + context.replace("}", ",\"checkout\":\".\"}") + "}",
           "{\"context\":" + context.replace("\"actor\":\"java-jenny\"", "\"actor\":\"\"") + "}",
-          "{\"context\":" + context.replace(WriteRig.DIRECTORY, "../outside") + "}");
+          "{\"context\":" + context.replace("}", ",\"missionDirectory\":\"../outside\"}") + "}");
 
       for (String body : bodies) {
         RawClient.Reply reply = rig.postRepair(WriteRig.MISSION, body);

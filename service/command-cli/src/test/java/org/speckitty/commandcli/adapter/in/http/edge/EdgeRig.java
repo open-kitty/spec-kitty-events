@@ -35,6 +35,7 @@ public final class EdgeRig implements AutoCloseable {
 
   private EdgeRig(Duration idleTimeout, String... args) throws IOException {
     root = Files.createTempDirectory("command-cli-root");
+    Files.createDirectory(root.resolve("kitty-events"));
     StateDirectory directory;
     try {
       directory = StateDirectory.prepare(root.resolve("spec-kitty-write-service"));

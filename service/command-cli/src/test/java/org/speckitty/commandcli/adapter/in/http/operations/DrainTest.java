@@ -166,6 +166,11 @@ class DrainTest {
       }
 
       @Override
+      public boolean holdsLedger(MissionRef mission) {
+        return delegate.holdsLedger(mission);
+      }
+
+      @Override
       public <T> LockResult<T> withLock(MissionRef mission, long deadlineNanos, SessionWork<T> work) {
         return withLock(mission, deadlineNanos, () -> false, work);
       }
@@ -290,6 +295,11 @@ class DrainTest {
 
       Holding(StatusLog delegate) {
         this.delegate = delegate;
+      }
+
+      @Override
+      public boolean holdsLedger(MissionRef mission) {
+        return delegate.holdsLedger(mission);
       }
 
       @Override

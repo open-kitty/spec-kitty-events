@@ -10,7 +10,6 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import org.speckitty.commandcli.application.diagnostics.FailureRecord;
-import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
@@ -25,13 +24,15 @@ import org.speckitty.commandcli.domain.authority.WriteFold;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 import org.speckitty.commandcli.domain.service.RefusalReason;
 
-/** The complete FR-026 write check order behind Mission, log and codec ports. */
+/**
+ * The complete FR-026 write check order behind the log and codec ports. The Mission is the {@code missionId} of the request's path, and
+ * every row names it (checked by the shape check); its ledger is the store's to find, and the first write creates it (spec-kitty-events#418).
+ */
 public final class WriteService {
   private static final System.Logger LOG = System.getLogger(WriteService.class.getName());
   private static final String UNREADABLE_DETAIL = "A row cannot be read back from the status event log, so it is refused and nothing was written.";
   private static final String PERSISTENCE_DETAIL = "The status event log could not be verified or persisted; nothing was acknowledged.";
 
-  private final MissionDirectories missions;
   private final StatusLog statusLog;
   private final RowCodec codec;
   private final WriteTurn turn;
@@ -42,25 +43,23 @@ public final class WriteService {
   private final InstantSource clock;
 
   /** A service that never abandons a wait: the signal is constant false. */
-  public WriteService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
-      Duration budget, LongSupplier nanoClock) {
-    this(missions, statusLog, codec, turn, authority, budget, nanoClock, () -> false);
+  public WriteService(StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority, Duration budget, LongSupplier nanoClock) {
+    this(statusLog, codec, turn, authority, budget, nanoClock, () -> false);
   }
 
   /** {@code draining} is the service's drain signal (D10): a request still waiting for the turn or the Mission lock stops waiting. */
-  public WriteService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
-      Duration budget, LongSupplier nanoClock, BooleanSupplier draining) {
-    this(missions, statusLog, codec, turn, authority, budget, nanoClock, draining, InstantSource.system());
+  public WriteService(StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority, Duration budget, LongSupplier nanoClock,
+      BooleanSupplier draining) {
+    this(statusLog, codec, turn, authority, budget, nanoClock, draining, InstantSource.system());
   }
 
   /**
    * {@code clock} gives the write's instant, against which the authority bounds the {@code at} of a row on a work package held by
    * continuity (spec-kitty-events#380); the authority itself reads no clock.
    */
-  public WriteService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
-      Duration budget, LongSupplier nanoClock, BooleanSupplier draining, InstantSource clock) {
+  public WriteService(StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority, Duration budget, LongSupplier nanoClock,
+      BooleanSupplier draining, InstantSource clock) {
     this.clock = clock;
-    this.missions = missions;
     this.statusLog = statusLog;
     this.codec = codec;
     this.turn = turn;
@@ -96,11 +95,15 @@ public final class WriteService {
   private WriteOutcome checkedWrite(WriteRequest request) {
     WriteOutcome refusal = validateRows(request);
     if (refusal != null) return refusal;
-    WriteLocation.Result location = WriteLocation.verify(missions, request.missionId(), request.context());
-    if (location instanceof WriteLocation.Refused denied) return refused(denied.code(), denied.detail(), null);
-    MissionRef mission = ((WriteLocation.Verified) location).mission();
     refusal = checkDuplicateIds(request);
     if (refusal != null) return refusal;
+    MissionRef mission = new MissionRef(request.missionId());
+    if (!statusLog.holdsLedger(mission)) {
+      // The Mission has no ledger yet, so this write would create it: judge it first against the empty log it would start, and leave
+      // nothing behind (no folder, no lock file) for a write that is refused. A write judged acceptable is judged again under the lock.
+      WriteOutcome firstWrite = insideLock(request, new FirstWrite());
+      if (firstWrite instanceof WriteOutcome.Refused) return firstWrite;
+    }
     return lockedWrite(request, mission);
   }
 
@@ -230,6 +233,22 @@ public final class WriteService {
     boolean batch = request.kind() == WriteRequest.Kind.BATCH;
     int fsyncs = units.stream().allMatch(ReplayClassifier.Unit::replayed) ? 0 : 1;
     return new WriteOutcome.Acked(acknowledgements, batch, fsyncs);
+  }
+
+  /**
+   * The session of a Mission that has no ledger yet: an empty log, and an append that is only noted. A first write is judged against it
+   * before anything is created.
+   */
+  private static final class FirstWrite implements StatusLog.Session {
+    @Override
+    public byte[] currentBytes() {
+      return new byte[0];
+    }
+
+    @Override
+    public void appendAndSync(byte[] bytes) {
+      // nothing is written: the write is judged again, and appended, under the ledger lock
+    }
   }
 
   private static UnitInput input(WriteRequest.UnitRequest unit) {

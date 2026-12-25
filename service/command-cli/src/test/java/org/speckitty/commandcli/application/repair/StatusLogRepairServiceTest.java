@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.WriteTurn;
-import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
@@ -26,8 +25,8 @@ import org.speckitty.commandcli.domain.service.RefusalCode;
 /** The repair service against fakes: the {@code isCompleteRow} decision table, the order of its steps and every way it can refuse. */
 class StatusLogRepairServiceTest {
 
-  private static final MissionRef REF = new MissionRef("01J6XW9KQT7M0YB3N4R5CQZ2EX", "kitty-specs/mission");
-  private static final WriteRequest.Context CONTEXT = new WriteRequest.Context("java-jenny", "kitty-specs/mission");
+  private static final MissionRef REF = new MissionRef("01J6XW9KQT7M0YB3N4R5CQZ2EX");
+  private static final WriteRequest.Context CONTEXT = new WriteRequest.Context("java-jenny");
   private static final String PRIOR = row("00000000000000000000000001", null, "planned") + "\n";
   private static final String NEXT = row("00000000000000000000000002", "planned", "claimed");
 
@@ -264,6 +263,11 @@ class StatusLogRepairServiceTest {
   void aStoreWithoutARepairIsACodedRefusalNotAnEscapedException() {
     StatusLog withoutRepair = new StatusLog() {
       @Override
+      public boolean holdsLedger(MissionRef mission) {
+        return true;
+      }
+
+      @Override
       public <T> LockResult<T> withLock(MissionRef mission, long deadline, SessionWork<T> work) {
         return new LockResult.Completed<>(work.run(new Session() {
           @Override public byte[] currentBytes() { return new byte[0]; }
@@ -273,23 +277,21 @@ class StatusLogRepairServiceTest {
     };
     Rig rig = new Rig();
 
-    RepairOutcome outcome = new StatusLogRepairService(rig.missions, withoutRepair, rig.codec, rig.turn, Duration.ofSeconds(1), rig.clock::get)
+    RepairOutcome outcome = new StatusLogRepairService(withoutRepair, rig.codec, rig.turn, Duration.ofSeconds(1), rig.clock::get)
         .repair(REF.missionId(), CONTEXT);
 
     assertThat(outcome).isInstanceOf(RepairOutcome.Refused.class);
     assertThat(((RepairOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED);
   }
 
+  /** #418: a Mission with no ledger has nothing to repair; the repair is refused before the turn and the lock, and creates nothing. */
   @Test
-  void aLocationTheWritePathCannotResolveIsRefusedBeforeTheTurnAndTheLock() {
+  void aMissionWithoutALedgerIsNotFoundBeforeTheTurnAndTheLock() {
     Rig absent = new Rig();
-    absent.missions.resolution = new MissionDirectories.Absent();
-    Rig outside = new Rig();
-    outside.missions.resolution = new MissionDirectories.Outside();
+    absent.log.holds = false;
 
     assertThat(((RepairOutcome.Refused) absent.service().repair(REF.missionId(), CONTEXT)).code()).isEqualTo(RefusalCode.MISSION_NOT_FOUND);
-    assertThat(((RepairOutcome.Refused) outside.service().repair(REF.missionId(), CONTEXT)).code()).isEqualTo(RefusalCode.WRITE_LOCATION_UNVERIFIED);
-    assertThat(absent.log.calls + outside.log.calls).isZero();
+    assertThat(absent.log.calls).isZero();
   }
 
   /** #404: a torn log holding rows of another Mission is not this Mission's to repair; nothing is repaired. */
@@ -307,7 +309,6 @@ class StatusLogRepairServiceTest {
 
   /** A service over fakes: the store runs the classifier on {@link #fragment} and answers {@link #result}. */
   private static final class Rig {
-    final FakeMissions missions = new FakeMissions();
     final FakeLog log = new FakeLog();
     final WriteTurn turn = new WriteTurn();
     final AtomicLong clock = new AtomicLong();
@@ -323,18 +324,12 @@ class StatusLogRepairServiceTest {
     }
 
     StatusLogRepairService service(Duration budget) {
-      return new StatusLogRepairService(missions, log, codec, turn, budget, clock::get);
+      return new StatusLogRepairService(log, codec, turn, budget, clock::get);
     }
 
     StatusLogRepairService service(Duration budget, BooleanSupplier draining) {
-      return new StatusLogRepairService(missions, log, codec, turn, budget, clock::get, draining);
+      return new StatusLogRepairService(log, codec, turn, budget, clock::get, draining);
     }
-  }
-
-  private static final class FakeMissions implements MissionDirectories {
-    Resolution resolution = new Inside(REF);
-
-    @Override public Resolution resolve(String missionId, String missionDirectory) { return resolution; }
   }
 
   private static final class FakeLog implements StatusLog {
@@ -347,6 +342,12 @@ class StatusLogRepairServiceTest {
     LockResult<?> outcome;
     RuntimeException failure;
     BooleanSupplier abandon;
+    boolean holds = true;
+
+    @Override
+    public boolean holdsLedger(MissionRef mission) {
+      return holds;
+    }
 
     @Override
     public <T> LockResult<T> withLock(MissionRef mission, long deadline, BooleanSupplier abandon, SessionWork<T> work) {

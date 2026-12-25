@@ -4,14 +4,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.function.LongSupplier;
 import org.speckitty.commandcli.adapter.out.filesystem.EndpointFile;
-import org.speckitty.commandcli.adapter.out.mission.RootMissionDirectories;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogStatusLog;
 import org.speckitty.commandcli.application.lifecycle.IdleWatch;
 import org.speckitty.commandcli.application.lifecycle.ServiceIdentity;
 import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
 import org.speckitty.commandcli.application.repair.StatusLogRepairService;
-import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.application.write.WriteService;
@@ -88,17 +86,13 @@ class ServiceWiring {
   }
 
   /**
-   * The storage boundary: the real path of the configured root, taken once at startup (spec-kitty-events#404). A root that cannot be
-   * resolved at startup stops the application, so no write is served against an unknown boundary.
+   * The ledgers, under the real path of the configured storage directory, taken once at startup (spec-kitty-events#418; the directory was
+   * created before the application started). A storage directory that cannot be resolved stops the application, so no write is served
+   * against an unknown storage.
    */
   @Bean
-  RootMissionDirectories missionDirectories(ServeRuntime runtime) throws java.io.IOException {
-    return new RootMissionDirectories(runtime.options().root().toRealPath());
-  }
-
-  @Bean
-  StatusLog statusLog(RootMissionDirectories directories, LongSupplier nanoClock) {
-    return new EventLogStatusLog(new StatusLogAppender(nanoClock), directories.root());
+  StatusLog statusLog(ServeRuntime runtime, LongSupplier nanoClock) throws java.io.IOException {
+    return new EventLogStatusLog(new StatusLogAppender(nanoClock), runtime.options().storageDirectory().toRealPath());
   }
 
   @Bean
@@ -107,16 +101,15 @@ class ServiceWiring {
   }
 
   @Bean
-  WriteService writeService(MissionDirectories missions, StatusLog statusLog, RowCodec codec,
-      WriteTurn turn, Duration writeBudget, LongSupplier nanoClock, ServiceLifecycle lifecycle, Clock clock) {
-    return new WriteService(missions, statusLog, codec, turn, new Authority(), writeBudget,
-        nanoClock, lifecycle::draining, clock);
+  WriteService writeService(StatusLog statusLog, RowCodec codec, WriteTurn turn, Duration writeBudget, LongSupplier nanoClock,
+      ServiceLifecycle lifecycle, Clock clock) {
+    return new WriteService(statusLog, codec, turn, new Authority(), writeBudget, nanoClock, lifecycle::draining, clock);
   }
 
   @Bean
-  StatusLogRepairService statusLogRepairService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn,
-      Duration writeBudget, LongSupplier nanoClock, ServiceLifecycle lifecycle) {
-    return new StatusLogRepairService(missions, statusLog, codec, turn, writeBudget, nanoClock, lifecycle::draining);
+  StatusLogRepairService statusLogRepairService(StatusLog statusLog, RowCodec codec, WriteTurn turn, Duration writeBudget,
+      LongSupplier nanoClock, ServiceLifecycle lifecycle) {
+    return new StatusLogRepairService(statusLog, codec, turn, writeBudget, nanoClock, lifecycle::draining);
   }
 
   @Bean

@@ -1,6 +1,7 @@
 wpId: WP01
 row:
   event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KP
+  mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
   kind: annotation
   wp_id: WP01
   actor: claude
@@ -9,4 +10,3 @@ row:
     note: Ready for review
 context:
   actor: claude
-  missionDirectory: kitty-specs/write-service-demo-01M5Z6N5

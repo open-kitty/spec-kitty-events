@@ -104,34 +104,49 @@ class OperationsTest {
             examples.resolve("OperationalFactRequest.progression-outcome.yaml")));
   }
 
-  /** The example's value, with each row's mission_id (when it names one) set to the Mission of the path. */
+  /** The example's value, with each row's mission_id set to the Mission of the path. */
   static String body(Path example) {
+    return body(example, MISSION);
+  }
+
+  static String body(Path example, String mission) {
     JsonNode value = ContractSchemas.yaml(example);
     JsonNode inner = value.has("value") ? value.get("value") : value;
     String text = JSON.writeValueAsString(inner);
-    return text.replaceAll("\"mission_id\":\"[0-9A-HJKMNP-TV-Z]{26}\"", "\"mission_id\":\"" + MISSION + "\"");
+    return text.replaceAll("\"mission_id\":\"[0-9A-HJKMNP-TV-Z]{26}\"", "\"mission_id\":\"" + mission + "\"");
   }
 
+  /**
+   * #418: a write to a Mission with no ledger is its first write. Each contract example, sent to a Mission of its own that has no ledger, is
+   * well-formed: the record decides, so it is written (the Mission's ledger is created) or refused as the record's continuity says (a row
+   * leaving a state the empty record does not hold), and a refused first write creates nothing.
+   */
   @ParameterizedTest(name = "{0}")
   @MethodSource("validWrites")
-  void aWellFormedWriteToAnAbsentMissionDirectoryWritesNothing(String name, String path, Path example) {
-    String body = body(example);
+  void aWellFormedFirstWriteOfEachExampleIsWrittenOrRefusedByTheRecordAndARefusalCreatesNothing(String name, String path, Path example) {
+    int index = validWrites().map(arguments -> (String) arguments.get()[0]).toList().indexOf(name);
+    String mission = "01J6XW9KQT7M0YB3N4R5CQZ3" + String.format("%02d", index);
     List<String> before = server.tree();
 
-    RawClient.Reply reply = post(path, body);
+    RawClient.Reply reply = post(path.replace(MISSION, mission), body(example, mission));
 
-    assertThat(reply.status()).as(reply.text()).isEqualTo(404);
-    assertThat(ContractSchemas.violations("WriteRefusal", reply.body())).isEmpty();
-    JsonNode refusal = JSON.readTree(reply.body());
-    assertThat(refusal.get("code").asString()).isEqualTo("MISSION_NOT_FOUND");
-    assertThat(server.tree()).as("nothing written").isEqualTo(before);
+    assertThat(reply.status()).as(reply.text()).isIn(201, 409);
+    if (reply.status() == 201) {
+      assertThat(ContractSchemas.violations(path.endsWith("/batch") ? "BatchDurabilityAck" : "DurabilityAck", reply.body())).isEmpty();
+      assertThat(server.storage.resolve(mission).resolve("status.events.jsonl")).exists();
+    } else {
+      assertThat(ContractSchemas.violations("WriteRefusal", reply.body())).isEmpty();
+      assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("TRANSITION_REJECTED");
+      assertThat(server.tree()).as("nothing created").isEqualTo(before);
+      assertThat(server.storage.resolve(mission)).doesNotExist();
+    }
     assertThat(reply.text()).doesNotContain(server.token.reveal()).doesNotContain(server.repository.toString());
   }
 
   static Stream<Arguments> malformedWrites() {
     String base = "/api/v1/missions/" + MISSION;
-    String context = "{\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}";
-    String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
+    String context = "{\"actor\":\"claude\"}";
+    String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
         + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
         + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
     String unit = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + context + "}";
@@ -146,26 +161,30 @@ class OperationsTest {
     cases.add(Arguments.of("no rows", transitions, unit.replace("[" + row + "]", "[]"), null));
     cases.add(Arguments.of("bad wpId", transitions, unit.replace("\"wpId\":\"WP01\"", "\"wpId\":\"wp1\""), null));
     cases.add(Arguments.of("row of another WP", transitions, unit.replace("\"wp_id\":\"WP01\"", "\"wp_id\":\"WP02\""), null));
-    cases.add(Arguments.of("row of another Mission", transitions, unit.replace("\"wp_id\":\"WP01\"", "\"wp_id\":\"WP01\",\"mission_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\""), null));
+    cases.add(Arguments.of("row of another Mission", transitions, unit.replace(MISSION, "01J6XW9KQT7M0YB3N4R5CQZ2EZ"), null));
+    cases.add(Arguments.of("row without mission_id", transitions, unit.replace("\"mission_id\":\"" + MISSION + "\",", ""), null));
+    cases.add(Arguments.of("row with a null mission_id", transitions, unit.replace("\"mission_id\":\"" + MISSION + "\"", "\"mission_id\":null"), null));
     cases.add(Arguments.of("row without event_id", transitions, unit.replace("\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",", ""), null));
-    cases.add(Arguments.of("absolute directory", transitions, unit.replace("kitty-specs/m", "/home/me"), null));
-    cases.add(Arguments.of("dot-dot directory", transitions, unit.replace("kitty-specs/m", "../outside"), null));
-    cases.add(Arguments.of("backslash directory", transitions, unit.replace("kitty-specs/m", "kitty-specs\\\\m"), null));
-    cases.add(Arguments.of("drive letter", transitions, unit.replace("kitty-specs/m", "C:/x"), null));
-    // #404: the context is actor and missionDirectory; a retired member (checkout, writeSurface, destinationRef) is malformed
-    String closing = "\"missionDirectory\":\"kitty-specs/m\"}";
-    cases.add(Arguments.of("retired checkout", transitions, unit.replace(closing, "\"missionDirectory\":\"kitty-specs/m\",\"checkout\":\".\"}"), null));
-    cases.add(Arguments.of("retired write surface", transitions, unit.replace(closing, "\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"checkout_append\"}"), null));
+    // #418: the context is the actor only; the #404 missionDirectory and every retired member (checkout, writeSurface, destinationRef)
+    // is unknown, so a body carrying one is malformed
+    String closing = "\"actor\":\"claude\"}";
+    cases.add(Arguments.of("former missionDirectory", transitions, unit.replace(closing, "\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}"), null));
+    cases.add(Arguments.of("absolute directory", transitions, unit.replace(closing, "\"actor\":\"claude\",\"missionDirectory\":\"/home/me\"}"), null));
+    cases.add(Arguments.of("dot-dot directory", transitions, unit.replace(closing, "\"actor\":\"claude\",\"missionDirectory\":\"../outside\"}"), null));
+    cases.add(Arguments.of("retired checkout", transitions, unit.replace(closing, "\"actor\":\"claude\",\"checkout\":\".\"}"), null));
+    cases.add(Arguments.of("retired write surface", transitions, unit.replace(closing, "\"actor\":\"claude\",\"writeSurface\":\"checkout_append\"}"), null));
     cases.add(Arguments.of("retired coordination ref commit", transitions,
-        unit.replace(closing, "\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"coordination_ref_commit\",\"destinationRef\":\"kitty/mission-m\"}"), null));
-    cases.add(Arguments.of("retired destinationRef", transitions, unit.replace(closing, "\"missionDirectory\":\"kitty-specs/m\",\"destinationRef\":null}"), null));
-    cases.add(Arguments.of("empty actor", transitions, unit.replace("\"actor\":\"claude\"", "\"actor\":\"\""), null));
-    cases.add(Arguments.of("missing context member", transitions, unit.replace("{\"actor\":\"claude\",\"missionDirectory\"", "{\"missionDirectory\""), null));
+        unit.replace(closing, "\"actor\":\"claude\",\"writeSurface\":\"coordination_ref_commit\",\"destinationRef\":\"kitty/mission-m\"}"), null));
+    cases.add(Arguments.of("retired destinationRef", transitions, unit.replace(closing, "\"actor\":\"claude\",\"destinationRef\":null}"), null));
+    cases.add(Arguments.of("empty actor", transitions, unit.replace("\"actor\":\"claude\"}", "\"actor\":\"\"}"), null));
+    cases.add(Arguments.of("missing context member", transitions, unit.replace("{\"actor\":\"claude\"}", "{}"), null));
     cases.add(Arguments.of("ill-formed missionId", "/api/v1/missions/not-a-ulid/work-package-transitions", unit, null));
+    cases.add(Arguments.of("lower-case missionId", "/api/v1/missions/" + MISSION.toLowerCase(java.util.Locale.ROOT) + "/work-package-transitions",
+        unit.replace(MISSION, MISSION.toLowerCase(java.util.Locale.ROOT)), null));
     String batch = base + "/work-package-transitions/batch";
     cases.add(Arguments.of("empty batch", batch, "{\"units\":[]}", null));
     cases.add(Arguments.of("65 units", batch, "{\"units\":[" + String.join(",", java.util.Collections.nCopies(65, unit)) + "]}", null));
-    cases.add(Arguments.of("mixed-location batch", batch, "{\"units\":[" + unit + "," + unit.replace("kitty-specs/m", "kitty-specs/n") + "]}", "#/units/1"));
+    cases.add(Arguments.of("batch unit of another Mission", batch, "{\"units\":[" + unit + "," + unit.replace(MISSION, "01J6XW9KQT7M0YB3N4R5CQZ2EZ") + "]}", "#/units/1"));
     cases.add(Arguments.of("bad second unit", batch, "{\"units\":[" + unit + "," + unit.replace("\"wpId\":\"WP01\"", "\"wpId\":\"x\"") + "]}", "#/units/1"));
     String annotations = base + "/inner-state-annotations";
     cases.add(Arguments.of("annotation without row", annotations, "{\"wpId\":\"WP01\",\"context\":" + context + "}", null));
@@ -194,19 +213,6 @@ class OperationsTest {
   }
 
   @Test
-  void aRowWhoseMissionIdIsNullCountsAsNamingNoMission() {
-    String context = "{\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}";
-    String unit =
-        "{\"wpId\":\"WP01\",\"rows\":[{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"mission_id\":null,"
-            + "\"from_lane\":\"planned\",\"to_lane\":\"claimed\",\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\","
-            + "\"force\":false,\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}],\"context\":" + context + "}";
-
-    RawClient.Reply reply = post("/api/v1/missions/" + MISSION + "/work-package-transitions", unit);
-
-    assertThat(reply.status()).as("well-formed, so it reaches Mission resolution").isEqualTo(404);
-  }
-
-  @Test
   void theContractsRepairExampleToAnUnknownMissionWritesNothing() {
     String body = body(ContractSchemas.root().resolve("examples/StatusLogRepairRequest.yaml"));
     List<String> before = server.tree();
@@ -224,7 +230,7 @@ class OperationsTest {
   void aMalformedRepairIsRefusedBeforeTheGateAndEchoesNothing() {
     String path = "/api/v1/missions/" + MISSION + "/status-log-repairs";
     String context = WriteRig.context();
-    for (String body : List.of("", "{", "[]", "{}", "{\"context\":" + context + ",\"extra\":1}", "{\"context\":" + context.replace("kitty-specs/mission", "../outside") + "}")) {
+    for (String body : List.of("", "{", "[]", "{}", "{\"context\":" + context + ",\"extra\":1}", "{\"context\":" + context.replace("}", ",\"missionDirectory\":\"../outside\"}") + "}")) {
       RawClient.Reply reply = post(path, body);
 
       assertThat(reply.status()).as(body).isEqualTo(400);

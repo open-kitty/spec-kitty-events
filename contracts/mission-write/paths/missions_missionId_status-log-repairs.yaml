@@ -3,9 +3,10 @@ post:
   summary: Explicitly repair a Mission's torn status log.
   description: >-
     Explicit and operator-invoked: the write path never repairs (#222). The operation takes the
-    same in-process turn and ledger lock as a write, under the same shared budget, and resolves the
-    Mission directory as a write does; a log holding rows of another Mission is not repaired
-    (MISSION_NOT_FOUND). Its actions are none, completed and quarantined; a missing, empty or
+    same in-process turn and ledger lock as a write, under the same shared budget, and finds the
+    Mission's ledger by its missionId as a write does. A Mission with no ledger has nothing to repair
+    and is not found (MISSION_NOT_FOUND; nothing is created), and a log holding rows of another Mission
+    is not repaired (MISSION_NOT_FOUND). Its actions are none, completed and quarantined; an empty or
     LF-terminated log is healthy and answers 200 with action none. This operation must land and ship
     in a service-v* release candidate before spec-kitty/spec-kitty#6195 removes core's status-log writer.
   tags:
@@ -38,8 +39,6 @@ post:
       $ref: ../responses/WriteConflict.yaml
     '413':
       $ref: ../responses/RequestTooLarge.yaml
-    '422':
-      $ref: ../responses/PlacementRefused.yaml
     '500':
       $ref: ../responses/WriteFailed.yaml
     '503':

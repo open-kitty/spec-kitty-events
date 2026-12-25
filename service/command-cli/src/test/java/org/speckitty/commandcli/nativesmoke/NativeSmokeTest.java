@@ -24,11 +24,11 @@ class NativeSmokeTest {
   private static final String EVENT = "01J6XW9KQT7M0YB3N4R5CQZ2EY";
   private static final String PRIOR = "{\"actor\": \"a\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, "
       + "\"event_id\": \"00000000000000000000000001\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
-      + "\"force\": false, \"from_lane\": null, \"policy_metadata\": null, \"reason\": null, "
+      + "\"force\": false, \"from_lane\": null, \"mission_id\": \"" + MISSION + "\", \"policy_metadata\": null, \"reason\": null, "
       + "\"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n";
   private static final String CLAIM = "{\"actor\": \"a\", \"at\": \"2026-11-07T10:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, "
       + "\"event_id\": \"" + EVENT + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
-      + "\"force\": false, \"from_lane\": \"planned\", \"policy_metadata\": null, \"reason\": null, "
+      + "\"force\": false, \"from_lane\": \"planned\", \"mission_id\": \"" + MISSION + "\", \"policy_metadata\": null, \"reason\": null, "
       + "\"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}\n";
 
   @TempDir Path repository;
@@ -36,7 +36,7 @@ class NativeSmokeTest {
   @Test
   void theNativeBinaryHonoursTheLauncherContractAndPerformsALockedWrite() throws Exception {
     assertThat(System.getProperty("nativeBinary")).as("run through nativeSmoke -PnativeBinary=<path>").isNotBlank();
-    Path mission = repository.resolve("kitty-specs/m");
+    Path mission = repository.resolve("kitty-events").resolve(MISSION);
     Files.createDirectories(mission);
     Path eventLog = mission.resolve("status.events.jsonl");
     Files.writeString(eventLog, PRIOR);
@@ -49,12 +49,11 @@ class NativeSmokeTest {
       assertHandshakeAndHealthLatency(endpoint);
 
       int port = endpoint.get("port").asInt();
-      String row = "{\"event_id\":\"" + EVENT + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
+      String row = "{\"event_id\":\"" + EVENT + "\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
           + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"a\",\"force\":false,"
           + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,"
           + "\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-      String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":{\"actor\":\"a\","
-          + "\"missionDirectory\":\"kitty-specs/m\"}}";
+      String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":{\"actor\":\"a\"}}";
       RawClient.Reply write = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
@@ -62,7 +61,7 @@ class NativeSmokeTest {
       assertThat(write.status()).as(write.text()).isEqualTo(201);
       assertThat(ContractSchemas.violations("DurabilityAck", write.body())).isEmpty();
       assertThat(Files.readString(eventLog)).isEqualTo(PRIOR + CLAIM);
-      assertThat(mission.resolve("status.events.jsonl.lock")).as("the ledger lock beside the ledger (#404)").exists();
+      assertThat(mission.resolve("status.events.jsonl.lock")).as("the ledger lock beside the ledger (#404, #418)").exists();
 
       assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
       assertThat(service.awaitExit(Duration.ofSeconds(10))).isTrue();

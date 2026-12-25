@@ -67,13 +67,13 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
   }
 
   /**
-   * Who asks, and the Mission directory the caller names for the ledger, relative to the service's root (spec-kitty-events#404). Nothing
-   * else about where the write lands travels: the service models no checkout, write surface or destination branch.
+   * Who asks (spec-kitty-events#418: the context is the actor only). The Mission is the request path's {@code missionId}, and where its
+   * ledger is stored is the service's: no path travels, and the service models no checkout, write surface or destination branch.
    */
-  public record Context(String actor, String missionDirectory) {
+  public record Context(String actor) {
     public Context {
       Objects.requireNonNull(actor, "actor");
-      Objects.requireNonNull(missionDirectory, "missionDirectory");
     }
   }
+
 }

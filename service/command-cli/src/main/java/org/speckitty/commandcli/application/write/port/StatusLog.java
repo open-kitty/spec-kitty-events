@@ -2,7 +2,10 @@ package org.speckitty.commandcli.application.write.port;
 
 import java.util.function.BooleanSupplier;
 
-/** Byte-oriented, locked status log storage. */
+/**
+ * Byte-oriented, locked status log storage, addressed by the Mission's id: the store computes where the Mission's ledger is in the storage
+ * it was configured with (spec-kitty-events#418), creates it on the first write, and never takes a location from a caller.
+ */
 public interface StatusLog {
   sealed interface LockResult<T> permits LockResult.Completed, LockResult.LockHeld, LockResult.Abandoned, LockResult.PersistenceFailed {
     record Completed<T>(T value) implements LockResult<T> {}
@@ -32,7 +35,10 @@ public interface StatusLog {
   interface Session {
     byte[] currentBytes();
 
-    /** The log's bytes as stored, a torn tail included, without the tail check of {@link #currentBytes()}; read under the lock. */
+    /**
+     * The log's bytes as stored, a torn tail included, without the tail check of {@link #currentBytes()}; read under the lock, never
+     * through a link.
+     */
     default byte[] storedBytes() {
       return currentBytes();
     }
@@ -44,6 +50,12 @@ public interface StatusLog {
       throw new UnsupportedOperationException("repair");
     }
   }
+
+  /**
+   * Whether the Mission has a ledger in the store: its status log exists. A Mission without one gets it from its first write, and a write
+   * refused for such a Mission leaves nothing behind.
+   */
+  boolean holdsLedger(MissionRef mission);
 
   <T> LockResult<T> withLock(MissionRef mission, long deadlineNanos, SessionWork<T> work);
 

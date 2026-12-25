@@ -670,12 +670,14 @@ jobs:
           cache-disabled: ${{ inputs.release-version != '' }}
           # No post-build cleanup: see the gradle job (#363).
           cache-cleanup: never
-      - name: Run the lock-interop spike
+      # LedgerLockProcessTest runs here too (#418 review of #416): the Events-owned ledger lock across two processes, on every leg,
+      # so the lock that replaced the retired StatusLogInteropTest is exercised on Windows as well as Linux.
+      - name: Run the lock-interop spike and the ledger lock across processes
         env:
           SPEC_KITTY_LOCK_INTEROP_PYTHON: ${{ github.workspace }}/${{ matrix.python }}
           # PythonPeer reads this before its relative walk (see the job comment).
           SPEC_KITTY_LOCK_INTEROP_PEER: ${{ github.workspace }}/core/scripts/ci/lock_interop_peer.py
-        run: ./gradlew --no-daemon :event-log:test --tests '*LockInteropSpikeTest'
+        run: ./gradlew --no-daemon :event-log:test --tests '*LockInteropSpikeTest' --tests '*LedgerLockProcessTest'
       - name: Show the verdict table
         if: always()
         run: |

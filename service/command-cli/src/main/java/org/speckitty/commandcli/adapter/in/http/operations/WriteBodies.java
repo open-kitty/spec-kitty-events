@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowDecoder;
+import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.json.JsonFactory;
@@ -44,7 +45,6 @@ public final class WriteBodies {
 
   static final Pattern ULID = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$");
   static final Pattern WP_ID = Pattern.compile("^WP[0-9]{2,}$");
-  static final Pattern RELATIVE_PATH = Pattern.compile("^(\\.|(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!(.*/)?\\.\\.(/|$)).+)$");
   static final int MAX_BATCH_UNITS = 64;
 
   private static final Set<String> UNIT_REQUIRED = Set.of("wpId", "rows", "context");
@@ -53,9 +53,8 @@ public final class WriteBodies {
   private static final Set<String> REPAIR_FIELDS = Set.of("context");
   /** The members of a single-row body: a standalone annotation or one operational fact. */
   private static final Set<String> SINGLE_ROW_FIELDS = Set.of("wpId", "row", "context");
-  private static final Set<String> CONTEXT_FIELDS = Set.of("actor", "missionDirectory");
-  /** One batch is one append to one ledger, so its units name one Mission directory. */
-  private static final List<String> SHARED_BATCH_FIELDS = List.of("missionDirectory");
+  /** The request context is the actor only (spec-kitty-events#418): the Mission is the path's, and no location travels. */
+  private static final Set<String> CONTEXT_FIELDS = Set.of("actor");
 
   private final JsonMapper mapper;
 
@@ -70,8 +69,12 @@ public final class WriteBodies {
     this.mapper = JsonMapper.builder(factory).enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
   }
 
+  /**
+   * The path's {@code missionId}, under the storage layout's strict grammar: it becomes the name of the Mission's folder in the storage
+   * directory, so nothing but an upper-case ULID is accepted (spec-kitty-events#418).
+   */
   public Optional<Malformed> missionId(String missionId) {
-    return missionId != null && ULID.matcher(missionId).matches() ? Optional.empty() : bad("The missionId is not a ULID.");
+    return LedgerLayout.isMissionId(missionId) ? Optional.empty() : bad("The missionId is not a ULID.");
   }
 
   public Parsed parseUnit(String missionId, byte[] body) {
@@ -94,6 +97,7 @@ public final class WriteBodies {
     }
     List<WriteRequest.UnitRequest> typedUnits = new ArrayList<>(units.size());
     WriteRequest.Context firstContext = null;
+    // every unit's rows name the path's Mission, so the batch is one append to one Mission's ledger
     for (int i = 0; i < units.size(); i++) {
       Parsed unit = parseTypedUnit(missionId, units.get(i));
       if (unit instanceof Parsed.Failure refused) {
@@ -103,11 +107,6 @@ public final class WriteBodies {
       typedUnits.add(request.units().get(0));
       if (i == 0) {
         firstContext = request.context();
-      } else {
-        Optional<Malformed> mixed = sharedLocation(units.get(i).get("context"), units.get(0).get("context"), i);
-        if (mixed.isPresent()) {
-          return new Parsed.Failure(mixed.get());
-        }
       }
     }
     return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.BATCH, typedUnits, firstContext));
@@ -209,43 +208,22 @@ public final class WriteBodies {
     if (eventId == null || !eventId.isString() || !ULID.matcher(eventId.asString()).matches()) {
       return bad("A row's event_id is missing or not a ULID.");
     }
-    JsonNode rowWp = row.get("wp_id");
-    if (rowWp == null || !rowWp.isString() || !rowWp.asString().equals(wpId)) {
-      return bad("A row names another work package than the request.");
-    }
-    JsonNode rowMission = row.get("mission_id");
-    if (rowMission != null && !rowMission.isNull() && !(rowMission.isString() && rowMission.asString().equals(missionId))) {
-      return bad("A row names another Mission than the request.");
-    }
-    return Optional.empty();
-  }
-
-  private static Optional<Malformed> sharedLocation(JsonNode context, JsonNode first, int index) {
-    for (String field : SHARED_BATCH_FIELDS) {
-      if (!context.get(field).equals(first.get(field))) {
-        return Optional.of(new Malformed("Every unit of a batch must share missionDirectory.", "#/units/" + index));
-      }
-    }
-    return Optional.empty();
+    return RowSubject.workPackage(row, missionId, wpId);
   }
 
   private static Optional<Malformed> context(JsonNode context) {
     if (!onlyFields(context, CONTEXT_FIELDS, CONTEXT_FIELDS)) {
-      return bad("The context must have exactly the members actor and missionDirectory.");
+      return bad("The context must have exactly the member actor.");
     }
     JsonNode actor = context.get("actor");
     if (!actor.isString() || actor.asString().isEmpty()) {
       return bad("The context's actor must be a non-empty string.");
     }
-    JsonNode path = context.get("missionDirectory");
-    if (!path.isString() || !RELATIVE_PATH.matcher(path.asString()).matches()) {
-      return bad("The context's missionDirectory must be a relative forward-slash path without '..'.");
-    }
     return Optional.empty();
   }
 
   private static WriteRequest.Context typedContext(JsonNode context) {
-    return new WriteRequest.Context(context.get("actor").asString(), context.get("missionDirectory").asString());
+    return new WriteRequest.Context(context.get("actor").asString());
   }
 
   private static WriteRequest.Row typedRow(JsonNode row) {

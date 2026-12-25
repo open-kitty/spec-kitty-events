@@ -43,7 +43,7 @@ class InvalidStatusRowHttpTest {
     }
     assertThat(paths).as("the invalid status_append fixtures").hasSize(5);
     return paths.stream().map(path -> DynamicTest.dynamicTest(path.getFileName().toString(), () -> {
-      rig.replaceMission(WriteRig.MISSION, "mission", WriteRig.priorPlannedLine().getBytes(StandardCharsets.UTF_8));
+      rig.replaceMission(WriteRig.MISSION, WriteRig.priorPlannedLine().getBytes(StandardCharsets.UTF_8));
       String fixture = JSON.readTree(Files.readString(path)).required("input_json").asString();
       String row = WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EZ");
       row = row.substring(0, row.length() - 1) + "," + fixture.substring(1, fixture.length() - 1) + "}";

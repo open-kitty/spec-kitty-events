@@ -34,8 +34,6 @@ post:
       $ref: ../responses/WriteConflict.yaml
     '413':
       $ref: ../responses/RequestTooLarge.yaml
-    '422':
-      $ref: ../responses/PlacementRefused.yaml
     '500':
       $ref: ../responses/WriteFailed.yaml
     '503':
