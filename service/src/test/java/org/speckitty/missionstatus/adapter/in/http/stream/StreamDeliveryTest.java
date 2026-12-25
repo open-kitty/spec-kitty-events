@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.adapter.in.http.stream;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.speckitty.missionstatus.testsupport.http.StreamRig.BOUND;
 import static org.speckitty.missionstatus.testsupport.http.StreamRig.QUIET;
@@ -49,17 +50,20 @@ class StreamDeliveryTest {
 
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
 
-      assertThat(event.name()).isEqualTo("status-transition");
+      assertThat(event.name()).isEqualTo("transition");
       assertThat(event.id()).isEqualTo(Cursors.text(HISTORY + row, 3));
-      assertThat(event.raw()).startsWith("event: status-transition\nid: " + event.id() + "\ndata: {");
+      assertThat(event.raw()).startsWith("event: transition\nid: " + event.id() + "\ndata: {");
       JsonNode data = JSON.readTree(event.data());
       assertThat(data.get("missionId").asString()).isEqualTo(Rows.ALPHA_ID);
-      assertThat(data.get("eventId").asString()).isEqualTo(Rows.id(3));
       assertThat(data.get("wpId").asString()).isEqualTo("WP01");
-      assertThat(data.get("fromStatusLane").asString()).isEqualTo("claimed");
-      assertThat(data.get("toStatusLane").asString()).isEqualTo("in_progress");
-      assertThat(data.get("at").asString()).isEqualTo("2026-09-01T10:02:00Z");
-      assertThat(data.get("force").asBoolean()).isFalse();
+      JsonNode record = data.get("record");
+      assertThat(record.get("kind").asString()).isEqualTo("transition");
+      assertThat(record.get("eventId").asString()).isEqualTo(Rows.id(3));
+      assertThat(record.get("fromState").asString()).isEqualTo("claimed");
+      assertThat(record.get("toState").asString()).isEqualTo("in_progress");
+      assertThat(record.get("definition").get("lifecycleId").asString()).isEqualTo("software-dev");
+      assertThat(record.get("at").asString()).isEqualTo("2026-09-01T10:02:00Z");
+      assertThat(record.get("force").asBoolean()).isFalse();
       assertThat(JSON.writeValueAsString(data.get("streamCursor"))).isEqualTo(JSON.writeValueAsString(JSON.readTree("{\"invariant\":\"" + Cursors.after(HISTORY + row, 3).invariant() + "\",\"offset\":" + Cursors.after(HISTORY + row, 3).offset() + "}")));
       assertThat(client.next(QUIET)).as("not a second event").isNull();
     }
@@ -71,7 +75,7 @@ class StreamDeliveryTest {
       rig.append("alpha", Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP01", "claimed", "in_progress"));
       rig.tick();
 
-      JsonNode data = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data());
+      JsonNode data = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data()).get("record");
 
       assertThat(data.has("actor")).isTrue();
       assertThat(data.get("actor").get("tool").asString()).isEqualTo("claude");
@@ -85,23 +89,23 @@ class StreamDeliveryTest {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       rig.append(
           "alpha",
-          "{\"actor\":{\"model\":\"m\",\"profile\":\"__resolved_profile_absent__\",\"role\":\"implementer\",\"tool\":\"claude\"},\"at\":\"2026-09-01T10:02:00Z\",\"event_id\":\"" + Rows.id(3)
-              + "\",\"execution_mode\":\"worktree\",\"force\":true,\"from_lane\":\"genesis\",\"to_lane\":\"planned\",\"wp_id\":\"WP07\"}\n");
+          "{\"actor\":{\"model\":\"m\",\"profile\":\"__resolved_profile_absent__\",\"role\":\"implementer\",\"tool\":\"claude\"},\"at\":\"2026-09-01T10:02:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(3)
+              + "\",\"execution_mode\":\"worktree\",\"force\":true,\"from_lane\":null,\"to_lane\":\"planned\",\"wp_id\":\"WP07\"}\n");
       rig.tick();
 
-      JsonNode data = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data());
+      JsonNode data = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data()).get("record");
 
       assertThat(data.get("actor").get("tool").asString()).isEqualTo("claude");
       assertThat(data.get("actor").get("role").asString()).isEqualTo("implementer");
       assertThat(data.get("actor").get("profile").isNull()).as("a resolver sentinel is not a handle").isTrue();
       assertThat(data.get("actor").has("model")).isFalse();
-      assertThat(data.get("fromStatusLane").isNull()).as("the genesis lane is not a display value").isTrue();
+      assertThat(data.get("fromState").isNull()).as("no state held").isTrue();
       assertThat(data.get("force").asBoolean()).isTrue();
     }
   }
 
   @Test
-  void aLifecycleRowIsAMissionLifecycleEventWithItsIdAndTheSevenTypesOnly() {
+  void aMissionLevelRowIsAMissionEventWithItsRecord() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       String row = Rows.lifecycle(Rows.id(3), "SpecifyStarted", "2026-09-01T10:03:00Z");
       rig.append("alpha", row);
@@ -109,49 +113,61 @@ class StreamDeliveryTest {
 
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
 
-      assertThat(event.name()).isEqualTo("mission-lifecycle");
+      assertThat(event.name()).isEqualTo("mission-event");
       assertThat(event.id()).isEqualTo(Cursors.text(HISTORY + row, 3));
-      JsonNode data = JSON.readTree(event.data());
+      JsonNode data = JSON.readTree(event.data()).get("record");
+      assertThat(data.get("eventId").asString()).isEqualTo(Rows.id(3));
       assertThat(data.get("eventType").asString()).isEqualTo("SpecifyStarted");
       assertThat(data.get("at").asString()).isEqualTo("2026-09-01T10:03:00Z");
+      assertThat(data.get("row").get("event_type").asString()).isEqualTo("SpecifyStarted");
     }
   }
 
   @Test
-  void ac3bAnnotationUnknownTypeAndUnknownKindRowsAreForwardedAsNothingAndTheConnectionStaysOpen() {
+  void ac3bAnAnnotationAndADecisionRowAreForwardedAnUnknownKindIsNotAndTheConnectionStaysOpen() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       rig.append("alpha", Rows.annotation(Rows.id(3), "2026-09-01T10:02:00Z", "WP01"));
       rig.append("alpha", Rows.unknownType(Rows.id(4)));
       rig.append("alpha", "{\"event_id\":\"" + Rows.id(5) + "\",\"kind\":\"something-new\",\"wp_id\":\"WP01\"}\n");
       rig.tick();
 
-      assertThat(client.next(QUIET)).as("no event for any of the three").isNull();
+      SseClient.Event annotation = ValidatedEvents.valid(client.nextEvent(BOUND));
+      assertThat(annotation.name()).isEqualTo("annotation");
+      assertThat(annotation.eventId()).isEqualTo(Rows.id(3));
+      SseClient.Event decision = ValidatedEvents.valid(client.nextEvent(BOUND));
+      assertThat(decision.name()).isEqualTo("mission-event");
+      assertThat(decision.eventId()).isEqualTo(Rows.id(4));
+      assertThat(client.next(QUIET)).as("no event for the unknown kind").isNull();
       assertThat(client.awaitEnd(java.time.Duration.ofMillis(100))).as("the connection stays open").isFalse();
 
       String control = Rows.status(Rows.id(6), "2026-09-01T10:05:00Z", "WP01", "claimed", "in_progress");
       rig.append("alpha", control);
       rig.tick();
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
-      assertThat(JSON.readTree(event.data()).get("eventId").asString()).isEqualTo(Rows.id(6));
+      assertThat(event.eventId()).isEqualTo(Rows.id(6));
     }
   }
 
   @Test
-  void ac3bTheOtherNonForwardedRowsAreDroppedToo() {
+  void ac3bEveryMissionLevelRowIsForwardedWhateverItsType() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       rig.append("alpha", "{\"event_id\":\"" + Rows.id(3) + "\",\"event_type\":\"WPCreated\",\"timestamp\":\"2026-09-01T10:02:00Z\"}\n");
       rig.append("alpha", "{\"event_id\":\"" + Rows.id(4) + "\",\"event_type\":\"RetrospectiveCaptured\",\"timestamp\":\"2026-09-01T10:02:00Z\"}\n");
       rig.tick();
-      assertThat(client.next(QUIET)).isNull();
+      List<SseClient.Event> events = client.events(2, BOUND);
+      assertThat(events).extracting(SseClient.Event::name).containsExactly("mission-event", "mission-event");
+      assertThat(events).extracting(event -> ValidatedEvents.valid(event).eventId()).containsExactly(Rows.id(3), Rows.id(4));
     }
   }
 
   @Test
-  void aTransitionWhoseWorkPackageIdIsNotAWpIdIsDroppedNotRepaired() {
+  void aTransitionWhoseWorkPackageIdIsNotShapedLikeWpNnIsServedAsWritten() {
+    // the record's wp_id is served as written (#380): the WPnn shape is Core's planning convention, not a rule of the record
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      rig.append("alpha", Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "T001", "claimed", "in_progress"));
+      rig.append("alpha", Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "T001", null, "in_progress"));
       rig.tick();
-      assertThat(client.next(QUIET)).isNull();
+      SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
+      assertThat(JSON.readTree(event.data()).get("wpId").asString()).isEqualTo("T001");
     }
   }
 
@@ -171,7 +187,7 @@ class StreamDeliveryTest {
         assertThat(event.id()).as("no id on an unscoped stream").isNull();
         assertThat(event.raw()).doesNotContain("id:");
       }
-      assertThat(events).extracting(SseClient.Event::name).containsExactlyInAnyOrder("status-transition", "mission-lifecycle");
+      assertThat(events).extracting(SseClient.Event::name).containsExactlyInAnyOrder("transition", "mission-event");
     }
   }
 
@@ -208,7 +224,7 @@ class StreamDeliveryTest {
     String ledger = HISTORY + rows;
     try (SseClient client =
         org.speckitty.missionstatus.testsupport.http.SseClient.open(
-            rig.http, "/api/v1/events?missionId=" + Rows.ALPHA_ID + "&streamCursor=" + Cursors.text(ledger, 2), "Last-Event-ID", Cursors.text(ledger, 3))) {
+            rig.http, "/api/v1/events?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=" + Cursors.text(ledger, 2), "Last-Event-ID", Cursors.text(ledger, 3))) {
       List<SseClient.Event> replay = client.events(2, BOUND);
       assertThat(replay).extracting(SseClient.Event::id).as("resumes after the query cursor (line 2), not after Last-Event-ID (line 3)").containsExactly(Cursors.text(ledger, 3), Cursors.text(ledger, 4));
     }
@@ -241,7 +257,7 @@ class StreamDeliveryTest {
       events.forEach(ValidatedEvents::valid);
       String ledger = HISTORY + rows;
       assertThat(events).extracting(SseClient.Event::id).containsExactly(Cursors.text(ledger, 3), Cursors.text(ledger, 4), Cursors.text(ledger, 5), Cursors.text(ledger, 6));
-      assertThat(events).extracting(event -> JSON.readTree(event.data()).get("eventId").asString()).containsExactly(Rows.id(3), Rows.id(4), Rows.id(5), Rows.id(6));
+      assertThat(events).extracting(event -> event.eventId()).containsExactly(Rows.id(3), Rows.id(4), Rows.id(5), Rows.id(6));
       assertThat(client.next(QUIET)).isNull();
     }
   }

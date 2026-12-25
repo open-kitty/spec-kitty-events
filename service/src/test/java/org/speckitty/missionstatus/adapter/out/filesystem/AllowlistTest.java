@@ -22,77 +22,53 @@ class AllowlistTest {
 
   @Test
   void theConstantListsEveryFr010ItemInOrder() {
-    assertThat(Allowlist.PATTERNS)
-        .containsExactly(
-            "<read-dir>/status.events.jsonl",
-            "<primary-dir>/meta.json",
-            "<primary-dir>/lanes.json",
-            ".kittify/config.yaml",
-            ".kittify/metadata.yaml",
-            ".git/HEAD",
-            ".git (pointer file) and <gitdir>/HEAD",
-            "kitty-specs/ (names only)",
-            ".worktrees/ (names only)",
-            ".worktrees/<slug>-<mid8>-coord/kitty-specs/<slug>-<mid8>/ (stat only)",
-            ".worktrees/<slug>-<mid8>-coord/kitty-specs/<slug>-<mid8>/meta.json (stat only)");
+    assertThat(Allowlist.PATTERNS).containsExactly("<mission-dir>/status.events.jsonl", "<mission-dir>/meta.json", "kitty-specs/ (names only)");
     assertThat(Allowlist.ENTRIES).hasSameSizeAs(Allowlist.PATTERNS);
   }
 
   @Test
-  void theOwnPrimaryDirectoryFilesAreClassified() {
+  void theMissionDirectoryFilesAreClassifiedWhereverTheCallerNamesTheDirectory() {
     assertThat(classify("kitty-specs/m-01ABCDEF/status.events.jsonl")).contains(PathClass.LEDGER);
     assertThat(classify("kitty-specs/m-01ABCDEF/meta.json")).contains(PathClass.MISSION_META);
-    assertThat(classify("kitty-specs/m-01ABCDEF/lanes.json")).contains(PathClass.LANES_JSON);
     assertThat(classify("kitty-specs/m-01ABCDEF")).contains(PathClass.MISSION_DIR);
     assertThat(classify("kitty-specs")).contains(PathClass.SPECS_DIR);
-  }
-
-  @Test
-  void theCoordinationLedgerAndDirectoryAreClassified() {
+    // a directory the caller names elsewhere in the project (the service resolves no coordination worktree by itself)
     assertThat(classify(".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF/status.events.jsonl")).contains(PathClass.LEDGER);
-    assertThat(classify(".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF")).contains(PathClass.COORD_MISSION_DIR);
-    assertThat(classify(".worktrees/m-01ABCDEF-coord")).contains(PathClass.COORD_ROOT);
-    assertThat(classify(".worktrees")).contains(PathClass.WORKTREES_DIR);
-    assertThat(classify(".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF/meta.json")).contains(PathClass.COORD_META);
+    assertThat(classify(".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF/meta.json")).contains(PathClass.MISSION_META);
   }
 
   @Test
-  void theProjectFilesAndTheGitHeadAreClassified() {
-    assertThat(classify(".kittify/config.yaml")).contains(PathClass.CONFIG_YAML);
-    assertThat(classify(".kittify/metadata.yaml")).contains(PathClass.METADATA_YAML);
-    assertThat(classify(".git/HEAD")).contains(PathClass.GIT_HEAD);
-    assertThat(classify(".git")).contains(PathClass.GIT_POINTER);
-    assertThat(Allowlist.classify(root, root.getParent().resolve("elsewhere").resolve("HEAD"))).contains(PathClass.GITDIR_HEAD);
+  void theProjectRootIsClassifiedAndNothingOutsideIs() {
     assertThat(Allowlist.classify(root, root)).contains(PathClass.PROJECT_ROOT);
+    assertThat(Allowlist.classify(root, root.getParent().resolve("elsewhere").resolve("HEAD"))).isEmpty();
   }
 
   @Test
-  void everythingElseInTheTreeIsNotOnTheAllowlist() {
-    List<String> refused =
+  void nothingElseInTheTreeMayBeRead() {
+    List<String> neverRead =
         List.of(
             "tasks/WP01.md",
             "kitty-specs/m-01ABCDEF/tasks/WP01.md",
             "kitty-specs/m-01ABCDEF/spec.md",
             "kitty-specs/m-01ABCDEF/plan.md",
             "kitty-specs/m-01ABCDEF/status.json",
+            "kitty-specs/m-01ABCDEF/lanes.json",
             "kitty-specs/m-01ABCDEF/research/notes.md",
-            ".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF/lanes.json",
-            ".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF/status.json",
-            ".worktrees/m-01ABCDEF-lane-a/kitty-specs/m-01ABCDEF/status.events.jsonl",
             "config.toml",
-            ".kittify/config.toml",
+            ".kittify/config.yaml",
+            ".kittify/metadata.yaml",
             ".kittify/charter/charter.md",
+            ".git/HEAD",
             ".git/packed-refs",
-            ".git/refs/remotes/origin/HEAD",
-            ".git/worktrees/lane/HEAD",
-            ".git/modules/x/HEAD",
             ".git/refs/heads/main",
             ".git/config",
             "kitty-specs/../secret",
             "kitty-specs/./m/meta.json");
-    for (String path : refused) {
-      assertThat(classify(path)).as(path).isEmpty();
+    for (String path : neverRead) {
+      Optional<PathClass> pathClass = classify(path);
+      assertThat(pathClass.isPresent() && Allowlist.permits(pathClass.get(), OpenMode.READ)).as(path).isFalse();
     }
+    assertThat(classify("kitty-specs/../secret")).isEmpty();
     assertThat(Allowlist.classify(root, root.getParent().resolve("elsewhere").resolve("config.toml"))).isEmpty();
   }
 
@@ -107,13 +83,10 @@ class AllowlistTest {
     }
     assertThat(Allowlist.permits(PathClass.LEDGER, OpenMode.READ)).isTrue();
     assertThat(Allowlist.permits(PathClass.SPECS_DIR, OpenMode.LIST)).isTrue();
-    assertThat(Allowlist.permits(PathClass.WORKTREES_DIR, OpenMode.LIST)).isTrue();
-    assertThat(Allowlist.permits(PathClass.COORD_MISSION_DIR, OpenMode.STAT)).isTrue();
-    assertThat(Allowlist.permits(PathClass.COORD_MISSION_DIR, OpenMode.READ)).isFalse();
+    assertThat(Allowlist.permits(PathClass.MISSION_DIR, OpenMode.STAT)).isTrue();
+    assertThat(Allowlist.permits(PathClass.MISSION_DIR, OpenMode.READ)).isFalse();
+    assertThat(Allowlist.permits(PathClass.MISSION_DIR, OpenMode.LIST)).isFalse();
     assertThat(Allowlist.permits(PathClass.LEDGER, OpenMode.LIST)).isFalse();
-    // The coordination copy of meta.json is stat-ed for its existence (DD-105) and never read.
-    assertThat(Allowlist.permits(PathClass.COORD_META, OpenMode.STAT)).isTrue();
-    assertThat(Allowlist.permits(PathClass.COORD_META, OpenMode.READ)).isFalse();
   }
 
   @Test
@@ -139,12 +112,5 @@ class AllowlistTest {
             .hasSize(1);
       }
     }
-  }
-
-  @Test
-  void aReadOfTheCoordinationMetaIsAViolationAndAStatOfItIsNot() {
-    String path = ".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF/meta.json";
-    assertThat(Allowlist.violations(List.of(new Access(PathClass.COORD_META, path, OpenMode.READ)))).hasSize(1);
-    assertThat(Allowlist.violations(List.of(new Access(PathClass.COORD_META, path, OpenMode.STAT)))).isEmpty();
   }
 }

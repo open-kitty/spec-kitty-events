@@ -19,13 +19,29 @@ public final class Rows {
     return base.substring(0, base.length() - 1) + "," + extraMembers + "}";
   }
 
-  /** One terminated lane-transition row. */
+  /** The definition every lane row of these builders references. */
+  public static final String DEFINITION =
+      "{\"definition_ref\":\"charter:software-dev\",\"lifecycle_id\":\"software-dev\",\"revision\":\"1\"}";
+
+  /**
+   * One terminated referenced lane row (spec-kitty-events 13.0.0: it carries a {@code definition}). A {@code from} of {@code planned} or null
+   * is written as {@code from_lane: null}, the first row of a work package entering from no state, so a fixture that starts a work package
+   * "from planned" holds the state it moves to.
+   */
   public static String status(String eventId, String at, String wpId, String from, String to) {
+    String fromLane = from == null || from.equals("planned") ? "null" : "\"" + from + "\"";
+    return "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"definition\":" + DEFINITION + ",\"event_id\":\"" + eventId + "\",\"evidence\":null,"
+        + "\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":" + fromLane + ",\"reason\":null,\"review_ref\":null,\"to_lane\":\"" + to
+        + "\",\"wp_id\":\"" + wpId + "\"}\n";
+  }
+
+  /** One terminated 12.x lane row (no {@code definition}): 13.0.0 refuses the Mission whose log holds one ({@code EVENTS_12_LOG}). */
+  public static String events12(String eventId, String at, String wpId, String from, String to) {
     return "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"event_id\":\"" + eventId + "\",\"evidence\":null,\"execution_mode\":\"worktree\",\"force\":false,"
         + "\"from_lane\":\"" + from + "\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"" + to + "\",\"wp_id\":\"" + wpId + "\"}\n";
   }
 
-  /** One terminated lifecycle row of the seven forwarded types. */
+  /** One terminated Mission-level row (an envelope row with an {@code event_type}). */
   public static String lifecycle(String eventId, String type, String at) {
     return "{\"event_id\":\"" + eventId + "\",\"event_type\":\"" + type + "\",\"timestamp\":\"" + at + "\"}\n";
   }
@@ -35,7 +51,7 @@ public final class Rows {
     return "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"delta\":{\"note\":\"hello\"},\"event_id\":\"" + eventId + "\",\"kind\":\"annotation\",\"wp_id\":\"" + wpId + "\"}\n";
   }
 
-  /** A well-formed object that is a decision-point row: an unknown lifecycle type, which every consumer ignores. */
+  /** A decision-point row: a Mission-level row like any other, recorded and served as written. */
   public static String unknownType(String eventId) {
     return "{\"event_id\":\"" + eventId + "\",\"event_type\":\"DecisionPointOpened\",\"timestamp\":\"2026-09-01T10:00:00Z\"}\n";
   }

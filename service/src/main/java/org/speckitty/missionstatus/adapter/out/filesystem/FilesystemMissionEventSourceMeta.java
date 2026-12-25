@@ -7,14 +7,14 @@ import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceF
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.PyText;
-import org.speckitty.missionstatus.domain.model.Topology;
 import org.speckitty.missionstatus.domain.readmodel.overview.Instants;
 import tools.jackson.databind.JsonNode;
 
 /**
  * {@code meta.json} into a {@link MissionMeta}, the way the oracle reads it: {@code load_meta} for the document (strict UTF-8,
  * {@code json.loads}, an object at the top), {@code resolve_mission_identity} for slug, number and type, and
- * {@code build_overview} for the rest. Every way the document cannot be used is the single outcome {@code META_UNPARSEABLE} (row L7),
+ * {@code build_overview} for the rest; only the Mission's identity as created is decoded (the dates, the merge baseline and the stored
+ * topology are not served). Every way the document cannot be used is the single outcome {@code META_UNPARSEABLE} (row L7),
  * including a member the domain cannot hold (a missing or malformed {@code mission_id}, a missing {@code target_branch} or
  * {@code created_at} or one without a UTC offset, a {@code mission_number} the oracle refuses). Python's differences kept on purpose: an integer
  * {@code mission_number} beyond 31 bits is refused here (the service carries the field as a 32-bit integer by decision, FR-004 of
@@ -37,7 +37,7 @@ final class FilesystemMissionEventSourceMeta {
 
   /** Decodes the bytes of the Mission directory {@code directoryName}'s {@code meta.json}. */
   static MissionMeta decode(byte[] bytes, String directoryName) {
-    JsonNode meta = ReadDirResolverJson.object(bytes).orElseThrow(FilesystemMissionEventSourceMeta::unusable);
+    JsonNode meta = MetaJson.object(bytes).orElseThrow(FilesystemMissionEventSourceMeta::unusable);
     try {
       String slug = slug(meta, directoryName);
       return new MissionMeta(
@@ -47,12 +47,7 @@ final class FilesystemMissionEventSourceMeta {
           displayNumber(meta.get("mission_number")),
           missionType(meta.get("mission_type")),
           requiredText(meta.get("target_branch")),
-          topology(meta.get("topology")),
-          createdAt(meta.get("created_at")),
-          optionalText(meta.get("accepted_at")),
-          optionalText(meta.get("merged_at")),
-          optionalText(meta.get("discarded_at")),
-          ReadDirResolverJson.truthy(meta.get("baseline_merge_commit")));
+          createdAt(meta.get("created_at")));
     } catch (IllegalArgumentException | NullPointerException unusable) {
       throw unusable();
     }
@@ -72,8 +67,8 @@ final class FilesystemMissionEventSourceMeta {
 
   /** {@code safe_mission_slug(str(mission_slug or slug), directory name)}: a slug that is not one safe segment reads as the directory name. */
   private static String slug(JsonNode meta, String directoryName) {
-    JsonNode chosen = ReadDirResolverJson.truthy(meta.get("mission_slug")) ? meta.get("mission_slug") : meta.get("slug");
-    String candidate = ReadDirResolverJson.truthy(chosen) ? pyStr(chosen) : null;
+    JsonNode chosen = MetaJson.truthy(meta.get("mission_slug")) ? meta.get("mission_slug") : meta.get("slug");
+    String candidate = MetaJson.truthy(chosen) ? pyStr(chosen) : null;
     return candidate != null && isSafeSlug(candidate) ? candidate : directoryName;
   }
 
@@ -95,7 +90,7 @@ final class FilesystemMissionEventSourceMeta {
   /** {@code str(meta.get("friendly_name") or "")}: the text as stored; the strip and the slug fallback are the deriver's. */
   private static String friendlyName(JsonNode meta) {
     JsonNode name = meta.get("friendly_name");
-    return ReadDirResolverJson.truthy(name) ? pyStr(name) : null;
+    return MetaJson.truthy(name) ? pyStr(name) : null;
   }
 
   /** {@code _coerce_mission_number}: null or empty reads as absent; an integer or a digit string is the number; anything else is refused. */
@@ -124,7 +119,7 @@ final class FilesystemMissionEventSourceMeta {
     if (withoutZeros.isEmpty()) {
       return 0;
     }
-    Integer parsed = FilesystemMissionEventSourceProject.pyInt(withoutZeros);
+    Integer parsed = pyInt(withoutZeros);
     if (parsed == null) {
       throw unusable();
     }
@@ -146,11 +141,6 @@ final class FilesystemMissionEventSourceMeta {
     }
     String stripped = PyText.strip(raw.stringValue());
     return stripped.isEmpty() ? null : stripped;
-  }
-
-  /** {@code topology_of}: a stored string that names one of the four shapes, else unknown. */
-  private static Topology topology(JsonNode raw) {
-    return raw != null && raw.isString() ? Topology.fromStored(raw.stringValue()) : Topology.UNKNOWN;
   }
 
   /** {@code _optional_text}: a non-empty string, else absent. */
@@ -190,5 +180,41 @@ final class FilesystemMissionEventSourceMeta {
       return value.booleanValue() ? "True" : "False";
     }
     return value.isNumber() ? value.asString() : null;
+  }
+
+  private static Integer toInt(BigInteger value) {
+    return value.bitLength() > 31 ? null : value.intValue();
+  }
+  /** Python's {@code int(text)} for a string: surrounding whitespace, an optional sign, digits with single underscores between them. */
+  static Integer pyInt(String text) {
+    String stripped = PyText.strip(text);
+    int index = 0;
+    boolean negative = false;
+    if (!stripped.isEmpty() && (stripped.charAt(0) == '+' || stripped.charAt(0) == '-')) {
+      negative = stripped.charAt(0) == '-';
+      index = 1;
+    }
+    StringBuilder digits = new StringBuilder();
+    boolean previousUnderscore = true;
+    for (; index < stripped.length(); ) {
+      int codePoint = stripped.codePointAt(index);
+      index += Character.charCount(codePoint);
+      if (codePoint == '_') {
+        if (previousUnderscore) {
+          return null;
+        }
+        previousUnderscore = true;
+      } else if (Character.isDigit(codePoint)) {
+        digits.append(Character.digit(codePoint, 10));
+        previousUnderscore = false;
+      } else {
+        return null;
+      }
+    }
+    if (digits.isEmpty() || previousUnderscore) {
+      return null;
+    }
+    BigInteger value = new BigInteger(digits.toString());
+    return toInt(negative ? value.negate() : value);
   }
 }

@@ -6,7 +6,6 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerRead;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerWindow;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
-import org.speckitty.missionstatus.application.query.port.out.dto.ProjectInputs;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 
@@ -16,9 +15,6 @@ import org.speckitty.missionstatus.domain.model.MissionMeta;
  * {@code IOException}.
  */
 public interface MissionEventSource {
-
-  /** The project-header inputs. */
-  ProjectInputs projectInputs();
 
   /** Every Mission directory that holds a {@code meta.json}, sorted by the source in name order. */
   List<MissionRef> listMissions();

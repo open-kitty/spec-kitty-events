@@ -13,9 +13,9 @@ import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
+import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
-import org.speckitty.missionstatus.domain.readmodel.overview.ProjectHeader;
 
 /**
  * The test-profile seam over the inbound port. It forwards every call to the query it wraps and records, for each handler call, whether
@@ -25,7 +25,7 @@ import org.speckitty.missionstatus.domain.readmodel.overview.ProjectHeader;
 public final class SpyQuery implements MissionStatusQuery {
 
   private final MissionStatusQuery delegate;
-  private final List<Boolean> projectThreads = new CopyOnWriteArrayList<>();
+  private final List<Boolean> historyThreads = new CopyOnWriteArrayList<>();
   private final List<Boolean> missionsThreads = new CopyOnWriteArrayList<>();
   private final List<Boolean> subscribeThreads = new CopyOnWriteArrayList<>();
   private final List<Boolean> nextThreads = new CopyOnWriteArrayList<>();
@@ -42,8 +42,8 @@ public final class SpyQuery implements MissionStatusQuery {
     this.hold = release;
   }
 
-  public List<Boolean> projectThreads() {
-    return projectThreads;
+  public List<Boolean> historyThreads() {
+    return historyThreads;
   }
 
   public List<Boolean> missionsThreads() {
@@ -68,15 +68,20 @@ public final class SpyQuery implements MissionStatusQuery {
   }
 
   @Override
-  public ProjectHeader project() {
-    projectThreads.add(Thread.currentThread().isVirtual());
-    return delegate.project();
+  public java.util.List<org.speckitty.missionstatus.domain.model.MissionEvent> missionHistory(String missionId, org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory directory) {
+    historyThreads.add(Thread.currentThread().isVirtual());
+    return delegate.missionHistory(missionId, directory);
   }
 
   @Override
   public MissionPage missions(PageRequest request) {
     missionsThreads.add(Thread.currentThread().isVirtual());
     return delegate.missions(request);
+  }
+
+  @Override
+  public WorkPackageHistory workPackageHistory(String missionId, org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory directory, String wpId) {
+    return delegate.workPackageHistory(missionId, directory, wpId);
   }
 
   @Override

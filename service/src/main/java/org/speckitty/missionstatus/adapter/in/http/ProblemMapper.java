@@ -1,9 +1,9 @@
 package org.speckitty.missionstatus.adapter.in.http;
 
-import org.speckitty.missionstatus.application.query.port.in.exceptions.ArtifactRefused;
+import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionDirectoryRefused;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
-import org.speckitty.missionstatus.domain.readmodel.artifact.ArtifactRefusalCode;
+import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.readmodel.cursor.InvalidPageCursor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,13 +19,27 @@ public final class ProblemMapper {
 
   static final String INVALID_PAGE_CURSOR = "invalid_page_cursor";
   static final String STREAM_CAPACITY = "stream_capacity_reached";
+  static final String NOT_FOUND = "not_found";
 
   private ProblemMapper() {}
 
-  /** The whole-read rows and the projection refusal: 500 with the diagnostic code. */
+  /**
+   * The whole-read rows and the projection refusal: 500 with the diagnostic code. A log written for Events 12 is no fault of the service: 422
+   * {@code EVENTS_12_LOG}, with a fixed detail that says which release reads it.
+   */
   public static ResponseEntity<ProblemBody> unavailable(MissionStatusUnavailable refusal) {
+    if (refusal.code() == DiagnosticCode.EVENTS_12_LOG) {
+      return respond(new ProblemBody(refusal.code().wire(), EVENTS_12_DETAIL, 422, "The Mission's status log was written for Events 12."));
+    }
     return respond(new ProblemBody(refusal.code().wire(), null, 500, "The Mission status could not be read."));
   }
+
+  /**
+   * The package's message for {@code Events12LogError} (#396) without its row count and event id: a problem body carries no text read from
+   * the log, and the {@code EVENTS_12_LOG} diagnostic names the first such line.
+   */
+  static final String EVENTS_12_DETAIL =
+      "EVENTS_12_LOG: this log was written for Events 12: its status rows carry no definition. spec-kitty-events 13 reads only rows that carry definition; read this log with a spec-kitty-events 12.x release.";
 
   /** A forged, malformed or no-longer-valid page cursor: 400 {@code invalid_page_cursor}. */
   public static ResponseEntity<ProblemBody> pageCursor(InvalidPageCursor refusal) {
@@ -46,10 +60,27 @@ public final class ProblemMapper {
     return respond(new ProblemBody(STREAM_CAPACITY, "The service holds the most event streams it admits; close one and retry.", 503, "The stream capacity is used up."));
   }
 
-  /** An artifact refusal: the code's fixed status, title and detail, with {@code type} written out as the reference reader writes it. */
-  public static ResponseEntity<ProblemBody> artifact(ArtifactRefused refusal) {
-    ArtifactRefusalCode code = refusal.code();
-    return respond(new ProblemBody(code.wire(), code.detail(), code.status(), code.title(), ProblemBody.ABOUT_BLANK));
+  /**
+   * A {@code missionDirectory} that is absent where it is required, given without a {@code missionId} on the stream, or not of the form: 400
+   * {@code invalid_mission_directory}, with a fixed detail. Nothing of the value is echoed.
+   */
+  public static ResponseEntity<ProblemBody> missionDirectory() {
+    return respond(
+        new ProblemBody(
+            MissionDirectoryRefused.CODE,
+            "Name the Mission directory that holds the Mission's status log: a path relative to the project root, segments separated by '/', with no '.' or '..' segment, no backslash and no control character. On the event stream it goes with missionId.",
+            400,
+            "The Mission directory was refused."));
+  }
+
+  /** A work package history that is not there: 404 {@code not_found} with a fixed title and detail. */
+  public static ResponseEntity<ProblemBody> historyNotFound() {
+    return respond(new ProblemBody(NOT_FOUND, "No work package history with this identifier exists in the Mission.", 404, "The work package history was not found."));
+  }
+
+  /** A Mission history of a Mission that is not there: 404 {@code not_found} with a fixed title and detail. */
+  public static ResponseEntity<ProblemBody> missionNotFound() {
+    return respond(new ProblemBody(NOT_FOUND, "No Mission with this identifier exists.", 404, "The Mission was not found."));
   }
 
   /** Any other failure with a status: the status text and no code. */

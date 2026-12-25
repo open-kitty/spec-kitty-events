@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.config.nativetags;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -64,7 +65,7 @@ class NativeVirtualThreadProbeTest {
             .send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/api/v1/missions")).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString());
     assertThat(page.statusCode()).isEqualTo(200);
 
-    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID)) {
+    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID + "&" + Directories.query(NativeProject.MISSION_ID))) {
       assertThat(client.status()).isEqualTo(200);
       long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
       while (spy.nextThreads().isEmpty() && System.nanoTime() < deadline) {

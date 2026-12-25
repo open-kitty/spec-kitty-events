@@ -1,4 +1,4 @@
-event: status-transition
-id: 720:45cd2299019a4c6757a9ebdec50a666392d629d83566064a2665b7f882bd1134
-data: {"actor":{"profile":null,"role":null,"tool":"claude"},"at":"2026-09-01T10:02:00Z","eventId":"000000000000000000000004WA","force":false,"fromStatusLane":"claimed","missionId":"01J40000000000000000000018","streamCursor":{"invariant":"45cd2299019a4c6757a9ebdec50a666392d629d83566064a2665b7f882bd1134","offset":720},"toStatusLane":"in_progress","wpId":"WP01"}
+event: transition
+id: 5280:ae89a93342ca329d5e67b491c62ed018386089503e41591ec80abd4eae2b4fdd
+data: {"missionId":"01J38000000000000000000001","record":{"actor":{"profile":null,"role":null,"tool":"claude"},"at":"2026-12-24T10:07:00+00:00","definition":{"definitionRef":"kitty-specs/044-crossroads/mission-type/","lifecycleId":"research-inquiry","revision":"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"},"eventId":"01JRSRCH000000000000000008","force":false,"fromState":null,"kind":"transition","policyMetadata":null,"reason":null,"reviewVerdict":null,"toState":"investigating"},"streamCursor":{"invariant":"ae89a93342ca329d5e67b491c62ed018386089503e41591ec80abd4eae2b4fdd","offset":5280},"wpId":"WP03"}
 

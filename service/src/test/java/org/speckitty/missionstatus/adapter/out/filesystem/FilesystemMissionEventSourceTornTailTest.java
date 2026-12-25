@@ -24,13 +24,12 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
-import org.speckitty.missionstatus.domain.model.Lane;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
  * AC-4d at the adapter: a writer that tears its last row is seen by a reader through the real service over the real source. Every 200
- * item describes ONE prefix of complete lines of the final log in all four fields ({@code eventCount}, {@code statusLaneCounts},
+ * item describes ONE prefix of complete lines of the final log in all four fields ({@code eventCount}, {@code stateCounts},
  * {@code lastEventId}, {@code streamCursor}); every other answer is the L4 or L4b refusal. The HTTP legs are WP10's.
  */
 @Timeout(120)
@@ -102,14 +101,14 @@ class FilesystemMissionEventSourceTornTailTest {
       last = row(n);
       offset += last.getBytes(StandardCharsets.UTF_8).length;
     }
-    assertThat(item.eventCount()).isEqualTo(k);
-    assertThat(item.lastEventId()).isEqualTo(k == 0 ? null : Rows.id(k));
+    assertThat(item.transitionCount()).isEqualTo(k);
+    assertThat(item.lastTransitionEventId()).isEqualTo(k == 0 ? null : Rows.id(k));
     assertThat(item.streamCursor().offset()).isEqualTo(offset);
     assertThat(item.streamCursor().invariant()).isEqualTo(FilesystemMissionEventSourceTest.sha(k == 0 ? new byte[0] : last.getBytes(StandardCharsets.UTF_8)));
     int claimed = k == 0 ? 0 : k % 2 == 1 ? 1 : 0;
     int blocked = k == 0 ? 0 : k % 2 == 0 ? 1 : 0;
-    assertThat(item.statusLaneCounts().get(Lane.CLAIMED)).isEqualTo(claimed);
-    assertThat(item.statusLaneCounts().get(Lane.BLOCKED)).isEqualTo(blocked);
+    assertThat(item.stateCounts().getOrDefault("claimed", 0)).isEqualTo(claimed);
+    assertThat(item.stateCounts().getOrDefault("blocked", 0)).isEqualTo(blocked);
   }
 
   @Test
@@ -212,7 +211,7 @@ class FilesystemMissionEventSourceTornTailTest {
     assertThat(refused).as("every row was held torn for at least one read").isGreaterThanOrEqualTo(ROWS);
 
     for (MissionOverview item : served) {
-      assertPrefix(item, item.eventCount());
+      assertPrefix(item, item.transitionCount());
     }
     assertPrefix(read(), ROWS);
     assertThat(served).as("every row was also served complete").hasSizeGreaterThanOrEqualTo(ROWS);

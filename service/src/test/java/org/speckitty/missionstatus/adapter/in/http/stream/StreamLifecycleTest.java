@@ -49,7 +49,7 @@ class StreamLifecycleTest {
 
       rig.append("alpha", Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress"));
       rig.tick();
-      assertThat(ValidatedEvents.valid(client.nextEvent(BOUND)).name()).isEqualTo("status-transition");
+      assertThat(ValidatedEvents.valid(client.nextEvent(BOUND)).name()).isEqualTo("transition");
     }
   }
 
@@ -116,7 +116,11 @@ class StreamLifecycleTest {
         rig.append("beta", Rows.status(Rows.id(51), "2026-09-01T10:01:00Z", "WP02", "planned", "claimed"));
         rig.tick();
         for (SseClient client : clients) {
-          assertThat(ValidatedEvents.valid(client.nextEvent(Duration.ofSeconds(5))).name()).isEqualTo("status-transition");
+          // each connection is told once that alpha is no longer carried, then gets beta's row
+          SseClient.Event dropped = ValidatedEvents.valid(client.nextEvent(Duration.ofSeconds(5)));
+          assertThat(dropped.name()).isEqualTo("mission-dropped");
+          assertThat(dropped.data()).contains("\"code\":\"mission_vanished\"");
+          assertThat(ValidatedEvents.valid(client.nextEvent(Duration.ofSeconds(5))).name()).isEqualTo("transition");
         }
       } finally {
         clients.forEach(SseClient::close);

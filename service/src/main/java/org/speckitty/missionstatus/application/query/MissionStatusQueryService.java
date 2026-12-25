@@ -11,17 +11,20 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch;
+import org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory;
+import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionDirectoryRefused;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
+import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionHistoryNotFound;
+import org.speckitty.missionstatus.application.query.port.in.exceptions.WorkPackageHistoryNotFound;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerRead;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.MissionEventSource;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
-import org.speckitty.missionstatus.application.query.port.out.dto.ProjectInputs;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
 import org.speckitty.missionstatus.application.query.stream.ChangeFeed;
 import org.speckitty.missionstatus.application.query.stream.Resume;
@@ -32,21 +35,25 @@ import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.model.LedgerLine;
 import org.speckitty.missionstatus.domain.model.LineKind;
 import org.speckitty.missionstatus.domain.model.MalformedReason;
+import org.speckitty.missionstatus.domain.model.MissionEvent;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.TailClassification;
+import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.overview.InvalidInstantException;
 import org.speckitty.missionstatus.domain.readmodel.overview.Instants;
+import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
+import org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
 import org.speckitty.missionstatus.domain.readmodel.overview.OverviewDeriver;
-import org.speckitty.missionstatus.domain.readmodel.overview.ProjectHeader;
-import org.speckitty.missionstatus.domain.readmodel.overview.ProjectHeaderDeriver;
+import org.speckitty.missionstatus.domain.readmodel.overview.RecordView;
 import org.speckitty.missionstatus.domain.readmodel.paging.Pager;
 import org.speckitty.missionstatus.domain.redaction.LeakClasses;
 import org.speckitty.missionstatus.domain.redaction.ProjectionError;
 import org.speckitty.missionstatus.domain.redaction.Projector;
+import org.speckitty.missionstatus.domain.redaction.RecordProjection;
 import org.speckitty.missionstatus.domain.readmodel.reducer.AtThenEventId;
 import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
 import org.speckitty.missionstatus.domain.readmodel.reducer.UnreducibleLedgerException;
@@ -62,6 +69,14 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
 
   /** The shape of an event id the projector serves: a ULID, anchored at the start as the oracle's pattern is. */
   private static final Pattern EVENT_ID = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$");
+
+  /** The contract's {@code WpId}, matched whole. */
+  private static final Pattern WP_ID = Pattern.compile("WP[0-9]{2,}");
+
+  private static final int MAX_WP_ID_LENGTH = 64;
+
+  /** The contract's bound of a served id. */
+  private static final int MAX_ID_LENGTH = 64;
 
   private final MissionEventSource source;
   private final Consumer<Diagnostic> diagnostics;
@@ -95,7 +110,13 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     this.leaks = Objects.requireNonNull(leaks, "leaks");
     this.cache = Objects.requireNonNull(cache, "cache");
     this.feed =
-        new ChangeFeed(source, Objects.requireNonNull(clock, "clock"), diagnostics, Objects.requireNonNull(executor, "executor"), Objects.requireNonNull(settings, "settings"));
+        new ChangeFeed(
+            source,
+            Objects.requireNonNull(clock, "clock"),
+            diagnostics,
+            Objects.requireNonNull(executor, "executor"),
+            Objects.requireNonNull(settings, "settings"),
+            this::events12);
   }
 
   ProjectionCache cache() {
@@ -106,43 +127,109 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     return feed;
   }
 
-  // ---- project and missions --------------------------------------------------------------------------------------------------
-
-  @Override
-  public ProjectHeader project() {
-    ProjectInputs inputs;
-    try {
-      inputs = source.projectInputs();
-    } catch (SourceFault fault) {
-      throw refuse(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null);
-    }
-    List<MissionOverview> overviews = listing().stream().map(Pager.Entry::overview).toList();
-    return ProjectHeaderDeriver.derive(
-        strictName(inputs.name()),
-        inputs.specKittyVersion(),
-        inputs.schemaVersion(),
-        inputs.branchName(),
-        leaks::strictHostPath,
-        overviews.size(),
-        overviews.stream().map(MissionOverview::lastActivityAt).toList());
-  }
-
-  /**
-   * The Project name is a strict field (landing fold A1): a slug shaped like a path, an address or a secret refuses the read with
-   * {@code projection_refused}, as the same shape does in a Mission slug. The oracle refuses the same slug (build_project), so this
-   * is not a divergence.
-   */
-  private String strictName(String name) {
-    try {
-      return new Projector(leaks).strict(name, "name", false);
-    } catch (ProjectionError refused) {
-      throw refuse(DiagnosticCode.PROJECTION_REFUSED, Diagnostic.NONE, null);
-    }
-  }
+  // ---- missions ----------------------------------------------------------------------------------------------------------------
 
   @Override
   public MissionPage missions(PageRequest request) {
     return Pager.page(listing(), request.pageSize(), request.pageCursor());
+  }
+
+  // ---- the history of one work package ------------------------------------------------------------------------------------------
+
+  /**
+   * The history route (spec-kitty-events#380). The Mission is found as the stream finds it, in the Mission directory the caller names; the ledger is read whole on every call (the
+   * cache keeps snapshots, not rows) and reduced with the same reducer, so a log that the overview refuses is refused here with the same
+   * code. Unlike the overview, an unreadable ledger is refused too: there is no empty history to serve in its place.
+   */
+  @Override
+  public WorkPackageHistory workPackageHistory(String missionId, MissionDirectory directory, String wpId) {
+    if (directory == null) {
+      throw new MissionDirectoryRefused();
+    }
+    if (missionId == null || !EVENT_ID.matcher(missionId).matches() || wpId == null || wpId.length() > MAX_WP_ID_LENGTH || !WP_ID.matcher(wpId).matches()) {
+      throw new WorkPackageHistoryNotFound();
+    }
+    Resolved resolved;
+    try {
+      resolved = locate(new MissionId(missionId), directory);
+    } catch (StreamRefused unknown) {
+      throw new WorkPackageHistoryNotFound();
+    }
+    List<LedgerLine> lines = wholeLedger(resolved, WorkPackageHistoryNotFound::new);
+    WorkPackageHistory history;
+    try {
+      history = cache.history(lines, wpId);
+    } catch (UnreducibleLedgerException malformed) {
+      throw refuse(codeOf(malformed.reason()), resolved.mid8(), lineOf(malformed.reason(), malformed.lineNumber()));
+    }
+    if (history.isEmpty()) {
+      throw new WorkPackageHistoryNotFound();
+    }
+    try {
+      return new RecordProjection(new Projector(leaks)).history(history);
+    } catch (ProjectionError refused) {
+      throw refuse(DiagnosticCode.PROJECTION_REFUSED, resolved.mid8(), null);
+    }
+  }
+
+  // ---- the Mission-level rows of one Mission ---------------------------------------------------------------------------------------
+
+  /**
+   * The Mission history route: the Mission-level rows of the log in file order, as recorded, each text value projected on its own. The log is read whole and refused exactly as the
+   * work package history refuses it (a malformed line, a torn tail, an unreadable log); a log with no Mission-level row, an absent one
+   * included, is an empty history. No row is folded, deduplicated or interpreted.
+   */
+  @Override
+  public List<MissionEvent> missionHistory(String missionId, MissionDirectory directory) {
+    if (directory == null) {
+      throw new MissionDirectoryRefused();
+    }
+    if (missionId == null || !EVENT_ID.matcher(missionId).matches()) {
+      throw new MissionHistoryNotFound();
+    }
+    Resolved resolved;
+    try {
+      resolved = locate(new MissionId(missionId), directory);
+    } catch (StreamRefused unknown) {
+      throw new MissionHistoryNotFound();
+    }
+    List<MissionEvent> events = new ArrayList<>();
+    List<LedgerLine> lines = wholeLedger(resolved, MissionHistoryNotFound::new);
+    StatusReducer.refusal(lines).ifPresent(refused -> {
+      throw refuse(codeOf(refused.reason()), resolved.mid8(), lineOf(refused.reason(), refused.lineNumber()));
+    });
+    for (LedgerLine line : lines) {
+      if (line.kind() instanceof LineKind.Mission mission) {
+        events.add(mission.event());
+      }
+    }
+    // Each value is redacted on its own (a secret-shaped text is served as null): one such value does not refuse the whole history.
+    RecordProjection projection = new RecordProjection(new Projector(leaks));
+    return events.stream().map(projection::missionEvent).toList();
+  }
+
+  /**
+   * The whole log of a resolved Mission for a route that serves its rows: read on every call (the cache keeps snapshots, not rows). Unlike the
+   * overview, an unreadable log is refused: there are no rows to serve in its place. A vanished Mission is {@code notFound}.
+   */
+  private List<LedgerLine> wholeLedger(Resolved resolved, java.util.function.Supplier<RuntimeException> notFound) {
+    LedgerRead read;
+    try {
+      read = source.readLedger(resolved.ref(), source.stampLedger(resolved.ref()));
+    } catch (SourceFault fault) {
+      throw switch (fault.kind()) {
+        case VANISHED -> notFound.get();
+        case DIR_UNREADABLE -> refuse(DiagnosticCode.MISSION_DIR_UNREADABLE, resolved.mid8(), null);
+        case PATH_REFUSED, META_UNPARSEABLE, LEDGER_UNREADABLE -> refuse(DiagnosticCode.LEDGER_UNREADABLE, resolved.mid8(), null);
+      };
+    }
+    if (read.tail() == TailClassification.NON_WHITESPACE) {
+      StatusReducer.refusal(read.lines()).ifPresent(refused -> {
+        throw refuse(codeOf(refused.reason()), resolved.mid8(), lineOf(refused.reason(), refused.lineNumber()));
+      });
+      throw refuse(DiagnosticCode.LEDGER_TORN_TAIL, resolved.mid8(), null);
+    }
+    return read.lines();
   }
 
   // ---- changes and streams ---------------------------------------------------------------------------------------------------
@@ -157,7 +244,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         return new ChangeBatch(List.of(), StreamCursor.start());
       }
       case StreamScope.OneMission one -> {
-        Resolved resolved = resolve(one.missionId());
+        Resolved resolved = locate(one.missionId(), one.directory());
         return changes(resolved, cursor);
       }
     }
@@ -165,8 +252,13 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
 
   private ChangeBatch changes(Resolved resolved, Optional<StreamCursor> cursor) {
     try {
+      List<LedgerLine> whole = source.readLedgerFrom(resolved.ref(), 0).lines();
+      Optional<UnreducibleLedgerException> refused = StatusReducer.refusal(whole);
+      if (refused.isPresent() && refused.get().reason() == MalformedReason.EVENTS_12) {
+        throw refuse(DiagnosticCode.EVENTS_12_LOG, resolved.mid8(), lineOf(refused.get().reason(), refused.get().lineNumber()));
+      }
       if (cursor.isEmpty()) {
-        return new ChangeBatch(List.of(), ProjectionCache.cursorOf(source.readLedgerFrom(resolved.ref(), 0).lines()));
+        return new ChangeBatch(List.of(), ProjectionCache.cursorOf(whole));
       }
       Resume.Result resumed = Resume.from(source, resolved.ref(), resolved.meta().missionId(), cursor.get());
       if (resumed.unparseable()) {
@@ -188,7 +280,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         return subscribeAll();
       }
       case StreamScope.OneMission one -> {
-        return subscribeOne(one.missionId(), cursor);
+        return subscribeOne(one.missionId(), one.directory(), cursor);
       }
     }
   }
@@ -200,8 +292,17 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     return connected.subscriber();
   }
 
-  private Subscription subscribeOne(MissionId id, Optional<StreamCursor> cursor) {
-    Resolved resolved = resolve(id);
+  private Subscription subscribeOne(MissionId id, MissionDirectory directory, Optional<StreamCursor> cursor) {
+    Resolved resolved = locate(id, directory);
+    boolean events12;
+    try {
+      events12 = events12(resolved.ref());
+    } catch (SourceFault fault) {
+      throw ledgerFault(fault, resolved.mid8());
+    }
+    if (events12) {
+      throw refuse(DiagnosticCode.EVENTS_12_LOG, resolved.mid8(), null);
+    }
     try {
       ChangeFeed.ScopedConnect connected = feed.connectScoped(resolved.ref(), id, cursor);
       if (connected.unparseable()) {
@@ -216,43 +317,53 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   private record Resolved(MissionRef ref, MissionMeta meta, String mid8) {}
 
   /**
-   * Finds the Mission by its id and checks its ledger can be opened (rows S1 and S2). A Mission whose {@code meta.json} cannot be read
-   * has no id to compare, so it could be the one asked for: when nothing else matches, its row decides instead of a plain 404.
+   * Whether the Mission's log is an Events 12 log, the one verdict the overview, the scoped connect and a new stream watch share: a
+   * Mission-scoped stream of one is refused before it opens, and no stream watches one (the log is not served, not even as a feed of its
+   * later rows). The verdict is the cache's when the log is unchanged since it was judged; otherwise the log is read once, judged as the
+   * overview judges it ({@link StatusReducer#refusal}: a malformed line that is not an Events 12 row outranks one that is), and the verdict is
+   * kept under the stamp. Any other refusal is left to the stream, which skips or ends on a malformed row as before.
+   *
+   * @throws SourceFault when the log cannot be stamped or read
    */
-  private Resolved resolve(MissionId id) {
-    SourceFault.Kind unreadable = null;
-    Resolved first = null;
-    boolean duplicate = false;
-    for (MissionRef ref : list()) {
-      try {
-        MissionMeta meta = source.readMeta(ref);
-        if (meta.missionId().equals(id)) {
-          if (first != null) {
-            duplicate = true;
-            break;
-          }
-          first = new Resolved(ref, meta, meta.missionId().mid8());
-        }
-      } catch (SourceFault fault) {
-        if (fault.kind() != SourceFault.Kind.VANISHED && unreadable == null) {
-          unreadable = fault.kind();
-        }
+  private boolean events12(MissionRef ref) {
+    LedgerStamp stamp = source.stampLedger(ref);
+    Optional<Boolean> known = cache.events12(ref, stamp);
+    if (known.isPresent()) {
+      return known.get();
+    }
+    Optional<UnreducibleLedgerException> refused = StatusReducer.refusal(source.readLedger(ref, stamp).lines());
+    return cache.judged(ref, stamp, refused.isPresent() && refused.get().reason() == MalformedReason.EVENTS_12);
+  }
+
+  /**
+   * The Mission a per-Mission request names: its id and the Mission directory the caller names (Operator ruling of 25 December 2026, "The
+   * caller passes the ledger path"). The directory must hold a {@code meta.json} whose {@code mission_id} is the id asked for, and its log
+   * must be openable; no other directory is looked at. Anything else is an unknown Mission, except a {@code meta.json} that cannot be read
+   * (its own row).
+   */
+  private Resolved locate(MissionId id, MissionDirectory directory) {
+    MissionRef ref = new MissionRef(directory.path());
+    MissionMeta meta;
+    try {
+      meta = source.readMeta(ref);
+    } catch (SourceFault fault) {
+      switch (fault.kind()) {
+        case VANISHED -> {}
+        case PATH_REFUSED -> note(DiagnosticCode.PATH_REFUSED, Diagnostic.NONE);
+        case META_UNPARSEABLE -> throw refuse(DiagnosticCode.META_UNPARSEABLE, Diagnostic.NONE, null);
+        case DIR_UNREADABLE, LEDGER_UNREADABLE -> throw refuse(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null);
       }
+      throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
     }
-    if (first != null) {
-      if (duplicate) {
-        note(DiagnosticCode.MISSION_ID_DUPLICATE, first.mid8());
-      }
-      return probed(first);
+    if (!meta.missionId().equals(id)) {
+      throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
     }
-    if (unreadable == SourceFault.Kind.PATH_REFUSED) {
-      note(DiagnosticCode.PATH_REFUSED, Diagnostic.NONE);
-    } else if (unreadable == SourceFault.Kind.META_UNPARSEABLE) {
-      throw refuse(DiagnosticCode.META_UNPARSEABLE, Diagnostic.NONE, null);
-    } else if (unreadable != null) {
-      throw refuse(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null);
-    }
-    throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
+    return probed(new Resolved(ref, meta, meta.missionId().mid8()));
+  }
+
+  /** The code of a log the reducer cannot read: an Events 12 log has its own. */
+  private static DiagnosticCode codeOf(MalformedReason reason) {
+    return reason == MalformedReason.EVENTS_12 ? DiagnosticCode.EVENTS_12_LOG : DiagnosticCode.LEDGER_UNPARSEABLE;
   }
 
   private Resolved probed(Resolved resolved) {
@@ -290,7 +401,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     List<MissionRef> refs = list();
     List<Pager.Entry> entries = new ArrayList<>();
     for (MissionRef ref : refs) {
-      overview(ref).ifPresent(overview -> entries.add(new Pager.Entry(ref.name(), overview)));
+      overview(ref).ifPresent(overview -> entries.add(new Pager.Entry(ref.directory(), overview)));
     }
     cache.retainOnly(Set.copyOf(refs));
     noteDuplicateIds(entries);
@@ -311,11 +422,11 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   private Optional<MissionOverview> overview(MissionRef ref) {
     String mid8 = Diagnostic.NONE;
     try {
-      MissionMeta meta = withProjectedDates(source.readMeta(ref));
+      MissionMeta meta = source.readMeta(ref);
       mid8 = meta.missionId().mid8();
       requireInstant(meta.createdAt(), DiagnosticCode.META_UNPARSEABLE, mid8);
       ProjectionCache.Entry entry = ledger(ref, mid8);
-      return Optional.of(derive(meta, entry, mid8));
+      return Optional.of(identity(OverviewDeriver.derive(meta, entry.ledger(), entry.view()), mid8));
     } catch (SourceFault fault) {
       return omitted(fault, mid8);
     }
@@ -332,45 +443,6 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     return Optional.empty();
   }
 
-  /**
-   * {@code acceptedAt}, {@code mergedAt} and {@code discardedAt} are projected strictly and are nullable (pre-merge fold J7, ruling 1 of
-   * 2026-10-13): a value that is not an instant, or that is shaped like a path, an address or a secret, is served as null. This runs before
-   * the overview is derived, so a junk value can neither be served nor decide the lifecycle status (an {@code accepted_at} of junk would
-   * otherwise make a finished Mission {@code done}). The conformance oracle does the same, so the goldens agree.
-   */
-  private MissionMeta withProjectedDates(MissionMeta meta) {
-    Projector projector = new Projector(leaks);
-    String mid8 = meta.missionId().mid8();
-    return new MissionMeta(
-        meta.missionId(),
-        meta.slug(),
-        meta.friendlyName(),
-        meta.displayNumber(),
-        meta.missionType(),
-        meta.targetBranch(),
-        meta.topology(),
-        meta.createdAt(),
-        instantOrNull(projector, meta.acceptedAt(), "acceptedAt", mid8),
-        instantOrNull(projector, meta.mergedAt(), "mergedAt", mid8),
-        instantOrNull(projector, meta.discardedAt(), "discardedAt", mid8),
-        meta.hasBaseline());
-  }
-
-  /**
-   * A served date-time: clean, and an instant with an offset (landing fold R-7: the contract's {@code date-time} needs one). Anything else
-   * is null, and a value that was there and is dropped writes one {@code projection_refused} diagnostic.
-   */
-  private String instantOrNull(Projector projector, String value, String field, String mid8) {
-    String clean = projector.strict(value, field, true);
-    if (clean != null && Instants.hasOffset(clean)) {
-      return clean;
-    }
-    if (value != null) {
-      note(DiagnosticCode.PROJECTION_REFUSED, mid8);
-    }
-    return null;
-  }
-
   private void requireInstant(String text, DiagnosticCode code, String mid8) {
     try {
       Instants.parse(text);
@@ -379,7 +451,11 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     }
   }
 
-  /** The reduction of the Mission's ledger: from the cache when the stamp is unchanged, from the source otherwise (rows L1 to L4). */
+  /**
+   * What the Mission's ledger gives the overview: from the cache when the stamp is unchanged, from the source otherwise (rows L1 to L4). A
+   * read log is reduced and its record members projected once per stamp; an Events 12 log is judged once per stamp, and its diagnostic is
+   * written once, when it is judged. An unreadable log is answered as such and never kept, so it is tried again on the next call.
+   */
   private ProjectionCache.Entry ledger(MissionRef ref, String mid8) {
     LedgerStamp stamp;
     LedgerRead read;
@@ -393,28 +469,26 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     } catch (SourceFault fault) {
       if (fault.kind() == SourceFault.Kind.LEDGER_UNREADABLE || fault.kind() == SourceFault.Kind.PATH_REFUSED) {
         note(DiagnosticCode.LEDGER_UNREADABLE, mid8);
-        return new ProjectionCache.Entry(new StatusSnapshot(Map.of(), 0, null, ""), StreamCursor.start());
+        return new ProjectionCache.Entry(LedgerState.UNREADABLE, null);
       }
       throw fault;
     }
-    if (read.tail() == TailClassification.NON_WHITESPACE) {
-      refuseFirstMalformedLine(read.lines(), mid8);
-      throw refuse(DiagnosticCode.LEDGER_TORN_TAIL, mid8, null);
-    }
-    try {
-      return cache.load(ref, stamp, read.lines());
-    } catch (UnreducibleLedgerException malformed) {
+    Optional<UnreducibleLedgerException> refused = StatusReducer.refusal(read.lines());
+    if (refused.isPresent()) {
+      UnreducibleLedgerException malformed = refused.get();
+      if (malformed.reason() == MalformedReason.EVENTS_12) {
+        // the Mission is listed by its identity and says why nothing of its log is served; the listing stays whole
+        diagnostics.accept(new Diagnostic(DiagnosticCode.EVENTS_12_LOG, mid8, lineOf(malformed.reason(), malformed.lineNumber())));
+        return cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.EVENTS_12, null));
+      }
       throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, lineOf(malformed.reason(), malformed.lineNumber()));
     }
-  }
-
-  /** Python reports the first line that fails, and a torn tail comes after every terminated line: a bad earlier line is the answer. */
-  private void refuseFirstMalformedLine(List<LedgerLine> terminated, String mid8) {
-    for (LedgerLine line : terminated) {
-      if (line.kind() instanceof LineKind.Malformed malformed) {
-        throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, lineOf(malformed.reason(), line.lineNumber()));
-      }
+    if (read.tail() == TailClassification.NON_WHITESPACE) {
+      throw refuse(DiagnosticCode.LEDGER_TORN_TAIL, mid8, null);
     }
+    StatusSnapshot snapshot = cache.reduce(read.lines());
+    RecordView view = projected(OverviewDeriver.view(snapshot, ProjectionCache.cursorOf(read.lines())), mid8);
+    return cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, view));
   }
 
   /** The 1-based line number of a bad line; none for a line that is not valid UTF-8 (Python gives a byte position, not a line). */
@@ -422,55 +496,60 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     return reason == MalformedReason.NOT_UTF8 ? null : (int) Math.min(lineNumber, Integer.MAX_VALUE);
   }
 
-  private MissionOverview derive(MissionMeta meta, ProjectionCache.Entry entry, String mid8) {
-    MissionOverview derived;
-    try {
-      derived = OverviewDeriver.derive(meta, entry.snapshot(), entry.cursor());
-    } catch (InvalidInstantException unusable) {
-      throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, null);
-    }
-    return projected(derived, mid8);
-  }
-
-  /** The fields the oracle routes through its projector; the Mission id is a validated ULID and needs no pass. */
-  private MissionOverview projected(MissionOverview o, String mid8) {
+  /**
+   * The identity fields the projector serves, on every call (meta.json is read on every call); the Mission id is a validated ULID and needs no
+   * pass. Identity text is strict or human as before. The record members were projected when the log was read ({@link #projected}).
+   */
+  private MissionOverview identity(MissionOverview o, String mid8) {
     Projector projector = new Projector(leaks);
     try {
       String slug = projector.strict(o.slug(), "slug", false);
       String friendlyName = projector.human(o.friendlyName(), "friendlyName");
       String missionType = projector.strict(o.missionType() == null || o.missionType().isEmpty() ? null : o.missionType(), "missionType", true);
       String targetBranch = projector.strict(o.targetBranch(), "targetBranch", false);
-      String nextAction = projector.human(o.nextAction(), "nextAction");
-      // Ledger ids are not shaped by the writer: a value that is not the contract's shape is nulled (AC-9g, nullable strict fields).
-      // The meta dates were projected before the overview was derived (withProjectedDates), so they pass through unchanged.
-      String lastEventId = projector.strict(o.lastEventId(), "lastEventId", true, EVENT_ID);
-      String lastActivityAt = instantOrNull(projector, o.lastActivityAt(), "lastActivityAt", mid8);
-      return new MissionOverview(
-          o.missionId(),
-          o.mid8(),
-          slug,
-          friendlyName,
-          o.displayNumber(),
-          missionType,
-          targetBranch,
-          o.topology(),
-          o.createdAt(),
-          o.statusLaneCounts(),
-          o.wpTotal(),
-          o.blockedCount(),
-          o.progress(),
-          o.lifecycleStatus(),
-          o.acceptedAt(),
-          o.mergedAt(),
-          o.discardedAt(),
-          lastEventId,
-          lastActivityAt,
-          o.eventCount(),
-          o.streamCursor(),
-          nextAction);
+      return new MissionOverview(o.missionId(), o.mid8(), slug, friendlyName, o.displayNumber(), missionType, targetBranch, o.createdAt(), o.ledger(), o.record());
     } catch (ProjectionError refused) {
       throw refuse(DiagnosticCode.PROJECTION_REFUSED, mid8, null);
     }
+  }
+
+  /**
+   * The record members the projector serves, once per state of the log. What the record holds is strict: a state name or a definition member
+   * that is not clean refuses the read (nulling one would change what the record says), and an id or a time that is not clean is served as
+   * null (both are nullable). A refusal is not kept: the next call reads and refuses again.
+   */
+  private RecordView projected(RecordView view, String mid8) {
+    Projector projector = new Projector(leaks);
+    try {
+      // Ledger ids are not shaped by the writer: a value that is not the contract's shape is nulled (AC-9g, nullable strict fields).
+      String lastTransitionEventId = projector.strict(view.lastTransitionEventId(), "lastTransitionEventId", true, EVENT_ID);
+      List<WorkPackageState> workPackages = new ArrayList<>();
+      for (WorkPackageState wp : view.workPackages()) {
+        workPackages.add(workPackage(projector, wp));
+      }
+      return new RecordView(workPackages, stateCounts(projector, view.stateCounts()), view.wpTotal(), lastTransitionEventId, view.transitionCount(), view.streamCursor());
+    } catch (ProjectionError refused) {
+      throw refuse(DiagnosticCode.PROJECTION_REFUSED, mid8, null);
+    }
+  }
+
+  /** One work package's recorded state: the id, the state name and the definition are strict; the row's id and {@code at} are nullable. */
+  private static WorkPackageState workPackage(Projector projector, WorkPackageState wp) {
+    RecordProjection records = new RecordProjection(projector);
+    String lastEventId = projector.strict(wp.lastEventId(), "lastEventId", true);
+    return new WorkPackageState(
+        records.wpId(wp.wpId()),
+        records.name(wp.state(), "state"),
+        records.definition(wp.definition()),
+        lastEventId != null && lastEventId.length() > MAX_ID_LENGTH ? null : lastEventId,
+        projector.strict(wp.lastTransitionAt(), "lastTransitionAt", true));
+  }
+
+  /** The state names are strict: a name that is not clean refuses the read, because nulling a key is not possible. */
+  private static Map<String, Integer> stateCounts(Projector projector, Map<String, Integer> counts) {
+    Map<String, Integer> out = new java.util.TreeMap<>(org.speckitty.missionstatus.domain.model.CodePoints::compare);
+    counts.forEach((state, count) -> out.put(projector.strict(state, "stateCounts", false), count));
+    return java.util.Collections.unmodifiableMap(out);
   }
 
   // ---- diagnostics -----------------------------------------------------------------------------------------------------------

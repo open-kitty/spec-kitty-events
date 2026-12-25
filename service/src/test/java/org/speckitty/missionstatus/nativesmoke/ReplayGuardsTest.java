@@ -59,7 +59,7 @@ class ReplayGuardsTest {
   void thePortPlaceholderIsFilledInHeaderValuesAndInThePathAndNowhereElse() {
     Map<String, String> headers = Replay.withPort(Map.of("Host", "evil.example:<port>", "Origin", "http://127.0.0.1:<port>", "Accept", "text/event-stream"), 4321);
     assertThat(headers).containsEntry("Host", "evil.example:4321").containsEntry("Origin", "http://127.0.0.1:4321").containsEntry("Accept", "text/event-stream");
-    assertThat(Replay.withPort("/api/v1/project?x=<port>", 4321)).isEqualTo("/api/v1/project?x=4321");
+    assertThat(Replay.withPort("/api/v1/missions?x=<port>", 4321)).isEqualTo("/api/v1/missions?x=4321");
     assertThat(Replay.withPort(Map.of("Host", "no-placeholder"), 4321)).containsEntry("Host", "no-placeholder");
   }
 }

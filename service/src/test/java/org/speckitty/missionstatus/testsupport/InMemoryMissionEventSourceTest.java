@@ -53,7 +53,7 @@ class InMemoryMissionEventSourceTest {
     LedgerRead read = source.readLedger(new MissionRef("m"), source.stampLedger(new MissionRef("m")));
 
     assertThat(read.lines()).hasSize(3);
-    assertThat(read.lines().get(0).kind()).isInstanceOf(LineKind.Status.class);
+    assertThat(read.lines().get(0).kind()).isInstanceOf(LineKind.Referenced.class);
     assertThat(read.lines().get(2).kind()).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
     assertThat(read.tail()).isEqualTo(TailClassification.NON_WHITESPACE);
   }
@@ -185,21 +185,11 @@ class InMemoryMissionEventSourceTest {
                 FixtureSpec.Mission.of("b", Rows.meta(Rows.BETA_ID, "b", "2026-09-02T10:00:00+00:00"), null),
                 FixtureSpec.Mission.of("a", Rows.meta(Rows.ALPHA_ID, "a", "2026-09-02T10:00:00+00:00"), null)));
 
-    assertThat(source.listMissions()).extracting(MissionRef::name).containsExactly("a", "b");
+    assertThat(source.listMissions()).extracting(MissionRef::directory).containsExactly("kitty-specs/a", "kitty-specs/b");
     source.failListing(SourceFault.Kind.DIR_UNREADABLE);
     assertThatThrownBy(source::listMissions).isInstanceOf(SourceFault.class);
     assertThat(source.calls("listMissions")).isEqualTo(2);
     source.resetCalls();
     assertThat(source.calls("listMissions")).isZero();
-  }
-
-  @Test
-  void theProjectInputsComeFromTheSpecAndCanBeReplacedOrFail() {
-    InMemoryMissionEventSource source = source(null);
-    assertThat(source.projectInputs().name()).isEqualTo("fixture-project");
-    source.setProject(new org.speckitty.missionstatus.application.query.port.out.dto.ProjectInputs("other", null, null, null));
-    assertThat(source.projectInputs().name()).isEqualTo("other");
-    source.failProject(SourceFault.Kind.DIR_UNREADABLE);
-    assertThatThrownBy(source::projectInputs).isInstanceOf(SourceFault.class);
   }
 }

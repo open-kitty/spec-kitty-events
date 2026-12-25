@@ -91,11 +91,11 @@ class RequestsFileTest {
   void anEmptyOrBrokenFileReportsProblemsInsteadOfPassing() {
     assertThat(SmokeRequests.parse("{}".getBytes(StandardCharsets.UTF_8)).problems()).isNotEmpty();
     assertThat(SmokeRequests.parse("{\"stages\":{\"base\":{\"requestCountFloor\":1}},\"groups\":[]}".getBytes(StandardCharsets.UTF_8)).problems()).isNotEmpty();
-    String unknownTree = "{\"stages\":{\"base\":{\"requestCountFloor\":1}},\"groups\":[{\"stage\":\"base\",\"tree\":\"nope/none\",\"requests\":[{\"id\":\"a\",\"method\":\"GET\",\"path\":\"/api/v1/project\",\"expectedStatus\":200}]}]}";
+    String unknownTree = "{\"stages\":{\"base\":{\"requestCountFloor\":1}},\"groups\":[{\"stage\":\"base\",\"tree\":\"nope/none\",\"requests\":[{\"id\":\"a\",\"method\":\"GET\",\"path\":\"/api/v1/missions\",\"expectedStatus\":200}]}]}";
     assertThat(SmokeRequests.parse(unknownTree.getBytes(StandardCharsets.UTF_8)).problems()).anyMatch(p -> p.contains("nope/none"));
-    String missingGolden = unknownTree.replace("nope/none", "project-header/healthy").replace("\"expectedStatus\":200", "\"expectedStatus\":200,\"expectedGolden\":\"tree:absent.json\"");
+    String missingGolden = unknownTree.replace("nope/none", "referenced/research-inquiry").replace("\"expectedStatus\":200", "\"expectedStatus\":200,\"expectedGolden\":\"tree:absent.json\"");
     assertThat(SmokeRequests.parse(missingGolden.getBytes(StandardCharsets.UTF_8)).problems()).anyMatch(p -> p.contains("absent.json"));
-    String duplicate = unknownTree.replace("nope/none", "project-header/healthy").replace("}]}]}", "},{\"id\":\"a\",\"method\":\"GET\",\"path\":\"/api/v1/project\",\"expectedStatus\":200}]}]}");
+    String duplicate = unknownTree.replace("nope/none", "referenced/research-inquiry").replace("}]}]}", "},{\"id\":\"a\",\"method\":\"GET\",\"path\":\"/api/v1/missions\",\"expectedStatus\":200}]}]}");
     assertThat(SmokeRequests.parse(duplicate.getBytes(StandardCharsets.UTF_8)).problems()).anyMatch(p -> p.contains("duplicate"));
   }
 }

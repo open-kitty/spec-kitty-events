@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.adapter.out.filesystem;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.Lane;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.testsupport.Rows;
@@ -62,35 +62,35 @@ class FilesystemMissionEventSourceStampTest {
     return AdapterServiceHarness.laneRow(n, wp, "planned", to);
   }
 
-  private static Map<Lane, Integer> counts(MissionOverview overview) {
-    return overview.statusLaneCounts();
+  private static Map<String, Integer> counts(MissionOverview overview) {
+    return overview.stateCounts();
   }
 
   @Test
   void aRewriteOfTheLastLineOnlyIsSeenEvenWithTheModificationTimeRestored() throws IOException {
     String first = row(1, "WP01", "claimed");
     seed(first + row(2, "WP02", "claimed"));
-    assertThat(counts(only()).get(Lane.CLAIMED)).isEqualTo(2);
+    assertThat(counts(only()).get("claimed")).isEqualTo(2);
     String before = only().streamCursor().invariant();
 
     rewrite(first + row(2, "WP02", "blocked"), FIXED);
 
     MissionOverview fresh = only();
-    assertThat(counts(fresh).get(Lane.CLAIMED)).as("served fresh: the last line changed").isEqualTo(1);
-    assertThat(counts(fresh).get(Lane.BLOCKED)).isEqualTo(1);
+    assertThat(counts(fresh).get("claimed")).as("served fresh: the last line changed").isEqualTo(1);
+    assertThat(counts(fresh).get("blocked")).isEqualTo(1);
     assertThat(fresh.streamCursor().invariant()).isNotEqualTo(before);
   }
 
   @Test
   void aRewriteOfAMiddleLineWithTheModificationTimeAdvancedIsSeen() throws IOException {
     seed(row(1, "WP01", "claimed") + row(2, "WP02", "claimed") + row(3, "WP03", "claimed"));
-    assertThat(counts(only()).get(Lane.CLAIMED)).isEqualTo(3);
+    assertThat(counts(only()).get("claimed")).isEqualTo(3);
 
     rewrite(row(1, "WP01", "claimed") + row(2, "WP02", "blocked") + row(3, "WP03", "claimed"), FileTime.from(Instant.parse("2026-09-01T10:00:05Z")));
 
     MissionOverview fresh = only();
-    assertThat(counts(fresh).get(Lane.CLAIMED)).as("served fresh: the stamp's modification time moved").isEqualTo(2);
-    assertThat(counts(fresh).get(Lane.BLOCKED)).isEqualTo(1);
+    assertThat(counts(fresh).get("claimed")).as("served fresh: the stamp's modification time moved").isEqualTo(2);
+    assertThat(counts(fresh).get("blocked")).isEqualTo(1);
   }
 
   @Test
@@ -106,7 +106,7 @@ class FilesystemMissionEventSourceStampTest {
     assertThat(counts(stale)).as("served stale, as documented").isEqualTo(counts(first));
     assertThat(stale.streamCursor()).isEqualTo(end);
 
-    ChangeBatch batch = harness.query.changesSince(new StreamScope.OneMission(new MissionId(Rows.ALPHA_ID)), Optional.of(end));
+    ChangeBatch batch = harness.query.changesSince(StreamScope.mission(new MissionId(Rows.ALPHA_ID), new org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory("kitty-specs/" + AdapterServiceHarness.ALPHA)), Optional.of(end));
     assertThat(batch.changes()).as("no log_truncated and nothing forwarded: the last line is unchanged").isEmpty();
     assertThat(batch.cursor()).isEqualTo(end);
   }

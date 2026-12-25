@@ -27,7 +27,7 @@ class DirectErrorPathTest {
   @Test
   void anErrorTheContainerRoutesThereKeepsItsStatus() {
     try (HostOriginRig server = HostOriginRig.start()) {
-      RawClient.Reply reply = server.send("TRACE /api/v1/project HTTP/1.1", "Host: 127.0.0.1:" + server.port());
+      RawClient.Reply reply = server.send("TRACE /api/v1/missions HTTP/1.1", "Host: 127.0.0.1:" + server.port());
       assertThat(reply.status()).isEqualTo(405);
     }
   }

@@ -19,7 +19,7 @@ import org.speckitty.missionstatus.build.NestedRootBuild;
 /**
  * AC-11c, generated mode (WP10 T056 step 2; DD-63, DD-66, DD-67): a nested build of a COPY of the service sources and a COPY of the
  * contract compiles when the copy is unmutated, and FAILS with a missing-symbol error when one property of MissionOverview is renamed
- * or one required property of Project is removed in the contract copy. The hand-written {@code ContractDriftProbe} holds one compile
+ * or one required property of WorkPackageSummary is removed in the contract copy. The hand-written {@code ContractDriftProbe} holds one compile
  * time reference per mutation target. Runs in the kit source set (name ends in NestedBuildTest) through {@code ./gradlew kitTest}.
  * Since the cutover (#147) the service is a project of the repository's root build, so the copy is of the root build
  * ({@link NestedRootBuild}) with the service sources in its service directory.
@@ -40,12 +40,12 @@ class ContractDriftNestedBuildTest {
     Path probe = project.resolve("src/main/java/org/speckitty/missionstatus/adapter/in/http/ContractDriftProbe.java");
     assertThat(probe).as("the probe was moved, not dropped").isRegularFile();
     String text = Files.readString(probe, StandardCharsets.UTF_8);
-    assertThat(text).contains("new MissionOverview().blockedCount(1)").contains("new Project().currentBranch(\"main\")");
+    assertThat(text).contains("new MissionOverview().transitionCount(1)").contains("new WorkPackageSummary().lastTransitionAt(");
   }
 
   @Test
   @Timeout(1800)
-  void renamingAMissionOverviewPropertyOrRemovingARequiredProjectPropertyBreaksTheNestedBuild(@TempDir Path workDir) throws IOException {
+  void renamingAMissionOverviewPropertyOrRemovingARequiredWorkPackageSummaryPropertyBreaksTheNestedBuild(@TempDir Path workDir) throws IOException {
     Path original = Path.of(requiredProperty("kit.projectDir"));
     Path copy = workDir.resolve("root");
     copyService(Path.of(requiredProperty("kit.rootDir")), original, copy);
@@ -56,36 +56,36 @@ class ContractDriftNestedBuildTest {
     BuildResult built = runner(copy, control).build();
     assertThat(built.getOutput()).doesNotContain(CANNOT_FIND);
 
-    // mutation 1: rename blockedCount (property and required entry) in the MissionOverview source schema
+    // mutation 1: rename transitionCount (property and required entry) in the MissionOverview source schema
     Path renamed = workDir.resolve("contract-rename");
     copyTree(Path.of(requiredProperty("kit.contractRoot")), renamed);
     Path head = renamed.resolve("mission-status/schemas/MissionHead.yaml");
     String before = Files.readString(head, StandardCharsets.UTF_8);
-    String after = before.replace("blockedCount", "blockedTotal");
+    String after = before.replace("transitionCount", "transitionTotal");
     assertThat(after).as("the mutation changed the schema").isNotEqualTo(before);
     Files.writeString(head, after, StandardCharsets.UTF_8);
     BuildResult renamedResult = runner(copy, renamed).buildAndFail();
-    assertThat(renamedResult.getOutput()).contains(CANNOT_FIND).contains("blockedCount");
+    assertThat(renamedResult.getOutput()).contains(CANNOT_FIND).contains("transitionCount");
 
-    // mutation 2: remove the required property currentBranch from Project
+    // mutation 2: remove the required property lastTransitionAt from WorkPackageSummary
     Path removed = workDir.resolve("contract-remove");
     copyTree(Path.of(requiredProperty("kit.contractRoot")), removed);
-    Path projectSchema = removed.resolve("mission-status/schemas/Project.yaml");
-    String projectBefore = Files.readString(projectSchema, StandardCharsets.UTF_8);
-    String projectAfter = dropCurrentBranch(projectBefore);
-    assertThat(projectAfter).as("the mutation changed the schema").isNotEqualTo(projectBefore).doesNotContain("currentBranch:");
-    Files.writeString(projectSchema, projectAfter, StandardCharsets.UTF_8);
+    Path summarySchema = removed.resolve("mission-status/schemas/WorkPackageSummary.yaml");
+    String summaryBefore = Files.readString(summarySchema, StandardCharsets.UTF_8);
+    String summaryAfter = dropLastTransitionAt(summaryBefore);
+    assertThat(summaryAfter).as("the mutation changed the schema").isNotEqualTo(summaryBefore).doesNotContain("\n  lastTransitionAt:").doesNotContain("  - lastTransitionAt\n");
+    Files.writeString(summarySchema, summaryAfter, StandardCharsets.UTF_8);
     BuildResult removedResult = runner(copy, removed).buildAndFail();
-    assertThat(removedResult.getOutput()).contains(CANNOT_FIND).contains("currentBranch");
+    assertThat(removedResult.getOutput()).contains(CANNOT_FIND).contains("lastTransitionAt");
   }
 
-  /** Removes currentBranch from the required list and deletes its property block. */
-  static String dropCurrentBranch(String yaml) {
-    String withoutRequired = yaml.replace("currentBranch, ", "");
+  /** Removes lastTransitionAt from the required list and deletes its property block (its example values are left alone). */
+  static String dropLastTransitionAt(String yaml) {
+    String withoutRequired = yaml.replace("  - lastTransitionAt\n", "");
     StringBuilder out = new StringBuilder();
     boolean skipping = false;
     for (String line : withoutRequired.split("\n", -1)) {
-      if (line.startsWith("  currentBranch:")) {
+      if (line.startsWith("  lastTransitionAt:")) {
         skipping = true;
         continue;
       }

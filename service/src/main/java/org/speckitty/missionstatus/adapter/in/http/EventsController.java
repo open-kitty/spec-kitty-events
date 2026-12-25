@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
@@ -25,6 +26,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.speckitty.missionstatus.application.query.port.in.dto.Change;
+import org.speckitty.missionstatus.application.query.port.in.dto.Closure;
+import org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory;
+import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionDirectoryRefused;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamCursorText;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
@@ -50,6 +54,15 @@ import tools.jackson.databind.json.JsonMapper;
  * that finds the client gone, which is how a disconnect is noticed (at the next heartbeat or event write).
  */
 @RestController
+// The event data is a map of these records, so the native image cannot infer them from a return type: bind them for reflection (#387).
+@RegisterReflectionForBinding({
+  HistoryBodies.Transition.class,
+  HistoryBodies.Fact.class,
+  HistoryBodies.MissionRecord.class,
+  HistoryBodies.Definition.class,
+  HistoryBodies.ActorBody.class,
+  HistoryBodies.FactReadingAnomaly.class
+})
 class EventsController {
 
   private static final Logger LOG = LoggerFactory.getLogger(EventsController.class);
@@ -90,6 +103,7 @@ class EventsController {
   @GetMapping("/events")
   SseEmitter events(
       @RequestParam(name = "missionId", required = false) String missionId,
+      @RequestParam(name = "missionDirectory", required = false) String missionDirectory,
       @RequestParam(name = "streamCursor", required = false) String streamCursor,
       @RequestHeader(name = "Last-Event-ID", required = false) String lastEventId,
       HttpServletRequest request,
@@ -106,7 +120,7 @@ class EventsController {
       throw new StreamRefused(StreamRefused.Kind.CURSOR_WITHOUT_MISSION);
     }
     Optional<StreamCursor> cursor = cursorText == null ? Optional.empty() : Optional.of(parse(cursorText));
-    StreamScope scope = scope(missionId);
+    StreamScope scope = scope(missionId, missionDirectory);
     // Admission bound (pre-merge fold J3): checked before subscribe(), which costs a full listing for an unscoped stream
     if (admitted.incrementAndGet() > maxConnections) {
       admitted.decrementAndGet();
@@ -152,8 +166,8 @@ class EventsController {
           emitter.complete();
         });
     emitter.onError(failure -> subscription.close());
-    boolean scoped = scope instanceof StreamScope.OneMission;
-    Thread.ofVirtual().name("events-" + CONNECTIONS.incrementAndGet()).start(() -> pump(subscription, emitter, scoped));
+    MissionId scopedId = scope instanceof StreamScope.OneMission one ? one.missionId() : null;
+    Thread.ofVirtual().name("events-" + CONNECTIONS.incrementAndGet()).start(() -> pump(subscription, emitter, scopedId));
     return emitter;
   }
 
@@ -176,19 +190,35 @@ class EventsController {
     }
   }
 
-  private static StreamScope scope(String missionId) {
+  /**
+   * Every Mission, or the one the caller names by its id and its Mission directory: the two go together, and either without the other is
+   * refused with {@code invalid_mission_directory}, like a directory that is not of the form.
+   */
+  private static StreamScope scope(String missionId, String missionDirectory) {
     if (missionId == null) {
+      if (missionDirectory != null) {
+        throw new MissionDirectoryRefused();
+      }
       return StreamScope.all();
     }
+    MissionId id;
     try {
-      return StreamScope.mission(new MissionId(missionId));
+      id = new MissionId(missionId);
     } catch (IllegalArgumentException notAUlid) {
+      // an id that is no ULID names no Mission, whatever directory comes with it
       throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
     }
+    return StreamScope.mission(id, MissionDirectory.of(missionDirectory));
   }
 
-  /** Runs on the connection's own thread until the stream is over or the client is gone. */
-  private void pump(Subscription subscription, SseEmitter emitter, boolean scoped) {
+  /**
+   * Runs on the connection's own thread until the stream is over or the client is gone. {@code scopedId} is the Mission of a Mission-scoped
+   * stream, null for an unscoped one. A Mission the stream stops carrying is announced with a {@code mission-dropped} event: a fault the
+   * feed found, or a row this connection cannot serve (a value with no redaction). A row is never skipped while the stream goes on past it.
+   */
+  private void pump(Subscription subscription, SseEmitter emitter, MissionId scopedId) {
+    boolean scoped = scopedId != null;
+    Set<MissionId> dropped = new java.util.HashSet<>();
     try {
       while (true) {
         StreamSignal signal = subscription.next(heartbeat);
@@ -196,14 +226,35 @@ class EventsController {
           case StreamSignal.Idle idle -> emitter.send(SseEmitter.event().comment(" heartbeat"));
           case StreamSignal.Forwarded forwarded -> {
             for (Change change : forwarded.batch().changes()) {
-              send(emitter, change, scoped);
+              if (dropped.contains(change.missionId())) {
+                continue;
+              }
+              if (!send(emitter, change, scoped)) {
+                // the row cannot be served: the stream does not go on past it as if it were not there
+                emit(emitter, data.dropped(change.missionId(), DiagnosticCode.PROJECTION_REFUSED.wire()), false);
+                if (scoped) {
+                  return;
+                }
+                dropped.add(change.missionId());
+              }
             }
           }
-          case StreamSignal.Truncated truncated -> sendTruncation(emitter, truncated);
-          case StreamSignal.Dropped dropped -> {
+          case StreamSignal.Truncated truncated -> {
+            if (!dropped.contains(truncated.missionId())) {
+              sendTruncation(emitter, truncated);
+            }
+          }
+          case StreamSignal.Dropped gone -> {
             // an unscoped stream stopped watching one Mission; the connection, the heartbeat and the other Missions stay
+            if (dropped.add(gone.missionId())) {
+              emit(emitter, data.dropped(gone.missionId(), gone.code().wire()), false);
+            }
           }
           case StreamSignal.Closed closed -> {
+            // a Mission-scoped stream ends: say why, unless the client is too slow to read it (the queue is what overflowed)
+            if (scoped && closed.closure() != Closure.SLOW_CONSUMER) {
+              emit(emitter, data.dropped(scopedId, closed.closure().code().wire()), false);
+            }
             return;
           }
         }
@@ -226,17 +277,17 @@ class EventsController {
     }
   }
 
-  private void send(SseEmitter emitter, Change change, boolean scoped) throws IOException {
-    Optional<EventData.Frame> frame;
+  /** Sends the row's event; false, with one {@code projection_refused} diagnostic, when a value of it cannot be served. */
+  private boolean send(SseEmitter emitter, Change change, boolean scoped) throws IOException {
+    EventData.Frame frame;
     try {
       frame = data.of(change);
     } catch (ProjectionError refused) {
       diagnostics.accept(new Diagnostic(DiagnosticCode.PROJECTION_REFUSED, change.missionId().mid8(), null));
-      return;
+      return false;
     }
-    if (frame.isPresent()) {
-      emit(emitter, frame.get(), scoped);
-    }
+    emit(emitter, frame, scoped);
+    return true;
   }
 
   private void sendTruncation(SseEmitter emitter, StreamSignal.Truncated truncated) throws IOException {

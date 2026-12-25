@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.config.nativetags;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
@@ -45,11 +46,11 @@ class NativeJsonSseRoundTripTest {
         HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/missions")).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
     assertThat(project.statusCode()).isEqualTo(200);
     String body = new String(project.body(), StandardCharsets.UTF_8);
-    assertThat(body).contains("\"acceptedAt\":null").contains("\"mergedAt\":null").endsWith("}\n");
-    assertThat(body.indexOf("\"acceptedAt\"")).as("acceptedAt is present").isNotNegative();
-    assertThat(body.indexOf("\"acceptedAt\"")).as("members in sorted order").isLessThan(body.indexOf("\"blockedCount\""));
+    assertThat(body).contains("\"displayNumber\":null").endsWith("}\n");
+    assertThat(body.indexOf("\"displayNumber\"")).as("an explicit null is present").isNotNegative();
+    assertThat(body.indexOf("\"createdAt\"")).as("members in sorted order").isLessThan(body.indexOf("\"displayNumber\""));
 
-    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID)) {
+    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID + "&" + Directories.query(NativeProject.MISSION_ID))) {
       assertThat(client.status()).isEqualTo(200);
       assertThat(client.header("Content-Type")).startsWith("text/event-stream");
       assertThat(client.next(Duration.ofSeconds(10))).as("a heartbeat").isInstanceOfSatisfying(SseClient.Comment.class, comment -> assertThat(comment.raw()).isEqualTo(": heartbeat\n"));
@@ -59,9 +60,9 @@ class NativeJsonSseRoundTripTest {
       SseClient.Event event = client.nextEvent(Duration.ofSeconds(15));
 
       assertThat(event).as("the appended row, within the ceiling").isNotNull();
-      assertThat(event.name()).isEqualTo("status-transition");
+      assertThat(event.name()).isEqualTo("transition");
       assertThat(event.id()).matches("[0-9]+:[0-9a-f]{64}");
-      assertThat(event.data()).startsWith("{\"actor\":{\"profile\":null,\"role\":null,\"tool\":\"claude\"},\"at\":\"2026-09-01T10:01:00Z\"");
+      assertThat(event.data()).startsWith("{\"missionId\":\"" + NativeProject.MISSION_ID + "\",\"record\":{\"actor\":{\"profile\":null,\"role\":null,\"tool\":\"claude\"},\"at\":\"2026-09-01T10:01:00Z\"");
     }
   }
 }

@@ -58,7 +58,24 @@ class StreamFaultTest {
   }
 
   private static String eventId(SseClient.Event event) {
-    return JSON.readTree(event.data()).get("eventId").asString();
+    return event.eventId();
+  }
+
+  /** The stream ended after one {@code mission-dropped} event naming the code, and nothing else (#387: an end is announced). */
+  private static void assertOnlyDropped(SseClient client, String code) {
+    assertThat(client.items()).as("only the mission-dropped event, then the end").singleElement().isInstanceOfSatisfying(SseClient.Event.class, event -> {
+      assertThat(event.name()).isEqualTo("mission-dropped");
+      assertThat(event.id()).isNull();
+      assertThat(event.data()).contains("\"code\":\"" + code + "\"");
+      ValidatedEvents.valid(event);
+    });
+  }
+
+  /** On an unscoped stream: the faulty Mission's mission-dropped event comes first. */
+  private static void assertDropped(SseClient client, String code) {
+    SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
+    assertThat(event.name()).isEqualTo("mission-dropped");
+    assertThat(event.data()).contains("\"code\":\"" + code + "\"").contains(Rows.ALPHA_ID);
   }
 
   private void assertDiagnostics(DiagnosticCode code, String mid8, int count) {
@@ -76,7 +93,7 @@ class StreamFaultTest {
       rig.tick();
 
       assertThat(client.awaitEnd(BOUND)).isTrue();
-      assertThat(client.items()).as("no heartbeat or event follows").isEmpty();
+      assertOnlyDropped(client, "ledger_unreadable");
       assertDiagnostics(DiagnosticCode.LEDGER_UNREADABLE, MID8_A, 1);
     }
   }
@@ -91,6 +108,7 @@ class StreamFaultTest {
       rig.append("beta", betaRow(1));
       rig.tick();
 
+      assertDropped(client, "ledger_unreadable");
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
 
       assertThat(eventId(event)).isEqualTo(Rows.id(51));
@@ -109,7 +127,7 @@ class StreamFaultTest {
       rig.tick();
 
       assertThat(client.awaitEnd(BOUND)).isTrue();
-      assertThat(client.items()).isEmpty();
+      assertOnlyDropped(client, "ledger_unparseable");
       assertDiagnostics(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_A, 1);
     }
   }
@@ -171,6 +189,7 @@ class StreamFaultTest {
       rig.append("beta", betaRow(1));
       rig.tick();
 
+      assertDropped(client, "ledger_unparseable");
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
       assertThat(eventId(event)).isEqualTo(Rows.id(51));
       assertThat(client.next(QUIET)).as("no further event of the faulty Mission").isNull();
@@ -182,8 +201,10 @@ class StreamFaultTest {
   @Test
   void aRowThatIsAnObjectButNotAUsableRowIsSkippedAndTheStreamStaysOpen() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      rig.append("alpha", "{\"event_id\":\"" + Rows.id(2) + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"not-a-lane\",\"at\":\"2026-09-01T10:01:00Z\"}\n");
-      rig.append("alpha", "{\"to_lane\":\"claimed\"}\n");
+      // a row of an unknown kind, and a row with a definition that lacks the lane row's members (a row without a definition, whatever it
+      // lacks, is an Events 12 row and ends the Mission on the stream)
+      rig.append("alpha", "{\"event_id\":\"" + Rows.id(2) + "\",\"kind\":\"future_kind\",\"wp_id\":\"WP01\"}\n");
+      rig.append("alpha", "{\"definition\":{\"definition_ref\":\"d\",\"lifecycle_id\":\"l\",\"revision\":\"1\"},\"to_lane\":\"claimed\"}\n");
       rig.tick();
       assertThat(client.next(QUIET)).isNull();
       assertThat(client.awaitEnd(Duration.ofMillis(100))).isFalse();
@@ -403,7 +424,7 @@ class StreamFaultTest {
       rig.tick();
 
       assertThat(client.awaitEnd(BOUND)).isTrue();
-      assertThat(client.items()).isEmpty();
+      assertOnlyDropped(client, "mission_vanished");
       assertDiagnostics(DiagnosticCode.MISSION_VANISHED, MID8_A, 1);
     }
   }
@@ -416,6 +437,7 @@ class StreamFaultTest {
       rig.append("beta", betaRow(1));
       rig.tick();
 
+      assertDropped(client, "mission_vanished");
       assertThat(eventId(ValidatedEvents.valid(client.nextEvent(BOUND)))).isEqualTo(Rows.id(51));
       assertThat(client.awaitEnd(Duration.ofMillis(100))).isFalse();
       assertDiagnostics(DiagnosticCode.MISSION_VANISHED, MID8_A, 1);

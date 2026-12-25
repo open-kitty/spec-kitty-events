@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * that is left after that is refused. A refusal carries the field name and a fixed reason, never the value.
  *
  * <p>Which contract field is strict and which is human is the oracle's choice (recorded in the conformance manifest): {@code missionId},
- * {@code slug}, {@code missionType} and {@code targetBranch} are strict, {@code friendlyName} and {@code nextAction} are human.
+ * {@code slug}, {@code missionType} and {@code targetBranch} are strict, {@code friendlyName} is human.
  *
  * <p>One instance records the redactions of one projection run and is not thread-safe.
  */
@@ -83,6 +83,19 @@ public final class Projector {
       throw new ProjectionError(fieldName, ProjectionError.Reason.LEAK_REMAINS);
     }
     return emails.text();
+  }
+
+  /**
+   * A human text field redacted on its own: as {@link #human}, except that a leak left after the replacements nulls the value (recorded as
+   * {@link Kind#NULLED}) instead of refusing the read.
+   */
+  public String humanOrNull(String value, String fieldName) {
+    try {
+      return human(value, fieldName);
+    } catch (ProjectionError leakRemains) {
+      redactions.add(new Redaction(fieldName, Kind.NULLED));
+      return null;
+    }
   }
 
   /** A read-only snapshot of the redactions recorded so far. */

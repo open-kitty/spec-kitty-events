@@ -14,7 +14,6 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
-import org.speckitty.missionstatus.domain.readmodel.overview.ProjectHeader;
 import org.speckitty.missionstatus.domain.readmodel.reducer.EventOrdering;
 import org.speckitty.missionstatus.testsupport.CanonicalJson;
 import org.speckitty.missionstatus.testsupport.CanonicalJson.Num;
@@ -36,6 +35,14 @@ class ComparatorCompletenessTest {
 
   private static Set<String> componentNames(Class<? extends Record> type) {
     return Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).collect(Collectors.toCollection(TreeSet::new));
+  }
+
+  /** The members an overview serves: its own components, with the record members of {@code RecordView} in place of {@code record}. */
+  private static Set<String> servedMembers() {
+    Set<String> members = componentNames(MissionOverview.class);
+    members.remove("record");
+    members.addAll(componentNames(org.speckitty.missionstatus.domain.readmodel.overview.RecordView.class));
+    return members;
   }
 
   @SuppressWarnings("unchecked")
@@ -128,26 +135,18 @@ class ComparatorCompletenessTest {
     byte[] golden = ConformanceTree.golden(fixture("interleaved", "two-missions"), ConformanceTree.MISSIONS_GOLDEN);
     Map<String, Object> item = asMap(((List<?>) asMap(CanonicalJson.parse(golden)).get("items")).getFirst());
 
-    assertThat(new TreeSet<>(item.keySet())).as("the golden's members are the type's members").isEqualTo(componentNames(MissionOverview.class));
+    assertThat(new TreeSet<>(item.keySet())).as("the golden's members are the type's members").isEqualTo(servedMembers());
     everyLeafChangeIsNamed(golden);
   }
 
   @Test
-  void everyMemberOfProjectIsInTheGoldenAndANamedChangeToItFails() {
-    byte[] golden = ConformanceTree.golden(fixture("project-header", "healthy"), ConformanceTree.PROJECT_GOLDEN);
-
-    assertThat(new TreeSet<>(asMap(CanonicalJson.parse(golden)).keySet())).isEqualTo(componentNames(ProjectHeader.class));
-    everyLeafChangeIsNamed(golden);
-  }
-
-  @Test
-  void lastActivityAtInParticularCannotBeIgnoredOrReordered() {
+  void aRecordedStateInParticularCannotBeIgnoredOrReordered() {
     byte[] golden = ConformanceTree.golden(fixture("interleaved", "two-missions"), ConformanceTree.MISSIONS_GOLDEN);
     String text = new String(golden, java.nio.charset.StandardCharsets.UTF_8);
-    String changed = text.replaceFirst("\"lastActivityAt\":\"[^\"]*\"", "\"lastActivityAt\":\"2000-01-01T00:00:00Z\"");
+    String changed = text.replaceFirst("\"state\":\"[^\"]*\"", "\"state\":\"elsewhere\"");
 
     assertThat(changed).isNotEqualTo(text);
-    assertThatThrownBy(() -> CanonicalJson.assertBodyEqualsGolden(changed.getBytes(java.nio.charset.StandardCharsets.UTF_8), golden)).hasMessageContaining("member lastActivityAt");
+    assertThatThrownBy(() -> CanonicalJson.assertBodyEqualsGolden(changed.getBytes(java.nio.charset.StandardCharsets.UTF_8), golden)).hasMessageContaining("member state");
   }
 
   @Test
@@ -165,10 +164,9 @@ class ComparatorCompletenessTest {
 
   @Test
   void theMemberSetsAreTheDocumentedOnes() {
-    assertThat(componentNames(MissionOverview.class)).hasSize(22);
-    assertThat(componentNames(ProjectHeader.class)).hasSize(7);
+    assertThat(servedMembers()).hasSize(15);
     Map<String, Object> shape = new LinkedHashMap<>();
-    shape.put("overview", componentNames(MissionOverview.class));
+    shape.put("overview", servedMembers());
     assertThat(shape).containsKey("overview");
   }
 }

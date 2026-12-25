@@ -107,7 +107,7 @@ class StreamTruncationTest {
       rig.tick();
       SseClient.Event next = ValidatedEvents.valid(client.nextEvent(BOUND));
 
-      assertThat(next.name()).isEqualTo("status-transition");
+      assertThat(next.name()).isEqualTo("transition");
       assertThat(next.id()).isEqualTo(Cursors.text(ROW1 + ROW2, 2));
       assertThat(client.next(StreamRig.QUIET)).isNull();
     }

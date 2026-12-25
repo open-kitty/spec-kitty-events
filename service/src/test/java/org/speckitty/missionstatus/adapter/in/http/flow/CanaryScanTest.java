@@ -105,10 +105,10 @@ class CanaryScanTest {
       var items = new tools.jackson.databind.json.JsonMapper().readTree(page.body()).get("items");
       for (var item : items) {
         if (item.get("slug").asString().equals("leaky-id")) {
-          assertThat(item.get("lastEventId").isNull()).as("lastEventId of the leaky Mission").isTrue();
+          assertThat(item.get("lastTransitionEventId").isNull()).as("lastTransitionEventId of the leaky Mission").isTrue();
         }
         if (item.get("slug").asString().equals("shaped")) {
-          assertThat(item.get("lastEventId").asString()).as("a clean id is served as is").isEqualTo(Rows.id(70));
+          assertThat(item.get("lastTransitionEventId").asString()).as("a clean id is served as is").isEqualTo(Rows.id(70));
         }
       }
     }
@@ -129,10 +129,14 @@ class CanaryScanTest {
         SseClient client = rig.scoped(SHAPED_ID)) {
       rig.append(
           "shaped",
-          "{\"actor\":\"claude\",\"at\":\"2026-09-01T11:00:00Z\",\"event_id\":\"" + PATH + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n");
+          "{\"actor\":\"claude\",\"at\":\"2026-09-01T11:00:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + PATH + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n");
       rig.tick();
 
-      assertThat(client.next(StreamRig.QUIET)).as("the row whose id is a path is not forwarded").isNull();
+      // the row whose id is a path is not forwarded, and the stream does not go on past it (#387): the Mission ends on the stream
+      SseClient.Event dropped = client.nextEvent(StreamRig.BOUND);
+      assertThat(dropped.name()).isEqualTo("mission-dropped");
+      assertThat(dropped.data()).contains("\"code\":\"projection_refused\"");
+      assertThat(client.awaitEnd(StreamRig.BOUND)).isTrue();
       assertThat(client.transcript()).doesNotContain(PATH).doesNotContain("CANARY-PATH-7");
       assertThat(output.getAll()).contains("code=projection_refused mid8=" + SHAPED_ID.substring(0, 8)).doesNotContain(PATH).doesNotContain("CANARY-PATH-7");
       assertThat(DiagnosticCode.PROJECTION_REFUSED.wire()).isEqualTo("projection_refused");
@@ -145,22 +149,29 @@ class CanaryScanTest {
   private static final String TS_TOKEN = "ghp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
   @Test
-  void anAtOrATimestampThatIsNotAnInstantDropsTheEventWithOneDiagnosticEach(CapturedOutput output) throws Exception {
+  void aMissionLevelTimestampIsRedactedValueByValueAndALaneAtThatIsAPathEndsTheMissionOnTheStream(CapturedOutput output) throws Exception {
     FilesystemFixtureFactory.Built built = plant();
     try (StreamRig rig = StreamRig.over(built);
         SseClient client = rig.scoped(SHAPED_ID)) {
       rig.append(
           "shaped",
-          "{\"actor\":\"claude\",\"at\":\"" + AT_PATH + "\",\"event_id\":\"" + Rows.id(80) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n"
-              + Rows.lifecycle(Rows.id(81), "PlanStarted", TS_TOKEN)
-              + Rows.status(Rows.id(82), "2026-09-01T12:00:00Z", "WP01", "claimed", "in_progress"));
+          Rows.lifecycle(Rows.id(81), "PlanStarted", TS_TOKEN)
+              + Rows.status(Rows.id(82), "2026-09-01T12:00:00Z", "WP01", "claimed", "in_progress")
+              + "{\"actor\":\"claude\",\"at\":\"" + AT_PATH + "\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(80) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"in_progress\",\"to_lane\":\"for_review\",\"wp_id\":\"WP01\"}\n");
       rig.tick();
 
-      SseClient.Event only = client.nextEvent(StreamRig.BOUND);
-      assertThat(only.data()).as("the clean row after the two refused ones is the first event").contains(Rows.id(82));
-      assertThat(client.next(StreamRig.QUIET)).as("nothing else was forwarded").isNull();
+      // a Mission-level row is redacted value by value (#387): its token-shaped timestamp is served as null, the row is forwarded
+      SseClient.Event missionLevel = client.nextEvent(StreamRig.BOUND);
+      assertThat(missionLevel.name()).isEqualTo("mission-event");
+      assertThat(missionLevel.data()).contains(Rows.id(81)).contains("\"timestamp\":null");
+      assertThat(client.nextEvent(StreamRig.BOUND).data()).contains(Rows.id(82));
+      // a lane row whose at is a path cannot be served: the Mission ends on the stream, and nothing after the row is sent
+      SseClient.Event dropped = client.nextEvent(StreamRig.BOUND);
+      assertThat(dropped.name()).isEqualTo("mission-dropped");
+      assertThat(dropped.data()).contains("\"code\":\"projection_refused\"");
+      assertThat(client.awaitEnd(StreamRig.BOUND)).isTrue();
       assertThat(client.transcript()).doesNotContain("CANARY-AT-9").doesNotContain(TS_TOKEN).doesNotContain("canary-user");
-      assertThat(output.getAll().split("code=projection_refused mid8=" + SHAPED_ID.substring(0, 8), -1)).as("one diagnostic per refused event").hasSize(3);
+      assertThat(output.getAll().split("code=projection_refused mid8=" + SHAPED_ID.substring(0, 8), -1)).as("one diagnostic for the refused row").hasSize(2);
       assertThat(output.getAll()).contains("code=projection_refused mid8=" + SHAPED_ID.substring(0, 8)).doesNotContain("CANARY-AT-9").doesNotContain(TS_TOKEN);
     }
   }
@@ -172,10 +183,10 @@ class CanaryScanTest {
         SseClient client = rig.scoped(SHAPED_ID)) {
       rig.append(
           "shaped",
-          "{\"actor\":\"" + TOKEN + "\",\"at\":\"2026-09-01T12:00:00Z\",\"event_id\":\"" + Rows.id(83) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n");
+          "{\"actor\":\"" + TOKEN + "\",\"at\":\"2026-09-01T12:00:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(83) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n");
       rig.tick();
 
-      var actor = new tools.jackson.databind.json.JsonMapper().readTree(client.nextEvent(StreamRig.BOUND).data()).get("actor");
+      var actor = new tools.jackson.databind.json.JsonMapper().readTree(client.nextEvent(StreamRig.BOUND).data()).get("record").get("actor");
       assertThat(actor.get("tool").isNull()).as("the token-shaped handle").isTrue();
       assertThat(actor.get("role").isNull()).isTrue();
       assertThat(actor.get("profile").isNull()).isTrue();
@@ -183,76 +194,23 @@ class CanaryScanTest {
     }
   }
 
+  /** A date Core keeps in meta.json (accepted_at, merged_at, discarded_at) is no part of the record and is never served, junk or not (#380). */
   @Test
-  void aJunkAcceptedMergedOrDiscardedDateIsServedAsNullAndCannotFlipTheLifecycleStatus() throws Exception {
+  void aDateCoreKeepsInMetaJsonIsNeverServedJunkOrNot() throws Exception {
     FilesystemFixtureFactory.Built built = plant();
-    Path root = built.root();
-    for (String[] mission : new String[][] {{"junkdates", "01J0A000000000000000000010"}, {"gooddates", "01J0A000000000000000000011"}}) {
-      boolean junk = mission[0].equals("junkdates");
-      Path dir = Files.createDirectories(root.resolve("kitty-specs/" + mission[0]));
-      String extra =
-          junk
-              ? "\"accepted_at\":\"" + AT_PATH + "\",\"merged_at\":\"" + TS_TOKEN + "\",\"discarded_at\":\"" + EMAIL + "\""
-              : "\"accepted_at\":\"2026-09-02T10:00:00+00:00\",\"merged_at\":\"2026-09-03T10:00:00+00:00\"";
-      Files.writeString(dir.resolve("meta.json"), Rows.metaWith(mission[1], mission[0], "2026-09-06T10:00:00+00:00", extra));
-      Files.writeString(dir.resolve("status.events.jsonl"), Rows.status(Rows.id(90), "2026-09-01T10:00:00Z", "WP01", "planned", "done"));
-    }
+    Path dir = Files.createDirectories(built.root().resolve("kitty-specs/junkdates"));
+    String extra = "\"accepted_at\":\"" + AT_PATH + "\",\"merged_at\":\"" + TS_TOKEN + "\",\"discarded_at\":\"" + EMAIL + "\"";
+    Files.writeString(dir.resolve("meta.json"), Rows.metaWith("01J0A000000000000000000010", "junkdates", "2026-09-06T10:00:00+00:00", extra));
+    Files.writeString(dir.resolve("status.events.jsonl"), Rows.status(Rows.id(90), "2026-09-01T10:00:00Z", "WP01", null, "done"));
     try (StreamRig rig = StreamRig.over(built)) {
       var response = rig.http.get("/api/v1/missions");
       assertThat(response.status()).isEqualTo(200);
       var items = new tools.jackson.databind.json.JsonMapper().readTree(response.text()).get("items");
-      boolean sawJunk = false;
-      boolean sawGood = false;
-      for (var item : items) {
-        String slug = item.get("slug").asString();
-        if (slug.equals("junkdates")) {
-          sawJunk = true;
-          assertThat(item.get("acceptedAt").isNull()).isTrue();
-          assertThat(item.get("mergedAt").isNull()).isTrue();
-          assertThat(item.get("discardedAt").isNull()).isTrue();
-          assertThat(item.get("lifecycleStatus").asString()).as("junk cannot make the Mission done or discarded").isEqualTo("active");
-        }
-        if (slug.equals("gooddates")) {
-          sawGood = true;
-          assertThat(item.get("acceptedAt").asString()).isEqualTo("2026-09-02T10:00:00+00:00");
-          assertThat(item.get("mergedAt").asString()).isEqualTo("2026-09-03T10:00:00+00:00");
-          assertThat(item.get("lifecycleStatus").asString()).isEqualTo("done");
-        }
-      }
-      assertThat(sawJunk && sawGood).isTrue();
+      assertThat(items).anySatisfy(item -> {
+        assertThat(item.get("slug").asString()).isEqualTo("junkdates");
+        assertThat(item.has("acceptedAt") || item.has("mergedAt") || item.has("discardedAt") || item.has("lifecycleStatus")).isFalse();
+      });
       assertThat(response.text()).doesNotContain("CANARY-AT-9").doesNotContain(TS_TOKEN).doesNotContain(EMAIL);
-    }
-  }
-
-  // ---- landing fold A1: the Project name is a strict field ---------------------------------------------------------------------------
-
-  private static final String NAME_PATH = "/" + String.join("/", "ho" + "me", "canary-user", "CANARY-NAME-10");
-
-  @Test
-  void aProjectSlugShapedLikeAPathOrAnAddressIsRefusedAndNeverServedOrLogged(CapturedOutput output) throws Exception {
-    for (String slug : List.of(NAME_PATH + " " + EMAIL, TOKEN, EMAIL)) {
-      FilesystemFixtureFactory.Built built = plant();
-      Files.writeString(built.root().resolve(".kittify/config.yaml"), "project:\n  slug: \"" + slug + "\"\n");
-      try (StreamRig rig = StreamRig.over(built)) {
-        var response = rig.http.get("/api/v1/project");
-        assertThat(response.status()).as("a strict field that cannot be represented refuses the read: " + slug).isEqualTo(500);
-        assertThat(response.text()).contains("projection_refused").doesNotContain("CANARY-NAME-10").doesNotContain("canary-user").doesNotContain(EMAIL).doesNotContain(TOKEN);
-        assertThat(built.handles().diagnostics()).as("one path-free diagnostic").singleElement().satisfies(d -> {
-          assertThat(d.code()).isEqualTo(DiagnosticCode.PROJECTION_REFUSED);
-          assertThat(d.mid8()).isEqualTo("none");
-        });
-      }
-    }
-    assertThat(output.getAll()).doesNotContain("CANARY-NAME-10").doesNotContain("canary-user").doesNotContain(TOKEN);
-  }
-
-  @Test
-  void aCleanProjectSlugIsServedAsTheName() throws Exception {
-    FilesystemFixtureFactory.Built built = plant();
-    try (StreamRig rig = StreamRig.over(built)) {
-      var response = rig.http.get("/api/v1/project");
-      assertThat(response.status()).isEqualTo(200);
-      assertThat(new tools.jackson.databind.json.JsonMapper().readTree(response.text()).get("name").asString()).isEqualTo("fixture-project");
     }
   }
 }

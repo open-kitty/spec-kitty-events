@@ -22,7 +22,25 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class ContractValidator {
 
-  public static final List<String> EVENT_NAMES = List.of("status-transition", "mission-lifecycle", "log-truncated");
+  public static final String HISTORY_PATH = "/missions/{missionId}/work-packages/{wpId}/history";
+
+  public static final String MISSION_HISTORY_PATH = "/missions/{missionId}/history";
+
+  /** The event names of the stream, each with the title of its data schema, in the contract's order. */
+  public static final Map<String, String> EVENT_SCHEMAS = eventSchemaTitles();
+
+  public static final List<String> EVENT_NAMES = List.copyOf(EVENT_SCHEMAS.keySet());
+
+  private static Map<String, String> eventSchemaTitles() {
+    Map<String, String> titles = new LinkedHashMap<>();
+    titles.put("transition", "TransitionEvent");
+    titles.put("operational-fact", "OperationalFactEvent");
+    titles.put("annotation", "AnnotationEvent");
+    titles.put("mission-event", "MissionLevelEvent");
+    titles.put("log-truncated", "LogTruncatedEvent");
+    titles.put("mission-dropped", "MissionDroppedEvent");
+    return java.util.Collections.unmodifiableMap(titles);
+  }
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final SchemaRegistry REGISTRY =
@@ -66,17 +84,33 @@ public final class ContractValidator {
     return compiled.validate(jsonText, InputFormat.JSON).stream().map(Error::toString).toList();
   }
 
-  public List<String> validateProject(String json) {
-    return validate(responseSchema("/project", "200", "application/json"), json);
-  }
-
   public List<String> validateMissions(String json) {
     return validate(responseSchema("/missions", "200", "application/json"), json);
   }
 
   /** The shared Problem (the {@code default} response). */
   public List<String> validateProblem(String json) {
-    return validate(responseSchema("/project", "default", "application/problem+json"), json);
+    return validate(responseSchema("/missions", "default", "application/problem+json"), json);
+  }
+
+  /** The {@code 200} body of the work package history route (spec-kitty-events#380). */
+  public List<String> validateWorkPackageHistory(String json) {
+    return validate(responseSchema(HISTORY_PATH, "200", "application/json"), json);
+  }
+
+  /** The {@code 200} body of the Mission history route. */
+  public List<String> validateMissionHistory(String json) {
+    return validate(responseSchema(MISSION_HISTORY_PATH, "200", "application/json"), json);
+  }
+
+  /** A refusal body of the Mission history route: {@code 404} or {@code 500}. */
+  public List<String> validateMissionHistoryRefusal(int status, String json) {
+    return validate(responseSchema(MISSION_HISTORY_PATH, Integer.toString(status), "application/problem+json"), json);
+  }
+
+  /** A refusal body of the work package history route: {@code 404} ({@code WorkPackageHistoryRefusal}) or {@code 500} (Problem). */
+  public List<String> validateWorkPackageHistoryRefusal(int status, String json) {
+    return validate(responseSchema(HISTORY_PATH, Integer.toString(status), "application/problem+json"), json);
   }
 
   public List<String> validatePageCursorRefusal(String json) {
@@ -88,15 +122,12 @@ public final class ContractValidator {
     return validate(responseSchema("/events", Integer.toString(status), "application/problem+json"), json);
   }
 
-  /** The data of one SSE event (WP20 reuses this): the schema is picked by the event name from the three the contract defines. */
+  /** The data of one SSE event (WP20 reuses this): the schema is picked by the event name from the five the contract defines. */
   public List<String> validateEventData(String eventName, String jsonText) {
-    String title =
-        switch (eventName) {
-          case "status-transition" -> "StatusTransitionEvent";
-          case "mission-lifecycle" -> "MissionLifecycleEvent";
-          case "log-truncated" -> "LogTruncatedEvent";
-          default -> throw new IllegalArgumentException("not an event name of the contract: " + eventName);
-        };
+    String title = EVENT_SCHEMAS.get(eventName);
+    if (title == null) {
+      throw new IllegalArgumentException("not an event name of the contract: " + eventName);
+    }
     return validate(eventSchema(title), jsonText);
   }
 
@@ -122,13 +153,7 @@ public final class ContractValidator {
   /** The schema node by the member path inside the document, for tests. */
   public Map<String, JsonNode> eventSchemas() {
     Map<String, JsonNode> out = new LinkedHashMap<>();
-    for (String name : EVENT_NAMES) {
-      out.put(name, eventSchema(switch (name) {
-        case "status-transition" -> "StatusTransitionEvent";
-        case "mission-lifecycle" -> "MissionLifecycleEvent";
-        default -> "LogTruncatedEvent";
-      }));
-    }
+    EVENT_SCHEMAS.forEach((name, title) -> out.put(name, eventSchema(title)));
     return out;
   }
 }

@@ -45,16 +45,11 @@ public final class Resume {
       }
       offset += line.byteLength();
       invariant = line.rawLineSha256();
-      if (isForwarded(line.kind())) {
+      if (Change.isForwarded(line.kind())) {
         changes.add(new Change(id, line.kind(), new StreamCursor(offset, invariant)));
       }
     }
     return new Result(changes, new StreamCursor(offset, invariant), false);
-  }
-
-  /** A status transition or one of the seven lifecycle types; every other well-formed row is dropped. */
-  static boolean isForwarded(LineKind kind) {
-    return kind instanceof LineKind.Status || kind instanceof LineKind.Lifecycle;
   }
 
   /**
@@ -62,6 +57,11 @@ public final class Resume {
    * that is no usable row ({@link MalformedReason#UNUSABLE_ROW}: an unknown lane or kind, a missing key) is not one: Python's
    * {@code poll_once} raises only on invalid JSON or a non-object, so a stream skips such a row, advances past it and stays open.
    */
+  /** A lane row without a {@code definition} (an Events 12 log): it ends a stream like an unparseable line, with its own code. */
+  static boolean isEvents12(LineKind kind) {
+    return kind instanceof LineKind.Malformed malformed && malformed.reason() == MalformedReason.EVENTS_12;
+  }
+
   static boolean isUnparseable(LineKind kind) {
     return kind instanceof LineKind.Blank || (kind instanceof LineKind.Malformed malformed && malformed.reason() != MalformedReason.UNUSABLE_ROW);
   }

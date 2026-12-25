@@ -180,7 +180,7 @@ class HostTableTest {
   static Stream<Arguments> errorControls() {
     return Stream.of(
         Arguments.of("GET", "/api/v1/nowhere-at-all", 404),
-        Arguments.of("POST", "/api/v1/project", 405),
+        Arguments.of("POST", "/api/v1/missions", 405),
         Arguments.of("DELETE", "/api/v1/missions", 405));
   }
 
@@ -198,7 +198,7 @@ class HostTableTest {
   @org.junit.jupiter.api.Test
   void anAcceptedHostTraceIsTheContainersOwn405NotARefusal() {
     int entriesBefore = server.counter.entries();
-    RawClient.Reply reply = server.send("TRACE /api/v1/project HTTP/1.1", "Host: 127.0.0.1:" + server.port());
+    RawClient.Reply reply = server.send("TRACE /api/v1/missions HTTP/1.1", "Host: 127.0.0.1:" + server.port());
     assertThat(reply.status()).isEqualTo(405);
     assertThat(server.counter.entries() - entriesBefore).isEqualTo(1);
     assertThat(reply.text()).doesNotContain("request_refused");
@@ -209,7 +209,7 @@ class HostTableTest {
     try (HostOriginRig failing = HostOriginRig.start()) {
       failing.stream().http.allowlistRecorder().failWhen(a -> true, () -> new java.nio.file.AccessDeniedException("injected"));
       int before = failing.counter.entries();
-      RawClient.Reply reply = failing.send("GET /api/v1/project HTTP/1.1", "Host: 127.0.0.1:" + failing.port());
+      RawClient.Reply reply = failing.send("GET /api/v1/missions HTTP/1.1", "Host: 127.0.0.1:" + failing.port());
       assertThat(reply.status()).isEqualTo(500);
       assertThat(failing.counter.entries() - before).isEqualTo(1);
       assertThat(reply.text()).containsIgnoringCase("Content-Type: application/problem+json").doesNotContain("request_refused");

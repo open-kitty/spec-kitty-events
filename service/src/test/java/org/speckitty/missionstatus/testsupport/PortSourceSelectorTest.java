@@ -15,7 +15,7 @@ class PortSourceSelectorTest {
   void theDefaultIsTheInMemorySource() {
     assertThat(PortSourceSelector.isDefault()).isTrue();
     assertThat(PortSourceSelector.open(SPEC)).isInstanceOf(FixtureFactory.Built.class);
-    assertThat(PortSourceSelector.open(SPEC).query().project().missionCount()).isEqualTo(1);
+    assertThat(PortSourceSelector.open(SPEC).query().missions(new org.speckitty.missionstatus.application.query.port.in.dto.PageRequest(null, null)).missionCount()).isEqualTo(1);
   }
 
   @Test

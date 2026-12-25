@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.OptionalLong;
 import org.speckitty.missionstatus.testsupport.CanonicalJson;
 import org.speckitty.missionstatus.testsupport.ConformanceTree.TreeFixture;
-import org.speckitty.missionstatus.testsupport.ProjectHeaderMaterialisation;
+import org.speckitty.missionstatus.testsupport.FixtureMaterialisation;
 
 /**
  * The replay: for every group, materialise its tree into a fresh project root, start the service on a free loopback port, send each
@@ -75,7 +75,7 @@ final class Replay {
       Path scratch = scratchDirectory();
       try {
         Path projectRoot = Files.createDirectory(scratch.resolve("project"));
-        ProjectHeaderMaterialisation.materialise(tree.dir(), projectRoot);
+        FixtureMaterialisation.materialise(tree.dir(), projectRoot);
         int port = freePort();
         try (Running running = launcher.start(projectRoot, port)) {
           awaitReady(port, running);
@@ -235,7 +235,7 @@ final class Replay {
     long deadline = System.nanoTime() + READY_BOUND.toNanos();
     while (System.nanoTime() < deadline) {
       running.requireAlive();
-      int status = RawHttp.probe(port, "/api/v1/project");
+      int status = RawHttp.probe(port, "/api/v1/missions?pageSize=1");
       // 403 is the Host/Origin filter before the server knows its own port; any other HTTP answer (a refusal included) means serving
       if (status != 0 && status != 403) {
         return;

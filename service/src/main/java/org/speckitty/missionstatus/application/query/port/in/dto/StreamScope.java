@@ -9,11 +9,12 @@ public sealed interface StreamScope {
   /** Every Mission, live only. */
   record All() implements StreamScope {}
 
-  /** One Mission, by its ULID. */
-  record OneMission(MissionId missionId) implements StreamScope {
+  /** One Mission, by its ULID, whose status log is in the Mission directory the caller names. */
+  record OneMission(MissionId missionId, MissionDirectory directory) implements StreamScope {
 
     public OneMission {
       Objects.requireNonNull(missionId, "missionId");
+      Objects.requireNonNull(directory, "directory");
     }
   }
 
@@ -21,7 +22,7 @@ public sealed interface StreamScope {
     return new All();
   }
 
-  static StreamScope mission(MissionId missionId) {
-    return new OneMission(missionId);
+  static StreamScope mission(MissionId missionId, MissionDirectory directory) {
+    return new OneMission(missionId, directory);
   }
 }

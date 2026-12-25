@@ -12,7 +12,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 // events.service convention (build-logic/), the versions from the root catalog gradle/libs.versions.toml.
 //
 // Decisions recorded in research.md (WP02 spike record) that this script applies:
-//   - generated mode (openapi-generator 7.25.0, `spring` generator) limited to getProject and listMissions by a FILTER normalizer
+//   - generated mode (openapi-generator 7.25.0, `spring` generator) limited to listMissions by a FILTER normalizer
 //     PLUS an explicit models list (the filter alone still generates all 58 schemas);
 //   - bundling mechanism B: the contract document is built once by contracts/tools/bundle.py OUTSIDE the repository and handed to
 //     `bundleContract` (-PcontractBundle=<file> -PcontractBundleSha256=<digest>, or the CONTRACT_BUNDLE and CONTRACT_BUNDLE_SHA256
@@ -65,7 +65,7 @@ dependencies {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// Contract consumption: generated interfaces and models for getProject and listMissions only
+// Contract consumption: generated interfaces and models for listMissions only
 // ---------------------------------------------------------------------------------------------------------------------------
 
 // The contract root. The default is the repository's contracts/ directory (a sibling of service/); the nested-build tests override
@@ -81,11 +81,11 @@ tasks.named<GenerateTask>("openApiGenerate") {
     outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
     apiPackage.set("org.speckitty.missionstatus.adapter.in.http.api")
     modelPackage.set("org.speckitty.missionstatus.adapter.in.http.model")
-    // The contract tags six operations `Missions`; an unrestricted run yields five more live routes answering 501. The FILTER
-    // removes every operation but the two in scope, and the explicit models list keeps the model package to the closure of those
-    // two (the filter alone still generates all schemas). `Problem_1` is the generator's inline duplicate of Problem; a missing
-    // name is a compile error in ProjectApi/MissionsApi, an extra name is harmless.
-    openapiNormalizer.set(mapOf("FILTER" to "operationId:getProject|listMissions"))
+    // The contract tags five operations `Missions`; an unrestricted run yields four more live routes answering 501 (the two history
+    // routes are hand-written, the two detail routes are unserved). The FILTER removes every operation but listMissions, and the
+    // explicit models list keeps the model package to its closure (the filter alone still generates all schemas). `Problem_1` is the
+    // generator's inline duplicate of Problem; a missing name is a compile error in MissionsApi, an extra name is harmless.
+    openapiNormalizer.set(mapOf("FILTER" to "operationId:listMissions"))
     // The contract types every timestamp `date-time`; the service serves each one as the text it holds (a Mission's own createdAt, or an
     // event time exactly as written), which an OffsetDateTime cannot reproduce byte for byte (`+00:00` against `Z`, fraction widths).
     typeMappings.set(mapOf("OffsetDateTime" to "String"))
@@ -94,7 +94,7 @@ tasks.named<GenerateTask>("openApiGenerate") {
         mapOf(
             "apis" to "",
             "supportingFiles" to "false",
-            "models" to "MissionOverview,MissionOverviewPage,MissionProgress,PageCursorRefusal,PageInfo,Problem,Problem_1,Project,StatusLaneCounts,StreamCursor,Workspace",
+            "models" to "DefinitionReference,LedgerState,MissionOverview,MissionOverviewPage,PageCursorRefusal,PageInfo,Problem,Problem_1,StreamCursor,WorkPackageSummary",
         ),
     )
     configOptions.set(

@@ -5,194 +5,129 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.meta;
 import static org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.snapshot;
 
-import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.Lane;
-import org.speckitty.missionstatus.domain.model.MissionMeta;
+import org.speckitty.missionstatus.domain.model.Actor;
+import org.speckitty.missionstatus.domain.model.DefinitionRef;
 import org.speckitty.missionstatus.domain.model.LedgerLine;
 import org.speckitty.missionstatus.domain.model.LineKind;
-import org.speckitty.missionstatus.domain.model.StatusEvent;
+import org.speckitty.missionstatus.domain.model.MissionMeta;
+import org.speckitty.missionstatus.domain.model.ReferencedEvent;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
+import org.speckitty.missionstatus.domain.model.TransitionDetail;
+import org.speckitty.missionstatus.domain.model.WpState;
+import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.reducer.AtThenEventId;
 import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
 
+/**
+ * The overview serves the Mission's identity, the recorded state of each work package and a count of those states, and derives nothing
+ * else (Operator ruling of 25 December 2026, "Records + factual views").
+ */
 class OverviewDeriverTest {
 
-  private static LifecycleStatus status(MissionMeta meta, Lane... lanes) {
-    return OverviewDeriver.derive(meta, snapshot(lanes), StreamCursor.start()).lifecycleStatus();
+  private static final MissionMeta PLAIN = meta("alpha", "Alpha");
+  private static final DefinitionRef DEFINITION = Fixtures.DEFINITION;
+
+  private static MissionOverview derive(StatusSnapshot snapshot) {
+    return OverviewDeriver.derive(PLAIN, snapshot, StreamCursor.start());
   }
 
-  private static final MissionMeta PLAIN = meta("alpha", "Alpha", null, null, false);
-  private static final MissionMeta ACCEPTED = meta("alpha", "Alpha", "2026-09-05T00:00:00Z", null, false);
-  private static final MissionMeta DISCARDED = meta("alpha", "Alpha", null, "2026-09-06T00:00:00Z", false);
-
-  // ------------------------------------------------------------------ lifecycleStatus, each rule its own branch
+  // ------------------------------------------------------------------ identity
 
   @Test
-  void ruleOneDiscardedIsEvaluatedBeforeEverythingElse() {
-    assertThat(status(DISCARDED)).isEqualTo(LifecycleStatus.DISCARDED); // wpTotal 0 would be draft
-    assertThat(status(DISCARDED, Lane.IN_PROGRESS)).isEqualTo(LifecycleStatus.DISCARDED); // an active lane would be active
-    assertThat(status(meta("alpha", "Alpha", "2026-09-05T00:00:00Z", "2026-09-06T00:00:00Z", false), Lane.DONE)).isEqualTo(LifecycleStatus.DISCARDED);
-  }
-
-  @Test
-  void ruleTwoNoWorkPackagesIsDraft() {
-    assertThat(status(PLAIN)).isEqualTo(LifecycleStatus.DRAFT);
-    assertThat(status(ACCEPTED)).isEqualTo(LifecycleStatus.DRAFT);
-  }
-
-  @Test
-  void ruleThreeAnyActiveLaneIsActive() {
-    for (Lane lane : List.of(Lane.CLAIMED, Lane.IN_PROGRESS, Lane.FOR_REVIEW, Lane.IN_REVIEW, Lane.APPROVED)) {
-      assertThat(status(PLAIN, Lane.PLANNED, lane)).as(lane.wire()).isEqualTo(LifecycleStatus.ACTIVE);
-    }
-  }
-
-  @Test
-  void ruleFourPlannedOrBlockedIsPlannedIncludingTheBlockedOnlyQuirk() {
-    assertThat(status(PLAIN, Lane.PLANNED, Lane.DONE)).isEqualTo(LifecycleStatus.PLANNED);
-    assertThat(status(PLAIN, Lane.BLOCKED)).isEqualTo(LifecycleStatus.PLANNED);
-    assertThat(status(ACCEPTED, Lane.BLOCKED, Lane.DONE)).isEqualTo(LifecycleStatus.PLANNED);
-  }
-
-  @Test
-  void ruleFiveFinishedIsActiveUntilAcceptedThenDone() {
-    assertThat(status(PLAIN, Lane.DONE, Lane.CANCELED)).isEqualTo(LifecycleStatus.ACTIVE);
-    assertThat(status(ACCEPTED, Lane.DONE, Lane.CANCELED)).isEqualTo(LifecycleStatus.DONE);
-    assertThat(status(ACCEPTED, Lane.CANCELED, Lane.CANCELED)).isEqualTo(LifecycleStatus.DONE); // the all-canceled quirk
-    assertThat(status(PLAIN, Lane.CANCELED)).isEqualTo(LifecycleStatus.ACTIVE);
-  }
-
-  @Test
-  void aWorkPackageHeldOnlyByAnnotationsCountsInWpTotalButInNoLane() {
-    MissionOverview overview = OverviewDeriver.derive(ACCEPTED, snapshot(Lane.UNINITIALIZED), StreamCursor.start());
-    assertThat(overview.wpTotal()).isEqualTo(1);
-    assertThat(overview.lifecycleStatus()).isEqualTo(LifecycleStatus.DONE);
-    assertThat(overview.statusLaneCounts().values()).containsOnly(0);
-  }
-
-  @Test
-  void theLifecycleVocabularyIsTheContractsFive() {
-    assertThat(Arrays.stream(LifecycleStatus.values()).map(LifecycleStatus::wire)).containsExactlyInAnyOrder("active", "planned", "done", "draft", "discarded");
-  }
-
-  // ------------------------------------------------------------------ the overview as a whole
-
-  @Test
-  void theOverviewCarriesTheContractMembers() {
-    StatusSnapshot snapshot = snapshot(Lane.DONE, Lane.BLOCKED, Lane.BLOCKED, Lane.IN_PROGRESS);
-    MissionMeta meta = meta("alpha", "  Alpha  ", null, null, false);
-    StreamCursor cursor = new StreamCursor(42, "a".repeat(64));
-    MissionOverview overview = OverviewDeriver.derive(meta, snapshot, cursor);
-    assertThat(overview.missionId()).isEqualTo(meta.missionId());
-    assertThat(overview.mid8()).isEqualTo("01J00000");
+  void theIdentityIsServedAsCreatedAndABlankFriendlyNameFallsBackToTheSlug() {
+    MissionOverview overview = derive(snapshot());
+    assertThat(overview.missionId().value()).isEqualTo(Fixtures.ulid(1));
+    assertThat(overview.mid8()).isEqualTo(Fixtures.ulid(1).substring(0, 8));
     assertThat(overview.slug()).isEqualTo("alpha");
     assertThat(overview.friendlyName()).isEqualTo("Alpha");
     assertThat(overview.displayNumber()).isEqualTo(12);
     assertThat(overview.missionType()).isEqualTo("software-dev");
     assertThat(overview.targetBranch()).isEqualTo("main");
-    assertThat(overview.topology().wire()).isEqualTo("lanes");
     assertThat(overview.createdAt()).isEqualTo("2026-09-01T10:00:00Z");
-    assertThat(overview.statusLaneCounts()).containsExactly(
-        Map.entry(Lane.PLANNED, 0), Map.entry(Lane.CLAIMED, 0), Map.entry(Lane.IN_PROGRESS, 1), Map.entry(Lane.FOR_REVIEW, 0), Map.entry(Lane.IN_REVIEW, 0),
-        Map.entry(Lane.APPROVED, 0), Map.entry(Lane.DONE, 1), Map.entry(Lane.BLOCKED, 2), Map.entry(Lane.CANCELED, 0));
+    assertThat(OverviewDeriver.derive(meta("beta", "  "), snapshot(), StreamCursor.start()).friendlyName()).isEqualTo("beta");
+    assertThat(OverviewDeriver.derive(meta("beta", null), snapshot(), StreamCursor.start()).friendlyName()).isEqualTo("beta");
+    assertThat(OverviewDeriver.derive(meta("beta", "  Beta  "), snapshot(), StreamCursor.start()).friendlyName()).isEqualTo("Beta");
+  }
+
+  // ------------------------------------------------------------------ the recorded state of each work package
+
+  @Test
+  void eachWorkPackageIsServedWithItsRecordedStateInWpIdOrderAndCountedByName() {
+    DefinitionRef other = new DefinitionRef("software-dev", "charter:software-dev", "3");
+    Map<String, WpState> wps = new LinkedHashMap<>();
+    wps.put("WP03", WpState.of("done", other, "2026-09-01T12:00:00Z", "E3"));
+    wps.put("WP01", WpState.of("done", DEFINITION, "2026-09-01T11:00:00Z", "E1"));
+    wps.put("WP02", WpState.of("investigating", DEFINITION, "2026-09-01T10:00:00Z", "E2"));
+    wps.put("WP10", WpState.annotationsOnly());
+    MissionOverview overview = derive(new StatusSnapshot(wps, 3, "E3", "2026-09-01T12:00:00Z"));
+
+    assertThat(overview.workPackages())
+        .containsExactly(
+            new WorkPackageState("WP01", "done", DEFINITION, "E1", "2026-09-01T11:00:00Z"),
+            new WorkPackageState("WP02", "investigating", DEFINITION, "E2", "2026-09-01T10:00:00Z"),
+            new WorkPackageState("WP03", "done", other, "E3", "2026-09-01T12:00:00Z"),
+            // annotations only: no applied lane row, so no recorded state
+            new WorkPackageState("WP10", null, null, null, null));
+    // a count of names, never a classification: done under two definitions shares a key
+    assertThat(overview.stateCounts()).containsExactly(Map.entry("done", 2), Map.entry("investigating", 1));
     assertThat(overview.wpTotal()).isEqualTo(4);
-    assertThat(overview.blockedCount()).isEqualTo(2);
-    assertThat(overview.eventCount()).isEqualTo(4);
-    assertThat(overview.lastEventId()).isEqualTo("LAST");
-    assertThat(overview.lastActivityAt()).isEqualTo("2026-09-01T10:00:00Z");
-    assertThat(overview.streamCursor()).isSameAs(cursor);
-    assertThat(overview.progress().doneCount()).isEqualTo(1);
-    assertThat(overview.acceptedAt()).isNull();
-    assertThat(overview.mergedAt()).isNull();
-    assertThat(overview.discardedAt()).isNull();
-    assertThat(overview.nextAction()).isNull();
+    assertThat(overview.lastTransitionEventId()).isEqualTo("E3");
+    assertThat(overview.transitionCount()).isEqualTo(3);
   }
 
   @Test
-  void theFriendlyNameFallsBackToTheSlugWhenBlankOrAbsent() {
-    assertThat(OverviewDeriver.derive(meta("alpha", null, null, null, false), snapshot(), StreamCursor.start()).friendlyName()).isEqualTo("alpha");
-    assertThat(OverviewDeriver.derive(meta("alpha", "    ", null, null, false), snapshot(), StreamCursor.start()).friendlyName()).isEqualTo("alpha");
+  void aMissionWithNoWorkPackageSaysSoAndWhyThroughItsLedgerState() {
+    StreamCursor cursor = new StreamCursor(12, "a".repeat(64));
+    MissionOverview read = OverviewDeriver.derive(PLAIN, snapshot(), cursor);
+    assertThat(read.workPackages()).isEmpty();
+    assertThat(read.stateCounts()).isEmpty();
+    assertThat(read.wpTotal()).isZero();
+    assertThat(read.ledger()).isEqualTo(LedgerState.READ);
+    assertThat(read.streamCursor()).isEqualTo(cursor);
+    for (LedgerState notRead : List.of(LedgerState.UNREADABLE, LedgerState.EVENTS_12)) {
+      MissionOverview overview = OverviewDeriver.derive(PLAIN, notRead, null);
+      assertThat(overview.ledger()).isEqualTo(notRead);
+      // nothing was read: no empty list, zero or start-of-log cursor stands in for the record
+      assertThat(overview.workPackages()).isNull();
+      assertThat(overview.stateCounts()).isNull();
+      assertThat(overview.wpTotal()).isNull();
+      assertThat(overview.transitionCount()).isNull();
+      assertThat(overview.lastTransitionEventId()).isNull();
+      assertThat(overview.streamCursor()).isNull();
+      assertThatThrownBy(() -> OverviewDeriver.derive(PLAIN, notRead, OverviewDeriver.view(snapshot(), StreamCursor.start()))).isInstanceOf(IllegalArgumentException.class);
+    }
+    assertThatThrownBy(() -> OverviewDeriver.derive(PLAIN, LedgerState.READ, null)).isInstanceOf(IllegalArgumentException.class);
+    assertThat(LedgerState.READ.wire()).isEqualTo("read");
+    assertThat(LedgerState.UNREADABLE.wire()).isEqualTo("unreadable");
+    assertThat(LedgerState.EVENTS_12.wire()).isEqualTo("events_12");
   }
-
-  // ------------------------------------------------------------------ lastActivityAt
 
   @Test
-  void lastActivityIsTheMaximumByInstantNotByText() {
-    // As text the +02:00 value is greater; as an instant it is earlier.
-    assertThat(OverviewDeriver.lastActivityAt(List.of("2026-09-01T10:30:00+02:00", "2026-09-01T09:00:00Z"))).isEqualTo("2026-09-01T09:00:00Z");
+  void aStateIsServedWithItsDefinitionOrNeitherIs() {
+    assertThatThrownBy(() -> new WorkPackageState("WP01", "planned", null, "E", "t")).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new WorkPackageState("WP01", null, DEFINITION, "E", "t")).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new WorkPackageState(null, "planned", DEFINITION, "E", "t")).isInstanceOf(NullPointerException.class);
   }
 
-  @Test
-  void lastActivityKeepsTheFirstOfEqualInstantsAndServesItsOwnText() {
-    assertThat(OverviewDeriver.lastActivityAt(List.of("2026-09-01T12:00:00+02:00", "2026-09-01T10:00:00Z"))).isEqualTo("2026-09-01T12:00:00+02:00");
-    assertThat(OverviewDeriver.lastActivityAt(List.of("2026-09-01T10:00:00Z", "2026-09-01T12:00:00+02:00"))).isEqualTo("2026-09-01T10:00:00Z");
-  }
-
-  @Test
-  void lastActivityIgnoresAbsentValuesAndIsNullWhenThereIsNone() {
-    assertThat(OverviewDeriver.lastActivityAt(Arrays.asList(null, "", null))).isNull();
-    assertThat(OverviewDeriver.lastActivityAt(List.of())).isNull();
-    assertThat(OverviewDeriver.lastActivityAt(Arrays.asList(null, "2026-09-01T10:00:00Z"))).isEqualTo("2026-09-01T10:00:00Z");
-  }
-
-  @Test
-  void anInvalidInstantFailsTheDerivationLikeThePythonHelper() {
-    assertThatThrownBy(() -> OverviewDeriver.lastActivityAt(List.of("2026-09-01T10:00:00Z", "garbage"))).isInstanceOf(InvalidInstantException.class);
-  }
-
-  // ------------------------------------------------------------------ nextAction
-
-  @Test
-  void nextActionFollowsTheThreeRules() {
-    MissionMeta baseline = meta("alpha", "Alpha", null, null, true);
-    MissionMeta acceptedBaseline = meta("alpha", "Alpha", "2026-09-05T00:00:00Z", null, true);
-    StreamCursor c = StreamCursor.start();
-    assertThat(OverviewDeriver.derive(acceptedBaseline, snapshot(Lane.DONE), c).nextAction()).isNull();
-    assertThat(OverviewDeriver.derive(baseline, snapshot(Lane.PLANNED), c).nextAction()).isEqualTo("Run /spec-kitty.review in your coding agent, then: spec-kitty accept --mission alpha");
-    assertThat(OverviewDeriver.derive(PLAIN, snapshot(Lane.DONE, Lane.CANCELED), c).nextAction()).isEqualTo("Run: spec-kitty consolidate --mission alpha");
-    assertThat(OverviewDeriver.derive(PLAIN, snapshot(Lane.CANCELED, Lane.CANCELED), c).nextAction()).isNull();
-    assertThat(OverviewDeriver.derive(PLAIN, snapshot(Lane.DONE, Lane.PLANNED), c).nextAction()).isNull();
-    assertThat(OverviewDeriver.derive(PLAIN, snapshot(), c).nextAction()).isNull();
-    assertThat(OverviewDeriver.derive(ACCEPTED, snapshot(Lane.DONE), c).nextAction()).isNull();
-  }
-
-  // ------------------------------------------------------------------ annotation-only work packages (review cycle 1, R1)
-
-  private static MissionOverview overviewOfLines(MissionMeta meta, LineKind... kinds) {
+  private static MissionOverview overviewOfLines(LineKind... kinds) {
     List<LedgerLine> lines = new java.util.ArrayList<>();
     for (LineKind kind : kinds) {
       lines.add(new LedgerLine(lines.size() + 1L, "0".repeat(64), 10, kind));
     }
-    return OverviewDeriver.derive(meta, new StatusReducer(new AtThenEventId()).reduceLines(lines), StreamCursor.start());
+    return derive(new StatusReducer(new AtThenEventId()).reduceLines(lines));
   }
 
-  /**
-   * Oracle run (materialize_snapshot, derive_lifecycle_status, compute_weighted_progress, repo .venv python) on rows [annotation of WP09 at
-   * 09:00Z]: wpTotal 1, no lane count, percentage 0.0 over total_count 1, lifecycle "active" (unaccepted) and "done" (accepted).
-   */
+  /** Rows [WP01 none->claimed, annotation of WP09]: two work packages, one with a recorded state. */
   @Test
-  void anAnnotationOnlyWorkPackageCountsInWpTotalAndTheProgressDenominatorButInNoLane() {
-    MissionOverview unaccepted = overviewOfLines(PLAIN, new LineKind.Annotation("WP09"));
-    assertThat(unaccepted.wpTotal()).isEqualTo(1);
-    assertThat(unaccepted.statusLaneCounts().values().stream().mapToInt(Integer::intValue).sum()).isZero();
-    assertThat(unaccepted.progress().weightedPercentage()).isZero();
-    assertThat(unaccepted.lifecycleStatus()).isEqualTo(LifecycleStatus.ACTIVE);
-    assertThat(overviewOfLines(ACCEPTED, new LineKind.Annotation("WP09")).lifecycleStatus()).isEqualTo(LifecycleStatus.DONE);
-    assertThat(overviewOfLines(PLAIN).lifecycleStatus()).isEqualTo(LifecycleStatus.DRAFT);
-  }
-
-  /** Oracle run on rows [WP01 planned->claimed, annotation of WP09]: wpTotal 2, lanes {claimed: 1}, percentage 2.5 (0.05 / 2), active. */
-  @Test
-  void anAnnotationOnlyWorkPackageDilutesTheProgressOfTheTransitionedOnes() {
-    StatusEvent claim = new StatusEvent("1", "2026-09-01T09:00:00Z", "WP01", Lane.PLANNED, Lane.CLAIMED, false, null, null, null, null);
-    MissionOverview overview = overviewOfLines(PLAIN, new LineKind.Status(claim), new LineKind.Annotation("WP09"));
+  void anAnnotationOnlyWorkPackageIsListedWithoutAState() {
+    ReferencedEvent claim = new ReferencedEvent("1", "2026-09-01T09:00:00Z", "WP01", null, "claimed", DEFINITION, false, null, Actor.NONE, TransitionDetail.NONE);
+    MissionOverview overview = overviewOfLines(new LineKind.Referenced(claim), new LineKind.Annotation("01J00000000000000000000009", "WP09", null, Actor.NONE, Map.of()));
     assertThat(overview.wpTotal()).isEqualTo(2);
-    assertThat(overview.statusLaneCounts().get(Lane.CLAIMED)).isEqualTo(1);
-    assertThat(overview.progress().weightedPercentage()).isEqualTo(2.5);
-    assertThat(overview.lifecycleStatus()).isEqualTo(LifecycleStatus.ACTIVE);
+    assertThat(overview.workPackages()).extracting(WorkPackageState::wpId, WorkPackageState::state).containsExactly(org.assertj.core.groups.Tuple.tuple("WP01", "claimed"), org.assertj.core.groups.Tuple.tuple("WP09", null));
+    assertThat(overview.stateCounts()).containsExactly(Map.entry("claimed", 1));
   }
 }

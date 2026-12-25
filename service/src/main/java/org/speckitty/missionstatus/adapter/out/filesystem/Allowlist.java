@@ -9,11 +9,13 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The explicit read allowlist of the service (FR-010 items 1-6): the one test-visible constant that says which files are opened and
- * which directories are listed or stat-ed, plus the classification of a path into one of those classes. A path that is in no class is
- * not on the allowlist; a mode that is not read-only is on it for no class. The service reads the ledger and what it needs to find it,
- * and nothing else: never {@code tasks/*.md}, {@code spec.md}, {@code plan.md}, artifacts, WP frontmatter, {@code status.json}, the
- * coordination copy of {@code meta.json}, or the personal {@code config.toml}.
+ * The explicit read allowlist of the service (FR-010): the one test-visible constant that says which files are opened and which
+ * directories are listed or stat-ed, plus the classification of a path into one of those classes. A path that is in no class is not on
+ * the allowlist; a mode that is not read-only is on it for no class. The service reads a Mission's {@code meta.json} and its status log
+ * in the Mission directory (one listed under {@code kitty-specs/}, or the one the caller names), lists {@code kitty-specs/}, and opens
+ * nothing else: never {@code tasks/*.md}, {@code spec.md}, {@code plan.md}, artifacts, WP frontmatter, {@code status.json},
+ * {@code lanes.json}, a coordination worktree it finds by itself, or the personal {@code config.toml}. It resolves nothing of Core's
+ * layout (Operator ruling of 25 December 2026, "The caller passes the ledger path").
  *
  * <p>Classification looks at the path relative to the project root, lexically; the callers pass paths composed under the root and never
  * a resolved real path. A path with a {@code .} or {@code ..} segment is in no class.
@@ -45,35 +47,12 @@ public final class Allowlist {
     PROJECT_ROOT(EnumSet.of(OpenMode.STAT, OpenMode.REALPATH)),
     /** {@code kitty-specs/}: listed for Mission directory names. */
     SPECS_DIR(EnumSet.of(OpenMode.STAT, OpenMode.LIST, OpenMode.REALPATH)),
-    /** {@code kitty-specs/<mission>/}: the Mission's own primary directory, stat-ed and resolved only. */
+    /** A Mission directory, or a directory on the way to one: stat-ed and resolved only. */
     MISSION_DIR(EnumSet.of(OpenMode.STAT, OpenMode.REALPATH)),
-    /** The Mission's own primary {@code meta.json}. */
+    /** The Mission's {@code meta.json}. */
     MISSION_META(EnumSet.of(OpenMode.READ, OpenMode.STAT)),
-    /** The Mission's own primary {@code lanes.json}, read only when the topology has to be classified. */
-    LANES_JSON(EnumSet.of(OpenMode.READ, OpenMode.STAT)),
-    /** {@code status.events.jsonl} of the resolved read directory (primary or coordination). */
-    LEDGER(EnumSet.of(OpenMode.READ, OpenMode.STAT)),
-    /** {@code .worktrees/}: listed for names only. */
-    WORKTREES_DIR(EnumSet.of(OpenMode.STAT, OpenMode.LIST)),
-    /** {@code .worktrees/<slug>-<mid8>-coord/}: stat-ed only. */
-    COORD_ROOT(EnumSet.of(OpenMode.STAT)),
-    /** {@code .worktrees/<slug>-<mid8>-coord/kitty-specs/<slug>-<mid8>/}: stat-ed and resolved only. */
-    COORD_MISSION_DIR(EnumSet.of(OpenMode.STAT, OpenMode.REALPATH)),
-    /**
-     * {@code .worktrees/<slug>-<mid8>-coord/kitty-specs/<slug>-<mid8>/meta.json}: stat-ed for its existence only (DD-105: the oracle
-     * reads the coordination folder when it holds a {@code meta.json}); its content is never read.
-     */
-    COORD_META(EnumSet.of(OpenMode.STAT)),
-    /** {@code .kittify/config.yaml}: {@code project.slug}; resolved (REALPATH) to prove {@code .kittify} stays inside the project root. */
-    CONFIG_YAML(EnumSet.of(OpenMode.READ, OpenMode.STAT, OpenMode.REALPATH)),
-    /** {@code .kittify/metadata.yaml}: {@code spec_kitty.version} and {@code spec_kitty.schema_version}. */
-    METADATA_YAML(EnumSet.of(OpenMode.READ, OpenMode.STAT, OpenMode.REALPATH)),
-    /** {@code .git}: a directory, or a pointer file with a {@code gitdir:} line. */
-    GIT_POINTER(EnumSet.of(OpenMode.READ, OpenMode.STAT)),
-    /** {@code .git/HEAD}. */
-    GIT_HEAD(EnumSet.of(OpenMode.READ, OpenMode.STAT)),
-    /** The single file {@code HEAD} of the directory a {@code .git} pointer file names: outside the root only; in-root {@code .git/refs} and {@code .git/worktrees} stay off the list. */
-    GITDIR_HEAD(EnumSet.of(OpenMode.READ, OpenMode.STAT, OpenMode.REALPATH));
+    /** The Mission's status log {@code status.events.jsonl}. */
+    LEDGER(EnumSet.of(OpenMode.READ, OpenMode.STAT));
 
     private final Set<OpenMode> modes;
 
@@ -91,42 +70,24 @@ public final class Allowlist {
   /** One line of the allowlist as the README states it: the class, its path pattern, and what it is read for. */
   public record Entry(PathClass pathClass, String pattern, String purpose) {}
 
-  /** The allowlist, in the order of FR-010 items 1-6 followed by the listings and the stat. The README's fenced list equals {@link #PATTERNS}. */
+  /** The allowlist: the two files read, then the listing. The README's fenced list equals {@link #PATTERNS}. */
   public static final List<Entry> ENTRIES =
       List.of(
-          new Entry(PathClass.LEDGER, "<read-dir>/status.events.jsonl", "the event ledger of the resolved read directory"),
-          new Entry(PathClass.MISSION_META, "<primary-dir>/meta.json", "identity, dates and stored topology, from the Mission's own primary directory only"),
-          new Entry(PathClass.LANES_JSON, "<primary-dir>/lanes.json", "the lanes signal, only when the topology is absent and must be classified"),
-          new Entry(PathClass.CONFIG_YAML, ".kittify/config.yaml", "project.slug"),
-          new Entry(PathClass.METADATA_YAML, ".kittify/metadata.yaml", "spec_kitty.version and spec_kitty.schema_version"),
-          new Entry(PathClass.GIT_HEAD, ".git/HEAD", "the branch name, when .git is a directory"),
-          new Entry(PathClass.GIT_POINTER, ".git (pointer file) and <gitdir>/HEAD", "the branch name, when .git is a pointer file: its gitdir line and the one file HEAD of that directory"),
-          new Entry(PathClass.SPECS_DIR, "kitty-specs/ (names only)", "the Mission directory names"),
-          new Entry(PathClass.WORKTREES_DIR, ".worktrees/ (names only)", "listing for the coordination worktree roots"),
-          new Entry(PathClass.COORD_MISSION_DIR, ".worktrees/<slug>-<mid8>-coord/kitty-specs/<slug>-<mid8>/ (stat only)", "whether the coordination Mission directory exists"),
-          new Entry(PathClass.COORD_META, ".worktrees/<slug>-<mid8>-coord/kitty-specs/<slug>-<mid8>/meta.json (stat only)", "whether the coordination Mission directory holds a meta.json (existence only; never opened)"));
+          new Entry(PathClass.LEDGER, "<mission-dir>/status.events.jsonl", "the status log of the Mission directory"),
+          new Entry(PathClass.MISSION_META, "<mission-dir>/meta.json", "the Mission's identity as created"),
+          new Entry(PathClass.SPECS_DIR, "kitty-specs/ (names only)", "the Mission directories the overview lists"));
 
   /** The path patterns of {@link #ENTRIES}, in order: the form the README parity test compares. */
   public static final List<String> PATTERNS = ENTRIES.stream().map(Entry::pattern).toList();
 
-  private static final String SEGMENT = "[^/]+";
+  private static final String DIR = "[^/]+(?:/[^/]+)*";
   private static final List<ClassPattern> CLASSIFIERS =
       List.of(
           new ClassPattern(PathClass.PROJECT_ROOT, ""),
           new ClassPattern(PathClass.SPECS_DIR, "kitty-specs"),
-          new ClassPattern(PathClass.MISSION_DIR, "kitty-specs/" + SEGMENT),
-          new ClassPattern(PathClass.MISSION_META, "kitty-specs/" + SEGMENT + "/meta\\.json"),
-          new ClassPattern(PathClass.LANES_JSON, "kitty-specs/" + SEGMENT + "/lanes\\.json"),
-          new ClassPattern(PathClass.LEDGER, "kitty-specs/" + SEGMENT + "/status\\.events\\.jsonl"),
-          new ClassPattern(PathClass.WORKTREES_DIR, "\\.worktrees"),
-          new ClassPattern(PathClass.COORD_ROOT, "\\.worktrees/" + SEGMENT + "-coord"),
-          new ClassPattern(PathClass.COORD_MISSION_DIR, "\\.worktrees/" + SEGMENT + "-coord/kitty-specs/" + SEGMENT),
-          new ClassPattern(PathClass.LEDGER, "\\.worktrees/" + SEGMENT + "-coord/kitty-specs/" + SEGMENT + "/status\\.events\\.jsonl"),
-          new ClassPattern(PathClass.COORD_META, "\\.worktrees/" + SEGMENT + "-coord/kitty-specs/" + SEGMENT + "/meta\\.json"),
-          new ClassPattern(PathClass.CONFIG_YAML, "\\.kittify/config\\.yaml"),
-          new ClassPattern(PathClass.METADATA_YAML, "\\.kittify/metadata\\.yaml"),
-          new ClassPattern(PathClass.GIT_POINTER, "\\.git"),
-          new ClassPattern(PathClass.GIT_HEAD, "\\.git/HEAD"));
+          new ClassPattern(PathClass.MISSION_META, DIR + "/meta\\.json"),
+          new ClassPattern(PathClass.LEDGER, DIR + "/status\\.events\\.jsonl"),
+          new ClassPattern(PathClass.MISSION_DIR, DIR));
 
   private static final String OUTSIDE = "<outside>/";
 
@@ -142,8 +103,8 @@ public final class Allowlist {
   public static Optional<PathClass> classify(Path root, Path path) {
     String relative = describe(root, path);
     if (relative.startsWith(OUTSIDE)) {
-      // The one place outside the project root that is read: the HEAD of the git directory a .git pointer file names.
-      return relative.equals(OUTSIDE + "HEAD") ? Optional.of(PathClass.GITDIR_HEAD) : Optional.empty();
+      // nothing outside the project root is read
+      return Optional.empty();
     }
     for (String segment : relative.split("/", -1)) {
       if (segment.equals(".") || segment.equals("..")) {

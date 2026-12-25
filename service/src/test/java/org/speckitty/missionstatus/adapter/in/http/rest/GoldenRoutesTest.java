@@ -15,9 +15,9 @@ import org.speckitty.missionstatus.testsupport.GoldenComparison;
 import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 
 /**
- * AC-1a, AC-2a over HTTP and NFR-005: for every python-golden fixture the RAW body of the two JSON routes equals the committed golden
- * byte for byte, or is the refusal the golden records (status 500, code by the Python exception class), with the documented
- * divergences applied exactly as the port-level golden suite applies them.
+ * AC-1a, AC-2a over HTTP and NFR-005: for every golden fixture the RAW body of the Mission listing equals the committed golden byte for
+ * byte, or is the refusal the golden records (status 500, code by the exception class it names), with the documented divergences
+ * applied exactly as the port-level golden suite applies them.
  */
 class GoldenRoutesTest {
 
@@ -30,11 +30,11 @@ class GoldenRoutesTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("fixtures")
-  void bothRoutesServeTheGoldenBytesOrTheRecordedRefusal(TreeFixture fixture) {
+  void theListingServesTheGoldenBytesOrTheRecordedRefusal(TreeFixture fixture) {
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromTreeRecording(fixture.dir());
     try (HttpHarness server = HttpHarness.start(built)) {
-      for (String file : new String[] {ConformanceTree.PROJECT_GOLDEN, ConformanceTree.MISSIONS_GOLDEN}) {
-        String path = file.equals(ConformanceTree.PROJECT_GOLDEN) ? "/api/v1/project" : "/api/v1/missions?pageSize=" + GoldenComparison.GOLDEN_PAGE_SIZE;
+      for (String file : new String[] {ConformanceTree.MISSIONS_GOLDEN}) {
+        String path = "/api/v1/missions?pageSize=" + GoldenComparison.GOLDEN_PAGE_SIZE;
         byte[] golden = ConformanceTree.golden(fixture, file);
         HttpHarness.Response response = server.get(path);
         String exception = GoldenComparison.refusalException(golden);

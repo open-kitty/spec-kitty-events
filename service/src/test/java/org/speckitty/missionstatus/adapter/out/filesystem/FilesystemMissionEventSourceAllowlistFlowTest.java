@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.missionstatus.adapter.out.filesystem.Allowlist.Access;
 import org.speckitty.missionstatus.adapter.out.filesystem.Allowlist.OpenMode;
 import org.speckitty.missionstatus.adapter.out.filesystem.Allowlist.PathClass;
+import org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
@@ -31,8 +32,9 @@ import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
  * The flow-level allowlist and read-only checks (AC-10a, AC-16a..16d): the full fixture flow through the real service over the real
- * source, under the recorder. Every access is on the allowlist and read-only, the coordination Mission is read from its coordination
- * directory only, and the project is the same after as before. The HTTP flow is re-run in WP20.
+ * source, under the recorder. Every access is on the allowlist and read-only, each Mission is read from the directory the listing or the
+ * caller names and from nowhere the service would resolve by itself (Operator ruling of 25 December 2026, "The caller passes the ledger
+ * path"), and the project is the same after as before. The HTTP flow is re-run in WP20.
  */
 class FilesystemMissionEventSourceAllowlistFlowTest {
 
@@ -69,18 +71,24 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
     AdapterServiceHarness.write(beta.resolve("status.events.jsonl"), AdapterServiceHarness.laneRow(1, "WP09", "planned", "claimed"));
     Path coord = root.resolve(COORD_DIR);
     AdapterServiceHarness.write(coord.resolve("status.events.jsonl"), AdapterServiceHarness.laneRow(1, "WP01", "planned", "claimed") + AdapterServiceHarness.laneRow(2, "WP01", "claimed", "in_progress"));
-    AdapterServiceHarness.write(coord.resolve("meta.json"), "{\"decoy\":\"coordination copy\"}");
+    AdapterServiceHarness.write(coord.resolve("meta.json"), Rows.meta(Rows.BETA_ID, COORD_NAME, "2026-09-02T09:00:00+00:00"));
+    AdapterServiceHarness.write(coord.resolve("lanes.json"), "{\"decoy\":\"never read\"}");
     AdapterServiceHarness.write(coord.resolve("tasks/WP01.md"), "decoy");
   }
 
-  /** The whole fixture flow: all three routes through {@code MissionStatusQuery}, plus a Mission-scoped and an unscoped stream. */
+  /**
+   * The whole fixture flow: the listing and a Mission history through {@code MissionStatusQuery}, plus a Mission-scoped and an unscoped
+   * stream. The caller names alpha's own directory and, for the coordination Mission, its coordination directory.
+   */
   static void runFlow(AdapterServiceHarness h) throws Exception {
-    h.query.project();
+    MissionDirectory alpha = new MissionDirectory("kitty-specs/" + AdapterServiceHarness.ALPHA);
+    MissionDirectory beta = new MissionDirectory(COORD_DIR);
     h.overviews();
+    h.query.missionHistory(Rows.ALPHA_ID, alpha);
     h.query.changesSince(new StreamScope.All(), Optional.empty());
-    for (String id : List.of(Rows.ALPHA_ID, Rows.BETA_ID)) {
-      h.query.changesSince(new StreamScope.OneMission(new MissionId(id)), Optional.of(StreamCursor.start()));
-      try (Subscription scoped = h.query.subscribe(new StreamScope.OneMission(new MissionId(id)), Optional.of(StreamCursor.start()))) {
+    for (StreamScope scope : List.of(StreamScope.mission(new MissionId(Rows.ALPHA_ID), alpha), StreamScope.mission(new MissionId(Rows.BETA_ID), beta))) {
+      h.query.changesSince(scope, Optional.of(StreamCursor.start()));
+      try (Subscription scoped = h.query.subscribe(scope, Optional.of(StreamCursor.start()))) {
         h.executor.tick();
         h.clock.advance(java.time.Duration.ofSeconds(2));
         h.executor.tick();
@@ -105,25 +113,25 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
     List<String> paths = accesses.stream().filter(a -> a.mode() == OpenMode.READ).map(Access::path).distinct().toList();
     assertThat(paths)
         .contains(
-            ".kittify/config.yaml",
-            ".kittify/metadata.yaml",
-            ".git/HEAD",
             "kitty-specs/" + AdapterServiceHarness.ALPHA + "/meta.json",
             "kitty-specs/" + AdapterServiceHarness.ALPHA + "/status.events.jsonl",
             "kitty-specs/" + COORD_NAME + "/meta.json",
+            "kitty-specs/" + COORD_NAME + "/status.events.jsonl",
+            COORD_DIR + "/meta.json",
             COORD_DIR + "/status.events.jsonl");
-    assertThat(paths).noneMatch(path -> path.endsWith(".md") || path.endsWith("status.json") || path.endsWith("config.toml"));
+    assertThat(paths).noneMatch(path -> path.endsWith(".md") || path.endsWith("status.json") || path.endsWith("config.toml") || path.startsWith(".kittify/") || path.startsWith(".git"));
   }
 
-  /** A read (not a stat) of the coordination copy of {@code meta.json}, or of the primary ledger of the coordination Mission. */
+  /**
+   * An access the service would have made only by resolving Core's layout itself: {@code lanes.json}, or anything under {@code .worktrees/}
+   * outside the one directory the caller named.
+   */
   static List<String> wrongDirectory(List<Access> accesses) {
     List<String> wrong = new ArrayList<>();
     for (Access access : accesses) {
       String path = access.path();
-      // DD-105: the coordination meta.json is stat-ed for its existence; only an open of it is a wrong read
-      boolean coordinationMeta = access.mode() != OpenMode.STAT && path.startsWith(".worktrees/") && path.endsWith("/meta.json");
-      boolean primaryLedgerOfCoordMission = path.equals("kitty-specs/" + COORD_NAME + "/status.events.jsonl");
-      if (coordinationMeta || primaryLedgerOfCoordMission) {
+      boolean resolved = path.endsWith("lanes.json") || (path.startsWith(".worktrees") && !path.startsWith(COORD_DIR) && !COORD_DIR.startsWith(path));
+      if (resolved) {
         wrong.add(access.mode() + " " + path);
       }
     }
@@ -138,18 +146,17 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
   }
 
   @Test
-  void aReadOfTheCoordinationMetaJsonIsFlaggedByTheRecorderPositiveControl() throws Exception {
+  void aReadOfLanesJsonIsFlaggedByTheRecorderPositiveControl() throws Exception {
     runFlow(harness);
-    harness.recorder.record(root.resolve(COORD_DIR).resolve("meta.json"), OpenMode.READ);
+    harness.recorder.record(root.resolve(COORD_DIR).resolve("lanes.json"), OpenMode.READ);
     assertThat(harness.recorder.violations()).hasSize(1);
     assertThat(wrongDirectory(harness.recorder.accesses())).hasSize(1);
   }
 
   @Test
-  void aReadOfThePrimaryLedgerOfTheCoordinationMissionIsFlaggedAsTheWrongDirectory() throws Exception {
+  void aLookAtACoordinationWorktreeTheCallerDidNotNameIsFlaggedAsResolvedPositiveControl() throws Exception {
     runFlow(harness);
-    harness.recorder.record(root.resolve("kitty-specs").resolve(COORD_NAME).resolve("status.events.jsonl"), OpenMode.READ);
-    assertThat(harness.recorder.violations()).as("on the allowlist as a class").isEmpty();
+    harness.recorder.record(root.resolve(".worktrees/" + AdapterServiceHarness.ALPHA + "-coord"), OpenMode.STAT);
     assertThat(wrongDirectory(harness.recorder.accesses())).hasSize(1);
   }
 
@@ -184,7 +191,7 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
       runFlow(h);
       assertThat(h.recorder.accesses()).as("drain=[" + drain.strip() + "]").noneMatch(access -> access.path().endsWith("config.toml"));
       assertThat(h.recorder.violations()).isEmpty();
-      answers.add(h.query.project() + "|" + h.overviews());
+      answers.add(h.overviews().toString());
     }
     assertThat(answers).hasSize(3);
     assertThat(answers.get(1)).isEqualTo(answers.get(0));
@@ -228,7 +235,7 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
   @Test
   void aProjectWhoseDirectoriesAreReadOnlyIsServedTheSame() throws Exception {
     assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "POSIX permissions are unavailable on this file system (Windows)");
-    String expected = harness.query.project() + "|" + harness.overviews();
+    String expected = harness.overviews().toString();
     List<Path> directories;
     try (Stream<Path> walk = Files.walk(root)) {
       directories = walk.filter(Files::isDirectory).toList();
@@ -257,7 +264,7 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
         skip("read-only directories are not enforced here (running as root, or a file system that ignores permissions)");
       }
       AdapterServiceHarness readOnlyRun = new AdapterServiceHarness(root);
-      assertThat(readOnlyRun.query.project() + "|" + readOnlyRun.overviews()).isEqualTo(expected);
+      assertThat(readOnlyRun.overviews().toString()).isEqualTo(expected);
       assertThat(readOnlyRun.recorder.violations()).isEmpty();
     } finally {
       for (Path directory : directories) {

@@ -31,7 +31,7 @@ class HostOriginFilterTest {
   private record Outcome(int status, boolean passed, String body, String contentType) {}
 
   private Outcome run(String host, String origin, String... extraHeaders) throws ServletException, IOException {
-    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/project");
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/missions");
     if (host != null) {
       request.addHeader("Host", host);
     }
@@ -100,7 +100,7 @@ class HostOriginFilterTest {
   @Test
   void aPortNotYetKnownRefusesEverything() throws Exception {
     HostOriginFilter beforeBind = new HostOriginFilter(() -> -1, JsonMapper.builder().build());
-    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/project");
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/missions");
     request.addHeader("Host", "127.0.0.1:-1");
     MockHttpServletResponse response = new MockHttpServletResponse();
     beforeBind.doFilter(request, response, new MockFilterChain());
@@ -126,9 +126,9 @@ class HostOriginFilterTest {
   @Test
   void anErrorDispatchIsGuardedAndARequestThatAlreadyPassedPassesItsErrorRedispatchOnce() throws Exception {
     // a foreign Host on an ERROR dispatch (the container's own sendError) is refused
-    MockHttpServletRequest foreign = new MockHttpServletRequest("TRACE", "/api/v1/project");
+    MockHttpServletRequest foreign = new MockHttpServletRequest("TRACE", "/api/v1/missions");
     foreign.setDispatcherType(jakarta.servlet.DispatcherType.ERROR);
-    foreign.setAttribute("jakarta.servlet.error.request_uri", "/api/v1/project");
+    foreign.setAttribute("jakarta.servlet.error.request_uri", "/api/v1/missions");
     foreign.addHeader("Host", "evil.example");
     MockHttpServletResponse refused = new MockHttpServletResponse();
     AtomicInteger passed = new AtomicInteger();

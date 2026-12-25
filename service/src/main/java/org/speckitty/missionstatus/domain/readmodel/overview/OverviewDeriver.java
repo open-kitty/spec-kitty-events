@@ -1,28 +1,33 @@
 package org.speckitty.missionstatus.domain.readmodel.overview;
 
-import java.time.Instant;
-import java.util.Collection;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.Lane;
+import org.speckitty.missionstatus.domain.model.CodePoints;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.PyText;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.WpState;
+import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 
-/** The derivations of FR-005, against {@code build_overview} and the contract text. */
+/**
+ * The overview of one Mission from its identity and the reduction of its status log. It serves what the record holds and counts it; it
+ * derives no lifecycle status, progress, lane count, blockage or next action (Operator rulings of 25 December 2026: "a simple ledger, no
+ * additional state logic or calculated states", "only serve what can be shown from the events itself"). Interpreting a Mission's work
+ * packages under their lifecycle is Core's.
+ */
 public final class OverviewDeriver {
-
-  private static final String REVIEW_THEN_ACCEPT = "Run /spec-kitty.review in your coding agent, then: spec-kitty accept --mission %s";
-  private static final String CONSOLIDATE = "Run: spec-kitty consolidate --mission %s";
-  private static final Lane[] ACTIVE = {Lane.CLAIMED, Lane.IN_PROGRESS, Lane.FOR_REVIEW, Lane.IN_REVIEW, Lane.APPROVED};
-  private static final Lane[] OPEN = {Lane.PLANNED, Lane.BLOCKED};
 
   private OverviewDeriver() {}
 
-  public static MissionOverview derive(MissionMeta meta, StatusSnapshot snapshot, StreamCursor streamCursor) {
-    Map<Lane, Integer> counts = snapshot.laneCounts();
-    int wpTotal = snapshot.workPackages().size();
+  /** What a read log records, as the overview serves it: from the reduction and the cursor of the terminated prefix it describes. */
+  public static RecordView view(StatusSnapshot snapshot, StreamCursor streamCursor) {
+    return new RecordView(
+        workPackages(snapshot.workPackages()), snapshot.stateCounts(), snapshot.workPackages().size(), snapshot.lastEventId(), snapshot.eventCount(), streamCursor);
+  }
+
+  /** The overview: the identity from {@code meta.json}, and the record members only when the log was read ({@code record} is null otherwise). */
+  public static MissionOverview derive(MissionMeta meta, LedgerState ledger, RecordView record) {
     String friendlyName = PyText.isBlank(meta.friendlyName()) ? meta.slug() : PyText.strip(meta.friendlyName());
     return new MissionOverview(
         meta.missionId(),
@@ -32,74 +37,25 @@ public final class OverviewDeriver {
         meta.displayNumber(),
         meta.missionType(),
         meta.targetBranch(),
-        meta.topology(),
         meta.createdAt(),
-        counts,
-        wpTotal,
-        counts.get(Lane.BLOCKED),
-        ProgressCalculator.compute(snapshot),
-        lifecycleStatus(counts, wpTotal, meta.discardedAt(), meta.acceptedAt()),
-        meta.acceptedAt(),
-        meta.mergedAt(),
-        meta.discardedAt(),
-        snapshot.lastEventId(),
-        lastActivityAt(snapshot.workPackages().values().stream().map(WpState::lastTransitionAt).toList()),
-        snapshot.eventCount(),
-        streamCursor,
-        nextAction(meta.slug(), meta.acceptedAt(), meta.hasBaseline(), counts));
+        ledger,
+        record);
   }
 
-  private static int count(Map<Lane, Integer> counts, Lane... lanes) {
-    int total = 0;
-    for (Lane lane : lanes) {
-      total += counts.get(lane);
-    }
-    return total;
+  /** The overview of a Mission whose log was read, from its reduction. */
+  public static MissionOverview derive(MissionMeta meta, StatusSnapshot snapshot, StreamCursor streamCursor) {
+    return derive(meta, LedgerState.READ, view(snapshot, streamCursor));
   }
 
-  /** Contract rules in order: discarded, then no work packages, then active, planned, and finally active until accepted. */
-  static LifecycleStatus lifecycleStatus(Map<Lane, Integer> counts, int wpTotal, String discardedAt, String acceptedAt) {
-    if (discardedAt != null) {
-      return LifecycleStatus.DISCARDED;
-    }
-    if (wpTotal == 0) {
-      return LifecycleStatus.DRAFT;
-    }
-    if (count(counts, ACTIVE) > 0) {
-      return LifecycleStatus.ACTIVE;
-    }
-    if (count(counts, OPEN) > 0) {
-      return LifecycleStatus.PLANNED;
-    }
-    return acceptedAt != null ? LifecycleStatus.DONE : LifecycleStatus.ACTIVE;
+  /** One entry per work package the record holds, in code-point order of the work package id. */
+  static List<WorkPackageState> workPackages(Map<String, WpState> states) {
+    List<WorkPackageState> out = new ArrayList<>();
+    states.forEach((wpId, state) -> out.add(of(wpId, state)));
+    out.sort((left, right) -> CodePoints.compare(left.wpId(), right.wpId()));
+    return out;
   }
 
-  /** The maximum by parsed instant, the first on ties, served as that value's own text; null when there is none. */
-  public static String lastActivityAt(Collection<String> values) {
-    String best = null;
-    Instant bestInstant = null;
-    for (String value : values) {
-      if (value == null || value.isEmpty()) {
-        continue;
-      }
-      Instant instant = Instants.parse(value);
-      if (bestInstant == null || instant.isAfter(bestInstant)) {
-        best = value;
-        bestInstant = instant;
-      }
-    }
-    return best;
-  }
-
-  static String nextAction(String slug, String acceptedAt, boolean hasBaseline, Map<Lane, Integer> counts) {
-    if (acceptedAt != null) {
-      return null;
-    }
-    if (hasBaseline) {
-      return REVIEW_THEN_ACCEPT.formatted(slug);
-    }
-    int total = counts.values().stream().mapToInt(Integer::intValue).sum();
-    boolean finished = total > 0 && count(counts, Lane.DONE, Lane.CANCELED) == total && counts.get(Lane.DONE) > 0;
-    return finished ? CONSOLIDATE.formatted(slug) : null;
+  private static WorkPackageState of(String wpId, WpState state) {
+    return new WorkPackageState(wpId, state.state(), state.definition(), state.lastEventId(), state.lastTransitionAt());
   }
 }

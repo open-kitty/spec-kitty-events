@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-12-24T09:00:00+00:00",
+  "friendly_name": "Fixture anomalies",
+  "mission_id": "01J38000000000000000000002",
+  "mission_number": null,
+  "mission_slug": "referenced-anomalies",
+  "mission_type": "research",
+  "slug": "referenced-anomalies",
+  "target_branch": "main"
+}

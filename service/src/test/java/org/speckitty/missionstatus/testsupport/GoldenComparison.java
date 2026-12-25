@@ -8,7 +8,7 @@ import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.testsupport.ConformanceTree.TreeFixture;
 
 /**
- * Runs one fixture's two reads through an inbound port and compares each with its committed golden: a served document by RAW bytes
+ * Runs one fixture's read through an inbound port and compares it with its committed golden: a served document by RAW bytes
  * ({@link CanonicalJson#assertBodyEqualsGolden}), a refusal by the code its Python exception class implies. The golden suite (over the
  * real filesystem adapter) and the AC-2a hook (over whichever source the selector holds) share it, so the two cannot disagree.
  */
@@ -28,22 +28,12 @@ public final class GoldenComparison {
    * The divergences of the golden suite that are not tagged {@code knownDivergence} in the manifest (that tag is WP07's and covers
    * only the L4b fixture). Each one is a design decision of the spec or the decision record, asserted exactly rather than skipped.
    */
-  public static final Map<String, Divergence> REPORTED_DIVERGENCES =
-      Map.of(
-          "projection/strict-field-refused#project.json",
-          new Divergence("spec FR-004 row `projection`: the Java answer to a non-nullable strict field holding a token-shaped value is the 500 of rows L3a and L3b on both reads, where the oracle's project builder serves", DiagnosticCode.PROJECTION_REFUSED, null, null),
-          "project-header/git-pointer-file#project.json",
-          new Divergence("DD-101: HEAD is read through a gitdir pointer only when the gitdir lies outside the project root; the oracle follows an in-root one", null, "\"currentBranch\":\"main\"", "\"currentBranch\":null"));
+  public static final Map<String, Divergence> REPORTED_DIVERGENCES = Map.of();
 
   /** How much a verification covered. */
   public record Report(int documents, int bodiesEqual, int refusalsMatched, int divergencesHandled) {}
 
   private GoldenComparison() {}
-
-  /** The {@code Project} body the service gives, as canonical bytes. */
-  public static byte[] projectBody(MissionStatusQuery query) {
-    return CanonicalJson.toBytes(GoldenDocuments.project(query.project()));
-  }
 
   /** The first {@code MissionOverviewPage} body the service gives, as canonical bytes. */
   public static byte[] missionsBody(MissionStatusQuery query) {
@@ -87,7 +77,7 @@ public final class GoldenComparison {
     int equal = 0;
     int refusals = 0;
     int divergences = 0;
-    for (String file : new String[] {ConformanceTree.PROJECT_GOLDEN, ConformanceTree.MISSIONS_GOLDEN}) {
+    for (String file : new String[] {ConformanceTree.MISSIONS_GOLDEN}) {
       byte[] golden = ConformanceTree.golden(fixture, file);
       if (golden == null) {
         throw new AssertionError(fixture.key() + ": the golden " + file + " is missing");
@@ -95,7 +85,7 @@ public final class GoldenComparison {
       String exception = refusalException(golden);
       Divergence divergence = REPORTED_DIVERGENCES.get(fixture.key() + "#" + file);
       try {
-        byte[] body = file.equals(ConformanceTree.PROJECT_GOLDEN) ? projectBody(query) : missionsBody(query);
+        byte[] body = missionsBody(query);
         if (exception != null) {
           throw new AssertionError(fixture.key() + " " + file + ": Python raised " + exception + " but the service served a document");
         }

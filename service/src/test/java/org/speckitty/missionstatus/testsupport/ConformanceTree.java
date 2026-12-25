@@ -13,22 +13,20 @@ import java.util.Map;
 /**
  * The committed conformance tree of the golden work package ({@code src/test/resources/conformance}): the manifest, the fixture trees
  * and their goldens, {@code resolver-cases.json}. Read from the test classpath, which Gradle serves as a directory. Nothing here
- * writes; the fixtures are copied into scratch directories by {@link ProjectHeaderMaterialisation} before anything reads them.
+ * writes; the fixtures are copied into scratch directories by {@link FixtureMaterialisation} before anything reads them.
  */
 public final class ConformanceTree {
 
   public static final String MANIFEST = "manifest.json";
-  public static final String RESOLVER_CASES = "resolver-cases.json";
   public static final String GOLDEN_DIR = "golden";
   public static final String MISSIONS_GOLDEN = "missions.json";
-  public static final String PROJECT_GOLDEN = "project.json";
   public static final String TAG_JAVA_ONLY = "javaOnly";
   public static final String TAG_KNOWN_DIVERGENCE = "knownDivergence";
-  public static final String PARITY_GOLDEN = "python-golden";
+  public static final String PARITY_GOLDEN = "golden";
   public static final String PARITY_JAVA_ONLY = "java-only";
 
-  /** One fixture of the manifest. {@code headText} is the exact HEAD text a project-header fixture installs (else null). */
-  public record TreeFixture(String tag, String name, Path dir, String parity, List<String> tags, String readDirectoryClass, String headText) {
+  /** One fixture of the manifest. */
+  public record TreeFixture(String tag, String name, Path dir, String parity, List<String> tags) {
 
     public String key() {
       return tag + "/" + name;
@@ -85,7 +83,7 @@ public final class ConformanceTree {
         Map<String, Object> fixture = (Map<String, Object>) rawFixture;
         String name = (String) fixture.get("name");
         List<String> tags = fixture.containsKey("tags") ? ((List<Object>) fixture.get("tags")).stream().map(Object::toString).toList() : List.of();
-        fixtures.add(new TreeFixture(tag, name, root.resolve(tag).resolve(name), parity, tags, (String) fixture.get("readDirectoryClass"), (String) fixture.get("headText")));
+        fixtures.add(new TreeFixture(tag, name, root.resolve(tag).resolve(name), parity, tags));
       }
       classes.add(new ClassEntry(tag, parity, (String) entry.get("property"), List.copyOf(fixtures)));
     }
@@ -104,15 +102,6 @@ public final class ConformanceTree {
   public static byte[] golden(TreeFixture fixture, String file) {
     Path path = fixture.dir().resolve(GOLDEN_DIR).resolve(file);
     return Files.isRegularFile(path) ? read(path) : null;
-  }
-
-  @SuppressWarnings("unchecked")
-  public static List<Map<String, Object>> resolverCases() {
-    List<Map<String, Object>> rows = new ArrayList<>();
-    for (Object row : (List<Object>) CanonicalJson.parse(read(root().resolve(RESOLVER_CASES)))) {
-      rows.add((Map<String, Object>) row);
-    }
-    return List.copyOf(rows);
   }
 
   static byte[] read(Path file) {

@@ -15,7 +15,9 @@ import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
  * The generator of the performance fixture: {@code count} Missions with synthetic ULIDs, ledgers of mixed length (2 to about 150 rows),
- * several work packages in different lanes whose rows are interleaved, written as a temporary project tree at test time. The seed is
+ * several work packages in different lanes whose rows are interleaved, written as a temporary project tree at test time. One Mission in
+ * four ({@link #isEvents12}) is written for Events 12, as every Mission Core holds today is: its lane rows carry no {@code definition}, so
+ * the overview lists it {@code ledger: events_12} and must judge it once per state of its log, not on every request (#387). The seed is
  * fixed, so two runs produce the same bytes. Nothing it makes is committed (the repository is public).
  */
 public final class MissionCorpus {
@@ -36,6 +38,20 @@ public final class MissionCorpus {
   /** The synthetic ULID of Mission {@code index} (26 characters of the ULID alphabet). */
   public static String missionId(int index) {
     return "01J" + String.format("%023d", index + 1);
+  }
+
+  /** Whether Mission {@code index} is written for Events 12 (no {@code definition} on its lane rows). Mission 17 and the NFR-004 appends are not. */
+  public static boolean isEvents12(int index) {
+    return index % 4 == 2;
+  }
+
+  /** How many of {@code count} Missions the overview reduces (the others are Events 12 logs, judged and not reduced). */
+  public static int reducible(int count) {
+    int reducible = 0;
+    for (int i = 0; i < count; i++) {
+      reducible += isEvents12(i) ? 0 : 1;
+    }
+    return reducible;
   }
 
   /** The source-neutral description of {@code count} Missions. */
@@ -75,7 +91,8 @@ public final class MissionCorpus {
         continue;
       }
       String[] step = STEPS[progress[p]++];
-      text.append(Rows.status(Rows.id(++serial), at(written), "WP" + String.format("%02d", p + 1), step[0], step[1]));
+      String wpId = "WP" + String.format("%02d", p + 1);
+      text.append(isEvents12(mission) ? Rows.events12(Rows.id(++serial), at(written), wpId, step[0], step[1]) : Rows.status(Rows.id(++serial), at(written), wpId, step[0], step[1]));
       written++;
     }
     if (padded) {

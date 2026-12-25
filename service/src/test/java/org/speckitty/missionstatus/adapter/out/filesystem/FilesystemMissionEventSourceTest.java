@@ -30,7 +30,6 @@ import org.speckitty.missionstatus.domain.model.LedgerLine;
 import org.speckitty.missionstatus.domain.model.LineKind;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.TailClassification;
-import org.speckitty.missionstatus.domain.model.Topology;
 import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
@@ -47,7 +46,7 @@ class FilesystemMissionEventSourceTest {
   Path root;
   RecordingAllowlistAccess recorder;
   FilesystemMissionEventSource source;
-  MissionRef ref = new MissionRef(NAME);
+  MissionRef ref = new MissionRef("kitty-specs/" + NAME);
 
   @BeforeEach
   void setUp() throws IOException {
@@ -107,7 +106,7 @@ class FilesystemMissionEventSourceTest {
     }
     Files.createDirectories(root.resolve("kitty-specs/no-meta-here"));
     AdapterServiceHarness.write(root.resolve("kitty-specs/a-file.txt"), "x");
-    assertThat(source.listMissions()).extracting(MissionRef::name).containsExactly("A-01J03000", "a-01J01000", "b-01J02000", "é-01J04000");
+    assertThat(source.listMissions()).extracting(MissionRef::directory).containsExactly("kitty-specs/A-01J03000", "kitty-specs/a-01J01000", "kitty-specs/b-01J02000", "kitty-specs/é-01J04000");
   }
 
   @Test
@@ -145,12 +144,7 @@ class FilesystemMissionEventSourceTest {
     assertThat(meta.displayNumber()).isEqualTo(42);
     assertThat(meta.missionType()).isEqualTo("software-dev");
     assertThat(meta.targetBranch()).isEqualTo("main");
-    assertThat(meta.topology()).isEqualTo(Topology.LANES);
     assertThat(meta.createdAt()).isEqualTo("2026-09-01T09:00:00+00:00");
-    assertThat(meta.acceptedAt()).isEqualTo("2026-09-02T09:00:00+00:00");
-    assertThat(meta.mergedAt()).isNull();
-    assertThat(meta.discardedAt()).isNull();
-    assertThat(meta.hasBaseline()).isTrue();
   }
 
   @Test
@@ -161,8 +155,7 @@ class FilesystemMissionEventSourceTest {
     assertThat(meta.friendlyName()).isNull();
     assertThat(meta.displayNumber()).isNull();
     assertThat(meta.missionType()).as("typeless Missions read as empty").isNull();
-    assertThat(meta.topology()).isEqualTo(Topology.UNKNOWN);
-    assertThat(meta.hasBaseline()).isFalse();
+
   }
 
   @ParameterizedTest(name = "unsafe slug [{0}] falls back to the directory name")
@@ -268,7 +261,7 @@ class FilesystemMissionEventSourceTest {
     AdapterServiceHarness.write(real.resolve("meta.json"), Rows.meta(ID, NAME, "2026-09-01T09:00:00+00:00"));
     Files.createDirectories(root.resolve("kitty-specs"));
     SymlinkSupport.link(dir(), real);
-    assertThat(source.listMissions()).extracting(MissionRef::name).containsExactly(NAME);
+    assertThat(source.listMissions()).extracting(MissionRef::directory).containsExactly("kitty-specs/" + NAME);
     assertThat(faultOf(() -> source.readMeta(ref))).isEqualTo(Kind.PATH_REFUSED);
     assertThat(faultOf(() -> source.stampLedger(ref))).isEqualTo(Kind.PATH_REFUSED);
     assertThat(faultOf(() -> source.readLedger(ref, LedgerStamp.of()))).isEqualTo(Kind.PATH_REFUSED);
@@ -288,22 +281,23 @@ class FilesystemMissionEventSourceTest {
   }
 
   @Test
-  void aMissionNameThatIsNotOneSafeSegmentIsRefusedBeforeAnyAccess() {
-    for (String hostile : List.of("..", "a/b", "../outside", "")) {
+  void aMissionDirectoryWithASegmentThatIsNotSafeIsRefusedBeforeAnyAccess() {
+    for (String hostile : List.of("..", "a/../b", "../outside", "", "a//b")) {
       recorder.clear();
-      assertThat(faultOf(() -> source.readMeta(new MissionRef(hostile)))).as(hostile).isEqualTo(Kind.PATH_REFUSED);
-      assertThat(faultOf(() -> source.stampLedger(new MissionRef(hostile)))).as(hostile).isEqualTo(Kind.PATH_REFUSED);
+      assertThat(faultOf(() -> source.readMeta(new MissionRef("kitty-specs/" + hostile)))).as(hostile).isEqualTo(Kind.PATH_REFUSED);
+      assertThat(faultOf(() -> source.stampLedger(new MissionRef("kitty-specs/" + hostile)))).as(hostile).isEqualTo(Kind.PATH_REFUSED);
       assertThat(recorder.accesses()).as(hostile).isEmpty();
     }
   }
 
   @Test
-  void aMetaJsonThatBecameUnusableMakesEveryLedgerOperationRowL7() {
+  void aMetaJsonThatBecameUnusableIsRowL7ForTheMetaAndLeavesTheLedgerReadable() {
+    // no ledger operation reads meta.json: the ledger's directory is named, not resolved from the stored topology (#387)
     mission(row(1, "planned", "claimed"));
     AdapterServiceHarness.write(dir().resolve("meta.json"), "not json");
-    assertThat(faultOf(() -> source.stampLedger(ref))).isEqualTo(Kind.META_UNPARSEABLE);
-    assertThat(faultOf(() -> source.readLedger(ref, LedgerStamp.of()))).isEqualTo(Kind.META_UNPARSEABLE);
-    assertThat(faultOf(() -> source.readLedgerFrom(ref, 0))).isEqualTo(Kind.META_UNPARSEABLE);
+    assertThat(faultOf(() -> source.readMeta(ref))).isEqualTo(Kind.META_UNPARSEABLE);
+    assertThat(source.readLedger(ref, source.stampLedger(ref)).lines()).hasSize(1);
+    assertThat(source.readLedgerFrom(ref, 0).lines()).hasSize(1);
   }
 
   // ---- ledger: absent, unreadable (L1, L2) -------------------------------------------------------------------------------------
@@ -374,7 +368,7 @@ class FilesystemMissionEventSourceTest {
     LedgerRead read = source.readLedger(ref, source.stampLedger(ref));
     assertThat(read.tail()).isEqualTo(TailClassification.NONE);
     assertThat(read.lines()).hasSize(4);
-    assertThat(read.lines().get(0).kind()).isInstanceOf(LineKind.Status.class);
+    assertThat(read.lines().get(0).kind()).isInstanceOf(LineKind.Referenced.class);
     assertThat(read.lines().get(1).kind()).isInstanceOf(LineKind.Blank.class);
     assertThat(read.lines().get(3).kind()).isInstanceOf(LineKind.Malformed.class);
     assertThat(read.lines()).extracting(LedgerLine::lineNumber).containsExactly(1L, 2L, 3L, 4L);
@@ -570,47 +564,31 @@ class FilesystemMissionEventSourceTest {
     assertThat(read.lines()).hasSize(2);
   }
 
-  // ---- coordination routing ----------------------------------------------------------------------------------------------------
+  // ---- the caller names the ledger --------------------------------------------------------------------------------------------
 
   @Test
-  void aCoordinationMissionIsReadFromItsCoordinationLedgerAndNeverFromThePrimaryOne() {
+  void theLedgerIsTheOneInTheNamedDirectoryWhateverMetaJsonSaysOfCoordination() {
     AdapterServiceHarness.write(
         dir().resolve("meta.json"),
         "{\"mission_id\":\"" + ID + "\",\"mission_slug\":\"" + NAME + "\",\"target_branch\":\"main\",\"created_at\":\"2026-09-01T09:00:00+00:00\","
             + "\"topology\":\"coord\",\"coordination_branch\":\"kitty/mission-x\"}");
-    AdapterServiceHarness.write(ledger(), row(1, "planned", "claimed"));
+    String primary = row(1, "planned", "claimed");
+    AdapterServiceHarness.write(ledger(), primary);
     Path coord = root.resolve(".worktrees").resolve(NAME + "-coord").resolve("kitty-specs").resolve(NAME);
     String coordText = row(1, "planned", "claimed") + row(2, "claimed", "in_progress");
     AdapterServiceHarness.write(coord.resolve("status.events.jsonl"), coordText);
-    AdapterServiceHarness.write(coord.resolve("meta.json"), "{\"decoy\":true}");
+    AdapterServiceHarness.write(coord.resolve("meta.json"), Rows.meta(ID, NAME, "2026-09-01T09:00:00+00:00"));
 
-    LedgerRead read = source.readLedger(ref, source.stampLedger(ref));
-    assertThat(read.lines()).hasSize(2);
-    assertThat(source.readLedgerFrom(ref, 0).size()).isEqualTo(coordText.length());
-
-    assertThat(recorder.accesses()).extracting(Access::path).doesNotContain("kitty-specs/" + NAME + "/status.events.jsonl");
-    assertThat(recorder.accesses()).extracting(Access::path).noneMatch(path -> path.endsWith("/meta.json") && path.startsWith(".worktrees"));
-    assertThat(recorder.violations()).isEmpty();
-  }
-
-  @Test
-  void aCoordinationTopologyWithoutACoordinationBranchReadsThePrimaryLedger() {
-    AdapterServiceHarness.write(
-        dir().resolve("meta.json"),
-        "{\"mission_id\":\"" + ID + "\",\"target_branch\":\"main\",\"created_at\":\"2026-09-01T09:00:00+00:00\",\"topology\":\"coord\"}");
-    AdapterServiceHarness.write(ledger(), row(1, "planned", "claimed"));
-    Path coord = root.resolve(".worktrees").resolve(NAME + "-coord").resolve("kitty-specs").resolve(NAME);
-    AdapterServiceHarness.write(coord.resolve("status.events.jsonl"), row(1, "planned", "claimed") + row(2, "claimed", "in_progress"));
+    // the listed directory: its own ledger, with no look at a coordination worktree, lanes.json or the stored topology
     assertThat(source.readLedger(ref, source.stampLedger(ref)).lines()).hasSize(1);
-  }
+    assertThat(recorder.accesses()).extracting(Access::path).noneMatch(path -> path.startsWith(".worktrees") || path.endsWith("lanes.json"));
 
-  @Test
-  void aSingleBranchMissionNeverLooksAtItsCoordinationHusk() {
-    AdapterServiceHarness.write(
-        dir().resolve("meta.json"),
-        "{\"mission_id\":\"" + ID + "\",\"target_branch\":\"main\",\"created_at\":\"2026-09-01T09:00:00+00:00\",\"topology\":\"single_branch\",\"coordination_branch\":\"b\"}");
-    AdapterServiceHarness.write(ledger(), row(1, "planned", "claimed"));
-    source.stampLedger(ref);
-    assertThat(recorder.accesses()).extracting(Access::path).noneMatch(path -> path.startsWith(".worktrees"));
+    // the directory a caller names: that one, and nothing of the primary directory
+    recorder.clear();
+    MissionRef named = new MissionRef(".worktrees/" + NAME + "-coord/kitty-specs/" + NAME);
+    assertThat(source.readMeta(named).missionId().value()).isEqualTo(ID);
+    assertThat(source.readLedgerFrom(named, 0).size()).isEqualTo(coordText.length());
+    assertThat(recorder.accesses()).extracting(Access::path).noneMatch(path -> path.startsWith("kitty-specs/"));
+    assertThat(recorder.violations()).isEmpty();
   }
 }

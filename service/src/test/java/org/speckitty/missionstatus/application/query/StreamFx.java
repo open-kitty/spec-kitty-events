@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.application.query;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
@@ -74,8 +75,10 @@ public final class StreamFx {
         .map(
             change ->
                 switch (change.kind()) {
-                  case org.speckitty.missionstatus.domain.model.LineKind.Status status -> status.event().eventId();
-                  case org.speckitty.missionstatus.domain.model.LineKind.Lifecycle lifecycle -> lifecycle.event().eventId();
+                  case org.speckitty.missionstatus.domain.model.LineKind.Mission mission -> mission.event().eventId();
+                  case org.speckitty.missionstatus.domain.model.LineKind.Referenced referenced -> referenced.event().eventId();
+                  case org.speckitty.missionstatus.domain.model.LineKind.Annotation annotation -> annotation.eventId();
+                  case org.speckitty.missionstatus.domain.model.LineKind.Fact fact -> fact.fact().eventId();
                   default -> throw new AssertionError();
                 })
         .toList();
@@ -94,7 +97,7 @@ public final class StreamFx {
   }
 
   public static StreamScope scope(MissionId id) {
-    return StreamScope.mission(id);
+    return Directories.scope(id);
   }
 
   public static Optional<StreamCursor> from(StreamCursor cursor) {

@@ -105,11 +105,15 @@ class StreamGoldenTest {
     }
     List<String> delivered = new ArrayList<>();
     for (SseClient.Event event : scenario.client().events(expected.size(), BOUND)) {
-      delivered.add(JSON.readTree(ValidatedEvents.valid(event).data()).get("eventId").asString());
+      delivered.add(ValidatedEvents.valid(event).eventId());
     }
     assertThat(delivered).as("the rows before the blank line").isEqualTo(expected);
     assertThat(scenario.client().awaitEnd(BOUND)).as("poll_once refused the blank line: the stream closes").isTrue();
-    assertThat(scenario.client().items().stream().filter(item -> item instanceof SseClient.Event).count()).as("nothing after the blank line").isEqualTo(expected.size());
+    // after the rows: one mission-dropped event that says why the stream ended (#387), and no row of the log after the blank line
+    List<SseClient.Event> events = scenario.client().items().stream().filter(item -> item instanceof SseClient.Event).map(item -> (SseClient.Event) item).toList();
+    assertThat(events).as("the rows, then the end").hasSize(expected.size() + 1);
+    assertThat(events.getLast().name()).isEqualTo("mission-dropped");
+    assertThat(events.getLast().data()).contains("\"code\":\"ledger_unparseable\"");
     List<Diagnostic> unparseable = new ArrayList<>(rig.built.handles().diagnostics().stream().filter(d -> d.code() == DiagnosticCode.LEDGER_UNPARSEABLE).toList());
     assertThat(unparseable).hasSize(1);
     assertThat(unparseable.get(0).mid8()).isEqualTo(scenario.missionId().substring(0, 8));

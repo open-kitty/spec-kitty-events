@@ -4,11 +4,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.Lane;
+import org.speckitty.missionstatus.domain.model.DefinitionRef;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
-import org.speckitty.missionstatus.domain.model.Topology;
 import org.speckitty.missionstatus.domain.model.WpState;
 
 /** Test builders with synthetic ULIDs. */
@@ -21,24 +20,22 @@ public final class Fixtures {
   }
 
   public static MissionMeta meta(int number, String createdAt) {
-    return new MissionMeta(new MissionId(ulid(number)), "mission-" + number, "Mission " + number, null, "software-dev", "main", Topology.UNKNOWN, createdAt, null, null, null, false);
+    return new MissionMeta(new MissionId(ulid(number)), "mission-" + number, "Mission " + number, null, "software-dev", "main", createdAt);
   }
 
-  public static MissionMeta meta(String slug, String friendly, String accepted, String discarded, boolean baseline) {
-    return new MissionMeta(new MissionId(ulid(1)), slug, friendly, 12, "software-dev", "main", Topology.LANES, "2026-09-01T10:00:00Z", accepted, null, discarded, baseline);
+  public static MissionMeta meta(String slug, String friendly) {
+    return new MissionMeta(new MissionId(ulid(1)), slug, friendly, 12, "software-dev", "main", "2026-09-01T10:00:00Z");
   }
 
-  public static WpState wp(Lane lane, String lastTransitionAt) {
-    return new WpState(lane, lastTransitionAt, lastTransitionAt == null ? null : "E-" + lane.wire(), 0, null, null, null);
-  }
+  public static final DefinitionRef DEFINITION = new DefinitionRef("research-inquiry", "charter:research-inquiry", "1");
 
-  /** A snapshot of work packages WP01.. in the given lanes, all transitioned at the same instant. */
-  public static StatusSnapshot snapshot(Lane... lanes) {
-    Map<String, WpState> states = new LinkedHashMap<>();
-    for (int i = 0; i < lanes.length; i++) {
-      states.put(String.format("WP%02d", i + 1), wp(lanes[i], "2026-09-01T10:00:00Z"));
+  /** A snapshot of work packages WP01.. in the given states, all entered at the same instant under {@link #DEFINITION}. */
+  public static StatusSnapshot snapshot(String... states) {
+    Map<String, WpState> wps = new LinkedHashMap<>();
+    for (int i = 0; i < states.length; i++) {
+      wps.put(String.format("WP%02d", i + 1), WpState.of(states[i], DEFINITION, "2026-09-01T10:00:00Z", "E-" + states[i]));
     }
-    return new StatusSnapshot(states, lanes.length, lanes.length == 0 ? null : "LAST", lanes.length == 0 ? "" : "2026-09-01T10:00:00Z");
+    return new StatusSnapshot(wps, states.length, states.length == 0 ? null : "LAST", states.length == 0 ? "" : "2026-09-01T10:00:00Z");
   }
 
   public static MissionOverview overview(int number, String createdAt) {
