@@ -29,9 +29,7 @@ from spec_kitty_events.collaboration import (
     FocusTarget,
     ParticipantExternalRefs,
     ParticipantIdentity,
-    UnknownParticipantError,
 )
-from spec_kitty_events.models import SpecKittyEventsError
 
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -290,62 +288,6 @@ class TestFocusTarget:
         ft3 = FocusTarget(target_type="step", target_id="step-1")
         s = {ft1, ft2, ft3}
         assert len(s) == 2  # ft1 and ft2 are equal
-
-
-# ── UnknownParticipantError ─────────────────────────────────────────────────
-
-
-class TestUnknownParticipantError:
-    """Tests for the UnknownParticipantError exception."""
-
-    def test_can_be_raised_and_caught(self) -> None:
-        with pytest.raises(UnknownParticipantError):
-            raise UnknownParticipantError(
-                participant_id="p-unknown",
-                event_id="evt-123",
-                event_type="ParticipantJoined",
-            )
-
-    def test_caught_as_spec_kitty_events_error(self) -> None:
-        with pytest.raises(SpecKittyEventsError):
-            raise UnknownParticipantError(
-                participant_id="p-unknown",
-                event_id="evt-456",
-                event_type="FocusChanged",
-            )
-
-    def test_caught_as_base_exception(self) -> None:
-        with pytest.raises(Exception):
-            raise UnknownParticipantError(
-                participant_id="p-unknown",
-                event_id="evt-789",
-                event_type="DriveIntentSet",
-            )
-
-    def test_attributes_accessible(self) -> None:
-        err = UnknownParticipantError(
-            participant_id="p-ghost",
-            event_id="evt-abc",
-            event_type="PresenceHeartbeat",
-        )
-        assert err.participant_id == "p-ghost"
-        assert err.event_id == "evt-abc"
-        assert err.event_type == "PresenceHeartbeat"
-
-    def test_message_format(self) -> None:
-        err = UnknownParticipantError(
-            participant_id="p-ghost",
-            event_id="evt-def",
-            event_type="CommentPosted",
-        )
-        msg = str(err)
-        assert "p-ghost" in msg
-        assert "evt-def" in msg
-        assert "CommentPosted" in msg
-        assert "Not in mission roster" in msg
-
-    def test_is_subclass_of_spec_kitty_events_error(self) -> None:
-        assert issubclass(UnknownParticipantError, SpecKittyEventsError)
 
 
 # ── ParticipantExternalRefs (T004) ───────────────────────────────────────────
