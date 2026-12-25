@@ -2,7 +2,7 @@
 title: Running the Mission Status Read API
 description: 'How to run the Mission Status Read API from a service-v* release or from source: verify the download, start it, configure it, and which routes it serves.'
 doc_status: active
-updated: 2026-12-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -32,9 +32,9 @@ Pick one:
 - **A released native binary** for your platform (linux-x64, linux-arm64 or windows-x64).
   Nothing else is needed.
 - **The released JVM jar**, with a Java 25 runtime. This is the supported way to run the
-  service on macOS: releases cut after 2026-12-18 carry no macos-arm64 native. CI qualifies
-  this jar on macOS before every release, with a stock Temurin 25
-  ([ADR-0009](../adr/0009-macos-runs-the-service-jars.md)).
+  service on macOS: releases cut after 2026-12-18 carry no macos-arm64 native. The jar is
+  expected to run on macOS with Java 25, but since 2026-12-25 CI no longer qualifies it there
+  ([ADR-0009](../adr/0009-macos-runs-the-service-jars.md), amendment 2026-12-25).
 - **The source**, with JDK 25 and Python with this repository's locked
   environment (`uv sync --frozen`) to build the contract bundle. GraalVM CE 25 is needed
   only for a local native build. `scripts/ensure_jdk25.sh` finds a JDK 25 or provisions

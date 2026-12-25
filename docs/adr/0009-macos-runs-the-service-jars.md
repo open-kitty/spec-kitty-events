@@ -1,8 +1,8 @@
 ---
 title: 'ADR-0009: macOS runs the service jars; no native macOS distribution'
-description: 'Accepted: no macos-arm64 natives of the services. macOS stays supported through the jar on Java 25, qualified on macOS in CI and at release. Operator decision, wayfinder#81.'
+description: 'Accepted: no macos-arm64 natives; a Mac runs the jar on Java 25. Amended 2026-12-25: the macOS CI jobs are removed, so macOS is no longer qualified in CI (#407).'
 doc_status: active
-updated: 2026-12-20T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -14,7 +14,9 @@ related:
 # ADR-0009: macOS runs the service jars; no native macOS distribution
 
 **Status:** Accepted. Amends [ADR-0003](./0003-gradle-build-and-service-release-line.md)
-decision 2 and its asset table.
+decision 2 and its asset table. Decision 3 amended 2026-12-25: the macOS jobs are removed from
+the service pipeline, and macOS is no longer qualified in CI
+([Amendment 2026-12-25](#amendment-2026-12-25-the-macos-jobs-are-removed-from-the-pipeline), #407).
 
 **Date:** 2026-12-18
 
@@ -70,8 +72,12 @@ for ADR-0003's owner once D-5's amendment lands.
    `<deployable>-<ver>.jar`, on a supported Java 25 installation. Dropping a distribution format
    does not drop the platform. The same holds for the Charter service, by the same operator
    decision; that is recorded in its own repository.
-3. **The jar journey is qualified on macOS, and a release proceeds on it.** Two CI jobs run on
-   `macos-15`:
+3. **The jar journey is qualified on macOS, and a release proceeds on it.**
+   *2026-12-25: amended. Neither job below runs any more, and macOS is no longer qualified in CI
+   ([Amendment 2026-12-25](#amendment-2026-12-25-the-macos-jobs-are-removed-from-the-pipeline)).
+   The text of this decision and the macOS parts of Consequences are the record of the decisions
+   of 2026-12-18 to 2026-12-20.*
+   Two CI jobs run on `macos-15`:
    - `jar-journey (macos)` runs on stock Temurin 25, not GraalVM. It runs on pull requests that
      touch the macOS-sensitive surface, on a manual dispatch and in every release run, but not on
      pushes to `main` (amended 2026-12-19, #359). Two checks run there:
@@ -94,6 +100,8 @@ for ADR-0003's owner once D-5's amendment lands.
 5. **When to revisit.** Revisit native macOS distribution when actual consumer demand,
    deployment constraints, operating costs or ecosystem maturity justify the investment. There
    is no fixed milestone or cost threshold. Adding the target back is additive under ADR-0003.
+   *2026-12-25:* a return of macOS jobs to the CI pipeline needs a macOS runner that starts
+   reliably, and a new decision (amendment below).
 
 ## Consequences
 
@@ -105,7 +113,9 @@ for ADR-0003's owner once D-5's amendment lands.
 - **What is not run on macOS.** The rest of `verifyAll` (unit, slice and scenario tests) runs on
   Linux only. It tests JVM code that runs on every OS, while the jobs above cover what is
   platform-specific in the jar journey: process lifecycle, sockets, signals and the file lock.
-- **When the macOS checks run** (amended 2026-12-19, #359; Operator decision, option B):
+- **When the macOS checks run** (amended 2026-12-19, #359; Operator decision, option B).
+  *2026-12-25: none of them runs any more; this list is the record
+  ([Amendment 2026-12-25](#amendment-2026-12-25-the-macos-jobs-are-removed-from-the-pipeline)).*
   - **Per change.** `jar-journey` runs on a pull request that touches the macOS-sensitive surface:
     the services' main code, the jar-journey tests, the dependency and toolchain files, and
     `service.yml` (`MACOS_PATHS` in `service.yml`'s `detect` job). A macOS regression from a
@@ -138,9 +148,43 @@ for ADR-0003's owner once D-5's amendment lands.
   This is a known limitation at parity with core, documented in the
   [event-log lock and append](../architecture/services/event-log-lock-and-append.md) page (#359).
 - **Case-insensitive APFS.** On the default macOS volume, two spellings of a Mission directory name
-  one status lock file. A `process` test, run by `jar-journey (macos)`, checks that a lock held
-  under another spelling excludes the service's write (#359).
+  one status lock file. A `process` test, run by `jar-journey (macos)` until 2026-12-25 and now
+  only by hand on a Mac, checks that a lock held under another spelling excludes the service's
+  write (#359).
 - **Earlier releases** keep their macOS assets; only releases cut after this record lack them.
+
+## Amendment 2026-12-25: the macOS jobs are removed from the pipeline
+
+The Operator, 25 December 2026 (#407): "stop retrying, disable the
+MacOs builder in a separate PR, same as for charter. the Mac builder seems slow/flaky."
+
+**The evidence.** On pull request #387, at head `c61a736`, `jar-journey (macos)` was not
+acquired by a hosted runner three times in a row ("The job was not acquired by Runner of type
+hosted"). No step ran, so the job said nothing about the code, yet the required `service-gate`
+stayed red. The same tree had passed at `f52592a`. The bounded-rerun rule of the release guide
+(#337) did not remove the problem: a macOS job that does not start still holds the
+gate. Charter removed its macOS jar journey for the same cause on 2026-12-23
+(open-kitty/spec-kitty-charter `761098a2`, its ADR-0090 amendment of that date).
+
+- **The pipeline no longer runs macOS.** `service.yml` has no `jar-journey (macos)` job and no
+  macOS `lock-interop` leg. `detect` no longer computes the macOS-sensitive surface
+  (`MACOS_PATHS`, `LOCK_PATHS`), and the nightly `schedule` that ran the macOS lock-interop leg
+  alone (#337) is gone with it. The lock-interop legs are Linux and Windows on every event. Before
+  this amendment, a pull request on the macOS surface, a dispatch (the release qualification) and
+  the nightly run had a macOS lock-interop leg, and every release run had `jar-journey (macos)`.
+  `service-gate` needs no macOS job.
+- **macOS is not qualified in CI.** Decisions 1 and 2 stand: no macOS native ships, and a Mac runs
+  each service's jar on Java 25 or later. The jars are expected to run there, but no change and no
+  release is qualified on macOS. A macOS-only defect, in the process lifecycle, the launcher's stop
+  contract, case-insensitive APFS or the Darwin path of the ledger lock against core's
+  `fcntl.flock`, is no longer seen in CI.
+- **The macOS portability stays.** The product code keeps its macOS paths: `LedgerLocks.forThisOs()`
+  with `FlockLedgerLock`'s Darwin constants, and the process handling. The checks still run on a
+  Mac by hand: `./gradlew :command-cli:processTest` (with `SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS=true`
+  on an APFS volume), the read service's `nativeSmoke` against `java -jar` of its boot jar, and the
+  lock-interop tests with core's peer, as the removed jobs ran them.
+- **On revisit.** A return of macOS to the pipeline needs a hosted (or other) macOS runner that
+  starts reliably, and a new decision.
 
 ## Considered Options
 

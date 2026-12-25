@@ -157,7 +157,7 @@ def test_gradle_job_survives_the_skipped_contract_bundle() -> None:
     assert "needs.contract-bundle.result != 'failure'" in condition
 
 
-def _lock_interop_legs(event: str, lock_macos: str, tmp_path: Path) -> dict[str, dict]:
+def _lock_interop_legs(event: str, tmp_path: Path) -> dict[str, dict]:
     """Run detect's "Choose the lock-interop legs" step; the legs it outputs, keyed by os."""
     import json
 
@@ -170,7 +170,6 @@ def _lock_interop_legs(event: str, lock_macos: str, tmp_path: Path) -> dict[str,
     env = {
         **os.environ,
         "EVENT": event,
-        "LOCK_MACOS": lock_macos,
         "GITHUB_OUTPUT": str(out),
         "GITHUB_STEP_SUMMARY": os.devnull,
     }
@@ -183,72 +182,64 @@ def _lock_interop_legs(event: str, lock_macos: str, tmp_path: Path) -> dict[str,
     return {leg["os"]: leg for leg in json.loads(line.split("=", 1)[1])}
 
 
-@pytest.mark.skipif(
+# The events this workflow runs on; a service-release call runs with the tag push's event.
+EVENTS = ["pull_request", "push", "workflow_dispatch"]
+needs_bash_and_jq = pytest.mark.skipif(
     shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
 )
-@pytest.mark.parametrize(
-    ("event", "lock_macos", "expected"),
-    [
-        # A PR that touches the macOS lock surface keeps the macOS leg; an unrelated one is not
-        # held up by scarce macOS runners (#337, Operator decision of 2026-12-19).
-        ("pull_request", "true", {"linux", "macos", "windows"}),
-        ("pull_request", "false", {"linux", "windows"}),
-        ("push", "true", {"linux", "windows"}),
-        # The periodic macOS verification.
-        ("schedule", "true", {"macos"}),
-        # The release qualification is a dispatch on the commit to tag: every OS.
-        ("workflow_dispatch", "true", {"linux", "macos", "windows"}),
-    ],
-)
-def test_lock_interop_legs_per_event(
-    event: str, lock_macos: str, expected: set[str], tmp_path: Path
-) -> None:
-    legs = _lock_interop_legs(event, lock_macos, tmp_path)
-    assert set(legs) == expected
 
 
-@pytest.mark.skipif(
-    shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
-)
-def test_lock_interop_legs_run_each_os_lock(tmp_path: Path) -> None:
-    # With no macos-arm64 native (wayfinder#81 option C), the macOS leg is the only run of the write
-    # service's macOS lock path (FlockLedgerLock's Darwin constants) against core's fcntl.flock.
-    legs = _lock_interop_legs("workflow_dispatch", "true", tmp_path)
-    assert legs["macos"]["runner"].startswith("macos-")
+@needs_bash_and_jq
+@pytest.mark.parametrize("event", EVENTS)
+def test_lock_interop_runs_linux_and_windows_on_every_event(event: str, tmp_path: Path) -> None:
+    # Java's lock must exclude core's Python writers on the OSes CI qualifies. Since #407 (the
+    # Operator, 2026-12-25; ADR-0009, amendment 2026-12-25) those are Linux and Windows, on every
+    # event: no leg depends on a macOS runner being acquired.
+    legs = _lock_interop_legs(event, tmp_path)
+    assert set(legs) == {"linux", "windows"}
     assert legs["linux"]["runner"].startswith("ubuntu-")
     assert legs["windows"]["runner"].startswith("windows-")
     # The result count the job requires per OS: two Java locks on POSIX, one on Windows.
-    assert (legs["linux"]["results"], legs["macos"]["results"], legs["windows"]["results"]) == (
-        2,
-        2,
-        1,
-    )
+    assert (legs["linux"]["results"], legs["windows"]["results"]) == (2, 1)
 
 
-def test_scheduled_and_dispatched_runs_do_not_queue_with_main_pushes() -> None:
-    # #337: the nightly and the release-qualification dispatch wait for a scarce macOS runner; in
-    # the push's group they would hold up main pushes or be replaced by them while pending.
+@needs_bash_and_jq
+@pytest.mark.parametrize("event", EVENTS)
+def test_no_service_job_runs_on_macos(event: str, tmp_path: Path) -> None:
+    # #407: the hosted macOS runner was repeatedly not acquired (#387, head c61a736), which held the
+    # required service-gate red with no verdict on the code. No job of the pipeline, and so nothing
+    # service-gate needs (it needs every job, test_gate_needs_every_job_and_tolerates_skips), may wait
+    # for one. Matrix jobs take their runners from detect, whose outputs are run here per event.
+    jobs = _load(SERVICE)["jobs"]
+    runners: set[str] = set()
+    for name, job in jobs.items():
+        if job["runs-on"] == "${{ matrix.runner }}":
+            include = job["strategy"]["matrix"]["include"]
+            assert include.startswith("${{ fromJSON(needs.detect.outputs."), name
+            continue
+        runners.add(job["runs-on"])
+    runners |= {leg["runner"] for leg in _lock_interop_legs(event, tmp_path).values()}
+    runners |= {runner for _, runner, _ in _native_targets(event, tmp_path)}
+    assert runners
+    assert not [r for r in runners if r.startswith("macos")], runners
+
+
+def test_dispatched_runs_do_not_queue_with_main_pushes() -> None:
+    # #337: a dispatch in the push's group would hold up main pushes or be replaced by one while
+    # pending.
     workflow = _load(SERVICE)
     assert "github.event_name" in workflow["concurrency"]["group"]
 
 
-def test_lock_interop_takes_its_legs_from_detect_and_runs_nightly() -> None:
+def test_lock_interop_takes_its_legs_from_detect() -> None:
     jobs = _load(SERVICE)["jobs"]
     job = jobs["lock-interop"]
     assert jobs["detect"]["outputs"]["lock-interop-legs"] == (
         "${{ steps.lock-legs.outputs.lock-interop-legs }}"
     )
-    # The legs step reads detect's macOS lock surface verdict; a broken reference here would drop
-    # the macOS leg from every pull request while the step tests above still pass.
-    legs_step = next(
-        s for s in jobs["detect"]["steps"] if s.get("name") == "Choose the lock-interop legs"
-    )
-    assert legs_step["env"]["LOCK_MACOS"] == "${{ steps.changes.outputs.lock-macos }}"
     assert job["strategy"]["matrix"]["include"] == (
         "${{ fromJSON(needs.detect.outputs.lock-interop-legs) }}"
     )
-    # The schedule run carries the periodic macOS leg, so the job must not exclude it.
-    assert "schedule" not in job["if"]
     steps = job["steps"]
     runs = "\n".join(s.get("run", "") for s in steps)
     assert "*StatusLogInteropTest" in runs
@@ -257,84 +248,6 @@ def test_lock_interop_takes_its_legs_from_detect_and_runs_nightly() -> None:
     assert run_step["env"]["SPEC_KITTY_LOCK_INTEROP_PYTHON"]
     guard = next(s for s in steps if s.get("name") == "Require the status-log interop result")
     assert "status-log-interop" in guard["run"] and "exit 1" in guard["run"]
-
-
-def test_jar_journey_qualifies_the_macos_jar_per_change_and_at_release() -> None:
-    # The supported macOS journey is the jar on Java 25 (ADR-0009). Option B (#359): it runs on a
-    # PR that touches the macOS-sensitive surface and in every release run (release-version set),
-    # which it gates since it runs no core code; not on a main push.
-    job = _load(SERVICE)["jobs"]["jar-journey"]
-    assert job["runs-on"].startswith("macos-")
-    condition = job["if"]
-    assert "inputs.release-version != ''" in condition
-    assert (
-        "github.event_name == 'pull_request' && needs.detect.outputs.macos-journey == 'true'"
-        in condition
-    )
-    assert "github.event_name == 'workflow_dispatch'" in condition
-    assert "'push'" not in condition
-    steps = job["steps"]
-    runs = "\n".join(s.get("run", "") for s in steps)
-    assert ":command-cli:processTest" in runs
-    assert "native-tag-floor --junit-dir service/command-cli/build/test-results/processTest" in runs
-    assert ":mission-status-api:nativeSmoke" in runs and "java -jar" in runs
-    # On macOS the case-insensitivity test must run, not skip.
-    process = next(s for s in steps if ":command-cli:processTest" in s.get("run", ""))
-    assert process["env"]["SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS"] == "true"
-    assert (
-        _load(SERVICE)["jobs"]["detect"]["outputs"]["macos-journey"]
-        == "${{ steps.changes.outputs.macos }}"
-    )
-
-
-def _macos_pattern() -> str:
-    import re
-
-    steps = _load(SERVICE)["jobs"]["detect"]["steps"]
-    script = next(s for s in steps if s.get("id") == "changes")["run"]
-    match = re.search(r"MACOS_PATHS='([^']+)'", script)
-    assert match, "detect's changes step defines MACOS_PATHS"
-    return match.group(1)
-
-
-@pytest.mark.parametrize(
-    ("path", "sensitive"),
-    [
-        (
-            "service/command-cli/src/main/java/org/speckitty/commandcli/config/ProcessShutdown.java",
-            True,
-        ),
-        (
-            "service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/ledger/FlockLedgerLock.java",
-            True,
-        ),
-        (
-            "service/src/main/java/org/speckitty/missionstatus/adapter/out/filesystem/Allowlist.java",
-            True,
-        ),
-        (
-            "service/command-cli/src/test/java/org/speckitty/commandcli/process/WriteProcessTest.java",
-            True,
-        ),
-        ("service/src/test/resources/nativesmoke/requests.json", True),
-        ("gradle/libs.versions.toml", True),
-        ("build-logic/src/main/kotlin/events.service.gradle.kts", True),
-        ("service/command-cli/build.gradle.kts", True),
-        (".github/workflows/service.yml", True),
-        (
-            "service/command-cli/src/test/java/org/speckitty/commandcli/domain/authority/TransitionFoldTest.java",
-            False,
-        ),
-        ("contracts/mission-status/openapi.yaml", False),
-        ("docs/adr/0009-macos-runs-the-service-jars.md", False),
-        ("src/spec_kitty_events/status.py", False),
-    ],
-)
-def test_the_macos_sensitive_surface(path: str, sensitive: bool) -> None:
-    # grep -E and Python's re agree on this pattern's syntax (anchors, alternation, groups, \.).
-    import re
-
-    assert bool(re.search(_macos_pattern(), path)) is sensitive
 
 
 def _checks_out_core(job: dict) -> bool:
@@ -355,7 +268,6 @@ def test_fromisoformat_vectors_are_checked_on_cpython_311_without_core() -> None
     # vectors.json is the oracle the Java PyIsoDateTime port and the package's 3.10 parser follow;
     # only this job proves it equals what CPython 3.11's fromisoformat produces.
     job = _load(SERVICE)["jobs"]["fromisoformat-vectors"]
-    assert "github.event_name != 'schedule'" in job["if"]
     # pipefail keeps tee from hiding the generator's non-zero exit status.
     assert job["defaults"]["run"]["shell"] == "bash"
     assert not _checks_out_core(job)
@@ -447,10 +359,8 @@ def _native_targets(event: str, tmp_path: Path) -> set[tuple[str, str, str]]:
     return {(i["target"], i["runner"], i["exe"]) for i in json.loads(line.split("=", 1)[1])}
 
 
-@pytest.mark.skipif(
-    shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
-)
-@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "schedule"])
+@needs_bash_and_jq
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
 def test_native_legs_cover_the_release_targets_outside_pull_requests(
     event: str, tmp_path: Path
 ) -> None:
@@ -484,7 +394,7 @@ def test_native_legs_enforce_the_tagged_test_floor() -> None:
     # Core's native-tag-floor gate: a native leg that executed no tagged test must not read as green.
     steps = _load(SERVICE)["jobs"]["native"]["steps"]
     floors = [s for s in steps if "native-tag-floor" in s.get("run", "")]
-    assert len(floors) == 2  # python3 on Linux and macOS, python on Windows
+    assert len(floors) == 2  # python3 on Linux, python on Windows
     for step in floors:
         assert "scripts/ci/mission_status_gate_checks.py native-tag-floor" in step["run"]
         assert "--junit-dir service/build/test-results/test-native --floor 3" in step["run"]

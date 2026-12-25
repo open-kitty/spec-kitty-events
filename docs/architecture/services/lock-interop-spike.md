@@ -2,7 +2,7 @@
 title: Lock-interop spike
 description: 'Verdict and CI evidence of the core #6193 spike: which Java lock excludes the CLI event-log lock on Linux, macOS and Windows, and whether mixed appends pass both readers.'
 doc_status: active
-updated: 2026-11-08T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Reference
 ---
@@ -39,7 +39,7 @@ The harness drives the production code on the Python side, never a copy: `kernel
 |---|---|
 | Python peer | `scripts/ci/lock_interop_peer.py` (unit tests: `tests/ci/test_lock_interop_peer.py`) |
 | Java harness | package `org.speckitty.missionstatus.spike.lockinterop` in the test sources of the `event-log` module, in `service/event-log` (core's `services/mission-status-api` copy was removed, #6915) |
-| CI evidence | the `lock-interop` job in `.github/workflows/service.yml`, which runs core's peer at the core SHA in `service/core-pin.json` (ubuntu-24.04, macos-15, windows-2025; GraalVM CE 25.0.2) |
+| CI evidence | the `lock-interop` job in `.github/workflows/service.yml`, which runs core's peer at the core SHA in `service/core-pin.json` (ubuntu-24.04, macos-15, windows-2025; GraalVM CE 25.0.2; the macos-15 leg was removed on 2026-12-25, #407) |
 
 `LockInteropSpikeTest` runs once per Java lock. `java-filechannel` is `FileChannel.tryLock()` over the whole file, on every OS. `java-ffm-flock` is `flock(fd, LOCK_EX | LOCK_NB)` through FFM, on Linux and macOS. Each run uses a fresh git repository, so the lock file is the real `<git-common-dir>/spec-kitty-locks/event-logs/<digest>.lock`. The harness checks four things:
 

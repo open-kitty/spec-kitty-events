@@ -191,7 +191,7 @@ jobs:
           flags=(--latest=false)
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
           {
-            echo "Events domain services ${VER}: the Mission Status API and the write service (command-cli) natives (linux-x64, linux-arm64, windows-x64) and JVM jars (macOS runs the jar on Java 25), the contract bundles, the contract tools and the conformance fixtures (ADR 0003)."
+            echo "Events domain services ${VER}: the Mission Status API and the write service (command-cli) natives (linux-x64, linux-arm64, windows-x64) and JVM jars (expected to run on macOS with Java 25, but this release is not qualified there), the contract bundles, the contract tools and the conformance fixtures (ADR 0003)."
             echo
             echo "Built and tested against the spec-kitty-events package version ${PACKAGE_VERSION} (pyproject.toml at this tag; ADR 0004)."
             echo
