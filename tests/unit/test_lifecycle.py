@@ -39,6 +39,7 @@ def _mission_created_payload(**overrides: object) -> MissionCreatedPayload:
         "friendly_name": "Mission Contract Cutover",
         "purpose_tldr": "Keep mission creation readable to product leadership.",
         "purpose_context": "This mission makes new work readable at a product and leadership level so teams can understand practical intent without parsing technical implementation detail.",
+        "definition": {"marker": "ungoverned"},
     }
     payload.update(overrides)
     return MissionCreatedPayload(**payload)

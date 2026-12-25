@@ -17,9 +17,19 @@
       "purpose_tldr": "Forbidden key inside array element.",
       "purpose_context": "A forbidden key inside an array element of a list must be detected by the recursive walker.",
       "audit_trail": [
-        {"actor": "agent-a", "note": "ok"},
-        {"actor": "agent-b", "feature_slug": "leaked-into-array-element"}
-      ]
+        {
+          "actor": "agent-a",
+          "note": "ok"
+        },
+        {
+          "actor": "agent-b",
+          "feature_slug": "leaked-into-array-element"
+        }
+      ],
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      }
     },
     "timestamp": "2026-01-01T00:00:00+00:00",
     "build_id": "build-2026-01-01-fixture",

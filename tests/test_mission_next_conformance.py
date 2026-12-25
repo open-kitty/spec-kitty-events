@@ -99,6 +99,10 @@ class TestMissionCompletedAliasConformance:
                 "actor_id": "agent-claude",
                 "actor_type": "llm",
             },
+            "mission_id": "01J0000000000000000000MSN1",
+            "definition": {"marker": "ungoverned"},
+            "from_step": "deliver",
+            "event": "next",
         }
         result = validate_event(payload, "MissionRunCompleted")
         assert result.valid, f"Violations: {result.model_violations}"

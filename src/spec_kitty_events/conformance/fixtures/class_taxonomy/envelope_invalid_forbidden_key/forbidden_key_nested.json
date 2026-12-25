@@ -18,6 +18,10 @@
       "purpose_context": "A nested forbidden key 'feature_number' inside payload.metadata must be detected by the recursive walker.",
       "metadata": {
         "feature_number": 42
+      },
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
       }
     },
     "timestamp": "2026-01-01T00:00:00+00:00",

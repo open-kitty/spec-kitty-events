@@ -1,5 +1,7 @@
 {
   "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
     "RuntimeActorIdentity": {
       "additionalProperties": false,
       "description": "Identity of a runtime actor (human, LLM, or service).",
@@ -73,13 +75,31 @@
   "$id": "spec-kitty-events/mission_run_completed_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Payload for MissionRunCompleted event.",
+  "description": "Payload for MissionRunCompleted event: the final move, from ``from_step``, to no step.",
   "properties": {
     "actor": {
       "$ref": "#/$defs/RuntimeActorIdentity",
       "description": "Actor context for the completion"
     },
-    "mission_id": {
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker",
+      "title": "Definition"
+    },
+    "event": {
+      "description": "The event that triggered the move, as written (Core writes 'next' by default)",
+      "minLength": 1,
+      "title": "Event",
+      "type": "string"
+    },
+    "from_step": {
       "anyOf": [
         {
           "minLength": 1,
@@ -89,9 +109,14 @@
           "type": "null"
         }
       ],
-      "default": null,
+      "description": "The step left, as written; null only on the Mission's first move",
+      "title": "From Step"
+    },
+    "mission_id": {
       "description": "Canonical machine-facing mission identity (ULID) the run belongs to",
-      "title": "Mission Id"
+      "minLength": 1,
+      "title": "Mission Id",
+      "type": "string"
     },
     "mission_slug": {
       "anyOf": [
@@ -123,7 +148,11 @@
   "required": [
     "run_id",
     "mission_type",
-    "actor"
+    "actor",
+    "mission_id",
+    "definition",
+    "from_step",
+    "event"
   ],
   "title": "MissionRunCompletedPayload",
   "type": "object"

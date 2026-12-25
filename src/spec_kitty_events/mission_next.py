@@ -12,6 +12,7 @@ from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from spec_kitty_events.definition_reference import MissionDefinition
 from spec_kitty_events.models import Event
 from spec_kitty_events.ordering import canonical_order_key
 
@@ -89,8 +90,16 @@ class MissionRunStatus(str, Enum):
 
 # ── Section 4: Payload Models ────────────────────────────────────────────────
 
-# Every payload below has ``mission_id`` and ``mission_slug`` fields, optional in
-# this release.
+# Every payload below is a Mission-level row (13.0.0, #402): it names its Mission
+# (``mission_id``, required and non-null: rows are addressed by it) and carries the
+# ``definition`` it was made under (:data:`MissionDefinition`, a reference or a
+# declared marker). ``mission_slug`` stays optional display. A row without
+# ``definition`` was written for Events 12; 13.0.0 does not read it.
+#
+# A row that moves the Mission's position (``NextStepIssued``, ``MissionRunCompleted``)
+# also records the move as written: ``from_step`` (the step left; ``null`` only on the
+# Mission's first move, so the key is required) and ``event`` (the triggering event,
+# never ``null``). Events checks their form only and applies no graph.
 
 
 class MissionRunStartedPayload(BaseModel):
@@ -103,8 +112,8 @@ class MissionRunStartedPayload(BaseModel):
         ..., min_length=1, description="Mission workflow/template type being executed"
     )
     actor: RuntimeActorIdentity = Field(..., description="Actor who started the run")
-    mission_id: str | None = Field(
-        None,
+    mission_id: str = Field(
+        ...,
         min_length=1,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
@@ -112,6 +121,9 @@ class MissionRunStartedPayload(BaseModel):
         None,
         min_length=1,
         description="Canonical mission slug (display; mission_id is the identity)",
+    )
+    definition: MissionDefinition = Field(
+        ..., description="The definition the row was made under: a reference or a marker"
     )
 
     @property
@@ -121,16 +133,16 @@ class MissionRunStartedPayload(BaseModel):
 
 
 class NextStepIssuedPayload(BaseModel):
-    """Payload for NextStepIssued event."""
+    """Payload for NextStepIssued event: a move from ``from_step`` to ``step_id``."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     run_id: str = Field(..., min_length=1, description="Run identifier")
-    step_id: str = Field(..., min_length=1, description="Step being issued")
+    step_id: str = Field(..., min_length=1, description="Step being issued: the step moved to")
     agent_id: str = Field(..., min_length=1, description="Agent handling the step")
     actor: RuntimeActorIdentity = Field(..., description="Actor who issued the step")
-    mission_id: str | None = Field(
-        None,
+    mission_id: str = Field(
+        ...,
         min_length=1,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
@@ -138,6 +150,19 @@ class NextStepIssuedPayload(BaseModel):
         None,
         min_length=1,
         description="Canonical mission slug (display; mission_id is the identity)",
+    )
+    definition: MissionDefinition = Field(
+        ..., description="The definition the row was made under: a reference or a marker"
+    )
+    from_step: str | None = Field(
+        ...,
+        min_length=1,
+        description="The step left, as written; null only on the Mission's first move",
+    )
+    event: str = Field(
+        ...,
+        min_length=1,
+        description="The event that triggered the move, as written (Core writes 'next' by default)",
     )
 
     @property
@@ -156,8 +181,8 @@ class NextStepAutoCompletedPayload(BaseModel):
     agent_id: str = Field(..., min_length=1, description="Agent that completed the step")
     result: str = Field(..., min_length=1, description="Step result (e.g., 'success', 'failed')")
     actor: RuntimeActorIdentity = Field(..., description="Actor context for the completion")
-    mission_id: str | None = Field(
-        None,
+    mission_id: str = Field(
+        ...,
         min_length=1,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
@@ -165,6 +190,9 @@ class NextStepAutoCompletedPayload(BaseModel):
         None,
         min_length=1,
         description="Canonical mission slug (display; mission_id is the identity)",
+    )
+    definition: MissionDefinition = Field(
+        ..., description="The definition the row was made under: a reference or a marker"
     )
 
     @property
@@ -185,8 +213,8 @@ class DecisionInputRequestedPayload(BaseModel):
     options: Tuple[str, ...] = Field(default_factory=tuple, description="Suggested answer options")
     input_key: Optional[str] = Field(None, description="Input key for input-keyed decisions")
     actor: RuntimeActorIdentity = Field(..., description="Actor who requested the decision")
-    mission_id: str | None = Field(
-        None,
+    mission_id: str = Field(
+        ...,
         min_length=1,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
@@ -194,6 +222,9 @@ class DecisionInputRequestedPayload(BaseModel):
         None,
         min_length=1,
         description="Canonical mission slug (display; mission_id is the identity)",
+    )
+    definition: MissionDefinition = Field(
+        ..., description="The definition the row was made under: a reference or a marker"
     )
 
     @property
@@ -211,8 +242,8 @@ class DecisionInputAnsweredPayload(BaseModel):
     decision_id: str = Field(..., min_length=1, description="Decision being answered")
     answer: str = Field(..., min_length=1, description="The answer provided")
     actor: RuntimeActorIdentity = Field(..., description="Actor who answered the decision")
-    mission_id: str | None = Field(
-        None,
+    mission_id: str = Field(
+        ...,
         min_length=1,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
@@ -220,6 +251,9 @@ class DecisionInputAnsweredPayload(BaseModel):
         None,
         min_length=1,
         description="Canonical mission slug (display; mission_id is the identity)",
+    )
+    definition: MissionDefinition = Field(
+        ..., description="The definition the row was made under: a reference or a marker"
     )
 
     @property
@@ -229,7 +263,7 @@ class DecisionInputAnsweredPayload(BaseModel):
 
 
 class MissionRunCompletedPayload(BaseModel):
-    """Payload for MissionRunCompleted event."""
+    """Payload for MissionRunCompleted event: the final move, from ``from_step``, to no step."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -238,8 +272,8 @@ class MissionRunCompletedPayload(BaseModel):
         ..., min_length=1, description="Mission workflow/template type that completed"
     )
     actor: RuntimeActorIdentity = Field(..., description="Actor context for the completion")
-    mission_id: str | None = Field(
-        None,
+    mission_id: str = Field(
+        ...,
         min_length=1,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
@@ -247,6 +281,19 @@ class MissionRunCompletedPayload(BaseModel):
         None,
         min_length=1,
         description="Canonical mission slug (display; mission_id is the identity)",
+    )
+    definition: MissionDefinition = Field(
+        ..., description="The definition the row was made under: a reference or a marker"
+    )
+    from_step: str | None = Field(
+        ...,
+        min_length=1,
+        description="The step left, as written; null only on the Mission's first move",
+    )
+    event: str = Field(
+        ...,
+        min_length=1,
+        description="The event that triggered the move, as written (Core writes 'next' by default)",
     )
 
     @property

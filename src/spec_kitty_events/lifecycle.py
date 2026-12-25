@@ -23,6 +23,8 @@ from typing import Any, Dict, FrozenSet, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from spec_kitty_events.definition_reference import MissionDefinition
+
 # ── Section 1: Constants ─────────────────────────────────────────────────────
 
 SCHEMA_VERSION: str = "3.0.0"
@@ -100,21 +102,28 @@ class MissionCreatedPayload(BaseModel):
     live producer built these payloads without it before 8.0.0; requiring it
     would fail every in-flight emission at upgrade instead of enriching the
     moment once producers catch up.
+
+    Since 13.0.0 (#402) the row names its Mission (``mission_id``, non-null) and
+    carries ``definition``; a row without them was written for Events 12.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    mission_id: Optional[str] = Field(
-        None,
+    mission_id: str = Field(
+        ...,
         min_length=1,
         description=(
-            "Canonical machine-facing mission identity (ULID); optional, rides "
-            "alongside mission_slug so a consumer can join this moment against "
-            "PhaseEntered (whose frame ref is mission_id) for the same mission "
-            "aggregate (spec-kitty-events#69)"
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (required since 13.0.0, #402)"
         ),
     )
     mission_slug: str = Field(..., min_length=1, description="Canonical mission slug")
+    definition: MissionDefinition = Field(
+        ...,
+        description=(
+            "The Mission Type definition as frozen at creation, or a declared marker (13.0.0, #402)"
+        ),
+    )
     mission_number: Optional[int] = Field(..., ge=1, description="Canonical mission number")
     mission_type: str = Field(
         ..., min_length=1, description="Canonical mission workflow/template type"

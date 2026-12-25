@@ -1,5 +1,7 @@
 {
   "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
     "RuntimeActorIdentity": {
       "additionalProperties": false,
       "description": "Identity of a runtime actor (human, LLM, or service).",
@@ -85,6 +87,18 @@
       "title": "Decision Id",
       "type": "string"
     },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker",
+      "title": "Definition"
+    },
     "input_key": {
       "anyOf": [
         {
@@ -99,18 +113,10 @@
       "title": "Input Key"
     },
     "mission_id": {
-      "anyOf": [
-        {
-          "minLength": 1,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
       "description": "Canonical machine-facing mission identity (ULID) the run belongs to",
-      "title": "Mission Id"
+      "minLength": 1,
+      "title": "Mission Id",
+      "type": "string"
     },
     "mission_slug": {
       "anyOf": [
@@ -158,7 +164,9 @@
     "decision_id",
     "step_id",
     "question",
-    "actor"
+    "actor",
+    "mission_id",
+    "definition"
   ],
   "title": "DecisionInputRequestedPayload",
   "type": "object"

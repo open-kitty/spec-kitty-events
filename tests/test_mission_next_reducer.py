@@ -17,6 +17,7 @@ from spec_kitty_events.mission_next import (
     DECISION_INPUT_ANSWERED,
     DECISION_INPUT_REQUESTED,
     MISSION_RUN_COMPLETED,
+    MISSION_NEXT_EVENT_TYPES,
     MISSION_RUN_STARTED,
     NEXT_STEP_AUTO_COMPLETED,
     NEXT_STEP_ISSUED,
@@ -43,6 +44,25 @@ def _make_actor_dict(
     }
 
 
+# The members every Mission-level row carries since 13.0.0 (#402). The reducer reads none
+# of them; the factory adds them where a test leaves them out, so each test states only
+# what it is about.
+_MISSION_LEVEL = {
+    "mission_id": "01J0000000000000000000MSN1",
+    "definition": {"marker": "ungoverned"},
+}
+_MOVE = {"from_step": None, "event": "next"}
+
+
+def _mission_level(event_type: str, payload: dict) -> dict:  # type: ignore[type-arg]
+    if event_type not in MISSION_NEXT_EVENT_TYPES or event_type == NEXT_STEP_PLANNED:
+        return payload
+    members = dict(
+        _MISSION_LEVEL, **(_MOVE if event_type in (NEXT_STEP_ISSUED, MISSION_RUN_COMPLETED) else {})
+    )
+    return {**members, **payload}
+
+
 def make_event(
     event_type: str,
     payload: dict,  # type: ignore[type-arg]
@@ -62,7 +82,7 @@ def make_event(
         event_id=event_id,
         event_type=event_type,
         aggregate_id=aggregate_id,
-        payload=payload,
+        payload=_mission_level(event_type, payload),
         timestamp=datetime(2024, 1, 1, 0, 0, lamport_clock % 60, tzinfo=UTC).isoformat(),
         build_id="build-test",
         node_id="test-node",

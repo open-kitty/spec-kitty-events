@@ -12,7 +12,7 @@ optional) or a declared marker for a row with no executable definition. Form onl
 
 from __future__ import annotations
 
-from typing import Any, Dict, Literal, Optional, Union
+from typing import Any, Callable, Dict, Literal, Optional, Union
 
 from pydantic import (
     BaseModel,
@@ -118,8 +118,17 @@ def _closed_string_members(model: type[BaseModel], data: Any, required: tuple[st
     return data
 
 
-def _closed_string_schema(schema: Dict[str, Any]) -> None:
+def _closed_string_schema(description: str) -> Callable[[Dict[str, Any]], None]:
     """Optional members are absent or a string, never null; every string has the form."""
+
+    def apply(schema: Dict[str, Any]) -> None:
+        schema["description"] = description
+        _closed_string_members_schema(schema)
+
+    return apply
+
+
+def _closed_string_members_schema(schema: Dict[str, Any]) -> None:
     for member in schema["properties"].values():
         member.pop("anyOf", None)
         member.pop("default", None)
@@ -148,7 +157,14 @@ class MissionDefinitionReference(BaseModel):
     rows. Opaque strings: Events checks the form only.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_closed_string_schema)
+    model_config = ConfigDict(
+        frozen=True,
+        extra="forbid",
+        json_schema_extra=_closed_string_schema(
+            "A reference: the Mission Type definition as frozen at creation, with its "
+            "fingerprint; the lifecycle is optional. Opaque strings, checked on form only."
+        ),
+    )
 
     definition_ref: str = Field(
         ..., min_length=1, description="The Mission Type definition, as frozen at creation"
@@ -175,7 +191,14 @@ class MissionDefinitionMarker(BaseModel):
     label that Events stores as written and never interprets.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_closed_string_schema)
+    model_config = ConfigDict(
+        frozen=True,
+        extra="forbid",
+        json_schema_extra=_closed_string_schema(
+            "A declared marker for a row with no executable definition, with an optional "
+            "free label that Events never interprets."
+        ),
+    )
 
     marker: Literal["ungoverned", "user-defined"] = Field(
         ..., description="Why the row has no executable definition"

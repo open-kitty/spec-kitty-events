@@ -58,6 +58,10 @@ def _baseline_mission_created() -> Dict[str, Any]:
         "purpose_tldr": "Demonstrate the canonical MissionCreated payload.",
         "purpose_context": "WP04 reconciliation test fixture.",
         "created_at": "2026-05-01T10:00:00Z",
+        "definition": {
+            "definition_ref": "evidence-review",
+            "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+        },
     }
 
 

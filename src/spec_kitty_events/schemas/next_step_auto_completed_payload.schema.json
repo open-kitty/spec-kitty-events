@@ -1,5 +1,7 @@
 {
   "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
     "RuntimeActorIdentity": {
       "additionalProperties": false,
       "description": "Identity of a runtime actor (human, LLM, or service).",
@@ -85,19 +87,23 @@
       "title": "Agent Id",
       "type": "string"
     },
-    "mission_id": {
+    "definition": {
       "anyOf": [
         {
-          "minLength": 1,
-          "type": "string"
+          "$ref": "#/$defs/MissionDefinitionReference"
         },
         {
-          "type": "null"
+          "$ref": "#/$defs/MissionDefinitionMarker"
         }
       ],
-      "default": null,
+      "description": "The definition the row was made under: a reference or a marker",
+      "title": "Definition"
+    },
+    "mission_id": {
       "description": "Canonical machine-facing mission identity (ULID) the run belongs to",
-      "title": "Mission Id"
+      "minLength": 1,
+      "title": "Mission Id",
+      "type": "string"
     },
     "mission_slug": {
       "anyOf": [
@@ -137,7 +143,9 @@
     "step_id",
     "agent_id",
     "result",
-    "actor"
+    "actor",
+    "mission_id",
+    "definition"
   ],
   "title": "NextStepAutoCompletedPayload",
   "type": "object"
