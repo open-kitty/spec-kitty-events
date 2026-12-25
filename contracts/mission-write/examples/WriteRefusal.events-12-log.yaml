@@ -1,0 +1,4 @@
+title: Events 12 log
+status: 409
+code: EVENTS_12_LOG
+detail: 'The status event log was written for Events 12: it holds a transition row without a definition. This service reads Events 13 logs only; use service-v0.1.0-rc.5, the last write service release that serves Events 12, for this Mission.'

@@ -1,0 +1,39 @@
+title: DefinitionReference
+description: >-
+  The lifecycle definition a referenced transition row was made under, or a progression outcome was
+  evaluated under (spec-kitty-events 13.0.0, #377). Three opaque strings, each non-empty, printable
+  and without surrounding whitespace; the service checks this form only, never a state name against
+  the lifecycle, and never consults Charter (wayfinder ADR-0008 sections 3 and 7). The package's
+  rule is authoritative: the patterns approximate it, refusing whitespace and control characters
+  but not every non-printable code point the rule refuses.
+type: object
+additionalProperties: false
+required:
+  - lifecycle_id
+  - definition_ref
+  - revision
+properties:
+  lifecycle_id:
+    type: string
+    minLength: 1
+    pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+    description: The lifecycle's id.
+    x-source:
+      path: src/spec_kitty_events/definition_reference.py
+      symbol: DefinitionReference.lifecycle_id
+  definition_ref:
+    type: string
+    minLength: 1
+    pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+    description: The Mission Type definition Core recorded at create.
+    x-source:
+      path: src/spec_kitty_events/definition_reference.py
+      symbol: DefinitionReference.definition_ref
+  revision:
+    type: string
+    minLength: 1
+    pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+    description: That definition's fingerprint (Core writes sha256:<hex>).
+    x-source:
+      path: src/spec_kitty_events/definition_reference.py
+      symbol: DefinitionReference.revision

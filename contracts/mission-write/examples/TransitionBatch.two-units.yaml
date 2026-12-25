@@ -5,6 +5,11 @@ units:
         wp_id: WP01
         from_lane: planned
         to_lane: claimed
+        definition:
+          lifecycle_id: software-dev
+          definition_ref: kitty-specs/write-service-demo-01M5Z6N5/mission-type/
+          revision: 'sha256:5b1e2c4a'
+        at: '2026-10-27T18:00:00+00:00'
         actor: claude
     context:
       actor: claude
@@ -18,6 +23,11 @@ units:
         wp_id: WP02
         from_lane: planned
         to_lane: claimed
+        definition:
+          lifecycle_id: software-dev
+          definition_ref: kitty-specs/write-service-demo-01M5Z6N5/mission-type/
+          revision: 'sha256:5b1e2c4a'
+        at: '2026-10-27T18:00:00+00:00'
         actor: claude
     context:
       actor: claude

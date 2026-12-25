@@ -2,9 +2,10 @@ post:
   operationId: recordWorkPackageTransition
   summary: Persist one work package transition unit.
   description: >-
-    The service validates the transition against the lane state machine, its guards and dependency
-    gating (it is authoritative; a CLI pre-check is advisory only), verifies the write location of
-    the request context, then persists the unit's rows and answers 201 once they are durable: for
+    The service records the unit with the ledger's checks only (see TransitionUnit): a transition row
+    must carry a definition, and the Mission's log must hold no Events 12 row; the rows' form and identity, the transition row's at, and record
+    continuity against the state the record holds for the work package; legality is the CLI's. It
+    verifies the write location of the request context, then persists the unit's rows and answers 201 once they are durable: for
     checkout_append in one O_APPEND write of full JSON lines, synced; for coordination_ref_commit as
     one commit onto the coordination branch, moved by compare-and-swap, with its objects and ref
     synced (ADR-0007). A refusal writes nothing. Writes to one repository are

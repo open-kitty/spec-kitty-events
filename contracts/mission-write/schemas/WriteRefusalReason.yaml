@@ -1,56 +1,19 @@
 title: WriteRefusalReason
 description: >-
-  Why a guard of the lane state machine refused a transition, as a URN carried in the refusal's
-  type. Only a refusal whose code is TRANSITION_REJECTED, WP_ALREADY_CLAIMED or
-  DEPENDENCIES_NOT_SATISFIED carries one. The CLI raises the core-derived reasons as text today;
-  their vocabulary and the events-side stale_from_lane addition are provisional.
+  Why the service refused a transition row, as a URN carried in the refusal's type. Only a refusal
+  whose code is TRANSITION_REJECTED carries one. The one reason is the ledger's own check, record
+  continuity (Operator ruling "Ledger checks only", 25 December 2026; wayfinder ADR-0008 section 3).
+  No reason judges a lifecycle; legality is the CLI's.
 type: string
 oneOf:
-  - const: 'urn:spec-kitty:write-refusal:unknown_lane'
-    description: 'The from or to status lane is not one of the 11 persisted Lane values.'
-  - const: 'urn:spec-kitty:write-refusal:illegal_transition'
-    description: 'The edge is not in the lane state machine, or leaves a terminal lane without force.'
-  - const: 'urn:spec-kitty:write-refusal:force_requires_actor_and_reason'
-    description: 'A forced transition carries no actor or no reason.'
-  - const: 'urn:spec-kitty:write-refusal:actor_required'
-    description: 'The transition needs an actor identity (a claim, a review claim).'
-  - const: 'urn:spec-kitty:write-refusal:dependencies_unsatisfied'
-    description: 'A dependency of the work package is not approved, done, or canceled with operator provenance.'
-  - const: 'urn:spec-kitty:write-refusal:workspace_context_required'
-    description: >-
-      claimed to in_progress carries no workspace context. No wire request can produce this reason:
-      every wire door supplies or synthesises a context. Core's guard is a fail-closed invariant for
-      its own batch API (transition_pipeline.py:322-337 at core main @ 366ff233; operator decision
-      2026-09-07, spec-kitty/spec-kitty#946, DRIFT-3), kept so the vocabulary mirrors core.
-  - const: 'urn:spec-kitty:write-refusal:implementation_evidence_required'
-    description: >-
-      in_progress to for_review fails either half of the guard. Both halves are reachable: the
-      subtask half comes from the roster, and the evidence half comes from
-      implementationEvidencePresent: false.
-  - const: 'urn:spec-kitty:write-refusal:reason_required'
-    description: 'The transition needs a reason (in_progress back to planned).'
-  - const: 'urn:spec-kitty:write-refusal:review_ref_required'
-    description: 'The transition needs a review_ref.'
-  - const: 'urn:spec-kitty:write-refusal:reviewer_approval_required'
-    description: 'A move to approved or done carries no reviewer identity or approval reference.'
-  - const: 'urn:spec-kitty:write-refusal:review_evidence_invalid'
-    description: 'The review result is incomplete, does not match its review_ref, or conflicts with a live review claim.'
-  - const: 'urn:spec-kitty:write-refusal:force_note_required'
-    description: 'A forced exit from in_review or approved carries no note.'
-  - const: 'urn:spec-kitty:write-refusal:done_evidence_incomplete'
-    description: 'The done evidence lacks the reviewer, the verdict or the reference.'
-  - const: 'urn:spec-kitty:write-refusal:claim_held_by_other_actor'
-    description: 'Another actor holds the claim (travels under WP_ALREADY_CLAIMED).'
-  - const: 'urn:spec-kitty:write-refusal:start_rejected'
-    description: 'The work package cannot start: not finalized, in the wrong status lane, or force misused.'
   - const: 'urn:spec-kitty:write-refusal:stale_from_lane'
     description: >-
-      The unit's from_lane is not the work package's current lane. Provisional events-side
-      addition with no core equivalent (spec-kitty/spec-kitty-events#161).
+      The row does not continue the record: its from_lane does not name the state the record holds
+      for the work package (null standing for none held), or the row would not come after the work
+      package's last transition row in (at, event_id) order. No force or actor is exempt.
 x-source:
   path: src/specify_cli/status/write_service_protocol.py
   symbol: WriteRefusalReason
 x-provisional:
   open_decision: >-
-    Whether the guard reasons travel as URNs in type, and whether the CLI adopts the same
-    vocabulary, is an open decision of ADR 2026-10-27-1.
+    Whether the CLI adopts the same vocabulary is an open decision of ADR 2026-10-27-1.

@@ -3,6 +3,112 @@
 All notable changes to the `mission-write` contract are recorded here, newest first. The module
 version is the `info.version` of `openapi.yaml`.
 
+## 1.0.2-SNAPSHOT
+
+The write service as a ledger ([spec-kitty-events#380](https://github.com/open-kitty/spec-kitty-events/issues/380)),
+shipping with package `13.0.0` ([#377](https://github.com/open-kitty/spec-kitty-events/issues/377),
+[#379](https://github.com/open-kitty/spec-kitty-events/issues/379)). By the Operator's rulings of
+24 December 2026, "Recorder only" and "Operational facts in Events 13", and of 25 December 2026,
+"Ledger checks only" and "Require definition, we will not support 12.x versions anymore": Events
+checks the representation and the continuity of the record and does not adjudicate legality
+(wayfinder ADR-0008 section 3), and it records and reads Events 13 rows only. Not yet
+released. `1.0.1-SNAPSHOT` shipped inside `service-v0.1.0-rc.5`, so by the versioning rule in
+[`contracts/README.md`](../README.md) this change opens `1.0.2-SNAPSHOT` instead of rewriting it.
+
+**What it breaks.** Read against `1.0.1-SNAPSHOT`, for every client:
+- The request members `TransitionUnit.operation` and `TransitionUnit.implementationEvidencePresent`
+  are removed, with the schema `WriteOperation` (and its pin): they fed only the claim rules and the
+  implementation-evidence guard. `TransitionUnit` stays closed, so a unit that still sends either is
+  `REQUEST_MALFORMED`.
+- `WriteRefusalCode` loses `WP_ALREADY_CLAIMED` and `DEPENDENCIES_NOT_SATISFIED`, and
+  `WriteRefusalReason` keeps only `stale_from_lane`: `unknown_lane` (see below), `illegal_transition`,
+  `force_requires_actor_and_reason`, `actor_required`, `dependencies_unsatisfied`,
+  `workspace_context_required`, `implementation_evidence_required`, `reason_required`,
+  `review_ref_required`, `reviewer_approval_required`, `review_evidence_invalid`,
+  `force_note_required`, `done_evidence_incomplete`, `claim_held_by_other_actor` and
+  `start_rejected` are removed. The service no longer runs the lane state machine, its guards, the
+  claim rules or dependency gating on any row; it reads no task file. A move those rules refused is
+  now recorded when it continues the record, so **a client that relied on the service to refuse an
+  illegal move must judge every move itself**: legality is the CLI's. Done evidence the package's
+  reader cannot read is still refused, as a row that cannot be read back (`REQUEST_MALFORMED`).
+- **Events 12 is not supported.** A transition row must carry a non-null `definition`: a row
+  without one (an Events 12 row, which `1.0.1-SNAPSHOT` judged with the lane state machine) is
+  `REQUEST_MALFORMED`. A Mission whose log already holds a transition row without a definition is
+  refused whole with the new code `EVENTS_12_LOG` (409), for a write and for a
+  status-log repair, and nothing is written; its detail says to use `service-v0.1.0-rc.5`, the last
+  write service release that serves Events 12. The closed 12.x lane vocabulary is gone from the write side, and with it
+  `WriteRefusalReason.unknown_lane`: `stale_from_lane` is the only reason left.
+- Every transition row gets the `at` gate (an RFC 3339 instant written with `T` and `+00:00`, at most
+  five minutes ahead of the service clock; otherwise `REQUEST_MALFORMED`) and record continuity
+  without exemption: its `from_lane` names the state held (`null` when none is), and it comes after
+  the work package's last transition row in `(at, event_id)` order; otherwise `TRANSITION_REJECTED`
+  with `stale_from_lane`. No `force` or actor is exempt.
+- `WriteRefusalCode` loses `WP_NOT_FOUND` (404), with its status binding in `WriteRefusal`
+  (Operator ruling of 25 December 2026, "Drop it"). The service no longer reads Core's `tasks/`
+  folder: a well-formed `wpId` (`WpId`) is the work package's identity, so a write for a work
+  package that has no task file is recorded like any other. `TargetNotFound` now answers
+  `MISSION_NOT_FOUND` only; the Mission is still located by its `meta.json` identity. **A client
+  that relied on the service to refuse a mistyped work package must check the id itself.**
+
+Examples: `WriteRefusal.illegal-transition.yaml` becomes `WriteRefusal.stale-from-lane.yaml`,
+`WriteRefusal.batch-unit.yaml` names a stale unit, `WriteRefusal.events-12-log.yaml` is new,
+`TransitionUnit.start-implementation.yaml` is removed with `operation`, and the transition rows of
+`TransitionUnit.claim*.yaml` and `TransitionBatch.two-units.yaml` now carry a definition.
+
+### Added
+
+- `POST /missions/{missionId}/operational-facts` (`recordOperationalFact`): one operational fact of
+  a work package, persisted like a standalone annotation. The row is checked exactly as the
+  package's `OperationalFactRow` checks it, and nothing more: the service does not judge a fact and
+  does not refuse record-consistency issues (a `lane_event_id` naming no lane row), which the reader
+  reports. New schemas `OperationalFactRequest`, `OperationalFactRow` and `OperationalFactType`
+  (pinned in `enum_pins.json`), with the examples `OperationalFactRequest.landing.yaml` and
+  `OperationalFactRequest.progression-outcome.yaml`. The request is held to the strict model (the
+  producer's side): an unknown member, `fact_type` or closed value is `REQUEST_MALFORMED`. The
+  vocabulary is not tied to software: an admission carries `content_revision` and an opaque
+  `basis.kind`; a landing carries `consolidation_id`, `content_revision`, `target` and the optional
+  `target_revision` and `strategy`. `wp_id` and `lane_event_id` refuse blank and zero-width text, `at`
+  is range-checked, and a structured actor's `profile_source` is null exactly when `profile` is.
+- `DefinitionReference` and `EventRow.definition`: a transition row carries a non-null definition,
+  with open state names and a `from_lane` that may be null (no state held). Its patterns and
+  `OperationalFactRow`'s name patterns spell whitespace out and anchor the end with `(?![\s\S])`, as
+  the producer contract does, so Python and Java validators agree. Example
+  `TransitionUnit.referenced-first-row.yaml`.
+- `WriteRefusalCode.EVENTS_12_LOG` (409), with the example
+  `WriteRefusal.events-12-log.yaml`.
+
+### Changed
+
+- The document description, `TransitionUnit`, `EventRow.definition`, `WriteConflict` and
+  `POST /missions/{missionId}/work-package-transitions`: the service is a ledger. It no longer claims
+  to own the lane state machine, the guards and dependency gating; it checks the form, identity and
+  location of every row, and the `at` and record continuity of every transition row, and nothing
+  else.
+- `REQUEST_MALFORMED` also answers a transition row without a definition, a transition row whose
+  `at` is out of form or too far ahead, a definition or state names that are malformed, and an operational fact whose
+  structure is not `OperationalFactRow`.
+- `WriteRefusal`: `type` is present only on a `TRANSITION_REJECTED` refusal, and names
+  `stale_from_lane`; `EVENTS_12_LOG` is bound to 409.
+- An annotation's `delta.subtasks` statuses are open names, checked as the package checks them
+  (`diary.open_state_name`, [#382](https://github.com/open-kitty/spec-kitty-events/issues/382)): a
+  non-empty name with no whitespace and no non-printable character is recorded as written. The
+  closed subtask vocabulary and the `skipped`/`not_applicable` aliases are gone; a status such as
+  `drafted` was `REQUEST_MALFORMED` and is now recorded, and a log holding one stays writable.
+- `TransitionUnit`: `force` and `reason` are recorded as written, and no row is refused because of
+  them; a forced row with a null or blank `reason` is recorded (Operator ruling of 25 December
+  2026; whether a forced move needs a reason is the CLI's write policy). The service already
+  refused no such row; the description now says so.
+
+### Compatibility
+
+This is a deliberate break, not preserved compatibility. A Mission whose log holds Events 12 rows is
+served by `service-v0.1.0-rc.5` (the last write service release that serves Events 12) and by no
+`1.0.2-SNAPSHOT` service. A log of Events 13
+rows that holds operational facts stays writable: the write fold reads the facts already in the log
+tolerantly, as the package's reader does, so a fact a later producer wrote (an unknown member,
+`fact_type` or closed text value) does not make the log unwritable; a fact the reader refuses still
+does.
+
 ## 1.0.1-SNAPSHOT
 
 The coordination write without a coordination worktree (spec-kitty/spec-kitty#7284, epic

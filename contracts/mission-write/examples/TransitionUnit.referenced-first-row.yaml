@@ -1,0 +1,25 @@
+wpId: WP01
+rows:
+  - event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KR
+    mission_slug: research-inquiry-demo-01M5Z6N5
+    mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+    wp_id: WP01
+    from_lane: null
+    to_lane: proposed
+    at: '2026-12-24T10:00:00+00:00'
+    actor: claude
+    force: false
+    execution_mode: worktree
+    reason: null
+    review_ref: null
+    evidence: null
+    definition:
+      lifecycle_id: research-inquiry
+      definition_ref: kitty-specs/044-crossroads/mission-type/
+      revision: 'sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d'
+context:
+  actor: claude
+  checkout: .
+  missionDirectory: kitty-specs/research-inquiry-demo-01M5Z6N5
+  writeSurface: checkout_append
+  destinationRef: null

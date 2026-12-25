@@ -1,14 +1,21 @@
 openapi: 3.1.0
 info:
   title: Mission Write API
-  version: 1.0.1-SNAPSHOT
+  version: 1.0.2-SNAPSHOT
   summary: The CLI to write-service protocol of one repository.
   description: >-
     The contract between the CLI's EventBridge client and the resident write service of one
     repository (ADR 2026-10-22-1, ADR 2026-10-27-1). The service listens on 127.0.0.1 only, on a
     random port that it writes, with a random bearer token, to an endpoint file in the git common
-    dir. The service is authoritative: it owns the lane state machine, the guards and dependency
-    gating, and every refusal carries a code from WriteRefusalCode. A unit is acknowledged only
+    dir. The service is a ledger: it records, and does not adjudicate (Operator ruling "Ledger checks
+    only", 25 December 2026; wayfinder ADR-0008 section 3). It reads and writes Events 13 logs only
+    (spec-kitty-events 13.0.0): a transition row must carry a definition, and a log that holds a
+    transition row without one, an Events 12 log, is refused (EVENTS_12_LOG). Every row,
+    a transition, an annotation or an operational fact, is checked for its form, its identity and the
+    write location; a transition row is also checked for its at and for record continuity against the
+    state the record holds for its work package. Which state may follow which, who may move a work package, and its dependencies
+    and evidence are the CLI's to decide; the service runs no lane state machine, guard, claim rule or
+    dependency gate. Every refusal carries a code from WriteRefusalCode. A unit is acknowledged only
     after it is appended in one write and synced. The service checks a request in this order and
     answers the first refusal: the Host and Origin guard (403), the bearer token (401), the protocol
     header (400), the size cap (413), the body's shape (400), then the domain (404, 409, 422). This
@@ -20,7 +27,7 @@ tags:
   - name: Service
     description: Identity, version negotiation, health and shutdown.
   - name: WorkPackages
-    description: Work package transitions and annotations.
+    description: Work package transitions, annotations and operational facts.
 components:
   securitySchemes:
     writeToken:
@@ -42,6 +49,8 @@ paths:
     $ref: paths/missions_missionId_work-package-transitions_batch.yaml
   /missions/{missionId}/inner-state-annotations:
     $ref: paths/missions_missionId_inner-state-annotations.yaml
+  /missions/{missionId}/operational-facts:
+    $ref: paths/missions_missionId_operational-facts.yaml
   /missions/{missionId}/status-log-repairs:
     $ref: paths/missions_missionId_status-log-repairs.yaml
   /shutdown:
