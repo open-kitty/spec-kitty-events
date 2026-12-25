@@ -1,116 +1,160 @@
-# Feature Specification: [FEATURE NAME]
-<!-- Replace [FEATURE NAME] with the confirmed friendly title generated during /spec-kitty.specify. -->
+# Feature Specification: Mission-level rows through the ledger services (Events 13.0.0)
 
-**Feature Branch**: `[###-feature-name]`  
-**Created**: [DATE]  
-**Status**: Draft  
-**Input**: User description: "$ARGUMENTS"
+**Feature Branch**: `issue-402-mission-level-rows`
+**Created**: 2026-12-25
+**Status**: Draft
+**Input**: open-kitty/spec-kitty-events#402, commissioned by the Operator on 25 Dec 2026 through the Root Dispatcher. It is to ship in 13.0.0, together with #411 and #418 (Operator, in Core S1b's session, Decision Moment `01MAQGSNWJHDT4FST18ME3T1TM`).
+
+## Context
+
+**What's missing.** Undertakings without work packages are legitimate, but nothing can record their history through Events today:
+- The write service has routes only for work-package rows.
+- The edge refuses any row carrying `event_type`.
+- Core writes Mission-level rows itself, in two places: `MissionCreated` to `status.events.jsonl`, and the step-progression (`mission_next`) rows to `mission-events.jsonl`.
+
+The Operator ruled that Core will write and read these rows only through the Events clients ("services only", reads included).
+
+**Governing sources.** Wayfinder, read first-hand at `32e8aad`:
+- the disposition of #402: `docs/context/architect-disposition-2026-12-25-events-402-undertaking-progression.md`, sections A–F;
+- the rulings on the ledger and the write route;
+- the rulings on reads and the storage boundary;
+- the rulings on persistence and continuity.
+
+The research record is `kitty-ops/research/2026-12-25-402-mission-level-rows-grounding.md`, on branch `issue-402-mission-level-rows-research`.
+
+**Rulings this Mission implements.** All are the Operator's of 25 Dec, given first-hand through AskUserQuestion unless a Wayfinder record is named.
+
+| # | Ruling | Source |
+|---|---|---|
+| R1 | Events is a simple ledger: ledger checks only, no state logic and no calculated state. Core decides, Charter supplies definitions, Events records. | Wayfinder rulings, ledger and write route |
+| R2 | Every row carries `definition`, Mission-level rows included. | same |
+| R3 | Mission-level `definition` names the Mission Type definition as frozen at creation, with its fingerprint. On Mission rows, the lifecycle part becomes optional. | same, further answers |
+| R4 | A row with no executable definition carries a declared marker (`ungoverned` or `user-defined`) plus an optional free label, which Events never interprets. | #402 session |
+| R5 | Continuity is state-valued: Events holds each subject's last destination and compares it with the row's source. The Mission is a subject. | Wayfinder rulings, further answers; disposition B2 and E1 |
+| R6 | Extend the existing rows: Core's `mission_next` rows and `MissionCreated` are recovered, not replaced. They gain `mission_id`, `definition` and, where a row moves the Mission's position, its source, destination and triggering event. No new row kinds. | #402 session |
+| R7 | The expected-tail check is optional. "validity of transition / ledger tail is done primarily by state, not by ID." | #402 session |
+| R8 | Event ids are minted by the service on every route and returned in the ack. This lands in #418. | #402 session |
+| R9 | Retries: an optional client idempotency key. A repeat with the same key and body returns the original ack and id, and nothing is appended. | #402 session |
+| R10 | Ledgers are addressed by `mission_id`, in storage the service configures. Mission and work-package ledgers are separate files, each with its own lock. This is #418's boundary, and this Mission builds on it. | Wayfinder persistence rulings; #418 |
+| R11 | Mission and work-package progression are independent. A Mission's position is never derived from its work packages, and is served as the latest recorded destination, a factual projection. | Disposition A1, A2, B1 and E4 |
+
+**Out of scope:**
+- concurrent Mission-level positions (B3);
+- exceptional overrides;
+- cancellation as a special form (disposition A: Core effects it, and Events records it as an ordinary row);
+- archival;
+- broader placement;
+- #417;
+- the WP routes' own changes, owned by #418.
 
 ## User Scenarios & Testing *(mandatory)*
 
-<!--
-  IMPORTANT: User stories should be PRIORITIZED as user journeys ordered by importance.
-  Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
-  you should still have a viable MVP (Minimum Viable Product) that delivers value.
-  
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
--->
+### User Story 1 - Core records a Mission without work packages (Priority: P1)
 
-### User Story 1 - [Brief Title] (Priority: P1)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently - e.g., "Can be fully tested by [specific action] and delivers [specific value]"]
+Core creates a Mission whose Mission Type has no work packages, and advances it step by step to its end. It writes every row through the write client, and reads the history and position back through the read client.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** a `mission_id` unknown to the service, **When** Core writes `MissionCreated` with `definition`, **Then**:
+   - the service creates the Mission's ledger;
+   - it appends the row;
+   - it acknowledges with a service-minted `event_id`.
+2. **Given** the created Mission, **When** Core writes `MissionRunStarted`, then for each step `NextStepIssued` (with from-step, to-step and event), `DecisionInputRequested`, `DecisionInputAnswered` and `NextStepAutoCompleted`, and finally `MissionRunCompleted`, **Then** every row is appended in order and acknowledged.
+3. **Given** that history, **When** the read client asks for the Mission's history, **Then** every row is returned as recorded, in ledger order.
+4. **Given** that history, **When** the read client asks for the Mission's position, **Then** it gets the latest recorded destination, with no status, next action or legality.
+5. **Given** a fresh checkout configured against the same storage, **When** the read client asks for the position, **Then** it is the same position.
 
----
+### User Story 2 - A stale step move is refused (Priority: P1)
 
-### User Story 2 - [Brief Title] (Priority: P2)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
-
-**Acceptance Scenarios**:
-
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-
----
-
-### User Story 3 - [Brief Title] (Priority: P3)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
+Two performers advance the same Mission concurrently.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** a Mission whose recorded position is `assess`, **When** a row moves it from `assess` to `report`, **Then** the row is appended.
+2. **Given** that row, **When** a second row also moves the Mission from `assess`, **Then**:
+   - it is refused with `409 stale_from_step`;
+   - the response names the recorded position;
+   - nothing is appended.
+3. **Given** a row that moves the Mission backward, as its authored definition allows (`report` to `assess`, disposition D4), **Then** it is appended: Events applies no graph.
+4. **Given** a row that names an expected previous `event_id` that is not the ledger's tail, **Then** it is refused with `409`. **Given** a row that names no expected id, **Then** the tail is not checked.
 
----
+### User Story 3 - Rows with and without an executable definition (Priority: P1)
 
-[Add more user stories as needed, each with an assigned priority]
+**Acceptance Scenarios**:
+
+1. **Given** a row whose `definition` names a frozen Mission Type (`definition_ref`, `revision: "sha256:<digest>"`), **Then** it is accepted, with no `lifecycle_id` required.
+2. **Given** a row whose `definition` carries the marker `ungoverned` or `user-defined`, with or without a free label, **Then** it is accepted, and the label is stored as written.
+3. **Given** a row with no `definition`, or a marker outside the declared set, or a `definition` mixing a marker with a reference, **Then** it is refused with `400 REQUEST_MALFORMED`.
+4. **Given** a later row under a different definition, **Then** it is recorded as written. Events does not reinterpret earlier rows (disposition D2), and it decides nothing about whether the change was authorised.
+
+### User Story 4 - Mission and work-package progression stay independent (Priority: P2)
+
+**Acceptance Scenarios**:
+
+1. **Given** a Mission with work packages, **When** WP rows and Mission rows are written, **Then**:
+   - each is appended to its own ledger, under its own lock;
+   - neither ledger's continuity reads the other.
+2. **Given** all WPs in a terminal state, **Then** the Mission's position is unchanged until a Mission row moves it.
+
+### User Story 5 - Retries are safe (Priority: P2)
+
+**Acceptance Scenarios**:
+
+1. **Given** a write with idempotency key K that was acknowledged, **When** the same request is sent again with K, **Then**:
+   - the original ack and `event_id` are returned;
+   - nothing is appended.
+2. **Given** a second request with K but a different body, **Then** it is refused with `409`.
+3. **Given** a request without a key, **Then** it is appended as a new row. The state check still guards step moves.
 
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
-
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
+- **First step move:** the Mission holds no position. The row's from-step must be `null`, and a named from-step is refused as stale. A `null` from-step on a Mission that holds a position is refused too.
+- **Rows that don't move the position** (`MissionRunStarted`, `DecisionInput*`, `NextStepAutoCompleted`, `MissionRunCompleted`, `MissionNextInvoked`, `MissionCreated`): form, identity, `definition` and the timestamp gate apply. Continuity does not.
+- **`mission_id`:** missing, `null`, or different from the path → refused. Core's current null `mission_id` on progression rows is not mirrored.
+- **Kinds:** a work-package row on the Mission route, or a Mission row on a WP route → refused.
+- **12.x logs:** an `EVENTS_12_LOG` Mission is refused for writes and reads alike, as today.
+- **Torn tail:** a partial last line counts as not yet written (Wayfinder reads ruling).
 
 ## Requirements *(mandatory)*
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
-
 ### Functional Requirements
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]  
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+| ID | Requirement | Status | Delivery | No-op passable? |
+|---|---|---|---|---|
+| FR-001 | The package recovers the existing Mission-level row shapes (`MissionCreated`, and the `mission_next` rows `MissionRunStarted`, `NextStepIssued`, `NextStepAutoCompleted`, `DecisionInputRequested`, `DecisionInputAnswered`, `MissionRunCompleted` and `MissionNextInvoked`). It extends them with a required `mission_id`, a required `definition` (FR-002), and, on rows that move the Mission's position, from-step, to-step and the triggering event. No new row kind is added. | Proposed | [build] | no |
+| FR-002 | Mission-level `definition` is exactly one of two forms: a reference (`definition_ref`, `revision`, optional `lifecycle_id`), or a declared marker (`ungoverned` or `user-defined`) with an optional free label. Events checks the form only. | Proposed | [build] | no |
+| FR-003 | The write service offers one Mission-level route under `/missions/{missionId}/`, addressed as #418 addresses ledgers. It accepts the FR-001 rows and appends them to the Mission's own ledger. | Proposed | [build] | no |
+| FR-004 | Mission continuity: the service holds the Mission's last recorded to-step, and refuses a position-moving row whose from-step differs, with `409 stale_from_step`. The Mission is one more subject in the single place that holds per-subject continuity; the work-package logic is not duplicated. | Proposed | [build] | no |
+| FR-005 | Optional expected-tail precondition: a request may name the expected previous `event_id`, and a mismatch is refused with `409`. | Proposed | [build] | no |
+| FR-006 | `event_id`s are minted by the service and returned in the ack (#418). An optional idempotency key makes a retry return the original ack. This Mission uses #418's mechanism and does not build its own. | Proposed | [build, on #418] | no |
+| FR-007 | The read service serves a Mission's history from its Mission ledger as recorded, and its position as the latest recorded to-step, with the event and row that set it. It derives no status, next action, legality or completion, and reads no work-package state for it. | Proposed | [build] | no |
+| FR-008 | The change feed `GET /events` emits Mission-ledger rows as `mission-event`, as today. | Proposed | [build] | no |
+| FR-009 | The contracts (`mission-write`, `mission-status`), the package schemas, the producer-contract registry and the conformance fixtures, valid and invalid, cover FR-001 to FR-007. Python and Java agree on every fixture. | Proposed | [build] | no |
+| FR-010 | Changelog fragments go to both lines: package (`unreleased/402-…`) and service (`unreleased-service/402-…`). | Proposed | [build] | no |
 
-*Example of marking unclear requirements:*
+### Non-Functional Requirements
 
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+| ID | Requirement |
+|---|---|
+| NFR-001 | **Compatibility review.** The deliberate compatibility review that the charter requires for changes to envelopes, payload fields and conformance fixtures is carried out and recorded in the PR. |
+| NFR-002 | **No layout reading.** No new code reads Core's layout (`kitty-specs/`, `meta.json`, `.worktrees/`, git). |
+| NFR-003 | **No Charter dependency.** No new code imports or calls Charter. |
 
-### Key Entities *(include if feature involves data)*
+### Constraints
 
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
+| ID | Constraint |
+|---|---|
+| C-001 | Builds on #418's addressing, storage, lock, id minting and idempotency. #402 lands after #418. |
+| C-002 | Ships in 13.0.0. No release is made by this Mission (the release is the Operator's). |
+| C-003 | Core's field names for from-step, to-step and the event are agreed with Core S1b before the contracts are frozen. |
 
 ## Success Criteria *(mandatory)*
 
-<!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
--->
+- **SC-001** — An unfamiliar Mission Type without work packages is recorded from creation to its last step, and read back, entirely through the services. A fresh checkout against the same storage reads the same history and position. This is S6's demonstration, run here at service level.
+- **SC-002** — A concurrent second advance from the same step is refused, and the ledger is unchanged.
+- **SC-003** — The packaged conformance gate passes, and Python and Java agree on every new fixture.
 
-### Measurable Outcomes
+## Open items (not blocking the spec)
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **Field names:** the exact names for from-step, to-step and the event on `NextStepIssued`, and how `MissionRunCompleted` records the final move (C-003). These go to the plan, agreed with Core S1b.
+- **Request and ack shape:** these depend on #418, which has no branch on origin yet.
