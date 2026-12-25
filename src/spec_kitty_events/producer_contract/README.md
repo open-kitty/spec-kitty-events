@@ -44,7 +44,12 @@ equal `legacy.discriminator_value`.
 
 ## Attribute sources and projections
 
-`lifted[].attribute` is the attribute a legacy member becomes. Attributes no legacy member
+`lifted[].attribute` is the attribute a legacy member becomes. A lifted item with
+`keep_in_data: true` names a `data` member (in `lifted`, a member of the payload; in
+`transport.lifted`, of the transport payload) whose value also becomes the attribute and stays in
+`data`: the Mission-level rows' `mission_id` (13.0.0, #402), which must agree with every other
+mission id the row or its context gives (`MISSION_ID_CONFLICT`). Those types require `missionid`
+(`required_attributes`), so they have no project-scoped fallback. Attributes no legacy member
 becomes come from the producer's context: `source` is `/spec-kitty/missions/<missionid>`
 (or `/spec-kitty/projects/<project_uuid>` for a project-scoped type or when no mission id
 is known), `missionid` and `missionslug` from the row, else the Mission's `meta.json`,

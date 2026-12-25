@@ -366,7 +366,10 @@ def _map_transport(
     payload = _object(row.get("payload"), "payload")
     transport = entry["transport"]
     for item in transport["lifted"]:
-        value = payload.pop(item["member"], None)
+        if item.get("keep_in_data"):
+            value = payload.get(item["member"])
+        else:
+            value = payload.pop(item["member"], None)
         if value is not None:
             draft.lift(item, value)
     draft.data.update(payload)
@@ -404,10 +407,16 @@ def _map_envelope(
     _require(row, tuple(shape["required"]))
     _refuse_events_12(entry, row[payload_member])
     draft = _Draft(entry, context)
-    lifted = {item["member"] for item in entry["lifted"]}
+    lifted = {item["member"] for item in entry["lifted"] if not item.get("keep_in_data")}
+    payload = row[payload_member]
     for item in entry["lifted"]:
-        draft.lift(item, row.get(item["member"]))
-    draft.data = _object(row[payload_member], payload_member)
+        if not item.get("keep_in_data"):
+            draft.lift(item, row.get(item["member"]))
+        elif isinstance(payload, dict) and payload.get(item["member"]) is not None:
+            # a data member that also names an attribute (the Mission-level rows'
+            # mission_id, #402): it stays in data, and must agree with the other ids
+            draft.lift(item, payload[item["member"]])
+    draft.data = _object(payload, payload_member)
     for member, value in row.items():
         if (
             member in lifted

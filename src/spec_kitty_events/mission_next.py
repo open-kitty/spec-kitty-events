@@ -10,9 +10,10 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
-from spec_kitty_events.definition_reference import MissionDefinition
+from spec_kitty_events.definition_reference import NO_SPACE_OR_CONTROL_PATTERN, MissionDefinition
+from spec_kitty_events.diary import open_state_name
 from spec_kitty_events.models import Event
 from spec_kitty_events.ordering import canonical_order_key
 
@@ -97,9 +98,30 @@ class MissionRunStatus(str, Enum):
 # ``definition`` was written for Events 12; 13.0.0 does not read it.
 #
 # A row that moves the Mission's position (``NextStepIssued``, ``MissionRunCompleted``)
-# also records the move as written: ``from_step`` (the step left; ``null`` only on the
-# Mission's first move, so the key is required) and ``event`` (the triggering event,
-# never ``null``). Events checks their form only and applies no graph.
+# also records the move as written: ``from_step`` (the step left, or ``null``; the key
+# is required) and ``event`` (the triggering event, never ``null``). ``null`` belongs on
+# the Mission's first move only, but the package does not check that: it holds no
+# position. The write service's continuity check does. The step names and the event have
+# the form of an open state name (``diary.open_state_name``: no whitespace, no control
+# character), so a stray space cannot pass as a different step. Events checks form only
+# and applies no graph.
+
+
+def _step_name_schema(schema: Dict[str, Any]) -> None:
+    """Give a move's step names and event the open-name pattern (13.0.0, #402)."""
+    for member in ("step_id", "from_step", "event"):
+        prop = schema["properties"].get(member)
+        if prop is None:
+            continue
+        for branch in prop.get("anyOf", [prop]):
+            if branch.get("type") == "string":
+                branch["pattern"] = NO_SPACE_OR_CONTROL_PATTERN
+
+
+def _step_name(value: Optional[str], info: ValidationInfo) -> Optional[str]:
+    if value is None:
+        return None
+    return open_state_name(value, info.field_name or "step")
 
 
 class MissionRunStartedPayload(BaseModel):
@@ -135,7 +157,7 @@ class MissionRunStartedPayload(BaseModel):
 class NextStepIssuedPayload(BaseModel):
     """Payload for NextStepIssued event: a move from ``from_step`` to ``step_id``."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_step_name_schema)
 
     run_id: str = Field(..., min_length=1, description="Run identifier")
     step_id: str = Field(..., min_length=1, description="Step being issued: the step moved to")
@@ -157,13 +179,21 @@ class NextStepIssuedPayload(BaseModel):
     from_step: str | None = Field(
         ...,
         min_length=1,
-        description="The step left, as written; null only on the Mission's first move",
+        description=(
+            "The step left, as written; null on the Mission's first move (not checked "
+            "here: the write service's continuity check holds the position)"
+        ),
     )
     event: str = Field(
         ...,
         min_length=1,
         description="The event that triggered the move, as written (Core writes 'next' by default)",
     )
+
+    @field_validator("step_id", "from_step", "event", mode="after")
+    @classmethod
+    def _step_names(cls, value: Optional[str], info: ValidationInfo) -> Optional[str]:
+        return _step_name(value, info)
 
     @property
     def actor_label(self) -> str:
@@ -265,7 +295,7 @@ class DecisionInputAnsweredPayload(BaseModel):
 class MissionRunCompletedPayload(BaseModel):
     """Payload for MissionRunCompleted event: the final move, from ``from_step``, to no step."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_step_name_schema)
 
     run_id: str = Field(..., min_length=1, description="Run identifier")
     mission_type: str = Field(
@@ -288,13 +318,21 @@ class MissionRunCompletedPayload(BaseModel):
     from_step: str | None = Field(
         ...,
         min_length=1,
-        description="The step left, as written; null only on the Mission's first move",
+        description=(
+            "The step left, as written; null on the Mission's first move (not checked "
+            "here: the write service's continuity check holds the position)"
+        ),
     )
     event: str = Field(
         ...,
         min_length=1,
         description="The event that triggered the move, as written (Core writes 'next' by default)",
     )
+
+    @field_validator("from_step", "event", mode="after")
+    @classmethod
+    def _step_names(cls, value: Optional[str], info: ValidationInfo) -> Optional[str]:
+        return _step_name(value, info)
 
     @property
     def actor_label(self) -> str:

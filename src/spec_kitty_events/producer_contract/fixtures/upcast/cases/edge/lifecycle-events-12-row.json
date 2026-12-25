@@ -2,7 +2,7 @@
   "case": "lifecycle-events-12-row",
   "group": "edge",
   "origin": "scripts/generate_upcast_corpus.py",
-  "notes": "A MissionCreated row without definition was written for Events 12: not mapped (EVENTS_12_LOG, #402).",
+  "notes": "A MissionCreated row as Core wrote it for Events 12 (its mission_id, no definition): not mapped (EVENTS_12_LOG, #402).",
   "context": {
     "missionid": "01J0000000000000000000MSN1",
     "missionslug": "041-demo"

@@ -166,6 +166,19 @@ def test_every_transport_event_type_has_exactly_one_entry() -> None:
         assert pc.get_entry(name)["transport"] is not None, name
 
 
+#: The Mission-level row types (13.0.0, #402).
+_MISSION_LEVEL = (
+    "mission.created.v2",
+    "run.started.v2",
+    "run.step.issued.v2",
+    "run.step.autocompleted.v2",
+    "run.decision.requested.v2",
+    "run.decision.answered.v2",
+    "run.completed.v2",
+)
+_MISSION_ID_KEPT = {"member": "mission_id", "attribute": "missionid", "keep_in_data": True}
+
+
 def test_lane_transport_lifts_the_repeated_members_and_rewrites_no_state_name() -> None:
     transport = pc.get_entry("lane.transitioned.v2")["transport"]
     assert [(item["member"], item["attribute"]) for item in transport["lifted"]] == [
@@ -182,7 +195,10 @@ def test_lane_transport_lifts_the_repeated_members_and_rewrites_no_state_name() 
     for entry in pc.load_registry()["types"]:
         if entry["transport"] is not None:
             assert "lane_aliases" not in entry["transport"]
-            if entry["name"] != "lane.transitioned.v2":
+            if entry["name"] in _MISSION_LEVEL:
+                # 13.0.0 (#402): mission_id names the Mission and stays in data
+                assert entry["transport"]["lifted"] == [_MISSION_ID_KEPT]
+            elif entry["name"] != "lane.transitioned.v2":
                 assert entry["transport"]["lifted"] == []
 
 
@@ -821,6 +837,7 @@ EXPECTED_LIFTED: Dict[str, List[str]] = {
     "retrospective.skipped.v1": ["id", "time", "actor", "missionid", "missionslug"],
     "wp.created.v1": _LIFE + ["subject"],
     "wp.reviewer.selfapproved.v1": _LIFE + ["subject"],
+    **{name: _LIFE + ["missionid"] for name in _MISSION_LEVEL},
     **{name: [] for name in TRANSPORT_ONLY},
 }
 
@@ -910,7 +927,7 @@ def test_the_mission_level_data_schemas_are_the_ones_their_models_give() -> None
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert set(module.TYPES) <= set(EXPECTED_NAMES)
+    assert set(module.TYPES) == set(_MISSION_LEVEL)
     for name in module.TYPES:
         assert pc.data_schema(name) == module.build(name), name
 
@@ -918,15 +935,7 @@ def test_the_mission_level_data_schemas_are_the_ones_their_models_give() -> None
 def test_a_mission_level_row_names_its_mission_and_carries_a_definition() -> None:
     # 13.0.0 (#402): mission_id non-null and definition required on every Mission-level
     # row; a move also records from_step (key present, null allowed) and event.
-    for name in (
-        "mission.created.v2",
-        "run.started.v2",
-        "run.step.issued.v2",
-        "run.step.autocompleted.v2",
-        "run.decision.requested.v2",
-        "run.decision.answered.v2",
-        "run.completed.v2",
-    ):
+    for name in _MISSION_LEVEL:
         validator = _validator(pc.data_schema(name))
         data = next(f for f in _valid_fixtures() if f["type"].endswith("." + name))["input"]["data"]
         assert validator.is_valid(data), name

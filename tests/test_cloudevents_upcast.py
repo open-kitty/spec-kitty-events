@@ -522,3 +522,65 @@ def test_a_fact_with_a_structured_actor_keeps_the_binding_whole() -> None:
 def test_a_fact_row_without_its_mission_is_named() -> None:
     row = {k: v for k, v in _fact_row().items() if k != "mission_id"}
     assert upcast(row, CTX).codes == (IssueCode.MISSING_MEMBER,)
+
+
+def _journal_step(mission_id: Any = MSN) -> Dict[str, Any]:
+    """A NextStepIssued run-journal row as Core writes it for 13.0.0 (#402)."""
+    return {
+        "event_id": "01J0000000000000000000F022",
+        "row_version": 1,
+        "event_type": "NextStepIssued",
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "payload": {
+            "run_id": "run-1",
+            "step_id": "report",
+            "agent_id": "claude",
+            "actor": {"actor_id": "claude", "actor_type": "llm"},
+            "mission_id": mission_id,
+            "mission_slug": None,
+            "definition": {"marker": "ungoverned"},
+            "from_step": "assess",
+            "event": "sufficient",
+        },
+    }
+
+
+def test_a_mission_level_row_names_its_mission_and_keeps_it_in_data() -> None:
+    # #402: payload mission_id gives missionid and the source; no context is needed.
+    from spec_kitty_events.cloudevents import validate_cloudevent
+
+    result = upcast(_journal_step())
+    assert result.outcome == "mapped", result.codes
+    assert result.row["missionid"] == MSN
+    assert result.row["source"] == f"/spec-kitty/missions/{MSN}"
+    assert result.row["data"]["mission_id"] == MSN
+    assert validate_cloudevent(result.row, profile="read") == []
+
+
+def test_payload_mission_id_must_agree_with_the_context() -> None:
+    assert upcast(_journal_step(), CTX).outcome == "mapped"
+    other = UpcastContext(missionid="01J0000000000000000000MSN2")
+    result = upcast(_journal_step(), other)
+    assert result.codes == (IssueCode.MISSION_ID_CONFLICT,)
+
+
+def test_payload_mission_id_must_agree_with_the_aggregate() -> None:
+    created: Dict[str, Any] = {
+        "event_id": "01J0000000000000000000F007",
+        "event_type": "MissionCreated",
+        "aggregate_id": MSN,
+        "aggregate_type": "Mission",
+        "schema_version": "5.0.0",
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "payload": {"mission_id": MSN, "definition": {"marker": "ungoverned"}},
+    }
+    assert upcast(created).outcome == "mapped"
+    created["payload"]["mission_id"] = "01J0000000000000000000MSN2"
+    assert upcast(created).codes == (IssueCode.MISSION_ID_CONFLICT,)
+
+
+def test_a_mission_level_row_has_no_project_scoped_fallback() -> None:
+    # An Events 12-style null mission_id and no context: a run-journal row has no aggregate
+    # to fall back to, so it is not mapped; the persisted form requires missionid anyway.
+    result = upcast(_journal_step(mission_id=None), UpcastContext(projectuuid=PRJ))
+    assert result.codes == (IssueCode.MISSION_ID_MISSING,)

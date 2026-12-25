@@ -3,7 +3,7 @@
   "event_type": "MissionCreated",
   "aggregate_id": "feature/123",
   "payload": {
-    "mission_id": "01J0000000000000000000MS1",
+    "mission_id": "01J0000000000000000000MSN1",
     "mission_slug": "fixture-mission",
     "mission_number": 1,
     "mission_type": "software-dev",

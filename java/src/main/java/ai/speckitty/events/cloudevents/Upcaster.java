@@ -525,7 +525,8 @@ public final class Upcaster {
         ObjectNode payload = object(row.get("payload"), "payload");
         JsonNode transport = entry.get("transport");
         for (JsonNode item : transport.get("lifted")) {
-            JsonNode value = payload.remove(item.get("member").asString());
+            String name = item.get("member").asString();
+            JsonNode value = keepInData(item) ? payload.get(name) : payload.remove(name);
             if (!absent(value)) {
                 draft.lift(item, value);
             }
@@ -569,11 +570,19 @@ public final class Upcaster {
         refuseEvents12(entry, row.get(payloadMember));
         Draft draft = new Draft(entry, context);
         Set<String> lifted = new LinkedHashSet<>();
+        JsonNode payload = row.get(payloadMember);
         for (JsonNode item : entry.get("lifted")) {
-            lifted.add(item.get("member").asString());
-            draft.lift(item, row.get(item.get("member").asString()));
+            String name = item.get("member").asString();
+            if (!keepInData(item)) {
+                lifted.add(name);
+                draft.lift(item, row.get(name));
+            } else if (payload != null && payload.isObject() && !absent(payload.get(name))) {
+                // a data member that also names an attribute (the Mission-level rows' mission_id, #402):
+                // it stays in data, and must agree with the other ids
+                draft.lift(item, payload.get(name));
+            }
         }
-        draft.data = object(row.get(payloadMember), payloadMember);
+        draft.data = object(payload, payloadMember);
         for (Map.Entry<String, JsonNode> member : row.properties()) {
             String name = member.getKey();
             JsonNode value = member.getValue();
@@ -597,6 +606,11 @@ public final class Upcaster {
             }
         }
         return finish(draft);
+    }
+
+    private static boolean keepInData(JsonNode item) {
+        JsonNode keep = item.get("keep_in_data");
+        return keep != null && keep.isBoolean() && keep.booleanValue();
     }
 
     private static void refuseEvents12(JsonNode entry, JsonNode row) {

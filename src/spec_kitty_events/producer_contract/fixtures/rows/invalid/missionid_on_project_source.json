@@ -2,7 +2,7 @@
   "class": "producer_row_invalid",
   "expected": "invalid",
   "type": "org.open-kitty.mission.created.v2",
-  "base": "mission.created.v2.unresolved_mission",
+  "base": "mission.created.v2",
   "violation": "missionid_forbidden",
   "expected_error_path": "",
   "expected_keyword": "not",
@@ -38,5 +38,5 @@
     },
     "missionid": "01J0000000000000000000MSN1"
   },
-  "notes": "The project-scoped fallback has no missionid."
+  "notes": "A project-scoped source carries no missionid; for a Mission-level row (which requires missionid, #402) a project source is refused either way."
 }

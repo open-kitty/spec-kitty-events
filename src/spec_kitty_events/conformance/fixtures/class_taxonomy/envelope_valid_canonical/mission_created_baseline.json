@@ -4,9 +4,9 @@
   "input": {
     "event_id": "01J00000000000000000000001",
     "event_type": "MissionCreated",
-    "aggregate_id": "mission/01J0000000000000000000MS1",
+    "aggregate_id": "mission/01J0000000000000000000MSN1",
     "payload": {
-      "mission_id": "01J0000000000000000000MS1",
+      "mission_id": "01J0000000000000000000MSN1",
       "mission_slug": "fixture-mission",
       "mission_number": 1,
       "mission_type": "software-dev",

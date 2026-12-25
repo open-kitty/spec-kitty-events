@@ -708,7 +708,9 @@
       "schema": "data/mission.created.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
         "discriminator_value": "MissionCreated"
@@ -725,11 +727,22 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "MissionCreated",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
@@ -1110,7 +1123,9 @@
       "schema": "data/run.started.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
         "discriminator_value": "MissionRunStarted"
@@ -1127,11 +1142,22 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "MissionRunStarted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
@@ -1141,7 +1167,9 @@
       "schema": "data/run.step.issued.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
         "discriminator_value": "NextStepIssued"
@@ -1158,11 +1186,22 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "NextStepIssued",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
@@ -1172,7 +1211,9 @@
       "schema": "data/run.step.autocompleted.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
         "discriminator_value": "NextStepAutoCompleted"
@@ -1189,11 +1230,22 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "NextStepAutoCompleted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
@@ -1203,7 +1255,9 @@
       "schema": "data/run.decision.requested.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
         "discriminator_value": "DecisionInputRequested"
@@ -1220,11 +1274,22 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "DecisionInputRequested",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
@@ -1234,7 +1299,9 @@
       "schema": "data/run.decision.answered.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
         "discriminator_value": "DecisionInputAnswered"
@@ -1251,11 +1318,22 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "DecisionInputAnswered",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
@@ -1265,7 +1343,9 @@
       "schema": "data/run.completed.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
         "discriminator_value": "MissionRunCompleted"
@@ -1282,11 +1362,22 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "MissionRunCompleted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {

@@ -326,13 +326,31 @@ def _nested(levels: int) -> Dict[str, Any]:
     return node
 
 
-def _legacy_without_definition(name: str) -> Dict[str, Any]:
-    """The persisted legacy line of a producer fixture, its payload without definition."""
+def _legacy_row(name: str, **payload: Any) -> Dict[str, Any]:
+    """The persisted legacy line of a producer fixture, with payload members changed
+    (a value of ``_DROP`` removes the member)."""
     fixture = json.loads(
         (ROOT / "fixtures" / "rows" / "valid" / f"{name}.json").read_text(encoding="utf-8")
     )
     row: Dict[str, Any] = copy.deepcopy(fixture["legacy_row"])
-    del row["payload"]["definition"]
+    for member, value in payload.items():
+        if value is _DROP:
+            row["payload"].pop(member, None)
+        else:
+            row["payload"][member] = value
+    return row
+
+
+_DROP = object()
+
+
+def _transport_row(name: str, **payload: Any) -> Dict[str, Any]:
+    """The 3.0.0 envelope of a producer fixture, with payload members changed."""
+    fixture = json.loads(
+        (ROOT / "fixtures" / "rows" / "valid" / f"{name}.json").read_text(encoding="utf-8")
+    )
+    row = _transport_from(fixture["input"], pc.get_entry(name))
+    row["payload"].update(payload)
     return row
 
 
@@ -530,15 +548,51 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
     ),
     (
         "journal-events-12-row",
-        _json_line(_legacy_without_definition("run.step.issued.v2")),
+        _json_line(
+            _legacy_row(
+                "run.step.issued.v2",
+                mission_id=None,
+                definition=_DROP,
+                from_step=_DROP,
+                event=_DROP,
+            )
+        ),
         CTX,
-        "A run-journal row without definition was written for Events 12: not mapped (EVENTS_12_LOG, #402).",
+        "A run-journal row as Core wrote it for Events 12 (null mission_id, no definition, "
+        "from_step or event): not mapped (EVENTS_12_LOG, #402).",
     ),
     (
         "lifecycle-events-12-row",
-        _json_line(_legacy_without_definition("mission.created.v2")),
+        _json_line(_legacy_row("mission.created.v2", definition=_DROP)),
         CTX,
-        "A MissionCreated row without definition was written for Events 12: not mapped (EVENTS_12_LOG, #402).",
+        "A MissionCreated row as Core wrote it for Events 12 (its mission_id, no definition): "
+        "not mapped (EVENTS_12_LOG, #402).",
+    ),
+    (
+        "journal-mission-from-the-row",
+        _json_line(_legacy_row("run.step.issued.v2")),
+        None,
+        "A run-journal row names its Mission (#402): with no context, payload mission_id gives "
+        "the source and missionid, and stays in data.",
+    ),
+    (
+        "journal-mission-id-conflicts-with-context",
+        _json_line(_legacy_row("run.step.issued.v2", mission_id="01J0000000000000000000MSN2")),
+        CTX,
+        "Payload mission_id and the context's Mission disagree: MISSION_ID_CONFLICT (#402).",
+    ),
+    (
+        "lifecycle-mission-id-conflicts-with-aggregate",
+        _json_line(_legacy_row("mission.created.v2", mission_id="01J0000000000000000000MSN2")),
+        None,
+        "Payload mission_id and the ULID aggregate_id disagree: MISSION_ID_CONFLICT (#402).",
+    ),
+    (
+        "transport-mission-id-conflicts-with-aggregate",
+        _json_line(_transport_row("run.started.v2", mission_id="01J0000000000000000000MSN2")),
+        None,
+        "A transport payload's mission_id and its mission aggregate disagree: "
+        "MISSION_ID_CONFLICT (#402).",
     ),
     (
         "lane-open-state-names",

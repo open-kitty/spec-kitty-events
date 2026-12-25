@@ -344,10 +344,16 @@ class TestEveryMissionLevelRow:
 
 @pytest.mark.parametrize("model", [NextStepIssuedPayload, MissionRunCompletedPayload])
 class TestAMoveRecordsItsSourceAndEvent:
-    """from_step is present (null only on a first move); event is never null."""
+    """from_step is present (null belongs on a first move; the package does not check
+    that, the write service's continuity does); event is never null."""
 
     def _own(self, model: type) -> dict[str, object]:
         return dict(next(own for m, own in _ALL_PAYLOADS if m is model))
+
+    def test_the_to_step_has_the_same_form(self, model: type) -> None:
+        if model is NextStepIssuedPayload:
+            with pytest.raises(PydanticValidationError):
+                model(**_row(self._own(model), step_id="re port"))
 
     def test_first_move_and_back_edge_are_recorded_as_written(self, model: type) -> None:
         own = self._own(model)
@@ -363,6 +369,12 @@ class TestAMoveRecordsItsSourceAndEvent:
             {"event": _ABSENT},
             {"event": None},
             {"event": ""},
+            # step names and the event have the open-state-name form (no whitespace), so a
+            # stray space cannot pass as another step (it would be a 409 at the service)
+            {"from_step": "assess "},
+            {"from_step": "as sess"},
+            {"event": "next\u00a0"},
+            {"event": "ne\txt"},
         ],
     )
     def test_refused(self, model: type, change: dict) -> None:  # type: ignore[type-arg]

@@ -172,7 +172,10 @@ The Mission-level rows (`mission.created` and the run-journal types `run.started
 requires a non-null `mission_id` and a `definition` (a reference or a declared marker), and the
 two moves record `from_step` and `event`. Their data schemas are derived from the payload models
 (`scripts/generate_mission_row_data_schemas.py`). A row of one of them without `definition` is
-not mapped (`EVENTS_12_LOG`), as a lane row is not.
+not mapped (`EVENTS_12_LOG`), as a lane row is not. Their payload `mission_id` is lifted to
+`missionid` and kept in `data` (`keep_in_data`), and they require `missionid`: such a row names
+its Mission, no project-scoped fallback applies, and a disagreeing context or aggregate is
+`MISSION_ID_CONFLICT`.
 
 ## 4. Attribute mapping: diary row `StatusEvent` (shape B)
 
