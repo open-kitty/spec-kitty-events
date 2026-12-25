@@ -73,8 +73,7 @@ class ValidationErrorCode(str, Enum):
     RAW_HISTORICAL_ROW = "RAW_HISTORICAL_ROW"
     # Added by F1-T1 (spec_kitty_events.strict, 7.0.0): compatibility classes
     # a consumer must be able to route on without string-matching exception
-    # text (today spec-kitty-saas matches "Unknown event type:" — see
-    # apps/sync/cutover_contract.py:368,437 in spec-kitty-saas).
+    # text.
     UNKNOWN_EVENT_TYPE = "UNKNOWN_EVENT_TYPE"
     UNSUPPORTED_SCHEMA_VERSION = "UNSUPPORTED_SCHEMA_VERSION"
 

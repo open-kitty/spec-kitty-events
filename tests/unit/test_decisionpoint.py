@@ -2,7 +2,7 @@
 
 Covers: constant values, enum members, payload validation, mandatory audit fields,
 authority role constraints, frozen model immutability, V1 discriminated-union
-payloads (Opened/Discussing/Resolved), Widened payload, and Overridden extension.
+payloads (Opened/Discussing/Resolved) and Overridden extension.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from spec_kitty_events.decision_moment import (
     OriginFlow,
     OriginSurface,
     TerminalOutcome,
-    WideningChannel,
 )
 from spec_kitty_events.decisionpoint import (
     DECISION_POINT_DISCUSSING,
@@ -25,7 +24,6 @@ from spec_kitty_events.decisionpoint import (
     DECISION_POINT_OPENED,
     DECISION_POINT_OVERRIDDEN,
     DECISION_POINT_RESOLVED,
-    DECISION_POINT_WIDENED,
     DECISIONPOINT_SCHEMA_VERSION,
     DecisionAuthorityRole,
     DecisionPointDiscussingAdrPayload,
@@ -38,7 +36,6 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointResolvedAdrPayload,
     DecisionPointResolvedInterviewPayload,
     DecisionPointResolvedPayload,
-    DecisionPointWidenedPayload,
 )
 
 
@@ -48,7 +45,6 @@ from spec_kitty_events.decisionpoint import (
 class TestConstants:
     def test_event_type_values(self) -> None:
         assert DECISION_POINT_OPENED == "DecisionPointOpened"
-        assert DECISION_POINT_WIDENED == "DecisionPointWidened"
         assert DECISION_POINT_DISCUSSING == "DecisionPointDiscussing"
         assert DECISION_POINT_RESOLVED == "DecisionPointResolved"
         assert DECISION_POINT_OVERRIDDEN == "DecisionPointOverridden"
@@ -58,13 +54,12 @@ class TestConstants:
         assert DECISION_POINT_EVENT_TYPES == frozenset(
             {
                 "DecisionPointOpened",
-                "DecisionPointWidened",
                 "DecisionPointDiscussing",
                 "DecisionPointResolved",
                 "DecisionPointOverridden",
             }
         )
-        assert len(DECISION_POINT_EVENT_TYPES) == 5
+        assert len(DECISION_POINT_EVENT_TYPES) == 4
 
     def test_schema_version(self) -> None:
         assert DECISIONPOINT_SCHEMA_VERSION == "3.0.0"
@@ -141,26 +136,6 @@ def _valid_interview_opened_dict() -> dict:
         "actor_id": "human-1",
         "actor_type": "human",
         "state_entered_at": _NOW.isoformat(),
-        "recorded_at": _NOW.isoformat(),
-    }
-
-
-def _valid_widened_dict() -> dict:
-    """Return a valid DecisionPointWidened payload dict."""
-    return {
-        "origin_surface": "planning_interview",
-        "decision_point_id": "dp-001",
-        "mission_id": "m-001",
-        "run_id": "run-001",
-        "mission_slug": "mission-x",
-        "mission_type": "software-dev",
-        "channel": "slack",
-        "teamspace_ref": {"teamspace_id": "ts-001"},
-        "default_channel_ref": {"channel_id": "ch-001"},
-        "thread_ref": {"channel_id": "ch-001", "thread_ts": "12345.67890"},
-        "invited_participants": [],
-        "widened_by": "participant-001",
-        "widened_at": _NOW.isoformat(),
         "recorded_at": _NOW.isoformat(),
     }
 
@@ -356,54 +331,6 @@ class TestOpenedDiscriminatedUnion:
         assert not hasattr(payload, "rationale")
         assert not hasattr(payload, "alternatives_considered")
         assert not hasattr(payload, "authority_role")
-
-
-# ── V1: Widened payload ──────────────────────────────────────────────────────
-
-
-class TestWidenedPayload:
-    def test_valid_widened_construction(self) -> None:
-        payload = DecisionPointWidenedPayload.model_validate(_valid_widened_dict())
-        assert payload.origin_surface == OriginSurface.PLANNING_INTERVIEW
-        assert payload.channel == WideningChannel.SLACK
-        assert payload.widened_by == "participant-001"
-        assert payload.invited_participants == ()
-
-    def test_missing_thread_ref_fails(self) -> None:
-        data = _valid_widened_dict()
-        del data["thread_ref"]
-        with pytest.raises(ValidationError):
-            DecisionPointWidenedPayload.model_validate(data)
-
-    def test_wrong_channel_literal_fails(self) -> None:
-        data = _valid_widened_dict()
-        data["channel"] = "teams"
-        with pytest.raises(ValidationError):
-            DecisionPointWidenedPayload.model_validate(data)
-
-    def test_wrong_origin_surface_literal_fails(self) -> None:
-        data = _valid_widened_dict()
-        data["origin_surface"] = "adr"
-        with pytest.raises(ValidationError):
-            DecisionPointWidenedPayload.model_validate(data)
-
-    def test_missing_widened_by_fails(self) -> None:
-        data = _valid_widened_dict()
-        del data["widened_by"]
-        with pytest.raises(ValidationError):
-            DecisionPointWidenedPayload.model_validate(data)
-
-    def test_empty_widened_by_fails(self) -> None:
-        data = _valid_widened_dict()
-        data["widened_by"] = ""
-        with pytest.raises(ValidationError):
-            DecisionPointWidenedPayload.model_validate(data)
-
-    def test_missing_teamspace_ref_fails(self) -> None:
-        data = _valid_widened_dict()
-        del data["teamspace_ref"]
-        with pytest.raises(ValidationError):
-            DecisionPointWidenedPayload.model_validate(data)
 
 
 # ── V1: Discussing discriminated union ───────────────────────────────────────

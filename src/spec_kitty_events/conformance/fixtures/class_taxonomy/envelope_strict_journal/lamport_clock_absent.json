@@ -26,5 +26,5 @@
     "schema_version": "3.0.0",
     "data_tier": 0
   },
-  "notes": "L1 (11.0.0): lamport_clock absent. Valid under validate_event since 11.0.0 (the field is optional), refused by the strict profile because the durable journal and TeamSpace ingress need a logical clock."
+  "notes": "L1 (11.0.0): lamport_clock absent. Valid under validate_event since 11.0.0 (the field is optional), refused by the strict profile, which requires a logical clock."
 }

@@ -1,12 +1,12 @@
 """Conformance tests for DecisionPoint lifecycle event contracts (FR-004, FR-005).
 
 Covers:
-- Valid fixture validation (18 cases: 8 legacy ADR + 10 V1) -> ConformanceResult(valid=True)
-- Invalid fixture rejection (11 cases: 6 legacy + 5 V1) -> ConformanceResult(valid=False)
+- Valid fixture validation (15 cases: 8 legacy ADR + 7 V1) -> ConformanceResult(valid=True)
+- Invalid fixture rejection (9 cases: 6 legacy + 3 V1) -> ConformanceResult(valid=False)
 - Invalid fixtures include authority-policy, missing audit field, and V1 cross-field failures
 - Replay stream validation (every stream line is a valid envelope; the reducer and
   its goldens were retired in 13.0.0, #397)
-- Schema drift checks (5 payload models including V1 Widened)
+- Schema drift checks (4 payload models)
 - V1-specific conformance: valid fixtures pass both schema and Pydantic (T021)
 - V1-specific conformance: invalid fixtures fail schema or Pydantic (T021)
 """
@@ -26,7 +26,6 @@ from spec_kitty_events.conformance import (
 )
 from spec_kitty_events.decisionpoint import (
     DecisionPointOverriddenPayload,
-    DecisionPointWidenedPayload,
     DecisionPointResolvedInterviewPayload,
     _OPENED_ADAPTER,
     _DISCUSSING_ADAPTER,
@@ -50,21 +49,16 @@ _FIXTURES_DIR = (
 _V1_VALID_IDS = [
     "decisionpoint-v1-opened-adr-valid",
     "decisionpoint-v1-opened-interview-valid",
-    "decisionpoint-v1-widened-valid",
     "decisionpoint-v1-discussing-interview-valid",
     "decisionpoint-v1-resolved-interview-resolved-valid",
     "decisionpoint-v1-resolved-interview-resolved-other-valid",
     "decisionpoint-v1-resolved-interview-deferred-valid",
     "decisionpoint-v1-resolved-interview-canceled-valid",
-    "decisionpoint-v1-resolved-interview-closed-locally-valid",
-    "decisionpoint-v1-participant-identity-external-refs-valid",
 ]
 
 _V1_INVALID_IDS = [
     "decisionpoint-v1-resolved-missing-terminal-outcome",
-    "decisionpoint-v1-widened-missing-thread-ref",
     "decisionpoint-v1-opened-interview-missing-origin-flow",
-    "decisionpoint-v1-participant-identity-empty-external-refs",
     "decisionpoint-v1-resolved-interview-deferred-with-final-answer",
 ]
 
@@ -115,32 +109,32 @@ def test_invalid_fixture_fails_conformance(case: object) -> None:
 
 
 def test_decisionpoint_fixture_count() -> None:
-    """load_fixtures('decisionpoint') must return at least 29 cases (18 valid + 11 invalid)."""
-    assert len(_DP_CASES) >= 29
+    """load_fixtures('decisionpoint') must return at least 24 cases (15 valid + 9 invalid)."""
+    assert len(_DP_CASES) >= 24
 
 
 def test_decisionpoint_valid_case_count() -> None:
-    """Must have at least 18 valid DecisionPoint fixture cases (8 legacy ADR + 10 V1)."""
-    assert len(_VALID_CASES) >= 18
+    """Must have at least 15 valid DecisionPoint fixture cases (8 legacy ADR + 7 V1)."""
+    assert len(_VALID_CASES) >= 15
 
 
 def test_decisionpoint_invalid_case_count() -> None:
-    """Must have at least 11 invalid DecisionPoint fixture cases (6 legacy + 5 V1)."""
-    assert len(_INVALID_CASES) >= 11
+    """Must have at least 9 invalid DecisionPoint fixture cases (6 legacy + 3 V1)."""
+    assert len(_INVALID_CASES) >= 9
 
 
 def test_v1_valid_fixture_count() -> None:
-    """Must have exactly 10 V1 valid fixture cases."""
-    assert len(_V1_VALID_CASES) == 10, (
-        f"Expected 10 V1 valid fixtures, got {len(_V1_VALID_CASES)}: "
+    """Must have exactly 7 V1 valid fixture cases."""
+    assert len(_V1_VALID_CASES) == 7, (
+        f"Expected 7 V1 valid fixtures, got {len(_V1_VALID_CASES)}: "
         f"{[c.id for c in _V1_VALID_CASES]}"
     )
 
 
 def test_v1_invalid_fixture_count() -> None:
-    """Must have exactly 5 V1 invalid fixture cases."""
-    assert len(_V1_INVALID_CASES) == 5, (
-        f"Expected 5 V1 invalid fixtures, got {len(_V1_INVALID_CASES)}: "
+    """Must have exactly 3 V1 invalid fixture cases."""
+    assert len(_V1_INVALID_CASES) == 3, (
+        f"Expected 3 V1 invalid fixtures, got {len(_V1_INVALID_CASES)}: "
         f"{[c.id for c in _V1_INVALID_CASES]}"
     )
 
@@ -166,8 +160,6 @@ _REPLAY_STREAM_SLUGS = [
 ]
 _V1_INTERVIEW_STREAM_SLUGS = [
     "local-only-resolved",
-    "widened-resolved",
-    "widened-closed-locally",
     "deferred",
     "canceled",
     "resolved-other",
@@ -204,7 +196,7 @@ def test_replay_stream_validates(stream_id: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Section 5 -- Schema drift checks (5 payload models)
+# Section 5 -- Schema drift checks (4 payload models)
 # ---------------------------------------------------------------------------
 
 
@@ -215,9 +207,8 @@ def test_replay_stream_validates(stream_id: str) -> None:
         (_DISCUSSING_ADAPTER, "decision_point_discussing_payload"),
         (_RESOLVED_ADAPTER, "decision_point_resolved_payload"),
         (DecisionPointOverriddenPayload, "decision_point_overridden_payload"),
-        (DecisionPointWidenedPayload, "decision_point_widened_payload"),
     ],
-    ids=["opened", "discussing", "resolved", "overridden", "widened"],
+    ids=["opened", "discussing", "resolved", "overridden"],
 )
 def test_schema_drift(adapter_or_model: Any, schema_name: str) -> None:
     """Generated schema must match the committed JSON schema file (no drift)."""

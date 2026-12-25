@@ -22,8 +22,6 @@ from spec_kitty_events.status import (
 )
 from spec_kitty_events.storage import InMemoryEventStore
 from spec_kitty_events.strict import STRICT_ENVELOPE_KEYS, validate_strict_envelope
-from spec_kitty_events.work_observation import WORK_OBSERVATION
-from spec_kitty_events.work_replay import work_item_from_event
 
 
 _STATUS_DEFINITION = {
@@ -166,17 +164,6 @@ def test_status_mixed_stream_reduces_without_type_error() -> None:
     ]
     result = reduce_status_events(events)
     assert result.wp_states["WP01"].current_lane == "claimed"
-
-
-def test_work_replay_refuses_unclocked_envelope() -> None:
-    event = make_event("01ARZ3NDEKTSV4RRFFQ69G5FA1", None).model_copy(
-        update={
-            "event_type": WORK_OBSERVATION,
-            "payload": {"producer": {"producer_id": "p", "instance_id": "i", "sequence": 0}},
-        }
-    )
-    with pytest.raises(ValueError, match=r"work replay requires lamport_clock \(LW-10\)"):
-        work_item_from_event(event)
 
 
 def test_strict_profile_still_requires_lamport_clock() -> None:

@@ -89,11 +89,8 @@ class MissionRunStatus(str, Enum):
 
 # ── Section 4: Payload Models ────────────────────────────────────────────────
 
-# Every payload below carries optional ``mission_id``/``mission_slug``: the
-# live CLI producer (specify_cli/sync/emitter.py) injects both keys post-hoc
-# into each mission-run payload it emits, so ``extra="forbid"`` models
-# without those fields would reject real ingress on both sides of the wire.
-# They stay optional so pre-8.0 journals keep validating.
+# Every payload below has ``mission_id`` and ``mission_slug`` fields, optional in
+# this release.
 
 
 class MissionRunStartedPayload(BaseModel):
@@ -119,7 +116,7 @@ class MissionRunStartedPayload(BaseModel):
 
     @property
     def actor_label(self) -> str:
-        """Single-label projection of ``actor`` (zeitgeist_attrs contract)."""
+        """Single-label projection of ``actor``."""
         return self.actor.actor_label
 
 
@@ -145,7 +142,7 @@ class NextStepIssuedPayload(BaseModel):
 
     @property
     def actor_label(self) -> str:
-        """Single-label projection of ``actor`` (zeitgeist_attrs contract)."""
+        """Single-label projection of ``actor``."""
         return self.actor.actor_label
 
 
@@ -172,7 +169,7 @@ class NextStepAutoCompletedPayload(BaseModel):
 
     @property
     def actor_label(self) -> str:
-        """Single-label projection of ``actor`` (zeitgeist_attrs contract)."""
+        """Single-label projection of ``actor``."""
         return self.actor.actor_label
 
 
@@ -201,7 +198,7 @@ class DecisionInputRequestedPayload(BaseModel):
 
     @property
     def actor_label(self) -> str:
-        """Single-label projection of ``actor`` (zeitgeist_attrs contract)."""
+        """Single-label projection of ``actor``."""
         return self.actor.actor_label
 
 
@@ -227,7 +224,7 @@ class DecisionInputAnsweredPayload(BaseModel):
 
     @property
     def actor_label(self) -> str:
-        """Single-label projection of ``actor`` (zeitgeist_attrs contract)."""
+        """Single-label projection of ``actor``."""
         return self.actor.actor_label
 
 
@@ -254,7 +251,7 @@ class MissionRunCompletedPayload(BaseModel):
 
     @property
     def actor_label(self) -> str:
-        """Single-label projection of ``actor`` (zeitgeist_attrs contract)."""
+        """Single-label projection of ``actor``."""
         return self.actor.actor_label
 
 

@@ -1,56 +1,7 @@
 {
-  "$defs": {
-    "ParticipantExternalRefs": {
-      "additionalProperties": false,
-      "description": "Optional cross-channel identity references for a ParticipantIdentity.",
-      "properties": {
-        "slack_team_id": {
-          "anyOf": [
-            {
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Slack Team Id"
-        },
-        "slack_user_id": {
-          "anyOf": [
-            {
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Slack User Id"
-        },
-        "teamspace_member_id": {
-          "anyOf": [
-            {
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Teamspace Member Id"
-        }
-      },
-      "title": "ParticipantExternalRefs",
-      "type": "object"
-    }
-  },
   "$id": "spec-kitty-events/participant_identity",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "SaaS-minted, mission-scoped participant identity.",
+  "description": "A participant in a decision, scoped to its Mission.\n\nUnknown members are ignored rather than refused, so a row that carries\nmembers this model no longer names still reads (13.0.0, #421).",
   "properties": {
     "display_name": {
       "anyOf": [
@@ -65,20 +16,8 @@
       "description": "Human-readable name for display",
       "title": "Display Name"
     },
-    "external_refs": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/ParticipantExternalRefs"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "Optional cross-channel identity references (V1)"
-    },
     "participant_id": {
-      "description": "SaaS-minted, mission-scoped unique identifier",
+      "description": "Mission-scoped participant identifier",
       "minLength": 1,
       "title": "Participant Id",
       "type": "string"
@@ -91,19 +30,6 @@
       ],
       "title": "Participant Type",
       "type": "string"
-    },
-    "session_id": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "SaaS-issued session identifier",
-      "title": "Session Id"
     }
   },
   "required": [

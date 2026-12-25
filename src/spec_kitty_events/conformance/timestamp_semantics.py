@@ -1,8 +1,8 @@
 """Executable timestamp-semantics conformance helper.
 
 The canonical event envelope's ``timestamp`` field is the producer-assigned
-wall-clock occurrence time of the modelled event. Consumers (SaaS ingestion,
-dashboards, audit, sync drains, projections, scorecards) MUST preserve this
+wall-clock occurrence time of the modelled event. Consumers (ingestion,
+dashboards, audit, projections, scorecards) MUST preserve this
 value end-to-end and MUST NOT substitute server-receipt, import, drain, or
 replay time for it.
 
