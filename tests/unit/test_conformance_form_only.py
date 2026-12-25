@@ -4,7 +4,7 @@
 Since 13.0.0 it applies no lane-transition rule to a ``WPStatusChanged``
 payload: Events is a ledger, and lifecycle legality is core's and the
 Charter's. The model's own form rules still hold (``definition`` required,
-open state names, a forced record's reason), and every other event type
+open state names; ``force`` and ``reason`` are recorded as written), and every other event type
 validates as before (core's ``MissionCreated`` check among them).
 """
 
@@ -61,6 +61,11 @@ _EVIDENCE = {
         # 12.x record rules gone in #396: approved/done without evidence, a name outside Lane.
         pytest.param(_status_payload("in_review", "approved"), id="approved_without_evidence"),
         pytest.param(_status_payload("planned", "doing_it"), id="open_state_name"),
+        # force and reason are recorded as written (Operator ruling, 2026-12-25).
+        pytest.param(
+            _status_payload("in_review", "planned", force=True, reason=" "),
+            id="forced_without_reason",
+        ),
     ],
 )
 def test_a_well_formed_record_passes_whatever_the_move(payload: Dict[str, Any]) -> None:
@@ -72,11 +77,6 @@ def test_a_well_formed_record_passes_whatever_the_move(payload: Dict[str, Any]) 
 @pytest.mark.parametrize(
     ("payload", "field"),
     [
-        pytest.param(
-            _status_payload("in_review", "planned", force=True, reason=" "),
-            "",
-            id="forced_without_reason",
-        ),
         pytest.param(
             {k: v for k, v in _status_payload("planned", "claimed").items() if k != "definition"},
             "definition",

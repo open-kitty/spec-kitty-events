@@ -314,12 +314,12 @@
       "min_version": "11.0.0"
     },
     {
-      "id": "wp-status-changed-force-no-reason",
-      "path": "events/invalid/wp_status_changed_force_no_reason.json",
-      "expected_result": "invalid",
+      "id": "wp-status-changed-forced-without-reason-valid",
+      "path": "edge_cases/valid/wp_status_changed_forced_without_reason.json",
+      "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "StatusTransitionPayload with force=true but no reason",
-      "min_version": "2.0.0"
+      "notes": "A forced payload without a reason is recorded as written: Events never refuses a row because of force or reason (Operator ruling, 2026-12-25; the rule is Core's write policy). Up to 12.x registered invalid as wp-status-changed-force-no-reason.",
+      "min_version": "13.0.0"
     },
     {
       "id": "gate-failed-invalid-conclusion",

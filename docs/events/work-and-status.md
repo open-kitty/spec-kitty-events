@@ -52,7 +52,9 @@ edge graph, the terminal-lane, review-rejection, `review_ref` and `reason`
 guards) are removed, and `conformance.validate_event` checks a `WPStatusChanged`
 payload's form only (spec-kitty-events#394). Lifecycle legality belongs to core
 and the Charter-defined lifecycles. The form rules stay: `definition` is
-required, and a forced payload needs a non-empty `reason`.
+required. `force` and `reason` are recorded as written: a forced payload
+without a `reason` is not refused (whether one is needed is Core's write
+policy).
 
 **Reducer.** `reduce_status_events` filters to `WPStatusChanged`, refuses a
 stream holding a payload without `definition` (`Events12LogError`, code

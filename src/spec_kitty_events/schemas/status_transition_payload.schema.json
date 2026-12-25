@@ -283,7 +283,7 @@
         }
       ],
       "default": null,
-      "description": "Reason for the transition (required when force=True)",
+      "description": "Reason for the transition, recorded as written. Events requires none, forced or not: whether a forced transition needs one is Core's write policy (13.0.0).",
       "title": "Reason"
     },
     "review_ref": {

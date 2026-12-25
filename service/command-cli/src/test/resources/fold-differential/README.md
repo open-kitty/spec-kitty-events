@@ -1,5 +1,9 @@
 # Write-fold differential cases
 
+> **Frozen until #387 removes them.** Package 13.0.0 (#396) refuses every log here (no row carries
+> `definition`) and deleted the generator and its Python check; these cases still pin the current
+> write fold's 12.x behaviour.
+
 Each `<id>.json` is a hand-written status log with the state core's reducer reaches for it: per
 work package, the lane and the claim triple (`agent`, `shell_pid`, `shell_pid_created_at`; `null`
 when unset). The `claim-*` cases order annotation claim-triple writes against the claims (#297). The

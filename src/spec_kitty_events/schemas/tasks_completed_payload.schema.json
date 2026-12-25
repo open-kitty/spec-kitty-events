@@ -2,7 +2,7 @@
   "$id": "spec-kitty-events/tasks_completed_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Tasks phase completed for a mission.\n\nThe terminal event for the planning trio. Consumers MAY treat the next\n``WPCreated`` events for this mission as part of the same lamport window.",
+  "description": "Tasks phase completed for a mission.\n\nThe last event of the planning trio. Consumers MAY treat the next\n``WPCreated`` events for this mission as part of the same lamport window.",
   "properties": {
     "actor": {
       "description": "Actor driving the phase transition.",

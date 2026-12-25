@@ -22,9 +22,11 @@ belongs to core and the Charter-defined lifecycles (Operator ruling of
 ``validate_transition`` and the 12.x lane-transition rules (#394), and the 12.x
 record rules with them (#396): the closed ``Lane`` vocabulary on the payload,
 the ``doing`` alias, the ``approved``/``done`` evidence rule, the bootstrap-planned
-seed rule, the ``force`` continuity exemption and the rollback ordering. What
-the package still checks is form: open state names, the ``definition``
-reference, a forced record's non-empty ``reason``, and the JSON Schema.
+seed rule, the ``force`` continuity exemption and the rollback ordering. ``force``
+and ``reason`` are recorded as written: a forced record without a ``reason`` is
+not refused (Operator ruling of 2026-12-25; the rule is Core's write policy).
+What the package still checks is form: open state names, the ``definition``
+reference, and the JSON Schema.
 
 ## Relationship to ReviewRollback
 
@@ -58,7 +60,6 @@ from pydantic import (
     Field,
     ValidationInfo,
     field_validator,
-    model_validator,
 )
 
 # Diary-format contracts (issue #41): the CLI's ``status.events.jsonl`` ->
@@ -330,7 +331,11 @@ class StatusTransitionPayload(BaseModel):
     )
     force: bool = Field(False, description="Whether this is a forced transition")
     reason: Optional[str] = Field(
-        None, description="Reason for the transition (required when force=True)"
+        None,
+        description=(
+            "Reason for the transition, recorded as written. Events requires none, forced or "
+            "not: whether a forced transition needs one is Core's write policy (13.0.0)."
+        ),
     )
     execution_mode: ExecutionMode = Field(..., description="How the work-package is being executed")
     review_ref: Optional[str] = Field(
@@ -400,13 +405,6 @@ class StatusTransitionPayload(BaseModel):
             if isinstance(value, str) and value:
                 return value
         return "unknown"
-
-    @model_validator(mode="after")
-    def _check_business_rules(self) -> "StatusTransitionPayload":
-        """A forced transition records why it was forced."""
-        if self.force and (self.reason is None or self.reason.strip() == ""):
-            raise ValueError("force=True requires a non-empty reason")
-        return self
 
 
 class TransitionError(SpecKittyEventsError):

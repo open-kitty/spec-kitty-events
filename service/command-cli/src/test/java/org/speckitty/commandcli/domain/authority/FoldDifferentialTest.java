@@ -24,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  * The write fold against the lanes and claim triples core's reducer reaches for hand-written logs ({@code fold-differential/}, generated
  * from the package reducer by {@code scripts/conformance/generate_fold_differential.py}). Rows are decoded by the log codec, so ids and
  * numbers keep their decoded types; a claim slot is compared as JSON text, so a decoded {@code BigInteger} pid matches its wire number.
+ * Frozen until #387 removes it: package 13.0.0 (#396) deleted the generator and refuses these 12.x logs.
  */
 class FoldDifferentialTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();

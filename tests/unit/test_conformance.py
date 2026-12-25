@@ -168,19 +168,14 @@ def test_validate_event_invalid_enum_value() -> None:
     assert len(result.model_violations) > 0
 
 
-def test_validate_event_business_rule_force_without_reason() -> None:
-    """Test validation fails when force=True but no reason provided."""
+def test_validate_event_accepts_force_without_reason() -> None:
+    """force and reason are recorded as written (Operator ruling, 2026-12-25)."""
     payload = _make_valid_status_transition()
-    payload["force"] = True
-    # No reason provided
+    payload["force"] = True  # no reason
 
     result = validate_event(payload, "WPStatusChanged")
 
-    assert result.valid is False
-    assert len(result.model_violations) > 0
-    # Check that violation mentions force/reason
-    violation_messages = [v.message for v in result.model_violations]
-    assert any("reason" in msg.lower() for msg in violation_messages)
+    assert result.valid is True
 
 
 def test_validate_event_unknown_type_raises() -> None:

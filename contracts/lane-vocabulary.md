@@ -27,7 +27,8 @@ package (open-kitty/wayfinder ADR-0008 §4, proposed):
 A row without `definition` was written for Events 12. Package `13.0.0` refuses a log holding one,
 mixed logs included, with `diary.Events12LogError`, stable code `EVENTS_12_LOG` (Operator ruling,
 2026-12-25); a 12.x release of the package still reads it, and the log on disk is not changed. The
-read and write services follow the same rule (service-line work, not changed by this contract).
+read and write services will follow the same rule (#387); until then they accept and write rows
+without `definition`.
 
 ### The `Lane` enum
 

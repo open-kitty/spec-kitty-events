@@ -17,7 +17,7 @@ REQUIRED_WHEEL_SUFFIXES = (
     "spec_kitty_events/conformance/README.md",
     "spec_kitty_events/conformance/fixtures/manifest.json",
     "spec_kitty_events/conformance/fixtures/class_taxonomy/envelope_valid_canonical/wp_status_changed_in_review.json",
-    "spec_kitty_events/conformance/fixtures/class_taxonomy/envelope_valid_historical_synthesized/from_in_review_legacy_synonym.json",
+    "spec_kitty_events/conformance/fixtures/class_taxonomy/envelope_valid_historical_synthesized/from_pre30_envelope.json",
     "spec_kitty_events/conformance/fixtures/class_taxonomy/envelope_invalid_forbidden_key/forbidden_key_depth_10.json",
     "spec_kitty_events/conformance/fixtures/class_taxonomy/historical_row_raw/legacy_aggregate_id.json",
 )
