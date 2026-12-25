@@ -144,7 +144,13 @@ from spec_kitty_events.project_lifecycle import (
 )
 
 # Status state model contracts
-from spec_kitty_events.definition_reference import DefinitionReference
+from spec_kitty_events.definition_reference import (
+    MISSION_DEFINITION_MARKERS,
+    DefinitionReference,
+    MissionDefinition,
+    MissionDefinitionMarker,
+    MissionDefinitionReference,
+)
 from spec_kitty_events.diary import EVENTS_12_LOG, Events12LogError
 from spec_kitty_events.status import (
     ExecutionMode,
@@ -440,6 +446,10 @@ __all__ = [
     "ReviewVerdict",
     "DoneEvidence",
     "DefinitionReference",
+    "MissionDefinition",
+    "MissionDefinitionMarker",
+    "MissionDefinitionReference",
+    "MISSION_DEFINITION_MARKERS",
     "StatusTransitionPayload",
     "TransitionError",
     "Events12LogError",
