@@ -1,0 +1,20 @@
+{
+  "case": "journal-events-12-row",
+  "group": "edge",
+  "origin": "scripts/generate_upcast_corpus.py",
+  "notes": "A run-journal row without definition was written for Events 12: not mapped (EVENTS_12_LOG, #402).",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-demo"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000F022\", \"row_version\": 1, \"event_type\": \"NextStepIssued\", \"timestamp\": \"2026-01-01T00:00:00+00:00\", \"payload\": {\"run_id\": \"01J0000000000000000000RUN1\", \"step_id\": \"specify\", \"agent_id\": \"agent-1\", \"actor\": {\"actor_id\": \"agent-1\", \"actor_type\": \"llm\", \"display_name\": \"Agent 1\", \"provider\": null, \"model\": null, \"tool\": null}, \"mission_id\": \"01J0000000000000000000MSN1\", \"mission_slug\": null, \"from_step\": null, \"event\": \"next\"}}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "journal_envelope",
+    "codes": [
+      "EVENTS_12_LOG"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

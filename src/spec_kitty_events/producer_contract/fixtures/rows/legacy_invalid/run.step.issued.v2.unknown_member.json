@@ -1,0 +1,38 @@
+{
+  "class": "producer_row_legacy_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.run.step.issued.v2",
+  "base": "run.step.issued.v2",
+  "violation": "unknown_member",
+  "expected_error_path": "/payload",
+  "expected_keyword": "additionalProperties",
+  "input": {
+    "event_id": "01J0000000000000000000F022",
+    "row_version": 1,
+    "event_type": "NextStepIssued",
+    "timestamp": "2026-01-01T00:00:00+00:00",
+    "payload": {
+      "run_id": "01J0000000000000000000RUN1",
+      "step_id": "specify",
+      "agent_id": "agent-1",
+      "actor": {
+        "actor_id": "agent-1",
+        "actor_type": "llm",
+        "display_name": "Agent 1",
+        "provider": null,
+        "model": null,
+        "tool": null
+      },
+      "mission_id": "01J0000000000000000000MSN1",
+      "mission_slug": null,
+      "zz_unknown": 1,
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
+      "from_step": null,
+      "event": "next"
+    }
+  },
+  "notes": "A persisted line with a member the schema does not know."
+}

@@ -326,6 +326,16 @@ def _nested(levels: int) -> Dict[str, Any]:
     return node
 
 
+def _legacy_without_definition(name: str) -> Dict[str, Any]:
+    """The persisted legacy line of a producer fixture, its payload without definition."""
+    fixture = json.loads(
+        (ROOT / "fixtures" / "rows" / "valid" / f"{name}.json").read_text(encoding="utf-8")
+    )
+    row: Dict[str, Any] = copy.deepcopy(fixture["legacy_row"])
+    del row["payload"]["definition"]
+    return row
+
+
 CTX = {"missionid": MSN, "missionslug": "041-demo"}
 # (label, character, name) of the spaces Java's ASCII-only \\s does not see.
 _NON_ASCII_SPACES = (
@@ -517,6 +527,18 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         _json_line(_lane(definition=None)),
         CTX,
         "definition null is the same as absent: an Events 12 row (EVENTS_12_LOG).",
+    ),
+    (
+        "journal-events-12-row",
+        _json_line(_legacy_without_definition("run.step.issued.v2")),
+        CTX,
+        "A run-journal row without definition was written for Events 12: not mapped (EVENTS_12_LOG, #402).",
+    ),
+    (
+        "lifecycle-events-12-row",
+        _json_line(_legacy_without_definition("mission.created.v2")),
+        CTX,
+        "A MissionCreated row without definition was written for Events 12: not mapped (EVENTS_12_LOG, #402).",
     ),
     (
         "lane-open-state-names",

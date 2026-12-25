@@ -19,6 +19,6 @@ public enum IssueCode {
     SUBJECT_CONFLICT,
     AGGREGATE_UNMAPPABLE,
     MISSION_ID_MISSING,
-    /** A lane row without definition: written for Events 12, which 13.0.0 does not read (#396, #382). */
+    /** A lane or Mission-level row without definition: written for Events 12, which 13.0.0 does not read (#396, #382, #402). */
     EVENTS_12_LOG
 }

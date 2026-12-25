@@ -83,7 +83,7 @@ def test_diary_row_inverts_the_operational_fact_mapping() -> None:
 
 def test_diary_row_refuses_other_types() -> None:
     with pytest.raises(ValueError):
-        diary_row({"type": "org.open-kitty.mission.created.v1"})
+        diary_row({"type": "org.open-kitty.mission.created.v2"})
 
 
 def test_validator_profiles_and_codes() -> None:

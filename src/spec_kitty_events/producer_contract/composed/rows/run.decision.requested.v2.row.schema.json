@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:org.open-kitty:schema:run.decision.requested.v2.row",
+  "title": "org.open-kitty.run.decision.requested.v2 row",
+  "description": "Attribute rules for a CloudEvents 1.0 structured-JSON row a Spec Kitty producer writes (ADR 0001, write profile): upper-case ULID id, lamportclock and nodeid required. Non-normative until the cutover release. Cross-attribute rules that JSON Schema cannot state (missionid equals the id in source; subject is the aggregate only when source is project-scoped) are producer rules recorded in the registry.",
+  "type": "object",
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}(?![\\s\\S])",
+      "description": "Upper-case 26-character ULID."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^/spec-kitty/(missions|projects)/[^/\\s]+(?![\\s\\S])"
+    },
+    "type": {
+      "type": "string",
+      "const": "org.open-kitty.run.decision.requested.v2"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\\s\\S])"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "dataschema": {
+      "type": "string",
+      "const": "urn:org.open-kitty:schema:run.decision.requested.v2"
+    },
+    "schemaversion": {
+      "type": "string",
+      "const": "4.0.0"
+    },
+    "missionid": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}(?![\\s\\S])"
+    },
+    "missionslug": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "executionmode": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lamportclock": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "nodeid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}(?![\\s\\S])"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "A run requested decision input. A Mission-level row (13.0.0, #402): it names its Mission and carries the definition it was made under. Derived from the payload model by scripts/generate_mission_row_data_schemas.py.",
+      "properties": {
+        "run_id": {
+          "description": "Run identifier",
+          "minLength": 1,
+          "type": "string"
+        },
+        "decision_id": {
+          "description": "Unique decision identifier",
+          "minLength": 1,
+          "type": "string"
+        },
+        "step_id": {
+          "description": "Step requiring the decision",
+          "minLength": 1,
+          "type": "string"
+        },
+        "question": {
+          "description": "Question posed to the decision maker",
+          "minLength": 1,
+          "type": "string"
+        },
+        "options": {
+          "description": "Suggested answer options",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "input_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Input key for input-keyed decisions"
+        },
+        "actor": {
+          "additionalProperties": false,
+          "description": "Actor who requested the decision",
+          "properties": {
+            "actor_id": {
+              "description": "Unique actor identifier",
+              "minLength": 1,
+              "type": "string"
+            },
+            "actor_type": {
+              "description": "Actor category",
+              "pattern": "^(human|llm|service)(?![\\s\\S])",
+              "type": "string"
+            },
+            "display_name": {
+              "description": "Human-readable display name",
+              "type": "string"
+            },
+            "provider": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Provider (e.g., 'anthropic', 'openai')"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Model identifier (e.g., 'claude-opus-4-6')"
+            },
+            "tool": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tool identifier"
+            }
+          },
+          "required": [
+            "actor_id",
+            "actor_type"
+          ],
+          "type": "object"
+        },
+        "mission_id": {
+          "description": "Canonical machine-facing mission identity (ULID) the run belongs to",
+          "minLength": 1,
+          "type": "string"
+        },
+        "mission_slug": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Canonical mission slug (display; mission_id is the identity)"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "A reference: the Mission Type definition as frozen at creation, with its fingerprint; the lifecycle is optional. Opaque strings, checked on form only.",
+              "properties": {
+                "definition_ref": {
+                  "description": "The Mission Type definition, as frozen at creation",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                },
+                "revision": {
+                  "description": "That definition's fingerprint",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                },
+                "lifecycle_id": {
+                  "description": "The lifecycle's id, when the row names one",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "definition_ref",
+                "revision"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "A declared marker for a row with no executable definition, with an optional free label that Events never interprets.",
+              "properties": {
+                "marker": {
+                  "description": "Why the row has no executable definition",
+                  "enum": [
+                    "ungoverned",
+                    "user-defined"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "description": "A free label; Events never interprets it",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "marker"
+              ],
+              "type": "object"
+            }
+          ],
+          "description": "The definition the row was made under: a reference or a marker"
+        }
+      },
+      "required": [
+        "run_id",
+        "decision_id",
+        "step_id",
+        "question",
+        "actor",
+        "mission_id",
+        "definition"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "dataschema",
+    "schemaversion",
+    "lamportclock",
+    "nodeid",
+    "data"
+  ],
+  "propertyNames": {
+    "pattern": "^[a-z0-9]{1,20}(?![\\s\\S])"
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "pattern": "^/spec-kitty/missions/"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "required": [
+          "missionid"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "missionid"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "pattern": "^/spec-kitty/missions/"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "subject"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "subject"
+        ]
+      }
+    }
+  ]
+}

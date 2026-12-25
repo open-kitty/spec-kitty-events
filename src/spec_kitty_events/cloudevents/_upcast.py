@@ -3,7 +3,7 @@
 Registry-driven: which members become which attributes, the projections and the payload
 member all come from ``producer_contract/registry.json``. The only mappings stated here
 are the fixed attribute set of the 3.0.0 transport envelope (design section 3) and the
-Events 12 refusal of a lane row without ``definition`` (#396, #382). Deterministic and
+Events 12 refusal of a lane or Mission-level row without ``definition`` (#396, #382, #402). Deterministic and
 inventive of nothing: no minted id or time, no defaulted member, no state name rewritten;
 the input row is never mutated.
 """
@@ -82,11 +82,20 @@ _LANE_TYPE = "lane.transitioned.v2"
 _EVENTS_12_MARKER = "definition"
 
 
+@lru_cache(maxsize=None)
+def _requires_definition(name: str) -> bool:
+    """Whether the type's ``data`` requires ``definition`` (13.0.0): the lane row (#382)
+    and the Mission-level rows (#402). Read from the data schema, the one place it is
+    stated; a row of such a type without it was written for Events 12."""
+    return _EVENTS_12_MARKER in pc.data_schema(name).get("required", [])
+
+
 def _refuse_events_12(entry: Dict[str, Any], row: Any) -> None:
-    if entry["name"] == _LANE_TYPE and isinstance(row, dict) and row.get(_EVENTS_12_MARKER) is None:
+    name = entry["name"]
+    if isinstance(row, dict) and row.get(_EVENTS_12_MARKER) is None and _requires_definition(name):
         _fail(
             IssueCode.EVENTS_12_LOG,
-            "a lane row without definition was written for Events 12; "
+            f"a {name} row without definition was written for Events 12; "
             "spec-kitty-events 13 does not read it (read the log with a 12.x release)",
         )
 
@@ -393,6 +402,7 @@ def _map_envelope(
     payload_member = shape["payload_member"]
     _no_strays(row, set(shape["members"]) | {shape["discriminator_member"], payload_member})
     _require(row, tuple(shape["required"]))
+    _refuse_events_12(entry, row[payload_member])
     draft = _Draft(entry, context)
     lifted = {item["member"] for item in entry["lifted"]}
     for item in entry["lifted"]:
@@ -480,8 +490,9 @@ def upcast(
     so ingress that must reject such members has to also call :func:`validate_cloudevent`
     on the result.
 
-    A lane row (or ``WPStatusChanged`` payload) without ``definition`` was written for
-    Events 12 and is never mapped (13.0.0, #382): strict raises :class:`UpcastError` with
+    A lane row (or ``WPStatusChanged`` payload), or a Mission-level row (``MissionCreated``
+    and the run-journal rows, #402), without ``definition`` was written for Events 12 and
+    is never mapped (13.0.0, #382): strict raises :class:`UpcastError` with
     code ``EVENTS_12_LOG``, and permissive returns the row unchanged with that issue, as
     for any row it cannot map.
     """

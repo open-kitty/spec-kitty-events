@@ -38,7 +38,7 @@ EXPECTED_NAMES = {
     "wp.innerstate.changed.v1",
     "wp.fact.recorded.v1",
     "project.initialized.v1",
-    "mission.created.v1",
+    "mission.created.v2",
     "mission.specify.started.v1",
     "mission.plan.started.v1",
     "mission.tasks.started.v1",
@@ -51,12 +51,12 @@ EXPECTED_NAMES = {
     "mission.followup.recorded.v1",
     "decision.opened.v1",
     "decision.resolved.v2",
-    "run.started.v1",
-    "run.step.issued.v1",
-    "run.step.autocompleted.v1",
-    "run.decision.requested.v1",
-    "run.decision.answered.v1",
-    "run.completed.v1",
+    "run.started.v2",
+    "run.step.issued.v2",
+    "run.step.autocompleted.v2",
+    "run.decision.requested.v2",
+    "run.decision.answered.v2",
+    "run.completed.v2",
     "run.significance.evaluated.v1",
     "run.decision.timeoutexpired.v1",
     "run.decision.denied.v1",
@@ -436,7 +436,7 @@ def test_a_lane_row_without_definition_is_not_a_lane_row() -> None:
 # same members as the model, so the two cannot drift apart without a test failing.
 _MODELS: Dict[str, Any] = {
     "project.initialized.v1": pl.ProjectInitializedPayload,
-    "mission.created.v1": lc.MissionCreatedPayload,
+    "mission.created.v2": lc.MissionCreatedPayload,
     "mission.specify.started.v1": pl.SpecifyStartedPayload,
     "mission.plan.started.v1": pl.PlanStartedPayload,
     "mission.tasks.started.v1": pl.TasksStartedPayload,
@@ -448,12 +448,12 @@ _MODELS: Dict[str, Any] = {
     "mission.followup.recorded.v1": lc.FollowUpRecordedPayload,
     "decision.opened.v1": dp.DecisionPointOpenedInterviewPayload,
     "decision.resolved.v2": dp.DecisionPointResolvedInterviewPayload,
-    "run.started.v1": mn.MissionRunStartedPayload,
-    "run.step.issued.v1": mn.NextStepIssuedPayload,
-    "run.step.autocompleted.v1": mn.NextStepAutoCompletedPayload,
-    "run.decision.requested.v1": mn.DecisionInputRequestedPayload,
-    "run.decision.answered.v1": mn.DecisionInputAnsweredPayload,
-    "run.completed.v1": mn.MissionRunCompletedPayload,
+    "run.started.v2": mn.MissionRunStartedPayload,
+    "run.step.issued.v2": mn.NextStepIssuedPayload,
+    "run.step.autocompleted.v2": mn.NextStepAutoCompletedPayload,
+    "run.decision.requested.v2": mn.DecisionInputRequestedPayload,
+    "run.decision.answered.v2": mn.DecisionInputAnsweredPayload,
+    "run.completed.v2": mn.MissionRunCompletedPayload,
     "mission.started.v1": lc.MissionStartedPayload,
     "mission.completed.v1": lc.MissionCompletedPayload,
     "mission.cancelled.v1": lc.MissionCancelledPayload,
@@ -590,6 +590,17 @@ def _fixture(name: str) -> Dict[str, Any]:
     return json.loads((_ROWS / "valid" / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def _project_fallback(name: str) -> Dict[str, Any]:
+    """A mission-scoped row on the project-scoped fallback source: no missionid, the
+    aggregate as subject. Built from the type's fixture: since 13.0.0 (#402) no fixture
+    holds one (MissionCreated, whose unresolved-Mission fixture it was, names its Mission)."""
+    row = copy.deepcopy(_fixture(name)["input"])
+    row.pop("missionid")
+    row["source"] = "/spec-kitty/projects/5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11"
+    row["subject"] = "041-reducer-unification"
+    return row
+
+
 def test_row_schema_subject_and_missionid_rules() -> None:
     lane = _validator(pc.row_schema("lane.transitioned.v2"))
     row = _fixture("lane.transitioned.v2")["input"]
@@ -597,14 +608,15 @@ def test_row_schema_subject_and_missionid_rules() -> None:
     without_subject = {k: v for k, v in row.items() if k != "subject"}
     assert not lane.is_valid(without_subject)
 
-    created = _validator(pc.row_schema("mission.created.v1"))
-    mission_level = _fixture("mission.created.v1")["input"]
+    created = _validator(pc.row_schema("mission.created.v2"))
+    mission_level = _fixture("mission.created.v2")["input"]
     assert created.is_valid(mission_level)
     assert not created.is_valid(dict(mission_level, subject="WP01"))
     assert not created.is_valid({k: v for k, v in mission_level.items() if k != "missionid"})
-    fallback = _fixture("mission.created.v1.unresolved_mission")["input"]
-    assert created.is_valid(fallback)
-    assert not created.is_valid(dict(fallback, missionid=mission_level["missionid"]))
+    closed = _validator(pc.row_schema("mission.closed.v1"))
+    fallback = _project_fallback("mission.closed.v1")
+    assert closed.is_valid(fallback)
+    assert not closed.is_valid(dict(fallback, missionid=mission_level["missionid"]))
 
     project = _validator(pc.row_schema("project.initialized.v1"))
     init = _fixture("project.initialized.v1")["input"]
@@ -646,14 +658,14 @@ def test_legacy_form_constants_and_discriminators() -> None:
     assert annotation["properties"]["kind"] == {"const": "annotation"}
     retro = pc.legacy_row_form_schema("retrospective.skipped.v1")
     assert retro["properties"]["type"] == {"const": "RetrospectiveSkipped"}
-    life = pc.legacy_row_form_schema("mission.created.v1")
+    life = pc.legacy_row_form_schema("mission.created.v2")
     assert life["properties"]["event_type"] == {"type": "string", "const": "MissionCreated"}
     assert life["properties"]["payload"] == {
         k: v
-        for k, v in pc.data_schema("mission.created.v1").items()
+        for k, v in pc.data_schema("mission.created.v2").items()
         if k not in ("$schema", "$id", "title")
     }
-    journal = pc.legacy_row_form_schema("run.completed.v1")
+    journal = pc.legacy_row_form_schema("run.completed.v2")
     assert (
         journal["properties"]["row_version"]["const"] == 1 and "row_version" in journal["required"]
     )
@@ -887,6 +899,45 @@ def test_the_fact_data_schema_is_the_one_the_fact_models_give() -> None:
     assert pc.data_schema("wp.fact.recorded.v1") == module.build()
 
 
+def test_the_mission_level_data_schemas_are_the_ones_their_models_give() -> None:
+    # One authoritative representation: the payload models (#402), as for the fact row.
+    import importlib.util
+
+    script = (
+        Path(__file__).resolve().parents[1] / "scripts" / "generate_mission_row_data_schemas.py"
+    )
+    spec = importlib.util.spec_from_file_location("generate_mission_row_data_schemas", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert set(module.TYPES) <= set(EXPECTED_NAMES)
+    for name in module.TYPES:
+        assert pc.data_schema(name) == module.build(name), name
+
+
+def test_a_mission_level_row_names_its_mission_and_carries_a_definition() -> None:
+    # 13.0.0 (#402): mission_id non-null and definition required on every Mission-level
+    # row; a move also records from_step (key present, null allowed) and event.
+    for name in (
+        "mission.created.v2",
+        "run.started.v2",
+        "run.step.issued.v2",
+        "run.step.autocompleted.v2",
+        "run.decision.requested.v2",
+        "run.decision.answered.v2",
+        "run.completed.v2",
+    ):
+        validator = _validator(pc.data_schema(name))
+        data = next(f for f in _valid_fixtures() if f["type"].endswith("." + name))["input"]["data"]
+        assert validator.is_valid(data), name
+        assert not validator.is_valid(dict(data, mission_id=None)), name
+        assert not validator.is_valid({k: v for k, v in data.items() if k != "definition"}), name
+        if name in ("run.step.issued.v2", "run.completed.v2"):
+            assert validator.is_valid(dict(data, from_step=None)), name
+            assert not validator.is_valid({k: v for k, v in data.items() if k != "from_step"})
+            assert not validator.is_valid(dict(data, event=None)), name
+
+
 def test_the_legacy_fact_form_agrees_with_the_strict_fact_model() -> None:
     # A fact row the strict model accepts is a valid legacy line, and one it refuses is not
     # (the replay also holds rows only the tolerant reader takes: unknown members, values
@@ -991,10 +1042,10 @@ def test_time_fraction_is_bounded_to_nine_digits() -> None:
 
 
 def test_mission_scoped_types_on_a_project_source_need_the_fallback_shape() -> None:
-    created = _validator(pc.row_schema("mission.created.v1"))
-    fallback = _fixture("mission.created.v1.unresolved_mission")["input"]
-    assert created.is_valid(fallback)
-    assert not created.is_valid({k: v for k, v in fallback.items() if k != "subject"})
+    closed = _validator(pc.row_schema("mission.closed.v1"))
+    fallback = _project_fallback("mission.closed.v1")
+    assert closed.is_valid(fallback)
+    assert not closed.is_valid({k: v for k, v in fallback.items() if k != "subject"})
     wp = _validator(pc.row_schema("wp.created.v1"))
     row = copy.deepcopy(_fixture("wp.created.v1")["input"])
     row.pop("missionid")

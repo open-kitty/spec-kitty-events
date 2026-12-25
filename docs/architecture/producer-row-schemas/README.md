@@ -180,7 +180,7 @@ consumer, as the versioning contract already says for new event types.
 - [Schema: mission.cancelled v1 (producer row)](/architecture/producer-row-schemas/mission.cancelled.v1/) — A Mission was cancelled.
 - [Schema: mission.closed v1 (producer row)](/architecture/producer-row-schemas/mission.closed.v1/) — A Mission was closed.
 - [Schema: mission.completed v1 (producer row)](/architecture/producer-row-schemas/mission.completed.v1/) — A Mission was completed.
-- [Schema: mission.created v1 (producer row)](/architecture/producer-row-schemas/mission.created.v1/) — A Mission was created.
+- [Schema: mission.created v2 (producer row)](/architecture/producer-row-schemas/mission.created.v2/) — A Mission was created.
 - [Schema: mission.followup.recorded v1 (producer row)](/architecture/producer-row-schemas/mission.followup.recorded.v1/) — A follow-up commit or pull request was recorded against a Mission.
 - [Schema: mission.phase.entered v1 (producer row)](/architecture/producer-row-schemas/mission.phase.entered.v1/) — A Mission entered a phase.
 - [Schema: mission.plan.completed v1 (producer row)](/architecture/producer-row-schemas/mission.plan.completed.v1/) — The plan phase of a Mission completed.
@@ -197,15 +197,15 @@ consumer, as the versioning contract already says for new event types.
 - [Schema: retrospective.captured v1 (producer row)](/architecture/producer-row-schemas/retrospective.captured.v1/) — A retrospective was generated and a record is on disk.
 - [Schema: retrospective.capturefailed v1 (producer row)](/architecture/producer-row-schemas/retrospective.capturefailed.v1/) — Retrospective generation failed under a warn failure policy.
 - [Schema: retrospective.skipped v1 (producer row)](/architecture/producer-row-schemas/retrospective.skipped.v1/) — The strict retrospective gate was bypassed.
-- [Schema: run.completed v1 (producer row)](/architecture/producer-row-schemas/run.completed.v1/) — A mission run completed.
-- [Schema: run.decision.answered v1 (producer row)](/architecture/producer-row-schemas/run.decision.answered.v1/) — A requested decision was answered.
+- [Schema: run.completed v2 (producer row)](/architecture/producer-row-schemas/run.completed.v2/) — A mission run completed: the final move of the Mission, from from_step to no step.
+- [Schema: run.decision.answered v2 (producer row)](/architecture/producer-row-schemas/run.decision.answered.v2/) — A requested decision was answered.
 - [Schema: run.decision.denied v1 (producer row)](/architecture/producer-row-schemas/run.decision.denied.v1/) — An actor was denied authority over a decision.
-- [Schema: run.decision.requested v1 (producer row)](/architecture/producer-row-schemas/run.decision.requested.v1/) — A run requested decision input.
+- [Schema: run.decision.requested v2 (producer row)](/architecture/producer-row-schemas/run.decision.requested.v2/) — A run requested decision input.
 - [Schema: run.decision.timeoutexpired v1 (producer row)](/architecture/producer-row-schemas/run.decision.timeoutexpired.v1/) — A decision's timeout expired without an answer and was escalated.
 - [Schema: run.significance.evaluated v1 (producer row)](/architecture/producer-row-schemas/run.significance.evaluated.v1/) — The significance of a decision was scored and routed.
-- [Schema: run.started v1 (producer row)](/architecture/producer-row-schemas/run.started.v1/) — A mission run started.
-- [Schema: run.step.autocompleted v1 (producer row)](/architecture/producer-row-schemas/run.step.autocompleted.v1/) — The runtime auto-completed a step.
-- [Schema: run.step.issued v1 (producer row)](/architecture/producer-row-schemas/run.step.issued.v1/) — The runtime issued a step.
+- [Schema: run.started v2 (producer row)](/architecture/producer-row-schemas/run.started.v2/) — A mission run started.
+- [Schema: run.step.autocompleted v2 (producer row)](/architecture/producer-row-schemas/run.step.autocompleted.v2/) — The runtime auto-completed a step.
+- [Schema: run.step.issued v2 (producer row)](/architecture/producer-row-schemas/run.step.issued.v2/) — The runtime issued a step: a move of the Mission from from_step to step_id.
 - [Schema: wp.created v1 (producer row)](/architecture/producer-row-schemas/wp.created.v1/) — A work package was created.
 - [Schema: wp.fact.recorded v1 (producer row)](/architecture/producer-row-schemas/wp.fact.recorded.v1/) — An operational fact about a work package, recorded as Core produced it (13.0.0, #379, #382): a status-diary row of kind operational_fact.
 - [Schema: wp.innerstate.changed v1 (producer row)](/architecture/producer-row-schemas/wp.innerstate.changed.v1/) — Off-axis runtime-state annotation of a work package.

@@ -246,7 +246,7 @@ DOCS_DETECT = (DOCS, "build", "Decide whether the change touches the docs")
         (DOCS_DETECT, "src/spec_kitty_events/schemas/mission_created_payload.schema.json", "true"),
         (
             DOCS_DETECT,
-            "src/spec_kitty_events/producer_contract/data/mission.created.v1.schema.json",
+            "src/spec_kitty_events/producer_contract/data/mission.created.v2.schema.json",
             "true",
         ),
         (DOCS_DETECT, "docs/changelog/unreleased/177-x.md", "false"),

@@ -360,10 +360,30 @@ def test_decision_and_journal_envelopes_need_the_mission_from_context() -> None:
         "row_version": 1,
         "event_type": "MissionRunStarted",
         "timestamp": "2026-01-01T00:00:00+00:00",
-        "payload": {"y": 2},
+        "payload": {"y": 2, "definition": {"marker": "ungoverned"}},
     }
     result = upcast(journal, CTX)
     assert result.form == "journal_envelope" and "row_version" not in json.dumps(result.row)
+
+
+@pytest.mark.parametrize("definition", [None, "absent"])
+def test_a_mission_level_row_without_definition_is_an_events_12_row(definition: Any) -> None:
+    # 13.0.0 (#402): the Mission-level rows require definition, as the lane row does (#382).
+    journal: Dict[str, Any] = {
+        "event_id": "01J0000000000000000000F021",
+        "row_version": 1,
+        "event_type": "MissionRunStarted",
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "payload": {"y": 2},
+    }
+    if definition is None:
+        journal["payload"]["definition"] = None
+    result = upcast(journal, CTX)
+    assert result.outcome == "passthrough" and result.codes == (IssueCode.EVENTS_12_LOG,)
+    with pytest.raises(UpcastError):
+        upcast(journal, CTX, strict=True)
+    journal["payload"]["definition"] = {"marker": "ungoverned"}
+    assert upcast(journal, CTX).outcome == "mapped"
 
 
 # ------------------------------------------------------------------ pass-through

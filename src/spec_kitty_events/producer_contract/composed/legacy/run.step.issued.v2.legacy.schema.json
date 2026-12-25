@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:org.open-kitty:schema:run.step.issued.v2.legacy",
+  "title": "org.open-kitty.run.step.issued.v2 legacy row form",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}(?![\\s\\S])"
+    },
+    "row_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "event_type": {
+      "type": "string",
+      "const": "NextStepIssued"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\\s\\S])"
+    },
+    "payload": {
+      "additionalProperties": false,
+      "description": "The runtime issued a step: a move of the Mission from from_step to step_id. A Mission-level row (13.0.0, #402): it names its Mission and carries the definition it was made under. Derived from the payload model by scripts/generate_mission_row_data_schemas.py.",
+      "properties": {
+        "run_id": {
+          "description": "Run identifier",
+          "minLength": 1,
+          "type": "string"
+        },
+        "step_id": {
+          "description": "Step being issued: the step moved to",
+          "minLength": 1,
+          "type": "string"
+        },
+        "agent_id": {
+          "description": "Agent handling the step",
+          "minLength": 1,
+          "type": "string"
+        },
+        "actor": {
+          "additionalProperties": false,
+          "description": "Actor who issued the step",
+          "properties": {
+            "actor_id": {
+              "description": "Unique actor identifier",
+              "minLength": 1,
+              "type": "string"
+            },
+            "actor_type": {
+              "description": "Actor category",
+              "pattern": "^(human|llm|service)(?![\\s\\S])",
+              "type": "string"
+            },
+            "display_name": {
+              "description": "Human-readable display name",
+              "type": "string"
+            },
+            "provider": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Provider (e.g., 'anthropic', 'openai')"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Model identifier (e.g., 'claude-opus-4-6')"
+            },
+            "tool": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tool identifier"
+            }
+          },
+          "required": [
+            "actor_id",
+            "actor_type"
+          ],
+          "type": "object"
+        },
+        "mission_id": {
+          "description": "Canonical machine-facing mission identity (ULID) the run belongs to",
+          "minLength": 1,
+          "type": "string"
+        },
+        "mission_slug": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Canonical mission slug (display; mission_id is the identity)"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "A reference: the Mission Type definition as frozen at creation, with its fingerprint; the lifecycle is optional. Opaque strings, checked on form only.",
+              "properties": {
+                "definition_ref": {
+                  "description": "The Mission Type definition, as frozen at creation",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                },
+                "revision": {
+                  "description": "That definition's fingerprint",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                },
+                "lifecycle_id": {
+                  "description": "The lifecycle's id, when the row names one",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "definition_ref",
+                "revision"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "A declared marker for a row with no executable definition, with an optional free label that Events never interprets.",
+              "properties": {
+                "marker": {
+                  "description": "Why the row has no executable definition",
+                  "enum": [
+                    "ungoverned",
+                    "user-defined"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "description": "A free label; Events never interprets it",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "marker"
+              ],
+              "type": "object"
+            }
+          ],
+          "description": "The definition the row was made under: a reference or a marker"
+        },
+        "from_step": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The step left, as written; null only on the Mission's first move"
+        },
+        "event": {
+          "description": "The event that triggered the move, as written (Core writes 'next' by default)",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "step_id",
+        "agent_id",
+        "actor",
+        "mission_id",
+        "definition",
+        "from_step",
+        "event"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "event_id",
+    "row_version",
+    "event_type",
+    "timestamp",
+    "payload"
+  ],
+  "additionalProperties": false
+}

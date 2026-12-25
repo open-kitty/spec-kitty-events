@@ -34,8 +34,8 @@ class IssueCode:
     SUBJECT_CONFLICT = "SUBJECT_CONFLICT"
     AGGREGATE_UNMAPPABLE = "AGGREGATE_UNMAPPABLE"
     MISSION_ID_MISSING = "MISSION_ID_MISSING"
-    #: A lane row (or ``WPStatusChanged`` payload) without ``definition``: written for
-    #: Events 12, which 13.0.0 does not read (#396, #382). The same code
+    #: A lane row (or ``WPStatusChanged`` payload), or a Mission-level row (#402), without
+    #: ``definition``: written for Events 12, which 13.0.0 does not read (#396, #382). The same code
     #: ``diary.Events12LogError`` carries.
     EVENTS_12_LOG = "EVENTS_12_LOG"
 

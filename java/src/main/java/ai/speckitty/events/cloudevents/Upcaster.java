@@ -566,6 +566,7 @@ public final class Upcaster {
         List<String> required = new ArrayList<>();
         shape.get("required").forEach(r -> required.add(r.asString()));
         require(row, required);
+        refuseEvents12(entry, row.get(payloadMember));
         Draft draft = new Draft(entry, context);
         Set<String> lifted = new LinkedHashSet<>();
         for (JsonNode item : entry.get("lifted")) {
@@ -599,12 +600,26 @@ public final class Upcaster {
     }
 
     private static void refuseEvents12(JsonNode entry, JsonNode row) {
-        if (LANE_TYPE.equals(entry.get("name").asString()) && row != null && row.isObject()
-                && absent(row.get(EVENTS_12_MARKER))) {
+        if (row != null && row.isObject() && absent(row.get(EVENTS_12_MARKER)) && requiresDefinition(entry)) {
             throw fail(IssueCode.EVENTS_12_LOG,
-                    "a lane row without definition was written for Events 12; spec-kitty-events 13 does not read it"
-                            + " (read the log with a 12.x release)");
+                    "a " + entry.get("name").asString() + " row without definition was written for Events 12;"
+                            + " spec-kitty-events 13 does not read it (read the log with a 12.x release)");
         }
+    }
+
+    // Whether the type's data requires definition (13.0.0): the lane row (#382) and the Mission-level
+    // rows (#402). Read from the data schema, the one place it is stated.
+    private static boolean requiresDefinition(JsonNode entry) {
+        JsonNode required = Contract.file(entry.get("schema").asString()).get("required");
+        if (required == null) {
+            return false;
+        }
+        for (JsonNode member : required) {
+            if (EVENTS_12_MARKER.equals(member.asString())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static JsonNode mapFlat(JsonNode entry, ObjectNode row, UpcastContext context) {
