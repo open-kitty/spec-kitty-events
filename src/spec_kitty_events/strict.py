@@ -730,24 +730,14 @@ def validate_strict_envelope(record: Any) -> Tuple[ValidationError, ...]:
     assert isinstance(event_type, str)
     result = validate_event(dict(record), event_type, strict=False)
     for violation in result.model_violations:
-        if violation.violation_type == "transition_rule":
-            errors.append(
-                ValidationError(
-                    code=ValidationErrorCode.UNKNOWN_LANE,
-                    message=violation.message,
-                    path=["payload"],
-                    details={"violation_type": violation.violation_type},
-                )
+        field_parts = [part for part in violation.field.split(".") if part]
+        errors.append(
+            ValidationError(
+                code=ValidationErrorCode.PAYLOAD_SCHEMA_FAIL,
+                message=violation.message,
+                path=["payload", *field_parts],
+                details={"violation_type": violation.violation_type},
             )
-        else:
-            field_parts = [part for part in violation.field.split(".") if part]
-            errors.append(
-                ValidationError(
-                    code=ValidationErrorCode.PAYLOAD_SCHEMA_FAIL,
-                    message=violation.message,
-                    path=["payload", *field_parts],
-                    details={"violation_type": violation.violation_type},
-                )
-            )
+        )
 
     return tuple(errors)

@@ -800,7 +800,9 @@ def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
         grouped.append(_rollback_aware_order(group))
 
     # Per WP, every payload from its first referenced one on folds by continuity
-    # only (13.0.0, #377); payloads before it keep the 12.x rules.
+    # only (13.0.0, #377); payloads before it keep the 12.x fold: the force
+    # exemption from continuity and the bootstrap-planned rule. Neither path
+    # judges whether a move is permitted (#394).
     continuity_from: Dict[str, int] = {}
     for position, (_event, payload) in enumerate(parsed):
         if payload.referenced:
