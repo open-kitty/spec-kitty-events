@@ -118,7 +118,7 @@ Dossier events carry **hash and provenance references only** — no markdown bod
 
 The field schemas defined above are **frozen for the v2.4.0 release wave**. No further field additions, removals, or type changes will occur within this version. Consumers can depend on these shapes without risk of churn.
 
-Breaking changes (field removal, type change, namespace identity mutation) require a semver major bump per SyncLaneV1 mapping rules.
+Breaking changes (field removal, type change, namespace identity mutation) require a semver major bump per SyncLaneV1 mapping rules (historical: the sync-lane mappings were removed in 13.0.0, #382).
 
 ---
 

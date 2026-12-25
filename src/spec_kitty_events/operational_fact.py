@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, StrictBool, field_
 
 from spec_kitty_events.definition_reference import (
     NO_SPACE_OR_CONTROL_PATTERN,
+    WHITESPACE,
     DefinitionReference,
 )
 from spec_kitty_events.diary import OPERATIONAL_FACT_KIND, decode_actor, open_state_name
@@ -205,7 +206,7 @@ def _fact_row_schema(schema: Dict[str, Any]) -> None:
         },
     ]
     schema["properties"]["actor"]["anyOf"] = [
-        {"type": "string", "pattern": "\\S"},
+        {"type": "string", "pattern": f"[^{WHITESPACE}]"},
         *structured,
     ]
 
