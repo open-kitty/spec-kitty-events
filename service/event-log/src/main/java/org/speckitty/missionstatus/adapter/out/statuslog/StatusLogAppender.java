@@ -10,10 +10,12 @@ import org.speckitty.missionstatus.adapter.out.ledger.LedgerLockTimeoutException
 import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
 
 /**
- * Runs byte-oriented status-log work under the Mission lock core's Python writer uses.
+ * Runs byte-oriented status-log work under the ledger's own lock, {@code <missionDirectory>/status.events.jsonl.lock}
+ * ({@link LedgerLockPath}, spec-kitty-events#404). It excludes every writer that takes the same lock, and only those: Core's own
+ * {@code feature_status_lock} is a different file, so a Core writer that appends directly is not excluded.
  *
  * <p>The caller shares one deadline between its in-process turn and this lock. Calls are not reentrant: a callback must
- * not call {@code withMissionLock} for the same Mission. A session closes when its callback returns or throws.
+ * not call {@code withLedgerLock} for the same ledger. A session closes when its callback returns or throws.
  *
  * <p>Every deadline passed in is absolute in the time base of this appender's nano clock ({@code System::nanoTime} unless one is
  * injected), so the lock wait and the caller's budget are computed from one clock.
@@ -45,18 +47,18 @@ public final class StatusLogAppender {
     this.nanoClock = nanoClock;
   }
 
-  /** Work performed while the Mission status lock is held. */
+  /** Work performed while the ledger lock is held. */
   @FunctionalInterface
   public interface SessionWork<T> {
     T run(StatusLogSession session) throws IOException;
   }
 
   /**
-   * Takes {@code <gcd>/spec-kitty-locks/<mission basename>.status.lock} with the time remaining to
-   * {@code deadlineNanos}, then yields one session for {@code <missionDirectory>/status.events.jsonl}.
+   * Takes {@code <missionDirectory>/status.events.jsonl.lock} with the time remaining to {@code deadlineNanos}, then yields one session
+   * for {@code <missionDirectory>/status.events.jsonl}.
    */
-  public <T> T withMissionLock(Path gcd, Path missionDirectory, long deadlineNanos, SessionWork<T> work) throws IOException {
-    return withMissionLock(gcd, missionDirectory, deadlineNanos, () -> false, work);
+  public <T> T withLedgerLock(Path missionDirectory, long deadlineNanos, SessionWork<T> work) throws IOException {
+    return withLedgerLock(missionDirectory, deadlineNanos, () -> false, work);
   }
 
   /**
@@ -64,12 +66,13 @@ public final class StatusLogAppender {
    * {@code abandon} is true. The signal is consulted only while waiting; a held lock is never given up, and {@code work} always runs to
    * its end.
    */
-  public <T> T withMissionLock(Path gcd, Path missionDirectory, long deadlineNanos, BooleanSupplier abandon, SessionWork<T> work)
+  public <T> T withLedgerLock(Path missionDirectory, long deadlineNanos, BooleanSupplier abandon, SessionWork<T> work)
       throws IOException {
-    Path lockPath = MissionLockPath.of(gcd, missionDirectory.getFileName().toString());
+    Path ledger = missionDirectory.toAbsolutePath().resolve(LOG_NAME);
+    Path lockPath = LedgerLockPath.of(ledger);
     long remaining = Math.max(0L, deadlineNanos - nanoClock.getAsLong());
     try (LedgerLock.Held held = acquire(lockPath, remaining, abandon)) {
-      LockedStatusLogSession session = new LockedStatusLogSession(missionDirectory.resolve(LOG_NAME), files);
+      LockedStatusLogSession session = new LockedStatusLogSession(ledger, files);
       try {
         return work.run(session);
       } finally {

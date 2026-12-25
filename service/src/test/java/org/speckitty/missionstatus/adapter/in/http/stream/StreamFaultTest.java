@@ -325,11 +325,24 @@ class StreamFaultTest {
 
   // ---- S1 / S2 / AC-3n: connect time --------------------------------------------------------------------------------------
 
+  /** #404: a scoped connect reads no meta.json, so a meta.json that is a symlink changes nothing: the stream opens and nothing is noted. */
   @Test
-  void ac3nAScopedConnectToAMissionWhoseMetaIsASymlinkIs404AndWritesPathRefused() throws Exception {
+  void ac3nAScopedConnectReadsNoMetaJsonSoASymlinkedMetaOpensTheStream() throws Exception {
     Path meta = rig.missionDir("alpha").resolve("meta.json");
     Path moved = Files.move(meta, meta.resolveSibling("meta.real"));
     Files.createSymbolicLink(meta, moved);
+    try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
+      assertThat(client.status()).isEqualTo(200);
+    }
+    assertThat(rig.built.handles().diagnostics()).noneMatch(d -> d.code() == DiagnosticCode.PATH_REFUSED);
+  }
+
+  /** The directory itself as a symlink is no Mission of the root: 404 and one path_refused. */
+  @Test
+  void ac3nAScopedConnectToAMissionDirectoryThatIsASymlinkIs404AndWritesPathRefused() throws Exception {
+    Path dir = rig.missionDir("alpha");
+    Path moved = Files.move(dir, dir.resolveSibling("alpha-real"));
+    Files.createSymbolicLink(dir, moved);
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       assertThat(client.status()).isEqualTo(404);
       assertThat(ValidatedEvents.contract().validateStreamRefusal(404, client.body())).isEmpty();
@@ -352,13 +365,12 @@ class StreamFaultTest {
   }
 
   @Test
-  void ac3nAScopedConnectToAMissionWithAMalformedMetaIs500MetaUnparseable() throws Exception {
+  void ac3nAScopedConnectReadsNoMetaJsonSoAMalformedMetaOpensTheStream() throws Exception {
     Files.writeString(rig.missionDir("alpha").resolve("meta.json"), "{ not json");
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      assertThat(client.status()).isEqualTo(500);
-      assertThat(JSON.readTree(client.body()).get("code").asString()).isEqualTo("meta_unparseable");
+      assertThat(client.status()).isEqualTo(200);
     }
-    assertDiagnostics(DiagnosticCode.META_UNPARSEABLE, "none", 1);
+    assertThat(rig.built.handles().diagnostics()).noneMatch(d -> d.code() == DiagnosticCode.META_UNPARSEABLE);
   }
 
   @Test

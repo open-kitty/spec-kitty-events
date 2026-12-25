@@ -10,7 +10,9 @@ oneOf:
     description: >-
       The row does not continue the record: its from_lane does not name the state the record holds
       for the work package (null standing for none held), or the row would not come after the work
-      package's last transition row in (at, event_id) order. No force or actor is exempt.
+      package's last transition row in (at, event_id) order. No force or actor is exempt. Nothing
+      was written. Another writer moved the record after the caller read it, so the client re-reads
+      the record and decides again; it never retries the same row (it would be refused the same way).
 x-source:
   path: src/specify_cli/status/write_service_protocol.py
   symbol: WriteRefusalReason

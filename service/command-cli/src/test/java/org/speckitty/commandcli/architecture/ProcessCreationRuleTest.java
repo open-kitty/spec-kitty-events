@@ -15,18 +15,18 @@ class ProcessCreationRuleTest {
   @Test
   void aPlantedProcessBuilderUserViolatesTheRule() {
     JavaClasses classes = new ClassFileImporter().importClasses(PlantedProcessCreator.class);
-    assertThat(ArchitectureRulesTest.PROCESS_CREATION_ONLY_IN_MISSION.evaluate(classes).hasViolation()).isTrue();
+    assertThat(ArchitectureRulesTest.NO_PROCESS_CREATION.evaluate(classes).hasViolation()).isTrue();
   }
 
   @Test
   void aPlantedProcessHandlePidReaderPassesTheRule() {
     JavaClasses classes = new ClassFileImporter().importClasses(PlantedPidReader.class);
-    assertThat(ArchitectureRulesTest.PROCESS_CREATION_ONLY_IN_MISSION.evaluate(classes).hasViolation()).isFalse();
+    assertThat(ArchitectureRulesTest.NO_PROCESS_CREATION.evaluate(classes).hasViolation()).isFalse();
   }
 
   @Test
   void aPlantedRuntimeExecCallerViolatesTheRule() {
     JavaClasses classes = new ClassFileImporter().importClasses(PlantedRuntimeExecCaller.class);
-    assertThat(ArchitectureRulesTest.PROCESS_CREATION_ONLY_IN_MISSION.evaluate(classes).hasViolation()).isTrue();
+    assertThat(ArchitectureRulesTest.NO_PROCESS_CREATION.evaluate(classes).hasViolation()).isTrue();
   }
 }

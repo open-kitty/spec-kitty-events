@@ -22,7 +22,7 @@ class LifecycleTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private static Path endpoint(EdgeRig rig) {
-    return rig.gitCommonDir.resolve("spec-kitty-write-service").resolve("endpoint.json");
+    return rig.root.resolve("spec-kitty-write-service").resolve("endpoint.json");
   }
 
   private static void await(String what, java.util.function.BooleanSupplier condition, Duration budget) throws InterruptedException {

@@ -245,9 +245,9 @@
           "id": "torn-unparseable-missions",
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
-          "expectedStatus": 500,
-          "expectedProblemCode": "ledger_torn_tail",
-          "expectedContentType": "application/problem+json"
+          "expectedStatus": 200,
+          "expectedGolden": "tree:missions.json",
+          "expectedContentType": "application/json"
         }
       ]
     },
@@ -259,9 +259,9 @@
           "id": "torn-valid-json-missions",
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
-          "expectedStatus": 500,
-          "expectedProblemCode": "ledger_torn_tail",
-          "expectedContentType": "application/problem+json"
+          "expectedStatus": 200,
+          "expectedGolden": "tree:missions.json",
+          "expectedContentType": "application/json"
         }
       ]
     },

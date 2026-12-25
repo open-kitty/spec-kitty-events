@@ -17,7 +17,7 @@ properties:
     $ref: MissionId.yaml
     description: The identity of the Mission whose log was truncated, from the Mission's metadata.
     x-derived:
-      rule: The mission_id of the Mission's meta.json.
+      rule: The Mission's id - on a scoped stream the missionId asked for (spec-kitty-events#404), on the unscoped stream the mission_id of the meta.json the listing read.
       inputs:
         - path: src/specify_cli/mission_metadata.py
           symbol: load_meta

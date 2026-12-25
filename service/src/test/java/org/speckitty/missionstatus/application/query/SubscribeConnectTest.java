@@ -56,7 +56,7 @@ class SubscribeConnectTest {
   @Test
   void s1ASymbolicLinkRefusalIs404AndWritesPathRefused() {
     Fx fx = new Fx(StreamFx.twoMissions());
-    fx.source.inject("alpha", Op.META, SourceFault.Kind.PATH_REFUSED);
+    fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.PATH_REFUSED);
 
     StreamRefused refused = refusal(fx, Directories.scope(ALPHA), Optional.empty());
 
@@ -67,7 +67,7 @@ class SubscribeConnectTest {
   @Test
   void s1AMissionThatVanishedDuringTheScanIsPlainlyUnknown() {
     Fx fx = new Fx(StreamFx.twoMissions());
-    fx.source.inject("beta", Op.META, SourceFault.Kind.VANISHED);
+    fx.source.inject("beta", Op.STAMP, SourceFault.Kind.VANISHED);
 
     assertThat(refusal(fx, Directories.scope(BETA), Optional.empty()).kind()).isEqualTo(StreamRefused.Kind.UNKNOWN_MISSION);
     assertThat(fx.handles.diagnostics()).isEmpty();
@@ -85,19 +85,21 @@ class SubscribeConnectTest {
   }
 
   @Test
-  void s2AnUnusableMetaInTheNamedDirectoryIs500MetaUnparseable() {
+  void s2AScopedConnectReadsNoMetaJsonSoAnUnusableOneDoesNotStopIt() {
+    // #404: the per-Mission routes read no meta.json; the log's rows say whose it is
     Fx fx = new Fx(StreamFx.twoMissions());
     fx.source.inject("alpha", Op.META, SourceFault.Kind.META_UNPARSEABLE);
 
-    assertThatThrownBy(() -> fx.service.subscribe(Directories.scope(ALPHA), Optional.empty()))
-        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.META_UNPARSEABLE));
-    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.META_UNPARSEABLE, Diagnostic.NONE, null));
+    try (var subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.empty())) {
+      assertThat(subscription).isNotNull();
+    }
+    assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
   @Test
   void s2AnUnreadableMissionDirectoryIs500MissionDirUnreadable() {
     Fx fx = new Fx(StreamFx.twoMissions());
-    fx.source.inject("alpha", Op.META, SourceFault.Kind.DIR_UNREADABLE);
+    fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.DIR_UNREADABLE);
 
     assertThatThrownBy(() -> fx.service.subscribe(Directories.scope(ALPHA), Optional.empty()))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.MISSION_DIR_UNREADABLE));
@@ -117,7 +119,7 @@ class SubscribeConnectTest {
   }
 
   @ParameterizedTest(name = "ledger probe fault {0}")
-  @EnumSource(value = SourceFault.Kind.class, names = {"LEDGER_UNREADABLE", "PATH_REFUSED"})
+  @EnumSource(value = SourceFault.Kind.class, names = {"LEDGER_UNREADABLE"})
   void s2AnUnreadableLedgerIs500LedgerUnreadableWithTheMid8(SourceFault.Kind kind) {
     Fx fx = new Fx(StreamFx.twoMissions());
     fx.source.inject("alpha", Op.STAMP, kind);

@@ -4,14 +4,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.function.LongSupplier;
 import org.speckitty.commandcli.adapter.out.filesystem.EndpointFile;
-import org.speckitty.commandcli.adapter.out.mission.FilesystemMissionCatalog;
+import org.speckitty.commandcli.adapter.out.mission.RootMissionDirectories;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogStatusLog;
 import org.speckitty.commandcli.application.lifecycle.IdleWatch;
 import org.speckitty.commandcli.application.lifecycle.ServiceIdentity;
 import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
 import org.speckitty.commandcli.application.repair.StatusLogRepairService;
-import org.speckitty.commandcli.application.write.port.MissionCatalog;
+import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.application.write.WriteService;
@@ -34,9 +34,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Configuration(proxyBeanMethods = false)
 class ServiceWiring {
-
-  /** The repository root checkout, as its own type so the catalog is injected only through its port. */
-  record RepositoryRoot(java.nio.file.Path path) {}
 
   @Bean
   ServeRuntime serveRuntime() {
@@ -90,21 +87,18 @@ class ServiceWiring {
     return System::nanoTime;
   }
 
+  /**
+   * The storage boundary: the real path of the configured root, taken once at startup (spec-kitty-events#404). A root that cannot be
+   * resolved at startup stops the application, so no write is served against an unknown boundary.
+   */
   @Bean
-  FilesystemMissionCatalog missionCatalog(ServeRuntime runtime) {
-    return new FilesystemMissionCatalog(runtime.options().gitCommonDir());
-  }
-
-  /** The repository root checkout: the catalog's resolution, else the git common dir's parent. */
-  @Bean
-  RepositoryRoot repositoryRoot(ServeRuntime runtime, FilesystemMissionCatalog missions) {
-    java.nio.file.Path gcd = runtime.options().gitCommonDir();
-    return new RepositoryRoot(missions.root().orElse(gcd.toAbsolutePath().getParent()));
+  RootMissionDirectories missionDirectories(ServeRuntime runtime) throws java.io.IOException {
+    return new RootMissionDirectories(runtime.options().root().toRealPath());
   }
 
   @Bean
-  StatusLog statusLog(ServeRuntime runtime, RepositoryRoot root, LongSupplier nanoClock) {
-    return new EventLogStatusLog(new StatusLogAppender(nanoClock), runtime.options().gitCommonDir(), root.path());
+  StatusLog statusLog(RootMissionDirectories directories, LongSupplier nanoClock) {
+    return new EventLogStatusLog(new StatusLogAppender(nanoClock), directories.root());
   }
 
   @Bean
@@ -113,14 +107,14 @@ class ServiceWiring {
   }
 
   @Bean
-  WriteService writeService(MissionCatalog missions, StatusLog statusLog, RowCodec codec,
+  WriteService writeService(MissionDirectories missions, StatusLog statusLog, RowCodec codec,
       WriteTurn turn, Duration writeBudget, LongSupplier nanoClock, ServiceLifecycle lifecycle, Clock clock) {
     return new WriteService(missions, statusLog, codec, turn, new Authority(), writeBudget,
         nanoClock, lifecycle::draining, clock);
   }
 
   @Bean
-  StatusLogRepairService statusLogRepairService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn,
+  StatusLogRepairService statusLogRepairService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn,
       Duration writeBudget, LongSupplier nanoClock, ServiceLifecycle lifecycle) {
     return new StatusLogRepairService(missions, statusLog, codec, turn, writeBudget, nanoClock, lifecycle::draining);
   }

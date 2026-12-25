@@ -22,7 +22,8 @@ public interface LedgerLock {
   }
 
   /**
-   * One non-blocking attempt. Creates the lock file (owner read and write only) and its missing parent directories.
+   * One non-blocking attempt. Creates the lock file (owner read and write only); its directory must exist (a ledger lock sits beside
+   * its ledger, so a missing directory is an {@link IOException}, never created).
    *
    * @return the held lock, or {@code null} when another holder has it
    * @throws IOException the lock file could not be opened, for example because it is a symbolic link

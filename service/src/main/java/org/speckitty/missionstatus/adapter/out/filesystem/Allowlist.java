@@ -11,9 +11,11 @@ import java.util.regex.Pattern;
 /**
  * The explicit read allowlist of the service (FR-010): the one test-visible constant that says which files are opened and which
  * directories are listed or stat-ed, plus the classification of a path into one of those classes. A path that is in no class is not on
- * the allowlist; a mode that is not read-only is on it for no class. The service reads a Mission's {@code meta.json} and its status log
- * in the Mission directory (one listed under {@code kitty-specs/}, or the one the caller names), lists {@code kitty-specs/}, and opens
- * nothing else: never {@code tasks/*.md}, {@code spec.md}, {@code plan.md}, artifacts, WP frontmatter, {@code status.json},
+ * the allowlist; a mode that is not read-only is on it for no class. The service reads a Mission's status log in the Mission directory
+ * (one listed under {@code kitty-specs/}, or the one the caller names on a per-Mission route), and for the listing only it lists
+ * {@code kitty-specs/} and reads each listed Mission's {@code meta.json}: a per-Mission route reads no {@code meta.json}
+ * (spec-kitty-events#404, the log's rows say whose it is), and the listing's {@code kitty-specs/} enumeration is kept pending an
+ * architectural decision (#404). It opens nothing else: never {@code tasks/*.md}, {@code spec.md}, {@code plan.md}, artifacts, WP frontmatter, {@code status.json},
  * {@code lanes.json}, a coordination worktree it finds by itself, or the personal {@code config.toml}. It resolves nothing of Core's
  * layout (Operator ruling of 25 December 2026, "The caller passes the ledger path").
  *
@@ -45,11 +47,11 @@ public final class Allowlist {
   public enum PathClass {
     /** The project root itself (its real path is the containment bound). */
     PROJECT_ROOT(EnumSet.of(OpenMode.STAT, OpenMode.REALPATH)),
-    /** {@code kitty-specs/}: listed for Mission directory names. */
+    /** {@code kitty-specs/}: listed for the listing's Mission directory names (#404 carve-out). */
     SPECS_DIR(EnumSet.of(OpenMode.STAT, OpenMode.LIST, OpenMode.REALPATH)),
     /** A Mission directory, or a directory on the way to one: stat-ed and resolved only. */
     MISSION_DIR(EnumSet.of(OpenMode.STAT, OpenMode.REALPATH)),
-    /** The Mission's {@code meta.json}. */
+    /** The Mission's {@code meta.json}: read by the listing only (#404). */
     MISSION_META(EnumSet.of(OpenMode.READ, OpenMode.STAT)),
     /** The Mission's status log {@code status.events.jsonl}. */
     LEDGER(EnumSet.of(OpenMode.READ, OpenMode.STAT));
@@ -74,8 +76,8 @@ public final class Allowlist {
   public static final List<Entry> ENTRIES =
       List.of(
           new Entry(PathClass.LEDGER, "<mission-dir>/status.events.jsonl", "the status log of the Mission directory"),
-          new Entry(PathClass.MISSION_META, "<mission-dir>/meta.json", "the Mission's identity as created"),
-          new Entry(PathClass.SPECS_DIR, "kitty-specs/ (names only)", "the Mission directories the overview lists"));
+          new Entry(PathClass.MISSION_META, "<mission-dir>/meta.json", "the Mission's identity as created, read by the listing only"),
+          new Entry(PathClass.SPECS_DIR, "kitty-specs/ (names only)", "the Mission directories the listing names (kept pending an architectural decision, #404)"));
 
   /** The path patterns of {@link #ENTRIES}, in order: the form the README parity test compares. */
   public static final List<String> PATTERNS = ENTRIES.stream().map(Entry::pattern).toList();

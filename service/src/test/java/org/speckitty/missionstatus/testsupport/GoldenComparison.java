@@ -61,9 +61,6 @@ public final class GoldenComparison {
 
   /** The diagnostic code the Java side must refuse with where Python raised {@code exception}, for one document of one fixture. */
   static DiagnosticCode expectedCode(TreeFixture fixture, String exception) {
-    if (fixture.key().equals("torn-final-line/unparseable-final-line")) {
-      return DiagnosticCode.LEDGER_TORN_TAIL; // L4: the unparseable unterminated tail has its own row
-    }
     return switch (exception) {
       case "StoreError", "DiaryError", "JSONDecodeError", "UnicodeDecodeError" -> DiagnosticCode.LEDGER_UNPARSEABLE;
       case "ValueError", "MissionMetaReadError" -> DiagnosticCode.META_UNPARSEABLE;

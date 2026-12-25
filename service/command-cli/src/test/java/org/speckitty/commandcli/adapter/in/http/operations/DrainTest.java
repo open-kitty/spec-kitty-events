@@ -141,7 +141,7 @@ class DrainTest {
   }
 
   private static Path missionLock(WriteRig rig) throws Exception {
-    Path lock = rig.gitCommonDir.resolve("spec-kitty-locks/mission.status.lock");
+    Path lock = rig.missionDirectory.resolve("status.events.jsonl.lock");
     Files.createDirectories(lock.getParent());
     return lock;
   }

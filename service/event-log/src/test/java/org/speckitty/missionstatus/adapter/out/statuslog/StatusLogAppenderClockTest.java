@@ -35,7 +35,7 @@ class StatusLogAppenderClockTest {
     Path dir = Files.createTempDirectory("appender-clock");
     Path mission = Files.createDirectories(dir.resolve("kitty-specs/m"));
     RecordingLock lock = new RecordingLock();
-    new StatusLogAppender(lock, new JdkFileOps(), clock::get).withMissionLock(dir.resolve(".git"), mission, deadline, session -> null);
+    new StatusLogAppender(lock, new JdkFileOps(), clock::get).withLedgerLock(mission, deadline, session -> null);
     assertThat(lock.timeouts).hasSize(1);
     return lock.timeouts.get(0);
   }

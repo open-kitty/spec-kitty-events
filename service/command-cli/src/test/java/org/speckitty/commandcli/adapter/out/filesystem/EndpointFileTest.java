@@ -41,7 +41,7 @@ class EndpointFileTest {
 
   @BeforeEach
   void prepare() throws Exception {
-    directory = StateDirectory.prepare(gcd);
+    directory = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
     endpoint = new EndpointFile(directory, mapper);
     instance = InstanceId.mint(System.currentTimeMillis(), new SecureRandom());
     token = WriteToken.mint(new SecureRandom());

@@ -128,11 +128,11 @@ class StatusLogRepairHttpTest {
   }
 
   @Test
-  void scenarioFiveAHeldMissionLockIsRefusedAfterTheBudgetAndNothingChanges() throws Exception {
+  void scenarioFiveAHeldLedgerLockIsRefusedAfterTheBudgetAndNothingChanges() throws Exception {
     try (WriteRig rig = WriteRig.start(Duration.ofMillis(800))) {
       rig.seedLog(PRIOR + FRAGMENT);
       byte[] before = Files.readAllBytes(rig.log());
-      Path lock = rig.gitCommonDir.resolve("spec-kitty-locks/mission.status.lock");
+      Path lock = rig.missionDirectory.resolve("status.events.jsonl.lock");
       Files.createDirectories(lock.getParent());
       try (var ignored = LedgerLocks.forThisOs().acquire(lock, Duration.ofSeconds(2))) {
         long started = System.nanoTime();
@@ -181,17 +181,29 @@ class StatusLogRepairHttpTest {
       rig.seedLog(PRIOR + FRAGMENT);
       byte[] before = Files.readAllBytes(rig.log());
       List<String> tree = stable(rig);
-      String coordination = WriteRig.context().replace("checkout_append", "coordination_ref_commit")
-          .replace("\"destinationRef\":null", "\"destinationRef\":\"kitty/mission-m\"");
-      String elsewhere = WriteRig.context().replace(WriteRig.DIRECTORY, "kitty-specs/another");
+      Path outside = Files.createTempDirectory("repair-outside");
+      Files.createSymbolicLink(rig.repository.resolve("kitty-specs/escape"), outside);
+      String escaping = WriteRig.context().replace(WriteRig.DIRECTORY, "kitty-specs/escape");
+      String absent = WriteRig.context().replace(WriteRig.DIRECTORY, "kitty-specs/another");
 
-      for (String context : List.of(coordination, elsewhere)) {
-        RawClient.Reply reply = rig.postRepair(WriteRig.MISSION, WriteRig.repairRequest(context));
+      try {
+        for (String context : List.of(escaping, absent)) {
+          RawClient.Reply reply = rig.postRepair(WriteRig.MISSION, WriteRig.repairRequest(context));
 
-        assertRefusal(reply, 422, "WRITE_LOCATION_UNVERIFIED");
-        assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
-        assertThat(stable(rig)).isEqualTo(tree);
-        assertThat(Files.exists(rig.quarantine())).isFalse();
+          if (context.equals(escaping)) {
+            assertRefusal(reply, 422, "WRITE_LOCATION_UNVERIFIED");
+          } else {
+            assertRefusal(reply, 404, "MISSION_NOT_FOUND");
+          }
+          assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
+          assertThat(stable(rig)).isEqualTo(tree);
+          assertThat(Files.exists(rig.quarantine())).isFalse();
+        }
+        try (java.util.stream.Stream<Path> files = Files.list(outside)) {
+          assertThat(files).isEmpty();
+        }
+      } finally {
+        Files.deleteIfExists(outside);
       }
       assertAck(rig.repair(), "quarantined", FRAGMENT.length(), QUARANTINE, true); // the control: the verified location repairs
     }
@@ -210,8 +222,9 @@ class StatusLogRepairHttpTest {
           "[]",
           "{\"context\":" + context + "} {}",
           "{\"context\":" + context + ",\"context\":" + context + "}",
-          "{\"context\":" + context.replace("\"destinationRef\":null", "\"destinationRef\":7") + "}",
-          "{\"context\":" + context.replace("checkout_append", "elsewhere") + "}",
+          "{\"context\":" + context.replace("}", ",\"destinationRef\":null}") + "}",
+          "{\"context\":" + context.replace("}", ",\"writeSurface\":\"checkout_append\"}") + "}",
+          "{\"context\":" + context.replace("}", ",\"checkout\":\".\"}") + "}",
           "{\"context\":" + context.replace("\"actor\":\"java-jenny\"", "\"actor\":\"\"") + "}",
           "{\"context\":" + context.replace(WriteRig.DIRECTORY, "../outside") + "}");
 
@@ -377,9 +390,10 @@ class StatusLogRepairHttpTest {
     List<String> all = new ArrayList<>(rig.tree().stream()
         .filter(entry -> {
           String unix = entry.replace('\\', '/'); // Windows prints the relative path with backslashes
-          return !unix.startsWith("spec-kitty-locks/") && !unix.startsWith("spec-kitty-write-service/");
+          // the service's state directory and the ledger lock file (created empty on first use, never written) are not content
+          return !unix.contains("/spec-kitty-write-service/") && !unix.contains(".jsonl.lock ");
         }).toList());
-    all.addAll(rig.missionTree());
+    all.addAll(rig.missionTree().stream().filter(entry -> !entry.contains(".jsonl.lock ")).toList());
     return all;
   }
 

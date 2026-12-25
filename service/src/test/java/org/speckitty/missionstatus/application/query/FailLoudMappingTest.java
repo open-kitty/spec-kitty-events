@@ -185,14 +185,18 @@ class FailLoudMappingTest {
 
   // ---- L4 and L4b ------------------------------------------------------------------------------------------------------------
 
+  /** #404: an unterminated last line is not yet written (an append may be in flight): the read serves the terminated prefix and notes nothing. */
   @ParameterizedTest(name = "unterminated tail {0}")
   @ValueSource(strings = {"{\"half\":", "{\"actor\":\"claude\"}", "x"})
-  void l4AndL4bAnyUnterminatedNonWhitespaceTailRefusesTheRead(String tail) {
-    Fx fx = new Fx(twoMissions(Fx.twoMoves("WP01", 1) + tail));
+  void l4AndL4bAnyUnterminatedNonWhitespaceTailIsNotYetWritten(String tail) {
+    String terminated = Fx.twoMoves("WP01", 1);
+    Fx fx = new Fx(twoMissions(terminated + tail));
 
-    assertRefusedFromBothRoutes(fx, DiagnosticCode.LEDGER_TORN_TAIL);
+    MissionOverview alpha = find(fx, "alpha");
 
-    assertThat(fx.handles.diagnostics()).allSatisfy(d -> assertThat(d).isEqualTo(new Diagnostic(DiagnosticCode.LEDGER_TORN_TAIL, MID8_ALPHA, null)));
+    assertThat(alpha.wpTotal()).isEqualTo(1);
+    assertThat(alpha.streamCursor().offset()).as("the cursor stays before the unterminated line").isEqualTo(terminated.getBytes(StandardCharsets.UTF_8).length);
+    assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
   @Test
@@ -202,14 +206,6 @@ class FailLoudMappingTest {
     assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, null)))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
     assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 1));
-  }
-
-  @Test
-  void anUnparseableTornTailAloneIsTheTornTailRow() {
-    Fx fx = new Fx(twoMissions(Fx.twoMoves("WP01", 1) + "{\"half\":"));
-
-    assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, null)))
-        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL));
   }
 
   @Test

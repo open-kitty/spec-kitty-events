@@ -58,14 +58,12 @@ class StatusLogTailRepairFaultTest {
 
   @TempDir Path repository;
 
-  private Path gcd;
   private Path mission;
   private Path log;
   private Path torn;
 
   @BeforeEach
   void setUp() throws IOException {
-    gcd = Files.createDirectories(repository.resolve(".git"));
     mission = Files.createDirectories(repository.resolve("kitty-specs/mission-01M70THX"));
     log = mission.resolve("status.events.jsonl");
     torn = mission.resolve("status.events.jsonl.torn");
@@ -261,7 +259,7 @@ class StatusLogTailRepairFaultTest {
 
   private TailRepair repairWith(FileOps files, TailClassifier classifier) throws IOException {
     return new StatusLogAppender(LedgerLocks.forThisOs(), files)
-        .withMissionLock(gcd, mission, System.nanoTime() + 5_000_000_000L, session -> session.repairTail(classifier));
+        .withLedgerLock(mission, System.nanoTime() + 5_000_000_000L, session -> session.repairTail(classifier));
   }
 
   private static List<String> names(List<String> calls) {

@@ -17,11 +17,9 @@ class EventLogStatusLogTest {
   @Test
   void lockedAppendAndTornTailAreTranslated() throws Exception {
     Path root = Files.createTempDirectory("event-log-status-port");
-    Path gcd = root.resolve(".git");
     Path mission = root.resolve("kitty-specs/m");
     Files.createDirectories(mission);
-    Files.createDirectories(gcd);
-    EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), gcd, root);
+    EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), root);
     MissionRef ref = new MissionRef("id", "kitty-specs/m");
     var appended = log.withLock(ref, System.nanoTime() + Duration.ofSeconds(2).toNanos(), session -> {
       session.appendAndSync("row\n".getBytes(StandardCharsets.UTF_8));
@@ -36,15 +34,13 @@ class EventLogStatusLogTest {
   }
 
   @Test
-  void contendedMissionLockUsesTheRemainingDeadline() throws Exception {
+  void contendedLedgerLockUsesTheRemainingDeadline() throws Exception {
     Path root = Files.createTempDirectory("event-log-lock-port");
-    Path gcd = root.resolve(".git");
     Path mission = root.resolve("kitty-specs/m");
     Files.createDirectories(mission);
-    Files.createDirectories(gcd.resolve("spec-kitty-locks"));
-    Path lock = gcd.resolve("spec-kitty-locks/m.status.lock");
+    Path lock = mission.resolve("status.events.jsonl.lock");
     try (var ignored = LedgerLocks.forThisOs().acquire(lock, Duration.ofSeconds(2))) {
-      EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), gcd, root);
+      EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), root);
       var result = log.withLock(new MissionRef("id", "kitty-specs/m"),
           System.nanoTime() + Duration.ofMillis(150).toNanos(), session -> "not reached");
       assertThat(result).isInstanceOf(StatusLog.LockResult.LockHeld.class);

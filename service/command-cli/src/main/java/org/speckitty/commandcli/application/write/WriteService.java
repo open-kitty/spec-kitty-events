@@ -10,13 +10,14 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import org.speckitty.commandcli.application.diagnostics.FailureRecord;
-import org.speckitty.commandcli.application.write.port.MissionCatalog;
+import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.Authority;
 import org.speckitty.commandcli.domain.authority.Events12Log;
 import org.speckitty.commandcli.domain.authority.Judgement;
+import org.speckitty.commandcli.domain.authority.LedgerIdentity;
 import org.speckitty.commandcli.domain.authority.Refusal;
 import org.speckitty.commandcli.domain.authority.UnitInput;
 import org.speckitty.commandcli.domain.authority.UnreducibleLog;
@@ -30,7 +31,7 @@ public final class WriteService {
   private static final String UNREADABLE_DETAIL = "A row cannot be read back from the status event log, so it is refused and nothing was written.";
   private static final String PERSISTENCE_DETAIL = "The status event log could not be verified or persisted; nothing was acknowledged.";
 
-  private final MissionCatalog missions;
+  private final MissionDirectories missions;
   private final StatusLog statusLog;
   private final RowCodec codec;
   private final WriteTurn turn;
@@ -41,13 +42,13 @@ public final class WriteService {
   private final InstantSource clock;
 
   /** A service that never abandons a wait: the signal is constant false. */
-  public WriteService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
+  public WriteService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
       Duration budget, LongSupplier nanoClock) {
     this(missions, statusLog, codec, turn, authority, budget, nanoClock, () -> false);
   }
 
   /** {@code draining} is the service's drain signal (D10): a request still waiting for the turn or the Mission lock stops waiting. */
-  public WriteService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
+  public WriteService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
       Duration budget, LongSupplier nanoClock, BooleanSupplier draining) {
     this(missions, statusLog, codec, turn, authority, budget, nanoClock, draining, InstantSource.system());
   }
@@ -56,7 +57,7 @@ public final class WriteService {
    * {@code clock} gives the write's instant, against which the authority bounds the {@code at} of a row on a work package held by
    * continuity (spec-kitty-events#380); the authority itself reads no clock.
    */
-  public WriteService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
+  public WriteService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
       Duration budget, LongSupplier nanoClock, BooleanSupplier draining, InstantSource clock) {
     this.clock = clock;
     this.missions = missions;
@@ -153,6 +154,9 @@ public final class WriteService {
 
   private WriteOutcome insideLock(WriteRequest request, StatusLog.Session session) {
     RowCodec.DecodedLog log = codec.decode(session.currentBytes());
+    if (LedgerIdentity.holdsAnotherMission(log.values(), request.missionId())) {
+      return refused(RefusalCode.MISSION_NOT_FOUND, LedgerIdentity.DETAIL, null);
+    }
     try {
       WriteFold.fold(log.values());
     } catch (Events12Log exception) {

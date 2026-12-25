@@ -10,17 +10,18 @@ import org.speckitty.commandcli.application.diagnostics.FailureRecord;
 import org.speckitty.commandcli.application.write.WriteLocation;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.WriteTurn;
-import org.speckitty.commandcli.application.write.port.MissionCatalog;
+import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.Events12Log;
+import org.speckitty.commandcli.domain.authority.LedgerIdentity;
 import org.speckitty.commandcli.domain.authority.LogLine;
 import org.speckitty.commandcli.domain.authority.WriteFold;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 
 /**
- * The explicit, operator-invoked repair of a Mission's torn status log (#222). It is never part of a write. It verifies the location
+ * The explicit, operator-invoked repair of a Mission's torn status log (#222). It is never part of a write. It resolves the location
  * as a write does, takes the same in-process turn and the same Mission lock under the same budget, lets the log store repair the tail,
  * and reports what was done and whether the log it left reads and folds as the next write would.
  *
@@ -35,7 +36,7 @@ public final class StatusLogRepairService {
   private static final String PERSISTENCE_DETAIL = "The status event log could not be repaired; no byte of it was lost, and the repair may have taken effect, so re-run it.";
   private static final String UNEXPECTED_DETAIL = "The repair failed unexpectedly; no byte of the log was lost, so re-run it.";
 
-  private final MissionCatalog missions;
+  private final MissionDirectories missions;
   private final StatusLog statusLog;
   private final RowCodec codec;
   private final WriteTurn turn;
@@ -44,13 +45,13 @@ public final class StatusLogRepairService {
   private final BooleanSupplier draining;
 
   /** A service that never abandons a wait: the signal is constant false. */
-  public StatusLogRepairService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Duration budget,
+  public StatusLogRepairService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Duration budget,
       LongSupplier nanoClock) {
     this(missions, statusLog, codec, turn, budget, nanoClock, () -> false);
   }
 
   /** {@code draining} is the service's drain signal (D10): a repair still waiting for the turn or the Mission lock stops waiting. */
-  public StatusLogRepairService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Duration budget,
+  public StatusLogRepairService(MissionDirectories missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Duration budget,
       LongSupplier nanoClock, BooleanSupplier draining) {
     this.missions = Objects.requireNonNull(missions, "missions");
     this.statusLog = Objects.requireNonNull(statusLog, "statusLog");
@@ -94,7 +95,7 @@ public final class StatusLogRepairService {
     if (acquisition instanceof WriteTurn.Abandoned) return new RepairOutcome.Refused(RefusalCode.SERVICE_DRAINING, null);
     if (!(acquisition instanceof WriteTurn.Acquired acquired)) return new RepairOutcome.Refused(RefusalCode.SERVICE_BUSY, BUSY_DETAIL);
     try (WriteTurn.Turn ignored = acquired.turn()) {
-      StatusLog.LockResult<RepairOutcome> result = statusLog.withLock(mission, deadline, draining, this::insideLock);
+      StatusLog.LockResult<RepairOutcome> result = statusLog.withLock(mission, deadline, draining, session -> insideLock(mission.missionId(), session));
       return switch (result) {
         case StatusLog.LockResult.Completed<RepairOutcome> completed -> completed.value();
         case StatusLog.LockResult.LockHeld<RepairOutcome> held ->
@@ -107,13 +108,26 @@ public final class StatusLogRepairService {
     }
   }
 
-  private RepairOutcome insideLock(StatusLog.Session session) {
+  private RepairOutcome insideLock(String missionId, StatusLog.Session session) {
+    // another Mission's log is not this Mission's to repair; a log the codec cannot decode is left to the repair, which keeps every byte
+    if (holdsAnotherMission(session.storedBytes(), missionId)) {
+      return new RepairOutcome.Refused(RefusalCode.MISSION_NOT_FOUND, LedgerIdentity.DETAIL);
+    }
     // an Events 12 log is not one this service reads, so it does not repair it either: service-v0.1.0-rc.5 does
     if (holdsEvents12Rows(session.storedBytes())) {
       return new RepairOutcome.Refused(RefusalCode.EVENTS_12_LOG, Events12Log.DETAIL);
     }
     StatusLog.RepairResult result = session.repairTail(this::isCompleteRow);
     return new RepairOutcome.Repaired(result.action(), result.movedBytes(), readable(result));
+  }
+
+  /** Whether the stored log holds a row of another Mission (its decodable lines only). */
+  private boolean holdsAnotherMission(byte[] stored, String missionId) {
+    try {
+      return LedgerIdentity.holdsAnotherMission(codec.decode(stored).values(), missionId);
+    } catch (RuntimeException undecodable) {
+      return false;
+    }
   }
 
   /** Whether the stored log holds a row written for Events 12; a log the codec cannot decode is left to the repair, which keeps every byte. */

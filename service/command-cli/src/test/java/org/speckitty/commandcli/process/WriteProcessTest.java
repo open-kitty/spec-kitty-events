@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
 import org.speckitty.missionstatus.adapter.out.ledger.LedgerLock;
 import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
-import org.speckitty.missionstatus.adapter.out.statuslog.MissionLockPath;
+import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLockPath;
 import tools.jackson.databind.JsonNode;
 
 @Tag("process")
@@ -30,21 +30,18 @@ class WriteProcessTest {
 
   @Test
   void bootJarWritesALegalUnitWithoutRestrictedMethodWarnings() throws Exception {
-    gitInit();
     Path mission = repository.resolve("kitty-specs/mission");
     Files.createDirectories(mission);
-    Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
     Files.writeString(mission.resolve("status.events.jsonl"),
         "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"00000000000000000000000001\", "
             + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, "
             + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n");
-    try (ServiceProcess service = ServiceProcess.launch(repository.resolve(".git"))) {
+    try (ServiceProcess service = ServiceProcess.launch(repository)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
       String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
           + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
           + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-      String context = "{\"actor\":\"java-jenny\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/mission\","
-          + "\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
+      String context = "{\"actor\":\"java-jenny\",\"missionDirectory\":\"kitty-specs/mission\"}";
       String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + context + "}";
       int port = endpoint.get("port").asInt();
       RawClient.Reply reply = RawClient.request(port,
@@ -60,19 +57,17 @@ class WriteProcessTest {
 
   /**
    * #354: a stop that lands during a stalled write ends the process within the stop budget and leaves the ledger consistent. The
-   * acknowledged row is present and complete, no partial row exists, and a second instance on the same git common dir takes the
-   * service and Mission locks and appends after it.
+   * acknowledged row is present and complete, no partial row exists, and a second instance on the same root and state directory takes the
+   * service and ledger locks and appends after it.
    */
   @Test
   void aStopDuringAStalledWriteKeepsTheLedgerConsistentForTheNextInstance() throws Exception {
-    gitInit();
     Path mission = repository.resolve("kitty-specs/mission");
     Files.createDirectories(mission);
-    Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
     Path log = mission.resolve("status.events.jsonl");
     Files.writeString(log, genesis("WP01", "00000000000000000000000001") + genesis("WP02", "00000000000000000000000002"));
 
-    try (ServiceProcess first = ServiceProcess.launch(repository.resolve(".git"))) {
+    try (ServiceProcess first = ServiceProcess.launch(repository)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(first);
       int port = endpoint.get("port").asInt();
       RawClient.Reply acknowledged = claim(endpoint, "WP01", "01J6XW9KQT7M0YB3N4R5CQZ2EY");
@@ -96,7 +91,7 @@ class WriteProcessTest {
     assertThat(afterStop).as("the seed rows and the acknowledged row, nothing partial").hasSize(3);
     assertThat(afterStop.get(2)).contains("01J6XW9KQT7M0YB3N4R5CQZ2EY");
 
-    try (ServiceProcess second = ServiceProcess.launch(repository.resolve(".git"))) {
+    try (ServiceProcess second = ServiceProcess.launch(repository)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(second);
       RawClient.Reply next = claim(endpoint, "WP02", "01J6XW9KQT7M0YB3N4R5CQZ2EZ");
       assertThat(next.status()).as(next.text()).isEqualTo(201);
@@ -110,7 +105,7 @@ class WriteProcessTest {
   }
 
   /**
-   * #359: on a case-insensitive volume (APFS's default on macOS), the Mission status lock is one file whatever the case of the
+   * #359: on a case-insensitive volume (APFS's default on macOS), the ledger lock is one file whatever the case of the
    * directory name it is spelled with. A writer that names the directory in another case, as another tool could, still excludes
    * this service. While the lock is held under the other spelling, the write waits and appends nothing; once it is released, the
    * write appends its one row. On a case-sensitive volume two spellings are two directories, so the test does not apply there.
@@ -118,21 +113,19 @@ class WriteProcessTest {
    * (#407), so that is a run by hand.
    */
   @Test
-  void onACaseInsensitiveVolumeTheMissionLockExcludesAWriterSpellingTheDirectoryInAnotherCase() throws Exception {
+  void onACaseInsensitiveVolumeTheLedgerLockExcludesAWriterSpellingTheDirectoryInAnotherCase() throws Exception {
     boolean caseInsensitive = caseInsensitive(repository);
     if (Boolean.parseBoolean(System.getenv("SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS"))) {
       assertThat(caseInsensitive).as("this runner's volume is expected to be case-insensitive").isTrue();
     }
     Assumptions.assumeTrue(caseInsensitive, "the volume is case-sensitive: two spellings name two directories");
-    gitInit();
     Path mission = repository.resolve("kitty-specs/Mission");
     Files.createDirectories(mission);
-    Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
     Path log = mission.resolve("status.events.jsonl");
     Files.writeString(log, genesis("WP01", "00000000000000000000000001"));
-    Path otherSpelling = MissionLockPath.of(repository.resolve(".git").toAbsolutePath(), "mission");
+    Path otherSpelling = LedgerLockPath.of(repository.resolve("kitty-specs/mission/status.events.jsonl").toAbsolutePath());
 
-    try (ServiceProcess service = ServiceProcess.launch(repository.resolve(".git"))) {
+    try (ServiceProcess service = ServiceProcess.launch(repository)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
       ExecutorService client = Executors.newSingleThreadExecutor();
       try {
@@ -181,8 +174,7 @@ class WriteProcessTest {
     String row = "{\"event_id\":\"" + eventId + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":\"planned\","
         + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
         + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-    String context = "{\"actor\":\"java-jenny\",\"checkout\":\".\",\"missionDirectory\":\"" + missionDirectory + "\","
-        + "\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
+    String context = "{\"actor\":\"java-jenny\",\"missionDirectory\":\"" + missionDirectory + "\"}";
     String body = "{\"wpId\":\"" + wp + "\",\"rows\":[" + row + "],\"context\":" + context + "}";
     int port = endpoint.get("port").asInt();
     return RawClient.request(port, "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
@@ -202,10 +194,5 @@ class WriteProcessTest {
       assertThat(json.readTree(row).isObject()).as(row).isTrue();
     }
     return rows;
-  }
-
-  private void gitInit() throws Exception {
-    Process process = new ProcessBuilder("git", "init", "--quiet").directory(repository.toFile()).start();
-    if (!process.waitFor(30, TimeUnit.SECONDS) || process.exitValue() != 0) throw new AssertionError("git init failed");
   }
 }

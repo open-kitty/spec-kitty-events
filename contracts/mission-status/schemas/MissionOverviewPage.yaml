@@ -14,7 +14,7 @@ properties:
     x-derived:
       rule: The overview records of the requested page, sorted by createdAt descending then missionId ascending.
       inputs:
-        - MissionHead.createdAt
+        - MissionIdentity.createdAt
         - MissionHead.missionId
   pageInfo:
     $ref: ../../_shared/schemas/PageInfo.yaml

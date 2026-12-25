@@ -23,7 +23,7 @@ class WriteBodiesTest {
   private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String CONTEXT =
-      "{\"actor\":\"claude\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
+      "{\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}";
   private static final String ROW =
       "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
           + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
@@ -48,10 +48,7 @@ class WriteBodiesTest {
     assertThat(value(row).get("force")).isEqualTo(false);
     assertThat(value(row)).containsEntry("reason", null);
     assertThat(request.context().actor()).isEqualTo("claude");
-    assertThat(request.context().checkout()).isEqualTo(".");
     assertThat(request.context().missionDirectory()).isEqualTo("kitty-specs/write-service-demo-01M5Z6N5");
-    assertThat(request.context().writeSurface()).isEqualTo("checkout_append");
-    assertThat(request.context().destinationRef()).isNull();
   }
 
   /** The methodology members of 1.0.1 are gone (#380, "Ledger checks only"): a unit carrying one is malformed, as any unknown member is. */
@@ -68,7 +65,7 @@ class WriteBodiesTest {
     WriteRequest batch = success(bodies.parseBatch(MISSION, example("TransitionBatch.two-units.yaml")));
     assertThat(batch.kind()).isEqualTo(WriteRequest.Kind.BATCH);
     assertThat(batch.units()).extracting(WriteRequest.UnitRequest::wpId).containsExactly("WP01", "WP02");
-    assertThat(batch.context().writeSurface()).isEqualTo("coordination_ref_commit");
+    assertThat(batch.context().missionDirectory()).isEqualTo("kitty-specs/write-service-demo-01M5Z6N5");
 
     WriteRequest annotation = success(bodies.parseAnnotation(MISSION, example("AnnotationRequest.note.yaml")));
     assertThat(annotation.kind()).isEqualTo(WriteRequest.Kind.ANNOTATION);

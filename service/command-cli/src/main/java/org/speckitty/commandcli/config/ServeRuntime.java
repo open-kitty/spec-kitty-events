@@ -10,7 +10,7 @@ import org.speckitty.commandcli.domain.service.WriteToken;
 
 /**
  * What {@link CommandCliMain} establishes before the application starts: the options, the state directory, the held single-instance lock,
- * the instance, the token, the repository identity, the version and the way the process exits. The application's bean definitions are fixed
+ * the instance, the token, the root's identity, the version and the way the process exits. The application's bean definitions are fixed
  * at build time for the native image (Spring AOT), so the per-process values reach them through this holder, installed once before
  * {@code SpringApplication.run}.
  */
@@ -47,7 +47,7 @@ public record ServeRuntime(
   public static ServeRuntime current() {
     ServeRuntime runtime = current;
     if (runtime == null) {
-      throw new IllegalStateException("command-cli: no serve runtime is installed (start the service with `serve --git-common-dir <abs>`)");
+      throw new IllegalStateException("command-cli: no serve runtime is installed (start the service with `serve --root <abs> --state-dir <abs>`)");
     }
     return runtime;
   }

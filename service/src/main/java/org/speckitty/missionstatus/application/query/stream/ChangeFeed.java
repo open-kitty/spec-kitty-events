@@ -34,7 +34,6 @@ import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.model.LedgerLine;
 import org.speckitty.missionstatus.domain.model.MissionId;
-import org.speckitty.missionstatus.domain.model.MissionMeta;
 
 /**
  * The one shared poller (NFR-004 c). It watches each Mission some subscriber cares about, reads only the appended bytes of a ledger
@@ -152,7 +151,7 @@ public final class ChangeFeed {
       // A Mission that no unscoped subscriber has discovered yet, while one listens, is watched from offset 0 so that subscriber still
       // receives every row of it; this subscriber's floor is the end of the ledger now (R-3).
       boolean replay = unscopedListening() && !known.contains(ref);
-      end = joinOffset(ref, replay);
+      end = joinOffset(ref, replay, id);
       if (replay) {
         known.add(ref);
       }
@@ -201,7 +200,7 @@ public final class ChangeFeed {
       for (MissionRef ref : listed) {
         boolean undiscovered = !known.contains(ref);
         try {
-          subscriber.floor(ref, joinOffset(ref, undiscovered && othersListening));
+          subscriber.floor(ref, joinOffset(ref, undiscovered && othersListening, null));
           // Known only once the watch exists: a Mission that could not be watched is found again by the next listing.
           known.add(ref);
         } catch (Skipped notWatched) {
@@ -228,12 +227,12 @@ public final class ChangeFeed {
    * The end of the Mission's ledger now, creating the watch if there is none: from the end, or, when {@code replay} is set, from
    * offset 0 so that the next poll delivers the rows to the subscribers that were there before.
    */
-  private long joinOffset(MissionRef ref, boolean replay) {
+  private long joinOffset(MissionRef ref, boolean replay, MissionId knownId) {
     Watch watch = watches.get(ref);
     if (watch != null) {
       return watch.offset;
     }
-    watch = createWatch(ref, replay);
+    watch = createWatch(ref, replay, knownId);
     if (!replay) {
       return watch.offset;
     }
@@ -256,15 +255,21 @@ public final class ChangeFeed {
 
   // ---- watches ---------------------------------------------------------------------------------------------------------------
 
-  /** Starts watching a Mission: from offset 0 for a Mission discovered after connect, from its current end otherwise. */
-  private Watch createWatch(MissionRef ref, boolean fromStart) {
-    MissionMeta meta;
-    try {
-      meta = source.readMeta(ref);
-    } catch (SourceFault fault) {
-      throw new Skipped(new Diagnostic(metaStageCode(fault.kind()), Diagnostic.NONE, null));
+  /**
+   * Starts watching a Mission: from offset 0 for a Mission discovered after connect, from its current end otherwise. {@code knownId} is the
+   * Mission a scoped connect named, already checked against the log's rows (#404), and then no {@code meta.json} is read; a Mission the
+   * listing names (the unscoped stream's carve-out) passes null, and its id is read from its {@code meta.json} as the listing reads it.
+   */
+  private Watch createWatch(MissionRef ref, boolean fromStart, MissionId knownId) {
+    MissionId id = knownId;
+    if (id == null) {
+      try {
+        id = source.readMeta(ref).missionId();
+      } catch (SourceFault fault) {
+        throw new Skipped(new Diagnostic(metaStageCode(fault.kind()), Diagnostic.NONE, null));
+      }
     }
-    Watch watch = new Watch(ref, meta.missionId());
+    Watch watch = new Watch(ref, id);
     try {
       // Judged once, when the watch is created (the verdict the query service keeps, read from the log only if it has none): an Events 12
       // log is not watched at all, so a stream never forwards the rows appended to one, as the history routes and the scoped stream
@@ -575,7 +580,7 @@ public final class ChangeFeed {
       return;
     }
     try {
-      Watch watch = createWatch(ref, true);
+      Watch watch = createWatch(ref, true, null);
       known.add(ref);
       skippedReported.remove(ref);
       poll(watch);

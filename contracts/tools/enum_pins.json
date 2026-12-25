@@ -6,7 +6,6 @@
   "mission-write": {
     "StatusLogRepairAction": ["completed", "none", "quarantined"],
     "OperationalFactType": ["admission", "contribution_boundary", "landing", "progression_outcome"],
-    "WriteSurface": ["checkout_append", "coordination_ref_commit"],
     "HealthStatus": ["ready", "draining"],
     "WpWindowGapReason": ["capture_failed", "lane_branch_missing"],
     "WpWindowGapCause": ["git_error", "probe_error"]

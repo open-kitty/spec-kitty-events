@@ -24,25 +24,21 @@ class StatusLogAppenderTest {
   @TempDir Path repository;
   @TempDir Path outsideRepository;
 
-  private Path gcd;
   private Path mission;
   private Path log;
   private StatusLogAppender appender;
 
   @BeforeEach
   void setUp() throws IOException {
-    gcd = Files.createDirectories(repository.resolve(".git"));
     mission = Files.createDirectories(repository.resolve("kitty-specs/write-core-01M6TP6W"));
     log = mission.resolve("status.events.jsonl");
     appender = new StatusLogAppender();
   }
 
   @Test
-  void holdsTheMissionLockForTheWholeCallbackAndReleasesItAfterSuccess() throws Exception {
-    Path lockPath = MissionLockPath.of(gcd, mission.getFileName().toString());
-    appender.withMissionLock(
-        gcd,
-        mission,
+  void holdsTheLedgerLockForTheWholeCallbackAndReleasesItAfterSuccess() throws Exception {
+    Path lockPath = LedgerLockPath.of(mission.resolve("status.events.jsonl"));
+    appender.withLedgerLock(mission,
         deadlineAfterSeconds(5),
         session -> {
           try (LedgerLock.Held second = LedgerLocks.forThisOs().tryAcquire(lockPath)) {
@@ -57,13 +53,11 @@ class StatusLogAppenderTest {
   }
 
   @Test
-  void releasesTheMissionLockWhenTheCallbackThrows() throws Exception {
-    Path lockPath = MissionLockPath.of(gcd, mission.getFileName().toString());
+  void releasesTheLedgerLockWhenTheCallbackThrows() throws Exception {
+    Path lockPath = LedgerLockPath.of(mission.resolve("status.events.jsonl"));
     assertThatThrownBy(
             () ->
-                appender.withMissionLock(
-                    gcd,
-                    mission,
+                appender.withLedgerLock(mission,
                     deadlineAfterSeconds(5),
                     session -> {
                       throw new IOException("work failed");
@@ -78,16 +72,14 @@ class StatusLogAppenderTest {
 
   @Test
   void timesOutAgainstAnotherHolderWithoutRunningTheCallback() throws Exception {
-    Path lockPath = MissionLockPath.of(gcd, mission.getFileName().toString());
+    Path lockPath = LedgerLockPath.of(mission.resolve("status.events.jsonl"));
     AtomicBoolean ran = new AtomicBoolean();
     try (LedgerLock.Held held = LedgerLocks.forThisOs().tryAcquire(lockPath)) {
       assertThat(held).isNotNull();
       long start = System.nanoTime();
       assertThatThrownBy(
               () ->
-                  appender.withMissionLock(
-                      gcd,
-                      mission,
+                  appender.withLedgerLock(mission,
                       System.nanoTime() + 150_000_000L,
                       session -> {
                         ran.set(true);
@@ -150,15 +142,13 @@ class StatusLogAppenderTest {
   void aMissingMissionDirectoryIsAnIoFailure() {
     Path missing = repository.resolve("kitty-specs/missing");
     assertThatIOException()
-        .isThrownBy(() -> appender.withMissionLock(gcd, missing, deadlineAfterSeconds(5), StatusLogSession::currentBytes));
+        .isThrownBy(() -> appender.withLedgerLock(missing, deadlineAfterSeconds(5), StatusLogSession::currentBytes));
   }
 
   @Test
   void theSessionCannotBeUsedAfterTheCallbackReturns() throws Exception {
     AtomicReference<StatusLogSession> escaped = new AtomicReference<>();
-    appender.withMissionLock(
-        gcd,
-        mission,
+    appender.withLedgerLock(mission,
         deadlineAfterSeconds(5),
         session -> {
           escaped.set(session);
@@ -173,13 +163,11 @@ class StatusLogAppenderTest {
   }
 
   private byte[] readCurrent() throws IOException {
-    return appender.withMissionLock(gcd, mission, deadlineAfterSeconds(5), StatusLogSession::currentBytes);
+    return appender.withLedgerLock(mission, deadlineAfterSeconds(5), StatusLogSession::currentBytes);
   }
 
   private void append(String row) throws IOException {
-    appender.withMissionLock(
-        gcd,
-        mission,
+    appender.withLedgerLock(mission,
         deadlineAfterSeconds(5),
         session -> {
           session.appendAndSync(row.getBytes(StandardCharsets.UTF_8));

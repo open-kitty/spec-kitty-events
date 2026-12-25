@@ -97,23 +97,27 @@ public class Ac4aPortLegsTest {
     assertThat(fixture.diagnostics()).isNotEmpty().allSatisfy(diagnostic -> assertThat(diagnostic).isEqualTo(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, ALPHA_MID8, 3)));
   }
 
+  /**
+   * L4 and L4b (#404): an unterminated last line is not yet written (the write service may be appending in another process). Both reads
+   * serve the terminated rows, exactly as for the log without it, and write no diagnostic.
+   */
   @PortLevelTest("AC-4a/L4")
-  public void l4AnUnparseableTornTailRefusesBothReads() {
-    Fixture fixture = pair(MOVES_TEXT + "{\"actor\":\"claude\",\"at\":\"2026-09-01T10:10:");
-
-    assertRefusedFromBothReads(fixture, DiagnosticCode.LEDGER_TORN_TAIL);
-
-    assertThat(fixture.diagnostics()).hasSize(2).allSatisfy(diagnostic -> assertThat(diagnostic).isEqualTo(new Diagnostic(DiagnosticCode.LEDGER_TORN_TAIL, ALPHA_MID8, null)));
+  public void l4AnUnparseableUnterminatedTailIsNotYetWrittenOnBothReads() {
+    assertServedAsWithoutTheTail("{\"actor\":\"claude\",\"at\":\"2026-09-01T10:10:");
   }
 
   @PortLevelTest("AC-4a/L4b")
-  public void l4bAParseableUnterminatedTailRefusesBothReads() {
-    String parseableRow = Rows.status(id(3), "2026-09-01T10:10:00Z", "WP01", "in_progress", "for_review").stripTrailing();
-    Fixture fixture = pair(MOVES_TEXT + parseableRow);
+  public void l4bAParseableUnterminatedTailIsNotYetWrittenOnBothReads() {
+    assertServedAsWithoutTheTail(Rows.status(id(3), "2026-09-01T10:10:00Z", "WP01", "in_progress", "for_review").stripTrailing());
+  }
 
-    assertRefusedFromBothReads(fixture, DiagnosticCode.LEDGER_TORN_TAIL);
+  private static void assertServedAsWithoutTheTail(String tail) {
+    Fixture with = pair(MOVES_TEXT + tail);
+    Fixture without = pair(MOVES_TEXT);
 
-    List<Diagnostic> diagnostics = fixture.diagnostics();
-    assertThat(diagnostics).hasSize(2).allSatisfy(diagnostic -> assertThat(diagnostic).isEqualTo(new Diagnostic(DiagnosticCode.LEDGER_TORN_TAIL, ALPHA_MID8, null)));
+    assertThat(with.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)))
+        .isEqualTo(without.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)));
+    assertThat(with.query().missions(new PageRequest(null, null))).isEqualTo(without.query().missions(new PageRequest(null, null)));
+    assertThat(with.diagnostics()).isEmpty();
   }
 }

@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.WriteTurn;
-import org.speckitty.commandcli.application.write.port.MissionCatalog;
+import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
@@ -27,7 +27,7 @@ import org.speckitty.commandcli.domain.service.RefusalCode;
 class StatusLogRepairServiceTest {
 
   private static final MissionRef REF = new MissionRef("01J6XW9KQT7M0YB3N4R5CQZ2EX", "kitty-specs/mission");
-  private static final WriteRequest.Context CONTEXT = new WriteRequest.Context("java-jenny", ".", "kitty-specs/mission", "checkout_append", null);
+  private static final WriteRequest.Context CONTEXT = new WriteRequest.Context("java-jenny", "kitty-specs/mission");
   private static final String PRIOR = row("00000000000000000000000001", null, "planned") + "\n";
   private static final String NEXT = row("00000000000000000000000002", "planned", "claimed");
 
@@ -281,22 +281,28 @@ class StatusLogRepairServiceTest {
   }
 
   @Test
-  void aLocationTheWritePathCannotVerifyIsRefusedBeforeTheTurnAndTheLock() {
-    Rig surface = new Rig();
-    Rig unknown = new Rig();
-    unknown.missions.found = new MissionCatalog.NotFound();
-    Rig root = new Rig();
-    root.missions.found = new MissionCatalog.RootUnverifiable();
-    Rig mismatch = new Rig();
-    mismatch.missions.location = false;
-    WriteRequest.Context coordination = new WriteRequest.Context("java-jenny", ".", "kitty-specs/mission", "coordination_ref_commit", "kitty/m");
+  void aLocationTheWritePathCannotResolveIsRefusedBeforeTheTurnAndTheLock() {
+    Rig absent = new Rig();
+    absent.missions.resolution = new MissionDirectories.Absent();
+    Rig outside = new Rig();
+    outside.missions.resolution = new MissionDirectories.Outside();
 
-    assertThat(surface.service().repair(REF.missionId(), coordination)).isEqualTo(
-        new RepairOutcome.Refused(RefusalCode.WRITE_LOCATION_UNVERIFIED, "coordination_ref_commit is unavailable until migration step 4."));
-    assertThat(((RepairOutcome.Refused) unknown.service().repair(REF.missionId(), CONTEXT)).code()).isEqualTo(RefusalCode.MISSION_NOT_FOUND);
-    assertThat(((RepairOutcome.Refused) root.service().repair(REF.missionId(), CONTEXT)).code()).isEqualTo(RefusalCode.WRITE_LOCATION_UNVERIFIED);
-    assertThat(((RepairOutcome.Refused) mismatch.service().repair(REF.missionId(), CONTEXT)).code()).isEqualTo(RefusalCode.WRITE_LOCATION_UNVERIFIED);
-    assertThat(surface.log.calls + unknown.log.calls + root.log.calls + mismatch.log.calls).isZero();
+    assertThat(((RepairOutcome.Refused) absent.service().repair(REF.missionId(), CONTEXT)).code()).isEqualTo(RefusalCode.MISSION_NOT_FOUND);
+    assertThat(((RepairOutcome.Refused) outside.service().repair(REF.missionId(), CONTEXT)).code()).isEqualTo(RefusalCode.WRITE_LOCATION_UNVERIFIED);
+    assertThat(absent.log.calls + outside.log.calls).isZero();
+  }
+
+  /** #404: a torn log holding rows of another Mission is not this Mission's to repair; nothing is repaired. */
+  @Test
+  void aLogHoldingRowsOfAnotherMissionIsNotRepaired() {
+    Rig rig = new Rig();
+    rig.log.stored = ("{\"event_id\": \"00000000000000000000000001\", \"mission_id\": \"01J6XW9KQT7M0YB3N4R5CQZ2Z9\", \"wp_id\": \"WP01\"}\n{\"torn")
+        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    RepairOutcome outcome = rig.service().repair(REF.missionId(), CONTEXT);
+
+    assertThat(((RepairOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.MISSION_NOT_FOUND);
+    assertThat(rig.log.checked).as("the tail was never handed to the repair").isFalse();
   }
 
   /** A service over fakes: the store runs the classifier on {@link #fragment} and answers {@link #result}. */
@@ -325,12 +331,10 @@ class StatusLogRepairServiceTest {
     }
   }
 
-  private static final class FakeMissions implements MissionCatalog {
-    FindResult found = new Found(REF);
-    boolean location = true;
+  private static final class FakeMissions implements MissionDirectories {
+    Resolution resolution = new Inside(REF);
 
-    @Override public FindResult find(String missionId) { return found; }
-    @Override public boolean locationMatches(MissionRef mission, String checkout, String directory, String destination) { return location; }
+    @Override public Resolution resolve(String missionId, String missionDirectory) { return resolution; }
   }
 
   private static final class FakeLog implements StatusLog {
@@ -338,6 +342,7 @@ class StatusLogRepairServiceTest {
     int calls;
     long deadline;
     boolean checked;
+    byte[] stored = new byte[0];
     boolean turnHeldInside;
     LockResult<?> outcome;
     RuntimeException failure;
@@ -359,6 +364,7 @@ class StatusLogRepairServiceTest {
       if (outcome != null) return (LockResult<T>) outcome;
       return new LockResult.Completed<>(work.run(new Session() {
         @Override public byte[] currentBytes() { return new byte[0]; }
+        @Override public byte[] storedBytes() { return stored; }
         @Override public void appendAndSync(byte[] bytes) { throw new AssertionError("a repair never appends"); }
         @Override public RepairResult repairTail(TailCheck check) {
           checked = check != null;

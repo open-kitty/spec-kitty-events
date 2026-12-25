@@ -1,14 +1,17 @@
 title: MissionOverview
 description: >-
-  The overview of one Mission: its identity as created, whether its status log was read, the latest
-  recorded state of each work package, a count of those states and the position of its event log. The
-  fields are defined in MissionHead; this schema closes them, so a record with any other property is
-  invalid. displayNumber is display-only and is never an identifier.
+  The overview of one Mission as GET /missions lists it: the fields of MissionHead and the Mission's
+  identity as created, read from its meta.json (MissionIdentity: slug, friendlyName, displayNumber,
+  missionType, targetBranch, createdAt). The listing is the one route that reads meta.json: its
+  kitty-specs/ enumeration is kept, pending an architectural decision (spec-kitty-events#404). This
+  schema closes the result, so a record with any other property is invalid. displayNumber is
+  display-only and is never an identifier.
   The record members are served only when ledger is read: the condition below holds each of them null
   when the log was not read (unreadable, events_12).
 type: object
 allOf:
   - $ref: MissionHead.yaml
+  - $ref: MissionIdentity.yaml
 unevaluatedProperties: false
 if:
   required:

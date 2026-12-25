@@ -1,14 +1,15 @@
 title: MissionHead
 description: >-
-  The fields every Mission record carries: its identity as created, whether its status log was read,
-  the latest recorded state of each work package, a count of those states and the position of its
-  event log. Every field is defined here and nowhere else; displayNumber is display-only and is never
-  an identifier. This piece is left open so that MissionOverview and MissionDetail can each compose it
-  and close the result.
+  The fields every Mission record carries: its identity (missionId, mid8), whether its status log was
+  read, the latest recorded state of each work package, a count of those states and the position of
+  its event log. Every field is defined here and nowhere else. This piece is left open so that
+  MissionOverview and MissionDetail can each compose it and close the result. The members Core keeps
+  in meta.json only (slug, friendlyName, displayNumber, missionType, targetBranch, createdAt) are not
+  here: the listing alone reads meta.json and serves them (MissionOverview), and a per-Mission route
+  reads no meta.json (spec-kitty-events#404, Operator ruling of 25 December 2026).
 
   Records and factual views only (Operator ruling of 25 December 2026, "Records + factual views").
-  Everything here is read from the Mission's status log, or is the Mission's identity as created
-  (read from its meta.json, the same members Core's MissionCreated row records). Events serves no
+  Everything here is read from the Mission's status log, or is the missionId the record is of. Events serves no
   lifecycle status, progress, lane counts, blockage or next action, and infers no completion from a
   state name: those are interpretations of a lifecycle, and interpreting a Mission under its lifecycle
   is Core's. The dates Core keeps only in meta.json (accepted, merged, discarded) are not records and
@@ -30,12 +31,6 @@ type: object
 required:
   - missionId
   - mid8
-  - slug
-  - friendlyName
-  - displayNumber
-  - missionType
-  - targetBranch
-  - createdAt
   - ledger
   - workPackages
   - stateCounts
@@ -60,56 +55,6 @@ properties:
     x-source:
       path: src/mission_runtime/identity.py
       symbol: resolve_mid8
-  slug:
-    type: string
-    minLength: 1
-    description: The human handle of the Mission, a kebab-case slug fixed when the Mission was created.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: MissionMetaRequired
-  friendlyName:
-    type: string
-    minLength: 1
-    description: >-
-      The human display name of the Mission, the friendly_name key of its meta.json. When the key is
-      empty or absent this contract defines the slug as the display name; that fallback is a rule of
-      this contract and has no code source. Human text. A host path inside it is replaced by `[path]`
-      and an e-mail address by `[email]`.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: MissionMetaRequired
-  displayNumber:
-    type:
-      - integer
-      - 'null'
-    description: >-
-      A display-only sequence number assigned when the Mission is consolidated; null before
-      that. It is not unique, repeats across Missions, and must never be used as an identifier.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: MissionIdentity
-  missionType:
-    type:
-      - string
-      - 'null'
-    description: The kind of Mission, as an open string (new kinds may appear without a contract change); null when none is recorded.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: MissionMetaRequired
-  targetBranch:
-    type: string
-    minLength: 1
-    description: The branch the Mission lands on, as recorded in its meta.json.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: MissionMetaRequired
-  createdAt:
-    type: string
-    format: date-time
-    description: When the Mission was created, an RFC 3339 date-time with an offset.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: MissionMetaRequired
   ledger:
     $ref: LedgerState.yaml
     description: >-

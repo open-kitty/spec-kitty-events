@@ -20,7 +20,7 @@ class StateDirectoryTest {
 
   @Test
   void createsTheDirectoryOwnerOnly() throws Exception {
-    StateDirectory directory = StateDirectory.prepare(gcd);
+    StateDirectory directory = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
 
     assertThat(directory.path()).isEqualTo(gcd.resolve("spec-kitty-write-service")).isDirectory();
     assumeTrue(OwnerOnly.posix(gcd));
@@ -30,10 +30,10 @@ class StateDirectoryTest {
   @Test
   void reusesAnExistingDirectoryAndTightensALooseMode() throws Exception {
     assumeTrue(OwnerOnly.posix(gcd));
-    Path existing = Files.createDirectory(gcd.resolve(StateDirectory.NAME), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")));
+    Path existing = Files.createDirectory(gcd.resolve("spec-kitty-write-service"), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")));
     Files.writeString(existing.resolve("service.log"), "kept\n");
 
-    StateDirectory directory = StateDirectory.prepare(gcd);
+    StateDirectory directory = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
 
     assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(directory.path()))).isEqualTo("rwx------");
     assertThat(existing.resolve("service.log")).hasContent("kept");
@@ -43,32 +43,32 @@ class StateDirectoryTest {
   void refusesASymbolicLinkAndNeverFollowsIt() throws Exception {
     Path elsewhere = Files.createDirectory(gcd.resolve("elsewhere"));
     try {
-      Files.createSymbolicLink(gcd.resolve(StateDirectory.NAME), elsewhere);
+      Files.createSymbolicLink(gcd.resolve("spec-kitty-write-service"), elsewhere);
     } catch (UnsupportedOperationException | java.io.IOException noLinks) {
       assumeTrue(false, "symbolic links are not available here");
     }
 
-    assertThatThrownBy(() -> StateDirectory.prepare(gcd)).isInstanceOf(StateDirectoryRefused.class).hasMessageContaining("symbolic link");
-    assertThat(Files.isSymbolicLink(gcd.resolve(StateDirectory.NAME))).isTrue();
+    assertThatThrownBy(() -> StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"))).isInstanceOf(StateDirectoryRefused.class).hasMessageContaining("symbolic link");
+    assertThat(Files.isSymbolicLink(gcd.resolve("spec-kitty-write-service"))).isTrue();
   }
 
   @Test
   void refusesAFileInThePlaceOfTheDirectory() throws Exception {
-    Files.writeString(gcd.resolve(StateDirectory.NAME), "not a directory");
+    Files.writeString(gcd.resolve("spec-kitty-write-service"), "not a directory");
 
-    assertThatThrownBy(() -> StateDirectory.prepare(gcd)).isInstanceOf(StateDirectoryRefused.class).hasMessageContaining("not a directory");
+    assertThatThrownBy(() -> StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"))).isInstanceOf(StateDirectoryRefused.class).hasMessageContaining("not a directory");
   }
 
   @Test
   void refusesAGitCommonDirThatIsGone() {
-    assertThatThrownBy(() -> StateDirectory.prepare(gcd.resolve("gone"))).isInstanceOf(StateDirectoryRefused.class).hasMessageNotContaining(gcd.toString());
+    assertThatThrownBy(() -> StateDirectory.prepare(gcd.resolve("gone").resolve("spec-kitty-write-service"))).isInstanceOf(StateDirectoryRefused.class).hasMessageNotContaining(gcd.toString());
   }
 
   @Test
   void resolvesNamesInsideTheDirectory() throws Exception {
-    StateDirectory directory = StateDirectory.prepare(gcd);
+    StateDirectory directory = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
 
-    assertThat(directory.resolve("endpoint.json")).isEqualTo(gcd.resolve(StateDirectory.NAME).resolve("endpoint.json"));
+    assertThat(directory.resolve("endpoint.json")).isEqualTo(gcd.resolve("spec-kitty-write-service").resolve("endpoint.json"));
     assertThat(Files.isDirectory(directory.path(), LinkOption.NOFOLLOW_LINKS)).isTrue();
   }
 }

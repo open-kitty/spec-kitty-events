@@ -23,7 +23,7 @@ class ProcessShutdownTest {
 
   @Test
   void aCloseThatNeverReturnsStillReleasesTheLockAndExitsWithinTheBudget() throws Exception {
-    StateDirectory state = StateDirectory.prepare(gitCommonDir);
+    StateDirectory state = StateDirectory.prepare(gitCommonDir.resolve("spec-kitty-write-service"));
     ServiceLock lock = ServiceLock.tryAcquire(state).orElseThrow();
     CountDownLatch never = new CountDownLatch(1);
     AtomicInteger exitStatus = new AtomicInteger(-1);
@@ -53,7 +53,7 @@ class ProcessShutdownTest {
 
   @Test
   void aPromptCloseRunsBeforeTheExit() throws Exception {
-    StateDirectory state = StateDirectory.prepare(gitCommonDir);
+    StateDirectory state = StateDirectory.prepare(gitCommonDir.resolve("spec-kitty-write-service"));
     ServiceLock lock = ServiceLock.tryAcquire(state).orElseThrow();
     CountDownLatch closed = new CountDownLatch(1);
     AtomicInteger exitStatus = new AtomicInteger(-1);

@@ -55,7 +55,6 @@ final class ChannelLedgerLock implements LedgerLock {
   }
 
   private static Held lockOnce(Path lockFile, String key) throws IOException {
-    Files.createDirectories(lockFile.getParent());
     FileChannel channel = open(lockFile);
     FileLock lock;
     try {

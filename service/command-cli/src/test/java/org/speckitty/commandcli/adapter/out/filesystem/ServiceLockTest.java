@@ -12,14 +12,14 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The single-instance lock of LAUNCHER.md: one holder per git common dir, across processes. */
+/** The single-instance lock of LAUNCHER.md: one holder per state directory, across processes. */
 class ServiceLockTest {
 
   @TempDir Path gcd;
 
   @Test
   void aSecondAcquireInTheSameProcessIsRefusedUntilTheFirstCloses() throws Exception {
-    StateDirectory directory = StateDirectory.prepare(gcd);
+    StateDirectory directory = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
 
     try (ServiceLock first = ServiceLock.tryAcquire(directory).orElseThrow()) {
       assertThat(first.held()).isTrue();
@@ -34,7 +34,7 @@ class ServiceLockTest {
 
   @Test
   void anotherProcessCannotTakeTheLockWhileThisOneHoldsIt() throws Exception {
-    StateDirectory directory = StateDirectory.prepare(gcd);
+    StateDirectory directory = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
     try (ServiceLock held = ServiceLock.tryAcquire(directory).orElseThrow()) {
       assertThat(runHolder(directory.path())).isEqualTo("REFUSED");
     }
@@ -43,7 +43,7 @@ class ServiceLockTest {
 
   @Test
   void thisProcessCannotTakeTheLockWhileAnotherProcessHoldsIt() throws Exception {
-    StateDirectory directory = StateDirectory.prepare(gcd);
+    StateDirectory directory = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
     Process holder = holder(directory.path(), "hold");
     try (BufferedReader out = new BufferedReader(new InputStreamReader(holder.getInputStream(), StandardCharsets.UTF_8))) {
       assertThat(out.readLine()).isEqualTo("ACQUIRED");

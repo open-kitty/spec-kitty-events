@@ -43,9 +43,13 @@ final class ProjectionCache {
   /** Whether a log is an Events 12 log, judged under a stamp without its record being kept (a stream connect). */
   private record Verdict(LedgerStamp stamp, boolean events12) {}
 
+  /** The Missions a log's rows name ({@code mission_id}), judged under a stamp: whose ledger it is (spec-kitty-events#404). */
+  private record Named(LedgerStamp stamp, Set<String> missionIds) {}
+
   private final StatusReducer reducer;
   private final Map<MissionRef, Keyed> entries = new ConcurrentHashMap<>();
   private final Map<MissionRef, Verdict> verdicts = new ConcurrentHashMap<>();
+  private final Map<MissionRef, Named> named = new ConcurrentHashMap<>();
   private final AtomicInteger reductions = new AtomicInteger();
 
   ProjectionCache(StatusReducer reducer) {
@@ -104,10 +108,30 @@ final class ProjectionCache {
     return events12;
   }
 
+  /** The Missions the log's rows name under this stamp, when a read under it was kept by {@link #named}; empty otherwise. */
+  Optional<Set<String>> missionIds(MissionRef ref, LedgerStamp stamp) {
+    Named kept = named.get(ref);
+    return kept != null && kept.stamp().equals(stamp) ? Optional.of(kept.missionIds()) : Optional.empty();
+  }
+
+  /** Keeps the Missions the lines name, read under the stamp, and returns them. */
+  Set<String> named(MissionRef ref, LedgerStamp stamp, List<LedgerLine> lines) {
+    Set<String> ids = new java.util.TreeSet<>();
+    for (LedgerLine line : lines) {
+      if (line.missionId() != null) {
+        ids.add(line.missionId());
+      }
+    }
+    Set<String> kept = Set.copyOf(ids);
+    named.put(ref, new Named(stamp, kept));
+    return kept;
+  }
+
   /** Forgets every Mission that is not in the set. */
   void retainOnly(Set<MissionRef> live) {
     entries.keySet().retainAll(live);
     verdicts.keySet().retainAll(live);
+    named.keySet().retainAll(live);
   }
 
   /** How many times a ledger was reduced. */

@@ -21,6 +21,7 @@ files:
   - MissionEventRecord.yaml
   - MissionHead.yaml
   - MissionHistory.yaml
+  - MissionIdentity.yaml
   - MissionId.yaml
   - MissionLevelEvent.yaml
   - MissionOverview.yaml

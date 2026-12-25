@@ -1,8 +1,8 @@
 title: Handshake
 description: >-
   What the running service is. The client reads it after the endpoint file and before any write:
-  instanceId must equal the file's instance_id and repositoryId the client's own digest of its git
-  common dir, or the client refuses to write; it then sends the highest major both sides speak.
+  instanceId must equal the file's instance_id and repositoryId the client's own digest of the root it
+  starts the service on, or the client refuses to write; it then sends the highest major both sides speak.
 type: object
 additionalProperties: false
 required:
@@ -40,7 +40,7 @@ properties:
   repositoryId:
     type: string
     pattern: '^[0-9a-f]{64}$'
-    description: The lowercase hex SHA-256 of the real path of the git common dir the service serves.
+    description: The lowercase hex SHA-256 of the real path of the root the service was started on (its --root), written with forward slashes (spec-kitty-events#404; formerly of the git common dir).
     x-source:
       path: src/specify_cli/status/write_service_protocol.py
       symbol: repository_id

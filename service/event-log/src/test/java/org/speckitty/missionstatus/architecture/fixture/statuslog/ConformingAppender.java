@@ -8,7 +8,7 @@ public final class ConformingAppender {
 
   private ConformingAppender() {}
 
-  public static Path lockDirectory(Path gcd, LedgerLock lock) {
-    return gcd.resolve("spec-kitty-locks");
+  public static Path lockFile(Path ledger, LedgerLock lock) {
+    return ledger.resolveSibling(ledger.getFileName() + ".lock");
   }
 }

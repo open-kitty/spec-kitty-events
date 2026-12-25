@@ -30,7 +30,4 @@ row:
             severity: error
 context:
   actor: claude
-  checkout: .
   missionDirectory: kitty-specs/research-inquiry-demo-01M5Z6N5
-  writeSurface: checkout_append
-  destinationRef: null
