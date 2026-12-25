@@ -109,6 +109,15 @@ Core decides every one of these facts.
 - **Q3. Does #387's `meta.json`/`kitty-specs` resolution satisfy the location ruling** for a new route?
 - **Q4. Who writes Mission-level rows?** Through the service only, or Core directly as today? If both, two writers share one log and its lock.
 
+## Operator rulings on Q1–Q4 (25 Dec, first-hand, AskUserQuestion in this session)
+
+- **Q1 → "Settle Wayfinder first".** Resolve "who owns step position" and the Events write port in Wayfinder before #402 is designed.
+- **Q2 → "Yes, all Mission rows".**
+  - Every Mission-level row carries `definition`. That is a package `v*` contract change.
+  - What `definition` names for a row with no executable definition stays open.
+- **Q3 → "Remove before #402".** The services must stop resolving the ledger location from Core's layout first. Filed as #404; it does not block #387.
+- **Q4 → "Services only".** Once a route exists, Core writes Mission-level rows only through the write service.
+
 ## Options observed (not chosen)
 
 - **(a)** A generic Mission-level route: open `event_type`, `definition` required, WP-neutral checks only, with continuity only where a row states from/to.
