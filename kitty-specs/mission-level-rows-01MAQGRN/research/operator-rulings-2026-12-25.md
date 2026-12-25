@@ -41,3 +41,17 @@ Answer: Client idempotency key
 ## Later, in the Events implementer's session
 
 As that session reported, not seen here: "Yes, key on all routes", with the key recorded "In the row" (#418).
+
+## 4. Versioning, and `mission_id` on `mission.created` (about 22:00 UTC)
+
+These were raised by WP01's implementer against ADR 0001, as amended for #382.
+
+```text
+Question: #402 WP01: Mission-level rows (run.started/step.issued/step.autocompleted/decision.requested/decision.answered/run.completed, mission.created) gain required `definition`, `from_step`/`event` and non-null `mission_id`. ADR 0001 (amended for #382) makes such a change a new .v2 type and keeps v1 only while the package still reads old rows. Mission rows reach Events only through the new service ledger; old ones live in Core's own mission-events.jsonl. How should they version?
+Options offered: "Remove v1, ship v2 (Recommended)" — Same as lane.transitioned in #382: new .v2 types, v1 removed in 13.0.0; pre-13 journals are read with a 12.x package. Java binding and upcaster updated in WP01. | "v2 beside v1" | "Edit v1 in place"
+Answer: Remove v1, ship v2 (Recommended)
+
+Question: `mission.created` today has a valid fixture without a mission id (a project-scoped fallback, 'unresolved_mission'). Under mission_id addressing every Mission-level row names its Mission. Should mission.created require a non-null `mission_id`?
+Options offered: "Required (Recommended)" — Every Mission-level row, mission.created included, carries a non-null mission_id; the unresolved fallback is dropped from the Mission-ledger form. | "Keep the fallback"
+Answer: Required (Recommended)
+```

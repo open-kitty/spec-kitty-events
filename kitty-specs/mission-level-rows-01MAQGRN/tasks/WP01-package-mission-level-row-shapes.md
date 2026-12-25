@@ -24,6 +24,10 @@ create_intent: []
 execution_mode: code_change
 owned_files:
 - src/spec_kitty_events/**
+- java/**
+- COMPATIBILITY.md
+- docs/changelog/unreleased/402-mission-level-rows.md
+- docs/changelog/unreleased/402-mission-definition.md
 - tests/unit/**
 - tests/fixtures/**
 - tests/test_mission_level_rows*.py
