@@ -93,8 +93,8 @@ domain calls (D-1, D-2). Core ADR 2026-10-22-1 makes that module a Java service:
 - **The library parts.** The write-side parts of the `event-log` library from #6193 exist:
   the ledger lock, the torn-tail repair and the status-log appender
   ([event-log lock and append](./event-log-lock-and-append.md)). The production append is
-  `adapter.out.statuslog`; `StatusLogInteropTest` proves cross-process exclusion against core's
-  real status writer in the `lock-interop` job.
+  `adapter.out.statuslog`, under the ledger's own lock; `LedgerLockProcessTest` proves its
+  cross-process exclusion in the `lock-interop` job.
 
 ## Writers and readers: today and target
 

@@ -414,13 +414,12 @@ or null; it names no workflow step.
 
 `mission-status` `1.0.1-SNAPSHOT` removed the `Topology` enum (`lanes`, `single_branch`,
 `coord`, `lanes_with_coord`, `unknown`), the shape Core stores in a Mission's `meta.json`. The
-read service neither serves it nor reads it: where a Mission's status log is, the caller names
-(`missionDirectory`, Operator ruling of 25 December 2026, "The caller passes the ledger path";
-ADR-0007 and ADR-0008, amended).
+read service neither serves it nor reads it: a Mission's status log is in the write service's own
+storage, `<storage>/<mission_id>/status.events.jsonl`, found by the Mission's id alone
+([ADR-0010](../docs/adr/0010-events-services-keep-ledgers-in-their-own-storage.md), #418).
 
-Example: to read the history of a coordination Mission from its coordination directory, Core
-passes `missionDirectory=.worktrees/<slug>-<mid8>-coord/kitty-specs/<slug>-<mid8>`; the service
-does not look there by itself.
+Example: to read the history of a Mission, Core sends `GET /missions/<missionId>/history`; no
+coordination directory, checkout or branch enters the request.
 
 ### The bundle is a build product
 

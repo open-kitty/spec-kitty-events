@@ -54,11 +54,20 @@ which the launcher appends to `service.log`.
 - `--storage-dir` is where the service keeps the ledgers, and Events owns it and its layout. By default
   it is `<root>/kitty-events`: a visible folder of the repository, beside `kitty-specs/`, outside
   `.kittify/` (Core's and the Charter's tree), so the user's ordinary commits carry it ("Repository folder
-  for now"; options, and any Git interaction on the service's side, may come later). The service creates it
-  at startup when it is absent (its parent must exist) and takes its real path then. A Mission's ledger is
+  for now"; options, and any Git interaction on the service's side, may come later). The default does not
+  follow the standing rule for the ledgers in git; see [the storage folder in git](#the-storage-folder-in-git)
+  for the opt-in. A `--storage-dir` must be a normal absolute path, without `.` or `..` segments (exit 2
+  otherwise). The service creates the storage directory at startup when it is absent (its parent must
+  exist), syncs it and its parent at every start, and takes its real path then. A storage directory that is
+  itself a symbolic link is refused (exit 1, nothing created); links among its ancestors are followed. When
+  the storage directory holds no `.gitignore`, at any start, the service writes one that ignores `*.lock`
+  and `*.torn`, whole, through a temporary file renamed into place, so the user's commits carry the ledgers
+  and leave out their lock files and torn-tail quarantine files; a deleted one is written again at the next
+  start, and an existing one is left as it is. A Mission's ledger is
   `<storage>/<mission_id>/status.events.jsonl`, created by the Mission's first write; the folder leaves room
   for another ledger of the same Mission beside it. Core never names a ledger path and runs no git for the
-  ledgers: it addresses a Mission by its `mission_id` only.
+  ledgers: it addresses a Mission by its `mission_id` only. **The user commits the storage folder**, with
+  their ordinary commits; neither Core nor the service commits it.
 
 ### The binding of a state directory
 
@@ -67,14 +76,17 @@ The first service started on a state directory records the root and storage dire
 root or another storage directory exits **3** and publishes nothing; its first line on stderr names the
 error `STATE_DIR_ROOT_MISMATCH`. This holds while the bound service runs and after it stopped, so a Core
 that computed another root (a linked worktree's top level, say) learns why instead of waiting for a
-readiness that never comes. The binding is never rewritten; a state directory moved to another root is
-started afresh by removing it.
+readiness that never comes. The service never rewrites the binding. To serve another root or storage
+directory from the same state directory, stop the service (`POST /shutdown`), move the storage folder's
+contents yourself if the storage moves, remove `<state-dir>/binding.json`, and start the service with the
+new flags: the start records the new binding.
 
 ### Exit codes before the server starts
 
 `0`: another instance holds the state directory's lock (nothing published). `1`: the storage directory or
-the state directory cannot be prepared or is refused (above). `2`: the command line is not one of the
-forms above. `3`: `STATE_DIR_ROOT_MISMATCH`.
+the state directory cannot be prepared or is refused (above), a storage directory that is a symbolic link
+included. `2`: the command line is not one of the
+forms above (a `--storage-dir` with a `.` or `..` segment included). `3`: `STATE_DIR_ROOT_MISMATCH`.
 
 ### Every status write goes through the service
 
@@ -85,8 +97,66 @@ lock, or replaces the file (a temporary file and `os.replace`), is not excluded:
 acknowledged append, or wipe a row the service already acknowledged with `201`. Every Core status write
 must therefore go through the service before a Core that writes these ledgers ships, and **nothing in the
 service enforces that order**. The ledgers live in the storage directory, not in `kitty-specs/`, so Core's
-former direct writer of `kitty-specs/<mission>/status.events.jsonl` does not touch them; a Mission that Core
-recorded before 13.0.0 is not migrated or read (Core refuses such a Mission by name).
+former direct writer of `kitty-specs/<mission>/status.events.jsonl` does not touch them.
+
+### Missions in progress at the upgrade: Core seeds them
+
+There is no migration (Operator decision of 25 December 2026, "No migration, Core seeds"). Events does not
+read or move the ledgers under `kitty-specs/` (Core's own, or ones #404's protocol wrote); they are not
+listed or served by either service. After the upgrade, a Mission already in progress has no rows in the
+storage, and the first transition of a work package that is already moving would be refused with
+`409 TRANSITION_REJECTED` (`stale_from_lane`). Core continues such a Mission by writing, through the
+service, one **seed row** per work package in progress: a lane transition from `from_lane: null` to the
+state the work package is in. The service accepts it, because a work package with no rows holds no state.
+The seed records a transition that did not happen as such; it marks where the work package's record starts
+in the new storage, and the next transition continues from it.
+
+- **Seed every work package that should stay visible**, settled ones (`done`) included. A work package with
+  no seed has no rows in the storage: it is absent from the read service's model, and a later transition
+  from the state it had (a reopen of a `done` work package, say) is refused with `409`
+  (`stale_from_lane`).
+- **`at`**: the time of seeding (now), within the service's five-minute clock gate. **`actor`**: the actor
+  performing the migration. **`reason`**: a fixed text, such as `seeded at the 13.0.0 upgrade`
+  (`reason` is an optional member of a transition row, recorded as written).
+- A seed is indistinguishable from a real transition except by that `reason`.
+- An operational fact's `lane_event_id` names the seed's id or a later one, taken from the
+  acknowledgement of the write that appended the row. An id from the old ledger names no row in the
+  storage, and the read service reports it as `lane_event_id_unknown`.
+
+### Retries
+
+A write retried without an `Idempotency-Key` is appended again (with new ids): an annotation or a fact is
+then recorded twice. **Clients must send an `Idempotency-Key` to make retries safe.** A replay is
+recognised only when the rows are byte-identical to the first request's, `at` included: a client that
+re-stamps `at` on a retry gets `422 IDEMPOTENCY_KEY_REUSED`. A keyed request of which only the first rows
+are recorded under its key (a write cut short, or a key reused for a longer request) is refused with the
+same code and a detail that says so; send the rest under a new key. A replay answers `fsynced: true` only
+after the service has forced the ledger as it stands, since the write that first appended the rows may
+have ended before its sync.
+
+### The storage folder in git
+
+Git is a writer of the storage folder that takes no lock. A checkout, reset, stash, pull or merge that
+rewrites the folder while the service writes can lose rows the service has already acknowledged, and a
+merge of two branches' ledgers can conflict or leave ids out of order in the merged file. The service
+builds nothing against this. A conflicted merge leaves conflict markers in a ledger: the Mission is then
+unreducible, and every write to it is refused until the file is fixed by hand. The mitigation is a
+repository standing rule: keep the ledgers in a dedicated ledger worktree, and commit them frequently. (A
+random id step and a re-check of the ledger under the lock are possible later hardening; neither is
+built.) In a bare repository the default storage lands in the git directory, so no commit carries it: a
+known limitation.
+
+**The default does not follow the standing rule.** `<main working tree>/kitty-events` is in the very
+working tree whose checkout, reset, stash, pull or merge the rule warns about. Keeping the ledgers in a
+dedicated worktree is opt-in (Operator decision of 26 December 2026, "Opt-in, documented"):
+
+1. Create a dedicated ledger worktree of the repository, for instance
+   `git worktree add <ledger worktree> -b <ledger branch>`, and commit the ledgers there.
+2. Start the write service with `--storage-dir <ledger worktree>/kitty-events`, and the read service with
+   `--mission-status.storage-dir=<ledger worktree>/kitty-events`. `--root` stays the main working tree.
+3. Do it **before the write service's first start** on the state directory: `binding.json` pins the storage
+   directory it was first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To
+   move later, follow [the binding of a state directory](#the-binding-of-a-state-directory).
 
 ### Several services of one root
 
@@ -131,6 +201,6 @@ endpoint file.
 The protocol major stays `1` through #404 and #418: the contract is pre-final (`1.0.2-SNAPSHOT`), and
 an older client fails closed rather than writing to the wrong place. A launcher older than #404 passes
 `--git-common-dir` and the service exits 2; a client of #404 sends `context.missionDirectory`, which the
-closed `RequestContext` refuses with `400 REQUEST_MALFORMED`, and rows without `mission_id`, refused the
-same way; a client that compares `repositoryId` with the git common dir's digest never sees the service
+closed `RequestContext` refuses with `400 REQUEST_MALFORMED`, and rows without `mission_id` or with an
+`event_id` (the service mints the ids since #418), refused the same way; a client that compares `repositoryId` with the git common dir's digest never sees the service
 ready.

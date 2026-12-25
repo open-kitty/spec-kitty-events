@@ -1,6 +1,6 @@
 ---
 title: 'ADR-0007: the write service commits coordination status onto the branch ref by compare-and-swap'
-description: 'Withdrawn 2026-12-25 (#404): the write service models no Git commit or publication; it appends to the ledger the caller names under a configured root.'
+description: 'Superseded 2026-12-25 by ADR-0010 (#418), after its #404 withdrawal: ledgers live in the service''s own storage, addressed by mission_id.'
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: ADR
@@ -11,15 +11,18 @@ related:
   - adr/0002-events-domain-owns-its-services
   - adr/0003-gradle-build-and-service-release-line
   - adr/0008-read-service-reads-coordination-ledger-from-git-objects
+  - adr/0010-events-services-keep-ledgers-in-their-own-storage
 ---
 
 # ADR-0007: the write service commits coordination status onto the branch ref by compare-and-swap
 
-**Status:** Withdrawn (2026-12-25, #404; accepted 2026-11-08, by the maintainer on 2026-11-07). Written for slice S9
+**Status:** Superseded (2026-12-25, by [ADR-0010](./0010-events-services-keep-ledgers-in-their-own-storage.md), #418; withdrawn earlier that day, #404; accepted 2026-11-08, by the maintainer on 2026-11-07). Written for slice S9
 ([spec-kitty/spec-kitty#7284](https://github.com/spec-kitty/spec-kitty/issues/7284)) of the
 epic "Lane and worktree model hardening"
 ([spec-kitty/spec-kitty#7276](https://github.com/spec-kitty/spec-kitty/issues/7276)), on the
 operator rulings of 2026-11-06 recorded there.
+
+**Superseded 2026-12-25 (#418):** [ADR-0010](./0010-events-services-keep-ledgers-in-their-own-storage.md) replaces this record and both of its amendments: the write service keeps each Mission's ledger in its own storage at `<storage>/<mission_id>/status.events.jsonl`, the request names no location, and the service mints every `event_id`. Nothing below is current.
 
 **Withdrawn 2026-12-25 (#404):** the write service commits nothing. `coordination_ref_commit`,
 `destinationRef` and the coordination refusal codes are removed from `mission-write`, and the service

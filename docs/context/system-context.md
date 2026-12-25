@@ -88,11 +88,13 @@ address.
   project's event logs — the diary transport lifted to HTTP. See
   [Running the Mission Status Read API](/guides/running-the-service/).
 - **The write service, `command-cli`**, is the canonical event writer. The CLI's launcher
-  starts one process per git common dir and drives it; the service publishes its host, its
+  starts one process per repository (on its main working tree, with its state directory in the git
+  common dir) and drives it; the service publishes its host, its
   OS-picked port and its bearer token to the launcher alone in `endpoint.json`. Its write core
-  is built (#160, #161): a write that passes every check is appended and synced, or replayed,
-  and the service answers a `DurabilityAck`; `coordination_ref_commit` waits for migration
-  step 4. The protocol is in
+  is built (#160, #161): a write that passes every check is appended to the Mission's ledger in the
+  service's own storage and synced, or replayed under its `Idempotency-Key`, and the service answers a
+  `DurabilityAck` with the `event_id`s it minted; it commits nothing
+  ([ADR-0010](/adr/0010-events-services-keep-ledgers-in-their-own-storage/), #418). The protocol is in
   [write-service protocol](/architecture/services/write-service-protocol/); both services
   are mapped in [Services](/architecture/services/).
 

@@ -1,0 +1,258 @@
+---
+title: 'ADR-0010: the Events services keep the status ledgers in their own storage, addressed by mission_id'
+description: 'Supersedes ADR-0007 and the #404 amendments of ADR-0008: ledgers at <storage>/<mission_id>/, ids minted by the service, retries by Idempotency-Key.'
+doc_status: active
+updated: 2026-12-26T00:00:00Z
+type: ADR
+kind: ADR
+authors:
+  - human:stijn
+related:
+  - adr/0002-events-domain-owns-its-services
+  - adr/0007-write-service-commits-coordination-status-by-ref
+  - adr/0008-read-service-reads-coordination-ledger-from-git-objects
+---
+
+# ADR-0010: the Events services keep the status ledgers in their own storage, addressed by mission_id
+
+**Status:** Accepted
+
+**Date:** 2026-12-25
+
+**Deciders:** operator stijn-dejongh (rulings of 25 December 2026, quoted below); written for
+[#418](https://github.com/open-kitty/spec-kitty-events/issues/418) and
+[#411](https://github.com/open-kitty/spec-kitty-events/issues/411).
+
+**Supersedes:** [ADR-0007](./0007-write-service-commits-coordination-status-by-ref.md) as a whole (the
+#404 amendment that withdrew it included), and the two amendments of 25 December 2026 of
+[ADR-0008](./0008-read-service-reads-coordination-ledger-from-git-objects.md) ("the caller names the
+ledger" and #404's "identity from the rows"). ADR-0008's D-2 to D-4 stand.
+
+**Architectural discussion:** [open-kitty/wayfinder#154](https://github.com/open-kitty/wayfinder/issues/154), cited
+on #418, holds the shared architectural thread this record answers for the Events services.
+
+## Context and Problem Statement
+
+[#404](https://github.com/open-kitty/spec-kitty-events/issues/404) made both services read and append the
+ledger a caller names: the write context carried `missionDirectory`, a path under the root, and every
+per-Mission read took the same parameter. That left Core holding Events' storage layout, made the location a
+request input the services had to verify (`WRITE_LOCATION_UNVERIFIED`, the containment checks), and kept the
+read service's listing on Core's `kitty-specs/` and `meta.json`. The findings on #418 named what followed:
+writes that could land in another Mission's directory, a root that differs between worktrees, a lock note
+that no longer described the lock, and documentation that described three layouts at once.
+
+The Operator ruled on 25 December 2026:
+
+1. "Land #416, follow up": both contracts address a ledger by `mission_id`, with storage the service
+   configures, in a pull request for 13.0.0.
+2. "Repository folder for now. We will add options ( and event service side git interaction if required )
+   later on."
+3. The Mission listing and the unscoped stream list "The service's own storage".
+4. `GET /missions/{missionId}` and `GET /missions/{missionId}/work-packages/{wpId}` are served in 13.0.0.
+5. #411: the history serves `evidence`, `review_ref`, the whole `review_result` and `execution_mode` as written.
+6. "Redact the value": a secret-shaped value is served as null and the rest of the row is served.
+7. Relayed on #402 and #418: "IDs aren't minted by the client, but by the events service and are returned on
+   accepting a PUT / POST call", on "All routes, in #418"; retries use an optional client idempotency key on
+   all routes ("Yes, key on all routes"), kept "In the row".
+8. Relayed from the Operator and Navigator on #418: Core reaches the services only through their clients and
+   knows no ledger path, git or topology; Events owns its storage; there is no compatibility layer for
+   `missionDirectory`; the 422 `WRITE_LOCATION_UNVERIFIED` goes; storage scope, identity checks, the Events lock
+   and record integrity stay.
+9. Operator decisions of 25 December 2026 on the review of #419: "No migration, Core seeds" (D-6); for the
+   storage in git, "Harden and document", the base case first, with a repository standing rule for the git
+   hazards rather than service machinery (D-7); and "Drop secret-named members" (D-8).
+10. Confirmed first-hand by the Operator on 25 December 2026: the idempotency key travels as a CloudEvents
+    `data` member, not an extension attribute, and the ids follow append order, not `at` (D-4). The key is
+    kept in the row by the ruling on [open-kitty/wayfinder#159](https://github.com/open-kitty/wayfinder/issues/159).
+11. Operator decisions of 26 December 2026 on the second review of #419: the ledger worktree is "Opt-in,
+    documented" (D-7); "Also drop secret-ish names" (D-8); and the replay's sync lands "In #419 now" (D-4).
+
+## Decision Outcome
+
+### D-1: one storage directory, one folder per Mission
+
+The write service is started with `serve --root <root> --state-dir <dir> [--storage-dir <dir>]`. The storage
+directory defaults to `<root>/kitty-events`: a visible folder of the repository, beside Core's `kitty-specs/`
+and `kitty-ops/` and outside `.kittify/`, so a repository can commit it like any other file (ruling 2). A
+Mission's ledger is `<storage>/<mission_id>/status.events.jsonl`, and its lock the empty sibling
+`status.events.jsonl.lock`, one per ledger file. The folder name is the Mission's id under the strict grammar
+`[0-9A-HJKMNP-TV-Z]{26}`, so no request text becomes a path. The read service reads the same storage
+(`mission-status.storage-dir`, same default). Of the repository, the services read and write only the storage
+directory; the write service's own files (`binding.json`, `endpoint.json`, `service.lock`, `service.log`) are
+in its state directory (D-5), which Core's launcher places in the git common dir. Other subjects than work
+packages ([#402](https://github.com/open-kitty/spec-kitty-events/issues/402)) add rows to the same Mission
+ledger, and the subject of a row is checked in one place. (In the current implementation the layout is
+`LedgerLayout` and `LedgerLockPath`, and the subject check `RowSubject`; the decision is the layout and the
+single check, not the class names.)
+
+### D-2: a Mission is addressed by its id alone
+
+Every write and every per-Mission read names the Mission in the path, and nothing else locates it:
+`RequestContext` is `{actor}`, and the read routes take no location parameter. Every row a client sends must
+carry the path's `mission_id` (`REQUEST_MALFORMED` otherwise), so no write lands in another Mission's ledger.
+The first write of a Mission creates its folder, ledger and lock; a first write that is refused creates nothing
+(it is judged against the empty record before anything is made). A ledger holding a row of another Mission is
+`MISSION_NOT_FOUND` to the writer and an unknown Mission (`404`, `mission_id_mismatch`) to the reader.
+
+### D-3: the listing is the storage's
+
+`GET /missions` and the unscoped stream enumerate the storage's Mission folders (ruling 3). A Mission's
+identity is its folder name and its rows' `mission_id`; no `meta.json` is read anywhere. The display members
+that came from `meta.json` (`slug`, `friendlyName`, `displayNumber`, `missionType`, `targetBranch`,
+`createdAt`) leave the API until a storage-domain decision says where Mission display data lives; the listing
+is ordered by `missionId` descending, which for ULIDs is newest first.
+
+### D-4: the service mints every id; a retry names an Idempotency-Key
+
+A request row carries no `event_id`. Under the ledger lock, the service mints each row's id as a ULID greater,
+as text, than every id the ledger holds and than the ids minted before it in the same write: the clock's
+millisecond and random bits, or the last id plus one when that would not be greater. A ledger's ids therefore
+increase in append order, and a reader that orders rows by `(at, event_id)` orders rows of equal `at` in the
+order they were appended; the id's time part is the service's clock, not the row's `at`. Ids follow append
+order, not `at` (confirmed by the Operator, ruling 10): a row appended later with an earlier `at` gets a greater
+id. The acknowledgement returns the ids, per unit in a batch.
+
+A client may send `Idempotency-Key` (1 to 128 of `A-Z a-z 0-9 . _ : -`) on any of the four write routes. The
+service stores it as the `idempotency_key` of every row the write appends, an optional member of the package's
+row models and of the producer contract's lane, annotation and fact data. The key is kept in the row
+([wayfinder#159](https://github.com/open-kitty/wayfinder/issues/159)) and travels in a CloudEvent as a member
+of `data`, not as an extension attribute (ruling 10). A request whose key the ledger holds,
+with that write's rows, is answered with the first acknowledgement and appends nothing; other rows under the key
+are `IDEMPOTENCY_KEY_REUSED` (422, as draft-ietf-httpapi-idempotency-key-header answers a reused key). The key
+names a whole batch. The ledger alone recognises a retry, so a restart or a clone of the storage changes nothing.
+A replay must repeat the rows byte for byte, `at` included: a client that re-stamps `at` on a retry gets 422. A
+keyed request of which only the first rows are in the ledger under its key (a write cut short, or a key reused
+for a longer request) is also refused with 422, with a detail that says so; the client sends the rest under a new
+key. A replay is acknowledged `fsynced: true` only after the service forces the ledger file and syncs its folder
+and the storage directory: the write that first appended the rows may have ended before its own sync (ruling 11).
+Minting and key handling live in one place, which #402 reuses (currently `LedgerAppend`).
+
+### D-5: the root and the state directory
+
+Core starts the service on the repository's main working tree (the first `worktree` of
+`git worktree list --porcelain`), with its state directory at `<git common dir>/spec-kitty-write-service`, so
+every worktree of a repository reaches the same service and the same storage. The state directory records the
+real paths it was first started with (`binding.json`); a start with another root or storage is refused with exit
+code 3 (`STATE_DIR_ROOT_MISMATCH`). A state directory inside the storage directory, or an existing one other
+users can reach, is refused; the service never changes the access of a directory it did not create.
+
+### D-6: no migration; Core seeds the Missions in progress
+
+By Operator decision of 25 December 2026 ("No migration, Core seeds"), there is no migration. Events does not
+read or move the old ledgers under `kitty-specs/<mission>/`; a ledger written before this change stays where it
+was and is not served by either service. Ruling 8 forbids a `missionDirectory` compatibility layer; it is not
+what rules out a migration.
+
+After the upgrade, a Mission already in progress has no rows in the storage, so the first transition of a work
+package that is already moving would be refused as stale (`409`, `stale_from_lane`). Core continues such a
+Mission by writing, through the service, one seed row per work package in progress: a lane transition from
+`null` to the state the work package is in. The write service accepts it, since a work package with no rows holds
+no state and record continuity asks only that `from_lane` names the state held. The seed records a transition
+that did not happen as such: it marks where the work package's record starts in the new storage. A fact's
+`lane_event_id` names the seed's id or a later one; an id from the old ledger names no row in the storage, which
+the reader reports (`lane_event_id_unknown`).
+
+How Core seeds (the service checks none of it; this is what keeps the record faithful):
+
+- **Seed every work package that should stay visible**, settled ones (`done`) included. A work package with no
+  seed has no rows in the storage: it is absent from the read model, and a later transition from the state it
+  had (a reopen of a `done` work package, say) is refused with `409` (`stale_from_lane`).
+- **`at`**: the time of seeding (now), not the time of the work package's last transition: the seed marks when
+  the record started in the new storage.
+- **`actor`**: the actor performing the migration.
+- **`reason`**: a fixed text, such as `seeded at the 13.0.0 upgrade`. A seed is otherwise indistinguishable from
+  a real transition; the `reason` is the only mark of it.
+- A fact's `lane_event_id` names the seed's id or a later one, each taken from the acknowledgement of the write
+  that appended the row; an id from the old ledger is reported as `lane_event_id_unknown`.
+
+### D-7: the storage folder in git, base case
+
+The user's ordinary commits carry the storage folder; neither Core nor the services commit it (ruling 2). The
+write service writes a `.gitignore` into the storage directory at each start when it has none (so a deleted one is
+written again), whole, through a temporary file renamed into place; it keeps the lock files (`*.lock`) and the
+torn-tail quarantine files (`*.torn`) out of those commits. It refuses to start on a storage directory that is a
+symbolic link (exit 1) and on a `--storage-dir` with a `.` or `..` segment (exit 2), which could name a link's
+target through a last segment that is none; and it checks a Mission folder, without following a link, before it
+opens the folder's lock file. At each start it syncs the storage directory and its parent (the root, by default); the append that creates a Mission's ledger
+syncs the storage directory first, so the Mission folder's entry is durable before the ledger's first rows are
+acknowledged.
+
+Git itself is an unlocked writer of the folder; the hazards are in the negative consequences. Their mitigation is
+a repository standing rule, not service machinery: keep the ledgers in a dedicated ledger worktree, and commit
+them frequently (ruling 9). **The default does not follow that rule**: `<main working tree>/kitty-events` is in
+the very working tree whose checkout, reset, stash, pull or merge the rule warns about. The dedicated worktree is
+opt-in and documented (ruling 11), in `LAUNCHER.md`:
+
+1. create a dedicated ledger worktree (`git worktree add <ledger worktree> -b <ledger branch>`);
+2. start the write service with `--storage-dir <ledger worktree>/kitty-events`, and the read service with
+   `--mission-status.storage-dir=<ledger worktree>/kitty-events`;
+3. do it before the write service's first start on the state directory: `binding.json` pins the storage it was
+   first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To move later, stop the
+   service, move the storage folder's contents yourself, remove `<state-dir>/binding.json`, and start it with the
+   new `--storage-dir`; the next start records the new binding.
+
+A conflicted merge leaves conflict markers in a ledger: the Mission is then unreducible, and every write to it is
+refused until the file is fixed by hand.
+
+### D-8: the #411 members and their redaction
+
+The history and the stream serve a lane row's `evidence`, `review_ref`, whole `review_result` and
+`execution_mode` as written (ruling 5). A secret-shaped value is served as null and the rest of the row is
+served (ruling 6). In `evidence` and `review_result`, which Core populates, a member is left out, at any depth,
+when its name holds secret-shaped text (ruling 9) or denotes a credential (ruling 11, "Also drop secret-ish
+names"). The name is cut into segments at every character that is neither a letter nor a digit (`_`, `-`, `.`, a
+space, ...) and at camelCase boundaries (`APIKey` is `API Key`), compared in lower case; it denotes a credential
+when its last segment is `password`, `passwd`, `secret`, `token`, `apikey`, `credential` or `credentials`, or its
+last two segments are `api key`, `private key`, `access key`, `client secret` or `auth token`. Only the last
+segment or pair counts, so a name in which such a word qualifies another (`token_count`, `api_key_present`,
+`secret_santa`, `tokens_used`) is served. A plain value under a dropped name (`{"password": "hunter2"}`) is
+therefore not served, though it is no secret by shape. The member names of other recorded objects (a fact's
+payload, `policy_metadata`, a Mission-level row, whose members are not Core's `evidence`) are served as written,
+the writer's vocabulary.
+
+## Consequences
+
+### Positive
+
+- Core holds no Events path, layout, lock or topology; the location is never a request input, so the location
+  checks and their refusal code are gone.
+- The listing and the per-Mission routes read one storage with one rule, and the per-Mission overview and
+  work-package routes are served.
+- A retry is safe without a client-minted id, and the ledger is its own memory of retries.
+
+### Negative
+
+- **Writes made before this change are not read.** Status written through the #404 protocol, or by Core
+  directly, under `kitty-specs/` is not listed or served. A Mission already in progress has no rows in the
+  storage until Core seeds it (D-6); its record there starts at the seed rows, which record transitions that did
+  not happen as such. A repository that needs the earlier history reads the old files itself.
+- **Git operations take no lock.** A checkout, reset, stash, pull or merge that rewrites the storage folder while
+  the service writes can lose rows the service already acknowledged. A merge of two branches' ledgers can
+  conflict, or leave ids out of order in the merged file; a conflicted merge leaves conflict markers, the
+  Mission is then unreducible, and writes to it are refused until the file is fixed by hand. The mitigation is a
+  repository standing rule (D-7): a dedicated ledger worktree, and frequent commits. **The default storage does
+  not follow it**: `<main working tree>/kitty-events` is in the working tree the rule warns about, and the
+  dedicated worktree is opt-in (`--storage-dir`, set before the first start, D-7). Possible later hardening, not
+  built: a random id step, so that ledgers appended on two branches do not mint the same ids, and a re-check of
+  the ledger's inode under the lock.
+- **A bare repository:** the default storage is then under the git directory, so no commit carries it.
+- A client that needs a row's id (a fact's `lane_event_id`) takes it from the acknowledgement of the write that
+  appended the row: one more round trip than when the client minted it.
+- A write sent without a key and retried after a lost answer is appended twice (with different ids); a lane
+  row's second copy is refused by record continuity, an annotation or a fact is recorded twice. Clients must
+  send an `Idempotency-Key` to make retries safe.
+- The Mission display members are gone from the read API until the storage-domain decision.
+
+### Neutral
+
+- Committing the storage folder is the user's, with their ordinary commits; neither Core nor the services
+  commit it. Service-side git interaction is a later option (ruling 2).
+- Several services may run on one root (different state directories, as tests do); the ledger lock, which lives
+  in the storage, still serializes their writes to one ledger.
+
+## Confirmation
+
+The write service's `LedgerAppendTest`, `WriteServiceTest`, `WriteIntegrationTest` and the launcher's process
+tests; the read service's `MissionAndWorkPackageQueryTest`, `MissionRoutesTest` and conformance goldens (fixtures
+in the storage layout); the package's `tests/test_diary_idempotency_key.py`; `scripts/ci/python-client/check.sh`;
+and the Events 13 demonstration (`kitty-specs/open-state-names-definition-reference-01MAMDV4/demonstration/`).

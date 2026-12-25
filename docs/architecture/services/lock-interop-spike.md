@@ -38,7 +38,7 @@ Exclusion matters even though ADR D-4 hands each log over whole, one release at 
 
 This is the first work package of #6193 (Mission Write API step 3, epic #6117). Nothing here changes the CLI, the event row (the `spec-kitty-events` #92 envelope is not used) or any command.
 
-The production appender this evidence supports is `adapter.out.statuslog` (`StatusLogAppender` and `LockedStatusLogSession`) in `service/event-log`; `StatusLogInteropTest` runs the same cross-process check against core's real status writer, in the same `lock-interop` job ([event-log lock and append](./event-log-lock-and-append.md)).
+The production appender this evidence supports is `adapter.out.statuslog` (`StatusLogAppender` and `LockedStatusLogSession`) in `service/event-log`. Since #404 it takes the ledger's own lock rather than core's status lock, so the check against core's real status writer (`StatusLogInteropTest`) is retired; `LedgerLockProcessTest` checks the ledger lock across processes in the same `lock-interop` job ([event-log lock and append](./event-log-lock-and-append.md)).
 
 ## What was tested
 

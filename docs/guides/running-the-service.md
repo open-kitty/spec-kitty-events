@@ -2,7 +2,7 @@
 title: Running the Mission Status Read API
 description: 'How to run the Mission Status Read API from a service-v* release or from source: verify the download, start it, configure it, and which routes it serves.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -121,7 +121,8 @@ The configuration keys (README, "How to run"):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mission-status.project-root` | none, required | The project directory to read. The service refuses to start without it, or when it is not a directory. |
+| `mission-status.project-root` | none, required | The project root the write service was started with (its `--root`). The service refuses to start without it, or when it is not a directory. |
+| `mission-status.storage-dir` | `<project root>/kitty-events` | The write service's storage directory (its `--storage-dir`), an absolute path; the ledgers read are its `<mission_id>/status.events.jsonl`. It need not exist yet: the listing is then empty. |
 | `mission-status.port` | `8787` | The port; `0` asks the operating system for a free one. |
 | `mission-status.stream.queue-capacity` | `1024` | The capacity of each stream subscriber's queue. |
 | `mission-status.stream.heartbeat-interval` | `PT30S` | The interval of the idle-stream heartbeat comment (ISO-8601 duration). |
@@ -139,8 +140,7 @@ change:
   not read, so a project cannot reconfigure a service started inside it.
 - **Static serving.** `spring.web.resources.add-mappings` is `false`.
 
-Reads are capped: `meta.json` at 1 MiB, an
-event log at 64 MiB. Size the heap (`-Xmx`) for the number of concurrent ledger reads you
+Reads are capped: an event log at 64 MiB. Size the heap (`-Xmx`) for the number of concurrent ledger reads you
 allow, since the cap is per read.
 
 ## Routes
@@ -153,19 +153,47 @@ a running service serves it at `/api/v1/openapi.yaml`, and the
 
 | Route | What it returns |
 |---|---|
-| `GET /api/v1/missions` | A page of Mission overviews: identity, `ledger`, the latest recorded state of each work package with its definition, `stateCounts`, `transitionCount`, `lastTransitionEventId` and the stream cursor (null when the log was not read). `pageSize` defaults to 50 and is clamped to 1–200; a `pageCursor` the service did not issue is `400 invalid_page_cursor`. |
-| `GET /api/v1/missions/{missionId}/history?missionDirectory=<dir>` | The Mission-level rows of the log as recorded (envelope and retrospective rows), in log order. |
-| `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history?missionDirectory=<dir>` | The lane rows and operational facts of one work package in record order, with the anomalies the record reports; `404 not_found` when the Mission or the work package has none. |
-| `GET /api/v1/events` | The change stream (`text/event-stream`): every row in log order as `transition`, `operational-fact`, `annotation` and `mission-event`, plus `log-truncated` and `mission-dropped`, with a `: heartbeat` comment while idle. Scope it with `missionId` and `missionDirectory`; resume with `streamCursor` or `Last-Event-ID`. |
+| `GET /api/v1/missions` | A page of Mission overviews, one per ledger of the storage, newest `missionId` first: `missionId` and `mid8`, `ledger`, the latest recorded state of each work package with its definition, `stateCounts`, `transitionCount`, `lastTransitionEventId` and the stream cursor (null when the log was not read). `pageSize` defaults to 50 and is clamped to 1–200; a `pageCursor` the service did not issue is `400 invalid_page_cursor`. |
+| `GET /api/v1/missions/{missionId}` | The overview of one Mission, its item of the listing. |
+| `GET /api/v1/missions/{missionId}/work-packages/{wpId}` | The latest recorded state of one work package, its entry in the overview; `422 EVENTS_12_LOG` or `500` when the log was not read. |
+| `GET /api/v1/missions/{missionId}/history` | The Mission-level rows of the log as recorded (envelope and retrospective rows), in log order. |
+| `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history` | The lane rows (with their `evidence`, `reviewRef`, `reviewResult` and `executionMode` as written, #411) and operational facts of one work package in record order, with the anomalies the record reports; `404 not_found` when the Mission or the work package has none. |
+| `GET /api/v1/events` | The change stream (`text/event-stream`): every row in log order as `transition`, `operational-fact`, `annotation` and `mission-event`, plus `log-truncated` and `mission-dropped`, with a `: heartbeat` comment while idle. Scope it with `missionId`; resume with `streamCursor` or `Last-Event-ID`. |
 | `GET /api/v1/openapi.yaml` | The contract document the service was built with. |
 
-The caller names where a Mission's status log is: `missionDirectory` is the Mission directory,
-relative to the project root, that holds its `status.events.jsonl` (for example
-`kitty-specs/042-research-01JRSRCH`, or a path into a checkout under the root). The service resolves
-nothing of Core's layout (no coordination topology, `lanes.json` or coordination worktree) and reads
-no `meta.json` on a per-Mission route: a log holding a row whose `mission_id` is another Mission's is
-an unknown Mission (#404). The listing still reads the log beside each `meta.json` under
-`kitty-specs/`, pending an architectural decision. An absent or malformed `missionDirectory` is `400 invalid_mission_directory`.
+A Mission is found by its id alone: its ledger is `<storage>/<missionId>/status.events.jsonl`, in the
+write service's storage ([ADR-0010](../adr/0010-events-services-keep-ledgers-in-their-own-storage.md),
+#418). The service resolves nothing of Core's layout and reads no `meta.json` and no `kitty-specs/`:
+a Mission's identity is its folder name and its rows' `mission_id`, so a ledger holding a row of another
+Mission is left out of the listing and is an unknown Mission (`404`) on a per-Mission route. A
+Mission's slug, friendly name, number, type, target branch and creation date are not served.
+
+**Where the ledgers are.** By default both services keep the ledgers in `<main working tree>/kitty-events`.
+**That default does not follow the standing rule** for ledgers in git: keep them in a dedicated ledger
+worktree and commit them frequently, because a checkout, reset, stash, pull or merge of the working tree
+that holds them takes no lock and can lose rows the write service has acknowledged. A conflicted merge
+leaves conflict markers in a ledger: the Mission is then unreducible, and the write service refuses every
+write to it until the file is fixed by hand. The dedicated worktree is opt-in:
+
+1. Create a dedicated ledger worktree, for instance `git worktree add <ledger worktree> -b <ledger branch>`.
+2. Start the write service with `--storage-dir <ledger worktree>/kitty-events` and this service with
+   `--mission-status.storage-dir=<ledger worktree>/kitty-events`; both keep the main working tree as their
+   root.
+3. Do it before the write service's first start: its state directory's `binding.json` pins the storage it
+   was first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To move later, stop
+   the write service, move the ledgers yourself, and remove `<state-dir>/binding.json` before starting it
+   with the new `--storage-dir`
+   ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#the-binding-of-a-state-directory)).
+
+The write service writes `kitty-events/.gitignore` (it leaves out the lock files, `*.lock`, and the
+torn-tail quarantine files, `*.torn`), and writes it again at its next start if it was deleted; an existing
+one is left as it is.
+
+**Which root it serves.** The read service checks nothing about the root it is given: it is not bound to
+the write service's root as the write service's state directory is. Start it with the same root the write
+service serves, the repository's main working tree. Started from a linked worktree (or any other checkout),
+it serves that checkout's `kitty-events/`, the copy the checkout's commits carry, not the ledgers the write
+service appends to.
 
 Every request passes the Host and Origin guard first: `Host` must be `127.0.0.1:<port>` or
 `localhost:<port>`, an `Origin` must name the same, and `Sec-Fetch-Site: cross-site` is

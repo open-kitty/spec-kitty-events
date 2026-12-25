@@ -1,6 +1,6 @@
 ---
-title: 'ADR-0008: the read service reads a coordination ledger from git objects'
-description: 'Withdrawn in part 2026-12-25 (#404): no git-object adapter; per-Mission reads take a caller-named directory under the root and identity from the rows.'
+title: 'ADR-0008 (D-1 withdrawn): the read service reads a coordination ledger from git objects'
+description: 'D-1 withdrawn: there is no git-object adapter. Where the read service reads is ADR-0010 (#418): the write service''s storage, by mission_id.'
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: ADR
@@ -10,9 +10,15 @@ authors:
 related:
   - adr/0002-events-domain-owns-its-services
   - adr/0007-write-service-commits-coordination-status-by-ref
+  - adr/0010-events-services-keep-ledgers-in-their-own-storage
 ---
 
-# ADR-0008: the read service reads a coordination ledger from git objects
+# ADR-0008 (D-1 withdrawn): the read service reads a coordination ledger from git objects
+
+**Title amended 2026-12-25 (#418):** the read service reads no git objects. The title is kept for the
+record's history with D-1 marked withdrawn; where the service reads is
+[ADR-0010](./0010-events-services-keep-ledgers-in-their-own-storage.md), which supersedes both amendments of
+2026-12-25 below. D-2 to D-4 stand.
 
 **Status:** Accepted (2026-11-08; accepted by the maintainer on 2026-11-07). Written for slice S9
 ([spec-kitty/spec-kitty#7284](https://github.com/spec-kitty/spec-kitty/issues/7284)) of epic
@@ -209,6 +215,10 @@ each give their named answer.
 
 ## Amendment of 2026-12-25: the caller names the ledger
 
+> **Superseded by [ADR-0010](./0010-events-services-keep-ledgers-in-their-own-storage.md)** (#418): the
+> services keep the ledgers in their own storage, addressed by `mission_id`. This amendment is kept as the
+> record of what #404 decided.
+
 **Technical Story:** [#380](https://github.com/open-kitty/spec-kitty-events/issues/380), landed by
 [#387](https://github.com/open-kitty/spec-kitty-events/pull/387); the Operator's ruling of
 25 December 2026, "The caller passes the ledger path".
@@ -236,6 +246,10 @@ each give their named answer.
 coordination-worktree fixtures, which went with the resolver) and D-4 (the cursor).
 
 ## Amendment of 2026-12-25 (#404): identity from the rows, no git objects
+
+> **Superseded by [ADR-0010](./0010-events-services-keep-ledgers-in-their-own-storage.md)** (#418): the
+> services keep the ledgers in their own storage, addressed by `mission_id`. This amendment is kept as the
+> record of what #404 decided.
 
 **Technical Story:** [#404](https://github.com/open-kitty/spec-kitty-events/issues/404). Rulings as in
 ADR-0007's amendment of the same name: a configured root is the storage boundary, Mission identity

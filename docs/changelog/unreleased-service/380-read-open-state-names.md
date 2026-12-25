@@ -12,16 +12,11 @@ section: Breaking
   ([CHANGELOG](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/CHANGELOG.md)).
   Events remembers what happened; it does not decide what should happen. Every item below is an
   intentional behaviour change.
-  - **Breaking: the caller names the ledger** (Operator ruling of 25 December 2026, "The caller passes
-    the ledger path"). The per-Mission routes (both history routes, and the event stream with
-    `missionId`) take `missionDirectory`: the Mission directory whose `status.events.jsonl` is read,
-    relative to the project root, named as a write names its `missionDirectory`. It must hold the
-    Mission's `meta.json`, or the Mission is unknown (404); absent or not of the form it is
-    `400 invalid_mission_directory`. The service no longer resolves Core's coordination topology:
-    `ReadDirResolver` (the stored `topology`, `coordination_branch`, `lanes.json` and the
+  - **Breaking: no coordination topology.** The service no longer resolves Core's coordination
+    topology: `ReadDirResolver` (the stored `topology`, `coordination_branch`, `lanes.json` and the
     `.worktrees/<slug>-<mid8>-coord` directory) is removed, with its resolver cases and the
-    coordination fixtures. The listing reads the log beside each `meta.json` under `kitty-specs/`.
-    ADR-0007 and ADR-0008 carry the amendment.
+    coordination fixtures. Where the service reads a Mission's ledger is #418's entry
+    (ADR-0010).
   - **Breaking: Events 12 logs are refused.** A Mission whose status log holds a lane row without a
     `definition` (a mixed log included) is listed with `ledger: events_12`, every record member null,
     and one `EVENTS_12_LOG` diagnostic, written when the log is judged (the verdict is kept per state
@@ -32,8 +27,7 @@ section: Breaking
     removed. `force` and `reason` are served as written: a forced row with a null or blank `reason`
     is folded like any other and never dropped or reported (Operator ruling of 25 December 2026).
   - **Breaking: the overview is the record.** `MissionOverview` serves the Mission's identity
-    (`missionId`, `mid8`, `slug`, `friendlyName`, `displayNumber`, `missionType`, `targetBranch`,
-    `createdAt`), `ledger` (`read`, `unreadable`, `events_12`), `workPackages` (each work package's
+    (`missionId`, `mid8`; #418 removes the members read from `meta.json`), `ledger` (`read`, `unreadable`, `events_12`), `workPackages` (each work package's
     latest recorded `state` with its `definition`, `lastEventId` and `lastTransitionAt`, as written),
     `stateCounts`, `wpTotal`, `lastTransitionEventId`, `transitionCount` (lane-transition rows only;
     `1.0.0`'s `lastEventId` and `eventCount`, renamed) and `streamCursor`. These record members are
