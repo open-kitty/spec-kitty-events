@@ -2,16 +2,15 @@
 
 The *diary* is the append-only JSONL event log each Spec Kitty mission keeps
 at ``kitty-specs/<mission>/status.events.jsonl``. Its wire format is part of
-this package's contract: the CLI writes it, and the Team Kitty repo dossier
-reduces it directly at a pushed commit instead of trusting the derived
-``status.json`` (Repo Dossier decision D, planning issue
+this package's contract: the CLI writes it, and a reader reduces it directly
+instead of trusting the derived ``status.json`` (planning issue
 EXPERIMENTAL-spec-kitty-events#41).
 
 This module is the canonical ``status.events.jsonl -> kanban state``
 reducer. It was moved verbatim from the CLI
 (``specify_cli/status/models.py`` + ``specify_cli/status/reducer.py`` +
 the pure halves of ``specify_cli/status/store.py``, ``core/paths.py`` and
-``mission_metadata.py``) so the CLI and Team Kitty share one implementation.
+``mission_metadata.py``) so the CLI and every other reader share one implementation.
 Adaptations from the CLI are limited to:
 
 * The entry point takes raw wire rows (:func:`reduce`) rather than typed
@@ -286,8 +285,8 @@ def open_state_name(value: Any, member: str = "state") -> str:
 #: The ``actor`` on a ``StatusEvent`` / ``InnerStateChanged`` is EITHER a plain
 #: ``str`` identity (the common case) OR a structured *resolved binding*: the
 #: ``{role, profile, tool, model}`` dict, optionally with a fifth key
-#: ``profile_source`` (#263). The dict form is the delivery vehicle that lets the
-#: SaaS fan-out ride the transition's *resolved* identity;
+#: ``profile_source`` (#263). The dict form is the delivery vehicle that lets a
+#: reader see the transition's *resolved* identity;
 #: ``spec_kitty_events.status.StatusTransitionPayload.actor`` accepts
 #: ``Union[str, Dict]``, so both shapes ride the envelope uncorrupted.
 ActorField: TypeAlias = str | dict[str, str | None]
@@ -370,8 +369,8 @@ def actor_identity_str(actor: ActorField) -> str:
     identity a plain-string actor already carries), falling back to ``role`` then
     ``""``. A ``str`` actor is returned verbatim. This keeps guard inputs and the
     reduced-snapshot ``actor`` slot ``str``-typed for the ``.strip()``/display
-    consumers, while the dict itself still rides ``StatusEvent.actor`` to the
-    SaaS fan-out untouched (the snapshot slot is a display identity, not the
+    consumers, while the dict itself still rides ``StatusEvent.actor`` to its
+    readers untouched (the snapshot slot is a display identity, not the
     binding).
     """
     if isinstance(actor, dict):

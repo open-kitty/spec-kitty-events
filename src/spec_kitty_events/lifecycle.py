@@ -203,7 +203,7 @@ class MissionCancelledPayload(BaseModel):
 
     Hardened by F1-T1 (7.0.0, strict journal profile): ``extra="forbid"``.
     No ``mission_slug`` field is added — no live producer exists in
-    spec-kitty/src (grep, F1 draft §2.2); spec-kitty-saas only consumes it.
+    spec-kitty/src (grep, F1 draft §2.2).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -351,7 +351,7 @@ class ReviewRollbackPayload(BaseModel):
 
     Hardened by F1-T1 (7.0.0, strict journal profile): ``extra="forbid"``.
     No ``mission_slug`` field is added — no live producer exists in
-    spec-kitty/src (grep, F1 draft §2.2); spec-kitty-saas only consumes it.
+    spec-kitty/src (grep, F1 draft §2.2).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")

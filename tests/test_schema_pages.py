@@ -381,11 +381,12 @@ def test_an_event_type_for_an_unmapped_payload_fails_naming_it(
     assert "ghost_payload (map's event_types names no mapped payload" in capsys.readouterr().err
 
 
-def test_the_committed_tree_has_no_drift_and_166_pages() -> None:
+def test_the_committed_tree_has_no_drift_and_115_pages() -> None:
     assert sp.main(["--check", "--root", str(_REPO_ROOT)]) == 0
     pages, _ = sp.build_plan(_REPO_ROOT)
-    # 13.0.0: -2 sync-lane pages, +1 wp.fact.recorded.v1 (#382); -1 lane (#380)
-    assert len(pages) == 166
+    # 13.0.0: -2 sync-lane pages, +1 wp.fact.recorded.v1 (#382); -1 lane (#380);
+    # -51 with the hosted-product schemas (#421)
+    assert len(pages) == 115
 
 
 def test_every_read_envelope_page_comes_from_the_read_schema() -> None:
@@ -413,7 +414,7 @@ def test_every_payload_page_names_the_event_type_the_registry_maps_it_to() -> No
             continue
         assert match.group(1) in registered[stem], page.page_rel
         checked += 1
-    assert checked >= 86  # every payload but the two UserConnected rows the registry omits
+    assert checked >= 64  # every payload page
 
 
 def test_a_map_entry_naming_a_missing_file_fails(

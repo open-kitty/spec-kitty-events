@@ -1,8 +1,8 @@
 ---
 title: "Schema: participant_identity"
-description: "SaaS-minted, mission-scoped participant identity."
+description: "A participant in a decision, scoped to its Mission."
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/participant_identity.schema.json

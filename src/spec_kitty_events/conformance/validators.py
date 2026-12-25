@@ -24,7 +24,6 @@ from spec_kitty_events.build_lifecycle import (
     BuildRegisteredPayload,
 )
 from spec_kitty_events.gates import GateFailedPayload, GatePassedPayload
-from spec_kitty_events.harness_observation import HARNESS_OBSERVATION, HarnessObservationPayload
 from spec_kitty_events.lifecycle import (
     FollowUpRecordedPayload,
     MissionClosedPayload,
@@ -54,22 +53,6 @@ from spec_kitty_events.project_lifecycle import (
     WPCreatedPayload,
 )
 from spec_kitty_events.status import StatusTransitionPayload
-from spec_kitty_events.collaboration import (
-    ParticipantInvitedPayload,
-    ParticipantJoinedPayload,
-    ParticipantLeftPayload,
-    PresenceHeartbeatPayload,
-    DriveIntentSetPayload,
-    FocusChangedPayload,
-    PromptStepExecutionStartedPayload,
-    PromptStepExecutionCompletedPayload,
-    ConcurrentDriverWarningPayload,
-    PotentialStepCollisionDetectedPayload,
-    WarningAcknowledgedPayload,
-    CommentPostedPayload,
-    DecisionCapturedPayload,
-    SessionLinkedPayload,
-)
 from spec_kitty_events.glossary import (
     GlossaryScopeActivatedPayload,
     TermCandidateObservedPayload,
@@ -111,14 +94,6 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointDiscussingPayload,
     DecisionPointResolvedPayload,
     DecisionPointOverriddenPayload,
-    DecisionPointWidenedPayload,
-)
-from spec_kitty_events.connector import (
-    ConnectorProvisionedPayload,
-    ConnectorHealthCheckedPayload,
-    ConnectorDegradedPayload,
-    ConnectorRevokedPayload,
-    ConnectorReconnectedPayload,
 )
 from spec_kitty_events.profile_invocation import (
     ProfileInvocationStartedPayload,
@@ -134,10 +109,6 @@ from spec_kitty_events.retrospective import (
     RetrospectiveRequestedPayload,
     RetrospectiveSkippedPayload,
     RetrospectiveStartedPayload,
-)
-from spec_kitty_events.work_observation import (
-    WORK_OBSERVATION,
-    WorkObservationPayload,
 )
 
 
@@ -195,21 +166,6 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     "TasksStarted": TasksStartedPayload,
     "TasksCompleted": TasksCompletedPayload,
     "WPCreated": WPCreatedPayload,
-    # Collaboration event contracts
-    "ParticipantInvited": ParticipantInvitedPayload,
-    "ParticipantJoined": ParticipantJoinedPayload,
-    "ParticipantLeft": ParticipantLeftPayload,
-    "PresenceHeartbeat": PresenceHeartbeatPayload,
-    "DriveIntentSet": DriveIntentSetPayload,
-    "FocusChanged": FocusChangedPayload,
-    "PromptStepExecutionStarted": PromptStepExecutionStartedPayload,
-    "PromptStepExecutionCompleted": PromptStepExecutionCompletedPayload,
-    "ConcurrentDriverWarning": ConcurrentDriverWarningPayload,
-    "PotentialStepCollisionDetected": PotentialStepCollisionDetectedPayload,
-    "WarningAcknowledged": WarningAcknowledgedPayload,
-    "CommentPosted": CommentPostedPayload,
-    "DecisionCaptured": DecisionCapturedPayload,
-    "SessionLinked": SessionLinkedPayload,
     # Glossary semantic integrity contracts
     "GlossaryScopeActivated": GlossaryScopeActivatedPayload,
     "TermCandidateObserved": TermCandidateObservedPayload,
@@ -243,16 +199,9 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     "MissionAuditFailed": MissionAuditFailedPayload,
     # DecisionPoint lifecycle contracts (2.6.0 / V1 4.0.0)
     "DecisionPointOpened": DecisionPointOpenedPayload,
-    "DecisionPointWidened": DecisionPointWidenedPayload,
     "DecisionPointDiscussing": DecisionPointDiscussingPayload,
     "DecisionPointResolved": DecisionPointResolvedPayload,
     "DecisionPointOverridden": DecisionPointOverriddenPayload,
-    # Connector lifecycle contracts (2.7.0)
-    "ConnectorProvisioned": ConnectorProvisionedPayload,
-    "ConnectorHealthChecked": ConnectorHealthCheckedPayload,
-    "ConnectorDegraded": ConnectorDegradedPayload,
-    "ConnectorRevoked": ConnectorRevokedPayload,
-    "ConnectorReconnected": ConnectorReconnectedPayload,
     # Profile invocation contracts (3.1.0)
     "ProfileInvocationStarted": ProfileInvocationStartedPayload,
     # Retrospective contracts (4.1.0)
@@ -267,11 +216,10 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     # Legacy retrospective terminal contracts (3.1.0)
     "RetrospectiveCompleted": RetrospectiveCompletedPayload,
     "RetrospectiveSkipped": RetrospectiveSkippedPayload,
-    # Seven previously-uncontracted SaaS-bound event types (5.2.0)
-    # Mission: canonical-producer-contracts-legacy-envelope-01KS7JM3.
-    # Producer call sites: spec-kitty/src/specify_cli/sync/emitter.py
-    # (commit 43305c12c, lines 720–1431). All seven route through
-    # SpecKittyEventEmitter._emit() and are SaaS-bound.
+    # Seven event types contracted in 5.2.0 (mission
+    # canonical-producer-contracts-legacy-envelope-01KS7JM3). Their only
+    # producer, Core's sync emitter, was removed with the hosted product
+    # (spec-kitty#6164); no maintained producer emits them (#421).
     "WPAssigned": WPAssignedPayload,
     "BuildRegistered": BuildRegisteredPayload,
     "BuildHeartbeat": BuildHeartbeatPayload,
@@ -295,12 +243,6 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     # Decision-significance (RACI) events (mission lifecycle-reconciliation-completion-01M59CQF, WP01).
     "SignificanceEvaluated": SignificanceEvaluatedPayload,
     "DecisionTimeoutExpired": DecisionTimeoutExpiredPayload,
-    # HarnessObservation vocabulary (F1-T1, 7.0.0). F1 is the single owner
-    # of this vocabulary; see spec_kitty_events.harness_observation.
-    HARNESS_OBSERVATION: HarnessObservationPayload,
-    # Durable live-work vocabulary (spec-kitty-events#55, planning#2268).
-    # spec_kitty_events.work_observation is the single owner of it.
-    WORK_OBSERVATION: WorkObservationPayload,
 }
 
 # Event type to JSON Schema name mapping (used with load_schema())
@@ -325,21 +267,6 @@ _EVENT_TYPE_TO_SCHEMA: Dict[str, str] = {
     "TasksStarted": "tasks_started_payload",
     "TasksCompleted": "tasks_completed_payload",
     "WPCreated": "wp_created_payload",
-    # Collaboration event contracts
-    "ParticipantInvited": "participant_invited_payload",
-    "ParticipantJoined": "participant_joined_payload",
-    "ParticipantLeft": "participant_left_payload",
-    "PresenceHeartbeat": "presence_heartbeat_payload",
-    "DriveIntentSet": "drive_intent_set_payload",
-    "FocusChanged": "focus_changed_payload",
-    "PromptStepExecutionStarted": "prompt_step_execution_started_payload",
-    "PromptStepExecutionCompleted": "prompt_step_execution_completed_payload",
-    "ConcurrentDriverWarning": "concurrent_driver_warning_payload",
-    "PotentialStepCollisionDetected": "potential_step_collision_detected_payload",
-    "WarningAcknowledged": "warning_acknowledged_payload",
-    "CommentPosted": "comment_posted_payload",
-    "DecisionCaptured": "decision_captured_payload",
-    "SessionLinked": "session_linked_payload",
     # Glossary semantic integrity contracts
     "GlossaryScopeActivated": "glossary_scope_activated_payload",
     "TermCandidateObserved": "term_candidate_observed_payload",
@@ -373,16 +300,9 @@ _EVENT_TYPE_TO_SCHEMA: Dict[str, str] = {
     "MissionAuditFailed": "mission_audit_failed_payload",
     # DecisionPoint lifecycle contracts (2.6.0 / V1 4.0.0)
     "DecisionPointOpened": "decision_point_opened_payload",
-    "DecisionPointWidened": "decision_point_widened_payload",
     "DecisionPointDiscussing": "decision_point_discussing_payload",
     "DecisionPointResolved": "decision_point_resolved_payload",
     "DecisionPointOverridden": "decision_point_overridden_payload",
-    # Connector lifecycle contracts (2.7.0)
-    "ConnectorProvisioned": "connector_provisioned_payload",
-    "ConnectorHealthChecked": "connector_health_checked_payload",
-    "ConnectorDegraded": "connector_degraded_payload",
-    "ConnectorRevoked": "connector_revoked_payload",
-    "ConnectorReconnected": "connector_reconnected_payload",
     # Profile invocation contracts (3.1.0)
     "ProfileInvocationStarted": "profile_invocation_started_payload",
     # Retrospective contracts (4.1.0)
@@ -397,10 +317,6 @@ _EVENT_TYPE_TO_SCHEMA: Dict[str, str] = {
     # Legacy retrospective terminal contracts (3.1.0)
     "RetrospectiveCompleted": "retrospective_completed_payload",
     "RetrospectiveSkipped": "retrospective_skipped_payload",
-    # HarnessObservation vocabulary (F1-T1, 7.0.0).
-    HARNESS_OBSERVATION: "harness_observation_payload",
-    # Durable live-work vocabulary (spec-kitty-events#55).
-    WORK_OBSERVATION: "work_observation_payload",
     # Post-mission + reviewer-fallback lifecycle events, schema-backed as of
     # mission mission-lifecycle-reconciliation-01M574ET (WP01). Schemas are
     # generated from the canonical models by schemas/generate.py.

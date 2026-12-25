@@ -18,20 +18,15 @@ _VALID_CATEGORIES = frozenset(
     {
         "events",
         "edge_cases",
-        "collaboration",
         "glossary",
         "mission_next",
         "analytics",
         "dossier",
         "mission_audit",
         "decisionpoint",
-        "connector",
         "profile_invocation",
         "retrospective",  # 3.1.0
-        "harness_observation",  # F1-T1 (7.0.0)
-        "zeitgeist_attrs",  # E2: volatile mission/WP moment codecs
         "status_diary",  # 8.1.0: status.events.jsonl diary reducer (issue #41)
-        "work_observation",  # durable live-work contracts (#55, 10.1.0)
         "ledger_append",  # local-ledger write contract (#118, 10.8.0)
         "status_append",  # status-row write contract (#160, 11.4.0)
         "ordering",  # canonical order of unclocked / mixed envelopes (#120, 11.0.0)
@@ -74,8 +69,8 @@ def load_fixtures(category: str) -> List[FixtureCase]:
 
     Args:
         category: One of ``"events"``, ``"edge_cases"``,
-            ``"collaboration"``, ``"glossary"``, ``"mission_next"``, ``"dossier"``,
-            ``"analytics"``, ``"mission_audit"``, ``"decisionpoint"``, ``"connector"``,
+            ``"glossary"``, ``"mission_next"``, ``"dossier"``,
+            ``"analytics"``, ``"mission_audit"``, ``"decisionpoint"``,
             ``"profile_invocation"``, or ``"retrospective"``.
 
     Returns:

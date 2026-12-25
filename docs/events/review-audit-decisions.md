@@ -21,25 +21,34 @@ and the dossier parity checker.
 
 ## Decision points — `decisionpoint.py`
 
-A decision point is a question a mission opens, optionally widens to a broader
-audience, discusses, and resolves (or has overridden). Shared value objects
+A decision point is a question a mission opens, discusses, and resolves (or has
+overridden). Shared value objects
 live in `decision_moment.py`. Decision Moment V1 was introduced in spec-kitty-events
 4.0.0; its envelope `schema_version` is `3.0.0`.
 
 | Event type | Payload model | Meaning |
 |---|---|---|
 | `DecisionPointOpened` | `DecisionPointOpenedAdrPayload` / `DecisionPointOpenedInterviewPayload` | A decision point opens (variant by `origin_surface`). |
-| `DecisionPointWidened` | `DecisionPointWidenedPayload` | The decision is widened to a broader audience. |
 | `DecisionPointDiscussing` | `DecisionPointDiscussingAdrPayload` / `DecisionPointDiscussingInterviewPayload` | The decision enters discussion. |
 | `DecisionPointResolved` | `DecisionPointResolvedAdrPayload` / `DecisionPointResolvedInterviewPayload` | The decision is resolved. |
 | `DecisionPointOverridden` | `DecisionPointOverriddenPayload` | The decision is overridden. |
 
-The five types make up `DECISION_POINT_EVENT_TYPES`. `DecisionAuthorityRole`
+The four types make up `DECISION_POINT_EVENT_TYPES`. `DecisionAuthorityRole`
 names the role a recorded actor held (`mission_owner`, `advisory`, `informed`).
 The opened/discussing/resolved payloads are discriminated unions over
 `origin_surface` (ADR vs planning interview). Shared models from
 `decision_moment.py` include `OriginSurface`, `OriginFlow`, `TerminalOutcome`,
-`WideningChannel` and `WideningProjection`.
+`SummaryBlock` and `ParticipantIdentity`.
+
+13.0.0 (#421) retired `DecisionPointWidened` and its Slack widening models
+(`WideningChannel`, `TeamspaceRef`, `DefaultChannelRef`, `ThreadRef`,
+`ClosureMessageRef`, `WideningProjection`) with the hosted product that widened a
+decision to a Slack thread, and replaced the producer type `decision.resolved.v1` with
+`decision.resolved.v2`: an interview `DecisionPointResolved` keeps
+`closed_locally_while_widened` and `closure_message`, which Core still writes as `false` and
+`null`, but `closure_message` is `null` only, `summary.source` no longer takes
+`slack_extraction` and a participant carries no `session_id` or `external_refs`. An old
+`DecisionPointWidened` row is read as written and not validated.
 
 **No reducer (13.0.0).** Up to 12.x, `reduce_decision_point_events` and the
 ledger fold `reduce_decision_point_records` folded these events into a
@@ -56,8 +65,7 @@ and `DECISION_POINT_TERMINAL_REOPEN` (#397). The payloads still validate every
 recorded event, `persistence.append_event` still writes the ledger, and a
 consumer that needs a decision's state folds it under its own rules.
 
-**Durability.** Journaled. `DecisionPointOpened` and `DecisionPointResolved` are
-also projected onto the volatile relay (`VOLATILE_EVENT_TYPES`).
+**Durability.** Journaled.
 
 ## Decision significance — `decision_significance.py`
 
@@ -194,7 +202,6 @@ for idempotency.
 - [Schema: decision_point_opened_payload](/events/review-audit-decisions/decision_point_opened_payload/) — Payload schema for `DecisionPointOpened` events.
 - [Schema: decision_point_overridden_payload](/events/review-audit-decisions/decision_point_overridden_payload/) — Payload for DecisionPointOverridden events.
 - [Schema: decision_point_resolved_payload](/events/review-audit-decisions/decision_point_resolved_payload/) — Payload schema for `DecisionPointResolved` events.
-- [Schema: decision_point_widened_payload](/events/review-audit-decisions/decision_point_widened_payload/) — V1-only: one Slack thread created for an interview-origin Decision Moment.
 - [Schema: decision_timeout_expired_payload](/events/review-audit-decisions/decision_timeout_expired_payload/) — A decision exceeded its configured timeout window.
 - [Schema: gate_failed_payload](/events/review-audit-decisions/gate_failed_payload/) — Payload for a CI gate that concluded with a failure condition.
 - [Schema: gate_passed_payload](/events/review-audit-decisions/gate_passed_payload/) — Payload for a CI gate that concluded successfully.

@@ -1,7 +1,7 @@
 """Canonical project / mission / artifact / WP lifecycle event contracts.
 
 This module defines the additional typed payload models needed by Spec Kitty
-and TeamSpace to record the full canonical lifecycle:
+to record the full canonical lifecycle:
 
 * Project initialization (``ProjectInitialized``)
 * Specify / plan / tasks artifact lifecycle (``SpecifyStarted`` /

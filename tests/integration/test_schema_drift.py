@@ -9,10 +9,8 @@ from pathlib import Path
 
 # V1 schemas added in spec-kitty-events 4.0.0
 _V1_REQUIRED_SCHEMAS = [
-    "decision_point_widened_payload.schema.json",
     "summary_block.schema.json",
-    "participant_external_refs.schema.json",
-    "thread_ref.schema.json",
+    "participant_identity.schema.json",
 ]
 
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "Family map for scripts/schema_pages.py (spec-kitty-events#195, mission docs-site-overhaul-01M6GBDP WP04). Every *.schema.json in src/spec_kitty_events/schemas/ appears in exactly one bucket; *_payload.schema.json files may only sit in one of the six event families, never in \"shared\"; event.schema.json is the normative envelope. \"event_types\" names the event type of each payload whose type is not the CamelCase of its file stem; tests/test_schema_pages.py holds it equal to the registry in conformance/validators.py.",
+  "_comment": "Family map for scripts/schema_pages.py (spec-kitty-events#195, mission docs-site-overhaul-01M6GBDP WP04). Every *.schema.json in src/spec_kitty_events/schemas/ appears in exactly one bucket; *_payload.schema.json files may only sit in one of the five event families, never in \"shared\"; event.schema.json is the normative envelope. \"event_types\" names the event type of each payload whose type is not the CamelCase of its file stem; tests/test_schema_pages.py holds it equal to the registry in conformance/validators.py.",
   "normative_envelope": "event.schema.json",
   "families": {
     "mission-lifecycle": {
@@ -46,7 +46,6 @@
         "decision_point_opened_payload.schema.json",
         "decision_point_overridden_payload.schema.json",
         "decision_point_resolved_payload.schema.json",
-        "decision_point_widened_payload.schema.json",
         "decision_timeout_expired_payload.schema.json",
         "gate_failed_payload.schema.json",
         "gate_passed_payload.schema.json",
@@ -75,35 +74,7 @@
     "runtime-observation": {
       "hub": "docs/events/runtime-observation.md",
       "schemas": [
-        "connector_degraded_payload.schema.json",
-        "connector_health_checked_payload.schema.json",
-        "connector_provisioned_payload.schema.json",
-        "connector_reconnected_payload.schema.json",
-        "connector_revoked_payload.schema.json",
-        "harness_observation_payload.schema.json",
-        "profile_invocation_started_payload.schema.json",
-        "user_connected_payload.schema.json",
-        "user_disconnected_payload.schema.json",
-        "work_observation_payload.schema.json"
-      ]
-    },
-    "collaboration": {
-      "hub": "docs/events/collaboration.md",
-      "schemas": [
-        "comment_posted_payload.schema.json",
-        "concurrent_driver_warning_payload.schema.json",
-        "decision_captured_payload.schema.json",
-        "drive_intent_set_payload.schema.json",
-        "focus_changed_payload.schema.json",
-        "participant_invited_payload.schema.json",
-        "participant_joined_payload.schema.json",
-        "participant_left_payload.schema.json",
-        "potential_step_collision_detected_payload.schema.json",
-        "presence_heartbeat_payload.schema.json",
-        "prompt_step_execution_completed_payload.schema.json",
-        "prompt_step_execution_started_payload.schema.json",
-        "session_linked_payload.schema.json",
-        "warning_acknowledged_payload.schema.json"
+        "profile_invocation_started_payload.schema.json"
       ]
     },
     "semantics-and-analytics": {
@@ -125,43 +96,18 @@
     "shared": {
       "hub": "docs/events/shared/",
       "schemas": [
-        "activity_ref.schema.json",
-        "actor_identity.schema.json",
-        "agent_profile_ref.schema.json",
         "artifact_identity.schema.json",
-        "artifact_reference.schema.json",
-        "auth_principal_binding.schema.json",
-        "closure_message_ref.schema.json",
         "content_hash_ref.schema.json",
-        "coverage_gap.schema.json",
-        "default_channel_ref.schema.json",
-        "factory_attempt_ref.schema.json",
-        "file_action.schema.json",
-        "focus_target.schema.json",
         "local_namespace_tuple.schema.json",
-        "mission_identity.schema.json",
-        "participant_external_refs.schema.json",
         "participant_identity.schema.json",
-        "principal_ref.schema.json",
-        "producer_identity.schema.json",
-        "programme_link.schema.json",
         "provenance_ref.schema.json",
         "raci_role_binding.schema.json",
-        "repository_identity.schema.json",
         "resolved_raci_snapshot.schema.json",
         "retrospective_actor_ref.schema.json",
         "retrospective_mode.schema.json",
         "retrospective_mode_source_signal.schema.json",
         "runtime_actor_identity.schema.json",
-        "session_identity.schema.json",
-        "source_provenance.schema.json",
-        "summary_block.schema.json",
-        "teamspace_ref.schema.json",
-        "test_action.schema.json",
-        "thread_ref.schema.json",
-        "tool_action.schema.json",
-        "typed_rejection.schema.json",
-        "work_context.schema.json"
+        "summary_block.schema.json"
       ]
     }
   },
