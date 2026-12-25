@@ -2,7 +2,7 @@
   "$id": "spec-kitty-events/wp_created_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for ``WPCreated`` events.\n\nEmitted once per work-package, immediately after the WP task file is\nmaterialized on disk. Establishes the WP aggregate so that subsequent\n``WPStatusChanged`` events have a known parent. The first status event\nfor a WP MUST follow ``WPCreated`` for the same ``mission_slug`` /\n``wp_id`` pair.",
+  "description": "Typed payload for ``WPCreated`` events.\n\nEmitted once per work-package, immediately after the WP task file is\nmaterialized on disk. Establishes the WP aggregate so that subsequent\n``WPStatusChanged`` events have a known parent. Producers emit it before\nthe first status event for the same ``mission_slug`` / ``wp_id`` pair;\nEvents records the order and does not enforce it.",
   "properties": {
     "actor": {
       "description": "Actor that created the WP.",

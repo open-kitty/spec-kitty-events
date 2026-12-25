@@ -76,7 +76,6 @@ def test_empty_stream_returns_default_state() -> None:
     """Empty event stream must return a default MissionDossierState."""
     state = reduce_mission_dossier([])
     assert state == MissionDossierState()
-    assert state.parity_status == "unknown"
     assert state.event_count == 0
     assert state.namespace is None
     assert state.artifacts == {}
@@ -85,11 +84,11 @@ def test_empty_stream_returns_default_state() -> None:
     assert state.latest_snapshot is None
 
 
-def test_happy_path_stream_produces_clean_state() -> None:
-    """Happy-path replay stream must produce parity_status='clean'."""
+def test_happy_path_stream_records_snapshot_and_no_drift() -> None:
+    """Happy-path replay stream: a recorded snapshot and no recorded drift."""
     events = _events_from_replay("dossier-replay-happy-path")
     state = reduce_mission_dossier(events)
-    assert state.parity_status == "clean"
+    assert state.drift_history == ()
     assert state.event_count > 0
     assert state.latest_snapshot is not None
     assert len(state.artifacts) >= 3
@@ -114,11 +113,10 @@ def test_happy_path_stream_artifacts_present() -> None:
     assert set(state.artifacts.keys()) == expected_paths
 
 
-def test_drift_scenario_produces_drifted_state() -> None:
-    """Drift scenario replay stream must produce parity_status='drifted'."""
+def test_drift_scenario_records_drift_history() -> None:
+    """Drift scenario replay stream: the recorded drifts, in order."""
     events = _events_from_replay("dossier-replay-drift-scenario")
     state = reduce_mission_dossier(events)
-    assert state.parity_status == "drifted"
     assert len(state.drift_history) >= 1
 
 
@@ -261,7 +259,7 @@ def test_only_dossier_events_trigger_namespace_check() -> None:
     # Non-dossier event is filtered out before namespace check
     state = reduce_mission_dossier(mixed)
     assert state.namespace is not None
-    assert state.parity_status == "clean"
+    assert state.latest_snapshot is not None
 
 
 # ---------------------------------------------------------------------------
@@ -531,8 +529,6 @@ def test_malformed_snapshot_computed_payload_is_skipped() -> None:
     )
     state = reduce_mission_dossier([bad_event])
     assert state.latest_snapshot is None
-    # No snapshot -> parity_status must be "unknown"
-    assert state.parity_status == "unknown"
 
 
 def test_malformed_parity_drift_detected_payload_is_skipped() -> None:
@@ -551,11 +547,8 @@ def test_malformed_parity_drift_detected_payload_is_skipped() -> None:
     assert state.drift_history == ()
 
 
-def test_no_snapshot_no_drift_produces_unknown_parity_status() -> None:
-    """A stream with only indexed artifacts (no snapshot) yields parity_status='unknown'.
-
-    This exercises line 411 in dossier.py.
-    """
+def test_no_snapshot_no_drift_records_neither() -> None:
+    """A stream with only indexed artifacts records no snapshot and no drift."""
     ns = _make_valid_namespace_dict()
     event = _make_bare_dossier_event(
         event_type="MissionDossierArtifactIndexed",
@@ -573,8 +566,9 @@ def test_no_snapshot_no_drift_produces_unknown_parity_status() -> None:
         },
     )
     state = reduce_mission_dossier([event])
-    # Artifact indexed, no snapshot → parity_status must be "unknown"
-    assert state.parity_status == "unknown"
+    assert state.latest_snapshot is None
+    assert state.drift_history == ()
+    assert not hasattr(state, "parity_status")  # 13.0.0 (#397): no derived verdict
     assert len(state.artifacts) == 1
 
 
@@ -625,8 +619,41 @@ def test_reducer_determinism_across_permutations(
     state = reduce_mission_dossier(permuted_events)
     assert state == _CANONICAL_STATE, (
         f"Reducer produced different output for a permutation.\n"
-        f"Expected parity_status={_CANONICAL_STATE.parity_status}, "
-        f"got parity_status={state.parity_status}\n"
         f"Expected event_count={_CANONICAL_STATE.event_count}, "
         f"got event_count={state.event_count}"
     )
+
+
+def test_snapshot_algorithm_is_as_recorded() -> None:
+    """A snapshot that records no algorithm keeps none; a later drift does not
+    erase it, and neither becomes a verdict (13.0.0, #397)."""
+    ns = _make_valid_namespace_dict()
+    drift = _make_bare_dossier_event(
+        event_type="MissionDossierParityDriftDetected",
+        event_id="01JNR2NKST0000000000000010",
+        lamport_clock=1,
+        payload={
+            "namespace": ns,
+            "expected_hash": "aaaa",
+            "actual_hash": "bbbb",
+            "drift_kind": "artifact_mutated",
+            "detected_at": "2026-02-21T14:00:00Z",
+        },
+    )
+    snapshot = _make_bare_dossier_event(
+        event_type="MissionDossierSnapshotComputed",
+        event_id="01JNR2NKST0000000000000011",
+        lamport_clock=2,
+        payload={
+            "namespace": ns,
+            "snapshot_hash": "cccc",
+            "artifact_count": 0,
+            "anomaly_count": 0,
+            "computed_at": "2026-02-21T14:01:00Z",
+        },
+    )
+    state = reduce_mission_dossier([snapshot, drift])
+    assert state.latest_snapshot is not None
+    assert state.latest_snapshot.snapshot_hash == "cccc"
+    assert state.latest_snapshot.algorithm is None
+    assert [d.actual_hash for d in state.drift_history] == ["bbbb"]

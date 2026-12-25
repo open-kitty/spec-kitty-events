@@ -26,29 +26,23 @@ Ordering, idempotency, and replay
   ``event_id`` is a no-op for consumers that keep an ``event_id`` ledger. The
   payloads are intentionally minimal and additive; they never carry derived
   state that conflicts with later events.
-* Consumers are expected to materialize state as follows:
+* Producers typically emit these events in this order, which Events records but
+  does not enforce or judge (13.0.0, #397; the order and its meaning belong to
+  the applicable definition and its executor, not to the record):
 
-  1. ``ProjectInitialized`` opens the project aggregate. It MUST precede every
-     other event in this module for the same ``project_uuid``.
-  2. ``MissionCreated`` (from :mod:`spec_kitty_events.lifecycle`) opens the
-     mission aggregate. SpecifyStarted/PlanStarted/TasksStarted events for
-     that mission MUST follow ``MissionCreated``.
-  3. For each artifact phase the canonical order is
-     ``<Phase>Started`` then ``<Phase>Completed``. Re-running a phase emits a
-     fresh ``<Phase>Started`` with a higher ``lamport_clock``; replay is
-     order-preserving so the latest ``<Phase>Completed`` wins.
-  4. ``WPCreated`` events MUST precede the first ``WPStatusChanged`` event for
-     the same ``wp_id``. Consumers that see a ``WPStatusChanged`` for an
-     unknown WP synthesize a *reconciliation diagnostic*, never silently
-     create the WP from status alone.
+  1. ``ProjectInitialized`` for the project, before the module's other events
+     for the same ``project_uuid``.
+  2. ``MissionCreated`` (from :mod:`spec_kitty_events.lifecycle`), then the
+     ``SpecifyStarted``/``PlanStarted``/``TasksStarted`` events of that mission.
+  3. Per artifact phase, ``<Phase>Started`` then ``<Phase>Completed``. A re-run
+     phase records a fresh ``<Phase>Started`` with a higher ``lamport_clock``,
+     so every run stays in the record in order.
+  4. ``WPCreated`` before the first ``WPStatusChanged`` for the same ``wp_id``.
+     How a reader treats a status row for a WP it has no ``WPCreated`` for is
+     the reader's decision.
 
-* Bootstrap forced ``WPStatusChanged`` events with ``to_lane == planned`` and
-  ``from_lane in {None, planned}`` are *initialize-only* by the status reducer
-  (see :func:`spec_kitty_events.status.is_bootstrap_planned_event`). They never
-  regress WP state on replay.
-
-This is the consumer contract that TeamSpace import and the Spec Kitty local
-dashboard both materialize from.
+* How the status fold treats ``WPStatusChanged`` rows is described in
+  :mod:`spec_kitty_events.status`.
 """
 
 from __future__ import annotations
@@ -258,9 +252,9 @@ class WPCreatedPayload(BaseModel):
 
     Emitted once per work-package, immediately after the WP task file is
     materialized on disk. Establishes the WP aggregate so that subsequent
-    ``WPStatusChanged`` events have a known parent. The first status event
-    for a WP MUST follow ``WPCreated`` for the same ``mission_slug`` /
-    ``wp_id`` pair.
+    ``WPStatusChanged`` events have a known parent. Producers emit it before
+    the first status event for the same ``mission_slug`` / ``wp_id`` pair;
+    Events records the order and does not enforce it.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")

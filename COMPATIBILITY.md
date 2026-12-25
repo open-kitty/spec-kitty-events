@@ -699,6 +699,19 @@ changes, not preserved compatibility.
   default) that raised on any of them, and a `medium` strictness that no event recorded. No
   consumer outside its own tests: core imports nothing from `glossary` (its glossary writes go
   through `persistence.append_event`). The payloads, value objects and enums are unchanged.
+- **`dossier`: the derived `parity_status` removed.** `MissionDossierState.parity_status` and the
+  `ParityStatusT` alias are gone. The verdict was calculated, not recorded: `drifted` once any
+  `MissionDossierParityDriftDetected` was recorded, even before a later snapshot; `clean` with a
+  snapshot and no drift; `unknown` otherwise. The state keeps the recorded facts it already held,
+  `latest_snapshot` and the ordered `drift_history`, and the rest of the fold is unchanged
+  (namespace correlation, `superseded` from the recorded `supersedes`, recorded missing-artifact
+  anomalies). `SnapshotSummary.algorithm` is now as recorded: `None` when the snapshot carries
+  none, where 12.x substituted `"sha256"`. The packaged golden
+  `dossier/replay/canonical_output_snapshot.json` loses its `parity_status` key. No consumer: core
+  does not import `reduce_mission_dossier`.
+- **`project_lifecycle` docstring.** The module no longer states producer ordering as MUST rules
+  of Events (`ProjectInitialized` first, `WPCreated` before status, and so on). Events never
+  enforced them; the docstring now describes the usual producer order as recorded, not judged.
 - **`merge.state_machine_merge` removed, with `ConflictResolution`.** It picked the winner of
   concurrent events by a caller-supplied state priority ("higher wins"): a supersession rule.
   Nothing in the package called it, and core does not call it; `ConflictResolution` was only its
