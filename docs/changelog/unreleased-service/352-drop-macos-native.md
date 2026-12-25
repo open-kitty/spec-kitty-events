@@ -11,10 +11,7 @@ section: Removed
   recorded with its rationale in
   [ADR-0009](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0009-macos-runs-the-service-jars.md),
   which amends ADR-0003 (#352).
-  - A new `jar-journey (macos)` job qualifies the macOS journey on `macos-15` with a stock
-    Temurin 25. It runs on `main`, on a dispatch and in every release run, and `service-gate`
-    needs it. The write service's `processTest` drives the launcher contract and real locked
-    writes against its jar, and the read service's golden replay runs against `java -jar`.
-  - `lock-interop (macos)` keeps running the write service's production `flock` lock with the
-    Darwin constants on the JVM, against core's `fcntl.flock` writers.
+  - No macOS job replaces the native in CI. A `jar-journey (macos)` job and the macOS
+    `lock-interop` leg that qualified the jar on macOS were removed before this release (#407):
+    the jars are expected to run on macOS, but CI does not qualify them there.
   - Releases already published keep their macOS assets.

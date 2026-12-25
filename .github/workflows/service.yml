@@ -10,7 +10,8 @@
 #   detect          service/ present? and the core repository and SHA from service/core-pin.json (the
 #                   lock-interop peer)
 #   contract-bundle the contract bundle/ tree, built once by contracts/tools/bundle.py   [guarded]
-#   gradle          ./gradlew verifyAll, including the bootJar (the JVM fallback asset)
+#   gradle          ./gradlew verifyAll, the bootJars (the JVM fallback assets) and the golden replay
+#                   against the read service's jar on Java 25 (#407)
 #   native          GraalVM native image on three targets, golden replay, size            [guarded]
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
 #                   launcher-contract smoke on the same three targets                    [guarded]
@@ -27,7 +28,8 @@
 # No macOS job (#407, the Operator, 2026-12-25; ADR-0009, amendment 2026-12-25): `jar-journey (macos)`
 # and the macOS `lock-interop` leg, with the nightly schedule that ran that leg (#337), were removed
 # after the hosted macOS runner repeatedly was not acquired and held `service-gate` red. The jars are
-# expected to run on macOS with Java 25, but this pipeline no longer qualifies them there.
+# expected to run on macOS with Java 25, but this pipeline no longer qualifies them there. The read
+# service's jar replay that jar-journey ran moved to the Linux `gradle` job.
 #
 # service-release.yml calls this workflow (workflow_call) with `release-version`, so the natives and
 # the jar carry the real version; otherwise they are 0.0.0-dev+<sha7>.
@@ -301,6 +303,24 @@ jobs:
           cp service/build/libs/mission-status-api.jar "$RUNNER_TEMP/service-jar/mission-status-api-${ver}.jar"
           cp service/command-cli/build/libs/command-cli.jar "$RUNNER_TEMP/service-jar/command-cli-${ver}.jar"
           ls -l "$RUNNER_TEMP/service-jar"
+      # The read service's jar, started with `java -jar` on Java 25, answers the golden requests the
+      # natives replay (#407). This ran in jar-journey (macos) until 2026-12-25; it is the only CI run
+      # that starts the jar. The launcher wraps the jar so nativeSmoke can start it like a binary.
+      - name: Replay the golden requests against the read service's jar
+        if: needs.detect.outputs.service == 'true'
+        env:
+          WORKSPACE: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          launcher="$RUNNER_TEMP/mission-status-api-jar"
+          printf '#!/bin/sh\nexec java -jar "%s" "$@"\n' "$WORKSPACE/service/build/libs/mission-status-api.jar" > "$launcher"
+          chmod +x "$launcher"
+          ./gradlew --no-daemon :mission-status-api:nativeSmoke "-PnativeBinary=$launcher"
+      - name: Show the jar replay summary
+        if: always() && needs.detect.outputs.service == 'true'
+        run: |
+          summary="$(ls service/build/nativesmoke/summary-*.txt 2>/dev/null | head -1)"
+          if [ -n "$summary" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; else echo "no jar replay summary was written" >> "$GITHUB_STEP_SUMMARY"; fi
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: needs.detect.outputs.service == 'true'
         with:

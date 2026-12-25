@@ -39,7 +39,7 @@ The harness drives the production code on the Python side, never a copy: `kernel
 |---|---|
 | Python peer | `scripts/ci/lock_interop_peer.py` (unit tests: `tests/ci/test_lock_interop_peer.py`) |
 | Java harness | package `org.speckitty.missionstatus.spike.lockinterop` in the test sources of the `event-log` module, in `service/event-log` (core's `services/mission-status-api` copy was removed, #6915) |
-| CI evidence | the `lock-interop` job in `.github/workflows/service.yml`, which runs core's peer at the core SHA in `service/core-pin.json` (ubuntu-24.04, macos-15, windows-2025; GraalVM CE 25.0.2; the macos-15 leg was removed on 2026-12-25, #407) |
+| CI evidence | the `lock-interop` job in `.github/workflows/service.yml`, which runs core's peer at the core SHA in `service/core-pin.json` (ubuntu-24.04, windows-2025 (macos-15 until 2026-12-25, #407); GraalVM CE 25.0.2) |
 
 `LockInteropSpikeTest` runs once per Java lock. `java-filechannel` is `FileChannel.tryLock()` over the whole file, on every OS. `java-ffm-flock` is `flock(fd, LOCK_EX | LOCK_NB)` through FFM, on Linux and macOS. Each run uses a fresh git repository, so the lock file is the real `<git-common-dir>/spec-kitty-locks/event-logs/<digest>.lock`. The harness checks four things:
 

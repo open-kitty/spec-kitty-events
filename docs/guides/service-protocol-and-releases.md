@@ -239,11 +239,14 @@ A core change that needs a new package and a new service release bumps both pins
 
    **The lock-interop check of the commit to tag.** The release run cannot carry it, because it
    executes core's Python (see [What CI does not gate](#what-ci-does-not-gate)). Find the
-   `service` run of the release pull request's merge commit (step 4) on `main` and check that its
-   `service-gate` passed, with its Linux and Windows `lock-interop` legs. If `main` has no run of
-   that commit, for example because a later push replaced it while pending, run `service` on a
-   short-lived branch at that commit. Do not dispatch on `main`: a dispatch runs only the head of
-   its ref, and `main` can move past the merge commit because "up to date before merging" is off.
+   `service` run of the release pull request's merge commit (step 4) on `main`. If it is still
+   pending, wait for it to complete. Check that its `service-gate` passed, with its Linux and
+   Windows `lock-interop` legs. If the merge commit has no completed `service` run whose
+   `service-gate` passed (there is none, for example because a later push replaced it while
+   pending, or it was cancelled, or it failed for runner reasons rather than on the code), run
+   `service` on a short-lived branch at that commit. Do not dispatch on `main`: a dispatch runs
+   only the head of its ref, and `main` can move past the merge commit because "up to date before
+   merging" is off.
 
    ```bash
    git push origin <release-pr-merge-sha>:refs/heads/qualify/service-v<ver>
@@ -251,16 +254,21 @@ A core change that needs a new package and a new service release bumps both pins
    ```
 
    The branch push starts no run (`service.yml` and the other workflows run on pushes to `main`
-   only). Check that the run's head SHA is the merge commit and that its `service-gate` passed,
-   then delete the branch (`git push origin --delete qualify/service-v<ver>`). Record the run's URL
-   and head SHA on the release pull request.
+   only). Wait for the run to complete, check that its head SHA is the merge commit and that its
+   `service-gate` passed, then delete the branch (`git push origin --delete qualify/service-v<ver>`).
+
+   On either path, record the run's URL and head SHA on the release pull request.
 
    **macOS is not qualified.** Until 2026-12-25 this step was "Qualify on macOS": a dispatch that
    ran `lock-interop (macos)` and `jar-journey (macos)` on the commit to tag, and the release run
    itself ran `jar-journey (macos)`. The Operator removed the macOS jobs from the pipeline after
    their hosted runner repeatedly was not acquired (#407, [ADR-0009](../adr/0009-macos-runs-the-service-jars.md),
    amendment 2026-12-25). The jars are expected to run on macOS with Java 25, but a release is
-   not qualified there.
+   not qualified there. The read service's golden replay against its jar now runs on Linux, in
+   the `gradle` job of every `service` run and of the release run.
+
+   *Optional:* if a Mac is available, run the by-hand checks that ADR-0009's amendment of
+   2026-12-25 lists on the commit to tag, and record the result on the release pull request.
 4. **Tag the release pull request's merge commit on `main`** and push the tag only:
 
    ```bash
