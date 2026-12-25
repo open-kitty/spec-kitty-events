@@ -14,7 +14,8 @@ form and continuity of the record and decides nothing.
    written for Events 12. There is no `tasks/` folder and no `.kittify/`: Events reads neither (a
    well-formed `wpId` is the work package's identity). The research Mission's log starts with the
    Mission-level `MissionCreated` row Core writes itself; the write service has no Mission-level route.
-2. The write service (`command-cli serve`) records, over HTTP:
+2. The write service (`command-cli serve --root <project> --state-dir <dir>`) records, over HTTP, in the
+   Mission directory each request names:
    - WP01 null -> proposed -> investigating -> challenged -> investigating -> accepted (referenced rows);
    - WP02 null -> proposed -> investigating;
    - a stale referenced write and a forced stale one (both refused 409, nothing written);
@@ -61,12 +62,10 @@ DEFINITION = {
     "definition_ref": "architectural-research",
     "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d",
 }
+# The caller names the ledger, relative to the root the write service was started on (#404).
 CONTEXT = {
     "actor": "claude",
-    "checkout": ".",
     "missionDirectory": f"kitty-specs/{SLUG}",
-    "writeSurface": "checkout_append",
-    "destinationRef": None,
 }
 
 
@@ -264,8 +263,11 @@ def main() -> int:
             "-jar",
             str(repo_root / "service/command-cli/build/libs/command-cli.jar"),
             "serve",
-            "--git-common-dir",
-            str(project / ".git"),
+            # the storage boundary and the service's own state directory; it runs no git (#404)
+            "--root",
+            str(project),
+            "--state-dir",
+            str(out / "write-state"),
             "--idle-timeout",
             "600",
         ],
@@ -274,7 +276,7 @@ def main() -> int:
     )
     readers: list[subprocess.Popen[bytes]] = []
     try:
-        endpoint_file = project / ".git" / "spec-kitty-write-service" / "endpoint.json"
+        endpoint_file = out / "write-state" / "endpoint.json"
         endpoint = wait_until(
             lambda: endpoint_file.exists() and json.loads(endpoint_file.read_text()),
             "endpoint.json",

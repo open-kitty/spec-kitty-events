@@ -1913,8 +1913,7 @@
           "01J38000000000000000DEM001"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "work-package-transitions",
@@ -1928,8 +1927,7 @@
           "01J38000000000000000DEM002"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "work-package-transitions",
@@ -1943,8 +1941,7 @@
           "01J38000000000000000DEM003"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "work-package-transitions",
@@ -1958,8 +1955,7 @@
           "01J38000000000000000DEM004"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "work-package-transitions",
@@ -1973,8 +1969,7 @@
           "01J38000000000000000DEM005"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "work-package-transitions",
@@ -1988,8 +1983,7 @@
           "01J38000000000000000DEM011"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "work-package-transitions",
@@ -2003,8 +1997,7 @@
           "01J38000000000000000DEM012"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "work-package-transitions",
@@ -2040,7 +2033,7 @@
     {
       "answer": {
         "code": "REQUEST_MALFORMED",
-        "detail": "A transition row must carry a definition: this service records Events 13 rows only, and a row without one is an Events 12 row; use a 12.x release of the write service to write it.",
+        "detail": "A transition row must carry a definition: this service records Events 13 rows only, and a row without one is an Events 12 row; use service-v0.1.0-rc.5, the last write service release that records Events 12 rows, to write it.",
         "status": 400,
         "title": "Request malformed"
       },
@@ -2068,8 +2061,7 @@
           "01J38000000000000000DEM030"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "operational-facts",
@@ -2083,8 +2075,7 @@
           "01J38000000000000000DEM031"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "operational-facts",
@@ -2098,8 +2089,7 @@
           "01J38000000000000000DEM032"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "operational-facts",
@@ -2113,8 +2103,7 @@
           "01J38000000000000000DEM033"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "operational-facts",
@@ -2128,8 +2117,7 @@
           "01J38000000000000000DEM034"
         ],
         "fsynced": true,
-        "replayed": false,
-        "statusCommit": null
+        "replayed": false
       },
       "expected": 201,
       "path": "operational-facts",
@@ -2139,7 +2127,7 @@
     {
       "answer": {
         "code": "EVENTS_12_LOG",
-        "detail": "The status event log was written for Events 12: it holds a transition row without a definition. This service reads Events 13 logs only; use a 12.x release of the write service for this Mission.",
+        "detail": "The status event log was written for Events 12: it holds a transition row without a definition. This service reads Events 13 logs only; use service-v0.1.0-rc.5, the last write service release that serves Events 12, for this Mission.",
         "status": 409,
         "title": "Events 12 log"
       },
