@@ -1,7 +1,7 @@
 description: >-
   The history could not be read, refused with 500 and never answered as a partial history. The code is
   the one the Mission overview uses for the same fault: ledger_unparseable (a malformed or unknown row,
-  an operational fact the package refuses, a row whose state name is not an open name), ledger_torn_tail,
+  an operational fact the package refuses, a row whose state name is not an open name),
   ledger_unreadable, mission_dir_unreadable, meta_unparseable, or projection_refused (a value that cannot
   be served without a host path, an address or a secret).
 content:

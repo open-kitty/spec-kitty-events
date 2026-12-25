@@ -28,7 +28,13 @@ breaks**, read against the text below and against `1.0.0-SNAPSHOT`:
 - **An unterminated last line is not yet written.** The read service no longer refuses a log whose
   last line has no newline (`ledger_torn_tail`, rows L4 and L4b): every route serves the terminated
   rows and the cursor stays before the partial line, so a read racing the write service's append is
-  never refused. A stream already ignored it.
+  never refused. A stream already ignored it. **A torn tail that persists is reported as a
+  diagnostic** (Operator ruling of 25 December 2026, "Add a diagnostic"): a read that finds the log
+  unchanged since an earlier read that met the same unterminated line (an equal ledger stamp: size,
+  modification time, file, terminated length and last terminated line) still answers 200 with the
+  terminated rows and writes `ledger_torn_tail` to the service log; the first read that meets it, an
+  append possibly in flight, writes nothing. `WorkPackageHistoryUnreadable` no longer lists
+  `ledger_torn_tail`, and `MissionHead.ledger` and `getWorkPackageHistory` state the rule.
 - The event data's `missionId` (`x-derived` of the event schemas) is the `missionId` a scoped stream
   was asked for, and on the unscoped stream the `mission_id` of the `meta.json` the listing read.
 

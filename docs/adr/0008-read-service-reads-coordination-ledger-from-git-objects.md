@@ -261,7 +261,12 @@ read service and its client, not by parsing the file.
   serves through the new `MissionIdentity`; `MissionDetail` carries none.
 - **An unterminated last line is not yet written.** The write service appends in another process; a
   read that meets a row whose newline has not landed serves the rows before it and refuses nothing
-  (rows L4 and L4b no longer answer `ledger_torn_tail`). The read service takes no lock: a rows
+  (rows L4 and L4b no longer answer `500 ledger_torn_tail`). A torn tail that persists stays
+  fail-loud as a diagnostic (Operator ruling of 25 December 2026, "Add a diagnostic"): a read that
+  finds the ledger stamp (size, modification time, file, terminated length, last terminated line)
+  unchanged since an earlier read that met the unterminated line still serves the terminated rows
+  with 200 and writes `ledger_torn_tail`; the first read that meets it writes nothing, since an
+  append may be in flight. The read service takes no lock: a rows
   rollback after a failed sync can still be seen for an instant (a stream reports the shrink as
   `log-truncated`), which a shared ledger lock would close at the cost of a lock file the read-only
   service would have to create and a lock on every read.

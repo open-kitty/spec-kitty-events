@@ -49,8 +49,9 @@ replaced the CLI-bundled dashboard with this API. What it decides, and what ship
   foreign `Origin` and `Sec-Fetch-Site: cross-site` with `403 request_refused`.
 - **Fail-loud reads:** a fault is never answered as a healthy success. The README's table
   gives each condition (L1 to L11) an observable and a diagnostic code. For example, an
-  unterminated last line is a `500` with `ledger_torn_tail`, and the partial line is never
-  served.
+  unterminated last line is not yet written: the terminated rows are served (`200`), the
+  partial line is never served and the cursor stays before it, and a torn tail that persists
+  across reads of an unchanged ledger is reported with the diagnostic `ledger_torn_tail`.
 - **Allowlist:** the reads open exactly the paths of the "Read allowlist". A test compares
   the list with its constant in the code (`Allowlist`), entry for entry.
 - **Conformance:** the served goldens are checked against the package's `diary.reduce`

@@ -6,6 +6,10 @@ import java.util.Locale;
 public enum DiagnosticCode {
   LEDGER_UNREADABLE,
   LEDGER_UNPARSEABLE,
+  /**
+   * A torn tail that persists: a read found the log unchanged (an equal ledger stamp) since an earlier read that met its unterminated last
+   * line. The read still serves the terminated rows; nothing is refused (spec-kitty-events#404, Operator ruling of 25 December 2026).
+   */
   LEDGER_TORN_TAIL,
   META_UNPARSEABLE,
   MISSION_VANISHED,

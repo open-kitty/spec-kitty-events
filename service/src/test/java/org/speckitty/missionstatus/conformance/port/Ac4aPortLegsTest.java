@@ -99,7 +99,8 @@ public class Ac4aPortLegsTest {
 
   /**
    * L4 and L4b (#404): an unterminated last line is not yet written (the write service may be appending in another process). Both reads
-   * serve the terminated rows, exactly as for the log without it, and write no diagnostic.
+   * serve the terminated rows, exactly as for the log without it. The first read that meets it writes no diagnostic; the second finds the
+   * log unchanged, so the torn tail persists and is reported once, as {@code ledger_torn_tail} (Operator ruling of 25 December 2026).
    */
   @PortLevelTest("AC-4a/L4")
   public void l4AnUnparseableUnterminatedTailIsNotYetWrittenOnBothReads() {
@@ -117,7 +118,9 @@ public class Ac4aPortLegsTest {
 
     assertThat(with.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)))
         .isEqualTo(without.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)));
+    assertThat(with.diagnostics()).as("first sight: an append may be in flight").isEmpty();
     assertThat(with.query().missions(new PageRequest(null, null))).isEqualTo(without.query().missions(new PageRequest(null, null)));
-    assertThat(with.diagnostics()).isEmpty();
+    assertThat(with.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_TORN_TAIL, ALPHA_MID8, null));
+    assertThat(without.diagnostics()).isEmpty();
   }
 }
