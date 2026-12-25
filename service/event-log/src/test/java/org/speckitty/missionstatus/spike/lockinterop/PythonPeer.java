@@ -107,8 +107,4 @@ final class PythonPeer {
   JsonNode run(String... args) throws IOException, InterruptedException {
     return json(finish(start(args)));
   }
-
-  String runRaw(String... args) throws IOException, InterruptedException {
-    return finish(start(args));
-  }
 }

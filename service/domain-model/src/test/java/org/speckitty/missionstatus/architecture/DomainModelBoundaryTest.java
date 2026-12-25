@@ -28,12 +28,15 @@ import org.speckitty.missionstatus.architecture.fixture.FileReadingType;
  */
 class DomainModelBoundaryTest {
 
-  /** The 18 top-level types this module held when it was extracted (#6192); each must still be imported and checked. */
+  /**
+   * The top-level types this module held when it was extracted (#6192) and still holds; each must still be imported and checked.
+   * {@code LifecycleEvent} (now {@code MissionEvent}) and {@code SupportedSchemaRange} left with the read service's derived views, and
+   * {@code StatusEvent}, the 12.x lane row, left with Events 12, and with it {@code Lane}, the closed vocabulary, and {@code Topology}, Core's layout (#380, Operator rulings of 25 December 2026).
+   */
   static final List<String> EXTRACTED_TYPES =
       List.of(
-          "Actor", "CodePoints", "Diagnostic", "DiagnosticCode", "Lane", "LedgerLine", "LifecycleEvent", "LineKind", "MalformedReason",
-          "MissionId", "MissionMeta", "PyText", "StatusEvent", "StatusSnapshot", "SupportedSchemaRange", "TailClassification", "Topology",
-          "WpState");
+          "Actor", "CodePoints", "Diagnostic", "DiagnosticCode", "LedgerLine", "LineKind", "MalformedReason", "MissionId",
+          "MissionMeta", "PyText", "StatusSnapshot", "TailClassification", "WpState");
 
   static final String MODEL = "org.speckitty.missionstatus.domain.model..";
 

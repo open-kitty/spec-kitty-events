@@ -31,13 +31,13 @@ class ActorOracleParityTest {
     return "{\"actor\":"
         + actorJson
         + ",\"at\":\"2026-02-08T12:00:00+00:00\",\"event_id\":\"01HXYZ0000000000000000000A\",\"evidence\":null,\"execution_mode\":\"worktree\","
-        + "\"force\":false,\"from_lane\":\"planned\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"}\n";
+        + "\"force\":false,\"from_lane\":\"planned\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"claimed\",\"wp_id\":\"WP01\",\"definition\":{\"lifecycle_id\":\"l\",\"definition_ref\":\"d\",\"revision\":\"r\"}}\n";
   }
 
   private static String verdict(String actorJson) {
     LedgerLine line = LedgerLineDecoder.decodeLine(1, row(actorJson).getBytes(StandardCharsets.UTF_8));
     return switch (line.kind()) {
-      case LineKind.Status status -> part(status.event().actor().tool()) + "|" + part(status.event().actor().role()) + "|" + part(status.event().actor().profile());
+      case LineKind.Referenced status -> part(status.event().actor().tool()) + "|" + part(status.event().actor().role()) + "|" + part(status.event().actor().profile());
       case LineKind.Malformed malformed -> malformed.reason() == MalformedReason.UNUSABLE_ROW ? "raise" : "malformed:" + malformed.reason();
       default -> "unexpected:" + line.kind();
     };
@@ -91,6 +91,6 @@ class ActorOracleParityTest {
   void aRecordWithTheModelKeyButNoModelHandleIsStillACompleteRecord() {
     assertThat(verdict("{\"role\":\"r\",\"profile\":\"p\",\"tool\":\"t\",\"model\":null}")).isEqualTo("t|r|p");
     assertThat(LedgerLineDecoder.decodeLine(1, row("\"claude\"").getBytes(StandardCharsets.UTF_8)).kind())
-        .isInstanceOfSatisfying(LineKind.Status.class, status -> assertThat(status.event().actor()).isEqualTo(new Actor("claude", null, null)));
+        .isInstanceOfSatisfying(LineKind.Referenced.class, status -> assertThat(status.event().actor()).isEqualTo(new Actor("claude", null, null)));
   }
 }

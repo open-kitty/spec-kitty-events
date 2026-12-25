@@ -1,39 +1,27 @@
 package org.speckitty.missionstatus.domain.readmodel.reducer;
 
-import org.speckitty.missionstatus.domain.model.Lane;
-import org.speckitty.missionstatus.domain.model.StatusEvent;
+import org.speckitty.missionstatus.domain.model.Actor;
+import org.speckitty.missionstatus.domain.model.DefinitionRef;
+import org.speckitty.missionstatus.domain.model.ReferencedEvent;
+import org.speckitty.missionstatus.domain.model.TransitionDetail;
 
-/** Test builders for status events. */
+/** Test builders for referenced lane rows. The state names are open: the fold reads them as written. */
 final class Events {
+
+  static final DefinitionRef DEFINITION = new DefinitionRef("research-inquiry", "charter:research-inquiry", "1");
 
   private Events() {}
 
-  static StatusEvent move(String id, String at, String wp, Lane from, Lane to) {
-    return new StatusEvent(id, at, wp, from, to, false, null, null, null, null);
+  /** A row moving {@code wp} from {@code from} (null: no state held) to {@code to}; its canonical key is its id, at and move. */
+  static ReferencedEvent move(String id, String at, String wp, String from, String to) {
+    return row(id, at, wp, from, to, false, DEFINITION, id + "|" + at + "|" + from + "|" + to);
   }
 
-  /** A reconstruction seed ({@code migration:} actor) with the given canonical key. */
-  static StatusEvent seed(String id, String at, String wp, Lane from, Lane to, String seedKey) {
-    return new StatusEvent(id, at, wp, from, to, false, null, null, null, null, org.speckitty.missionstatus.domain.model.Actor.ofText("migration:backfill"), seedKey);
+  static ReferencedEvent forced(String id, String at, String wp, String from, String to) {
+    return row(id, at, wp, from, to, true, DEFINITION, id + "|" + at + "|" + from + "|" + to + "|forced");
   }
 
-  static StatusEvent forced(String id, String at, String wp, Lane from, Lane to) {
-    return new StatusEvent(id, at, wp, from, to, true, null, null, null, null);
-  }
-
-  static StatusEvent withReviewRef(String id, String at, String wp, Lane from, Lane to, String reviewRef) {
-    return new StatusEvent(id, at, wp, from, to, false, reviewRef, null, null, null);
-  }
-
-  static StatusEvent cancel(String id, String at, String wp, Lane from, String reason, String reasonSource) {
-    return new StatusEvent(id, at, wp, from, Lane.CANCELED, false, null, reason, reasonSource, null);
-  }
-
-  static StatusEvent claim(String id, String at, String wp, String agent) {
-    return new StatusEvent(id, at, wp, Lane.PLANNED, Lane.CLAIMED, false, null, null, null, agent);
-  }
-
-  static StatusEvent forcedCancel(String id, String at, String wp, Lane from, String reason) {
-    return new StatusEvent(id, at, wp, from, Lane.CANCELED, true, null, reason, null, null);
+  static ReferencedEvent row(String id, String at, String wp, String from, String to, boolean force, DefinitionRef definition, String canonicalKey) {
+    return new ReferencedEvent(id, at, wp, from, to, definition, force, null, Actor.ofText("x"), new TransitionDetail(null, null, canonicalKey));
   }
 }

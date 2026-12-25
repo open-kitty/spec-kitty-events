@@ -1,4 +1,4 @@
-package org.speckitty.missionstatus.adapter.out.filesystem.codec;
+package org.speckitty.missionstatus.domain.model;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -6,50 +6,30 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.speckitty.missionstatus.domain.model.CodePoints;
 
 /**
- * The two facts the reducer needs about a reconstruction seed, read off the raw row (spec-kitty-events 10.4.4, {@code diary.py}).
+ * The package's {@code diary._canonical_key} of a lane-transition row: {@code json.dumps(StatusEvent.from_dict(row).to_dict(),
+ * sort_keys=True, default=str)}, the one key both services pick a canonical-minimum row by (the read fold's {@code _dedup_referenced} and
+ * seed dedup in {@code event-log}, the write fold in {@code command-cli}; spec-kitty-events#377, #380). It is built from the decoded row
+ * ({@code Map}, {@code List}, {@code String}, {@code BigInteger}, {@code Double}, {@code Boolean}, null), as {@code to_dict} rebuilds it:
+ * a member {@code from_dict} does not read is dropped, a member it defaults is filled, {@code DoneEvidence} and {@code ReviewResult} are
+ * normalised ({@code to_dict} drops empty lists and a null {@code feedback_path}), a scalar actor is {@code str()}-coerced, a referenced
+ * row carries its {@code definition}, and the text is Python's {@code ensure_ascii} JSON (every non-ASCII character escaped). The
+ * keys are compared as text by code point, as Python's {@code min} compares them. A list or object actor is kept as it is (Python's
+ * {@code str()} of one is its {@code repr}).
  *
- * <p>{@link #isSeed} is {@code _is_reconstruction_seed}: the actor identity ({@code actor_identity_str}: a string verbatim, a structured
- * actor its {@code tool}, else its {@code role}, else empty) starts with {@code migration:}. It reads the raw value because the served
- * {@code Actor} drops a handle that does not fit the contract's shape.
- *
- * <p>{@link #key} is {@code _canonical_key}: {@code json.dumps(event.to_dict(), sort_keys=True, default=str)}, the key by which the
- * canonical-minimum of same-id seeds is chosen. The {@code to_dict} of the decoded event is rebuilt from the raw row, with the
- * normalisation of {@code DoneEvidence} and {@code ReviewResult} ({@code to_dict} drops empty lists and a null {@code feedback_path}).
- * It is built for a seed only.
+ * <p>The row must already be one the package's reader accepts; the key of any other row is not defined.
  */
-final class SeedKey {
+public final class CanonicalKey {
 
-  private static final String SEED_PREFIX = "migration:";
+  private CanonicalKey() {}
 
-  private SeedKey() {}
-
-  static boolean isSeed(Object actor) {
-    return identity(actor).startsWith(SEED_PREFIX);
-  }
-
-  private static String identity(Object actor) {
-    if (actor instanceof String text) {
-      return text;
-    }
-    if (actor instanceof Map<?, ?> record) {
-      if (record.get("tool") instanceof String tool && !tool.isEmpty()) {
-        return tool;
-      }
-      if (record.get("role") instanceof String role && !role.isEmpty()) {
-        return role;
-      }
-    }
-    return "";
-  }
-
-  static String key(Map<String, Object> row) {
+  /** {@code _canonical_key} of an accepted lane-transition row. */
+  public static String of(Map<String, Object> row) {
     Map<String, Object> dict = new LinkedHashMap<>();
     dict.put("event_id", row.get("event_id"));
     Object slug = row.get("mission_slug");
-    dict.put("mission_slug", RowClassifier.truthy(slug) ? slug : row.containsKey("feature_slug") ? row.get("feature_slug") : "");
+    dict.put("mission_slug", truthy(slug) ? slug : row.containsKey("feature_slug") ? row.get("feature_slug") : "");
     dict.put("wp_id", row.get("wp_id"));
     dict.put("from_lane", row.get("from_lane"));
     dict.put("to_lane", row.get("to_lane"));
@@ -59,19 +39,29 @@ final class SeedKey {
     dict.put("execution_mode", row.get("execution_mode"));
     dict.put("reason", row.get("reason"));
     dict.put("review_ref", row.get("review_ref"));
-    dict.put("evidence", RowClassifier.truthy(row.get("evidence")) ? evidence((Map<?, ?>) row.get("evidence")) : null);
+    dict.put("evidence", truthy(row.get("evidence")) ? evidence((Map<?, ?>) row.get("evidence")) : null);
     dict.put("policy_metadata", row.get("policy_metadata"));
-    if (RowClassifier.truthy(row.get("review_result"))) {
+    if (truthy(row.get("review_result"))) {
       dict.put("review_result", reviewResult((Map<?, ?>) row.get("review_result")));
     }
     if (row.get("mission_id") != null) {
       dict.put("mission_id", row.get("mission_id"));
     }
+    // A referenced row's to_dict carries its definition (spec-kitty-events#377), already checked to be exactly its three text members.
+    if (row.get("definition") != null) {
+      dict.put("definition", row.get("definition"));
+    }
+    return dumps(dict);
+  }
+
+  /** {@code json.dumps(value, sort_keys=True)} of decoded JSON, with Python's default separators and {@code ensure_ascii}. */
+  public static String dumps(Object value) {
     StringBuilder out = new StringBuilder();
-    dump(dict, out);
+    dump(value, out);
     return out.toString();
   }
 
+  /** {@code decode_actor}: a structured actor is copied with its key set; any other value is {@code str()}-coerced. */
   private static Object actor(Object value) {
     if (value instanceof Map<?, ?> record) {
       Map<String, Object> decoded = new LinkedHashMap<>();
@@ -84,7 +74,13 @@ final class SeedKey {
       }
       return decoded;
     }
-    return value;
+    return switch (value) {
+      case null -> "None";
+      case Boolean flag -> flag ? "True" : "False";
+      case BigInteger integer -> integer.toString();
+      case Double number -> pyFloat(number);
+      default -> value;
+    };
   }
 
   private static Map<String, Object> evidence(Map<?, ?> evidence) {
@@ -183,31 +179,11 @@ final class SeedKey {
   }
 
   private static void quote(String text, StringBuilder out) {
-    out.append('"');
-    for (int i = 0; i < text.length(); i++) {
-      char c = text.charAt(i);
-      switch (c) {
-        case '"' -> out.append("\\\"");
-        case '\\' -> out.append("\\\\");
-        case '\n' -> out.append("\\n");
-        case '\r' -> out.append("\\r");
-        case '\t' -> out.append("\\t");
-        case '\b' -> out.append("\\b");
-        case '\f' -> out.append("\\f");
-        default -> {
-          if (c >= ' ' && c <= '~') {
-            out.append(c);
-          } else {
-            out.append(String.format("\\u%04x", (int) c));
-          }
-        }
-      }
-    }
-    out.append('"');
+    out.append(PyText.jsonQuote(text));
   }
 
   /** Python's {@code float.__repr__}: the shortest digits, scientific below 1e-4 and from 1e16. */
-  static String pyFloat(double number) {
+  public static String pyFloat(double number) {
     if (Double.isNaN(number)) {
       return "NaN";
     }
@@ -227,5 +203,19 @@ final class SeedKey {
     }
     String plain = decimal.toPlainString();
     return sign + (plain.contains(".") ? plain : plain + ".0");
+  }
+
+  /** Python truthiness of a decoded JSON value. */
+  private static boolean truthy(Object value) {
+    return switch (value) {
+      case null -> false;
+      case Boolean flag -> flag;
+      case BigInteger integer -> integer.signum() != 0;
+      case Double number -> number != 0.0;
+      case String string -> !string.isEmpty();
+      case List<?> list -> !list.isEmpty();
+      case Map<?, ?> map -> !map.isEmpty();
+      default -> true;
+    };
   }
 }

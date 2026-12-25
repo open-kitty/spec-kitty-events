@@ -11,11 +11,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.speckitty.missionstatus.domain.model.Actor;
 import org.speckitty.missionstatus.domain.model.LedgerLine;
-import org.speckitty.missionstatus.domain.model.Lane;
-import org.speckitty.missionstatus.domain.model.LifecycleEvent;
+import org.speckitty.missionstatus.domain.model.MissionEvent;
 import org.speckitty.missionstatus.domain.model.LineKind;
 import org.speckitty.missionstatus.domain.model.MalformedReason;
-import org.speckitty.missionstatus.domain.model.StatusEvent;
+import org.speckitty.missionstatus.domain.model.ReferencedEvent;
+import org.speckitty.missionstatus.domain.model.DefinitionRef;
 import org.speckitty.missionstatus.domain.model.TailClassification;
 
 /**
@@ -25,7 +25,7 @@ import org.speckitty.missionstatus.domain.model.TailClassification;
 class LedgerLineDecoderTest {
 
   private static final String STATUS =
-      "{\"actor\":\"claude\",\"at\":\"2026-02-08T12:00:00+00:00\",\"event_id\":\"01HXYZ0000000000000000000B\",\"evidence\":null,"
+      "{\"actor\":\"claude\",\"at\":\"2026-02-08T12:00:00+00:00\",\"definition\":{\"lifecycle_id\":\"software-dev\",\"definition_ref\":\"charter:software-dev\",\"revision\":\"1\"},\"event_id\":\"01HXYZ0000000000000000000B\",\"evidence\":null,"
           + "\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"planned\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"}";
   private static final String LIFECYCLE =
       "{\"aggregate_id\":\"x\",\"event_id\":\"01HXYZ0000000000000000000C\",\"event_type\":\"MissionCreated\",\"timestamp\":\"2026-02-08T11:00:00+00:00\"}";
@@ -41,6 +41,15 @@ class LedgerLineDecoderTest {
 
   private static LineKind kindOf(String line) {
     return LedgerLineDecoder.decodeLine(1, bytes(line + "\n")).kind();
+  }
+
+  private static java.util.function.Consumer<LineKind> annotationOf(String wpId) {
+    return kind -> assertThat(kind).isInstanceOfSatisfying(LineKind.Annotation.class, annotation -> assertThat(annotation.wpId()).isEqualTo(wpId));
+  }
+
+  /** The Mission-level row a line decodes to. */
+  private static MissionEvent missionOf(String line) {
+    return ((LineKind.Mission) kindOf(line)).event();
   }
 
   // ---- framing, numbering, digest ---------------------------------------------------------------------------------------
@@ -69,8 +78,8 @@ class LedgerLineDecoderTest {
     assertThat(two.rawLineSha256()).isEqualTo(sha256(second));
     assertThat(one.byteLength()).isEqualTo(first.length);
     assertThat(two.byteLength()).isEqualTo(second.length);
-    assertThat(one.kind()).isInstanceOf(LineKind.Status.class);
-    assertThat(two.kind()).isInstanceOf(LineKind.Lifecycle.class);
+    assertThat(one.kind()).isInstanceOf(LineKind.Referenced.class);
+    assertThat(two.kind()).isInstanceOf(LineKind.Mission.class);
   }
 
   @Test
@@ -180,10 +189,10 @@ class LedgerLineDecoderTest {
       byte[] ledger = concat(bytes(STATUS + "\n"), bad, bytes("\n" + LIFECYCLE + "\n"));
       LedgerLineDecoder.Decoded decoded = LedgerLineDecoder.decode(ledger);
       assertThat(decoded.lines()).hasSize(3);
-      assertThat(decoded.lines().get(0).kind()).isInstanceOf(LineKind.Status.class);
+      assertThat(decoded.lines().get(0).kind()).isInstanceOf(LineKind.Referenced.class);
       assertThat(decoded.lines().get(1).kind()).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_UTF8));
       assertThat(decoded.lines().get(1).lineNumber()).isEqualTo(2);
-      assertThat(decoded.lines().get(2).kind()).isInstanceOf(LineKind.Lifecycle.class);
+      assertThat(decoded.lines().get(2).kind()).isInstanceOf(LineKind.Mission.class);
     }
   }
 
@@ -197,7 +206,7 @@ class LedgerLineDecoderTest {
   void validMultiByteTextIsFineAndHashedAsBytes() throws Exception {
     byte[] raw = bytes("{\"event_type\":\"X\",\"a\":\"\u00e9\u20ac\ud83d\ude00\"}\n");
     LedgerLine line = LedgerLineDecoder.decodeLine(1, raw);
-    assertThat(line.kind()).isEqualTo(new LineKind.Ignored());
+    assertThat(line.kind()).isInstanceOf(LineKind.Mission.class);
     assertThat(line.byteLength()).isEqualTo(raw.length);
     assertThat(line.rawLineSha256()).isEqualTo(sha256(raw));
   }
@@ -208,14 +217,14 @@ class LedgerLineDecoderTest {
   void duplicateKeysTheLastOneWinsLikePythonJsonLoads() {
     String lastIsLifecycle = "{\"event_type\":\"X\",\"event_type\":\"MissionCreated\",\"event_id\":\"e1\",\"timestamp\":\"t1\"}";
     String firstIsLifecycle = "{\"event_type\":\"MissionCreated\",\"event_type\":\"X\",\"event_id\":\"e1\",\"timestamp\":\"t1\"}";
-    assertThat(kindOf(lastIsLifecycle)).isEqualTo(new LineKind.Lifecycle(new LifecycleEvent("e1", "MissionCreated", "t1")));
-    assertThat(kindOf(firstIsLifecycle)).isEqualTo(new LineKind.Ignored());
+    assertThat(missionOf(lastIsLifecycle).eventType()).isEqualTo("MissionCreated");
+    assertThat(missionOf(firstIsLifecycle).eventType()).isEqualTo("X");
   }
 
   @Test
   void nanAndInfinityAreAcceptedLikePythonJsonLoadsButTheOtherSpellingsAreNot() {
     for (String accepted : List.of("NaN", "Infinity", "-Infinity")) {
-      assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + accepted + "}")).as(accepted).isEqualTo(new LineKind.Ignored());
+      assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + accepted + "}")).as(accepted).isInstanceOf(LineKind.Mission.class);
     }
     for (String rejected : List.of("+Infinity", "INF", "-INF", "+INF", "nan", "infinity", "-NaN", "+NaN")) {
       assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + rejected + "}")).as(rejected).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
@@ -240,9 +249,9 @@ class LedgerLineDecoderTest {
     String deep300 = "[".repeat(300) + "]".repeat(300);
     int over = 2 * ledger.getMaxNestingDepth();
     String deepOverDefault = "[".repeat(over) + "]".repeat(over);
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + deep300 + "}")).isEqualTo(new LineKind.Ignored());
+    assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + deep300 + "}")).isInstanceOf(LineKind.Mission.class);
     assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + deepOverDefault + "}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + "9".repeat(1000) + "}")).isEqualTo(new LineKind.Ignored());
+    assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + "9".repeat(1000) + "}")).isInstanceOf(LineKind.Mission.class);
     assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + "9".repeat(2000) + "}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
     assertThat(kindOf("{\"event_type\":\"X\",\"a\":0." + "9".repeat(2000) + "}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
 
@@ -256,7 +265,7 @@ class LedgerLineDecoderTest {
   @Test
   void numberFormsFollowPythonsGrammarAndLargeValuesAreFine() {
     for (String accepted : List.of("0", "-0", "1e5", "1E+2", "1.5e-3", "123456789012345678901234567890", "1e999", "-1.0")) {
-      assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + accepted + "}")).as(accepted).isEqualTo(new LineKind.Ignored());
+      assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + accepted + "}")).as(accepted).isInstanceOf(LineKind.Mission.class);
     }
     for (String rejected : List.of("01", "1.", ".5", "+1", "0x1", "1e", "--1", "1_0")) {
       assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + rejected + "}")).as(rejected).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
@@ -265,9 +274,9 @@ class LedgerLineDecoderTest {
 
   @Test
   void stringsAcceptEscapedLoneSurrogatesButNotRawControlCharactersLikePythonsStrictMode() {
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\ud800\"}")).isEqualTo(new LineKind.Ignored());
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\ud83d\\ude00\"}")).isEqualTo(new LineKind.Ignored());
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\u0000\"}")).isEqualTo(new LineKind.Ignored());
+    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\ud800\"}")).isInstanceOf(LineKind.Mission.class);
+    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\ud83d\\ude00\"}")).isInstanceOf(LineKind.Mission.class);
+    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\u0000\"}")).isInstanceOf(LineKind.Mission.class);
     assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\t\"}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
     assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\x\"}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
     assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\u12G4\"}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
@@ -293,7 +302,7 @@ class LedgerLineDecoderTest {
   @Test
   void nestingOfAHundredLevelsParses() {
     String nested = "{\"event_type\":\"X\",\"a\":" + "[".repeat(100) + "]".repeat(100) + "}";
-    assertThat(kindOf(nested)).isEqualTo(new LineKind.Ignored());
+    assertThat(kindOf(nested)).isInstanceOf(LineKind.Mission.class);
   }
 
   @Test
@@ -305,76 +314,94 @@ class LedgerLineDecoderTest {
   // ---- what a decoded row carries ---------------------------------------------------------------------------------------
 
   @Test
-  void aStatusRowCarriesTheMembersTheReducerReads() {
+  void aReferencedRowCarriesTheMembersTheReducerReads() {
     LineKind kind =
         kindOf(
             "{\"actor\":\"a\",\"at\":\"2026-02-08T12:00:00+00:00\",\"event_id\":\"E1\",\"execution_mode\":\"worktree\",\"force\":true,"
                 + "\"from_lane\":\"in_review\",\"to_lane\":\"canceled\",\"wp_id\":\"WP02\",\"reason\":\"because\",\"review_ref\":\"feedback://x\","
-                + "\"reason_source\":\"operator\",\"policy_metadata\":{\"agent\":\"claude\"}}");
+                + "\"reason_source\":\"operator\",\"policy_metadata\":{\"agent\":\"claude\"},"
+                + "\"definition\":{\"lifecycle_id\":\"l\",\"definition_ref\":\"d\",\"revision\":\"r\"}}");
     assertThat(kind)
-        .isEqualTo(new LineKind.Status(new StatusEvent("E1", "2026-02-08T12:00:00+00:00", "WP02", Lane.IN_REVIEW, Lane.CANCELED, true, "feedback://x", "because", "operator", "claude", new Actor("a", null, null))));
+        .usingRecursiveComparison()
+        .ignoringFields("event.detail")
+        .isEqualTo(
+            new LineKind.Referenced(
+                new ReferencedEvent(
+                    "E1", "2026-02-08T12:00:00+00:00", "WP02", "in_review", "canceled", new DefinitionRef("l", "d", "r"), true, "because", new Actor("a", null, null), new org.speckitty.missionstatus.domain.model.TransitionDetail(null, null, null))));
+    // what the history serves beyond the fold's members (spec-kitty-events#380)
+    assertThat(((LineKind.Referenced) kind).event().detail().policyMetadata()).containsExactly(java.util.Map.entry("agent", "claude"));
+    assertThat(((LineKind.Referenced) kind).event().detail().reviewVerdict()).isNull();
   }
 
   @Test
-  void forceFollowsPythonTruthinessAndOptionalMembersDefaultToNull() {
+  void forceFollowsPythonTruthinessAndTheReasonDefaultsToNull() {
     String base = STATUS.replace("\"force\":false", "\"force\":%s");
-    assertThat(((LineKind.Status) kindOf(base.formatted("true"))).event().force()).isTrue();
-    assertThat(((LineKind.Status) kindOf(base.formatted("1"))).event().force()).isTrue();
-    assertThat(((LineKind.Status) kindOf(base.formatted("\"yes\""))).event().force()).isTrue();
-    assertThat(((LineKind.Status) kindOf(base.formatted("[0]"))).event().force()).isTrue();
-    assertThat(((LineKind.Status) kindOf(base.formatted("1.5"))).event().force()).isTrue();
-    assertThat(((LineKind.Status) kindOf(base.formatted("NaN"))).event().force()).isTrue();
-    for (String falsy : List.of("false", "0", "0.0", "\"\"", "[]", "{}", "null")) {
-      assertThat(((LineKind.Status) kindOf(base.formatted(falsy))).event().force()).as(falsy).isFalse();
+    for (String truthy : List.of("true", "1", "\"yes\"", "[0]", "1.5", "NaN")) {
+      assertThat(((LineKind.Referenced) kindOf(base.formatted(truthy))).event().force()).as(truthy).isTrue();
     }
-    StatusEvent event = ((LineKind.Status) kindOf(STATUS)).event();
-    assertThat(event.reviewRef()).isNull();
-    assertThat(event.reason()).isNull();
-    assertThat(event.reasonSource()).isNull();
-    assertThat(event.claimAgent()).isNull();
+    for (String falsy : List.of("false", "0", "0.0", "\"\"", "[]", "{}", "null")) {
+      assertThat(((LineKind.Referenced) kindOf(base.formatted(falsy))).event().force()).as(falsy).isFalse();
+    }
+    assertThat(((LineKind.Referenced) kindOf(STATUS)).event().reason()).isNull();
   }
 
   @Test
   void optionalMembersOfTheWrongTypeDoNotRefuseTheLine() {
-    // Python reads them with .get() and accepts any value; only 'is not None' is ever asked of review_ref. Decision D7: a non-text
-    // review_ref keeps the line (and counts as present), the others read as absent.
-    StatusEvent event =
-        ((LineKind.Status)
-                kindOf(STATUS.replace("\"review_ref\":null", "\"review_ref\":5,\"reason_source\":5,\"policy_metadata\":{\"agent\":5}").replace("\"reason\":null", "\"reason\":5")))
+    // Python reads them with .get() and accepts any value. Decision D7: a non-text reason, a non-object policy_metadata read as absent.
+    ReferencedEvent event =
+        ((LineKind.Referenced) kindOf(STATUS.replace("\"review_ref\":null", "\"review_ref\":5,\"reason_source\":5,\"policy_metadata\":\"x\"").replace("\"reason\":null", "\"reason\":5")))
             .event();
-    assertThat(event.reviewRef()).isNotNull();
     assertThat(event.reason()).isNull();
-    assertThat(event.reasonSource()).isNull();
-    assertThat(event.claimAgent()).isNull();
-    StatusEvent notAnObject = ((LineKind.Status) kindOf(STATUS.replace("\"review_ref\":null", "\"policy_metadata\":\"x\""))).event();
-    assertThat(notAnObject.claimAgent()).isNull();
+    assertThat(event.detail().policyMetadata()).isNull();
   }
 
   @Test
   void aTimestampThatDoesNotParseIsKeptAsTextLikeParseDiaryDoes() {
-    // DD-79: parse_diary never parses 'at'; the reducer orders it as text. The instant is parsed only where lastActivityAt is derived
-    // (domain.readmodel.overview.Instants), which refuses it there. The codec keeps the text.
+    // DD-79: parse_diary never parses 'at'; the reducer orders it as text and the codec keeps the text.
     LineKind kind = kindOf(STATUS.replace("2026-02-08T12:00:00+00:00", "not-a-date"));
-    assertThat(((LineKind.Status) kind).event().at()).isEqualTo("not-a-date");
-    assertThat(kindOf(STATUS.replace("2026-02-08T12:00:00+00:00", ""))).isInstanceOf(LineKind.Status.class);
-    assertThat(kindOf(LIFECYCLE.replace("2026-02-08T11:00:00+00:00", "garbage"))).isEqualTo(new LineKind.Lifecycle(new LifecycleEvent("01HXYZ0000000000000000000C", "MissionCreated", "garbage")));
+    assertThat(((LineKind.Referenced) kind).event().at()).isEqualTo("not-a-date");
+    // a referenced row needs a non-empty text at (the package refuses an empty one)
+    assertThat(kindOf(STATUS.replace("2026-02-08T12:00:00+00:00", ""))).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
+    assertThat(missionOf(LIFECYCLE.replace("2026-02-08T11:00:00+00:00", "garbage")).at()).isEqualTo("garbage");
   }
 
   @Test
-  void aLifecycleRowKeepsItsTimestampAsItsInstant() {
-    assertThat(kindOf(LIFECYCLE)).isEqualTo(new LineKind.Lifecycle(new LifecycleEvent("01HXYZ0000000000000000000C", "MissionCreated", "2026-02-08T11:00:00+00:00")));
-    for (String type : List.of("MissionCreated", "SpecifyStarted", "SpecifyCompleted", "PlanStarted", "PlanCompleted", "TasksStarted", "TasksCompleted")) {
-      assertThat(kindOf(LIFECYCLE.replace("MissionCreated", type))).as(type).isInstanceOf(LineKind.Lifecycle.class);
+  void aMissionLevelRowIsRecordedWholeWithItsIdTypeAndTimestampReadForAddressing() {
+    MissionEvent created = missionOf(LIFECYCLE);
+    assertThat(created.eventId()).isEqualTo("01HXYZ0000000000000000000C");
+    assertThat(created.eventType()).isEqualTo("MissionCreated");
+    assertThat(created.at()).isEqualTo("2026-02-08T11:00:00+00:00");
+    assertThat(created.row()).containsEntry("aggregate_id", "x").containsEntry("event_type", "MissionCreated").hasSize(4);
+    // every type is recorded: Events keeps no list of Mission-level types
+    for (String type : List.of("MissionCreated", "SpecifyStarted", "TasksCompleted", "WPCreated", "DecisionPointOpened", "SomethingNew")) {
+      assertThat(missionOf(LIFECYCLE.replace("MissionCreated", type)).eventType()).as(type).isEqualTo(type);
     }
-    assertThat(kindOf(LIFECYCLE.replace("MissionCreated", "WPCreated"))).isEqualTo(new LineKind.Ignored());
+  }
+
+  @Test
+  void aMissionLevelRowWithoutTextAddressingMembersIsStillRecordedWithThemNull() {
+    MissionEvent bare = missionOf("{\"event_type\":5,\"event_id\":7,\"timestamp\":null}");
+    assertThat(bare.eventId()).isNull();
+    assertThat(bare.eventType()).isNull();
+    assertThat(bare.at()).isNull();
+    assertThat(bare.row()).containsKey("event_type");
+    // the type falls back to type, then event_name; the time to at
+    MissionEvent retro = missionOf("{\"type\":\"RetrospectiveCaptured\",\"event_id\":\"r1\",\"at\":\"2026-02-08T11:00:00+00:00\"}");
+    assertThat(retro.eventType()).isEqualTo("RetrospectiveCaptured");
+    assertThat(retro.at()).isEqualTo("2026-02-08T11:00:00+00:00");
+    assertThat(missionOf("{\"event_name\":\"retrospective.started\"}").eventType()).isEqualTo("retrospective.started");
+    assertThat(missionOf("{\"event_type\":\"A\",\"type\":\"B\",\"timestamp\":\"t\",\"at\":\"u\"}")).extracting(MissionEvent::eventType, MissionEvent::at).containsExactly("A", "t");
   }
 
   @Test
   void anEventTypeRowThatAlsoHasLaneFieldsIsNonLaneToPythonsPartitionAndSoNotAStatusRow() {
     // parse_diary / the CLI partition skip any row with an 'event_type' key before reading lanes. The oracle's stream builder looks at
     // 'to_lane' first, so for this odd shape the two halves of Python disagree; the codec follows the reducer's partition.
-    assertThat(kindOf(STATUS.replace("{", "{\"event_type\":\"DecisionPointOpened\","))).isEqualTo(new LineKind.Ignored());
-    assertThat(kindOf(STATUS.replace("{", "{\"event_type\":\"MissionCreated\",\"timestamp\":\"t\","))).isEqualTo(new LineKind.Lifecycle(new LifecycleEvent("01HXYZ0000000000000000000B", "MissionCreated", "t")));
+    assertThat(kindOf(STATUS.replaceFirst("\\{", "{\"event_type\":\"DecisionPointOpened\","))).isInstanceOf(LineKind.Mission.class);
+    MissionEvent odd = missionOf(STATUS.replaceFirst("\\{", "{\"event_type\":\"MissionCreated\",\"timestamp\":\"t\","));
+    assertThat(odd.eventId()).isEqualTo("01HXYZ0000000000000000000B");
+    assertThat(odd.at()).isEqualTo("t");
+    assertThat(odd.row()).containsEntry("to_lane", "claimed");
   }
 
   // ---- annotation rows (operator ruling 2026-10-11) ----------------------------------------------------------------------
@@ -384,9 +411,14 @@ class LedgerLineDecoderTest {
   }
 
   @Test
-  void anAnnotationRowIsAKindAnnotationRowAndItsWorkPackageIsItsWpId() {
-    assertThat(kindOf(annotation("\"WP09\"", "{\"note\":\"hello\"}"))).isEqualTo(new LineKind.Annotation("WP09"));
-    assertThat(kindOf(annotation("\"WP09\"", "{}"))).isEqualTo(new LineKind.Annotation("WP09"));
+  void anAnnotationRowIsAKindAnnotationRowRecordedWithItsIdTimeActorAndDelta() {
+    LineKind.Annotation annotation = (LineKind.Annotation) kindOf(annotation("\"WP09\"", "{\"note\":\"hello\"}"));
+    assertThat(annotation.wpId()).isEqualTo("WP09");
+    assertThat(annotation.eventId()).isEqualTo("01HXYZ0000000000000000000A");
+    assertThat(annotation.at()).isEqualTo("2026-02-08T12:00:01+00:00");
+    assertThat(annotation.actor()).isEqualTo(Actor.ofText("claude"));
+    assertThat(annotation.delta()).containsExactly(java.util.Map.entry("note", "hello"));
+    assertThat(kindOf(annotation("\"WP09\"", "{}"))).satisfies(annotationOf("WP09"));
   }
 
   @Test
@@ -395,7 +427,7 @@ class LedgerLineDecoderTest {
     for (String wpId : List.of("5", "null", "true", "false", "1.5", "1e16", "123456789012345678901234567890", "[1]", "{}")) {
       assertThat(kindOf(annotation(wpId, "{}"))).as(wpId).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
     }
-    assertThat(kindOf(annotation("\"5\"", "{}"))).isEqualTo(new LineKind.Annotation("5"));
+    assertThat(kindOf(annotation("\"5\"", "{}"))).satisfies(annotationOf("5"));
   }
 
   @Test
@@ -405,23 +437,25 @@ class LedgerLineDecoderTest {
       assertThat(kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", at))).as(at).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
     }
     for (String at : List.of("5", "null", "\"not a date\"")) {
-      assertThat(kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", at))).as(at).isEqualTo(new LineKind.Annotation("WP09"));
+      assertThat(kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", at))).as(at).satisfies(annotationOf("WP09"));
     }
+    // an at that is not text is recorded as absent: the feed cannot serve it as written
+    assertThat(((LineKind.Annotation) kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", "5"))).at()).isNull();
   }
 
   @Test
   void aKindOnARowThatIsNotAnnotationIsAnUnknownKindWhateverItsType() {
     for (String kind : List.of("\"decision\"", "\"\"", "\"ANNOTATION\"", "0", "false", "[]", "{}")) {
-      assertThat(kindOf(STATUS.replace("{", "{\"kind\":" + kind + ","))).as(kind).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
+      assertThat(kindOf(STATUS.replaceFirst("\\{", "{\"kind\":" + kind + ","))).as(kind).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
     }
-    // A null kind is no kind: the row is read as a status row.
-    assertThat(kindOf(STATUS.replace("{", "{\"kind\":null,"))).isInstanceOf(LineKind.Status.class);
+    // A null kind is no kind: the row is read as a lane row.
+    assertThat(kindOf(STATUS.replaceFirst("\\{", "{\"kind\":null,"))).isInstanceOf(LineKind.Referenced.class);
   }
 
   @Test
   void anAnnotationEventIdIsAUlidAndPythonsDollarAcceptsOneTrailingNewline() {
     String ok = annotation("\"WP09\"", "{}");
-    assertThat(kindOf(ok.replace("01HXYZ0000000000000000000A", "01HXYZ0000000000000000000A\\n"))).isEqualTo(new LineKind.Annotation("WP09"));
+    assertThat(kindOf(ok.replace("01HXYZ0000000000000000000A", "01HXYZ0000000000000000000A\\n"))).satisfies(annotationOf("WP09"));
     for (String bad : List.of("01hxyz0000000000000000000a", "01HXYZ", "01HXYZ0000000000000000000AA", "IIIIIIIIIIIIIIIIIIIIIIIIII", "LLLLLLLLLLLLLLLLLLLLLLLLLL", "OOOOOOOOOOOOOOOOOOOOOOOOOO", "UUUUUUUUUUUUUUUUUUUUUUUUUU", "01HXYZ0000000000000000000A\\n\\n")) {
       assertThat(kindOf(ok.replace("01HXYZ0000000000000000000A", bad))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
     }
@@ -443,10 +477,10 @@ class LedgerLineDecoderTest {
   void anAnnotationActorMustBeAScalarOrAFullStructuredBinding() {
     String ok = annotation("\"WP09\"", "{}");
     String full = "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":\"d\"}";
-    assertThat(kindOf(ok.replace("\"claude\"", full))).isEqualTo(new LineKind.Annotation("WP09"));
-    assertThat(kindOf(ok.replace("\"claude\"", "{\"role\":null,\"profile\":null,\"tool\":null,\"model\":null}"))).isEqualTo(new LineKind.Annotation("WP09"));
-    assertThat(kindOf(ok.replace("\"claude\"", "5"))).isEqualTo(new LineKind.Annotation("WP09"));
-    assertThat(kindOf(ok.replace("\"claude\"", "null"))).isEqualTo(new LineKind.Annotation("WP09"));
+    assertThat(kindOf(ok.replace("\"claude\"", full))).satisfies(annotationOf("WP09"));
+    assertThat(kindOf(ok.replace("\"claude\"", "{\"role\":null,\"profile\":null,\"tool\":null,\"model\":null}"))).satisfies(annotationOf("WP09"));
+    assertThat(kindOf(ok.replace("\"claude\"", "5"))).satisfies(annotationOf("WP09"));
+    assertThat(kindOf(ok.replace("\"claude\"", "null"))).satisfies(annotationOf("WP09"));
     for (String bad : List.of("{\"role\":\"a\"}", "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":\"d\",\"x\":\"e\"}", "{\"role\":1,\"profile\":\"b\",\"tool\":\"c\",\"model\":\"d\"}")) {
       assertThat(kindOf(ok.replace("\"claude\"", bad))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
     }
@@ -467,10 +501,10 @@ class LedgerLineDecoderTest {
     }
     accepted.add("{\"role\":\"a\",\"profile\":null,\"tool\":\"c\",\"model\":\"d\",\"profile_source\":null}");
     for (String actor : accepted) {
-      assertThat(kindOf(status.replace("\"claude\"", actor))).as(actor).isInstanceOf(LineKind.Status.class);
-      assertThat(kindOf(annotation.replace("\"claude\"", actor))).as(actor).isEqualTo(new LineKind.Annotation("WP09"));
+      assertThat(kindOf(status.replace("\"claude\"", actor))).as(actor).isInstanceOf(LineKind.Referenced.class);
+      assertThat(kindOf(annotation.replace("\"claude\"", actor))).as(actor).satisfies(annotationOf("WP09"));
     }
-    assertThat(((LineKind.Status) kindOf(status.replace("\"claude\"", accepted.getFirst()))).event().actor()).isEqualTo(new Actor("c", "a", "b"));
+    assertThat(((LineKind.Referenced) kindOf(status.replace("\"claude\"", accepted.getFirst()))).event().actor()).isEqualTo(new Actor("c", "a", "b"));
 
     List<String> refused =
         List.of(
@@ -489,12 +523,13 @@ class LedgerLineDecoderTest {
 
   @Test
   void anAnnotationDeltaIsValidatedLikeWPInnerStateDeltaFromDict() {
-    for (String ok : List.of("{}", "{\"subtasks\":{\"T001\":\"done\"}}", "{\"subtasks\":null}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\",\"reason\":\"d\"}}", "{\"review\":null}", "{\"review\":{\"at\":null,\"actor\":null,\"wp_id\":null,\"reason\":null}}",
+    for (String ok : List.of("{}", "{\"subtasks\":{\"T001\":\"done\"}}", "{\"subtasks\":{\"T001\":\"finished\",\"T002\":\"drafted\"}}", "{\"subtasks\":null}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\",\"reason\":\"d\"}}", "{\"review\":null}", "{\"review\":{\"at\":null,\"actor\":null,\"wp_id\":null,\"reason\":null}}",
         "{\"shell_pid\":12}", "{\"shell_pid\":\"12\"}", "{\"shell_pid\":\" +1_2 \"}", "{\"shell_pid\":1.5}", "{\"shell_pid\":true}", "{\"shell_pid\":null}", "{\"shell_pid\":\"\u0661\u0662\"}",
         "{\"tracker_refs\":[\"a\"]}", "{\"tracker_refs\":\"ab\"}", "{\"tracker_refs\":{\"a\":1}}", "{\"tracker_refs_replace\":[]}", "{\"release_runtime_claim\":true}", "{\"release_runtime_claim\":false}", "{\"release_runtime_claim\":null}", "{\"agent\":5,\"role\":[1],\"model\":{\"a\":1}}", "{\"zzz\":1}")) {
-      assertThat(kindOf(annotation("\"WP09\"", ok))).as(ok).isEqualTo(new LineKind.Annotation("WP09"));
+      assertThat(kindOf(annotation("\"WP09\"", ok))).as(ok).satisfies(annotationOf("WP09"));
     }
-    for (String bad : List.of("{\"subtasks\":{\"T001\":\"finished\"}}", "{\"subtasks\":[\"a\"]}", "{\"subtasks\":\"x\"}", "{\"review\":{}}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\"}}", "{\"review\":\"x\"}",
+    // #382: a subtask status is an open name (open_state_name): any non-empty text with no whitespace or non-printable character
+    for (String bad : List.of("{\"subtasks\":{\"T001\":\"\"}}", "{\"subtasks\":{\"T001\":\"in review\"}}", "{\"subtasks\":{\"T001\":\"a\\u0007\"}}", "{\"subtasks\":{\"T001\":5}}", "{\"subtasks\":{\"T001\":null}}", "{\"subtasks\":[\"a\"]}", "{\"subtasks\":\"x\"}", "{\"review\":{}}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\"}}", "{\"review\":\"x\"}",
         "{\"shell_pid\":\"abc\"}", "{\"shell_pid\":\"1__2\"}", "{\"shell_pid\":\"_12\"}", "{\"shell_pid\":\"\"}", "{\"shell_pid\":[]}", "{\"shell_pid\":{}}", "{\"shell_pid\":NaN}", "{\"shell_pid\":Infinity}",
         "{\"tracker_refs\":5}", "{\"tracker_refs\":true}", "{\"tracker_refs_replace\":5}", "{\"tracker_refs\":1.5}", "5", "null", "[]", "\"x\"",
         // #298 / #328: release_runtime_claim is a boolean or null; anything else is refused, not bool()-coerced.
@@ -505,8 +540,8 @@ class LedgerLineDecoderTest {
 
   @Test
   void anAnnotationWithAnEventTypeKeyIsStillAnAnnotationBecauseTheKindIsReadFirst() {
-    assertThat(kindOf(withFirst(annotation("\"WP09\"", "{}"), "\"event_type\":\"MissionCreated\","))).isEqualTo(new LineKind.Annotation("WP09"));
-    assertThat(kindOf(withFirst(annotation("\"WP09\"", "{}"), "\"event_name\":\"retrospective.x\","))).isEqualTo(new LineKind.Annotation("WP09"));
+    assertThat(kindOf(withFirst(annotation("\"WP09\"", "{}"), "\"event_type\":\"MissionCreated\","))).satisfies(annotationOf("WP09"));
+    assertThat(kindOf(withFirst(annotation("\"WP09\"", "{}"), "\"event_name\":\"retrospective.x\","))).satisfies(annotationOf("WP09"));
   }
 
   // ---- evidence and review_result of a status row ------------------------------------------------------------------------
@@ -516,7 +551,7 @@ class LedgerLineDecoderTest {
     String review = "{\"review\":{\"reviewer\":\"r\",\"verdict\":\"approved\",\"reference\":\"ref\"}";
     for (String ok : List.of("null", "{}", "[]", "0", "\"\"", "false", review + "}", review + ",\"repos\":[{\"repo\":\"a\",\"branch\":\"b\",\"commit\":\"c\"}]}", review + ",\"repos\":[]}", review + ",\"repos\":{}}", review + ",\"repos\":\"\"}",
         review + ",\"verification\":[{\"command\":\"c\",\"result\":\"pass\",\"summary\":\"s\"}]}")) {
-      assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"evidence\":" + ok))).as(ok).isInstanceOf(LineKind.Status.class);
+      assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"evidence\":" + ok))).as(ok).isInstanceOf(LineKind.Referenced.class);
     }
     for (String bad : List.of("\"x\"", "5", "true", "[1]", "{\"repos\":[]}", "{\"review\":null}", "{\"review\":\"x\"}", "{\"review\":{\"reviewer\":\"r\",\"verdict\":\"v\"}}", review + ",\"repos\":null}", review + ",\"repos\":[{\"repo\":\"a\",\"branch\":\"b\"}]}",
         review + ",\"repos\":[\"abc\"]}", review + ",\"repos\":{\"a\":1}}", review + ",\"repos\":\"abc\"}", review + ",\"repos\":5}", review + ",\"verification\":[{\"command\":\"c\"}]}", review + ",\"verification\":null}")) {
@@ -528,7 +563,7 @@ class LedgerLineDecoderTest {
   void aReviewResultIsValidatedOnlyWhenTruthy() {
     String ok = "{\"reviewer\":\"r\",\"verdict\":\"approved\",\"reference\":\"ref\"}";
     for (String good : List.of("{}", ok, "{\"reviewer\":\"r\",\"verdict\":\"v\",\"reference\":\"x\",\"feedback_path\":\"p\"}", "null", "0", "[]")) {
-      assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"review_result\":" + good + ",\"evidence\":null"))).as(good).isInstanceOf(LineKind.Status.class);
+      assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"review_result\":" + good + ",\"evidence\":null"))).as(good).isInstanceOf(LineKind.Referenced.class);
     }
     for (String bad : List.of("{\"reviewer\":\"r\"}", "\"x\"", "5", "true", "[1]")) {
       assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"review_result\":" + bad + ",\"evidence\":null"))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
