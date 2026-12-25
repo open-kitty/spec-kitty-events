@@ -1,6 +1,6 @@
 ---
 title: 'ADR-0007: the write service commits coordination status onto the branch ref by compare-and-swap'
-description: 'Accepted: the write service commits coordination status onto refs/heads/<coord> by compare-and-swap, no worktree. Amended 2026-12-25: the caller names the ledger.'
+description: 'Withdrawn 2026-12-25 (#404): the write service models no Git commit or publication; it appends to the ledger the caller names under a configured root.'
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: ADR
@@ -15,11 +15,17 @@ related:
 
 # ADR-0007: the write service commits coordination status onto the branch ref by compare-and-swap
 
-**Status:** Accepted (2026-11-08; accepted by the maintainer on 2026-11-07). Written for slice S9
+**Status:** Withdrawn (2026-12-25, #404; accepted 2026-11-08, by the maintainer on 2026-11-07). Written for slice S9
 ([spec-kitty/spec-kitty#7284](https://github.com/spec-kitty/spec-kitty/issues/7284)) of the
 epic "Lane and worktree model hardening"
 ([spec-kitty/spec-kitty#7276](https://github.com/spec-kitty/spec-kitty/issues/7276)), on the
 operator rulings of 2026-11-06 recorded there.
+
+**Withdrawn 2026-12-25 (#404):** the write service commits nothing. `coordination_ref_commit`,
+`destinationRef` and the coordination refusal codes are removed from `mission-write`, and the service
+appends to the ledger the caller names under a configured root; committing and publishing that log
+are Core's. See [Amendment of 2026-12-25 (#404): no Git commit or publication](#amendment-of-2026-12-25-404-no-git-commit-or-publication).
+The amendment below it, of the same day, is kept as the step that preceded it.
 
 **Amended 2026-12-25:** the services no longer resolve Core's coordination topology; the caller
 names the ledger. D-4's "the service resolves the Mission's `coordination_branch` itself" is
@@ -398,3 +404,45 @@ worktree) is Core's placement decision. Core names it; the services do not work 
 **Unchanged.** D-1 (the commit built from git objects), D-2 (the compare-and-swap ref update),
 D-3 (the checkout guard), D-5 (git as a subprocess through the `GitPort`) and the ref checks of
 D-4.
+
+## Amendment of 2026-12-25 (#404): no Git commit or publication
+
+**Technical Story:** [#404](https://github.com/open-kitty/spec-kitty-events/issues/404), a prerequisite
+of #402.
+
+**Rulings.** The architect disposition of 25 December 2026 (sections E and F, confirmed by the
+Operator and the Navigator): "Service-backed recording does not transfer Git commit or publication
+responsibilities to Events"; "The caller supplies the ledger location within the service's
+authorised storage boundary"; "Events must not discover its records by interpreting Core's
+directory conventions, 'meta.json', or Git topology"; "The lock protects the actual ledger resource".
+The Operator's rulings of the same day for #404, first-hand: the storage boundary is a configured
+root (no git, no per-git-common-dir identity, no `git rev-parse`); Mission identity comes from the
+ledger's rows, never `meta.json`; the lock is Events-owned and scoped to the ledger file; and
+`writeSurface: coordination_ref_commit` and `destinationRef` leave the contract.
+
+**What changes.**
+
+- **D-1 to D-7 are withdrawn.** The service builds no commit, moves no ref and runs no git
+  (`RootCheckout`, which asked `git rev-parse` at startup, is removed, and an architecture rule now
+  forbids process creation in the service). `mission-write` `1.0.2-SNAPSHOT` drops
+  `WriteSurface`, `RequestContext.checkout`, `RequestContext.writeSurface`,
+  `RequestContext.destinationRef`, `DurabilityAck.statusCommit` and the ten coordination, placement
+  and commit refusal codes (`contracts/mission-write/CHANGELOG.md`).
+- **Where the ledger is.** `serve --root <dir> --state-dir <dir>` replaces `--git-common-dir`. A
+  request's `missionDirectory` is relative to the root and accepted when its real path is a
+  directory under the root's real path; a coordination worktree under the root
+  (`.worktrees/<name>/...`) is such a directory. The service writes the status log there; Core
+  commits it on whatever branch that checkout holds.
+- **Whose ledger it is.** No `kitty-specs/*/meta.json` scan: a log holding a row whose `mission_id`
+  is another Mission's is `404 MISSION_NOT_FOUND`; an empty or absent log has nothing to contradict,
+  and the first write creates it.
+- **The lock.** `<missionDirectory>/status.events.jsonl.lock`, beside the ledger, replaces Core's
+  `<gcd>/spec-kitty-locks/<basename>.status.lock`. **A Core writer that still appends to the log
+  directly is no longer excluded by the service.** That is accepted under the Operator's "services
+  only" ruling (Core writes status rows through the service and its client); until Core has moved,
+  a direct Core append and a service write can interleave.
+
+**Consequences.** The previous amendment's "until it lands, `coordination_ref_commit` stays refused"
+is moot: the surface is gone. Coordination is Core's placement: Core names the checkout's Mission
+directory under the root and commits there.
+

@@ -89,8 +89,9 @@ decoded.
 
 ## Call the write service
 
-The write service publishes its port and bearer token in `endpoint.json` under the git common
-dir (`contracts/mission-write/LAUNCHER.md`). Operations that change state take the
+The write service publishes its port and bearer token in `endpoint.json` in the state directory
+its launcher names with `--state-dir` (`contracts/mission-write/LAUNCHER.md`; Core's launcher names
+`<git common dir>/spec-kitty-write-service`). Operations that change state take the
 `Spec-Kitty-Write-Protocol` header as their first argument after the path parameters:
 
 ```python
@@ -99,7 +100,7 @@ import json
 import openkitty_events_mission_write_client as client
 from openkitty_events_mission_write_client.models.transition_unit import TransitionUnit
 
-endpoint = json.load(open(".git/spec-kitty-write-service/endpoint.json"))
+endpoint = json.load(open("<state directory>/endpoint.json"))
 # Each transition row carries the definition it was made under (Events 13); a row without one is refused.
 configuration = client.Configuration(
     host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
@@ -110,11 +111,14 @@ with client.ApiClient(configuration) as api_client:
     ack = client.WorkPackagesApi(api_client).record_work_package_transition(mission_id, 1, unit)
 ```
 
-**Being removed (#404):** the `coordination_ref_commit` value of `RequestContext.write_surface`
-(`writeSurface` on the wire) and `RequestContext.destination_ref` (`destinationRef`) are still in the mission-write
-client generated today, and [#404](https://github.com/open-kitty/spec-kitty-events/issues/404)
-removes both. Do not build on them. No service release carries the client wheels before #404
-lands.
+**Removed (#404):** `RequestContext` is `actor` and `mission_directory` (`missionDirectory` on the
+wire), the Mission directory relative to the root the service was started on. `RequestContext.write_surface`
+(`writeSurface`, and its `WriteSurface` enum class), `RequestContext.destination_ref` (`destinationRef`),
+`RequestContext.checkout` and `DurabilityAck.status_commit` (`statusCommit`) are gone from the contract
+and so from the mission-write client ([#404](https://github.com/open-kitty/spec-kitty-events/issues/404)):
+the service models no Git commit or publication. A `TRANSITION_REJECTED` refusal (409, `type`
+`urn:spec-kitty:write-refusal:stale_from_lane`) means the record moved on since you read it: re-read
+it and decide again; never retry the same row.
 
 A refusal raises `client.ApiException` (a subclass per status, such as `ConflictException`); its
 `body` is the `WriteRefusal` problem document, which `WriteRefusal.from_json(error.body)` decodes.

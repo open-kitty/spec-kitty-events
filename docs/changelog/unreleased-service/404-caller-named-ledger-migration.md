@@ -1,0 +1,5 @@
+---
+section: Migration
+---
+
+- For Core's launcher and client (#404): start the write service with `serve --root <repository root> --state-dir <gcd>/spec-kitty-write-service` (the endpoint stays where the launcher reads it), compare the handshake's `repositoryId` with the SHA-256 of the root's real path, send `context` as `{"actor", "missionDirectory"}` with the Mission directory relative to that root (the coordination worktree's Mission directory when the status lives there), commit and publish the log yourself, write every status row through the service (its lock is no longer Core's), and on `409 TRANSITION_REJECTED` (`stale_from_lane`) re-read the record and decide again. A ledger's first row should carry `mission_id`: until one does, the services have nothing to check a request's Mission against. The Python write client loses `RequestContext.checkout`, `RequestContext.write_surface`, `RequestContext.destination_ref`, the `WriteSurface` class and `DurabilityAck.status_commit`; the read client's `MissionOverview` keeps its fields and the unserved `MissionDetail` loses the `meta.json` ones.

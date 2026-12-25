@@ -561,12 +561,13 @@ explicit repair operation does, and an operator runs it. The operation is
 
 ```bash
 GCD="$(git rev-parse --path-format=absolute --git-common-dir)"
-MISSION_DIR="kitty-specs/<mission-slug>"                  # the Mission's directory, relative to the checkout
+MISSION_DIR="kitty-specs/<mission-slug>"                  # the Mission's directory, relative to the service's root
 tail -c 1 "$MISSION_DIR/status.events.jsonl" | od -An -c
 ```
 
-Then check that no writer holds the log. The repair takes the same Mission lock a write takes, but
-a writer outside the service (a stray core process, an editor) is not bound by it. The command
+Then check that no writer holds the log. The repair takes the same ledger lock a write takes
+(`status.events.jsonl.lock` beside the log, #404), but a writer outside the service (a core process
+that still appends directly, an editor) is not bound by it. The command
 must print nothing:
 
 ```bash
@@ -578,8 +579,9 @@ If it lists a process, wait for it or stop it, and check again before you call t
 ### Call the operation with curl
 
 Until core's repair verb ships (spec-kitty/spec-kitty#7482, linked to spec-kitty/spec-kitty#6195),
-call the operation directly. The write service keeps its port and token in `endpoint.json`, in
-`<git common dir>/spec-kitty-write-service/` (`LAUNCHER.md`, "Single instance"). The file holds
+call the operation directly. The write service keeps its port and token in `endpoint.json`, in the
+state directory its launcher named (`LAUNCHER.md`, "Single instance"; core's launcher names
+`<git common dir>/spec-kitty-write-service/`). The file holds
 `host` (always `127.0.0.1`), `port`, `token`, `instance_id` and `pid`. Read `port` and `token` from
 it, and never paste the token into a log or a chat.
 
@@ -594,13 +596,14 @@ printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" | curl -sS --config - -X
   "http://127.0.0.1:$PORT/api/v1/missions/$MISSION_ID/status-log-repairs" \
   -H "Spec-Kitty-Write-Protocol: 1" \
   -H "Content-Type: application/json" \
-  -d "{\"context\": {\"actor\": \"<your-actor>\", \"checkout\": \".\", \"missionDirectory\": \"$MISSION_DIR\", \"writeSurface\": \"checkout_append\", \"destinationRef\": null}}"
+  -d "{\"context\": {\"actor\": \"<your-actor>\", \"missionDirectory\": \"$MISSION_DIR\"}}"
 unset TOKEN
 ```
 
-The request body has one member, `context`. Its `actor` is any non-empty string. `checkout` is `.`
-for the repository root checkout, and `destinationRef` is `null`. The `missionId` in the path is the
-`mission_id` in the Mission's `meta.json`.
+The request body has one member, `context`: `actor` (any non-empty string) and `missionDirectory`,
+relative to the root the service was started on (a coordination worktree's Mission directory under
+the root included). The `missionId` in the path is the Mission's id; the log's rows must not name
+another Mission (#404).
 
 A `200` answer has one of three actions. The fields are `repaired`, `action`, `movedBytes`,
 `quarantinedFile` and `readableAfterRepair`:
@@ -614,9 +617,10 @@ A `200` answer has one of three actions. The fields are `repaired`, `action`, `m
 Other answers:
 
 - `401 WRITE_TOKEN_INVALID`: the token is wrong. Read the endpoint file again.
-- `404 MISSION_NOT_FOUND`: no `meta.json` has this `mission_id`.
-- `409 STATUS_LOCK_HELD`: the Mission lock was not free within the 10 s budget. Retry later.
-- `422 WRITE_LOCATION_UNVERIFIED`: a coordination-routed Mission. See the limit below.
+- `404 MISSION_NOT_FOUND`: the directory does not exist under the root, or the log holds rows of
+  another Mission.
+- `409 STATUS_LOCK_HELD`: the ledger lock was not free within the 10 s budget. Retry later.
+- `422 WRITE_LOCATION_UNVERIFIED`: the directory resolves outside the service's root.
 - `503 SERVICE_BUSY` (retry after 1 s), or `503 SERVICE_DRAINING` (read the endpoint file again;
   the service is stopping).
 - `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`: the repair failed, and no byte was lost. The
@@ -635,11 +639,12 @@ Other answers:
   unit then answers `409 EVENT_ID_CONFLICT`, because some of its `event_id`s are present and some
   are not. Re-issue the unit with new `event_id`s.
 
-### Limit: coordination-routed Missions
+### Coordination-routed Missions
 
-Until migration step 4 serves the coordination ref, the operation answers
-`422 WRITE_LOCATION_UNVERIFIED` for a coordination-routed Mission. For such a Mission the remedy is
-manual.
+Since #404 the operation repairs a coordination worktree's log like any other: name its Mission
+directory, relative to the service's root (`.worktrees/<mission>-coord/kitty-specs/<mission>`), as
+`MISSION_DIR`. The manual remedy below is for a service older than #404, which answers
+`422 WRITE_LOCATION_UNVERIFIED` there.
 
 **[operator]** First find the log core actually writes for this Mission. A coordination-routed
 Mission's status is written through its coordination worktree (ADR-0007: today under

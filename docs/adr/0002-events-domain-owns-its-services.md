@@ -176,6 +176,13 @@ and the existing code moves here with its history.
    fixtures are this repository's contract. The lock-interop peer is the one test-only peer
    left; it is interoperability of the lock protocol, not output parity. The rest of this
    decision is unchanged.
+
+   **Amended 2026-12-25 (#404).** The write service no longer takes core's status lock: it takes
+   the ledger's own `<ledger>.lock` (Operator ruling "Events lock by the ledger"), so the
+   status-log interop test that held the service to exclusion with core's status writer is
+   retired; `LedgerLockProcessTest` tests the new lock's own guarantee without core. The
+   lock-interop spike against the pinned core stays: it tests the lock primitive the glossary
+   ledger's torn-tail repair shares with core's Python repair.
 5. **Work moves with ownership.** Queued Java work on these services is retargeted to this
    repository: issues are transferred, or split into a core half and an events half. The
    issue table lives in the cutover runbook, not in this record. At cutover core issue
@@ -189,7 +196,8 @@ a simple ledger", "Ledger checks only", "Records plus factual views"), and as wa
 ADR-0008 sets the boundary:
 
 - **The write service** (`command-cli`, contract `mission-write`) checks only a row's form, its
-  identity (a well-formed work package id, the Mission found by its `meta.json`), its timestamp
+  identity (a well-formed work package id; since #404, the Mission named by the ledger's own rows,
+  never by `meta.json`), its timestamp
   (the `at` gate), its continuity with the record (`from_lane` names the state held) and its
   durability (lock, append, fsync, read-back). It runs no lane state machine, guard, claim
   rule or dependency gate, and reads no task file.

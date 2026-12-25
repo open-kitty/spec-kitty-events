@@ -111,7 +111,7 @@ ship on their own `service-v*` release line, versioned and released apart from t
   (`./gradlew :command-cli:bootJar`):
 
   ```bash
-  java -jar service/command-cli/build/libs/command-cli.jar serve --git-common-dir <absolute git common dir>
+  java -jar service/command-cli/build/libs/command-cli.jar serve --root <absolute repository root> --state-dir <absolute state directory>
   ```
 
   Details in [`service/command-cli/README.md`](service/command-cli/README.md) and the

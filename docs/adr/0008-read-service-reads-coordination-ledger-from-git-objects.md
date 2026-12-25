@@ -1,6 +1,6 @@
 ---
 title: 'ADR-0008: the read service reads a coordination ledger from git objects'
-description: 'Accepted: the read service reads a coordination ledger from git objects, in process. Amended 2026-12-25: the caller names the ref and path; no topology is resolved.'
+description: 'Withdrawn in part 2026-12-25 (#404): no git-object adapter; per-Mission reads take a caller-named directory under the root and identity from the rows.'
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: ADR
@@ -18,6 +18,10 @@ related:
 ([spec-kitty/spec-kitty#7284](https://github.com/spec-kitty/spec-kitty/issues/7284)) of epic
 [spec-kitty/spec-kitty#7276](https://github.com/spec-kitty/spec-kitty/issues/7276), with
 [ADR-0007](./0007-write-service-commits-coordination-status-by-ref.md).
+
+**Amended again 2026-12-25 (#404):** D-1 (the git-object adapter) is withdrawn and the per-Mission
+routes read no `meta.json`; see [Amendment of 2026-12-25 (#404): identity from the rows, no git
+objects](#amendment-of-2026-12-25-404-identity-from-the-rows-no-git-objects).
 
 **Amended 2026-12-25:** the read service resolves no coordination topology; the caller names the
 ledger. `ReadDirResolver` is removed, and D-1's resolution of `refs/heads/<coord>` from
@@ -230,3 +234,37 @@ each give their named answer.
 
 **Unchanged.** D-2 (in process, read-only, no process), D-3 (conformance, now without the
 coordination-worktree fixtures, which went with the resolver) and D-4 (the cursor).
+
+## Amendment of 2026-12-25 (#404): identity from the rows, no git objects
+
+**Technical Story:** [#404](https://github.com/open-kitty/spec-kitty-events/issues/404). Rulings as in
+ADR-0007's amendment of the same name: a configured root is the storage boundary, Mission identity
+comes from the ledger's rows and never `meta.json`, and Events does not discover records through Git
+topology. The Operator also ruled that "services only" covers reads: Core reads status through the
+read service and its client, not by parsing the file.
+
+**What changes.**
+
+- **D-1 is withdrawn.** No git-object adapter is to be built: a ledger on a coordination branch is
+  read from the checkout that holds it (a coordination worktree under the project root), which the
+  caller names like any other Mission directory. The read service, like the write service, runs no
+  git.
+- **The previous amendment's "the directory must hold a `meta.json` whose `mission_id` is the
+  Mission asked for" is withdrawn.** A per-Mission route (both history routes and the scoped stream)
+  reads no `meta.json`: the directory must exist under the project root, no link, and a log holding
+  a row whose `mission_id` is another Mission's is an unknown Mission (404). The write service
+  applies the same rule, so the two sides trust `missionDirectory` alike (issue #404, comment 1,
+  item 2).
+- **The listing and the unscoped stream are left as they are**: they enumerate `kitty-specs/` and
+  read each `meta.json`, pending an architectural decision that will likely move them to a
+  Mission/undertaking storage domain. `MissionHead` drops the `meta.json` members, which the listing
+  serves through the new `MissionIdentity`; `MissionDetail` carries none.
+- **An unterminated last line is not yet written.** The write service appends in another process; a
+  read that meets a row whose newline has not landed serves the rows before it and refuses nothing
+  (rows L4 and L4b no longer answer `ledger_torn_tail`). The read service takes no lock: a rows
+  rollback after a failed sync can still be seen for an instant (a stream reports the shrink as
+  `log-truncated`), which a shared ledger lock would close at the cost of a lock file the read-only
+  service would have to create and a lock on every read.
+
+**Unchanged.** D-2 (in process, read-only, no process), D-3 (conformance) and D-4 (the cursor).
+

@@ -33,11 +33,11 @@ The events domain has two services, one per side of a CQRS split
   - It implements the launcher contract and the protocol surface of
     [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
     (#6675).
-  - The canonical writer (#160) is built: a durable, byte-exact status append under the same
-    per-Mission lock core's Python writer takes. The service checks the record only (form,
+  - The canonical writer (#160) is built: a durable, byte-exact status append under the ledger's
+    own lock (`<ledger>.lock`; until #404, the per-Mission lock core's Python writer takes). The service checks the record only (form,
     identity, the `at` gate and record continuity) and runs no lane machine, guard, claim rule or
-    dependency gate: Core decides legality (#380, Operator ruling "Ledger checks only"). `coordination_ref_commit`
-    waits for migration step 4. See
+    dependency gate: Core decides legality (#380, Operator ruling "Ledger checks only"). Since #404 it writes the
+    ledger the caller names under the root it was started on, runs no git and commits nothing. See
     [event-log lock and append](./event-log-lock-and-append.md) and the
     [write-service protocol](./write-service-protocol.md), and core's binding (#6195) lands
     when a release carries this write core.
