@@ -74,7 +74,7 @@ All four types are members of `DOSSIER_EVENT_TYPES` (frozenset).
 | `artifact_count` | `int` (≥0) | yes | |
 | `anomaly_count` | `int` (≥0) | yes | |
 | `computed_at` | `str` (ISO 8601) | yes | |
-| `algorithm` | `AlgorithmT` | no | Default: `"sha256"` |
+| `algorithm` | `AlgorithmT` | no | Absent means none recorded. Up to 12.x the reducer's `SnapshotSummary` substituted `"sha256"`; since 13.0.0 it keeps `None` (#397) |
 | `context_diagnostics` | `Dict[str, str]` | no | |
 
 ### MissionDossierParityDriftDetected
@@ -169,6 +169,14 @@ expected = json.loads(fixture_path.read_text())
 # Compare
 assert state.model_dump(mode="json") == expected, "Reducer output does not match canonical snapshot"
 ```
+
+> **Since `13.0.0`** (spec-kitty-events#397) `MissionDossierState` has no `parity_status` and the
+> canonical snapshot carries none. The state holds recorded facts only: `latest_snapshot` (the
+> latest `MissionDossierSnapshotComputed`, as recorded) and `drift_history` (every
+> `MissionDossierParityDriftDetected`, in order). Up to 12.x the reducer derived a verdict:
+> `drifted` once any drift was recorded, even before a later snapshot, `clean` with a snapshot and
+> no drift, `unknown` otherwise. A consumer that needs a verdict draws it from those facts under its
+> own rules.
 
 ### Downstream repo integration
 

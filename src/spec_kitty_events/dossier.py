@@ -53,7 +53,6 @@ DriftKindT = Literal[
     "manifest_version_changed",
 ]
 AlgorithmT = Literal["sha256", "sha512", "md5"]
-ParityStatusT = Literal["clean", "drifted", "unknown"]
 ActorKindT = Literal["human", "llm", "system"]
 
 
@@ -226,7 +225,11 @@ class AnomalyEntry(BaseModel):
 
 
 class SnapshotSummary(BaseModel):
-    """Summary of the latest computed snapshot."""
+    """The latest recorded ``MissionDossierSnapshotComputed``, as recorded.
+
+    ``algorithm`` is ``None`` when the snapshot recorded none; up to 12.x the
+    fold substituted ``"sha256"`` (13.0.0, #397).
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -234,7 +237,7 @@ class SnapshotSummary(BaseModel):
     artifact_count: int
     anomaly_count: int
     computed_at: str
-    algorithm: str = Field(default="sha256")
+    algorithm: Optional[str] = Field(default=None)
 
 
 class DriftRecord(BaseModel):
@@ -249,7 +252,14 @@ class DriftRecord(BaseModel):
 
 
 class MissionDossierState(BaseModel):
-    """Deterministic projection output of reduce_mission_dossier()."""
+    """Deterministic projection output of reduce_mission_dossier().
+
+    Recorded facts only: the latest snapshot as recorded and the ordered drift
+    history. 13.0.0 (#397) removed the derived ``parity_status`` verdict
+    (``drifted`` once any drift was recorded, even before a later snapshot;
+    ``clean`` with a snapshot and no drift; ``unknown`` otherwise): a reader
+    that needs a parity verdict draws it from these facts under its own rules.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -258,7 +268,6 @@ class MissionDossierState(BaseModel):
     anomalies: Tuple[AnomalyEntry, ...] = Field(default_factory=tuple)
     latest_snapshot: Optional[SnapshotSummary] = None
     drift_history: Tuple[DriftRecord, ...] = Field(default_factory=tuple)
-    parity_status: ParityStatusT = Field(default="unknown")
     event_count: int = Field(default=0)
 
 
@@ -409,15 +418,12 @@ def reduce_mission_dossier(events: Sequence[Event]) -> MissionDossierState:
                 payload_snapshot = MissionDossierSnapshotComputedPayload(**event.payload)
             except Exception:
                 continue
-            algorithm_value: str = (
-                payload_snapshot.algorithm if payload_snapshot.algorithm is not None else "sha256"
-            )
             latest_snapshot = SnapshotSummary(
                 snapshot_hash=payload_snapshot.snapshot_hash,
                 artifact_count=payload_snapshot.artifact_count,
                 anomaly_count=payload_snapshot.anomaly_count,
                 computed_at=payload_snapshot.computed_at,
-                algorithm=algorithm_value,
+                algorithm=payload_snapshot.algorithm,
             )
 
         elif etype == MISSION_DOSSIER_PARITY_DRIFT_DETECTED:
@@ -434,22 +440,12 @@ def reduce_mission_dossier(events: Sequence[Event]) -> MissionDossierState:
                 )
             )
 
-    # 6. Derive parity_status AFTER full fold
-    final_parity_status: ParityStatusT
-    if drift_history:
-        final_parity_status = "drifted"
-    elif latest_snapshot is not None:
-        final_parity_status = "clean"
-    else:
-        final_parity_status = "unknown"
-
-    # 7. Assemble frozen state
+    # 6. Assemble frozen state
     return MissionDossierState(
         namespace=namespace,
         artifacts=artifacts,
         anomalies=tuple(anomalies),
         latest_snapshot=latest_snapshot,
         drift_history=tuple(drift_history),
-        parity_status=final_parity_status,
         event_count=len(unique_events),
     )

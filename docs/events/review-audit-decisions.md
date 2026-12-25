@@ -146,8 +146,14 @@ between snapshots.
 The four types make up `DOSSIER_EVENT_TYPES`. Events are namespaced by a
 `LocalNamespaceTuple`; `reduce_mission_dossier` filters to
 `DOSSIER_EVENT_TYPES` and folds into a `MissionDossierState` (artifact entries,
-anomalies, snapshot summary, drift records), raising
-`NamespaceMixedStreamError` if events from more than one namespace are mixed.
+recorded missing-artifact anomalies, the latest snapshot as recorded, the ordered
+drift records), raising `NamespaceMixedStreamError` if events from more than one
+namespace are mixed. Since 13.0.0 the state carries no derived `parity_status`
+verdict (#397): up to 12.x it read `drifted` once any drift was recorded, even
+before a later snapshot, `clean` with a snapshot and no drift, and `unknown`
+otherwise. A reader that needs a verdict draws it from the snapshot and the drift
+history. The snapshot's `algorithm` is `None` when none was recorded (12.x
+substituted `"sha256"`).
 
 **Durability.** Journaled and reduced into durable dossier state.
 

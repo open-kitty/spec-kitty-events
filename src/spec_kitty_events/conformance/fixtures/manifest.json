@@ -810,7 +810,7 @@
       "fixture_type": "reducer_output",
       "event_type": "MissionDossierState",
       "expected_result": "valid",
-      "notes": "Known-good reducer output from dossier_happy_path.jsonl for downstream consumer verification",
+      "notes": "Known-good reducer output from dossier_happy_path.jsonl for downstream consumer verification. Since 13.0.0 (#397) it carries no derived parity_status: the latest snapshot as recorded and the drift history are the facts",
       "min_version": "2.4.0"
     },
     {
