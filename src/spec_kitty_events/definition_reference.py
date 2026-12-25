@@ -44,9 +44,11 @@ WHITESPACE = (
     "\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680"
     "\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000"
 )
-#: JSON Schema approximations of the two form rules; the model's validators
-#: (``diary.open_state_name``, ``diary.DefinitionRef.from_dict``, which refuse every
-#: non-printable character) are authoritative, and the schemas are looser (#386).
+#: The JSON Schema forms of the two form rules. ``DEFINITION_STRING_PATTERN`` states
+#: exactly the rule of ``diary.definition_string`` (13.0.0, #402: model, schemas and the
+#: Java binding agree on every definition string). ``NO_SPACE_OR_CONTROL_PATTERN``
+#: approximates ``diary.open_state_name``, which refuses every non-printable character
+#: and is authoritative; that schema is looser (#386).
 NO_SPACE_OR_CONTROL_PATTERN = (
     f"^[^{WHITESPACE}\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f"
     "\\u2060-\\u206f\\ufeff]+$"

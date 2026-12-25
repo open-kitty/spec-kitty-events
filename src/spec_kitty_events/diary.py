@@ -258,19 +258,30 @@ class DefinitionRef:
         return cls(data["lifecycle_id"], data["definition_ref"], data["revision"])
 
 
+#: The characters a definition string may not hold: C0 and C1 controls, DEL and the line
+#: and paragraph separators. The one rule, which
+#: ``definition_reference.DEFINITION_STRING_PATTERN`` states for the schemas and every
+#: binding (13.0.0, #402: the model used ``str.isprintable`` and refused more than the
+#: schemas, so a NO-BREAK SPACE inside a free label was valid in one place only).
+_DEFINITION_STRING_REFUSED = frozenset(
+    [chr(c) for c in range(0x00, 0x20)] + [chr(c) for c in range(0x7F, 0xA0)] + ["\u2028", "\u2029"]
+)
+
+
 def definition_string(value: Any, member: str) -> str:
     """Return *value* if it is a well-formed definition string, else raise ``ValueError``.
 
-    The one form rule for the opaque strings of a ``definition``: a non-empty string,
-    no surrounding whitespace, no non-printable character. Nothing else is checked;
-    Events never interprets the value.
+    The one form rule for the opaque strings of a ``definition``: a non-empty string
+    that neither starts nor ends with whitespace (``str.isspace``) and holds no control
+    character (C0, DEL, C1) and no line or paragraph separator. Anything else is
+    stored as written: Events never interprets the value.
     """
-    if not isinstance(value, str) or not value or value != value.strip():
+    if not isinstance(value, str) or not value or value[0].isspace() or value[-1].isspace():
         raise ValueError(
             f"{member} must be a non-empty string without surrounding whitespace, got {value!r}"
         )
-    if not value.isprintable():
-        raise ValueError(f"{member} has a non-printable character: {value!r}")
+    if any(ch in _DEFINITION_STRING_REFUSED for ch in value):
+        raise ValueError(f"{member} has a control or separator character: {value!r}")
     return value
 
 
