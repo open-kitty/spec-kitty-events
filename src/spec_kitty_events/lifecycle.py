@@ -13,7 +13,7 @@ Sections:
 ``TERMINAL_MISSION_STATUSES``. They decided what a mission's status was and
 which recorded events counted (drop-after-terminal, re-open and follow-up only
 after completion, cancel beats re-open): lifecycle legality that belongs to the
-applicable definition and its executor, not to the record. No consumer folded
+applicable definition and its executor, not to the record. No consumer found in this repository or core at ``8ac64c4e`` folded
 missions through it. The events themselves are recorded and read as written.
 """
 

@@ -52,7 +52,7 @@ events into a `ReducedMissionState` with a derived `MissionStatus`
 terminal status, flagged a re-open or follow-up recorded before completion, and
 let a cancellation beat a concurrent re-open. Those are lifecycle legality and
 supersession rules, which belong to the applicable definition and its executor.
-No consumer folded missions through it, so 13.0.0 retired it with
+No consumer found in this repository or core at `8ac64c4e` folded missions through it, so 13.0.0 retired it with
 `MissionStatus`, `TERMINAL_MISSION_STATUSES`, `LifecycleAnomaly` and
 `ReducedMissionState` (#397). Work-package state is read through
 [`reduce_status_events`](/events/work-and-status/).

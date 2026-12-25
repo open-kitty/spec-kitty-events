@@ -4171,6 +4171,60 @@
       "min_version": "11.0.0"
     },
     {
+      "id": "decisionpoint-v1-replay-interview-local-only-resolved",
+      "path": "decisionpoint/replay/replay_interview_local_only_resolved.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "V1 interview decision opened and resolved locally. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "min_version": "4.0.0"
+    },
+    {
+      "id": "decisionpoint-v1-replay-interview-widened-resolved",
+      "path": "decisionpoint/replay/replay_interview_widened_resolved.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "V1 interview decision widened, discussed and resolved. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "min_version": "4.0.0"
+    },
+    {
+      "id": "decisionpoint-v1-replay-interview-widened-closed-locally",
+      "path": "decisionpoint/replay/replay_interview_widened_closed_locally.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "V1 interview decision widened, then closed locally while widened. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "min_version": "4.0.0"
+    },
+    {
+      "id": "decisionpoint-v1-replay-interview-deferred",
+      "path": "decisionpoint/replay/replay_interview_deferred.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "V1 interview decision with terminal_outcome=deferred. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "min_version": "4.0.0"
+    },
+    {
+      "id": "decisionpoint-v1-replay-interview-canceled",
+      "path": "decisionpoint/replay/replay_interview_canceled.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "V1 interview decision with terminal_outcome=canceled. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "min_version": "4.0.0"
+    },
+    {
+      "id": "decisionpoint-v1-replay-interview-resolved-other",
+      "path": "decisionpoint/replay/replay_interview_resolved_other.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "V1 interview decision resolved with other_answer=true. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "min_version": "4.0.0"
+    },
+    {
       "id": "decision-significance-significance-evaluated-valid",
       "path": "decision_significance/valid/significance_evaluated.json",
       "expected_result": "valid",

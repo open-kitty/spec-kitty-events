@@ -642,10 +642,12 @@ SaaS ingestion path, which is shut down (Operator ruling above).
 Ruled by the Operator on 25 December 2026: "Events is a simple ledger" covers every reducer in
 13.0.0. A deterministic reconstruction of recorded history stays; a rule that decides one
 business operation supersedes another, or that judges legality, belongs to the applicable
-definition and its executor. Each reducer was checked for a consumer first: this repository
-(`src/`, `tests/`, conformance, `java/`, `service/`) and core at `8ac64c4e`. A reducer nothing
-consumes is retired; one with a consumer keeps a factual view. These are intentional behaviour
-changes, not preserved compatibility.
+definition and its executor. Each reducer was checked for a consumer first, in this repository
+and in core at `8ac64c4e` only (see "Consumer search" below). A reducer with no consumer found
+there is retired; one with a consumer keeps a factual view. These are intentional behaviour
+changes, not preserved compatibility. "No consumer" below always means "none found in this
+repository or core": the ruling covers every reducer, so a consumer elsewhere moves to its own
+fold rather than keeping the package's.
 
 **What changed**
 
@@ -654,14 +656,18 @@ changes, not preserved compatibility.
   package). With them go the derived `mission_status`, dropping events after `completed` or
   `cancelled`, flagging a `MissionReopened` or `FollowUpRecorded` recorded before completion,
   cancel-beats-reopen within a concurrent group, first-`MissionStarted`-wins, and the delegation
-  of `WPStatusChanged` rows to `reduce_status_events`. No consumer: core imports the payload
+  of `WPStatusChanged` rows to `reduce_status_events`. None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search"): core imports the payload
   models and constants only (`MissionCreatedPayload`, `MissionReopenedPayload`,
   `FollowUpRecordedPayload`, `MISSION_REOPENED`, `FOLLOW_UP_RECORDED`, ...); the services do not
   read the package. Every payload model, constant and schema is unchanged.
 - **`connector`: reducer retired.** Removed `reduce_connector_events`, `ReducedConnectorState`,
   `ConnectorAnomaly` and `UserConnectionStatus`, with the private `_ALLOWED_TRANSITIONS`,
-  `_EVENT_TO_STATE`, `_EVENT_TO_PAYLOAD` and `_USER_LEVEL_EVENT_TYPES`. No consumer outside its own
-  tests. `ConnectorState` stays: it is the vocabulary of the recorded
+  `_EVENT_TO_STATE`, `_EVENT_TO_PAYLOAD` and `_USER_LEVEL_EVENT_TYPES`. None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search"). This
+  repository's own planning names consumers outside it that were not checked: spec-kitty-tracker
+  importing `reduce_connector_events`
+  (`kitty-specs/012-wp04-events-connector-sync-contracts/tasks/WP02-conformance-replay-compatibility.md:153`)
+  and the SaaS reading the `UserConnectionStatus` roster
+  (`kitty-specs/013-per-user-identity-connector-events/spec.md:30,64`). `ConnectorState` stays: it is the vocabulary of the recorded
   `ConnectorReconnectedPayload.previous_state`. The generated schema
   `user_connection_status.schema.json` and its schema page are removed.
 - **`decisionpoint`: reducers retired.** Removed `reduce_decision_point_events`,
@@ -672,14 +678,14 @@ changes, not preserved compatibility.
   the mission-owner authority policy and the LLM policy (`authority_policy_violation`,
   `llm_policy_violation`), `event_after_terminal` after `overridden`, the deferred-to-resolved
   reopen and `unfoldable_terminal_combination`. That was a second decision executor carrying
-  authorisation semantics. No consumer folds through them: core keeps its own fold
+  authorisation semantics. None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search"). Core keeps its own fold
   (`specify_cli.decisions.index_fold`), but it imports `DECISION_POINT_TERMINAL_REOPEN` as the
   authority for its reopen rule (Migration, below). The payload models, their validators and the
   discriminated unions are unchanged.
 - **`mission_audit`: reducer retired.** Removed `reduce_mission_audit_events`,
   `ReducedMissionAuditState`, `MissionAuditAnomaly`, `PendingDecision`, `AuditStatus` and
   `TERMINAL_AUDIT_STATUSES`. With them go `event_after_terminal` after a completed or failed audit,
-  `event_before_requested`, and clearing every pending decision on a terminal event. No consumer.
+  `event_before_requested`, and clearing every pending decision on a terminal event. None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search").
   The payload models and `AuditVerdict`, `AuditSeverity` and `AuditArtifactRef` are unchanged.
 - **`collaboration`: reducer retired.** Removed `reduce_collaboration_events`,
   `ReducedCollaborationState`, `CollaborationAnomaly`, `WarningEntry`, `DecisionEntry`,
@@ -687,7 +693,9 @@ changes, not preserved compatibility.
   presence lifecycle: events from a departed or non-rostered participant dropped (or raised in
   strict mode), a duplicate invite or join and a leave without a roster entry refused, and an
   acknowledgement of an unknown warning or a completion without its start treated as an integrity
-  error. No consumer outside its own tests (core imports nothing from `collaboration`). The
+  error. None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search"); core imports nothing from `collaboration`. This repository's planning names
+  the SaaS as a reader of the collaboration roster
+  (`kitty-specs/006-mission-collaboration-soft-coordination-contracts/spec.md:16`), not checked. The
   constants, payload models and identity models (`ParticipantIdentity`, `FocusTarget`, ...) are
   unchanged.
 - **`glossary`: reducer retired.** Removed `reduce_glossary_events`, `ReducedGlossaryState`,
@@ -696,9 +704,9 @@ changes, not preserved compatibility.
   per key, ordered histories) it applied glossary policy: at most three active clarifications per
   semantic check (later requests dropped), a request naming an unrecorded semantic check dropped,
   anomalies for a sense update on an unactivated scope or an unobserved term, a strict mode (the
-  default) that raised on any of them, and a `medium` strictness that no event recorded. No
-  consumer outside its own tests: core imports nothing from `glossary` (its glossary writes go
-  through `persistence.append_event`). The payloads, value objects and enums are unchanged.
+  default) that raised on any of them, and a `medium` strictness that no event recorded.
+  None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search"); core imports nothing from `glossary` (its glossary writes go through
+  `persistence.append_event`). The payloads, value objects and enums are unchanged.
 - **`dossier`: the derived `parity_status` removed.** `MissionDossierState.parity_status` and the
   `ParityStatusT` alias are gone. The verdict was calculated, not recorded: `drifted` once any
   `MissionDossierParityDriftDetected` was recorded, even before a later snapshot; `clean` with a
@@ -707,7 +715,7 @@ changes, not preserved compatibility.
   (namespace correlation, `superseded` from the recorded `supersedes`, recorded missing-artifact
   anomalies). `SnapshotSummary.algorithm` is now as recorded: `None` when the snapshot carries
   none, where 12.x substituted `"sha256"`. The packaged golden
-  `dossier/replay/canonical_output_snapshot.json` loses its `parity_status` key. No consumer: core
+  `dossier/replay/canonical_output_snapshot.json` loses its `parity_status` key. None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search"); core
   does not import `reduce_mission_dossier`.
 - **`project_lifecycle` docstring.** The module no longer states producer ordering as MUST rules
   of Events (`ProjectInitialized` first, `WPCreated` before status, and so on). Events never
@@ -715,7 +723,7 @@ changes, not preserved compatibility.
 - **`merge.state_machine_merge` removed, with `ConflictResolution`.** It picked the winner of
   concurrent events by a caller-supplied state priority ("higher wins"): a supersession rule.
   Nothing in the package called it, and core does not call it; `ConflictResolution` was only its
-  return type. The module `spec_kitty_events.merge` is gone. The factual helpers stay:
+  return type. Other repositories were not checked (see "Consumer search"). The module `spec_kitty_events.merge` is gone. The factual helpers stay:
   `is_concurrent` and `total_order_key` (`conflict`), and the CRDT set and counter merges
   (`merge_gset`, `merge_counter`). `dossier`'s `superseded` flag stays too: it follows the
   recorded `supersedes` field, not a rule.
@@ -730,9 +738,11 @@ changes, not preserved compatibility.
     dropped);
   - a second `MissionRunStarted` of the same run applies, and `mission_type` follows it (12.x:
     `Duplicate MissionRunStarted (first one wins)`, dropped);
-  - `run_id` is the run of the first event with a valid payload; any event naming another run is
-    reported as `run_id mismatch` and not applied, a second run's `MissionRunStarted` included
-    (12.x took `run_id` from the first start and reported a second start as a duplicate).
+  - `run_id` is the run of the first recorded `MissionRunStarted` with a valid payload, as in
+    12.x; with no start recorded, the run of the first event with a valid payload (12.x had no
+    `run_id` then and dropped every event as `Event before MissionRunStarted`). Any event naming
+    another run is reported as `run_id mismatch` and not applied, a second run's
+    `MissionRunStarted` included (12.x reported it as a duplicate start).
 
   Kept: canonical ordering and dedup by `event_id`, the invalid-payload anomaly, the reserved
   `NextStepPlanned` skip, completed-steps and decision bookkeeping, and the duplicate
@@ -757,6 +767,30 @@ services (neither ported these reducers or the merge). `reduce_status_events` an
 - Retired the packaged runner `conformance/test_lifecycle_reducer_replay.py` and the BDD area
   `tests/scenarios/replay/` (`PR-EVENTS-REPLAY-001` to `-003`, python binding only), with
   `tests/fixtures/decisionpoint_golden/` and `scripts/generate_v1_golden_fixtures.py`.
+
+**Consumer search.** Run at core `8ac64c4e` and in this repository, excluding `.venv`, `build/`
+and `kitty-specs/`, for each removed name (`reduce_lifecycle_events`, `ReducedMissionState`,
+`MissionStatus`, `TERMINAL_MISSION_STATUSES`, `LifecycleAnomaly`, `reduce_connector_events`,
+`ReducedConnectorState`, `ConnectorAnomaly`, `UserConnectionStatus`, the DecisionPoint, mission
+audit, collaboration and glossary names above, `state_machine_merge`, `ConflictResolution`,
+`parity_status`, `TERMINAL_RUN_STATUSES`, `MissionRunStatus`, `reduce_mission_next_events`):
+
+```bash
+grep -rnwE '<name>|<name>|...' --include=*.py --include=*.java --include=*.kt \
+  src tests scripts java service contracts   # this repository
+grep -rnwE '<name>|<name>|...' --include=*.py src tests scripts   # core
+grep -rnE 'spec_kitty_events(\.| import ).*(lifecycle|connector|decisionpoint|mission_next|mission_audit|collaboration|glossary|merge|dossier)' \
+  --include=*.py src tests scripts   # core: every module import
+```
+
+Each core hit was read to tell an import from a same-named core symbol (core has its own
+`MissionStatus`). The sites found are listed under Migration. To repeat the check for another
+consumer, run the same searches in its checkout.
+
+**Not verified.** spec-kitty-tracker, the SaaS (shut down per the Operator's ruling of the same
+day, but its code was not read) and Charter were not searched. This repository's planning names
+two of them as consumers: the tracker (`reduce_connector_events`) and the SaaS
+(`UserConnectionStatus`, the collaboration roster); see the bullets above.
 
 **Why major.** Public names are removed and `reduce_mission_next_events` folds differently.
 

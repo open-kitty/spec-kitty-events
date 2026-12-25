@@ -97,8 +97,8 @@ See [the strict profile](/api/strict-profile/) for what it enforces.
 
 ## Reduce a stream into state
 
-Each family ships a pure reducer that folds an ordered list of `Event`s into a frozen state
-snapshot. Reducers order, de-duplicate and fold deterministically — see
+Some families ship a pure reducer that folds an ordered list of `Event`s into a frozen,
+factual view of the record. Reducers order, de-duplicate and fold deterministically — see
 [ordering and reduction](/architecture/ordering-and-reduction/).
 
 ```python

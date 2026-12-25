@@ -19,7 +19,7 @@ machine, the mission-owner authority and LLM policies, terminal-after-overridden
 and the deferred-to-resolved reopen rule ``DECISION_POINT_TERMINAL_REOPEN`` that
 chose which ``DecisionPointResolved`` stands. Those are decision and authorisation
 semantics, which belong to the applicable definition and its executor. No
-consumer folded decisions through them; the payload contracts are unchanged.
+consumer found in this repository or core at ``8ac64c4e`` folded decisions through them; the payload contracts are unchanged.
 """
 
 from __future__ import annotations
