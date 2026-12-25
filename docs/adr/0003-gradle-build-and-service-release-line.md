@@ -157,6 +157,8 @@ gives `<ver>` = `0.1.0-rc.1`.
 | `contract-bundles-<ver>.tar.gz` | the `bundle/` tree that `contracts/tools/bundle.py --bundle-only` writes: `bundle/mission-status/openapi.yaml` and `bundle/mission-write/openapi.yaml` (deterministic, self-contained) |
 | `contract-tools-<ver>.tar.gz` | `contracts/tools/*.py`, `pins.json`, `enum_pins.json` (no test fixtures) |
 | `conformance-fixtures-<ver>.tar.gz` | `conformance/**`, `artifact-conformance/{cases,golden}.json`, `nativesmoke/requests.json`, `leak-patterns.json`, `event-log/torn-tail/repair-cases.json`: entry names in the tarball (no top-level directory), staged from `service/` as the [layout table](https://github.com/spec-kitty/spec-kitty-events/blob/main/docs/guides/service-protocol-and-releases.md) lists |
+| `openkitty_events_mission_status_client-<mission-status-pep440>-py3-none-any.whl` | the Python client generated from `bundle/mission-status/openapi.yaml` (distribution `openkitty-events-mission-status-client`, import package `openkitty_events_mission_status_client`, #388) |
+| `openkitty_events_mission_write_client-<mission-write-pep440>-py3-none-any.whl` | the Python client generated from `bundle/mission-write/openapi.yaml` (distribution `openkitty-events-mission-write-client`, import package `openkitty_events_mission_write_client`, #388) |
 | `<asset>.sha256` | one per asset above, in `sha256sum` format: `<64-hex>  <asset>` |
 | `SHA256SUMS` | every asset above, in `sha256sum` format, sorted by name |
 
@@ -171,6 +173,31 @@ gives `<ver>` = `0.1.0-rc.1`.
   `command-cli-<ver>-<target>[.exe]` and `command-cli-<ver>.jar`. Added on 2026-10-31, as the
   additive change this ADR allows; it was "future" until then. Core pins it with the asset prefix
   `command-cli` (core `src/kernel/service_pin.py`).
+- **The Python clients** (#388, operator decision of 2026-12-24; [ADR-0002](./0002-events-domain-owns-its-services.md)
+  amendment of that date): one wheel per contract module, generated from the module's bundle in the
+  release's `contract-bundles-<ver>.tar.gz` and packed with the standard library only
+  (`scripts/release/python-client-wheel.py`), so the same commit gives the same bytes (shown on
+  Linux in CI and on two development machines; not guaranteed across generator versions). The
+  generator reads a model view of the bundle, with one template patch (`contracts/build.gradle`),
+  because `bundle.py` fully dereferences by design and the generator numbers or misreads the inlined
+  schemas; whether to generate from the split tree instead is a follow-up question. A wheel is
+  versioned with its released contract, not with `<ver>`: `<mission-status-pep440>` is the PEP 440
+  form of `bundle/mission-status/openapi.yaml`'s `info.version` (`1.0.2` stays `1.0.2`, `1.0.2-rc.1`
+  is `1.0.2rc1`), and likewise for `mission-write`. A release ships no `-SNAPSHOT` contract
+  (Operator decision of 2026-12-24, "Finalise contracts on release"): the release workflow's gate
+  refuses one with `SNAPSHOT_RELEASE_REFUSED` before anything is built, on the tag push and the
+  rehearsal alike (`service-release-assets.sh --check-contracts`), and the assets script refuses
+  it again on the bundles, so a snapshot's wheel is never published, and every service release
+  pull request gives each contract a release version (`1.0.Z-rc.N` on the initial line; the final
+  only on an Operator decision). A wheel's name does not identify its bytes: they depend also on
+  the generator pin, the template patch and model view, the generator options, the packer and
+  `LICENSE`, so a contract unchanged since the last release can ship different bytes under the
+  same name. Consumers identify a client by the release tag and the wheel's sha256 (`SHA256SUMS`,
+  the attestation). The assets script runs `python-client-wheel.py verify` on each wheel for its
+  bundle's version (file name and version, METADATA and WHEEL, a self-consistent RECORD, no
+  numbered class name); that the wheel was generated from that bundle rests on the release run's
+  artifacts and attestation. Added on 2026-12-24, as the additive change this ADR
+  allows; consumers read [the Python client guide](../guides/python-client.md).
 
 ## Consequences
 

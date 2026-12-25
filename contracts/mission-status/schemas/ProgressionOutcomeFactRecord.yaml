@@ -20,6 +20,7 @@ properties:
       path: src/spec_kitty_events/operational_fact.py
       symbol: ProgressionOutcomeFact.definition
   payload:
+    title: ProgressionOutcomePayload
     type: object
     additionalProperties: false
     description: >-

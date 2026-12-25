@@ -157,6 +157,12 @@ Read against `1.0.0-SNAPSHOT`:
   and folded like any other, never dropped or reported (Operator ruling of 25 December 2026: Events
   records `force` and `reason` as written). The service already behaved so; this is description
   only.
+- The `payload` of each fact record has a title, the package's name for its type: `AdmissionPayload`,
+  `ContributionBoundaryPayload`, `LandingPayload` and `ProgressionOutcomePayload`
+  ([#388](https://github.com/open-kitty/spec-kitty-events/issues/388)). The wire does not change;
+  this is description only. A generated client, of any generator (TypeScript included), names these
+  types after the titles, so its type names change; the Python client this repository generates
+  names its classes after them.
 
 ### Provisional
 

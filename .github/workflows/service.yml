@@ -10,8 +10,9 @@
 #   detect          service/ present? and the core repository and SHA from service/core-pin.json (the
 #                   lock-interop peer)
 #   contract-bundle the contract bundle/ tree, built once by contracts/tools/bundle.py   [guarded]
-#   gradle          ./gradlew verifyAll, the bootJars (the JVM fallback assets) and the golden replay
-#                   against the read service's jar on Java 25 (#407)
+#   gradle          ./gradlew verifyAll, the bootJars (the JVM fallback assets), the golden replay
+#                   against the read service's jar on Java 25 (#407), and the Python client
+#                   wheels (#388), generated from the contract bundle and checked against both jars
 #   native          GraalVM native image on three targets, golden replay, size            [guarded]
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
 #                   launcher-contract smoke on the same three targets                    [guarded]
@@ -55,6 +56,9 @@ on:
       # this repository's contract since #389).
       - "src/spec_kitty_events/conformance/fixtures/status_append/**"
       - "scripts/conformance/**"
+      # The published Python clients (#388): their packer and their check run in the gradle job.
+      - "scripts/release/python-client-wheel.py"
+      - "scripts/ci/python-client/**"
       # The Java binding's Cucumber-JVM run reads the @jvm BDD scenarios in place (#199).
       - "tests/scenarios/**"
       - ".github/workflows/service.yml"
@@ -167,7 +171,7 @@ jobs:
         # A PR diffs its base tip against its head. If the SHAs cannot be fetched or diffed,
         # everything runs. The PATTERN mirrors the push paths (tests/test_ci_gate_workflows.py).
         run: |
-          PATTERN='^(service/|contracts/|java/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|src/spec_kitty_events/producer_contract/|src/spec_kitty_events/conformance/fixtures/status_append/|scripts/conformance/|tests/scenarios/|\.github/workflows/service\.yml$)'
+          PATTERN='^(service/|contracts/|java/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|src/spec_kitty_events/producer_contract/|src/spec_kitty_events/conformance/fixtures/status_append/|scripts/conformance/|scripts/release/python-client-wheel\.py$|scripts/ci/python-client/|tests/scenarios/|\.github/workflows/service\.yml$)'
           case "$EVENT" in
             pull_request) base="$PR_BASE"; fetch_base="$PR_BASE"; head="$PR_HEAD" ;;
             *) echo "run=true" >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
@@ -325,6 +329,51 @@ jobs:
         with:
           name: service-jar
           path: ${{ runner.temp }}/service-jar
+          if-no-files-found: error
+          overwrite: true
+      # The published Python clients (#388; ADR 0003, "Release assets"): one wheel per contract module, generated
+      # from the bundle the contract-bundle job wrote (the one contract-bundles-<ver>.tar.gz ships) with the
+      # generator Gradle pins, and packed with the standard library only. Generated and packed a second time from a
+      # fresh generation, the wheels must be the same bytes: the reproducibility within one commit the release claims.
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        if: needs.detect.outputs.service == 'true'
+        with:
+          python-version: "3.12"
+      - name: Generate and pack the Python clients
+        if: needs.detect.outputs.service == 'true'
+        run: |
+          set -euo pipefail
+          tasks=(:contracts:pythonClient_mission-status :contracts:pythonClient_mission-write)
+          again="$RUNNER_TEMP/python-client-again"
+          mkdir -p "$again" "$RUNNER_TEMP/python-clients" "$RUNNER_TEMP/python-clients-again"
+          cp -R "$RUNNER_TEMP/bundle-out/bundle" "$again/"
+          ./gradlew --no-daemon --no-build-cache "${tasks[@]}" "-PoutDir=$RUNNER_TEMP/bundle-out"
+          ./gradlew --no-daemon --no-build-cache --rerun-tasks "${tasks[@]}" "-PoutDir=$again"
+          for module in mission-status mission-write; do
+            python3 -I scripts/release/python-client-wheel.py pack "$module" "$RUNNER_TEMP/bundle-out/python-client/$module" \
+              "$RUNNER_TEMP/bundle-out/bundle/$module/openapi.yaml" "$RUNNER_TEMP/python-clients"
+            python3 -I scripts/release/python-client-wheel.py pack "$module" "$again/python-client/$module" \
+              "$again/bundle/$module/openapi.yaml" "$RUNNER_TEMP/python-clients-again"
+          done
+          if ! diff <(cd "$RUNNER_TEMP/python-clients" && sha256sum ./*.whl) <(cd "$RUNNER_TEMP/python-clients-again" && sha256sum ./*.whl); then
+            echo "::error::two generations of the Python clients from the same bundle gave different wheels"
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP/python-clients" && sha256sum ./*.whl) | tee -a "$GITHUB_STEP_SUMMARY"
+      # A consumer can install each wheel offline over the hashed, pinned dependencies and talk to the service built
+      # from this commit: one transition through the write client, read back through the read client.
+      - name: Check the Python clients against both service jars
+        if: needs.detect.outputs.service == 'true'
+        run: |
+          set -euo pipefail
+          if [ -n "$RELEASE_VERSION" ]; then ver="$RELEASE_VERSION"; else ver="0.0.0-dev+${GITHUB_SHA::7}"; fi
+          scripts/ci/python-client/check.sh "$RUNNER_TEMP/service-jar/mission-status-api-${ver}.jar" \
+            "$RUNNER_TEMP/service-jar/command-cli-${ver}.jar" "$RUNNER_TEMP/python-clients"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: needs.detect.outputs.service == 'true'
+        with:
+          name: python-clients
+          path: ${{ runner.temp }}/python-clients
           if-no-files-found: error
           overwrite: true
 

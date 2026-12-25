@@ -1,5 +1,6 @@
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.openapitools.codegen.OpenAPINormalizer
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 import org.openapitools.generator.gradle.plugin.tasks.ValidateTask
 
@@ -33,6 +34,189 @@ def setPath = { property, File file ->
     }
 }
 
+// The published Python clients (#388). The options are those of Charter's Python recipe (spec-kitty-charter ADR-0021,
+// amended 2026-12-17), and docs/guides/python-client.md gives the reason for each:
+// - enumUnknownDefaultCase, disallowAdditionalPropertiesIfNotPresent=false: a member a later minor adds is kept;
+// - hideGenerationTimestamp: the same bundle gives the same files;
+// - REMOVE_ANYOF_ONEOF_AND_KEEP_PROPERTIES_ONLY: a schema that declares its members and adds a oneOf that only says
+//   which of them are present (WpWindow, WpWindowGap) keeps its members; without it the client decodes none of them.
+def pythonClientOptions = [
+    enumUnknownDefaultCase                  : 'true',
+    disallowAdditionalPropertiesIfNotPresent: 'false',
+    hideGenerationTimestamp                 : 'true',
+]
+def pythonClientNormalizer = [REMOVE_ANYOF_ONEOF_AND_KEEP_PROPERTIES_ONLY: 'true']
+// mission-status -> openkitty_events_mission_status_client / openkitty-events-mission-status-client. The wheel
+// script derives the same names from the module (scripts/release/python-client-wheel.py) and refuses a mismatch.
+def pythonPackage = { String module -> "openkitty_events_${module.replace('-', '_')}_client".toString() }
+def pythonDistribution = { String module -> "openkitty-events-${module}-client".toString() }
+
+// The info.version of a bundle as bundle.py writes it: the first `  version:` line under the top-level `info:`.
+def bundleInfoVersion = { File file ->
+    if (!file.isFile()) {
+        throw new GradleException("no bundle at ${file}: run contracts/tools/bundle.py --bundle-only first")
+    }
+    def inInfo = false
+    for (String line : file.readLines('UTF-8')) {
+        if (line ==~ /^\S.*/) {
+            inInfo = (line == 'info:')
+        } else if (inInfo) {
+            def match = line =~ /^  version:\s*['"]?([^'"\s]+)['"]?\s*$/
+            if (match) {
+                return match.group(1)
+            }
+        }
+    }
+    throw new GradleException("${file} has no info.version")
+}
+
+// The PEP 440 form of a contract version: 1.0.2 stays 1.0.2, 1.0.2-SNAPSHOT is the development release 1.0.2.dev0,
+// and -rc.N, -alpha.N, -beta.N are rcN, aN, bN. Any other pre-release has no PEP 440 form and fails the task.
+// scripts/release/python-client-wheel.py holds the same rule and checks the generated version against it.
+def pep440 = { String version ->
+    def match = version =~ /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(.+))?$/
+    if (!match) {
+        throw new GradleException("the contract version ${version} is not a semantic version")
+    }
+    def release = "${match.group(1)}.${match.group(2)}.${match.group(3)}"
+    def pre = match.group(4)
+    if (pre == null) {
+        return release
+    }
+    if (pre == 'SNAPSHOT') {
+        return "${release}.dev0".toString()
+    }
+    def candidate = pre =~ /^(rc|alpha|beta)\.(0|[1-9]\d*)$/
+    if (!candidate) {
+        throw new GradleException("the contract version ${version} has a pre-release (${pre}) with no PEP 440 form")
+    }
+    return "${release}${[rc: 'rc', alpha: 'a', beta: 'b'][candidate.group(1)]}${candidate.group(2)}".toString()
+}
+
+// One template change, made to the pinned generator's own model template: it drops the enum check the template writes
+// for each enum property, so a value the client does not know is kept as written, never refused. The contract asks for
+// that tolerance (ProjectHealth: "a client must tolerate a health value it does not know"), and Events reads an unknown
+// value by recording it as written. The bundle inlines every enum, so the stock check is the only one: it refuses an
+// unknown value, and enumUnknownDefaultCase does not change that. The check also misreads a boolean `const`
+// (DurabilityAck.fsynced: const true) as the strings `'true'`, refusing every real `true` and so every acknowledged
+// write. Without it each enum property keeps its base type (StrictStr, StrictInt, StrictBool), which pydantic checks.
+// A template that no longer holds the block exactly once fails the build.
+def pythonTemplateDir = layout.buildDirectory.dir('python-client-templates').get().asFile
+def pythonEnumCheckStart = "    {{#isEnum}}\n\n    @field_validator('{{{name}}}')\n    def {{{name}}}_validate_enum(cls, value):\n"
+def pythonEnumCheckEnd = "        return value\n    {{/isEnum}}\n"
+// The generator jar on the build's class path: a bump changes its name, so the template is written again.
+def generatorJar = new File(OpenAPINormalizer.protectionDomain.codeSource.location.toURI()).name
+def pythonClientTemplates = tasks.register('pythonClientTemplates') {
+    description = 'Writes the Python model template without the enum check, from the pinned generator.'
+    inputs.property('generatorJar', generatorJar)
+    inputs.property('enumCheckStart', pythonEnumCheckStart)
+    inputs.property('enumCheckEnd', pythonEnumCheckEnd)
+    outputs.dir(pythonTemplateDir)
+    doLast {
+        def resource = 'python/model_generic.mustache'
+        def stream = OpenAPINormalizer.classLoader.getResourceAsStream(resource)
+        if (stream == null) {
+            throw new GradleException("the openapi-generator on the build's class path has no ${resource}")
+        }
+        def text = stream.withCloseable { it.getText('UTF-8') }
+        [pythonEnumCheckStart, pythonEnumCheckEnd].each { anchor ->
+            def count = text.count(anchor)
+            if (count != 1) {
+                throw new GradleException("the Python model template holds an enum-check anchor ${count} times, not once; check it")
+            }
+        }
+        def from = text.indexOf(pythonEnumCheckStart)
+        def to = text.indexOf(pythonEnumCheckEnd) + pythonEnumCheckEnd.length()
+        if (to <= from) {
+            throw new GradleException('the Python model template closes its enum check before opening it; check it')
+        }
+        pythonTemplateDir.mkdirs()
+        new File(pythonTemplateDir, 'model_generic.mustache').setText(text.substring(0, from) + text.substring(to), 'UTF-8')
+    }
+}
+
+// The model view a Python client is generated from (#388): the bundle with every titled object schema (one with
+// properties or allOf) moved to components/schemas under its title and replaced by a $ref there. The generator then
+// names each model after its title, and nothing else: inline, it names a model by its position, numbers a title it
+// meets in two forms (EventRow1, RequestContext3), and the form it meets also depends on the route it reached it by,
+// so a contract bump could rename a type silently. Core asked that no generated type be numbered (#388).
+// Occurrences of a title that differ only in annotations (description, examples, example, x-*: what a $ref's
+// siblings override) are one type, as on the wire; the first in document order is kept. Two that differ in anything
+// else fail the task, naming the title and both places: give one of them a distinct title in the contract. A title
+// on a string, number or enum schema stays inline (an enum stays a checked base type, not an Enum class).
+def pythonClientAnnotation = { String key -> key in ['description', 'examples', 'example'] || key.startsWith('x-') }
+def pythonClientCanonical
+pythonClientCanonical = { node ->
+    if (node instanceof Map) {
+        def kept = new TreeMap<String, Object>()
+        node.each { k, v -> if (!pythonClientAnnotation(k as String)) { kept[k as String] = pythonClientCanonical(v) } }
+        return kept
+    }
+    if (node instanceof List) {
+        return node.collect { pythonClientCanonical(it) }
+    }
+    return node
+}
+def pythonClientView = { File bundle, File view ->
+    def mapper = io.swagger.v3.core.util.Yaml.mapper()
+    Map tree = mapper.readValue(bundle, LinkedHashMap)
+    def models = new LinkedHashMap<String, Object>()
+    def forms = [:]
+    def conflicts = []
+    def hoist
+    hoist = { node, String at, boolean part = false ->
+        if (node instanceof List) {
+            node.eachWithIndex { item, index -> node[index] = hoist(item, "${at}/${index}", part) }
+            return node
+        }
+        if (!(node instanceof Map)) {
+            return node
+        }
+        node.keySet().toList().each { key ->
+            // Examples, constants and enum values are data, not schemas. (default is not skipped: it is also a response.)
+            if (!(key in ['examples', 'example', 'const', 'enum'])) {
+                node[key] = hoist(node[key], "${at}/${key}", key == 'allOf')
+            }
+        }
+        // A member typed null alone (a fact record's definition) stops the generator ("not yet supported in
+        // getPydanticType"); const null is the same constraint, and it reads it.
+        if (node['properties'] instanceof Map) {
+            node['properties'].values().each { member ->
+                if (member instanceof Map && member['type'] == 'null') {
+                    member.remove('type')
+                    member['const'] = null
+                }
+            }
+        }
+        def title = node['title']
+        // An allOf part (MissionHead in MissionOverview) stays inline: the generator merges a $ref part's members
+        // without their nullability (type [integer, 'null'] would read as int). Its own titled members are hoisted.
+        if (part || !(title instanceof String) || !(node.containsKey('properties') || node.containsKey('allOf'))) {
+            return node
+        }
+        def form = groovy.json.JsonOutput.toJson(pythonClientCanonical(node))
+        if (!forms.containsKey(title)) {
+            forms[title] = [form, at]
+            models[title] = node
+        } else if (forms[title][0] != form) {
+            conflicts << "${title}: ${forms[title][1]} and ${at}"
+        }
+        return ['$ref': "#/components/schemas/${title}".toString()]
+    }
+    tree['paths'] = hoist(tree['paths'], '#/paths')
+    if (conflicts) {
+        throw new GradleException("${bundle}: a title names two different schemas, so the Python client would number one of"
+            + " them; give one a distinct title in the contract:\n  " + conflicts.join('\n  '))
+    }
+    def components = tree.computeIfAbsent('components') { new LinkedHashMap() }
+    if (components['schemas']) {
+        throw new GradleException("${bundle} already has components/schemas; the bundle inlines every schema")
+    }
+    components['schemas'] = new TreeMap(models)
+    view.parentFile.mkdirs()
+    io.swagger.v3.core.util.Json.mapper().writerWithDefaultPrettyPrinter().writeValue(view, tree)
+}
+
 modules.each { module ->
     def split = new File(module, 'openapi.yaml')
     // The released single-file contract, written by the Python resolver (bundle.py) before Gradle runs.
@@ -64,6 +248,42 @@ modules.each { module ->
         generatorName = 'typescript-fetch'
         setPath(inputSpec, bundle)
         setPath(outputDir, new File(outDir, "client/${module.name}"))
+    }
+
+    // The model view of the released bundle the Python client is generated from (see pythonClientView above).
+    def view = new File(outDir, "python-client-view/${module.name}/openapi.json")
+    def pythonClientViewTask = tasks.register("pythonClientView_${module.name}") {
+        description = "Writes the model view of ${module.name}'s bundle: each titled object schema once, under its title."
+        inputs.file(bundle)
+        outputs.file(view)
+        doLast { pythonClientView(bundle, view) }
+    }
+
+    // The published Python client of this module (#388, operator decision of 2026-12-24): generated from the model view
+    // of the released bundle with the options of docs/guides/python-client.md, at the PEP 440 form of the bundle's
+    // info.version. scripts/release/python-client-wheel.py packs it as a wheel; each service-v* release attaches it.
+    tasks.register("pythonClient_${module.name}", GenerateTask) {
+        group = 'build'
+        description = "Generates the Python client of ${module.name} (${pythonPackage(module.name)}) from its bundle."
+        dependsOn(pythonClientTemplates, pythonClientViewTask)
+        generatorName = 'python'
+        setPath(inputSpec, view)
+        setPath(outputDir, new File(outDir, "python-client/${module.name}"))
+        setPath(templateDir, pythonTemplateDir)
+        packageName = pythonPackage(module.name)
+        cleanupOutput = true
+        generateApiTests = false
+        generateModelTests = false
+        generateApiDocumentation = false
+        generateModelDocumentation = false
+        additionalProperties = pythonClientOptions + [
+            projectName: pythonDistribution(module.name),
+            packageUrl : 'https://github.com/open-kitty/spec-kitty-events',
+        ]
+        // Read when the task runs, from the bundle bundle.py wrote: a version with no PEP 440 form fails this task
+        // alone, never the configuration of an unrelated build.
+        additionalProperties.put('packageVersion', providers.provider { pep440(bundleInfoVersion(bundle)) })
+        openapiNormalizer = pythonClientNormalizer
     }
 }
 

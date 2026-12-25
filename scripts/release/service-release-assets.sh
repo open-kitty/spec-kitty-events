@@ -5,21 +5,37 @@
 # Usage:
 #   scripts/release/service-release-assets.sh <tag> <outdir> <native-artifacts-dir>
 #   scripts/release/service-release-assets.sh --list-assets <ver>
+#   scripts/release/service-release-assets.sh --check-contracts
 #
 # <tag>                   service-vX.Y.Z[-pre]; <ver> is the tag without the service-v prefix.
+# --check-contracts       refuses, with SNAPSHOT_RELEASE_REFUSED, any contract module whose info.version ends in
+#                         -SNAPSHOT (Operator decision of 2026-12-24, "Finalise contracts on release"): a release
+#                         ships each contract, and its client wheel, only at a released version (1.0.Z-rc.N
+#                         counts), so a snapshot's wheel is never published. A contract with no usable version
+#                         fails as an unusable contract instead. service-release.yml's gate runs it before
+#                         anything is built; assembling the assets runs it again on the bundles. --list-assets
+#                         does not refuse, so it still lists the assets of a SNAPSHOT tree (.devN versions).
 # <outdir>                created if absent; it must be empty.
 # <native-artifacts-dir>  holds the three natives and the JVM fallback jar of each deployable
 #                         (mission-status-api-<ver>-<target>[.exe], mission-status-api-<ver>.jar,
-#                         command-cli-<ver>-<target>[.exe], command-cli-<ver>.jar), as service.yml uploads them.
+#                         command-cli-<ver>-<target>[.exe], command-cli-<ver>.jar), as service.yml uploads them,
+#                         and the Python client wheel of each contract module (#388), packed by
+#                         python-client-wheel.py from the same bundle: its name carries the PEP 440 form of the
+#                         module's info.version, not <ver>.
 #
 # Environment:
 #   BUNDLE_OUT         required: the --out directory of `contracts/tools/bundle.py --bundle-only`;
-#                      its bundle/ tree becomes contract-bundles-<ver>.tar.gz.
+#                      its bundle/ tree becomes contract-bundles-<ver>.tar.gz, and each module's info.version
+#                      there names its client wheel. With --list-assets it is optional: without it the
+#                      versions are read from the split roots under REPO_ROOT/contracts/.
 #   REPO_ROOT          the checkout holding contracts/tools/ and service/ (default: the git top level).
 #   SOURCE_DATE_EPOCH  the tarball mtime (default: the commit time of HEAD in REPO_ROOT).
 #
 # The tarballs are deterministic (sorted names, owner 0, fixed mode and mtime, gzip -n), so running
-# this twice on the same commit gives the same sha256 for every asset. It publishes nothing.
+# this twice on the same commit gives the same sha256 for every asset. Each client wheel must pass
+# python-client-wheel.py verify for its bundle's version (name, METADATA, WHEEL, a self-consistent RECORD, no
+# numbered class); that it was generated from that bundle rests on the run that built it and the attestation.
+# It publishes nothing. Needs python3 3.11+ (tomllib).
 set -euo pipefail
 
 TAG_RE='^service-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'
@@ -27,10 +43,44 @@ TAG_RE='^service-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'
 TARGETS=(linux-x64 linux-arm64 windows-x64)
 # The deployables (ADR 0002): the read service and the write service (command-cli, #156).
 DEPLOYABLES=(mission-status-api command-cli)
+# The contract modules, each with its published Python client (#388).
+MODULES=(mission-status mission-write)
+WHEEL_TOOL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/python-client-wheel.py"
 
 die() {
   echo "service-release-assets: $*" >&2
   exit 1
+}
+
+# The contract a module's wheel is named from: the bundle when BUNDLE_OUT is set, else the split root.
+contract_of() {
+  if [ -n "${BUNDLE_OUT:-}" ]; then
+    echo "$BUNDLE_OUT/bundle/$1/openapi.yaml"
+  else
+    echo "${REPO_ROOT:-$(git rev-parse --show-toplevel)}/contracts/$1/openapi.yaml"
+  fi
+}
+
+# The client wheel's file name for a module (PEP 427, the PEP 440 form of its info.version).
+wheel_of() {
+  python3 -I "$WHEEL_TOOL" name "$1" "$(contract_of "$1")" || die "no wheel name for the $1 contract"
+}
+
+# Exit 1 with SNAPSHOT_RELEASE_REFUSED when any module's contract is unreleased, or naming the unusable contract
+# when one cannot be read or its version has no PEP 440 form; prints every refusal.
+check_contracts() {
+  local module status refused=0 unusable=()
+  for module in "${MODULES[@]}"; do
+    status=0
+    python3 -I "$WHEEL_TOOL" released "$module" "$(contract_of "$module")" || status=$?
+    case "$status" in
+      0) ;;
+      1) refused=1 ;;
+      *) unusable+=("$module") ;;
+    esac
+  done
+  [ "${#unusable[@]}" -eq 0 ] || die "unusable contract: ${unusable[*]}: no readable info.version with a PEP 440 form"
+  [ "$refused" -eq 0 ] || die "SNAPSHOT_RELEASE_REFUSED: a service release needs every contract at a released version"
 }
 
 # The release assets for <ver>, without the checksum files. Keep in step with the ADR 0003 table.
@@ -49,11 +99,23 @@ assets() {
   echo "contract-bundles-${ver}.tar.gz"
   echo "contract-tools-${ver}.tar.gz"
   echo "conformance-fixtures-${ver}.tar.gz"
+  local module
+  for module in "${MODULES[@]}"; do
+    wheel_of "$module"
+  done
 }
+
+if [ "${1:-}" = "--check-contracts" ]; then
+  [ $# -eq 1 ] || die "usage: $0 --check-contracts"
+  check_contracts
+  echo "service-release-assets: every contract module is at a released version"
+  exit 0
+fi
 
 if [ "${1:-}" = "--list-assets" ]; then
   [ $# -eq 2 ] || die "usage: $0 --list-assets <ver>"
-  assets "$2"
+  list="$(assets "$2")" || exit 1
+  echo "$list"
   exit 0
 fi
 
@@ -68,6 +130,11 @@ ver="${BASH_REMATCH[1]}"
 : "${BUNDLE_OUT:?BUNDLE_OUT must name the --out directory of contracts/tools/bundle.py --bundle-only}"
 [ -d "$BUNDLE_OUT/bundle" ] || die "no bundle/ tree under BUNDLE_OUT=$BUNDLE_OUT"
 [ -d "$natives" ] || die "no native artifacts directory: $natives"
+# Only released contract versions ship (SNAPSHOT_RELEASE_REFUSED), whoever calls this script.
+check_contracts
+# The wheel names come from the bundles; a contract version with no PEP 440 form stops here, before anything
+# is built (the later uses of `assets` run in command substitutions and pipelines, where a failure would not).
+assets "$ver" > /dev/null || die "cannot list the assets of $ver"
 REPO_ROOT="${REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 [ -d "$REPO_ROOT/contracts/tools" ] || die "no contracts/tools/ under $REPO_ROOT"
 [ -d "$REPO_ROOT/service" ] || die "no service/ under $REPO_ROOT: service-v* releases need the cutover import"
@@ -104,6 +171,17 @@ stage() {
 # 1. The natives and the JVM fallback jar of each deployable.
 for name in $(assets "$ver" | grep -E '^(mission-status-api|command-cli)-'); do
   [ -f "$natives/$name" ] || die "missing $natives/$name"
+  cp "$natives/$name" "$outdir/$name"
+done
+
+# 1b. The Python client wheels, each checked for the version of the bundle it ships with: its PEP 427 name,
+#     METADATA, WHEEL, a self-consistent RECORD and no numbered class (python-client-wheel.py verify). That it was
+#     generated from this bundle rests on the build job that produced it, not on this check.
+for module in "${MODULES[@]}"; do
+  name="$(wheel_of "$module")"
+  [ -f "$natives/$name" ] || die "missing $natives/$name"
+  python3 -I "$WHEEL_TOOL" verify "$module" "$(contract_of "$module")" "$natives/$name" \
+    || die "$name fails the client wheel checks for the $module bundle's version (see above)"
   cp "$natives/$name" "$outdir/$name"
 done
 

@@ -445,6 +445,14 @@ split tree from there. This is advice, not something CI checks: the Contracts wo
 generates its TypeScript client from the bundle only, so generating from the split root
 is a path CI does not exercise.
 
+A Python consumer need not generate at all: each `service-v*` release publishes a Python client of
+each module, generated from the bundle and checked against the services in CI (#388; see
+[Python client of the services](../docs/guides/python-client.md)). It is generated from a model
+view of the bundle, in which each titled object schema is one named type, so none of its type names
+is numbered. A title in a module must therefore name one schema: occurrences may differ in their
+annotations (a `$ref`'s sibling `description` or `x-source`), and the build fails on two that differ
+in anything else, until one of them gets a distinct title.
+
 ### Validate and bundle locally
 
 The pinned JVM toolchain (the openapi-generator Gradle plugin 7.25.0 under Gradle
@@ -533,11 +541,17 @@ A module's `info.version` is semantic.
 - An **additive** change moves the minor version.
 - A **documentation-only** change moves the patch version.
 - **Before the first final release** (no `1.0.0` released yet), a module stays on the initial
-  line `1.0.Z`. A snapshot that shipped inside a `service-v*` pre-release is treated like a
-  release candidate: it is not rewritten, and the next change, breaking or not, opens the next
-  patch snapshot (`1.0.0-SNAPSHOT` → `1.0.1-SNAPSHOT`). The module CHANGELOG states what such a
-  version breaks (operator ruling of 2026-11-06, spec-kitty/spec-kitty#7284; `mission-write`
-  `1.0.1-SNAPSHOT`). From the first final release on, the rules above apply unchanged.
+  line: `1.0.Z`, its release candidates `1.0.Z-rc.N` (`N` a positive integer without leading
+  zeros) and its snapshot `1.0.Z-SNAPSHOT`. A `service-v*` pre-release ships each changed module
+  as a release candidate, `1.0.Z-rc.N` (Operator decision of 2026-12-25, #388). A version that
+  shipped is not rewritten: the next change, breaking or not, opens the next patch snapshot
+  (`1.0.1-rc.1` → `1.0.2-SNAPSHOT`, as `1.0.0-SNAPSHOT` → `1.0.1-SNAPSHOT` before), and a
+  module unchanged since it shipped keeps its version. A snapshot of a candidate
+  (`1.0.1-rc.2-SNAPSHOT`) is not a version on this line: neither `breaking_check.py` nor the
+  Python client's PEP 440 rule accepts it. The module CHANGELOG states what such a version
+  breaks (operator ruling of 2026-11-06, spec-kitty/spec-kitty#7284; `mission-write`
+  `1.0.1-SNAPSHOT`). The final `1.0.Z` is cut only by an explicit Operator decision, and it ends
+  this pre-final line. From the first final release on, the rules above apply unchanged.
 
 **Response schemas are closed.** Every response object schema declares
 `additionalProperties: false` (or `unevaluatedProperties: false` where it is
@@ -569,7 +583,8 @@ sorts below `1.0.0`. `breaking_check.py` reads `X-SNAPSHOT` as the work in progr
 `X`, so a snapshot of a later major excuses a breaking change and a snapshot of the
 released version itself fails with `VERSION_DECREASED` once the bundle changed. The
 CHANGELOG heading carries the suffix too (`## 1.0.0-SNAPSHOT`). The release commit
-drops the suffix from `info.version` and from the heading. `release_check.py` refuses
+replaces the suffix in `info.version` and in the heading (on the initial line with `-rc.N`,
+see the versioning rule). `release_check.py` refuses
 a `-SNAPSHOT` tag with `SNAPSHOT_RELEASE_REFUSED` before it builds or checksums that
 module (the release workflow has already installed Gradle and bundled the modules by
 then, and no publish step is reachable after the refusal), so a snapshot is never
@@ -577,6 +592,15 @@ published. A `--baseline-root` that carries the same unreleased snapshot as the 
 (for example `main`'s tree while `1.0.1-SNAPSHOT` is still open) is work in progress, not a
 release: a change inside it is not `BUNDLE_CHANGED_VERSION_SAME`, while a breaking change against
 it is still reported (#236, ruling D11).
+
+**A service release ships no snapshot** (Operator decision of 2026-12-24, "Finalise contracts on
+release"; #388). Each module's bundle, and the Python client generated from it, ships in every
+`service-v*` release under the module's `info.version`, so a release refuses any module still on
+`-SNAPSHOT` with `SNAPSHOT_RELEASE_REFUSED` before it builds anything
+(`scripts/release/service-release-assets.sh --check-contracts`). The release pull request gives
+each changed module a release candidate version (`1.0.Z-rc.N`; the final `1.0.Z` only on an
+Operator decision, see the versioning rule above) and the matching CHANGELOG heading. The
+snapshots that shipped inside the `service-v0.1.0` release candidates up to `rc.5` predate this rule.
 
 The breaking-change job writes the bundle of the baseline and of the candidate and
 compares them with `oasdiff`. The baseline is the latest release tag reachable from the
@@ -595,8 +619,9 @@ compared with its real bodies, so a narrowing is still a break. A property carry
 
 `breaking_check.py` resolves baselines only from `contract-<module>-v*` tags, a line that is
 retired (below), so today there is no baseline, and no workflow runs the tool (#151).
-The allowed state is a version on the initial line, `1.0.Z-SNAPSHOT` (or `1.0.Z` in the
-release commit), together with a heading of the same version in the module's `CHANGELOG.md`; the job prints
+The allowed state is a version on the initial line, `1.0.Z-SNAPSHOT` (or `1.0.Z-rc.N`, or `1.0.Z`
+once the Operator finalises, in the release commit), together with a heading of the same version in the
+module's `CHANGELOG.md`; the job prints
 `NO_BASELINE_INITIAL_VERSION` and counts it, so the state is never silent.
 
 **What a release is.** A contract release in this repository has no tag of its own: the

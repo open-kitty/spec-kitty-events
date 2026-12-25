@@ -32,9 +32,11 @@ Failure codes (exit 1), printed as ``CONTRACT-CHECK breaking_check: <CODE>: <mod
 * ``RESOLVE_FAILED``: the resolver refused the candidate module.
 
 *First release.* With no release tag the allowed state is a version on the initial line ``1.0.Z`` (``1.0.0``, or a later
-patch), or its snapshot ``1.0.Z-SNAPSHOT``, together with a heading of the same version in the module CHANGELOG. A snapshot
-that shipped inside a ``service-v*`` pre-release is treated like a release candidate: a change before the first final release
-opens the next patch snapshot instead of rewriting it (operator ruling of 2026-11-06, spec-kitty/spec-kitty#7284). It prints
+patch), a release candidate ``1.0.Z-rc.N`` (``N`` a positive integer without leading zeros), or the snapshot
+``1.0.Z-SNAPSHOT``, together with a heading of the same version in the module CHANGELOG. A version that shipped inside a
+``service-v*`` pre-release is not rewritten: a change before the first final release opens the next patch snapshot (operator
+ruling of 2026-11-06, spec-kitty/spec-kitty#7284). Service pre-releases ship ``1.0.Z-rc.N`` contracts (Operator decision of
+2026-12-25, #388). It prints
 ``NO_BASELINE_INITIAL_VERSION`` loudly (and writes the job summary), exits 0, and is counted as ``no_baseline_initial`` in the ``counts:`` line; it is never silent.
 
 *Snapshots.* An unreleased version carries ``-SNAPSHOT`` (``1.0.0-SNAPSHOT``): the work in progress of ``1.0.0``, below it and
@@ -93,9 +95,10 @@ from release_check import (
 )  # one definition of a snapshot for the baseline and the release rules
 
 CHECK_NAME = "breaking_check"
-#: The line a module stays on until its first final release: 1.0.Z and 1.0.Z-SNAPSHOT.
+#: The line a module stays on until its first final release: 1.0.Z, its release candidates 1.0.Z-rc.N (N a positive
+#: integer without leading zeros, as python-client-wheel.py's PEP 440 rule reads it) and the snapshot 1.0.Z-SNAPSHOT.
 INITIAL_LINE = "1.0"
-_INITIAL_LINE_RE = re.compile(r"^1\.0\.(0|[1-9][0-9]*)(-SNAPSHOT)?$")
+_INITIAL_LINE_RE = re.compile(r"^1\.0\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*|-SNAPSHOT)?$")
 DEFAULT_REF = "HEAD"
 SEMVER = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$"
@@ -142,7 +145,7 @@ Which = Callable[[str], str | None]
 
 
 def is_initial_line(version: str) -> bool:
-    """True for ``1.0.Z`` or ``1.0.Z-SNAPSHOT``: the versions allowed while no release tag exists."""
+    """True for ``1.0.Z``, ``1.0.Z-rc.N`` or ``1.0.Z-SNAPSHOT``: the versions allowed while no release tag exists."""
     return _INITIAL_LINE_RE.fullmatch(version) is not None
 
 
@@ -748,7 +751,8 @@ class Checker:
             report.notes.append(line)
             report.summary.append(
                 f"### {module}: NO_BASELINE_INITIAL_VERSION\n\n"
-                f"No `contract-{module}-v*` tag exists. Version `{version}` is on the initial line (1.0.Z or its snapshot) and "
+                f"No `contract-{module}-v*` tag exists. Version `{version}` is on the initial line (1.0.Z, a release candidate "
+                "or its snapshot) and "
                 "the CHANGELOG has its entry: first release, nothing compared.\n"
             )
         else:
@@ -756,8 +760,8 @@ class Checker:
                 finding(
                     "NO_BASELINE_NOT_INITIAL",
                     module,
-                    f"no release tag exists, but info.version is {version!r} (not on the initial line {INITIAL_LINE}.Z "
-                    f"or {INITIAL_LINE}.Z{SNAPSHOT_SUFFIX}) or the CHANGELOG has no entry for it",
+                    f"no release tag exists, but info.version is {version!r} (not on the initial line {INITIAL_LINE}.Z, "
+                    f"{INITIAL_LINE}.Z-rc.N or {INITIAL_LINE}.Z{SNAPSHOT_SUFFIX}) or the CHANGELOG has no entry for it",
                 )
             )
 
