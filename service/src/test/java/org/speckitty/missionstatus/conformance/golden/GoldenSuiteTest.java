@@ -28,7 +28,7 @@ import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory.Built;
 import org.speckitty.missionstatus.testsupport.GoldenComparison;
 
 /**
- * The golden suite (T049; AC-2a all classes, AC-8a, AC-8b Java side, AC-8d): every fixture of every {@code python-golden} class of the
+ * The golden suite (T049; AC-2a all classes, AC-8a, AC-8b Java side, AC-8d): every fixture of every {@code golden} class of the
  * manifest is copied into a scratch directory, materialised, and served by the REAL application service over the REAL filesystem
  * adapter; the raw response bytes are compared with the committed golden bytes (post-analyze ruling ANL-003). The goldens are never
  * edited here; a difference is a finding about the Java side.
@@ -38,9 +38,9 @@ class GoldenSuiteTest {
   /** The per-class floors of the Python conformance test ({@code CLASS_FLOORS}); a shrinking class fails here before it is missed. */
   private static final Map<String, Integer> CLASS_FLOORS =
       Map.ofEntries(
-          Map.entry("interleaved", 4), Map.entry("coordination", 2), Map.entry("coord-husk", 1), Map.entry("absent-topology", 1), Map.entry("lifecycle-only", 1),
+          Map.entry("interleaved", 1), Map.entry("referenced", 7), Map.entry("lifecycle-only", 1),
           Map.entry("no-ledger", 1), Map.entry("log-truncated", 1), Map.entry("malformed-rows", 11), Map.entry("torn-final-line", 2), Map.entry("crlf-and-listing", 2),
-          Map.entry("project-header", 9), Map.entry("projection", 3), Map.entry("secret-canaries", 1), Map.entry("symlink", 3));
+          Map.entry("projection", 3), Map.entry("secret-canaries", 1), Map.entry("symlink", 3));
 
   /** The one fixture whose Java outcome differs from the golden on purpose (DD-79 family; spec L4b): an unterminated but valid last line. */
   private static final String KNOWN_DIVERGENCE = "torn-final-line/valid-json-final-line";
@@ -62,7 +62,7 @@ class GoldenSuiteTest {
 
     GoldenComparison.Report report = GoldenComparison.verify(fixture, built.query());
 
-    assertThat(report.documents()).as("both documents of " + fixture.key()).isEqualTo(2);
+    assertThat(report.documents()).as("the document of " + fixture.key()).isEqualTo(1);
     assertThat(built.handles().allowlistViolations()).as("every access is on the allowlist").isEmpty();
     assertThat(built.handles().allowlistAccessCount()).as("the adapter really read the tree").isPositive();
   }
@@ -72,21 +72,20 @@ class GoldenSuiteTest {
     java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
     int hashed = 0;
     for (TreeFixture fixture : comparedFixtures().toList()) {
-      for (String file : List.of(ConformanceTree.PROJECT_GOLDEN, ConformanceTree.MISSIONS_GOLDEN)) {
+      for (String file : List.of(ConformanceTree.MISSIONS_GOLDEN)) {
         byte[] golden = ConformanceTree.golden(fixture, file);
         if (GoldenComparison.refusalException(golden) != null || GoldenComparison.REPORTED_DIVERGENCES.containsKey(fixture.key() + "#" + file)) {
           continue;
         }
-        boolean project = file.equals(ConformanceTree.PROJECT_GOLDEN);
-        byte[] first = project ? GoldenComparison.projectBody(FilesystemFixtureFactory.fromTree(fixture.dir()).query()) : GoldenComparison.missionsBody(FilesystemFixtureFactory.fromTree(fixture.dir()).query());
-        byte[] second = project ? GoldenComparison.projectBody(FilesystemFixtureFactory.fromTree(fixture.dir()).query()) : GoldenComparison.missionsBody(FilesystemFixtureFactory.fromTree(fixture.dir()).query());
+        byte[] first = GoldenComparison.missionsBody(FilesystemFixtureFactory.fromTree(fixture.dir()).query());
+        byte[] second = GoldenComparison.missionsBody(FilesystemFixtureFactory.fromTree(fixture.dir()).query());
         String goldenHash = java.util.HexFormat.of().formatHex(digest.digest(golden));
         assertThat(java.util.HexFormat.of().formatHex(digest.digest(first))).as(fixture.key() + " " + file + " hash of run 1").isEqualTo(goldenHash);
         assertThat(java.util.HexFormat.of().formatHex(digest.digest(second))).as(fixture.key() + " " + file + " hash of run 2").isEqualTo(goldenHash);
         hashed++;
       }
     }
-    assertThat(hashed).as("documents hashed").isGreaterThan(40);
+    assertThat(hashed).as("documents hashed").isGreaterThan(18);
   }
 
   @Test
@@ -105,7 +104,8 @@ class GoldenSuiteTest {
     expectedMissions.put("malformed-rows/missing-required-key", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/non-object-line", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/unknown-kind", DiagnosticCode.LEDGER_UNPARSEABLE);
-    expectedMissions.put("malformed-rows/unknown-lane", DiagnosticCode.LEDGER_UNPARSEABLE);
+    // the package's precedence: a malformed row raises before the Events 12 row ahead of it is refused (#387)
+    expectedMissions.put("referenced/events-12-then-malformed", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("torn-final-line/unparseable-final-line", DiagnosticCode.LEDGER_TORN_TAIL);
     expectedMissions.put("projection/strict-field-refused", DiagnosticCode.PROJECTION_REFUSED);
 
@@ -132,12 +132,12 @@ class GoldenSuiteTest {
   void aLineNumberedPythonRefusalIsMatchedByTheDiagnosticLine() {
     List<String> checked = new ArrayList<>();
     for (TreeFixture fixture : goldenFixtures().toList()) {
-      Integer line = GoldenComparison.refusalLine(ConformanceTree.golden(fixture, ConformanceTree.PROJECT_GOLDEN));
+      Integer line = GoldenComparison.refusalLine(ConformanceTree.golden(fixture, ConformanceTree.MISSIONS_GOLDEN));
       if (line == null) {
         continue;
       }
       Built built = FilesystemFixtureFactory.fromTree(fixture.dir());
-      assertThatThrownBy(() -> built.query().project()).isInstanceOf(MissionStatusUnavailable.class);
+      assertThatThrownBy(() -> built.query().missions(new PageRequest(50, null))).isInstanceOf(MissionStatusUnavailable.class);
       List<Diagnostic> diagnostics = built.diagnostics();
       assertThat(diagnostics).as(fixture.key()).isNotEmpty();
       if (fixture.key().equals("torn-final-line/unparseable-final-line")) {
@@ -152,8 +152,9 @@ class GoldenSuiteTest {
   }
 
   @Test
-  void theReportedDivergencesAreExactlyTheTwoDocumentedOnesAndEachIsHandledNotSkipped() {
-    assertThat(GoldenComparison.REPORTED_DIVERGENCES.keySet()).containsExactlyInAnyOrder("projection/strict-field-refused#project.json", "project-header/git-pointer-file#project.json");
+  void thereIsNoReportedDivergenceLeftAndAnyAddedOneIsHandledNotSkipped() {
+    // the two documented divergences were on the retired project header (#380)
+    assertThat(GoldenComparison.REPORTED_DIVERGENCES).isEmpty();
 
     for (String key : GoldenComparison.REPORTED_DIVERGENCES.keySet()) {
       TreeFixture fixture = ConformanceTree.fixtures().stream().filter(candidate -> candidate.key().equals(key.substring(0, key.indexOf('#')))).findFirst().orElseThrow();
@@ -173,7 +174,6 @@ class GoldenSuiteTest {
     assertThat(GoldenComparison.refusalException(ConformanceTree.golden(fixture, ConformanceTree.MISSIONS_GOLDEN))).as("the golden records a served overview").isNull();
     Built built = FilesystemFixtureFactory.fromTree(fixture.dir());
 
-    assertThatThrownBy(() -> built.query().project()).isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL));
     assertThatThrownBy(() -> built.query().missions(new PageRequest(50, null)))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL));
   }
@@ -183,7 +183,6 @@ class GoldenSuiteTest {
     TreeFixture fixture = ConformanceTree.fixturesOf("torn-final-line").stream().filter(candidate -> candidate.name().equals("unparseable-final-line")).findFirst().orElseThrow();
     Built built = FilesystemFixtureFactory.fromTree(fixture.dir());
 
-    assertThatThrownBy(() -> built.query().project()).isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL));
     assertThatThrownBy(() -> built.query().missions(new PageRequest(50, null)))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL));
   }
@@ -222,7 +221,7 @@ class GoldenSuiteTest {
   }
 
   @Test
-  void everyFixtureTreeOnDiskIsInTheManifestAndEveryGoldenFixtureHasBothGoldens() throws Exception {
+  void everyFixtureTreeOnDiskIsInTheManifestAndEveryGoldenFixtureHasItsGolden() throws Exception {
     Map<String, Set<String>> onDisk = new TreeMap<>();
     try (Stream<java.nio.file.Path> classes = java.nio.file.Files.list(ConformanceTree.root())) {
       for (java.nio.file.Path classDir : classes.filter(java.nio.file.Files::isDirectory).toList()) {
@@ -237,7 +236,6 @@ class GoldenSuiteTest {
     assertThat(onDisk).isEqualTo(new TreeMap<>(inManifest));
     for (TreeFixture fixture : goldenFixtures().toList()) {
       assertThat(ConformanceTree.golden(fixture, ConformanceTree.MISSIONS_GOLDEN)).as(fixture.key() + " missions golden").isNotNull();
-      assertThat(ConformanceTree.golden(fixture, ConformanceTree.PROJECT_GOLDEN)).as(fixture.key() + " project golden").isNotNull();
     }
   }
 

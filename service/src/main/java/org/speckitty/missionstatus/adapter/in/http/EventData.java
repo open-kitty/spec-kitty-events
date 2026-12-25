@@ -1,37 +1,26 @@
 package org.speckitty.missionstatus.adapter.in.http;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
-import java.util.regex.Pattern;
 import org.speckitty.missionstatus.application.query.port.in.dto.Change;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.Actor;
-import org.speckitty.missionstatus.domain.model.Lane;
-import org.speckitty.missionstatus.domain.model.LifecycleEvent;
+import org.speckitty.missionstatus.domain.model.HistoryRecord;
 import org.speckitty.missionstatus.domain.model.LineKind;
 import org.speckitty.missionstatus.domain.model.MissionId;
-import org.speckitty.missionstatus.domain.model.StatusEvent;
-import org.speckitty.missionstatus.domain.readmodel.overview.Instants;
 import org.speckitty.missionstatus.domain.redaction.LeakClasses;
 import org.speckitty.missionstatus.domain.redaction.ProjectionError;
 import org.speckitty.missionstatus.domain.redaction.Projector;
+import org.speckitty.missionstatus.domain.redaction.RecordProjection;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The data of one stream event, built from an allow-list of members and nothing else (a raw row never reaches the wire). A strict
- * field goes through the same {@link Projector} as the overview, so a value that carries a path or a secret is refused here too: the
- * {@link org.speckitty.missionstatus.domain.redaction.ProjectionError} is the caller's to report. Members are written in sorted
- * order with explicit nulls, like every other document of the adapter.
+ * The data of one stream event, built from the record shapes the history routes serve and nothing else: a row is projected through the same
+ * {@link RecordProjection} as those routes, so a value that carries a path or a secret is refused here too: the
+ * {@link org.speckitty.missionstatus.domain.redaction.ProjectionError} is the caller's to report, and the event is dropped. Members are
+ * written in sorted order with explicit nulls, like every other document of the adapter.
  */
 final class EventData {
-
-  /** The contract's {@code WpId}: a row whose work package id does not match is dropped, never repaired. */
-  private static final Pattern WP_ID = Pattern.compile("^WP[0-9]{2,}$");
-
-  /** The contract's bound of {@code eventId} and {@code wpId} (landing fold A5); a longer id is no representable value. */
-  private static final int MAX_ID_LENGTH = 64;
 
   /** An event ready to send: its name, its data text and the cursor it resumes from (the {@code id:} of a Mission-scoped stream). */
   record Frame(String name, String data, StreamCursor resumeCursor) {}
@@ -44,41 +33,64 @@ final class EventData {
     this.leaks = leaks;
   }
 
-  /** The event of a forwarded change, or empty when the row is not a valid event (an invalid work package id, a non-display target lane). */
-  Optional<Frame> of(Change change) {
+  /** The event of a forwarded change: every recorded row is one, in the record shape the history routes serve. */
+  Frame of(Change change) {
     Projector projector = new Projector(leaks);
-    return switch (change.kind()) {
-      case LineKind.Status status -> status(change, status.event(), projector);
-      case LineKind.Lifecycle lifecycle -> Optional.of(lifecycle(change, lifecycle.event(), projector));
-      default -> throw new IllegalStateException("a change is a status or a lifecycle row");
-    };
+    RecordProjection records = new RecordProjection(projector);
+    Map<String, Object> data = new TreeMap<>();
+    data.put("missionId", projector.strict(change.missionId().value(), "missionId", false));
+    data.put("streamCursor", cursor(change.cursor()));
+    String name =
+        switch (change.kind()) {
+          case LineKind.Referenced referenced -> transition(data, records, referenced.event().wpId(), HistoryRecord.Transition.of(referenced.event()));
+          case LineKind.Fact fact -> {
+            // a fact of a fact_type this reader does not know is forwarded too: no record, and what reading it reported
+            String wpId = fact.fact() != null ? fact.fact().wpId() : fact.reports().getFirst().wpId();
+            data.put("wpId", records.wpId(wpId));
+            data.put("record", fact.fact() == null ? null : HistoryBodies.fact(records.fact(fact.fact())));
+            data.put("readingReports", fact.reports().stream().map(reading -> HistoryBodies.factReading(records.factReading(reading))).toList());
+            yield "operational-fact";
+          }
+          case LineKind.Annotation annotation -> {
+            data.put("eventId", records.eventId(annotation.eventId()));
+            data.put("wpId", records.wpId(annotation.wpId()));
+            data.put("at", projector.strict(required(annotation.at(), "at"), "at", false));
+            data.put("actor", HistoryBodies.actor(records.actor(annotation.actor())));
+            data.put("delta", records.object(annotation.delta(), "delta"));
+            yield "annotation";
+          }
+          case LineKind.Mission mission -> {
+            data.put("record", HistoryBodies.missionRecord(records.missionEvent(mission.event())));
+            yield "mission-event";
+          }
+          default -> throw new IllegalStateException("a change is a recorded row");
+        };
+    return new Frame(name, write(data), change.cursor());
   }
 
-  private Optional<Frame> status(Change change, StatusEvent event, Projector projector) {
-    if (!WP_ID.matcher(event.wpId()).matches() || !event.toLane().isDisplay()) {
-      return Optional.empty();
+  private static String transition(Map<String, Object> data, RecordProjection records, String wpId, HistoryRecord.Transition record) {
+    data.put("wpId", records.wpId(wpId));
+    data.put("record", HistoryBodies.transition(records.transition(record)));
+    return "transition";
+  }
+
+  /** A member the contract requires that the row does not hold as text: the event is not representable and is dropped. */
+  private static String required(String value, String field) {
+    if (value == null) {
+      throw new ProjectionError(field, ProjectionError.Reason.MISSING);
     }
-    Map<String, Object> data = new TreeMap<>();
-    data.put("missionId", projector.strict(change.missionId().value(), "missionId", false));
-    data.put("eventId", boundedId(projector.strict(event.eventId(), "eventId", false), "eventId"));
-    data.put("wpId", boundedId(event.wpId(), "wpId"));
-    data.put("fromStatusLane", displayLane(event.fromLane()));
-    data.put("toStatusLane", event.toLane().wire());
-    data.put("at", instant(event.at(), "at"));
-    data.put("actor", actor(event.actor(), projector));
-    data.put("force", event.force());
-    data.put("streamCursor", cursor(change.cursor()));
-    return Optional.of(new Frame("status-transition", write(data), change.cursor()));
+    return value;
   }
 
-  private Frame lifecycle(Change change, LifecycleEvent event, Projector projector) {
+  /**
+   * The {@code mission-dropped} event: the stream no longer carries the Mission, and {@code code} says why (the diagnostic code). On a
+   * Mission-scoped stream it is the last event; on an unscoped one the connection goes on with the other Missions. It has no id.
+   */
+  Frame dropped(MissionId missionId, String code) {
     Map<String, Object> data = new TreeMap<>();
-    data.put("missionId", projector.strict(change.missionId().value(), "missionId", false));
-    data.put("eventId", boundedId(projector.strict(event.eventId(), "eventId", false), "eventId"));
-    data.put("eventType", event.type());
-    data.put("at", instant(event.at(), "timestamp"));
-    data.put("streamCursor", cursor(change.cursor()));
-    return new Frame("mission-lifecycle", write(data), change.cursor());
+    data.put("missionId", missionId.value());
+    data.put("code", code);
+    return new Frame("mission-dropped", write(data), null);
   }
 
   /** The {@code log-truncated} event: the reset cursor (offset 0, digest of the empty input) is inside the data and is never an id. */
@@ -95,41 +107,6 @@ final class EventData {
   /** The Mission a truncation names, for the diagnostic of a refused projection. */
   static String mid8(MissionId id) {
     return id.mid8();
-  }
-
-  private static String displayLane(Lane lane) {
-    return lane.isDisplay() ? lane.wire() : null;
-  }
-
-  /** The handles go through the strict projection (nullable): a token-, path- or e-mail-shaped handle is served as null (pre-merge fold J8). */
-  private static Map<String, Object> actor(Actor actor, Projector projector) {
-    Map<String, Object> handles = new TreeMap<>();
-    handles.put("tool", projector.strict(actor.tool(), "actor.tool", true));
-    handles.put("role", projector.strict(actor.role(), "actor.role", true));
-    handles.put("profile", projector.strict(actor.profile(), "actor.profile", true));
-    return handles;
-  }
-
-  /**
-   * A row's instant, served as written once it parses as one with an offset (the contract's {@code date-time}); a value that is not an instant is not
-   * representable, so the event is dropped with one {@code projection_refused} diagnostic, as a refused strict field is (pre-merge fold J6).
-   */
-  private static String instant(String value, String field) {
-    if (value == null) {
-      throw new ProjectionError(field, ProjectionError.Reason.MISSING);
-    }
-    // an instant with an offset: a value without one is no contract date-time (landing fold R-7)
-    if (!Instants.hasOffset(value)) {
-      throw new ProjectionError(field, ProjectionError.Reason.NOT_REPRESENTABLE);
-    }
-    return value;
-  }
-
-  private static String boundedId(String id, String field) {
-    if (id.length() > MAX_ID_LENGTH) {
-      throw new ProjectionError(field, ProjectionError.Reason.NOT_REPRESENTABLE);
-    }
-    return id;
   }
 
   private static Map<String, Object> cursor(StreamCursor cursor) {

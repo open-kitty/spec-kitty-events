@@ -10,7 +10,6 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerWindow;
 import org.speckitty.missionstatus.application.query.port.out.MissionEventSource;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
-import org.speckitty.missionstatus.application.query.port.out.dto.ProjectInputs;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 
 /** The real source behind a call counter per method: the cache design (one stat per Mission, one whole-ledger read per changed Mission) is asserted from it. */
@@ -30,12 +29,6 @@ public final class CountingSource implements MissionEventSource {
 
   private void count(String method) {
     calls.computeIfAbsent(method, key -> new AtomicInteger()).incrementAndGet();
-  }
-
-  @Override
-  public ProjectInputs projectInputs() {
-    count("projectInputs");
-    return delegate.projectInputs();
   }
 
   @Override

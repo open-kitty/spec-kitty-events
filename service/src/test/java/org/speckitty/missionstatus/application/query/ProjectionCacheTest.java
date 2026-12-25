@@ -10,6 +10,9 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.domain.model.LedgerLine;
 import org.speckitty.missionstatus.domain.model.LineKind;
+import org.speckitty.missionstatus.domain.model.StatusSnapshot;
+import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
+import org.speckitty.missionstatus.domain.readmodel.overview.OverviewDeriver;
 import org.speckitty.missionstatus.domain.readmodel.reducer.AtThenEventId;
 import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
@@ -38,18 +41,6 @@ class ProjectionCacheTest {
     assertThat(fx.source.calls("readLedger")).as("warm: zero whole-ledger reads").isZero();
     assertThat(fx.source.calls("stampLedger")).as("warm: one stat per Mission").isEqualTo(3);
     assertThat(fx.cache.reductions()).as("an equal stamp never re-reduces").isEqualTo(3);
-  }
-
-  @Test
-  void theProjectHeaderIsServedFromTheSameCache() {
-    Fx fx = new Fx(threeMissions());
-    fx.service.missions(new PageRequest(null, null));
-    fx.source.resetCalls();
-
-    fx.service.project();
-
-    assertThat(fx.source.calls("readLedger")).isZero();
-    assertThat(fx.cache.reductions()).isEqualTo(3);
   }
 
   @Test
@@ -102,7 +93,8 @@ class ProjectionCacheTest {
     List<LedgerLine> lines = List.of(new LedgerLine(1, "a".repeat(64), 10, new LineKind.Blank()));
 
     assertThat(cache.lookup(ref, first)).isEmpty();
-    ProjectionCache.Entry stored = cache.load(ref, first, lines);
+    StatusSnapshot snapshot = cache.reduce(lines);
+    ProjectionCache.Entry stored = cache.put(ref, first, new ProjectionCache.Entry(LedgerState.READ, OverviewDeriver.view(snapshot, ProjectionCache.cursorOf(lines))));
 
     assertThat(cache.lookup(ref, first)).contains(stored);
     assertThat(cache.lookup(ref, LedgerStamp.of(1, 2))).as("a changed stamp is a miss").isEmpty();
@@ -124,5 +116,25 @@ class ProjectionCacheTest {
     assertThat(java.lang.reflect.Modifier.isPublic(ProjectionCache.Entry.class.getModifiers())).as("Entry").isFalse();
     assertThat(java.util.Arrays.stream(ProjectionCache.class.getDeclaredConstructors()).filter(c -> java.lang.reflect.Modifier.isPublic(c.getModifiers()))).as("constructors").isEmpty();
     assertThat(java.util.Arrays.stream(ProjectionCache.class.getDeclaredMethods()).filter(m -> java.lang.reflect.Modifier.isPublic(m.getModifiers()))).as("methods").isEmpty();
+  }
+
+  @Test
+  void anEntryKeepsAViewExactlyForARedLogAndAVerdictIsKeptPerStamp() {
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.READ, null)).isInstanceOf(IllegalArgumentException.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new ProjectionCache.Entry(LedgerState.EVENTS_12, OverviewDeriver.view(new StatusSnapshot(java.util.Map.of(), 0, null, ""), ProjectionCache.cursorOf(List.of()))))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    ProjectionCache cache = new ProjectionCache(new StatusReducer(new AtThenEventId()));
+    MissionRef ref = new MissionRef("m");
+    LedgerStamp stamp = LedgerStamp.of(1, 1);
+    assertThat(cache.events12(ref, stamp)).isEmpty();
+    assertThat(cache.judged(ref, stamp, true)).isTrue();
+    assertThat(cache.events12(ref, stamp)).contains(true);
+    assertThat(cache.events12(ref, LedgerStamp.of(1, 2))).as("a changed stamp has no verdict").isEmpty();
+    cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.EVENTS_12, null));
+    assertThat(cache.events12(ref, stamp)).contains(true);
+    cache.retainOnly(Set.of());
+    assertThat(cache.events12(ref, stamp)).isEmpty();
   }
 }

@@ -13,9 +13,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import org.speckitty.missionstatus.adapter.out.filesystem.AllowlistAccess;
 import org.speckitty.missionstatus.adapter.out.filesystem.FilesystemMissionEventSource;
-import org.speckitty.missionstatus.adapter.out.filesystem.ReadDirResolver;
 import org.speckitty.missionstatus.adapter.out.filesystem.RecordingAllowlistAccess;
-import org.speckitty.missionstatus.adapter.out.filesystem.SafeFiles;
 import org.speckitty.missionstatus.application.query.MissionStatusQueryService;
 import org.speckitty.missionstatus.application.query.stream.StreamSettings;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
@@ -31,7 +29,7 @@ import org.speckitty.missionstatus.testsupport.ConformanceTree.TreeFixture;
  * a fixed clock, a recording diagnostics consumer, a deterministic scheduled executor and the leak classes read from the committed
  * {@code leak-patterns.json}. It is the only class of the test support that imports the real adapter.
  *
- * <p>A committed tree is COPIED into a scratch directory first and materialised by {@link ProjectHeaderMaterialisation}; the fixtures
+ * <p>A committed tree is COPIED into a scratch directory first and materialised by {@link FixtureMaterialisation}; the fixtures
  * themselves are never read in place, and no git repository is ever provisioned.
  */
 public final class FilesystemFixtureFactory {
@@ -58,7 +56,7 @@ public final class FilesystemFixtureFactory {
    */
   public static Built fromTree(Path fixtureDir, Function<Path, AllowlistAccess> access) {
     Path root = projectRoot();
-    ProjectHeaderMaterialisation.materialise(fixtureDir, root);
+    FixtureMaterialisation.materialise(fixtureDir, root);
     return over(root, access);
   }
 
@@ -78,7 +76,7 @@ public final class FilesystemFixtureFactory {
    */
   public static Built fromTreeWithOrdering(Path fixtureDir, EventOrdering ordering) {
     Path root = projectRoot();
-    ProjectHeaderMaterialisation.materialise(fixtureDir, root);
+    FixtureMaterialisation.materialise(fixtureDir, root);
     AllowlistAccess seam = AllowlistAccess.passThrough();
     FilesystemMissionEventSource source = new FilesystemMissionEventSource(root, seam);
     FixtureHandles handles = new FixtureHandles(new MutableClock(Instant.parse("2026-10-01T12:00:00Z")));
@@ -114,12 +112,6 @@ public final class FilesystemFixtureFactory {
     FixtureHandles handles = new FixtureHandles(new MutableClock(Instant.parse("2026-10-01T12:00:00Z")), recorder);
     MissionStatusQuery query = new MissionStatusQueryService(source, handles.clock(), handles.recorder(), handles.executor(), StreamSettings.defaults(), LeakPatternsFile.load());
     return new Built(query, source, handles, root);
-  }
-
-  /** {@code own} or {@code coord}: the read directory class the resolver chooses for a Mission of a materialised tree. */
-  public static String readDirectoryClass(Path root, String missionName) {
-    ReadDirResolver resolver = new ReadDirResolver(new SafeFiles(root, AllowlistAccess.passThrough()));
-    return resolver.resolve(missionName).readClass() == ReadDirResolver.ReadClass.COORD ? "coord" : "own";
   }
 
   private static Path projectRoot() {

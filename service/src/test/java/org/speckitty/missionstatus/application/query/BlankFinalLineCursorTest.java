@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.application.query;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.speckitty.missionstatus.application.query.StreamFx.ALPHA;
@@ -69,19 +70,19 @@ class BlankFinalLineCursorTest {
     MissionOverview alpha = fx.service.missions(new PageRequest(null, null)).items().getFirst();
 
     assertThat(alpha.streamCursor()).isEqualTo(new StreamCursor(size(), BLANK_LINE_DIGEST));
-    assertThat(alpha.eventCount()).as("a blank line is not an event").isEqualTo(2);
+    assertThat(alpha.transitionCount()).as("a blank line is not an event").isEqualTo(2);
   }
 
   @Test
   void aCursorWithTheBlankLineDigestIsAcceptedAndOneWithTheLastRowsDigestIsRefusedAsContentMismatch() {
     Fx fx = fx();
 
-    ChangeBatch accepted = fx.service.changesSince(StreamScope.mission(ALPHA), Optional.of(new StreamCursor(size(), BLANK_LINE_DIGEST)));
+    ChangeBatch accepted = fx.service.changesSince(Directories.scope(ALPHA), Optional.of(new StreamCursor(size(), BLANK_LINE_DIGEST)));
     assertThat(accepted.changes()).isEmpty();
     assertThat(accepted.cursor()).isEqualTo(new StreamCursor(size(), BLANK_LINE_DIGEST));
 
     String lastRow = StreamFx.alphaHistory().split("(?<=\n)")[2];
-    Throwable refused = catchThrowable(() -> fx.service.changesSince(StreamScope.mission(ALPHA), Optional.of(new StreamCursor(size(), StreamCursor.digestOf(lastRow.getBytes(StandardCharsets.UTF_8))))));
+    Throwable refused = catchThrowable(() -> fx.service.changesSince(Directories.scope(ALPHA), Optional.of(new StreamCursor(size(), StreamCursor.digestOf(lastRow.getBytes(StandardCharsets.UTF_8))))));
     assertThat(refused).isInstanceOfSatisfying(StreamRefused.class, error -> assertThat(error.kind()).isEqualTo(StreamRefused.Kind.CONTENT_MISMATCH));
   }
 
@@ -89,9 +90,9 @@ class BlankFinalLineCursorTest {
   void aStreamOpenedOverALedgerEndingInABlankLineSeesTheNextRowAndNoTruncation() {
     Fx fx = fx();
     String row = Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review");
-    try (Subscription scoped = fx.service.subscribe(StreamScope.mission(ALPHA), Optional.empty());
+    try (Subscription scoped = fx.service.subscribe(Directories.scope(ALPHA), Optional.empty());
         Subscription unscoped = fx.service.subscribe(StreamScope.all(), Optional.empty());
-        Subscription resumed = fx.service.subscribe(StreamScope.mission(ALPHA), Optional.of(new StreamCursor(size(), BLANK_LINE_DIGEST)))) {
+        Subscription resumed = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(new StreamCursor(size(), BLANK_LINE_DIGEST)))) {
       fx.source.appendLedger("alpha", row);
       fx.executor.tick();
 

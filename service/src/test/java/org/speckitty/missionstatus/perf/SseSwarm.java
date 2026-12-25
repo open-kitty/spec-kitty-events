@@ -20,11 +20,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Many event-stream connections read by ONE thread (an NIO selector). The clients of a thread-count budget must not add threads of their
  * own: this class starts exactly one platform thread, when it is created, so a baseline taken after {@link #start()} already counts it.
  * Connections are plain loopback sockets that send the accepted Host ({@code 127.0.0.1:<port>}); a connection counts the
- * {@code event: status-transition} lines it receives and ignores heartbeat comments.
+ * {@code event: transition} lines it receives and ignores heartbeat comments.
  */
 public final class SseSwarm implements AutoCloseable {
 
-  private static final String EVENT_LINE = "event: status-transition\n";
+  private static final String EVENT_LINE = "event: transition\n";
   private static final int KEEP = EVENT_LINE.length() + 8;
 
   private final Selector selector;

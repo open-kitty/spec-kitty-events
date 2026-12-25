@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.adapter.in.http.rest;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -20,8 +21,8 @@ import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 import tools.jackson.databind.JsonNode;
 
 /**
- * AC-4a HTTP legs, one test per row of the failure table: status, Problem presence, the body members, the diagnostic code. L3a goes
- * through /project and L3b through /missions, each its own 500. AC-1d: no body carries a fixture root path, HOME or a file name.
+ * AC-4a HTTP legs, one test per row of the failure table: status, Problem presence, the body members, the diagnostic code. A whole-read
+ * refusal is checked on the first page and on a one-item page, each its own 500. AC-1d: no body carries a fixture root path, HOME or a file name.
  */
 class RefusalRowsTest {
 
@@ -43,26 +44,27 @@ class RefusalRowsTest {
   private void bothRoutesRefuse(FixtureSpec spec, String code) {
     FilesystemFixtureFactory.Built built = recorded(spec);
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/project"), 500, code, built);
+      RouteSupport.assertProblem(server.get("/api/v1/missions?pageSize=1"), 500, code, built);
       RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, code, built);
     }
   }
 
   @Test
-  void l1AnAbsentLedgerIsADraftItemWithNoDiagnostic() {
+  void l1AnAbsentLedgerIsAReadItemWithNoRowAndNoDiagnostic() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(null));
     try (HttpHarness server = HttpHarness.start(built)) {
       HttpHarness.Response response = server.get("/api/v1/missions");
       assertThat(response.status()).isEqualTo(200);
       JsonNode alpha = RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("slug").asString().equals("alpha")).findFirst().orElseThrow();
       assertThat(alpha.get("wpTotal").asInt()).isZero();
-      assertThat(alpha.get("lifecycleStatus").asString()).isEqualTo("draft");
+      assertThat(alpha.get("workPackages").size()).isZero();
+      assertThat(alpha.get("ledger").asString()).isEqualTo("read");
       assertThat(built.diagnostics()).isEmpty();
     }
   }
 
   @Test
-  void l2AnUnreadableLedgerIsADraftItemPlusOneDiagnostic() {
+  void l2AnUnreadableLedgerIsAnItemThatSaysSoPlusOneDiagnostic() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 2)));
     built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.LEDGER && a.mode() == OpenMode.READ, () -> new AccessDeniedException("injected"));
     try (HttpHarness server = HttpHarness.start(built)) {
@@ -70,16 +72,16 @@ class RefusalRowsTest {
       assertThat(response.status()).isEqualTo(200);
       JsonNode alpha = RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("slug").asString().equals("alpha")).findFirst().orElseThrow();
       assertThat(alpha.get("wpTotal").asInt()).isZero();
-      assertThat(alpha.get("lifecycleStatus").asString()).isEqualTo("draft");
+      assertThat(alpha.get("ledger").asString()).isEqualTo("unreadable");
       assertThat(built.diagnostics()).anyMatch(d -> d.code() == DiagnosticCode.LEDGER_UNREADABLE && d.mid8().equals(ALPHA_MID8));
     }
   }
 
   @Test
-  void l3aABadLedgerLineIsA500OnProjectWithLedgerUnparseable() {
+  void l3aABadLedgerLineIsA500OnTheMissionHistoryWithLedgerUnparseable() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 2) + "this is not json\n"));
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/project"), 500, "ledger_unparseable", built);
+      RouteSupport.assertProblem(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history?" + Directories.query(Rows.ALPHA_ID)), 500, "ledger_unparseable", built);
     }
   }
 
@@ -110,8 +112,6 @@ class RefusalRowsTest {
       JsonNode page = RouteSupport.tree(server.get("/api/v1/missions"));
       assertThat(page.get("items").size()).isEqualTo(1);
       assertThat(built.diagnostics()).anyMatch(d -> d.code() == DiagnosticCode.MISSION_VANISHED);
-      JsonNode project = RouteSupport.tree(server.get("/api/v1/project"));
-      assertThat(project.get("missionCount").asInt()).isEqualTo(1);
     }
   }
 
@@ -151,7 +151,7 @@ class RefusalRowsTest {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 1)));
     built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.SPECS_DIR && a.mode() == OpenMode.LIST, () -> new AccessDeniedException("injected"));
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/project"), 500, "mission_dir_unreadable", built);
+      RouteSupport.assertProblem(server.get("/api/v1/missions?pageSize=1"), 500, "mission_dir_unreadable", built);
       RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "mission_dir_unreadable", built);
     }
   }
@@ -161,18 +161,16 @@ class RefusalRowsTest {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 1)));
     built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.MISSION_META && a.mode() == OpenMode.STAT && a.path().contains("alpha"), () -> new AccessDeniedException("injected"));
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/project"), 500, "mission_dir_unreadable", built);
+      RouteSupport.assertProblem(server.get("/api/v1/missions?pageSize=1"), 500, "mission_dir_unreadable", built);
       RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "mission_dir_unreadable", built);
     }
   }
 
   @Test
-  void aProjectionRefusalOnAnyMissionIsA500OnProjectToo() {
-    // DD-107: spec-correct although the oracle serves /project (the golden suite records the divergence).
+  void aProjectionRefusalOnAnyMissionIsA500OnTheListing() {
     var fixture = org.speckitty.missionstatus.testsupport.ConformanceTree.fixtures().stream().filter(f -> f.key().equals("projection/strict-field-refused")).findFirst().orElseThrow();
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromTreeRecording(fixture.dir());
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/project"), 500, "projection_refused", built);
       RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "projection_refused", built);
     }
   }
@@ -182,11 +180,15 @@ class RefusalRowsTest {
     FilesystemFixtureFactory.Built base = recorded(pairSpec(RouteSupport.moves(1, 1)));
     org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery boom =
         new org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery() {
-          public org.speckitty.missionstatus.domain.readmodel.overview.ProjectHeader project() {
+          public org.speckitty.missionstatus.domain.readmodel.overview.MissionPage missions(org.speckitty.missionstatus.application.query.port.in.dto.PageRequest request) {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
-          public org.speckitty.missionstatus.domain.readmodel.overview.MissionPage missions(org.speckitty.missionstatus.application.query.port.in.dto.PageRequest request) {
+          public org.speckitty.missionstatus.domain.model.WorkPackageHistory workPackageHistory(String missionId, org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory directory, String wpId) {
+            throw new IllegalStateException(HOME_PATH + " boom");
+          }
+
+          public java.util.List<org.speckitty.missionstatus.domain.model.MissionEvent> missionHistory(String missionId, org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory directory) {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
@@ -202,8 +204,9 @@ class RefusalRowsTest {
         };
     FilesystemFixtureFactory.Built built = new FilesystemFixtureFactory.Built(boom, base.source(), base.handles(), base.root());
     try (HttpHarness server = HttpHarness.start(built)) {
-      HttpHarness.Response response = server.get("/api/v1/project");
+      HttpHarness.Response response = server.get("/api/v1/missions");
       RouteSupport.assertProblem(response, 500, null, built);
+      RouteSupport.assertProblem(server.get("/api/v1/missions/" + org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.ulid(1) + "/history?" + Directories.query(org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.ulid(1))), 500, null, built);
       assertThat(response.text()).doesNotContain("secret").doesNotContain("boom");
       assertThat(RouteSupport.tree(response).has("detail")).isFalse();
     }

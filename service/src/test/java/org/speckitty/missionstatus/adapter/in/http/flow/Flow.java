@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.adapter.in.http.flow;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,7 @@ final class Flow {
     List<Captured> all = new ArrayList<>();
     for (String path :
         List.of(
-            "/api/v1/project",
+            "/api/v1/missions/01J01000000000000000000001/history?missionDirectory=kitty-specs/alpha",
             "/api/v1/missions",
             "/api/v1/missions?pageSize=1",
             "/api/v1/missions?pageSize=1&pageCursor=forged",
@@ -45,8 +46,8 @@ final class Flow {
             "/api/v1/openapi.yaml",
             "/api/v1/nowhere",
             "/api/v1/events?streamCursor=0:" + StreamCursor.start().invariant(),
-            "/api/v1/events?missionId=01J09000000000000000000009",
-            "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=garbage")) {
+            "/api/v1/events?missionId=01J09000000000000000000009&missionDirectory=kitty-specs/absent",
+            "/api/v1/events?missionId=01J01000000000000000000001&missionDirectory=kitty-specs/alpha&streamCursor=garbage")) {
       all.add(http(server, path));
     }
     return all;
@@ -84,7 +85,7 @@ final class Flow {
    * stream, a poll tick and a refused resume. Returns the scoped transcript.
    */
   static String readOnlyStreams(StreamRig rig, String missionId, int rowsInLog) {
-    try (SseClient scoped = SseClient.open(rig.http, "/api/v1/events?missionId=" + missionId + "&streamCursor=0:" + StreamCursor.start().invariant());
+    try (SseClient scoped = SseClient.open(rig.http, "/api/v1/events?missionId=" + missionId + "&" + org.speckitty.missionstatus.testsupport.Directories.query(rig.built.root(), missionId) + "&streamCursor=0:" + StreamCursor.start().invariant());
         SseClient unscoped = rig.unscoped()) {
       scoped.events(rowsInLog, Duration.ofSeconds(2));
       rig.tick();

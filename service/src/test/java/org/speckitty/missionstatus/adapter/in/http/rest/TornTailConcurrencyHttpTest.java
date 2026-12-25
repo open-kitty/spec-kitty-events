@@ -25,13 +25,13 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * AC-4d, the HTTP leg: while a writer appends to a Mission's ledger, every 200 body carries ONE prefix of complete lines of the FINAL
- * log (eventCount, statusLaneCounts, lastEventId and streamCursor all from the same prefix), and every other answer is the L4 or L4b
+ * log (eventCount, stateCounts, lastEventId and streamCursor all from the same prefix), and every other answer is the L4 or L4b
  * Problem. A latch-controlled writer makes the L4 stage, the L4b stage and the completed row separate reads.
  */
 class TornTailConcurrencyHttpTest {
 
   private static final int ROWS = 40;
-  private static final List<String> TUPLE = List.of("eventCount", "statusLaneCounts", "lastEventId", "streamCursor");
+  private static final List<String> TUPLE = List.of("eventCount", "stateCounts", "lastEventId", "streamCursor");
 
   private static List<String> lines() {
     List<String> rows = new ArrayList<>();

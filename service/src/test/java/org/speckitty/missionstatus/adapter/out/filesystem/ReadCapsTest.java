@@ -9,16 +9,15 @@ import java.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.speckitty.missionstatus.adapter.out.filesystem.ReadDirResolver.ReadClass;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault.Kind;
-import org.speckitty.missionstatus.domain.model.Topology;
 import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
  * Every read of the adapter is capped (pre-merge fold J2). A file the project owner does not control must not be able to exhaust the heap:
- * an oversize {@code meta.json} is row L7, an oversize {@code lanes.json} is "no lanes", an oversize ledger is row L2.
+ * an oversize {@code meta.json} is row L7 and an oversize ledger is row L2. ({@code lanes.json} is no longer read: the caller names the
+ * Mission directory.)
  */
 class ReadCapsTest {
 
@@ -46,14 +45,14 @@ class ReadCapsTest {
   }
 
   @Test
-  void anOversizeMetaJsonIsRowL7ForTheReadAndForTheResolver() throws IOException {
+  void anOversizeMetaJsonIsRowL7ForTheReadAndLeavesTheLedgerReadable() throws IOException {
     AdapterServiceHarness.mission(root, NAME, ID, "2026-09-01T09:00:00+00:00", "");
     String json = Files.readString(dir().resolve("meta.json"));
     Files.write(dir().resolve("meta.json"), padded(json, ONE_MIB + 1));
     FilesystemMissionEventSource source = new FilesystemMissionEventSource(root);
 
-    assertThat(faultOf(() -> source.readMeta(new MissionRef(NAME)))).isEqualTo(Kind.META_UNPARSEABLE);
-    assertThat(faultOf(() -> source.stampLedger(new MissionRef(NAME)))).as("the resolver re-reads meta.json before every ledger operation").isEqualTo(Kind.META_UNPARSEABLE);
+    assertThat(faultOf(() -> source.readMeta(new MissionRef("kitty-specs/" + NAME)))).isEqualTo(Kind.META_UNPARSEABLE);
+    assertThat(faultOf(() -> source.stampLedger(new MissionRef("kitty-specs/" + NAME)))).as("no ledger operation reads meta.json").isNull();
   }
 
   @Test
@@ -61,32 +60,14 @@ class ReadCapsTest {
     AdapterServiceHarness.mission(root, NAME, ID, "2026-09-01T09:00:00+00:00", "");
     String json = Files.readString(dir().resolve("meta.json"));
     Files.write(dir().resolve("meta.json"), padded(json, ONE_MIB));
-    assertThat(new FilesystemMissionEventSource(root).readMeta(new MissionRef(NAME)).missionId().value()).isEqualTo(ID);
-  }
-
-  @Test
-  void anOversizeLanesJsonReadsAsNoLanes() throws IOException {
-    String meta = "{\"mission_id\":\"" + ID + "\",\"mission_slug\":\"" + NAME + "\",\"coordination_branch\":\"b\"}";
-    String lanes =
-        "{\"version\":1,\"mission_slug\":\"m\",\"mission_branch\":\"b\",\"target_branch\":\"main\","
-            + "\"lanes\":[{\"lane_id\":\"lane-a\",\"wp_ids\":[\"WP01\"]}],\"computed_at\":\"t\",\"computed_from\":\"f\"}";
-    AdapterServiceHarness.write(dir().resolve("meta.json"), meta);
-    ReadDirResolver resolver = new ReadDirResolver(new SafeFiles(root, AllowlistAccess.passThrough()));
-
-    AdapterServiceHarness.writeBytes(dir().resolve("lanes.json"), padded(lanes, 4096));
-    assertThat(resolver.resolve(NAME).topology()).as("a small lanes.json with a code lane").isEqualTo(Topology.LANES_WITH_COORD);
-
-    AdapterServiceHarness.writeBytes(dir().resolve("lanes.json"), padded(lanes, ONE_MIB + 1));
-    ReadDirResolver.Resolution oversize = resolver.resolve(NAME);
-    assertThat(oversize.topology()).as("the same document above 1 MiB is not read: no lanes").isEqualTo(Topology.COORD);
-    assertThat(oversize.readClass()).isEqualTo(ReadClass.OWN);
+    assertThat(new FilesystemMissionEventSource(root).readMeta(new MissionRef("kitty-specs/" + NAME)).missionId().value()).isEqualTo(ID);
   }
 
   @Test
   void anOversizeLedgerIsRowL2ForTheStampTheReadAndTheWindow() throws IOException {
     AdapterServiceHarness.mission(root, NAME, ID, "2026-09-01T09:00:00+00:00", AdapterServiceHarness.laneRow(1, "WP01", "planned", "claimed"));
     long size = Files.size(dir().resolve("status.events.jsonl"));
-    MissionRef ref = new MissionRef(NAME);
+    MissionRef ref = new MissionRef("kitty-specs/" + NAME);
 
     FilesystemMissionEventSource atCap = new FilesystemMissionEventSource(root, AllowlistAccess.passThrough(), size);
     assertThat(atCap.readLedger(ref, atCap.stampLedger(ref)).lines()).hasSize(1);

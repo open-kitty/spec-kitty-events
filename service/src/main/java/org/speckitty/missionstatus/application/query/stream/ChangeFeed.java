@@ -15,10 +15,12 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.speckitty.missionstatus.application.query.MissionStatusQueryService;
 import org.speckitty.missionstatus.application.query.port.in.dto.Change;
 import org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch;
 import org.speckitty.missionstatus.application.query.port.in.dto.Closure;
+import org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerEnd;
@@ -90,6 +92,7 @@ public final class ChangeFeed {
   private final Consumer<Diagnostic> diagnostics;
   private final ScheduledExecutorService executor;
   private final StreamSettings settings;
+  private final Predicate<MissionRef> events12;
 
   private final ReentrantLock lock = new ReentrantLock();
   private final Map<MissionRef, Watch> watches = new LinkedHashMap<>();
@@ -101,7 +104,13 @@ public final class ChangeFeed {
   private Instant lastListing;
   private boolean listingFailed;
 
-  public ChangeFeed(MissionEventSource source, Clock clock, Consumer<Diagnostic> diagnostics, ScheduledExecutorService executor, StreamSettings settings) {
+  /**
+   * @param events12 whether a Mission's log is an Events 12 log: the verdict the query service keeps per state of the log, so a new watch
+   *     reads no log the service has judged already ({@link SourceFault} when the log cannot be read)
+   */
+  public ChangeFeed(
+      MissionEventSource source, Clock clock, Consumer<Diagnostic> diagnostics, ScheduledExecutorService executor, StreamSettings settings, Predicate<MissionRef> events12) {
+    this.events12 = events12;
     this.source = source;
     this.clock = clock;
     this.diagnostics = diagnostics;
@@ -131,7 +140,7 @@ public final class ChangeFeed {
   }
 
   private ScopedConnect open(MissionRef ref, MissionId id, Optional<StreamCursor> cursor) {
-    StreamSubscriber subscriber = new StreamSubscriber(this, new StreamScope.OneMission(id), settings.queueCapacity());
+    StreamSubscriber subscriber = new StreamSubscriber(this, new StreamScope.OneMission(id, new MissionDirectory(ref.directory())), settings.queueCapacity());
     Watch watch = watches.get(ref);
     if (watch != null && !poll(watch)) {
       // The shared watch faulted at this poll: it is gone, and its co-subscribers were told. This connect decides as it would with nobody
@@ -197,6 +206,9 @@ public final class ChangeFeed {
           known.add(ref);
         } catch (Skipped notWatched) {
           skipped.add(notWatched.diagnostic());
+          // the caller reports it; a retry by a later listing stays quiet, as for a failed discovery
+          skippedReported.add(ref);
+          knownIfFinal(ref, notWatched);
         }
       }
       if (lastListing == null) {
@@ -254,6 +266,12 @@ public final class ChangeFeed {
     }
     Watch watch = new Watch(ref, meta.missionId());
     try {
+      // Judged once, when the watch is created (the verdict the query service keeps, read from the log only if it has none): an Events 12
+      // log is not watched at all, so a stream never forwards the rows appended to one, as the history routes and the scoped stream
+      // refuse it.
+      if (events12.test(ref)) {
+        throw new Skipped(new Diagnostic(DiagnosticCode.EVENTS_12_LOG, watch.mid8, null));
+      }
       if (!fromStart) {
         LedgerEnd end = source.ledgerEnd(ref);
         watch.offset = end.offset();
@@ -341,7 +359,7 @@ public final class ChangeFeed {
   private static boolean wants(StreamSubscriber subscriber, Watch watch) {
     return switch (subscriber.scope()) {
       case StreamScope.All all -> !subscriber.dropped().contains(watch.ref);
-      case StreamScope.OneMission one -> one.missionId().equals(watch.id);
+      case StreamScope.OneMission one -> one.missionId().equals(watch.id) && one.directory().path().equals(watch.ref.directory());
     };
   }
 
@@ -420,22 +438,22 @@ public final class ChangeFeed {
       return;
     }
     List<Change> changes = new ArrayList<>();
-    boolean unparseable = false;
+    Closure unparseable = null;
     for (LedgerLine line : window.lines()) {
       if (Resume.isUnparseable(line.kind())) {
-        unparseable = true;
+        unparseable = Resume.isEvents12(line.kind()) ? Closure.EVENTS_12_LOG : Closure.LEDGER_UNPARSEABLE;
         break;
       }
       watch.offset += line.byteLength();
       watch.invariant = line.rawLineSha256();
-      if (Resume.isForwarded(line.kind())) {
+      if (Change.isForwarded(line.kind())) {
         changes.add(new Change(watch.id, line.kind(), new StreamCursor(watch.offset, watch.invariant)));
       }
     }
     watch.stamp = stamp;
     deliver(watch, changes);
-    if (unparseable) {
-      fault(watch, Closure.LEDGER_UNPARSEABLE);
+    if (unparseable != null) {
+      fault(watch, unparseable);
     }
   }
 
@@ -495,27 +513,19 @@ public final class ChangeFeed {
   /** A Mission faulted while watched (rows S3 to S5): one diagnostic, then a scoped stream closes and an unscoped one drops the Mission. */
   private void fault(Watch watch, Closure closure) {
     watches.remove(watch.ref);
-    diagnostics.accept(new Diagnostic(codeOf(closure), watch.mid8, null));
+    diagnostics.accept(new Diagnostic(closure.code(), watch.mid8, null));
     for (StreamSubscriber subscriber : new ArrayList<>(subscribers)) {
       if (!wants(subscriber, watch)) {
         continue;
       }
       if (subscriber.scope() instanceof StreamScope.All) {
         subscriber.dropped().add(watch.ref);
-        offerOrClose(subscriber, new StreamSignal.Dropped(watch.mid8));
+        offerOrClose(subscriber, new StreamSignal.Dropped(watch.id, closure.code()));
       } else {
         subscriber.finish(closure);
         detach(subscriber);
       }
     }
-  }
-
-  private static DiagnosticCode codeOf(Closure closure) {
-    return switch (closure) {
-      case MISSION_VANISHED -> DiagnosticCode.MISSION_VANISHED;
-      case LEDGER_UNPARSEABLE -> DiagnosticCode.LEDGER_UNPARSEABLE;
-      case LEDGER_UNREADABLE, SLOW_CONSUMER -> DiagnosticCode.LEDGER_UNREADABLE;
-    };
   }
 
   // ---- discovery (the unscoped rule) -----------------------------------------------------------------------------------------
@@ -548,6 +558,16 @@ public final class ChangeFeed {
     }
   }
 
+  /**
+   * An Events 12 log is not watched, and it stays one until it is rewritten (which a truncation would show to a watch): it is known, so the
+   * next listing does not read it whole again. Any other refusal may clear, and is retried by the next listing.
+   */
+  private void knownIfFinal(MissionRef ref, Skipped notWatched) {
+    if (notWatched.diagnostic().code() == DiagnosticCode.EVENTS_12_LOG) {
+      known.add(ref);
+    }
+  }
+
   /** A listed Mission nobody has seen: watched from offset 0, and known only once that worked, so a failure is retried by the next listing. */
   private void discover(MissionRef ref) {
     if (watches.containsKey(ref)) {
@@ -563,6 +583,7 @@ public final class ChangeFeed {
       if (skippedReported.add(ref)) {
         diagnostics.accept(notWatched.diagnostic());
       }
+      knownIfFinal(ref, notWatched);
     } catch (RuntimeException stray) {
       if (skippedReported.add(ref)) {
         diagnostics.accept(new Diagnostic(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null));

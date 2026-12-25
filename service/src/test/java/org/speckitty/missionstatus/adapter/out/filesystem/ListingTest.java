@@ -79,7 +79,7 @@ class ListingTest {
     for (String name : created) {
       mission(name);
     }
-    assertThat(listing.missionNames()).containsExactly("M-Z", "m-a", "m-b", "m-" + cp(0xE9), "m-" + cp(0xFF61), "m-" + cp(0x1F600));
+    assertThat(names()).containsExactly("M-Z", "m-a", "m-b", "m-" + cp(0xE9), "m-" + cp(0xFF61), "m-" + cp(0x1F600));
   }
 
   @Test
@@ -90,7 +90,7 @@ class ListingTest {
       mission(name);
     }
     // sorted(list_of_str) in Python is code point order: uppercase before lowercase, "-" (45) before "_" (95) and digits (48-57).
-    assertThat(listing.missionNames()).containsExactly("A-3", "a-1", "a-2", "a_1", "m-10", "m-9", "z-1");
+    assertThat(names()).containsExactly("A-3", "a-1", "a-2", "a_1", "m-10", "m-9", "z-1");
   }
 
   @Test
@@ -99,50 +99,50 @@ class ListingTest {
     Files.createDirectories(root.resolve("kitty-specs/drafts/tasks"));
     Files.writeString(root.resolve("kitty-specs/stray-file"), "x");
     Files.createDirectories(root.resolve("kitty-specs/meta-is-a-dir/meta.json"));
-    assertThat(listing.missionNames()).containsExactly("real");
+    assertThat(names()).containsExactly("real");
   }
 
   @Test
   void aMissingKittySpecsDirectoryIsAnEmptyListing() {
-    assertThat(listing.missionNames()).isEmpty();
+    assertThat(names()).isEmpty();
   }
 
   @Test
   void kittySpecsThatIsAFileIsAnEmptyListing() throws IOException {
     Files.writeString(root.resolve("kitty-specs"), "x");
-    assertThat(listing.missionNames()).isEmpty();
+    assertThat(names()).isEmpty();
   }
 
   @Test
   void anUnlistableKittySpecsIsL11() throws IOException {
     mission("real");
     recorder.failWhen(access -> access.pathClass() == PathClass.SPECS_DIR && access.mode() == OpenMode.LIST, () -> new AccessDeniedException("injected"));
-    assertThat(faultOf(listing::missionNames)).isEqualTo(Kind.DIR_UNREADABLE);
+    assertThat(faultOf(listing::missionDirectories)).isEqualTo(Kind.DIR_UNREADABLE);
   }
 
   @Test
   void aKittySpecsThatCannotBeStatedIsL11Too() throws IOException {
     mission("real");
     recorder.failWhen(access -> access.pathClass() == PathClass.SPECS_DIR && access.mode() == OpenMode.STAT, () -> new IOException("injected"));
-    assertThat(faultOf(listing::missionNames)).isEqualTo(Kind.DIR_UNREADABLE);
+    assertThat(faultOf(listing::missionDirectories)).isEqualTo(Kind.DIR_UNREADABLE);
   }
 
   @Test
   void aMetaJsonThatCannotBeStatedIsL11Too() throws IOException {
     mission("real");
     recorder.failWhen(access -> access.pathClass() == PathClass.MISSION_META, () -> new AccessDeniedException("injected"));
-    assertThat(faultOf(listing::missionNames)).isEqualTo(Kind.DIR_UNREADABLE);
+    assertThat(faultOf(listing::missionDirectories)).isEqualTo(Kind.DIR_UNREADABLE);
   }
 
   @Test
   void aMissionDirectoryThatVanishesBetweenListingAndReadIsL6() throws IOException {
     mission("one");
     mission("two");
-    assertThat(listing.missionNames()).containsExactly("one", "two");
+    assertThat(names()).containsExactly("one", "two");
     Files.delete(root.resolve("kitty-specs/two/meta.json"));
     Files.delete(root.resolve("kitty-specs/two"));
-    assertThat(listing.ownDir("one")).isEqualTo(root.resolve("kitty-specs/one"));
-    assertThat(faultOf(() -> listing.ownDir("two"))).isEqualTo(Kind.VANISHED);
+    assertThat(listing.missionDir("kitty-specs/one")).isEqualTo(root.resolve("kitty-specs/one"));
+    assertThat(faultOf(() -> listing.missionDir("kitty-specs/two"))).isEqualTo(Kind.VANISHED);
   }
 
   @Test
@@ -151,9 +151,9 @@ class ListingTest {
     Path elsewhere = Files.createDirectories(sandbox.resolve("elsewhere/m"));
     Files.writeString(elsewhere.resolve("meta.json"), "{}");
     SymlinkSupport.link(root.resolve("kitty-specs/escape"), elsewhere);
-    assertThat(listing.missionNames()).containsExactly("escape", "good");
-    assertThat(faultOf(() -> listing.ownDir("escape"))).isEqualTo(Kind.PATH_REFUSED);
-    assertThat(listing.ownDir("good")).isEqualTo(root.resolve("kitty-specs/good"));
+    assertThat(names()).containsExactly("escape", "good");
+    assertThat(faultOf(() -> listing.missionDir("kitty-specs/escape"))).isEqualTo(Kind.PATH_REFUSED);
+    assertThat(listing.missionDir("kitty-specs/good")).isEqualTo(root.resolve("kitty-specs/good"));
   }
 
   @Test
@@ -163,25 +163,39 @@ class ListingTest {
     Path target = Files.writeString(sandbox.resolve("target.json"), "{}");
     SymlinkSupport.link(root.resolve("kitty-specs/linked/meta.json"), target);
     SymlinkSupport.link(root.resolve("kitty-specs/dangling/meta.json"), sandbox.resolve("no-such-file"));
-    assertThat(listing.missionNames()).containsExactly("linked");
+    assertThat(names()).containsExactly("linked");
   }
 
   @Test
   void theListingTouchesOnlyAllowlistedPathsAndOnlyReadsNames() throws IOException {
     mission("one");
-    listing.missionNames();
-    listing.ownDir("one");
+    names();
+    listing.missionDir("kitty-specs/one");
     assertThat(recorder.violations()).isEmpty();
     assertThat(recorder.accesses()).noneMatch(access -> access.mode() == OpenMode.READ);
   }
 
   @Test
-  void ownDirRefusesANameThatIsNotOneSafePathSegment() {
-    for (String hostile : List.of("..", ".", "", "a/../b", "../outside", "a/b", "a\\b", "x\0y")) {
+  void missionDirRefusesAPathWithASegmentThatIsNotSafeBeforeAnyAccess() {
+    for (String hostile : List.of("..", ".", "", "a/../b", "../outside", "a//b", "/abs", "a/", "a\\b", "x\0y", "C:/x")) {
       recorder.clear();
-      assertThat(faultOf(() -> listing.ownDir(hostile))).as("[" + hostile + "]").isEqualTo(Kind.PATH_REFUSED);
+      assertThat(faultOf(() -> listing.missionDir(hostile))).as("[" + hostile + "]").isEqualTo(Kind.PATH_REFUSED);
       assertThat(recorder.accesses()).as("[" + hostile + "]").isEmpty();
     }
+  }
+
+  @Test
+  void missionDirTakesADirectoryTheCallerNamesOutsideKittySpecs() throws IOException {
+    Path named = Files.createDirectories(root.resolve(".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF"));
+    assertThat(listing.missionDir(".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF")).isEqualTo(named);
+    assertThat(recorder.violations()).isEmpty();
+  }
+
+  /** The listed Mission directories by name: the listing names each as {@code kitty-specs/<name>}. */
+  private List<String> names() {
+    List<String> directories = listing.missionDirectories();
+    assertThat(directories).allMatch(directory -> directory.startsWith("kitty-specs/"));
+    return directories.stream().map(directory -> directory.substring("kitty-specs/".length())).toList();
   }
 
   private static Kind faultOf(Runnable action) {

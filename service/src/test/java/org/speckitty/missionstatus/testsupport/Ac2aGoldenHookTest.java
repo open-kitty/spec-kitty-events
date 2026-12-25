@@ -25,7 +25,7 @@ class Ac2aGoldenHookTest {
 
   @Test
   void aSourceThatLosesAMissionFailsTheCheck() {
-    assertThatThrownBy(() -> Ac2aGoldenHook.check("interleaved", spec -> FixtureFactory.build(new FixtureSpec(spec.project(), spec.missions().subList(0, 1))).query()))
+    assertThatThrownBy(() -> Ac2aGoldenHook.check("interleaved", spec -> FixtureFactory.build(new FixtureSpec(spec.missions().subList(0, 1))).query()))
         .isInstanceOf(AssertionError.class)
         .hasMessageContaining("difference at");
   }
@@ -39,9 +39,9 @@ class Ac2aGoldenHookTest {
                     spec -> {
                       List<FixtureSpec.Mission> changed =
                           spec.missions().stream()
-                              .map(m -> new FixtureSpec.Mission(m.name(), m.metaJson(), m.ledger() == null ? null : new String(m.ledger(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8), m.lanesJson(), m.kittifyText()))
+                              .map(m -> new FixtureSpec.Mission(m.name(), m.metaJson(), m.ledger() == null ? null : new String(m.ledger(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8), m.lanesJson()))
                               .toList();
-                      return FixtureFactory.build(new FixtureSpec(spec.project(), changed)).query();
+                      return FixtureFactory.build(new FixtureSpec(changed)).query();
                     }))
         .isInstanceOf(AssertionError.class);
   }

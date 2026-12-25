@@ -33,11 +33,15 @@ public sealed interface StreamSignal {
     }
   }
 
-  /** An unscoped stream stopped watching one Mission (it faulted); the connection stays. */
-  record Dropped(String mid8) implements StreamSignal {
+  /**
+   * An unscoped stream stopped watching one Mission (it faulted, with {@code code}); the connection stays, and the adapter tells the client
+   * with a {@code mission-dropped} event.
+   */
+  record Dropped(MissionId missionId, org.speckitty.missionstatus.domain.model.DiagnosticCode code) implements StreamSignal {
 
     public Dropped {
-      Objects.requireNonNull(mid8, "mid8");
+      Objects.requireNonNull(missionId, "missionId");
+      Objects.requireNonNull(code, "code");
     }
   }
 

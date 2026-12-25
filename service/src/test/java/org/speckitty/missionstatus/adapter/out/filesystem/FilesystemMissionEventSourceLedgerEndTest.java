@@ -33,7 +33,7 @@ class FilesystemMissionEventSourceLedgerEndTest {
   @TempDir Path sandbox;
   Path root;
   FilesystemMissionEventSource source;
-  MissionRef ref = new MissionRef(NAME);
+  MissionRef ref = new MissionRef("kitty-specs/" + NAME);
 
   @BeforeEach
   void setUp() throws IOException {

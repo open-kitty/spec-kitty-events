@@ -31,7 +31,7 @@ class RequestEchoTest {
       assertThat(body.strip()).isEqualTo("{\"status\":405,\"title\":\"Method Not Allowed\"}");
       assertThat(trace.text()).doesNotContain("URLCANARY").doesNotContain("\"path\"");
 
-      RawClient.Reply plain = server.send("TRACE /api/v1/project HTTP/1.1", accepted);
+      RawClient.Reply plain = server.send("TRACE /api/v1/missions HTTP/1.1", accepted);
       assertThat(HostOriginRig.body(plain)).doesNotContain("path").doesNotContain("timestamp");
     }
   }
@@ -39,7 +39,7 @@ class RequestEchoTest {
   @Test
   void aForeignHostStillGets403BeforeAnyContainerError() {
     try (HostOriginRig server = HostOriginRig.start()) {
-      RawClient.Reply reply = server.send("TRACE /api/v1/project HTTP/1.1", "Host: evil.example:" + server.port());
+      RawClient.Reply reply = server.send("TRACE /api/v1/missions HTTP/1.1", "Host: evil.example:" + server.port());
       assertThat(reply.status()).isEqualTo(403);
       assertThat(HostOriginRig.body(reply)).contains("request_refused").doesNotContain("evil.example");
     }
@@ -64,14 +64,14 @@ class RequestEchoTest {
       String accepted = "Host: 127.0.0.1:" + port;
       // an unknown path (Spring's "No mapping for GET <path>"), a dot-segment path, a path with an address, and bad Host values
       server.send("GET " + HOME_PATH + " HTTP/1.1", accepted);
-      server.send("GET /api/v1/../api/v1/project HTTP/1.1", accepted);
+      server.send("GET /api/v1/../api/v1/missions HTTP/1.1", accepted);
       server.send("GET /" + MAIL + " HTTP/1.1", accepted);
       server.send("GET /api/v1/missions HTTP/1.1", "Host: " + MAIL + HOME_PATH);
       server.send("GET /api/v1/missions HTTP/1.1", "Host: localhost:" + port + ".evil.example/" + MAIL);
       server.send("GET /api/v1/missions HTTP/1.1", "Host: evil.example:" + port);
       // another local application's cookie reaches this port too (browsers send cookies per host, not per port); an invalid one is
       // logged in full by Tomcat's cookie parser at INFO unless its logger is raised
-      server.send("GET /api/v1/project HTTP/1.1", accepted, "Cookie: token=" + MAIL + "\"unterminated; a=b\\");
+      server.send("GET /api/v1/missions HTTP/1.1", accepted, "Cookie: token=" + MAIL + "\"unterminated; a=b\\");
     }
     assertThat(output.getAll())
         .doesNotContain("URLCANARY")

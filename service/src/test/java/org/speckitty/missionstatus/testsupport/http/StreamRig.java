@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.testsupport.http;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -134,11 +135,11 @@ public final class StreamRig implements AutoCloseable {
   }
 
   public SseClient scoped(String missionId, String... headers) {
-    return SseClient.open(http, "/api/v1/events?missionId=" + missionId, headers);
+    return SseClient.open(http, "/api/v1/events?missionId=" + missionId + "&" + Directories.query(built.root(), missionId), headers);
   }
 
   public SseClient scopedFrom(String missionId, StreamCursor cursor) {
-    return SseClient.open(http, "/api/v1/events?missionId=" + missionId + "&streamCursor=" + cursor.toText());
+    return SseClient.open(http, "/api/v1/events?missionId=" + missionId + "&" + Directories.query(built.root(), missionId) + "&streamCursor=" + cursor.toText());
   }
 
   public SseClient unscoped() {

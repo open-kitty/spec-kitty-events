@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.adapter.in.http.hostorigin;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import java.util.ArrayList;
 import java.util.List;
 import org.speckitty.missionstatus.adapter.out.filesystem.RecordingAllowlistAccess;
@@ -15,8 +16,8 @@ import org.speckitty.missionstatus.testsupport.http.StreamRig;
  */
 final class HostOriginRig implements AutoCloseable {
 
-  /** The five request targets of AC-9b/9c: three routes, the contract document and an unknown path (a refusal, never a 404). */
-  static final List<String> TARGETS = List.of("/api/v1/project", "/api/v1/missions", "/api/v1/events", "/api/v1/openapi.yaml", "/api/v1/nowhere-at-all");
+  /** The five request targets of AC-9b/9c: three routes (the Mission history standing for the retired /project), the contract document and an unknown path (a refusal, never a 404). */
+  static final List<String> TARGETS = List.of("/api/v1/missions/01J01000000000000000000001/history?missionDirectory=kitty-specs/alpha", "/api/v1/missions", "/api/v1/events", "/api/v1/openapi.yaml", "/api/v1/nowhere-at-all");
 
   private final StreamRig rig;
   final EntryCounting.Counter counter;
@@ -53,7 +54,7 @@ final class HostOriginRig implements AutoCloseable {
 
   /** Reads of the Mission files and calls of the inbound port since the start, both of which must stay zero for a refusal. */
   int reads() {
-    return rig.http.allowlistRecorder().accesses().size() + rig.spy.projectThreads().size() + rig.spy.missionsThreads().size() + rig.spy.totalSubscriptions();
+    return rig.http.allowlistRecorder().accesses().size() + rig.spy.historyThreads().size() + rig.spy.missionsThreads().size() + rig.spy.totalSubscriptions();
   }
 
   /** A request as literal bytes: {@code requestLine}, the header lines (each a full {@code Name: value}) and the closing blank line. */

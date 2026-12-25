@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.application.query.stream;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.speckitty.missionstatus.application.query.StreamFx.ALPHA;
@@ -33,7 +34,7 @@ class ChangeFeedTest {
   private static final String MID8_BETA = Rows.BETA_ID.substring(0, 8);
 
   private static Subscription scoped(Fx fx) {
-    return fx.service.subscribe(StreamScope.mission(ALPHA), Optional.empty());
+    return fx.service.subscribe(Directories.scope(ALPHA), Optional.empty());
   }
 
   private static Subscription unscoped(Fx fx) {
@@ -76,43 +77,44 @@ class ChangeFeedTest {
     }
   }
 
+  /** The feed is complete (#380): an annotation and a Mission-level row of any type are forwarded; a row that is no usable row is skipped. */
   @Test
-  void ac3bAnnotationAndUnknownRowsAreDroppedAndTheStreamStaysOpen() {
+  void ac3bAnnotationAndMissionLevelRowsAreForwardedAndAnUnusableRowIsSkippedWithTheStreamOpen() {
     Fx fx = new Fx(StreamFx.twoMissions());
     try (Subscription subscription = scoped(fx)) {
-      String dropped = Rows.annotation(Rows.id(4), Fx.T2, "WP01");
+      String annotation = Rows.annotation(Rows.id(4), Fx.T2, "WP01");
       String unknownType = Rows.unknownType(Rows.id(5));
       String unknownKind = "{\"event_id\":\"x\",\"kind\":\"never-heard-of\"}\n";
-      String unknownLane = Rows.status(Rows.id(6), Fx.T2, "WP01", "in_progress", "nope");
-      append(fx, "alpha", dropped);
+      String unusable = Rows.status(Rows.id(6), Fx.T2, "WP01", "in_progress", "in review");
+      append(fx, "alpha", annotation);
       append(fx, "alpha", unknownType);
       append(fx, "alpha", unknownKind);
-      append(fx, "alpha", unknownLane);
-
-      assertThat(StreamFx.drain(subscription)).as("no event, no close: the stream stays open").isEmpty();
-
+      append(fx, "alpha", unusable);
       String row = Rows.status(Rows.id(7), Fx.T2, "WP01", "in_progress", "for_review");
       append(fx, "alpha", row);
 
-      var changes = StreamFx.changes(StreamFx.drain(subscription));
-      assertThat(StreamFx.eventIds(changes)).containsExactly(Rows.id(7));
-      assertThat(changes.getFirst().cursor()).as("the offset advanced past every dropped row").isEqualTo(StreamFx.cursorAfter(StreamFx.alphaHistory() + dropped + unknownType + unknownKind + unknownLane + row, 8));
+      List<StreamSignal> signals = StreamFx.drain(subscription);
+      assertThat(signals).as("no close: the stream stays open").allSatisfy(signal -> assertThat(signal).isInstanceOf(StreamSignal.Forwarded.class));
+      var changes = StreamFx.changes(signals);
+      assertThat(StreamFx.eventIds(changes)).containsExactly(Rows.id(4), Rows.id(5), Rows.id(7));
+      assertThat(changes.getLast().cursor()).as("the offset advanced past every skipped row").isEqualTo(StreamFx.cursorAfter(StreamFx.alphaHistory() + annotation + unknownType + unknownKind + unusable + row, 8));
     }
     assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
   @Test
-  void aLifecycleRowIsForwardedAndLaterRowsStillCarryTheRightCursorAfterADroppedRow() {
+  void aMissionLevelRowIsForwardedAndEachRowCarriesTheCursorAfterItself() {
     Fx fx = new Fx(StreamFx.twoMissions());
     try (Subscription subscription = scoped(fx)) {
-      String dropped = Rows.annotation(Rows.id(4), Fx.T2, "WP01");
+      String annotation = Rows.annotation(Rows.id(4), Fx.T2, "WP01");
       String lifecycle = Rows.lifecycle(Rows.id(5), "PlanCompleted", Fx.T2);
-      append(fx, "alpha", dropped + lifecycle);
+      append(fx, "alpha", annotation + lifecycle);
 
       var changes = StreamFx.changes(StreamFx.drain(subscription));
 
-      assertThat(StreamFx.eventIds(changes)).containsExactly(Rows.id(5));
-      assertThat(changes.getFirst().cursor()).isEqualTo(StreamFx.cursorAfter(StreamFx.alphaHistory() + dropped + lifecycle, 5));
+      assertThat(StreamFx.eventIds(changes)).containsExactly(Rows.id(4), Rows.id(5));
+      assertThat(changes.get(0).cursor()).isEqualTo(StreamFx.cursorAfter(StreamFx.alphaHistory() + annotation, 4));
+      assertThat(changes.get(1).cursor()).isEqualTo(StreamFx.cursorAfter(StreamFx.alphaHistory() + annotation + lifecycle, 5));
     }
   }
 
@@ -225,7 +227,7 @@ class ChangeFeedTest {
     try (Subscription subscription = unscoped(fx)) {
       fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.LEDGER_UNREADABLE);
       fx.executor.tick();
-      assertThat(StreamFx.drain(subscription)).containsExactly(new StreamSignal.Dropped(MID8_ALPHA));
+      assertThat(StreamFx.drain(subscription)).containsExactly(new StreamSignal.Dropped(StreamFx.ALPHA, DiagnosticCode.LEDGER_UNREADABLE));
 
       append(fx, "beta", Rows.status(Rows.id(51), Fx.T2, "WP01", "claimed", "in_progress"));
       assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(subscription)))).containsExactly(Rows.id(51));
@@ -244,7 +246,7 @@ class ChangeFeedTest {
     Subscription old = unscoped(fx);
     fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.LEDGER_UNREADABLE);
     fx.executor.tick();
-    assertThat(StreamFx.drain(old)).containsExactly(new StreamSignal.Dropped(MID8_ALPHA));
+    assertThat(StreamFx.drain(old)).containsExactly(new StreamSignal.Dropped(StreamFx.ALPHA, DiagnosticCode.LEDGER_UNREADABLE));
     fx.source.clear("alpha", Op.STAMP);
 
     try (Subscription fresh = unscoped(fx)) {
@@ -299,13 +301,14 @@ class ChangeFeedTest {
 
   @Test
   void s4AnObjectThatIsNoUsableRowIsSkippedOnEveryPathAndNeverClosesOrDrops() {
-    for (String unusable : List.of("{\"actor\":\"c\"}\n", Rows.status(Rows.id(9), Fx.T2, "WP01", "in_progress", "nope"), "{\"event_id\":\"x\",\"kind\":\"never-heard-of\"}\n")) {
+    // (a row with no kind and no definition is an Events 12 row, which ends the Mission on a stream: see the Events 12 tests)
+    for (String unusable : List.of("{\"actor\":\"c\",\"definition\":{\"definition_ref\":\"d\",\"lifecycle_id\":\"l\",\"revision\":\"1\"}}\n", Rows.status(Rows.id(9), Fx.T2, "WP01", "in_progress", "in review"), "{\"event_id\":\"x\",\"kind\":\"never-heard-of\"}\n")) {
       String good = Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review");
       String ledger = StreamFx.alphaHistory() + unusable + good;
       Fx fx = new Fx(StreamFx.twoMissions());
       try (Subscription scoped = scoped(fx);
           Subscription unscoped = unscoped(fx);
-          Subscription resumed = fx.service.subscribe(StreamScope.mission(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3)))) {
+          Subscription resumed = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3)))) {
         append(fx, "alpha", unusable + good);
 
         for (Subscription subscription : List.of(scoped, unscoped, resumed)) {
@@ -318,7 +321,7 @@ class ChangeFeedTest {
       assertThat(fx.handles.diagnostics()).as(unusable).isEmpty();
 
       Fx resuming = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
-      try (Subscription subscription = resuming.service.subscribe(StreamScope.mission(ALPHA), Optional.of(StreamFx.cursorAfter(ledger, 3)))) {
+      try (Subscription subscription = resuming.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(ledger, 3)))) {
         List<StreamSignal> signals = StreamFx.drain(subscription);
         assertThat(signals).as("resume over " + unusable).allSatisfy(signal -> assertThat(signal).isInstanceOf(StreamSignal.Forwarded.class));
         assertThat(StreamFx.eventIds(StreamFx.changes(signals))).containsExactly(Rows.id(4));
@@ -338,13 +341,34 @@ class ChangeFeedTest {
 
       List<StreamSignal> signals = StreamFx.drain(subscription);
 
-      assertThat(signals.getFirst()).isEqualTo(new StreamSignal.Dropped(MID8_ALPHA));
+      assertThat(signals.getFirst()).isEqualTo(new StreamSignal.Dropped(StreamFx.ALPHA, DiagnosticCode.LEDGER_UNPARSEABLE));
       assertThat(StreamFx.eventIds(StreamFx.changes(signals))).containsExactly(Rows.id(51));
     }
     assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, null));
   }
 
   // ---- S5 -------------------------------------------------------------------------------------------------------------------
+
+  /** Operator ruling of 25 December 2026: a lane row without a definition appended to the log ends a scoped stream with EVENTS_12_LOG. */
+  @Test
+  void anEvents12RowClosesAScopedStreamAfterTheRowsBeforeItAndDropsTheMissionFromAnUnscopedOne() {
+    Fx fx = new Fx(StreamFx.twoMissions());
+    try (Subscription scoped = scoped(fx);
+        Subscription unscoped = unscoped(fx)) {
+      fx.source.appendLedger("alpha", Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review") + Rows.events12(Rows.id(5), Fx.T2, "WP01", "for_review", "approved"));
+      fx.source.appendLedger("beta", Rows.status(Rows.id(51), Fx.T2, "WP01", "claimed", "in_progress"));
+      fx.executor.tick();
+
+      List<StreamSignal> one = StreamFx.drain(scoped);
+      assertThat(StreamFx.eventIds(StreamFx.changes(one))).containsExactly(Rows.id(4));
+      assertThat(one.getLast()).isEqualTo(new StreamSignal.Closed(Closure.EVENTS_12_LOG));
+
+      List<StreamSignal> all = StreamFx.drain(unscoped);
+      assertThat(all).contains(new StreamSignal.Dropped(StreamFx.ALPHA, DiagnosticCode.EVENTS_12_LOG));
+      assertThat(StreamFx.eventIds(StreamFx.changes(all))).contains(Rows.id(51)).doesNotContain(Rows.id(5));
+    }
+    assertThat(fx.handles.diagnostics()).isNotEmpty().allSatisfy(d -> assertThat(d.code()).isEqualTo(DiagnosticCode.EVENTS_12_LOG));
+  }
 
   @Test
   void s5ScopedAVanishedMissionClosesTheStreamWithOneDiagnostic() {
@@ -371,7 +395,7 @@ class ChangeFeedTest {
 
     assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.MISSION_VANISHED, MID8_BETA, null));
     for (Subscription subscription : subscriptions) {
-      assertThat(StreamFx.drain(subscription)).containsExactly(new StreamSignal.Dropped(MID8_BETA));
+      assertThat(StreamFx.drain(subscription)).containsExactly(new StreamSignal.Dropped(StreamFx.BETA, DiagnosticCode.MISSION_VANISHED));
       subscription.close();
     }
   }
@@ -492,8 +516,9 @@ class ChangeFeedTest {
     Fx fx = new Fx(StreamFx.twoMissions());
     try (Subscription first = unscoped(fx)) {
       fx.source.addMission(Fx.mission("gamma", Rows.GAMMA_ID, StreamFx.CREATED, Rows.status(Rows.id(60), Fx.T2, "WP01", "planned", "claimed")));
-      // A new watch reads no history, so a window read that faults is found by the catch-up poll of the tick, not by the connect; it is
-      // still reported exactly once, and it drops that Mission only (row S1).
+      // A new watch reads no history (it is judged by the query service's Events 12 verdict, a whole read, not a window), so a window read
+      // that faults is found by the catch-up poll of the tick, not by the connect; it is still reported exactly once, and it drops that
+      // Mission only (row S1).
       fx.source.inject("gamma", Op.WINDOW, SourceFault.Kind.LEDGER_UNREADABLE);
 
       try (Subscription second = unscoped(fx)) {
@@ -717,17 +742,17 @@ class ChangeFeedTest {
   }
 
   @Test
-  void aConnectToAColdFeedStartsEachWatchFromTheLedgerEndAndAConnectOntoThemStampsThem() {
+  void aConnectToAColdFeedJudgesEachLogOnceStartsEachWatchFromTheLedgerEndAndAConnectOntoThemStampsThem() {
     int count = 64;
     Fx fx = new Fx(manyMissions(count));
     fx.source.resetCalls();
 
     try (Subscription cold = unscoped(fx)) {
-      assertThat(fx.source.calls("readLedgerFrom"))
-          .as("a new watch starts at the ledger end, not at a materialised whole-ledger baseline per Mission")
-          .isZero();
-      assertThat(fx.source.calls("readLedger")).isZero();
-      assertThat(fx.source.calls("ledgerEnd")).as("one bounded end read per Mission, not a stamp plus a whole read").isEqualTo(count);
+      // #387: each new watch is judged once (an Events 12 log is not watched): the query service reads a log it has no verdict for
+      // whole, once, and keeps the verdict; the watch starts at the ledger end, with no window read
+      assertThat(fx.source.calls("readLedgerFrom")).as("a new watch starts at the ledger end, not at a materialised whole-ledger baseline").isZero();
+      assertThat(fx.source.calls("readLedger")).as("one whole read per log with no verdict yet").isEqualTo(count);
+      assertThat(fx.source.calls("ledgerEnd")).as("one bounded end read per Mission").isEqualTo(count);
       StreamFx.assertIdle(cold);
 
       fx.source.resetCalls();
@@ -770,7 +795,7 @@ class ChangeFeedTest {
       try (Subscription second = unscoped(fx)) {
         append(fx, "alpha", Rows.status(Rows.id(7), Fx.T2, "WP01", "in_progress", "for_review"));
 
-        assertThat(StreamFx.drain(first)).as("it was there when the bad line landed").containsExactly(new StreamSignal.Dropped(MID8_ALPHA));
+        assertThat(StreamFx.drain(first)).as("it was there when the bad line landed").containsExactly(new StreamSignal.Dropped(StreamFx.ALPHA, DiagnosticCode.LEDGER_UNPARSEABLE));
         List<StreamSignal> signals = StreamFx.drain(second);
         assertThat(signals).as("the bad line is history for the new subscriber").noneMatch(signal -> signal instanceof StreamSignal.Dropped);
         assertThat(StreamFx.eventIds(StreamFx.changes(signals))).as("a row written after it joined reaches it").containsExactly(Rows.id(7));
@@ -807,7 +832,7 @@ class ChangeFeedTest {
       try (Subscription second = unscoped(fx)) {
         fx.executor.tick();
 
-        assertThat(StreamFx.drain(first)).containsExactly(new StreamSignal.Dropped(MID8_BETA));
+        assertThat(StreamFx.drain(first)).containsExactly(new StreamSignal.Dropped(StreamFx.BETA, DiagnosticCode.MISSION_VANISHED));
         assertThat(StreamFx.drain(second)).as("the Mission was gone before it connected").isEmpty();
       }
     }
@@ -818,7 +843,7 @@ class ChangeFeedTest {
   void aSecondScopedSubscriberOfTheSameMissionSharesTheWatch() {
     Fx fx = new Fx(StreamFx.twoMissions());
     try (Subscription one = scoped(fx);
-        Subscription two = fx.service.subscribe(StreamScope.mission(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 2)))) {
+        Subscription two = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 2)))) {
       assertThat(fx.service.feed().watchCount()).isEqualTo(1);
       append(fx, "alpha", Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review"));
 
@@ -834,7 +859,7 @@ class ChangeFeedTest {
     try (Subscription one = scoped(fx)) {
       fx.source.beforeNextWindowRead(() -> fx.source.appendLedger("alpha", row));
 
-      try (Subscription two = fx.service.subscribe(StreamScope.mission(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3)))) {
+      try (Subscription two = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3)))) {
         fx.executor.tick();
 
         assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(two)))).as("by the catch-up, then not again by the feed").containsExactly(Rows.id(4));
@@ -846,7 +871,7 @@ class ChangeFeedTest {
   @Test
   void aScopedSubscriberDoesNotSeeAnotherMissionsRows() {
     Fx fx = new Fx(StreamFx.twoMissions());
-    try (Subscription subscription = fx.service.subscribe(StreamScope.mission(BETA), Optional.empty())) {
+    try (Subscription subscription = fx.service.subscribe(Directories.scope(BETA), Optional.empty())) {
       append(fx, "alpha", Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review"));
 
       assertThat(StreamFx.drain(subscription)).isEmpty();
@@ -877,7 +902,7 @@ class ChangeFeedTest {
     try (Subscription unscoped = unscoped(fx)) {
       String r01 = Rows.status(Rows.id(60), Fx.T2, "WP01", "planned", "claimed");
       fx.source.addMission(Fx.mission("gamma", Rows.GAMMA_ID, StreamFx.CREATED, r01));
-      try (Subscription gamma = fx.service.subscribe(StreamScope.mission(new MissionId(Rows.GAMMA_ID)), Optional.empty())) {
+      try (Subscription gamma = fx.service.subscribe(Directories.scope(new MissionId(Rows.GAMMA_ID)), Optional.empty())) {
         String r02 = Rows.status(Rows.id(61), Fx.T2, "WP01", "claimed", "in_progress");
         fx.source.appendLedger("gamma", r02);
         fx.clock.advance(Duration.ofSeconds(2));
@@ -900,7 +925,7 @@ class ChangeFeedTest {
     Fx fx = new Fx(StreamFx.twoMissions());
     String r01 = Rows.status(Rows.id(60), Fx.T2, "WP01", "planned", "claimed");
     fx.source.addMission(Fx.mission("gamma", Rows.GAMMA_ID, StreamFx.CREATED, r01));
-    try (Subscription gamma = fx.service.subscribe(StreamScope.mission(new MissionId(Rows.GAMMA_ID)), Optional.empty())) {
+    try (Subscription gamma = fx.service.subscribe(Directories.scope(new MissionId(Rows.GAMMA_ID)), Optional.empty())) {
       fx.source.appendLedger("gamma", Rows.status(Rows.id(61), Fx.T2, "WP01", "claimed", "in_progress"));
       fx.executor.tick();
 
@@ -933,5 +958,30 @@ class ChangeFeedTest {
         }
       }
     }
+  }
+
+  /**
+   * #387: an unscoped stream reads each log whole once, when it starts watching it, and does not watch an Events 12 log: the rows appended
+   * to one later are never forwarded (the history routes and the scoped stream refuse that log), its EVENTS_12_LOG diagnostic is written
+   * once, and later listings do not read it again.
+   */
+  @Test
+  void anUnscopedStreamDoesNotWatchAnEvents12LogAndForwardsNoRowAppendedToIt() {
+    String events12 = Rows.events12(Rows.id(1), Fx.T0, "WP01", "planned", "claimed");
+    Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, events12), Fx.mission("beta", Rows.BETA_ID, StreamFx.CREATED, StreamFx.betaHistory())));
+    try (Subscription subscription = unscoped(fx)) {
+      assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.EVENTS_12_LOG, Rows.ALPHA_ID.substring(0, 8), null));
+      fx.source.resetCalls();
+
+      append(fx, "alpha", Rows.status(Rows.id(2), Fx.T1, "WP01", "claimed", "in_progress"));
+      append(fx, "beta", Rows.status(Rows.id(51), Fx.T2, "WP01", "claimed", "in_progress"));
+      fx.clock.advance(Duration.ofSeconds(2));
+      fx.executor.tick();
+
+      assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(subscription)))).containsExactly(Rows.id(51));
+      assertThat(fx.source.calls("readLedgerFrom")).as("only beta's appended window is read").isEqualTo(1);
+      assertThat(fx.source.calls("readLedger")).as("the Events 12 log is not read again by a later listing").isZero();
+    }
+    assertThat(fx.handles.diagnostics()).hasSize(1);
   }
 }

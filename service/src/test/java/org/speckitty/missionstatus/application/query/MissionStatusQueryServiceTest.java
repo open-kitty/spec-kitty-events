@@ -14,12 +14,10 @@ import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionS
 import org.speckitty.missionstatus.domain.readmodel.cursor.InvalidPageCursor;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
-import org.speckitty.missionstatus.domain.model.Lane;
-import org.speckitty.missionstatus.domain.readmodel.overview.Health;
-import org.speckitty.missionstatus.domain.readmodel.overview.LifecycleStatus;
+import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
+import org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
-import org.speckitty.missionstatus.domain.readmodel.overview.ProjectHeader;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
 import org.speckitty.missionstatus.testsupport.Rows;
 
@@ -33,19 +31,6 @@ class MissionStatusQueryServiceTest {
         Fx.mission("alpha", Rows.ALPHA_ID, CREATED_OLD, Fx.twoMoves("WP01", 1)),
         Fx.mission("beta", Rows.BETA_ID, CREATED_NEW, Rows.status(Rows.id(3), Fx.T2, "WP01", "planned", "claimed")),
         Fx.mission("gamma", Rows.GAMMA_ID, CREATED_NEW, null));
-  }
-
-  @Test
-  void theProjectHeaderCountsMissionsAndTakesTheLatestActivity() {
-    Fx fx = new Fx(threeMissions());
-
-    ProjectHeader header = fx.service.project();
-
-    assertThat(header.name()).isEqualTo("fixture-project");
-    assertThat(header.missionCount()).isEqualTo(3);
-    assertThat(header.health()).isEqualTo(Health.HEALTHY);
-    assertThat(header.currentBranch()).isEqualTo("main");
-    assertThat(header.lastActivityAt()).isEqualTo(Fx.T2);
   }
 
   @Test
@@ -67,11 +52,11 @@ class MissionStatusQueryServiceTest {
     MissionOverview alpha = fx.service.missions(new PageRequest(null, null)).items().stream().filter(item -> item.slug().equals("alpha")).findFirst().orElseThrow();
 
     assertThat(alpha.wpTotal()).isEqualTo(1);
-    assertThat(alpha.statusLaneCounts().get(Lane.IN_PROGRESS)).isEqualTo(1);
-    assertThat(alpha.lifecycleStatus()).isEqualTo(LifecycleStatus.ACTIVE);
-    assertThat(alpha.eventCount()).isEqualTo(2);
-    assertThat(alpha.lastEventId()).isEqualTo(Rows.id(2));
-    assertThat(alpha.lastActivityAt()).isEqualTo(Fx.T1);
+    assertThat(alpha.workPackages()).containsExactly(new WorkPackageState("WP01", "in_progress", new org.speckitty.missionstatus.domain.model.DefinitionRef("software-dev", "charter:software-dev", "1"), Rows.id(2), Fx.T1));
+    assertThat(alpha.stateCounts()).containsExactly(java.util.Map.entry("in_progress", 1));
+    assertThat(alpha.ledger()).isEqualTo(LedgerState.READ);
+    assertThat(alpha.transitionCount()).isEqualTo(2);
+    assertThat(alpha.lastTransitionEventId()).isEqualTo(Rows.id(2));
   }
 
   @Test
@@ -88,26 +73,28 @@ class MissionStatusQueryServiceTest {
   }
 
   @Test
-  void aMissionWithoutALedgerIsADraftAtOffsetZero() {
+  void aMissionWithoutALedgerHasNoRowAtOffsetZero() {
     Fx fx = new Fx(threeMissions());
 
     MissionOverview gamma = fx.service.missions(new PageRequest(null, null)).items().stream().filter(item -> item.slug().equals("gamma")).findFirst().orElseThrow();
 
-    assertThat(gamma.lifecycleStatus()).isEqualTo(LifecycleStatus.DRAFT);
+    assertThat(gamma.workPackages()).isEmpty();
+    assertThat(gamma.ledger()).isEqualTo(LedgerState.READ);
     assertThat(gamma.streamCursor()).isEqualTo(StreamCursor.start());
-    assertThat(gamma.eventCount()).isZero();
+    assertThat(gamma.transitionCount()).isZero();
     assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
   @Test
-  void anAnnotationOnlyWorkPackageCountsInWpTotalButInNoLaneCount() {
+  void anAnnotationOnlyWorkPackageIsListedWithNoStateAndCountedInNoState() {
     String ledger = Rows.annotation(Rows.id(1), Fx.T0, "WP09");
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, CREATED_OLD, ledger)));
 
     MissionOverview overview = fx.service.missions(new PageRequest(null, null)).items().getFirst();
 
     assertThat(overview.wpTotal()).isEqualTo(1);
-    assertThat(overview.statusLaneCounts().values().stream().mapToInt(Integer::intValue).sum()).isZero();
+    assertThat(overview.workPackages()).containsExactly(new WorkPackageState("WP09", null, null, null, null));
+    assertThat(overview.stateCounts()).isEmpty();
   }
 
   @Test
@@ -157,22 +144,35 @@ class MissionStatusQueryServiceTest {
   }
 
   @Test
-  void aDateOrEventIdOfTheWrongShapeIsNulledNotServed() {
+  void anEventIdOfTheWrongShapeIsNulledNotServedAndADateCoreKeepsInMetaIsNotServedAtAll() {
     String meta =
         Rows.metaWith(
             Rows.ALPHA_ID,
             "alpha",
             CREATED_OLD,
             "\"accepted_at\":\"/home/alice/notes alice@corp.com\",\"merged_at\":\"/tmp/x\",\"discarded_at\":\"" + Fx.T2 + "\"");
-    String ledger = Rows.status("/Users/alice/x", Fx.T0, "WP01", "planned", "claimed");
+    String ledger = Rows.status("/Users/alice/x", Fx.T0, "WP01", "planned", "claimed") + Rows.status(Rows.id(2) + "0".repeat(60), Fx.T1, "WP02", "planned", "claimed");
     Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", meta, ledger)));
 
     MissionOverview item = fx.service.missions(new PageRequest(null, null)).items().getFirst();
 
-    assertThat(item.acceptedAt()).isNull();
-    assertThat(item.mergedAt()).isNull();
-    assertThat(item.discardedAt()).isEqualTo(Fx.T2);
-    assertThat(item.lastEventId()).isNull();
+    assertThat(item.lastTransitionEventId()).isNull();
+    // the work package's own id is served as null too, and one over the contract's 64 characters is not representable either
+    assertThat(item.workPackages()).extracting(WorkPackageState::lastEventId).containsOnlyNulls();
+    assertThat(item.workPackages()).extracting(WorkPackageState::state).containsExactly("claimed", "claimed");
+    // the dates Core keeps only in meta.json are no record: nothing of them reaches the overview, a junk value included
+    assertThat(item.toString()).doesNotContain("alice").doesNotContain("/tmp/x").doesNotContain(Fx.T2);
+    assertThat(fx.handles.diagnostics()).isEmpty();
+  }
+
+  @Test
+  void aStateOrAWorkPackageIdThatIsNotCleanRefusesTheRead() {
+    for (String ledger :
+        List.of(Rows.status(Rows.id(1), Fx.T0, "/home/someone/WP01", "planned", "claimed"), Rows.status(Rows.id(1), Fx.T0, "W".repeat(65), "planned", "claimed"))) {
+      Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", Rows.meta(Rows.ALPHA_ID, "alpha", CREATED_OLD), ledger)));
+      assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, null)))
+          .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.PROJECTION_REFUSED));
+    }
   }
 
   @Test
@@ -186,12 +186,11 @@ class MissionStatusQueryServiceTest {
   }
 
   @Test
-  void anEmptyProjectServesAnEmptyPageAndAZeroCountHeader() {
-    Fx fx = new Fx(new FixtureSpec(FixtureSpec.Project.healthy(), List.of()));
+  void anEmptyProjectServesAnEmptyPage() {
+    Fx fx = new Fx(new FixtureSpec(List.of()));
 
-    assertThat(fx.service.missions(new PageRequest(null, null)).items()).isEmpty();
-    ProjectHeader header = fx.service.project();
-    assertThat(header.missionCount()).isZero();
-    assertThat(header.lastActivityAt()).isNull();
+    MissionPage page = fx.service.missions(new PageRequest(null, null));
+    assertThat(page.items()).isEmpty();
+    assertThat(page.missionCount()).isZero();
   }
 }

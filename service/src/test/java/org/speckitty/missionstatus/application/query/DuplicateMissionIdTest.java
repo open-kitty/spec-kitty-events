@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.application.query;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
@@ -83,16 +84,14 @@ class DuplicateMissionIdTest {
   }
 
   @Test
-  void aStreamConnectResolvesToAReadableCopyAndWritesTheSameDiagnostic() {
+  void aStreamConnectReadsTheCopyTheCallerNamesAndScansNoOther() {
+    // the caller names the directory (#387): a copy carrying the same id elsewhere is never looked at, so there is nothing to report
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromSpec(twoCopiesAndAnOlderMission());
 
-    ChangeBatch batch = built.query().changesSince(new StreamScope.OneMission(new MissionId(Rows.ALPHA_ID)), Optional.empty());
+    ChangeBatch batch = built.query().changesSince(((StreamScope.OneMission) Directories.scope(new MissionId(Rows.ALPHA_ID))), Optional.empty());
 
     assertThat(batch.changes()).isEmpty();
-    assertThat(built.handles().diagnostics()).singleElement().satisfies(d -> {
-      assertThat(d.code()).isEqualTo(DiagnosticCode.MISSION_ID_DUPLICATE);
-      assertThat(d.mid8()).isEqualTo(Rows.ALPHA_ID.substring(0, 8));
-    });
+    assertThat(built.handles().diagnostics()).isEmpty();
   }
 
   @Test
@@ -100,7 +99,7 @@ class DuplicateMissionIdTest {
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromSpec(FixtureSpec.of(mission("alpha", "one", Rows.ALPHA_ID, CREATED), mission("beta", "two", Rows.BETA_ID, CREATED)));
 
     walk(built, 1);
-    built.query().changesSince(new StreamScope.OneMission(new MissionId(Rows.ALPHA_ID)), Optional.empty());
+    built.query().changesSince(((StreamScope.OneMission) Directories.scope(new MissionId(Rows.ALPHA_ID))), Optional.empty());
 
     assertThat(built.handles().diagnostics()).isEmpty();
   }

@@ -33,7 +33,7 @@ class FixtureFactoryTest {
   void theRecorderAndTheExecutorAreReachableOnlyThroughTheHandles() {
     FixtureFactory.Built built = FixtureFactory.build(spec());
 
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> built.query().project()).isNotNull();
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> built.query().missions(new PageRequest(null, null))).isNotNull();
     assertThat(built.handles().diagnostics()).extracting(d -> d.code()).containsExactly(DiagnosticCode.META_UNPARSEABLE);
     assertThat(built.diagnostics()).isEqualTo(built.handles().diagnostics());
     assertThat(built.handles().executor().liveTasks()).isZero();
@@ -43,10 +43,7 @@ class FixtureFactoryTest {
   }
 
   @Test
-  void theSpecCanReplaceItsProjectInputs() {
-    FixtureSpec replaced = FixtureSpec.of().with(new FixtureSpec.Project("renamed", "1.0", 3, "dev"));
-
-    assertThat(FixtureFactory.build(replaced).query().project().name()).isEqualTo("renamed");
+  void theLeakClassesAreLoaded() {
     assertThat(FixtureFactory.leakClasses()).isNotNull();
   }
 }

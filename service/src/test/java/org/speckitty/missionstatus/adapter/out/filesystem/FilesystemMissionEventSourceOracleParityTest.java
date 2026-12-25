@@ -109,7 +109,7 @@ class FilesystemMissionEventSourceOracleParityTest {
     byte[] ledger = PATTERNS.get(name);
     assertThat((long) ledger.length).isEqualTo(oracle.size());
     FilesystemMissionEventSource source = sourceWith(ledger);
-    MissionRef ref = new MissionRef(AdapterServiceHarness.ALPHA);
+    MissionRef ref = new MissionRef("kitty-specs/" + AdapterServiceHarness.ALPHA);
     for (int i = 0; i < oracle.offsets().length; i++) {
       LedgerWindow window = source.readLedgerFrom(ref, oracle.offsets()[i]);
       assertThat(window.aligned()).as(name + " @" + oracle.offsets()[i]).isTrue();
@@ -122,7 +122,7 @@ class FilesystemMissionEventSourceOracleParityTest {
   @MethodSource("patterns")
   void theStampCarriesTheOraclesCursorAfterPollOnceAndTheTailClassIsRight(String name, Oracle oracle) throws Exception {
     FilesystemMissionEventSource source = sourceWith(PATTERNS.get(name));
-    MissionRef ref = new MissionRef(AdapterServiceHarness.ALPHA);
+    MissionRef ref = new MissionRef("kitty-specs/" + AdapterServiceHarness.ALPHA);
     LedgerStamp stamp = source.stampLedger(ref);
     long lastBoundary = oracle.offsets()[oracle.offsets().length - 1];
     String lastDigest = oracle.digests()[oracle.digests().length - 1];

@@ -73,7 +73,7 @@ class Nfr001OverviewLatencyTest {
     Path root = MissionCorpus.write(PerfBudgets.NFR001_MISSIONS);
     try (PerfServer server = PerfServer.start(root)) {
       Latency.timedGet(server.port(), OVERVIEW);
-      assertThat(server.reductions()).as("the first call reduced every Mission once").isEqualTo(PerfBudgets.NFR001_MISSIONS);
+      assertThat(server.reductions()).as("the first call reduced every Mission once (an Events 12 log is judged, not reduced)").isEqualTo(MissionCorpus.reducible(PerfBudgets.NFR001_MISSIONS));
 
       // (d) a warm call: a stat per Mission, no whole-ledger read, no reduction
       int stamps = server.source().calls("stampLedger");

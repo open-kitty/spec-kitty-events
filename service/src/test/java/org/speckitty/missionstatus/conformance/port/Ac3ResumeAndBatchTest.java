@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.conformance.port;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.speckitty.missionstatus.testsupport.Rows.id;
 
@@ -32,19 +33,19 @@ public class Ac3ResumeAndBatchTest {
   private static final String T0 = "2026-09-01T10:00:00Z";
   private static final String T1 = "2026-09-01T10:05:00Z";
 
-  /** Seven physical rows; rows 3 (annotation) and 5 (an unknown lifecycle type) are never forwarded. */
+  /** Seven physical rows; row 5 (an object of an unknown kind, no usable row) is never forwarded, every recorded row is. */
   private static List<String> rows() {
     return List.of(
         Rows.lifecycle(id(1), "MissionCreated", T0),
         Rows.status(id(2), T0, "WP01", "planned", "claimed"),
         Rows.annotation(id(3), T0, "WP01"),
         Rows.status(id(4), T1, "WP01", "claimed", "in_progress"),
-        Rows.unknownType(id(5)),
+        "{\"event_id\":\"" + id(5) + "\",\"kind\":\"never-heard-of\"}\n",
         Rows.lifecycle(id(6), "SpecifyStarted", T1),
         Rows.status(id(7), T1, "WP01", "in_progress", "for_review"));
   }
 
-  private static final List<Integer> FORWARDED = List.of(1, 2, 4, 6, 7);
+  private static final List<Integer> FORWARDED = List.of(1, 2, 3, 4, 6, 7);
 
   private static String prefix(List<String> rows, int count) {
     return String.join("", rows.subList(0, count));
@@ -65,9 +66,10 @@ public class Ac3ResumeAndBatchTest {
 
   private static String eventId(Change change) {
     return switch (change.kind()) {
-      case LineKind.Status status -> status.event().eventId();
-      case LineKind.Lifecycle lifecycle -> lifecycle.event().eventId();
-      default -> throw new AssertionError("a change is a status or lifecycle row");
+      case LineKind.Referenced status -> status.event().eventId();
+      case LineKind.Mission mission -> mission.event().eventId();
+      case LineKind.Annotation annotation -> annotation.eventId();
+      default -> throw new AssertionError("the resume rows are lane, annotation and Mission-level rows");
     };
   }
 
@@ -79,22 +81,21 @@ public class Ac3ResumeAndBatchTest {
   public void aCursorResumesWithTheForwardedRowsAfterIt() {
     List<String> rows = rows();
     MissionStatusQuery query = over(String.join("", rows));
-    StreamScope scope = StreamScope.mission(PortFixtures.ALPHA);
+    StreamScope scope = StreamScope.mission(PortFixtures.ALPHA, new org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory("kitty-specs/resume"));
 
-    // After forwarded row 2 (k = 2), and after the annotation row 3 that is not forwarded: both resume with rows 4, 6, 7.
-    for (int k : List.of(2, 3)) {
-      ChangeBatch batch = query.changesSince(scope, Optional.of(cursorAfterRow(rows, k)));
-
-      assertThat(batch.changes()).as("changes after row %d", k).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(4), id(6), id(7));
-      assertThat(batch.changes()).extracting(Change::cursor).containsExactly(cursorAfterRow(rows, 4), cursorAfterRow(rows, 6), cursorAfterRow(rows, 7));
-      assertThat(batch.cursor()).as("the cursor to resume from").isEqualTo(cursorAfterRow(rows, 7));
-    }
+    // After row 3 (k = 3) and after the skipped row 5 (k = 5): each resumes with the forwarded rows after it.
+    ChangeBatch afterThree = query.changesSince(scope, Optional.of(cursorAfterRow(rows, 3)));
+    assertThat(afterThree.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(4), id(6), id(7));
+    assertThat(afterThree.changes()).extracting(Change::cursor).containsExactly(cursorAfterRow(rows, 4), cursorAfterRow(rows, 6), cursorAfterRow(rows, 7));
+    assertThat(afterThree.cursor()).as("the cursor to resume from").isEqualTo(cursorAfterRow(rows, 7));
+    ChangeBatch afterFive = query.changesSince(scope, Optional.of(cursorAfterRow(rows, 5)));
+    assertThat(afterFive.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(6), id(7));
 
     // From the very start: every forwarded row, none of the others, each with the cursor after its own physical row.
     ChangeBatch all = query.changesSince(scope, Optional.of(StreamCursor.start()));
     List<StreamCursor> expected = new ArrayList<>();
     FORWARDED.forEach(row -> expected.add(cursorAfterRow(rows, row)));
-    assertThat(all.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(1), id(2), id(4), id(6), id(7));
+    assertThat(all.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(1), id(2), id(3), id(4), id(6), id(7));
     assertThat(all.changes()).extracting(Change::cursor).containsExactlyElementsOf(expected);
 
     // At the tip: nothing replayed.
@@ -106,7 +107,7 @@ public class Ac3ResumeAndBatchTest {
     List<String> rows = rows();
     MissionStatusQuery query = over(String.join("", rows));
 
-    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.empty());
+    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA, new org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory("kitty-specs/resume")), Optional.empty());
 
     assertThat(batch.changes()).as("a connection without a cursor is live only").isEmpty();
     assertThat(batch.cursor()).as("it starts at the current tip").isEqualTo(cursorAfterRow(rows, 7));
@@ -119,7 +120,7 @@ public class Ac3ResumeAndBatchTest {
     StreamCursor start = cursorAfterRow(rows, before);
     MissionStatusQuery query = over(String.join("", rows));
 
-    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.of(start));
+    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA, new org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory("kitty-specs/resume")), Optional.of(start));
 
     assertThat(batch.changes()).extracting(Ac3ResumeAndBatchTest::eventId).as("K forwarded rows, in log order, none missing or repeated").containsExactly(id(4), id(6), id(7));
     assertThat(batch.changes()).extracting(Change::cursor).containsExactly(cursorAfterRow(rows, 4), cursorAfterRow(rows, 6), cursorAfterRow(rows, 7));

@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.adapter.in.http.contract;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.stream.Stream;
@@ -13,8 +14,8 @@ import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 
 /**
  * AC-11a, JSON routes only (post-analyze ruling ANL-001: the data of the SSE events is validated by WP20 through the same
- * {@link ContractValidator}): every response of /project and /missions over the fixtures validates against the contract, and so do the
- * refusals (the 400 page-cursor Problem and the 500 Problems).
+ * {@link ContractValidator}): every response of /missions and of each listed Mission's history over the fixtures validates against the
+ * contract, and so do the refusals (the 400 page-cursor Problem, the 404 and the 500 Problems).
  */
 class ResponseContractValidationTest {
 
@@ -32,19 +33,21 @@ class ResponseContractValidationTest {
   void everyServedAnswerValidatesAgainstTheContract(TreeFixture fixture) {
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromTreeRecording(fixture.dir());
     try (HttpHarness server = HttpHarness.start(built)) {
-      HttpHarness.Response project = server.get("/api/v1/project");
       HttpHarness.Response missions = server.get("/api/v1/missions?pageSize=50");
-      check(project, true);
-      check(missions, false);
-    }
-  }
-
-  private void check(HttpHarness.Response response, boolean project) {
-    if (response.status() == 200) {
-      assertThat(project ? validator.validateProject(response.text()) : validator.validateMissions(response.text())).isEmpty();
-    } else {
-      assertThat(response.status()).isEqualTo(500);
-      assertThat(validator.validateProblem(response.text())).isEmpty();
+      if (missions.status() != 200) {
+        assertThat(missions.status()).isEqualTo(500);
+        assertThat(validator.validateProblem(missions.text())).isEmpty();
+        return;
+      }
+      assertThat(validator.validateMissions(missions.text())).isEmpty();
+      for (tools.jackson.databind.JsonNode item : tools.jackson.databind.json.JsonMapper.builder().build().readTree(missions.text()).get("items")) {
+        HttpHarness.Response history = server.get("/api/v1/missions/" + item.get("missionId").asString() + "/history?" + Directories.query(fixture.dir(), item.get("missionId").asString()));
+        if (history.status() == 200) {
+          assertThat(validator.validateMissionHistory(history.text())).as(fixture.key()).isEmpty();
+        } else {
+          assertThat(validator.validateMissionHistoryRefusal(history.status(), history.text())).as(fixture.key() + " " + history.status()).isEmpty();
+        }
+      }
     }
   }
 
@@ -62,6 +65,9 @@ class ResponseContractValidationTest {
       assertThat(validator.validateProblem(forged.text())).isEmpty();
       HttpHarness.Response notFound = server.get("/api/v1/nope");
       assertThat(validator.validateProblem(notFound.text())).isEmpty();
+      HttpHarness.Response unknownMission = server.get("/api/v1/missions/01J0ZZZZZZZZZZZZZZZZZZZZZZ/history?missionDirectory=kitty-specs/absent");
+      assertThat(unknownMission.status()).isEqualTo(404);
+      assertThat(validator.validateMissionHistoryRefusal(404, unknownMission.text())).isEmpty();
     }
   }
 }

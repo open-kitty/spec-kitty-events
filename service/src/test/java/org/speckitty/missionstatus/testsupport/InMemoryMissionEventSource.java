@@ -19,13 +19,11 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerWindow;
 import org.speckitty.missionstatus.application.query.port.out.MissionEventSource;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
-import org.speckitty.missionstatus.application.query.port.out.dto.ProjectInputs;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.TailClassification;
-import org.speckitty.missionstatus.domain.model.Topology;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -61,20 +59,15 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   }
 
   private final Map<String, State> missions = new TreeMap<>();
-  private ProjectInputs project;
   private SourceFault.Kind listingFault;
-  private SourceFault.Kind projectFault;
   private Runnable beforeWindowRead;
   private final Map<String, AtomicInteger> calls = new HashMap<>();
 
-  private InMemoryMissionEventSource(ProjectInputs project) {
-    this.project = project;
-  }
+  private InMemoryMissionEventSource() {}
 
   /** Realises a fixture description in memory. */
   public static InMemoryMissionEventSource from(FixtureSpec spec) {
-    FixtureSpec.Project p = spec.project();
-    InMemoryMissionEventSource source = new InMemoryMissionEventSource(new ProjectInputs(p.name(), p.specKittyVersion(), p.schemaVersion(), p.branchName()));
+    InMemoryMissionEventSource source = new InMemoryMissionEventSource();
     spec.missions().forEach(source::addMission);
     return source;
   }
@@ -157,15 +150,6 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
     this.listingFault = kind;
   }
 
-  public synchronized void setProject(ProjectInputs replacement) {
-    this.project = replacement;
-  }
-
-  /** The project-header inputs cannot be read (null repairs it). */
-  public synchronized void failProject(SourceFault.Kind kind) {
-    this.projectFault = kind;
-  }
-
   private State state(String name) {
     State state = missions.get(name);
     if (state == null) {
@@ -174,8 +158,15 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
     return state;
   }
 
+  private static final String SPECS = "kitty-specs/";
+
+  /** The Mission a reference names: its directory as the filesystem source lists it ({@code kitty-specs/<name>}), or the bare name. */
+  private static String nameOf(MissionRef ref) {
+    return ref.directory().startsWith(SPECS) ? ref.directory().substring(SPECS.length()) : ref.directory();
+  }
+
   private State resolve(MissionRef ref, Op op) {
-    State state = missions.get(ref.name());
+    State state = missions.get(nameOf(ref));
     if (state == null) {
       throw new SourceFault(SourceFault.Kind.VANISHED);
     }
@@ -192,22 +183,13 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   // ---- the outbound port ---------------------------------------------------------------------------------------------------
 
   @Override
-  public synchronized ProjectInputs projectInputs() {
-    count("projectInputs");
-    if (projectFault != null) {
-      throw new SourceFault(projectFault);
-    }
-    return project;
-  }
-
-  @Override
   public synchronized List<MissionRef> listMissions() {
     count("listMissions");
     if (listingFault != null) {
       throw new SourceFault(listingFault);
     }
     List<MissionRef> refs = new ArrayList<>();
-    missions.keySet().forEach(name -> refs.add(new MissionRef(name)));
+    missions.keySet().forEach(name -> refs.add(new MissionRef(SPECS + name)));
     return refs;
   }
 
@@ -317,12 +299,7 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
           meta.get("mission_number") == null || meta.get("mission_number").isNull() ? null : meta.get("mission_number").asInt(),
           text(meta, "mission_type"),
           text(meta, "target_branch"),
-          Topology.fromStored(text(meta, "topology")),
-          text(meta, "created_at"),
-          text(meta, "accepted_at"),
-          text(meta, "merged_at"),
-          text(meta, "discarded_at"),
-          meta.get("baseline_merge_commit") != null && !meta.get("baseline_merge_commit").isNull() && !meta.get("baseline_merge_commit").asString().isEmpty());
+          text(meta, "created_at"));
     } catch (CharacterCodingException | RuntimeException unusable) {
       if (unusable instanceof SourceFault fault) {
         throw fault;

@@ -11,7 +11,7 @@ import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceF
 import org.speckitty.missionstatus.domain.model.CodePoints;
 
 /**
- * The Mission directories of {@code kitty-specs/}, sorted by the code and never by the order the file system gives them (NFR-005).
+ * The Mission directories of {@code kitty-specs/}, the ones the overview lists, sorted by the code and never by the order the file system gives them (NFR-005).
  * It mirrors the oracle's {@code enumerate_missions}: an entry is a Mission when {@code <entry>/meta.json} is a file (a link followed,
  * so a dangling link is not one), a directory without it is not a Mission and nothing says so, and the names sort by Unicode code
  * point as a Python {@code str} does.
@@ -33,8 +33,8 @@ public final class Listing {
     this.access = access;
   }
 
-  /** The Mission directory names, in code point order. An absent {@code kitty-specs/} lists nothing. */
-  public List<String> missionNames() {
+  /** The Mission directories under {@code kitty-specs/}, root-relative ({@code kitty-specs/<name>}), in code point order of the name. An absent {@code kitty-specs/} lists nothing. */
+  public List<String> missionDirectories() {
     Path specs = files.root().resolve(SPECS);
     Optional<BasicFileAttributes> attributes = files.statFollow(specs);
     if (attributes.isEmpty() || !attributes.get().isDirectory()) {
@@ -54,14 +54,27 @@ public final class Listing {
       }
     }
     missions.sort(CodePoints::compare);
-    return List.copyOf(missions);
+    return missions.stream().map(name -> SPECS + "/" + name).toList();
   }
 
-  /** The Mission's own primary directory, checked to be one safe segment, to still be there, to be no link, and to be inside the root. */
-  public Path ownDir(String name) {
-    if (!SafeFiles.isSafeSegment(name)) {
-      throw new SourceFault(Kind.PATH_REFUSED);
+  /**
+   * A Mission directory named by its root-relative path ({@code kitty-specs/<name>} from the listing, or the caller's
+   * {@code missionDirectory}): every segment must be a safe segment, and the directory must still be there, be no link, and be inside
+   * the root.
+   */
+  public Path missionDir(String relative) {
+    Path dir = files.root();
+    for (String segment : relative.split("/", -1)) {
+      if (!SafeFiles.isSafeSegment(segment)) {
+        throw new SourceFault(Kind.PATH_REFUSED);
+      }
+      dir = dir.resolve(segment);
     }
-    return files.requireContainedDir(files.root().resolve(SPECS).resolve(name));
+    return files.requireContainedDir(dir);
+  }
+
+  /** The last segment of a root-relative Mission directory: its name. */
+  static String nameOf(String relative) {
+    return relative.substring(relative.lastIndexOf('/') + 1);
   }
 }

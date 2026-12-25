@@ -35,8 +35,9 @@ public final class PortFixtures {
   }
 
   /**
-   * "interleaved-alpha": equal {@code at} with different event ids, file order that differs from {@code (at, event_id)} order, a duplicated
-   * event id whose second row says something else, an offset {@code at} whose text order differs from its instant order, and two
+   * "interleaved-alpha": equal {@code at} with different event ids, file order that differs from {@code (at, event_id)} order (both WP01
+   * rows enter from no state, so only the order decides which applies), a duplicated event id whose second row says something else (the
+   * canonical minimum, the first here, is kept), an offset {@code at} whose text order differs from its instant order, and two
    * fractional-second lengths whose text order differs from their instant order.
    */
   public static String alphaLedger() {
@@ -46,7 +47,7 @@ public final class PortFixtures {
         + Rows.status(id(10), "2026-09-01T10:30:00Z", "WP03", "planned", "claimed")
         + Rows.status(id(12), "2026-09-01T11:00:00.12345Z", "WP05", "planned", "claimed")
         + Rows.status(id(11), "2026-09-01T11:00:00.123456Z", "WP04", "planned", "claimed")
-        + Rows.status(id(12), "2026-09-01T11:00:00.12345Z", "WP05", "claimed", "in_progress");
+        + Rows.status(id(12), "2026-09-01T12:30:00Z", "WP05", "planned", "in_progress");
   }
 
   /** "interleaved-beta": rows whose {@code at} order is not their event-id order, so {@code at} decides before the id does. */

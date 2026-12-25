@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.conformance.port;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.speckitty.missionstatus.testsupport.Rows.id;
@@ -12,7 +13,7 @@ import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
-import org.speckitty.missionstatus.domain.readmodel.overview.LifecycleStatus;
+import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.testsupport.Fixture;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
@@ -43,42 +44,43 @@ public class Ac4aPortLegsTest {
     assertThatThrownBy(route::get).isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(code));
   }
 
+  /** The two reads of alpha's whole log: the Mission listing and alpha's Mission history. */
   private static void assertRefusedFromBothReads(Fixture fixture, DiagnosticCode code) {
     MissionStatusQuery query = fixture.query();
-    assertRefused(query::project, code);
+    assertRefused(() -> query.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)), code);
     assertRefused(() -> query.missions(new PageRequest(null, null)), code);
   }
 
   @PortLevelTest("AC-4a/L1")
-  public void l1AnAbsentLedgerIsADraftAtOffsetZeroWithNoDiagnostic() {
+  public void l1AnAbsentLedgerIsReadAsNoRowAtOffsetZeroWithNoDiagnostic() {
     Fixture fixture = pair(null);
 
     MissionOverview alpha = fixture.query().missions(new PageRequest(null, null)).items().stream().filter(item -> item.slug().equals("alpha")).findFirst().orElseThrow();
 
     assertThat(alpha.wpTotal()).isZero();
-    assertThat(alpha.eventCount()).isZero();
-    assertThat(alpha.lifecycleStatus()).isEqualTo(LifecycleStatus.DRAFT);
+    assertThat(alpha.transitionCount()).isZero();
+    assertThat(alpha.ledger()).isEqualTo(LedgerState.READ);
+    assertThat(alpha.workPackages()).isEmpty();
     assertThat(alpha.streamCursor()).isEqualTo(StreamCursor.start());
     assertThat(fixture.diagnostics()).as("a fresh Mission is a normal state").isEmpty();
   }
 
-  @PortLevelTest("AC-4a/L1/discarded")
-  public void l1WithDiscardedAtIsDiscardedNotDraft() {
+  @PortLevelTest("AC-4a/L1/no-mission-level-row")
+  public void l1AnAbsentLedgerHasAnEmptyMissionHistoryAndAMetaDateIsNoRecord() {
     String meta = Rows.metaWith(Rows.ALPHA_ID, "alpha", PortFixtures.CREATED, "\"discarded_at\":\"2026-09-05T10:00:00+00:00\"");
     Fixture fixture = PortSourceSelector.open(FixtureSpec.of(FixtureSpec.Mission.of("alpha", meta, null)));
 
-    MissionOverview alpha = fixture.query().missions(new PageRequest(null, null)).items().getFirst();
-
-    assertThat(alpha.lifecycleStatus()).isEqualTo(LifecycleStatus.DISCARDED);
+    assertThat(fixture.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID))).isEmpty();
+    assertThat(fixture.query().missions(new PageRequest(null, null)).items().getFirst().toString()).doesNotContain("2026-09-05");
     assertThat(fixture.diagnostics()).isEmpty();
   }
 
   @PortLevelTest("AC-4a/L3a")
-  public void l3aABadTerminatedLineRefusesTheProjectHeader() {
+  public void l3aABadTerminatedLineRefusesTheMissionHistory() {
     String bad = MOVES_TEXT + "this is not json\n" + Rows.status(id(4), "2026-09-01T10:10:00Z", "WP01", "in_progress", "for_review");
     Fixture fixture = pair(bad);
 
-    assertRefused(fixture.query()::project, DiagnosticCode.LEDGER_UNPARSEABLE);
+    assertRefused(() -> fixture.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)), DiagnosticCode.LEDGER_UNPARSEABLE);
 
     assertThat(fixture.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, ALPHA_MID8, 3));
   }

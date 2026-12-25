@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.application.query;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -43,13 +44,26 @@ class PortTypesTest {
   }
 
   @Test
-  void aChangeIsOnlyAStatusTransitionOrALifecycleEvent() {
+  void aChangeIsARowFactsNotRecordedIncludedNeverABlankOrMalformedLine() {
     StreamCursor cursor = StreamCursor.start();
+    LineKind annotation = new LineKind.Annotation("01J00000000000000000000009", "WP01", "t", org.speckitty.missionstatus.domain.model.Actor.NONE, java.util.Map.of());
+    LineKind mission = new LineKind.Mission(new org.speckitty.missionstatus.domain.model.MissionEvent(null, null, null, java.util.Map.of()));
 
-    assertThatThrownBy(() -> new Change(ID, new LineKind.Annotation("WP01"), cursor)).isInstanceOf(IllegalArgumentException.class);
+    assertThat(new Change(ID, annotation, cursor).kind()).isSameAs(annotation);
+    assertThat(new Change(ID, mission, cursor).kind()).isSameAs(mission);
+    LineKind.Fact notRecorded =
+        new LineKind.Fact(
+            null,
+            List.of(
+                new org.speckitty.missionstatus.domain.model.HistoryAnomaly.FactReading(
+                    org.speckitty.missionstatus.domain.model.HistoryAnomaly.Reason.FACT_TYPE_UNKNOWN, "e", "WP01", "x", null, null, java.util.Map.of(), "k")));
+    // a fact of a fact_type this reader does not know is forwarded with what reading it reported (#387: a complete feed)
+    assertThat(Change.isForwarded(notRecorded)).isTrue();
+    assertThat(new Change(ID, notRecorded, cursor).kind()).isSameAs(notRecorded);
     assertThatThrownBy(() -> new Change(ID, new LineKind.Blank(), cursor)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new Change(ID, new LineKind.Malformed(org.speckitty.missionstatus.domain.model.MalformedReason.UNUSABLE_ROW), cursor)).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new Change(ID, null, cursor)).isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new Change(null, new LineKind.Ignored(), cursor)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new Change(null, mission, cursor)).isInstanceOf(NullPointerException.class);
   }
 
   @Test
@@ -82,8 +96,8 @@ class PortTypesTest {
 
   @Test
   void aScopeIsEqualByItsMissionAndRefusesNone() {
-    assertThat(StreamScope.mission(ID)).isEqualTo(new StreamScope.OneMission(ID));
-    assertThatThrownBy(() -> StreamScope.mission(null)).isInstanceOf(NullPointerException.class);
+    assertThat(Directories.scope(ID)).isEqualTo(((StreamScope.OneMission) Directories.scope(ID)));
+    assertThatThrownBy(() -> Directories.scope(null)).isInstanceOf(NullPointerException.class);
   }
 
   @Test

@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.adapter.in.http.flow;
 
+import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,7 @@ class VirtualThreadProbeTest {
     FixtureSpec spec = FixtureSpec.of(PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
     try (StreamRig rig = StreamRig.over(FilesystemFixtureFactory.fromSpec(spec))) {
       assertThat(rig.http.get("/api/v1/missions").status()).isEqualTo(200);
-      assertThat(rig.http.get("/api/v1/project").status()).isEqualTo(200);
+      assertThat(rig.http.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history?" + Directories.query(Rows.ALPHA_ID)).status()).isEqualTo(200);
       try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
         rig.append("alpha", Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress"));
         rig.tick();
@@ -26,7 +27,7 @@ class VirtualThreadProbeTest {
       }
 
       assertThat(rig.spy.missionsThreads()).as("the probe saw the missions handler").isNotEmpty().containsOnly(true);
-      assertThat(rig.spy.projectThreads()).isNotEmpty().containsOnly(true);
+      assertThat(rig.spy.historyThreads()).isNotEmpty().containsOnly(true);
       assertThat(rig.spy.subscribeThreads()).as("the probe saw the stream handler").isNotEmpty().containsOnly(true);
       assertThat(rig.spy.nextThreads()).as("the probe saw the connection's own thread").isNotEmpty().containsOnly(true);
     }

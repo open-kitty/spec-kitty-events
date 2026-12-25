@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * AC-9c: each foreign Origin, sent with an accepted Host on the five request targets, answers the refusal constant 403 and enters the
  * filter, with no CORS header and no Mission read. AC-9d: the accepted controls (both Host forms, with no Origin and with each accepted
- * Origin) answer 200 on {@code /api/v1/project}, so the guard is shown not to over-refuse.
+ * Origin) answer 200 on {@code /api/v1/missions}, so the guard is shown not to over-refuse.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OriginTableTest {
@@ -93,7 +93,7 @@ class OriginTableTest {
   static Stream<Arguments> fetchSites() {
     return Stream.concat(
         HostOriginRig.TARGETS.stream().map(target -> Arguments.of(target, "cross-site", 403)),
-        Stream.of("same-origin", "same-site", "none").map(site -> Arguments.of("/api/v1/project", site, 200)));
+        Stream.of("same-origin", "same-site", "none").map(site -> Arguments.of("/api/v1/missions", site, 200)));
   }
 
   /** A browser sends no Origin on a cross-site GET: Sec-Fetch-Site says where the request came from. Non-browser clients send none. */
@@ -112,7 +112,7 @@ class OriginTableTest {
   @Test
   void aForeignOriginWithAForeignHostIsAlsoOneRefusal() {
     int port = server.port();
-    RawClient.Reply reply = server.send("GET /api/v1/project HTTP/1.1", "Host: evil.example:" + port, "Origin: https://evil.example");
+    RawClient.Reply reply = server.send("GET /api/v1/missions HTTP/1.1", "Host: evil.example:" + port, "Origin: https://evil.example");
     assertThat(reply.status()).isEqualTo(403);
     assertThat(HostOriginRig.body(reply)).doesNotContain("evil.example");
   }
@@ -135,7 +135,7 @@ class OriginTableTest {
     int port = server.port();
     int entriesBefore = server.counter.entries();
     String[] headers = origin == null ? new String[] {"Host: " + host + ":" + port} : new String[] {"Host: " + host + ":" + port, "Origin: " + origin.apply(port)};
-    RawClient.Reply reply = server.send("GET /api/v1/project HTTP/1.1", headers);
+    RawClient.Reply reply = server.send("GET /api/v1/missions HTTP/1.1", headers);
     assertThat(reply.status()).as(label).isEqualTo(200);
     assertThat(server.counter.entries() - entriesBefore).as("the control enters the filter and passes").isEqualTo(1);
     assertThat(reply.text()).doesNotContainIgnoringCase("Access-Control-Allow");
@@ -173,7 +173,7 @@ class OriginTableTest {
   void theOwnPortIsTheBoundPortOfAServerConfiguredWithPortZero() {
     assertThat(server.stream().http.context().getEnvironment().getProperty("server.port")).isEqualTo("0");
     assertThat(server.port()).isPositive();
-    RawClient.Reply onLocalhost = server.send("GET /api/v1/project HTTP/1.1", "Host: localhost:" + server.port());
+    RawClient.Reply onLocalhost = server.send("GET /api/v1/missions HTTP/1.1", "Host: localhost:" + server.port());
     assertThat(onLocalhost.status()).isEqualTo(200);
   }
 

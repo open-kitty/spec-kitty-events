@@ -25,41 +25,57 @@ class ContractValidatorTest {
   }
 
   @Test
-  void aGoldenProjectAndAGoldenPageAreValid() {
-    assertThat(validator.validateProject(golden("project-header/healthy", "project.json"))).isEmpty();
+  void aGoldenPageIsValid() {
     assertThat(validator.validateMissions(golden("interleaved/two-missions", "missions.json"))).isEmpty();
+    assertThat(validator.validateMissions(golden("referenced/mixed-log", "missions.json"))).isEmpty();
   }
 
   @Test
-  void ac11bOneAddedUnknownPropertyFailsTheProjectAndTheNestedItem() {
-    ObjectNode project = (ObjectNode) JSON.readTree(golden("project-header/healthy", "project.json"));
-    project.put("surprise", 1);
-    assertThat(validator.validateProject(project.toString())).as("unknown member of Project").isNotEmpty();
-
+  void ac11bOneAddedUnknownPropertyFailsTheItemAndTheNestedWorkPackage() {
     ObjectNode page = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
-    ((ObjectNode) page.get("items").get(0).get("progress")).put("surprise", 1);
-    assertThat(validator.validateMissions(page.toString())).as("unknown member nested in an item").isNotEmpty();
+    ((ObjectNode) page.get("items").get(0)).put("surprise", 1);
+    assertThat(validator.validateMissions(page.toString())).as("unknown member of an item").isNotEmpty();
+
+    ObjectNode nested = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
+    ((ObjectNode) nested.get("items").get(0).get("workPackages").get(0)).put("surprise", 1);
+    assertThat(validator.validateMissions(nested.toString())).as("unknown member nested in a work package").isNotEmpty();
   }
 
   @Test
   void aMissingRequiredMemberAndAWrongTypeFail() {
-    ObjectNode project = (ObjectNode) JSON.readTree(golden("project-header/healthy", "project.json"));
-    ObjectNode missing = project.deepCopy();
-    missing.remove("currentBranch");
-    assertThat(validator.validateProject(missing.toString())).isNotEmpty();
-    ObjectNode wrong = project.deepCopy();
-    wrong.put("missionCount", "three");
-    assertThat(validator.validateProject(wrong.toString())).isNotEmpty();
-    ObjectNode badDate = project.deepCopy();
-    badDate.put("lastActivityAt", "yesterday");
-    assertThat(validator.validateProject(badDate.toString())).as("format date-time is asserted").isNotEmpty();
+    ObjectNode page = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
+    ObjectNode missing = page.deepCopy();
+    ((ObjectNode) missing.get("items").get(0)).remove("ledger");
+    assertThat(validator.validateMissions(missing.toString())).isNotEmpty();
+    ObjectNode wrong = page.deepCopy();
+    ((ObjectNode) wrong.get("items").get(0)).put("wpTotal", "three");
+    assertThat(validator.validateMissions(wrong.toString())).isNotEmpty();
+    ObjectNode badLedger = page.deepCopy();
+    ((ObjectNode) badLedger.get("items").get(0)).put("ledger", "draft");
+    assertThat(validator.validateMissions(badLedger.toString())).as("ledger is a closed set").isNotEmpty();
+    ObjectNode badDate = page.deepCopy();
+    ((ObjectNode) badDate.get("items").get(0)).put("createdAt", "yesterday");
+    assertThat(validator.validateMissions(badDate.toString())).as("format date-time is asserted").isNotEmpty();
   }
 
   @Test
   void aRequiredNullableMemberAcceptsNullButNotAbsence() {
-    ObjectNode project = (ObjectNode) JSON.readTree(golden("project-header/healthy", "project.json"));
-    project.putNull("currentBranch");
-    assertThat(validator.validateProject(project.toString())).isEmpty();
+    ObjectNode page = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
+    ObjectNode wp = (ObjectNode) page.get("items").get(0).get("workPackages").get(0);
+    wp.putNull("state");
+    wp.putNull("lastEventId");
+    assertThat(validator.validateMissions(page.toString())).isEmpty();
+    wp.remove("state");
+    assertThat(validator.validateMissions(page.toString())).isNotEmpty();
+  }
+
+  @Test
+  void theRetiredDerivedMembersAreRefused() {
+    for (String retired : List.of("lifecycleStatus", "progress", "nextAction", "statusLaneCounts", "blockedCount", "acceptedAt", "lastActivityAt", "topology")) {
+      ObjectNode page = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
+      ((ObjectNode) page.get("items").get(0)).putNull(retired);
+      assertThat(validator.validateMissions(page.toString())).as(retired).isNotEmpty();
+    }
   }
 
   @Test
@@ -93,7 +109,7 @@ class ContractValidatorTest {
   }
 
   @Test
-  void theThreeEventsAreTheOnesTheContractDefines() {
+  void theFiveEventsAreTheOnesTheContractDefines() {
     JsonNode oneOf = validator.responseSchema("/events", "200", "text/event-stream").path("oneOf");
     assertThat(oneOf).hasSize(ContractValidator.EVENT_NAMES.size());
   }
