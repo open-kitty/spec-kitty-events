@@ -1,6 +1,6 @@
 ---
 title: 'ADR-0002: spec-kitty-events is canonical for the events domain and its services'
-description: 'Accepted: this repo owns the events domain, the Mission Status Read API, the Mission Write API write core and their OpenAPI contracts; core consumes released artifacts.'
+description: 'Accepted: this repo owns the events domain, its services and their OpenAPI contracts; core consumes released artifacts. Amended 2026-12-24: core uses the generated Python client.'
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: ADR
@@ -46,7 +46,29 @@ go-signal (spec constraint C-001). That has since happened:
   ([#156](https://github.com/spec-kitty/spec-kitty-events/issues/156)), ships since
   `service-v0.1.0-rc.2`. Not yet shipped: core's switch from its own copy of the services to the released assets (core's cut-over PR).
 
-The decisions below are unchanged.
+The decisions below are unchanged, apart from the amendment of 2026-12-24 to decision 3.
+
+### Amendment 2026-12-24: core consumes the generated Python client
+
+The Operator decided on 2026-12-24 that this repository generates a Python client from each
+service contract and publishes it with every service release, as spec-kitty-charter does for its
+contract (its ADR-0021, amended 2026-12-17), and that core uses it in place of its hand-written
+client shapes. It ships in the Events 13 release cycle
+([#388](https://github.com/open-kitty/spec-kitty-events/issues/388)).
+
+Decision 3 changes in one point, annotated where it stands: core no longer keeps its own Python
+client of the write service (`write_service_protocol.py`). Each `service-v*` release carries one
+wheel per contract module, `openkitty-events-mission-status-client` and
+`openkitty-events-mission-write-client`, generated from the module's released bundle and versioned
+with its released contract version. A service release ships no `-SNAPSHOT` contract (Operator
+decision of 2026-12-24, "Finalise contracts on release"), so a snapshot's wheel is never published,
+and every service release pull request gives each contract a release version ([ADR-0003](./0003-gradle-build-and-service-release-line.md), "Release assets";
+[Python client](../guides/python-client.md)). The name does not identify a wheel's bytes, which
+also depend on the generation and packing toolchain: core pins each wheel by the release tag and
+its sha256, as it pins the binaries. The EventBridge, the CLI launcher side and the read
+service's CI-only pin stay in core as decided. The contract remains canonical here (decision 1): a
+shape core needs that the generated client lacks is requested here as a contract change, not added
+in core.
 
 ---
 
@@ -132,8 +154,15 @@ and the existing code moves here with its history.
 3. **Core consumes released artifacts only.** Core pins a `service-v*` tag and a sha256 per
    asset. It fetches the binary on first run and verifies its digest; the Python wheel stays
    pure (D6). Core keeps the Python client (`write_service_protocol.py`), the EventBridge and
-   the CLI launcher side. The read service is pinned in core for CI only. The asset names are
+   the CLI launcher side.
+   The read service is pinned in core for CI only. The asset names are
    fixed in [ADR-0003](./0003-gradle-build-and-service-release-line.md).
+
+   *Amended 2026-12-24 (Operator decision, #388): core no longer keeps its own Python client. It
+   installs the client this repository generates from each contract and attaches to every
+   `service-v*` release, pinned by tag and sha256 like the other assets; the EventBridge and the
+   launcher side stay in core. See
+   [Amendment 2026-12-24](#amendment-2026-12-24-core-consumes-the-generated-python-client).*
 4. **Dependency direction.** The services never depend on core at build time or at run time.
    Test-only peers use a core SHA pinned in this repository and moved only by a reviewed PR:
    the lock-interop peer, the nightly corpus compare against core's Python oracle, and golden
@@ -236,6 +265,9 @@ history that D2 keeps.
   `contracts/mission-write`.
 - Freeze `services/mission-status-api/` and the service contracts before cutover, and pin
   `service-v*` releases afterwards.
+- (2026-12-24) Replace `write_service_protocol.py`'s hand-written shapes with the published
+  `openkitty_events_mission_write_client` (and the read client where core reads the service),
+  pinned by release tag and sha256 (core's S5).
 
 ## References
 

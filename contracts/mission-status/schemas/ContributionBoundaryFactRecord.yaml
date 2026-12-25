@@ -20,6 +20,7 @@ properties:
       path: src/spec_kitty_events/operational_fact.py
       symbol: _FactRow
   payload:
+    title: ContributionBoundaryPayload
     type: object
     additionalProperties: false
     description: >-

@@ -167,13 +167,28 @@ the service pipeline on 2026-12-25 (#407, ADR-0009 amendment of that date). Core
 | `contract-bundles-<ver>.tar.gz` | `bundle/mission-status/openapi.yaml`, `bundle/mission-write/openapi.yaml` |
 | `contract-tools-<ver>.tar.gz` | `contracts/tools/*.py`, `contracts/tools/pins.json`, `contracts/tools/enum_pins.json` |
 | `conformance-fixtures-<ver>.tar.gz` | see the layout below |
+| `openkitty_events_mission_status_client-<mission-status-pep440>-py3-none-any.whl` | the Python client of the read service, generated from its bundle ([Python client](./python-client.md)) |
+| `openkitty_events_mission_write_client-<mission-write-pep440>-py3-none-any.whl` | the Python client of the write service, generated from its bundle |
 | `<asset>.sha256` | one per asset above: `<64-hex>  <asset>` |
 | `SHA256SUMS` | every asset above, sorted by name |
 
 Every asset except the checksum files has a build-provenance attestation. The tarballs are
 deterministic (sorted names, owner 0, mtime of the tagged commit, `gzip -n`), so rebuilding
 the same commit gives the same sha256. `scripts/release/service-release-assets.sh` builds
-the set and fails when it differs from the table by one file.
+the set and fails when it differs from the table by one file. The two wheels are versioned with
+their released contract, not with `<ver>`: `<mission-status-pep440>` is the PEP 440 form of the
+bundle's `info.version` (`1.0.0-rc.1` is `1.0.0rc1`). A release refuses a `-SNAPSHOT` contract
+(`SNAPSHOT_RELEASE_REFUSED`, step 2 of "Cut a release"), so a snapshot's wheel is never published.
+A wheel's name does not identify its bytes: they also depend on the generator pin, the template
+patch and model view in `contracts/build.gradle`, the generator options, the packer and `LICENSE`,
+so a contract unchanged since the last release can ship a wheel with different bytes under the
+same name when that toolchain changed. Identify a client by the release tag and the wheel's sha256
+(`SHA256SUMS`, the attestation). Within one commit the wheels are packed reproducibly: CI generates
+and packs them twice on Linux and requires the same bytes, and two development machines gave the
+same bytes too; that is not guaranteed across generator versions. The script refuses a wheel that
+fails `python-client-wheel.py verify` for the version of the bundle it ships with: its name,
+version, METADATA and WHEEL, a self-consistent RECORD and no numbered class name. That the wheel
+was generated from that bundle rests on the release run's artifacts and attestation (#388).
 
 ### The conformance-fixtures layout
 
@@ -231,6 +246,25 @@ A core change that needs a new package and a new service release bumps both pins
    `docs/changelog/` notes page, which you add in the same pull request. After it merges,
    `uv run python scripts/changelog.py release-check --service-version service-v<ver>` must pass
    on the commit you tag (no service fragment pending, the section present).
+
+   **Give every contract a release version** in the same pull request (Operator decision of
+   2026-12-24, "Finalise contracts on release"; #388). A release refuses any module whose
+   `info.version` ends in `-SNAPSHOT`, with `SNAPSHOT_RELEASE_REFUSED`, in the gate of both the tag
+   run and the rehearsal, before anything is built. Make it a release candidate by default
+   (`1.0.1-SNAPSHOT` → `1.0.1-rc.1`), in `contracts/<module>/openapi.yaml` and in the top heading
+   of `contracts/<module>/CHANGELOG.md`. Drop the suffix to the final `1.0.1` only on an explicit
+   Operator decision: it ends the contract's pre-final line
+   (`contracts/README.md`, "Versioning rule"). A contract unchanged
+   since the last release keeps its released version. The version names the module's Python client
+   wheel, so a snapshot's wheel is never published; the name alone does not pin the wheel's bytes
+   (see [The assets](#the-assets)), so consumers pin the tag and the sha256.
+   `scripts/release/service-release-assets.sh --check-contracts` runs the same check locally.
+
+   **No release with client wheels before #404.** No service release that carries the client
+   wheels is cut before [#404](https://github.com/open-kitty/spec-kitty-events/issues/404) lands
+   (Operator decision of 2026-12-25). #404 removes `writeSurface: coordination_ref_commit` and
+   `destinationRef` from `mission-write`, and the mission-write client generated today still
+   exposes both: Core must not adopt members it would then lose.
 3. **Rehearse.** Run `service-release` by hand (Actions → service-release → Run workflow,
    or `gh workflow run service-release.yml -f tag=service-v<ver>`). It builds and assembles
    every asset and uploads them as the `service-release` artifact; it publishes nothing.

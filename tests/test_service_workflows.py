@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -24,6 +25,7 @@ RELEASE = WORKFLOWS / "service-release.yml"
 PACKAGE_RELEASE = WORKFLOWS / "publish-release.yml"
 SCRIPT = ROOT / "scripts" / "release" / "service-release-assets.sh"
 ADR = ROOT / "docs" / "adr" / "0003-gradle-build-and-service-release-line.md"
+WHEEL_TOOL = ROOT / "scripts" / "release" / "python-client-wheel.py"
 
 SHA_PIN = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 # No macos-arm64: operator decision of 2026-12-18 (open-kitty/wayfinder#81, option C; ADR-0009).
@@ -36,6 +38,24 @@ SERVICE_JOBS = [
     "fromisoformat-vectors",
 ]
 DEPLOYABLES = ["mission-status-api", "command-cli"]
+# The contract modules, each with its published Python client wheel (#388).
+MODULES = ["mission-status", "mission-write"]
+
+
+def _wheel_tool():  # type: ignore[no-untyped-def]
+    spec = importlib.util.spec_from_file_location("python_client_wheel", WHEEL_TOOL)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _split_root_pep440() -> dict[str, str]:
+    """Each module's info.version in the checkout, in PEP 440 form: what --list-assets names the wheels with."""
+    tool = _wheel_tool()
+    return {
+        m: tool.pep440(tool.info_version(ROOT / "contracts" / m / "openapi.yaml")) for m in MODULES
+    }
 
 
 def _has_gnu_tar() -> bool:
@@ -469,16 +489,20 @@ def test_release_calls_the_service_build_with_the_version() -> None:
 # --- the asset contract ---------------------------------------------------------------------------
 
 
-def _adr_assets(ver: str) -> list[str]:
-    """The backticked asset names of the ADR 0003 'Release assets' table, for <ver>."""
+def _adr_assets(ver: str, pep440: dict[str, str]) -> list[str]:
+    """The backticked asset names of the ADR 0003 'Release assets' table, for <ver> and each
+    module's PEP 440 contract version (<mission-status-pep440>, <mission-write-pep440>)."""
     section = ADR.read_text(encoding="utf-8").split("### Release assets", 1)[1]
     names = re.findall(r"^\| `([^`]+)` \|", section, flags=re.MULTILINE)
     assert names, "no asset table found in ADR 0003"
-    return [n.replace("<ver>", ver) for n in names]
+    names = [n.replace("<ver>", ver) for n in names]
+    for module, version in pep440.items():
+        names = [n.replace(f"<{module}-pep440>", version) for n in names]
+    return names
 
 
-def _expected_files(ver: str) -> set[str]:
-    rows = _adr_assets(ver)
+def _expected_files(ver: str, pep440: dict[str, str]) -> set[str]:
+    rows = _adr_assets(ver, pep440)
     assert "<asset>.sha256" in rows and "SHA256SUMS" in rows
     assets = [r for r in rows if r not in {"<asset>.sha256", "SHA256SUMS"}]
     return set(assets) | {f"{a}.sha256" for a in assets} | {"SHA256SUMS"}
@@ -489,8 +513,39 @@ def test_script_asset_list_equals_the_adr_table() -> None:
     listed = subprocess.run(
         [str(SCRIPT), "--list-assets", "1.2.3-rc.1"], capture_output=True, text=True, check=True
     ).stdout.split()
-    adr = [r for r in _adr_assets("1.2.3-rc.1") if r not in {"<asset>.sha256", "SHA256SUMS"}]
+    adr = [
+        r
+        for r in _adr_assets("1.2.3-rc.1", _split_root_pep440())
+        if r not in {"<asset>.sha256", "SHA256SUMS"}
+    ]
     assert sorted(listed) == sorted(adr)
+
+
+# The fake bundles' contract versions, released as a release requires: a final and a release
+# candidate, and their PEP 440 forms.
+FAKE_CONTRACT_VERSIONS = {"mission-status": "2.1.0", "mission-write": "1.4.0-rc.2"}
+FAKE_PEP440 = {"mission-status": "2.1.0", "mission-write": "1.4.0rc2"}
+
+
+def _fake_wheel(base: Path, module: str, contract: Path, out: Path) -> Path:
+    """A client wheel packed by python-client-wheel.py from a minimal generated tree."""
+    tool = _wheel_tool()
+    version = FAKE_PEP440[module]
+    generated = base / "generated" / module
+    package = generated / tool.package(module)
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text(f'__version__ = "{version}"\n')
+    (generated / "pyproject.toml").write_text(
+        f'[project]\nversion = "{version}"\nrequires-python = ">=3.10"\n'
+        'dependencies = ["urllib3 (>=2.7.0,<3.0.0)", "pydantic (>=2.11)"]\n'
+    )
+    done = subprocess.run(
+        ["python3", "-I", str(WHEEL_TOOL), "pack", module, str(generated), str(contract), str(out)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return Path(done.stdout.strip())
 
 
 def _fake_tree(base: Path, ver: str) -> tuple[Path, Path, Path]:
@@ -519,9 +574,14 @@ def _fake_tree(base: Path, ver: str) -> tuple[Path, Path, Path]:
     bundle_out = base / "bundle-out"
     for module in ("mission-status", "mission-write"):
         (bundle_out / "bundle" / module).mkdir(parents=True)
-        (bundle_out / "bundle" / module / "openapi.yaml").write_text(f"openapi: 3.1.0 # {module}\n")
+        (bundle_out / "bundle" / module / "openapi.yaml").write_text(
+            f"openapi: 3.1.0 # {module}\ninfo:\n  title: {module}\n"
+            f"  version: {FAKE_CONTRACT_VERSIONS[module]}\npaths: {{}}\n"
+        )
     natives = base / "natives"
     natives.mkdir()
+    for module in MODULES:
+        _fake_wheel(base, module, bundle_out / "bundle" / module / "openapi.yaml", natives)
     for deployable in DEPLOYABLES:
         for target in TARGETS:
             exe = ".exe" if target == "windows-x64" else ""
@@ -552,7 +612,7 @@ def test_script_builds_exactly_the_contract_set_deterministically(tmp_path: Path
     for path in [*repo.rglob("*"), *bundle_out.rglob("*")]:
         os.utime(path, (1, 1))
     second = _run(repo, bundle_out, natives, f"service-v{ver}", tmp_path / "out2")
-    assert set(first) == _expected_files(ver)
+    assert set(first) == _expected_files(ver, FAKE_PEP440)
     assert first == second
     sums = (tmp_path / "out1" / "SHA256SUMS").read_text().splitlines()
     assert [line.split("  ", 1)[1] for line in sums] == sorted(
@@ -594,6 +654,135 @@ def test_script_refuses_a_missing_write_service_asset(tmp_path: Path, missing: s
     (natives / missing).unlink()
     with pytest.raises(subprocess.CalledProcessError):
         _run(repo, bundle_out, natives, "service-v1.0.0", tmp_path / "out")
+
+
+def _run_refused(
+    repo: Path, bundle_out: Path, natives: Path, out: Path
+) -> subprocess.CompletedProcess[str]:
+    """The assets script on service-v1.0.0, expected to refuse: its result, with nothing shipped."""
+    env = {
+        **os.environ,
+        "REPO_ROOT": str(repo),
+        "BUNDLE_OUT": str(bundle_out),
+        "SOURCE_DATE_EPOCH": "1761696000",
+    }
+    done = subprocess.run(
+        [str(SCRIPT), "service-v1.0.0", str(out), str(natives)],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode != 0, done.stderr
+    assert not (out / "SHA256SUMS").exists()
+    return done
+
+
+@needs_tools
+def test_script_refuses_a_client_wheel_of_another_contract_version(tmp_path: Path) -> None:
+    # A wheel present under the name the bundle's version gives, but packed at another contract
+    # version, is not taken: verify finds no .dist-info of the bundle's version in it.
+    repo, bundle_out, natives = _fake_tree(tmp_path, "1.0.0")
+    bundle = bundle_out / "bundle" / "mission-write" / "openapi.yaml"
+    bundle.write_text(bundle.read_text().replace("1.4.0-rc.2", "1.4.0-rc.3"))
+    old = natives / "openkitty_events_mission_write_client-1.4.0rc2-py3-none-any.whl"
+    renamed = natives / "openkitty_events_mission_write_client-1.4.0rc3-py3-none-any.whl"
+    old.rename(renamed)
+    done = _run_refused(repo, bundle_out, natives, tmp_path / "out")
+    assert "missing" not in done.stderr
+    assert "no openkitty_events_mission_write_client-1.4.0rc3.dist-info/METADATA" in done.stderr
+    assert f"{renamed.name} fails the client wheel checks" in done.stderr
+
+
+@needs_tools
+def test_a_release_refuses_a_snapshot_contract_before_building(tmp_path: Path) -> None:
+    # Operator decision of 2026-12-24, "Finalise contracts on release": a snapshot's client wheel
+    # is never published.
+    repo, bundle_out, natives = _fake_tree(tmp_path, "1.0.0")
+    bundle = bundle_out / "bundle" / "mission-status" / "openapi.yaml"
+    bundle.write_text(bundle.read_text().replace("version: 2.1.0\n", "version: 2.1.0-SNAPSHOT\n"))
+    env = {**os.environ, "REPO_ROOT": str(repo), "BUNDLE_OUT": str(bundle_out)}
+    out = tmp_path / "out"
+    done = subprocess.run(
+        [str(SCRIPT), "service-v1.0.0", str(out), str(natives)],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode != 0
+    assert "SNAPSHOT_RELEASE_REFUSED: mission-status" in done.stderr
+    assert not out.exists() or not any(out.iterdir())
+
+
+def _check_contracts(repo: Path) -> subprocess.CompletedProcess[str]:
+    env = {k: v for k, v in os.environ.items() if k != "BUNDLE_OUT"}
+    return subprocess.run(
+        [str(SCRIPT), "--check-contracts"],
+        env={**env, "REPO_ROOT": str(repo)},
+        capture_output=True,
+        text=True,
+    )
+
+
+@needs_tools
+@pytest.mark.parametrize(
+    ("versions", "refused"),
+    [
+        ({"mission-status": "1.0.0", "mission-write": "1.0.1-rc.1"}, []),
+        ({"mission-status": "1.0.0-SNAPSHOT", "mission-write": "1.0.1-rc.1"}, ["mission-status"]),
+        ({"mission-status": "1.0.0-SNAPSHOT", "mission-write": "1.0.1-SNAPSHOT"}, MODULES),
+    ],
+)
+def test_the_release_gate_takes_only_released_contract_versions(
+    tmp_path: Path, versions: dict[str, str], refused: list[str]
+) -> None:
+    for module, version in versions.items():
+        root = tmp_path / "contracts" / module
+        root.mkdir(parents=True)
+        (root / "openapi.yaml").write_text(f"openapi: 3.1.0\ninfo:\n  version: {version}\n")
+    done = _check_contracts(tmp_path)
+    assert (done.returncode == 0) == (not refused), done.stderr
+    for module in MODULES:
+        assert (f"SNAPSHOT_RELEASE_REFUSED: {module}:" in done.stderr) == (module in refused)
+
+
+def test_the_release_gate_checks_the_contract_versions_before_the_build() -> None:
+    release = _load(RELEASE)["jobs"]
+    runs = [step.get("run", "") for step in release["gate"]["steps"]]
+    assert "scripts/release/service-release-assets.sh --check-contracts" in runs
+    assert release["build"]["needs"] == "gate"
+
+
+@needs_tools
+def test_script_refuses_a_client_wheel_whose_record_does_not_match(tmp_path: Path) -> None:
+    import zipfile
+
+    repo, bundle_out, natives = _fake_tree(tmp_path, "1.0.0")
+    wheel = natives / "openkitty_events_mission_status_client-2.1.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel) as archive:
+        entries = [(info, archive.read(info)) for info in archive.infolist()]
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for info, data in entries:
+            archive.writestr(
+                info, data + b"# changed\n" if info.filename.endswith("__init__.py") else data
+            )
+    done = _run_refused(repo, bundle_out, natives, tmp_path / "out")
+    assert (
+        "RECORD's hash or size of openkitty_events_mission_status_client/__init__.py"
+        " does not match the entry" in done.stderr
+    )
+
+
+@needs_tools
+def test_the_release_gate_names_an_unusable_contract(tmp_path: Path) -> None:
+    # A version with no PEP 440 form is not a snapshot to finalise: the gate says what is wrong.
+    for module, version in {"mission-status": "1.0.0", "mission-write": "1.0.1-preview"}.items():
+        root = tmp_path / "contracts" / module
+        root.mkdir(parents=True)
+        (root / "openapi.yaml").write_text(f"openapi: 3.1.0\ninfo:\n  version: {version}\n")
+    done = _check_contracts(tmp_path)
+    assert done.returncode == 1
+    assert "unusable contract: mission-write" in done.stderr
+    assert "SNAPSHOT_RELEASE_REFUSED" not in done.stderr
 
 
 @needs_tools
