@@ -164,7 +164,6 @@
         "thread_ref.schema.json",
         "tool_action.schema.json",
         "typed_rejection.schema.json",
-        "user_connection_status.schema.json",
         "work_context.schema.json"
       ]
     }

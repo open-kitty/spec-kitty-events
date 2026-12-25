@@ -2,7 +2,7 @@
 title: Ordering and reduction
 description: Why events order by Lamport clock not wall-clock, the total order over CloudEvents rows, and the deterministic filter-sort-dedup-fold-freeze reducer pipeline.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Explanation
 related:
@@ -78,8 +78,11 @@ and [the Python package](/api/python-package/) for the full reducer list.
 
 ## Anomalies, not exceptions
 
-A reducer records what it could not reconcile — an out-of-order transition, an authority
-violation, a late event after a terminal state — as a typed **anomaly** on the reduced state
-(for example `TransitionAnomaly`, `LifecycleAnomaly`), rather than throwing. The snapshot
+A reducer records what it could not reconcile at the record level — a row that does not
+continue the state the record holds, a payload that does not validate, an event that names
+another aggregate — as a typed **anomaly** on the reduced state (for example
+`TransitionAnomaly`, `MissionNextAnomaly`), rather than throwing. Since 13.0.0 (#397) no
+reducer reports legality: an authority violation or a late event after a "terminal" state is
+the applicable definition's executor's concern, not the record's. The snapshot
 stays usable and the anomalies are inspectable, so a consumer sees both the best-effort state
 and what was wrong with the stream.

@@ -2,7 +2,7 @@
 title: Mission Lifecycle Events
 description: The durable event families that open, advance, suspend and close a mission and its planning artifacts, plus the run-execution family that drives a mission step by step.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -16,60 +16,48 @@ The mission-lifecycle families record the coarse-grained shape of a mission:
 when it is created and closed, which phase it is in, when it is completed,
 cancelled or reopened, and how a single automated run advances through its
 steps. They are emitted by the Spec Kitty CLI and runtime as a mission
-progresses and are consumed by the SaaS journal, the mission dashboard and any
-reducer that needs a mission's current status.
+progresses and are consumed by the SaaS journal and the mission dashboard.
+Events records these occurrences; what they mean for the mission's lifecycle is
+decided by the applicable definition and its executor, not by this package.
 
 Three modules carry these families. `lifecycle.py` holds the mission-level
-events and the authoritative lifecycle reducer; `project_lifecycle.py` holds the
+events; `project_lifecycle.py` holds the
 project-and-artifact events that frame the planning phases and work packages;
 `mission_next.py` holds the run-execution family that drives one mission run.
 
 ## Mission-level lifecycle — `lifecycle.py`
 
-The mission-level family tracks a mission's catalog entry and its status over
-time. Its reducer also delegates work-package reduction to the status family.
+The mission-level family records a mission's catalog entry and the lifecycle
+occurrences its producer reports.
 
 | Event type | Payload model | Meaning |
 |---|---|---|
 | `MissionCreated` | `MissionCreatedPayload` | A mission is entered in the catalog (optional `actor`, carries who created it). |
 | `MissionClosed` | `MissionClosedPayload` | The catalog entry is closed. |
-| `MissionStarted` | `MissionStartedPayload` | The mission becomes `active`; sets `mission_id`, `mission_type` and the initial phase. |
-| `MissionCompleted` | `MissionCompletedPayload` | The mission reaches the terminal `completed` status. |
-| `MissionCancelled` | `MissionCancelledPayload` | The mission reaches the terminal `cancelled` status. |
+| `MissionStarted` | `MissionStartedPayload` | The mission was started; carries `mission_id`, `mission_type` and the initial phase. |
+| `MissionCompleted` | `MissionCompletedPayload` | The mission was recorded as completed. |
+| `MissionCancelled` | `MissionCancelledPayload` | The mission was recorded as cancelled, with a reason. |
 | `MissionOriginBound` | `MissionOriginBoundPayload` | The mission is bound to its origin (e.g. an upstream reference). |
-| `PhaseEntered` | `PhaseEnteredPayload` | The mission enters a named phase; appended to the ordered `phases_entered`. |
-| `ReviewRollback` | `ReviewRollbackPayload` | A review sends work backward; applied last within a concurrent group. |
-| `MissionReopened` | `MissionReopenedPayload` | A completed/cancelled mission returns to the actionable `reopened` state. |
+| `PhaseEntered` | `PhaseEnteredPayload` | The mission entered a named phase. |
+| `ReviewRollback` | `ReviewRollbackPayload` | A review sent work back to a target phase. |
+| `MissionReopened` | `MissionReopenedPayload` | The mission was re-opened, with a reason and the cleared merge metadata. |
 | `FollowUpRecorded` | `FollowUpRecordedPayload` | A follow-up is recorded against the mission. |
 
-The status vocabulary is `MissionStatus`: `active`, `completed`, `cancelled`
-and `reopened`. Only `completed` and `cancelled` are in
-`TERMINAL_MISSION_STATUSES`; `reopened` is deliberately non-terminal, so a fresh
-`MissionCompleted` after a reopen is processed normally rather than flagged as a
-post-terminal anomaly. The nine mission-level types above make up
-`MISSION_EVENT_TYPES` (`MissionOriginBound` is defined as a type but is not a
-member of that frozenset).
+The nine mission-level types above make up `MISSION_EVENT_TYPES`
+(`MissionOriginBound` is defined as a type but is not a member of that frozenset).
 
-```mermaid
-stateDiagram-v2
-    [*] --> active: MissionStarted
-    active --> completed: MissionCompleted
-    active --> cancelled: MissionCancelled
-    completed --> reopened: MissionReopened
-    cancelled --> reopened: MissionReopened
-    reopened --> completed: MissionCompleted
-    reopened --> cancelled: MissionCancelled
-```
+**No reducer (13.0.0).** Up to 12.x, `reduce_lifecycle_events` folded these
+events into a `ReducedMissionState` with a derived `MissionStatus`
+(`active`, `completed`, `cancelled`, `reopened`): it dropped events after a
+terminal status, flagged a re-open or follow-up recorded before completion, and
+let a cancellation beat a concurrent re-open. Those are lifecycle legality and
+supersession rules, which belong to the applicable definition and its executor.
+No consumer folded missions through it, so 13.0.0 retired it with
+`MissionStatus`, `TERMINAL_MISSION_STATUSES`, `LifecycleAnomaly` and
+`ReducedMissionState` (#397). Work-package state is read through
+[`reduce_status_events`](/events/work-and-status/).
 
-**Reducer.** `reduce_lifecycle_events` folds a sequence of events into a
-frozen `ReducedMissionState` — `mission_id`, `mission_status`, `mission_type`,
-`current_phase`, the ordered `phases_entered`, a `wp_states` map, `anomalies`,
-`event_count` and `last_processed_event_id`. It filters mission-level events to
-`MISSION_EVENT_TYPES`, delegates every `WPStatusChanged` event to
-`reduce_status_events` (see [work and status](/events/work-and-status/)), and
-merges the resulting `WPState` map into `wp_states`.
-
-**Durability.** These events are journaled and reduced into durable state. A
+**Durability.** These events are journaled. A
 subset — `MissionCreated`, `MissionClosed` and `PhaseEntered` — is also
 projected onto the volatile Zeitgeist relay (`VOLATILE_EVENT_TYPES` in
 `zeitgeist_attrs.py`) as live mission moments.
@@ -110,24 +98,35 @@ runtime issues, auto-completes, and the decision inputs it blocks on.
 |---|---|---|
 | `MissionRunStarted` | `MissionRunStartedPayload` | A run begins; sets `run_id`, `mission_type` and the `RuntimeActorIdentity`. |
 | `NextStepIssued` | `NextStepIssuedPayload` | A step is issued and becomes the current step. |
-| `NextStepAutoCompleted` | `NextStepAutoCompletedPayload` | The current step is auto-completed and appended to `completed_steps`. |
+| `NextStepAutoCompleted` | `NextStepAutoCompletedPayload` | A step is auto-completed; appended to `completed_steps` once. |
 | `DecisionInputRequested` | `DecisionInputRequestedPayload` | The run requests a decision input, keyed by `decision_id`. |
 | `DecisionInputAnswered` | `DecisionInputAnsweredPayload` | A requested decision is answered. |
-| `MissionRunCompleted` | `MissionRunCompletedPayload` | The run reaches the terminal `completed` status. |
+| `MissionRunCompleted` | `MissionRunCompletedPayload` | The run was recorded as completed. |
 
 `MISSION_NEXT_EVENT_TYPES` also contains `NextStepPlanned` (constant
 `NEXT_STEP_PLANNED`, string `"NextStepPlanned"`), which is **reserved**: its
 payload contract is deferred until the runtime emits it, so no payload model is
 defined. The run status vocabulary is `MissionRunStatus` (`running`,
-`completed`); only `completed` is terminal (`TERMINAL_RUN_STATUSES`).
+`completed`): it names the latest recorded `MissionRunStarted` or
+`MissionRunCompleted`. Since 13.0.0 no status is terminal and
+`TERMINAL_RUN_STATUSES` is gone (#397).
 
 **Reducer.** `reduce_mission_next_events` folds run events into a frozen
 `ReducedMissionRunState` — `run_id`, `mission_type`, `run_status`,
 `current_step_id`, the ordered `completed_steps`, the `pending_decisions` and
 `answered_decisions` maps (keyed by `decision_id`), `anomalies`, `event_count`
-and `last_processed_event_id`.
+and `last_processed_event_id`. It is a factual view of the run's record:
+`run_id` is the run of the first event with a valid payload, `run_status`
+follows the latest run-lifecycle event, and `current_step_id` is the latest
+issued step until its auto-completion is recorded. Anomalies are record-level
+only: a payload that does not validate, an event naming another run
+(`run_id mismatch`), and a second request for a `decision_id` already pending.
+Since 13.0.0 (#397) the reducer no longer refuses events after a completion
+(`Event after terminal state`, `Duplicate completion`), before a start
+(`Event before MissionRunStarted`), or a second start of the same run
+(`Duplicate MissionRunStarted`): they are applied in order.
 
-**Durability.** Journaled and reduced into durable run state. Every mission-run
+**Durability.** Journaled; `reduce_mission_next_events` gives the factual run view. Every mission-run
 type (`MissionRunStarted`, `NextStepIssued`, `NextStepAutoCompleted`,
 `DecisionInputRequested`, `DecisionInputAnswered`, `MissionRunCompleted`) is
 also projected onto the volatile relay as a live run moment.
@@ -135,7 +134,7 @@ also projected onto the volatile relay as a live run moment.
 ## See also
 
 - [Work and status events](/events/work-and-status/) — the `WPStatusChanged`
-  family this reducer delegates to.
+  family and its reducer.
 - [Review, audit and decision events](/events/review-audit-decisions/) — the
   decision-point family that mission-run decision inputs relate to.
 - [The Python package](/api/python-package/) — how to import these models,

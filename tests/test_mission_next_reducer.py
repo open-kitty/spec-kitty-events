@@ -204,10 +204,10 @@ class TestReducerHappyPath:
 # ── Duplicate Start ──────────────────────────────────────────────────────────
 
 
-class TestDuplicateStart:
-    """Tests that duplicate MissionRunStarted is anomalied (first wins)."""
+class TestSecondStart:
+    """A second MissionRunStarted is a recorded fact; another run's is a mismatch."""
 
-    def test_duplicate_start(self) -> None:
+    def test_start_of_another_run_is_a_run_id_mismatch(self) -> None:
         actor = _make_actor_dict()
         events = [
             make_event(
@@ -233,16 +233,37 @@ class TestDuplicateStart:
         assert state.run_id == "run-1"
         assert state.mission_type == "software-dev"
         assert len(state.anomalies) == 1
-        assert "Duplicate" in state.anomalies[0].reason
+        assert "run_id mismatch" in state.anomalies[0].reason
+
+    def test_second_start_of_the_same_run_is_recorded(self) -> None:
+        """13.0.0 (#397): no first-start-wins rule; the latest start is the fact."""
+        actor = _make_actor_dict()
+        events = [
+            make_event(
+                MISSION_RUN_STARTED,
+                {"run_id": "run-1", "mission_type": "software-dev", "actor": actor},
+                lamport_clock=1,
+            ),
+            make_event(
+                MISSION_RUN_STARTED,
+                {"run_id": "run-1", "mission_type": "research", "actor": actor},
+                lamport_clock=2,
+            ),
+        ]
+        state = reduce_mission_next_events(events)
+        assert state.run_id == "run-1"
+        assert state.mission_type == "research"
+        assert state.run_status == MissionRunStatus.RUNNING
+        assert state.anomalies == ()
 
 
-# ── Event After Terminal ─────────────────────────────────────────────────────
+# ── Events After Completion ──────────────────────────────────────────────────
 
 
-class TestEventAfterTerminal:
-    """Tests that events after terminal state produce anomalies."""
+class TestEventsAfterCompletion:
+    """13.0.0 (#397): no status is terminal; later events are applied as recorded."""
 
-    def test_event_after_completed(self) -> None:
+    def test_step_issued_after_completion_is_applied(self) -> None:
         actor = _make_actor_dict()
         events = [
             make_event(
@@ -276,15 +297,38 @@ class TestEventAfterTerminal:
         ]
         state = reduce_mission_next_events(events)
         assert state.run_status == MissionRunStatus.COMPLETED
-        assert len(state.anomalies) == 1
-        assert "terminal" in state.anomalies[0].reason.lower()
+        assert state.current_step_id == "S1"
+        assert state.anomalies == ()
+
+    def test_start_after_completion_is_the_latest_run_lifecycle_fact(self) -> None:
+        actor = _make_actor_dict()
+        events = [
+            make_event(
+                MISSION_RUN_STARTED,
+                {"run_id": "run-1", "mission_type": "software-dev", "actor": actor},
+                lamport_clock=1,
+            ),
+            make_event(
+                MISSION_RUN_COMPLETED,
+                {"run_id": "run-1", "mission_type": "software-dev", "actor": actor},
+                lamport_clock=2,
+            ),
+            make_event(
+                MISSION_RUN_STARTED,
+                {"run_id": "run-1", "mission_type": "software-dev", "actor": actor},
+                lamport_clock=3,
+            ),
+        ]
+        state = reduce_mission_next_events(events)
+        assert state.run_status == MissionRunStatus.RUNNING
+        assert state.anomalies == ()
 
 
 # ── Event Before Start ───────────────────────────────────────────────────────
 
 
 class TestEventBeforeStart:
-    """Tests that events before MissionRunStarted produce anomalies."""
+    """13.0.0 (#397): an event recorded before MissionRunStarted is applied."""
 
     def test_step_before_start(self) -> None:
         actor = _make_actor_dict()
@@ -311,8 +355,9 @@ class TestEventBeforeStart:
         ]
         state = reduce_mission_next_events(events)
         assert state.run_id == "run-1"
-        assert len(state.anomalies) == 1
-        assert "before" in state.anomalies[0].reason.lower()
+        assert state.current_step_id == "S1"
+        assert state.run_status == MissionRunStatus.RUNNING
+        assert state.anomalies == ()
 
 
 # ── Duplicate Decision Request ───────────────────────────────────────────────
@@ -413,11 +458,11 @@ class TestDecisionLifecycle:
         assert "d1" in state.answered_decisions
 
 
-# ── Terminal Idempotency ─────────────────────────────────────────────────────
+# ── Repeated Completion ──────────────────────────────────────────────────────
 
 
-class TestTerminalIdempotency:
-    """Tests that double completion produces anomaly."""
+class TestRepeatedCompletion:
+    """13.0.0 (#397): a second completion (another event_id) is a recorded fact."""
 
     def test_double_completion(self) -> None:
         actor = _make_actor_dict()
@@ -452,8 +497,8 @@ class TestTerminalIdempotency:
         ]
         state = reduce_mission_next_events(events)
         assert state.run_status == MissionRunStatus.COMPLETED
-        assert len(state.anomalies) == 1
-        assert "idempotency" in state.anomalies[0].reason.lower()
+        assert state.anomalies == ()
+        assert state.event_count == 3
 
 
 # ── Step Tracking ────────────────────────────────────────────────────────────

@@ -31,7 +31,6 @@ from spec_kitty_events.connector import (
     HealthStatus,
     ReconnectStrategy,
     UserConnectedPayload,
-    UserConnectionStatus,
     UserDisconnectedPayload,
 )
 
@@ -393,33 +392,3 @@ class TestUserDisconnectedPayload:
         p = UserDisconnectedPayload.model_validate(_user_disconnected_payload())
         with pytest.raises(ValidationError):
             p.user_id = "other"  # type: ignore[misc]
-
-
-# ── UserConnectionStatus tests ────────────────────────────────────────────
-
-
-class TestUserConnectionStatus:
-    def test_valid(self) -> None:
-        status = UserConnectionStatus(
-            user_id="user-123",
-            state=ConnectorState.PROVISIONED,
-        )
-        assert status.user_id == "user-123"
-        assert status.state == ConnectorState.PROVISIONED
-        assert status.last_event_at is None
-
-    def test_with_timestamp(self) -> None:
-        status = UserConnectionStatus(
-            user_id="user-123",
-            state=ConnectorState.HEALTHY,
-            last_event_at=_NOW,
-        )
-        assert status.last_event_at == _NOW
-
-    def test_frozen(self) -> None:
-        status = UserConnectionStatus(
-            user_id="user-123",
-            state=ConnectorState.PROVISIONED,
-        )
-        with pytest.raises(ValidationError):
-            status.user_id = "other"  # type: ignore[misc]

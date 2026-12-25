@@ -2,7 +2,7 @@
 title: The BDD scenario suite
 description: The black-box Gherkin suite over the event contract — what it proves, its layout and closed tag vocabulary, the pytest-bdd and Cucumber-JVM bindings, and where CI runs it.
 doc_status: active
-updated: 2026-11-29T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Explanation
 related:
@@ -48,7 +48,9 @@ tests/scenarios/<area>/test_*.py     # binds the area's features
 tests/scenarios/jvm-runners.json     # which Gradle project runs which areas on the JVM
 ```
 
-The areas are `envelope/`, `ledger/`, `replay/`, `upcast/`, `compatibility/` and `status/`.
+The areas are `envelope/`, `ledger/`, `upcast/`, `compatibility/` and `status/`. The
+`replay/` area (lifecycle and decision point replay folds, `PR-EVENTS-REPLAY-001` to `003`)
+was retired in 13.0.0 with the reducers it folded through (#397).
 The scenarios README lists what each one covers and which bindings run it.
 
 ## Tags

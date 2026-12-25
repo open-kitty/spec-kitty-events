@@ -2,7 +2,7 @@
 title: Ledger write contract
 description: persistence.append_event, the fail-closed and fixture-pinned way to append one event to a local JSONL ledger, and the retired LOCAL_ONLY_EVENT_TYPES registry.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: API
 kind: Reference
 ---
@@ -63,8 +63,10 @@ Since 11.0.0 `Event.lamport_clock` is optional, so a local ledger may hold envel
 without a clock. They order before clocked ones by `(timestamp, event_id)`, as in
 ADR 0001's total order (see
 `canonical_order_key`). They are valid for local ledgers only: the durable journal and
-TeamSpace ingress still require `lamport_clock` through the strict profile. A DecisionPoint
-ledger written with `append_event` folds back through `reduce_decision_point_records`.
+TeamSpace ingress still require `lamport_clock` through the strict profile. Up to 12.x a
+DecisionPoint ledger written with `append_event` folded back through
+`reduce_decision_point_records`; 13.0.0 (#397) retired that fold, so the ledger is read as
+the records written.
 
 ## `LOCAL_ONLY_EVENT_TYPES` (removed in 11.0.0)
 

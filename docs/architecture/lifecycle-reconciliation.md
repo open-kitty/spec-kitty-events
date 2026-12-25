@@ -2,7 +2,7 @@
 title: Lifecycle reconciliation
 description: Record of how the lifecycle, project_lifecycle, mission_audit and mission_next modules line up with what spec-kitty core consumes, with citations and open follow-ups.
 doc_status: active
-updated: 2026-10-19T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Reference
 ---
@@ -43,7 +43,8 @@ As of 11.1.0 (the fixture manifest is the source for these counts), what 11.1.0 
   `HistoryAdded`, `ErrorLogged`, `DependencyResolved`). Each violates a rule the current
   model already enforces.
 - A replay stream and golden under the `lifecycle` fixture category, folded by
-  `reduce_lifecycle_events` through the packaged conformance runner.
+  `reduce_lifecycle_events` through the packaged conformance runner (13.0.0, #397, retired
+  the reducer and the golden; the stream stays as recorded events).
 - Valid `WPStatusChanged` fixtures for the lanes no fixture covered (genesis, in_review,
   approved, blocked, canceled) and `summary` coverage on rework and `done` transitions
   ([#62](https://github.com/open-kitty/spec-kitty-events/issues/62)).

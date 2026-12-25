@@ -4,7 +4,6 @@ import uuid
 from datetime import datetime
 from typing import List
 
-from ulid import ULID
 
 from spec_kitty_events.models import Event
 from spec_kitty_events.status import (
@@ -15,11 +14,6 @@ from spec_kitty_events.status import (
     dedup_events,
     reduce_status_events,
     status_event_sort_key,
-)
-from spec_kitty_events.lifecycle import (
-    MISSION_STARTED,
-    MISSION_COMPLETED,
-    reduce_lifecycle_events,
 )
 from spec_kitty_events.storage import InMemoryEventStore
 from spec_kitty_events.conformance.validators import validate_event
@@ -133,42 +127,6 @@ class TestReduceStatusMixedIds:
         )
         result = reduce_status_events([e1, e2])
         assert result.wp_states["WP-001"].current_lane == Lane.CLAIMED
-        assert len(result.anomalies) == 0
-
-
-class TestReduceLifecycleMixedIds:
-    """Lifecycle reducer handles mixed ID formats."""
-
-    def test_reduce_lifecycle_mixed_ids(self) -> None:
-        """Lifecycle reducer works with UUID-format event IDs."""
-        corr = str(ULID())
-        e1 = _make_event(
-            event_id=UUID_HYPHEN,
-            event_type=MISSION_STARTED,
-            lamport_clock=1,
-            correlation_id=corr,
-            payload={
-                "mission_id": "M-001",
-                "mission_type": "software-dev",
-                "initial_phase": "planning",
-                "actor": "test-agent",
-            },
-        )
-        e2 = _make_event(
-            event_id=ULID_ID,
-            event_type=MISSION_COMPLETED,
-            lamport_clock=2,
-            correlation_id=corr,
-            payload={
-                "mission_id": "M-001",
-                "mission_type": "software-dev",
-                "final_phase": "planning",
-                "actor": "test-agent",
-            },
-        )
-        result = reduce_lifecycle_events([e1, e2])
-        assert result.mission_status is not None
-        assert result.mission_status.value == "completed"
         assert len(result.anomalies) == 0
 
 

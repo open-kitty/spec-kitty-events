@@ -1,11 +1,11 @@
-"""Conformance tests for DecisionPoint lifecycle event contracts (FR-004, FR-005, FR-006).
+"""Conformance tests for DecisionPoint lifecycle event contracts (FR-004, FR-005).
 
 Covers:
 - Valid fixture validation (18 cases: 8 legacy ADR + 10 V1) -> ConformanceResult(valid=True)
 - Invalid fixture rejection (11 cases: 6 legacy + 5 V1) -> ConformanceResult(valid=False)
 - Invalid fixtures include authority-policy, missing audit field, and V1 cross-field failures
-- Replay stream validation + golden reducer output comparison (3 streams, plus the
-  11.0.0 reopen and unfoldable streams)
+- Replay stream validation (every stream line is a valid envelope; the reducer and
+  its goldens were retired in 13.0.0, #397)
 - Schema drift checks (5 payload models including V1 Widened)
 - V1-specific conformance: valid fixtures pass both schema and Pydantic (T021)
 - V1-specific conformance: invalid fixtures fail schema or Pydantic (T021)
@@ -31,7 +31,6 @@ from spec_kitty_events.decisionpoint import (
     _OPENED_ADAPTER,
     _DISCUSSING_ADAPTER,
     _RESOLVED_ADAPTER,
-    reduce_decision_point_events,
 )
 from spec_kitty_events.models import Event
 
@@ -147,11 +146,15 @@ def test_v1_invalid_fixture_count() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Section 4 -- Replay stream validation + golden comparison
+# Section 4 -- Replay stream validation
 # ---------------------------------------------------------------------------
 
-# 11.0.0 reopen / unfoldable streams (unclocked envelopes), manifest id slugs.
-_REOPEN_STREAM_SLUGS = [
+# Every DecisionPoint replay stream in the manifest. Since 13.0.0 (#397) they are
+# recorded events only: the reducer that folded them, and its goldens, are retired.
+_REPLAY_STREAM_SLUGS = [
+    "full-lifecycle",
+    "open-resolved",
+    "with-anomaly",
     "reopen-deferred-first",
     "reopen-resolved-first",
     "reopen-then-overridden",
@@ -163,59 +166,19 @@ _REOPEN_STREAM_SLUGS = [
 ]
 
 
-@pytest.mark.parametrize(
-    "stream_id,output_id",
-    [
-        (
-            "decisionpoint-replay-full-lifecycle",
-            "decisionpoint-replay-full-lifecycle-output",
-        ),
-        (
-            "decisionpoint-replay-open-resolved",
-            "decisionpoint-replay-open-resolved-output",
-        ),
-        (
-            "decisionpoint-replay-with-anomaly",
-            "decisionpoint-replay-with-anomaly-output",
-        ),
-        *[
-            (f"decisionpoint-replay-{slug}", f"decisionpoint-replay-{slug}-output")
-            for slug in _REOPEN_STREAM_SLUGS
-        ],
-    ],
-)
-def test_replay_stream_validates_and_matches_golden(stream_id: str, output_id: str) -> None:
-    """Each JSONL line validates; reducer output matches committed golden file."""
+@pytest.mark.parametrize("slug", _REPLAY_STREAM_SLUGS)
+def test_replay_stream_validates(slug: str) -> None:
+    """Each JSONL line of the stream is a valid DecisionPoint envelope."""
+    stream_id = f"decisionpoint-replay-{slug}"
     raw = load_replay_stream(stream_id)
-    # Validate each event's payload
+    assert raw, stream_id
     for event_dict in raw:
-        event_type = event_dict["event_type"]
-        result = validate_event(event_dict, event_type, strict=True)
+        Event(**event_dict)
+        result = validate_event(event_dict, event_dict["event_type"], strict=True)
         assert result.valid, (
             f"Event {event_dict['event_id']!r} in stream {stream_id!r} "
             f"failed validation: {result.model_violations}"
         )
-    # Reduce to state
-    events = [Event(**e) for e in raw]
-    state = reduce_decision_point_events(events)
-    actual = state.model_dump(mode="json")
-    # Load golden file from manifest
-    from spec_kitty_events.conformance.loader import (
-        _FIXTURES_DIR as FIXTURES_DIR,
-        _MANIFEST_PATH,
-    )
-
-    manifest = json.loads(_MANIFEST_PATH.read_text())
-    golden_entry = next((e for e in manifest["fixtures"] if e["id"] == output_id), None)
-    assert golden_entry is not None, f"Golden manifest entry not found: {output_id}"
-    golden_path = FIXTURES_DIR / golden_entry["path"]
-    assert golden_path.exists(), f"Golden file not found: {golden_path}"
-    expected = json.loads(golden_path.read_text())
-    assert actual == expected, (
-        f"Reducer output for {stream_id!r} does not match golden file {golden_path}.\n"
-        f"Actual: {json.dumps(actual, sort_keys=True, indent=2)}\n"
-        f"Expected: {json.dumps(expected, sort_keys=True, indent=2)}"
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -365,83 +328,3 @@ def test_v1_resolved_interview_deferred_with_final_answer_rejected() -> None:
     # We accept either outcome from JSON Schema; the Pydantic check above is authoritative
     # If schema rejects it too, that's a bonus — both are correct behavior
     _ = schema_valid  # explicit: we don't assert on schema_valid here
-
-
-# ---------------------------------------------------------------------------
-# Section 8 -- 11.0.0 reopen fold: streams are unclocked, outputs are pinned
-# ---------------------------------------------------------------------------
-
-
-def _reduce_stream(slug: str) -> dict[str, Any]:
-    raw = load_replay_stream(f"decisionpoint-replay-{slug}")
-    events = [Event(**e) for e in raw]
-    return reduce_decision_point_events(events).model_dump(mode="json")
-
-
-def _anomaly_kinds(state: dict[str, Any]) -> list[str]:
-    return [a["kind"] for a in state["anomalies"]]
-
-
-@pytest.mark.parametrize("slug", _REOPEN_STREAM_SLUGS)
-def test_reopen_streams_are_unclocked(slug: str) -> None:
-    raw = load_replay_stream(f"decisionpoint-replay-{slug}")
-    assert raw and all("lamport_clock" not in e for e in raw)
-
-
-def test_reopen_both_file_orders_have_identical_output() -> None:
-    first = _FIXTURES_DIR / "decisionpoint" / "replay" / "reopen_deferred_first_output.json"
-    second = _FIXTURES_DIR / "decisionpoint" / "replay" / "reopen_resolved_first_output.json"
-    assert first.read_bytes() == second.read_bytes()
-    deferred_first = load_replay_stream("decisionpoint-replay-reopen-deferred-first")
-    resolved_first = load_replay_stream("decisionpoint-replay-reopen-resolved-first")
-    assert [e["payload"]["terminal_outcome"] for e in deferred_first[1:]] == [
-        "deferred",
-        "resolved",
-    ]
-    assert [e["payload"]["terminal_outcome"] for e in resolved_first[1:]] == [
-        "resolved",
-        "deferred",
-    ]
-
-
-def test_valid_reopen_resolves_without_anomaly() -> None:
-    for slug in (
-        "reopen-deferred-first",
-        "reopen-resolved-first",
-        "reopen-discussing-after-deferred",
-    ):
-        state = _reduce_stream(slug)
-        assert state["state"] == "resolved", slug
-        assert state["terminal_outcome"] == "resolved", slug
-        assert state["reopened_from_deferred"] is True, slug
-        assert state["anomalies"] == [], slug
-
-
-def test_overridden_after_the_effective_resolve_is_legal() -> None:
-    state = _reduce_stream("reopen-then-overridden")
-    assert state["state"] == "overridden"
-    assert state["reopened_from_deferred"] is True
-    assert state["anomalies"] == []
-
-
-def test_overridden_between_the_resolved_events_is_invalid_transition() -> None:
-    state = _reduce_stream("reopen-overridden-between")
-    assert state["state"] == "resolved"
-    assert _anomaly_kinds(state) == ["invalid_transition"]
-
-
-@pytest.mark.parametrize(
-    "slug,extra_count",
-    [
-        ("unfoldable-triple", 2),
-        ("unfoldable-two-deferred", 1),
-        ("unfoldable-deferred-canceled", 1),
-    ],
-)
-def test_unfoldable_combinations_report_anomaly_and_first_resolved_stands(
-    slug: str, extra_count: int
-) -> None:
-    state = _reduce_stream(slug)
-    assert _anomaly_kinds(state) == ["unfoldable_terminal_combination"] * extra_count
-    assert state["terminal_outcome"] == "deferred"
-    assert state["reopened_from_deferred"] is False

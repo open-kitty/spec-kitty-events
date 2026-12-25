@@ -14,7 +14,6 @@ from spec_kitty_events.mission_next import (
     NEXT_STEP_AUTO_COMPLETED,
     NEXT_STEP_ISSUED,
     NEXT_STEP_PLANNED,
-    TERMINAL_RUN_STATUSES,
     DecisionInputAnsweredPayload,
     DecisionInputRequestedPayload,
     MissionNextAnomaly,
@@ -69,15 +68,6 @@ class TestMissionRunStatus:
     def test_enum_values(self) -> None:
         assert MissionRunStatus.RUNNING == "running"
         assert MissionRunStatus.COMPLETED == "completed"
-
-    def test_terminal_statuses(self) -> None:
-        assert MissionRunStatus.COMPLETED in TERMINAL_RUN_STATUSES
-
-    def test_running_not_terminal(self) -> None:
-        assert MissionRunStatus.RUNNING not in TERMINAL_RUN_STATUSES
-
-    def test_terminal_statuses_frozen(self) -> None:
-        assert isinstance(TERMINAL_RUN_STATUSES, frozenset)
 
 
 # ── RuntimeActorIdentity ─────────────────────────────────────────────────────

@@ -8,11 +8,12 @@ run-scoped mission execution state materialization.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
+from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from spec_kitty_events.models import Event
+from spec_kitty_events.ordering import canonical_order_key
 
 # ── Section 1: Constants ─────────────────────────────────────────────────────
 
@@ -74,17 +75,17 @@ class RuntimeActorIdentity(BaseModel):
 
 
 class MissionRunStatus(str, Enum):
-    """Mission run execution states."""
+    """The run-lifecycle fact recorded last for a run.
+
+    ``RUNNING`` when the latest recorded run-lifecycle event is a
+    ``MissionRunStarted``, ``COMPLETED`` when it is a ``MissionRunCompleted``.
+    It names what was recorded; it is not a verdict on what may follow
+    (13.0.0, #397: no status is terminal here).
+    """
 
     RUNNING = "running"
     COMPLETED = "completed"
 
-
-TERMINAL_RUN_STATUSES: FrozenSet[MissionRunStatus] = frozenset(
-    {
-        MissionRunStatus.COMPLETED,
-    }
-)
 
 # ── Section 4: Payload Models ────────────────────────────────────────────────
 
@@ -271,15 +272,19 @@ class MissionNextAnomaly(BaseModel):
 
 
 class ReducedMissionRunState(BaseModel):
-    """Projected mission run state from reduce_mission_next_events()."""
+    """Factual view of one run's record, from reduce_mission_next_events()."""
 
     model_config = ConfigDict(frozen=True)
 
-    run_id: Optional[str] = Field(default=None, description="Run ID from MissionRunStarted")
+    run_id: Optional[str] = Field(
+        default=None, description="Run ID of the first event with a valid payload"
+    )
     mission_type: Optional[str] = Field(
         default=None, description="Mission workflow/template type from MissionRunStarted"
     )
-    run_status: Optional[MissionRunStatus] = Field(default=None, description="Current run status")
+    run_status: Optional[MissionRunStatus] = Field(
+        default=None, description="Latest recorded run-lifecycle fact"
+    )
     current_step_id: Optional[str] = Field(
         default=None, description="Currently issued step (None if idle or completed)"
     )
@@ -306,22 +311,50 @@ class ReducedMissionRunState(BaseModel):
 # ── Section 6: Reducer ───────────────────────────────────────────────────────
 
 
+_PAYLOAD_MODELS: Dict[str, type[BaseModel]] = {
+    MISSION_RUN_STARTED: MissionRunStartedPayload,
+    NEXT_STEP_ISSUED: NextStepIssuedPayload,
+    NEXT_STEP_AUTO_COMPLETED: NextStepAutoCompletedPayload,
+    DECISION_INPUT_REQUESTED: DecisionInputRequestedPayload,
+    DECISION_INPUT_ANSWERED: DecisionInputAnsweredPayload,
+    MISSION_RUN_COMPLETED: MissionRunCompletedPayload,
+}
+
+
 def reduce_mission_next_events(
     events: Sequence[Event],
 ) -> ReducedMissionRunState:
-    """Fold mission-next events into projected run state.
+    """Fold mission-next events into a factual view of one run's record.
 
     Pipeline:
     1. Filter to canonical mission-next event types
-    2. Sort by the canonical ordering key (unclocked first by timestamp, then clocked by lamport_clock; see ordering.py)
+    2. Sort by the canonical ordering key (unclocked first by timestamp, then
+       clocked by lamport_clock; see ordering.py)
     3. Deduplicate by event_id
-    4. Process each event
+    4. Apply each event in that order
     5. Assemble frozen ReducedMissionRunState
 
-    Pure function. No I/O. Deterministic for any causal-order-preserving
-    permutation.
+    The view records what was recorded, in order (13.0.0, #397):
+
+    * ``run_id`` is the run of the first event with a valid payload. An event
+      naming another run belongs to another record: it is reported as a
+      ``run_id mismatch`` and not applied (correlation).
+    * ``run_status`` follows the latest recorded ``MissionRunStarted`` /
+      ``MissionRunCompleted``; ``mission_type`` the latest ``MissionRunStarted``.
+    * ``current_step_id`` is the latest issued step, cleared once that step's
+      auto-completion is recorded; ``completed_steps`` lists completed step
+      ids in first-recorded order.
+    * A decision request is pending until an answer with its ``decision_id``
+      is recorded. A second request for a decision_id already pending is a
+      duplicate key and is reported.
+    * A payload that does not validate is reported and not applied (form).
+
+    No event is refused for arriving after a completion or before a start:
+    Events does not decide what a run may do next.
+
+    Pure function. No I/O. Deterministic for any permutation of the input.
     """
-    from spec_kitty_events.status import dedup_events, status_event_sort_key
+    from spec_kitty_events.status import dedup_events
 
     if not events:
         return ReducedMissionRunState()
@@ -333,12 +366,12 @@ def reduce_mission_next_events(
         return ReducedMissionRunState()
 
     # 2. Sort
-    sorted_events = sorted(next_events, key=status_event_sort_key)
+    sorted_events = sorted(next_events, key=canonical_order_key)
 
     # 3. Dedup
     unique_events = dedup_events(sorted_events)
 
-    # 4. Process (mutable intermediates)
+    # 4. Apply (mutable intermediates)
     run_id: Optional[str] = None
     mission_type: Optional[str] = None
     run_status: Optional[MissionRunStatus] = None
@@ -355,193 +388,60 @@ def reduce_mission_next_events(
         if etype == NEXT_STEP_PLANNED:
             continue
 
-        # Check: event after terminal state
-        if run_status in TERMINAL_RUN_STATUSES:
-            if etype == MISSION_RUN_COMPLETED:
-                # Terminal idempotency: duplicate completion → anomaly
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason="Duplicate completion (terminal idempotency)",
-                    )
-                )
-            else:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason=f"Event after terminal state ({run_status})",
-                    )
-                )
-            continue
-
-        if etype == MISSION_RUN_STARTED:
-            if run_id is not None:
-                # Duplicate start: first wins
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason="Duplicate MissionRunStarted (first one wins)",
-                    )
-                )
-                continue
-            try:
-                payload_started = MissionRunStartedPayload(**event.payload)
-            except Exception:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason="Invalid MissionRunStarted payload",
-                    )
-                )
-                continue
-            run_id = payload_started.run_id
-            mission_type = payload_started.mission_type
-            run_status = MissionRunStatus.RUNNING
-            continue
-
-        # Check: event before start
-        if run_id is None:
+        try:
+            payload: Any = _PAYLOAD_MODELS[etype](**event.payload)
+        except Exception:
             anomalies.append(
                 MissionNextAnomaly(
                     event_id=event.event_id,
-                    event_type=event.event_type,
-                    reason="Event before MissionRunStarted",
+                    event_type=etype,
+                    reason=f"Invalid {etype} payload",
                 )
             )
             continue
 
-        if etype == NEXT_STEP_ISSUED:
-            try:
-                payload_issued = NextStepIssuedPayload(**event.payload)
-            except Exception:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason="Invalid NextStepIssued payload",
-                    )
+        if run_id is None:
+            run_id = payload.run_id
+        elif payload.run_id != run_id:
+            anomalies.append(
+                MissionNextAnomaly(
+                    event_id=event.event_id,
+                    event_type=etype,
+                    reason=f"run_id mismatch: expected '{run_id}', got '{payload.run_id}'",
                 )
-                continue
-            if payload_issued.run_id != run_id:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason=f"run_id mismatch: expected '{run_id}', got '{payload_issued.run_id}'",
-                    )
-                )
-                continue
-            current_step_id = payload_issued.step_id
+            )
+            continue
 
-        elif etype == NEXT_STEP_AUTO_COMPLETED:
-            try:
-                payload_completed = NextStepAutoCompletedPayload(**event.payload)
-            except Exception:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason="Invalid NextStepAutoCompleted payload",
-                    )
-                )
-                continue
-            if payload_completed.run_id != run_id:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason=f"run_id mismatch: expected '{run_id}', got '{payload_completed.run_id}'",
-                    )
-                )
-                continue
-            if payload_completed.step_id not in completed_steps:
-                completed_steps.append(payload_completed.step_id)
-            if current_step_id == payload_completed.step_id:
+        if isinstance(payload, MissionRunStartedPayload):
+            mission_type = payload.mission_type
+            run_status = MissionRunStatus.RUNNING
+
+        elif isinstance(payload, NextStepIssuedPayload):
+            current_step_id = payload.step_id
+
+        elif isinstance(payload, NextStepAutoCompletedPayload):
+            if payload.step_id not in completed_steps:
+                completed_steps.append(payload.step_id)
+            if current_step_id == payload.step_id:
                 current_step_id = None
 
-        elif etype == DECISION_INPUT_REQUESTED:
-            try:
-                payload_req = DecisionInputRequestedPayload(**event.payload)
-            except Exception:
+        elif isinstance(payload, DecisionInputRequestedPayload):
+            if payload.decision_id in pending_decisions:
                 anomalies.append(
                     MissionNextAnomaly(
                         event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason="Invalid DecisionInputRequested payload",
-                    )
-                )
-                continue
-            if payload_req.run_id != run_id:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason=f"run_id mismatch: expected '{run_id}', got '{payload_req.run_id}'",
-                    )
-                )
-                continue
-            if payload_req.decision_id in pending_decisions:
-                # Duplicate decision request → anomaly (idempotent)
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason=f"Duplicate decision request '{payload_req.decision_id}'",
+                        event_type=etype,
+                        reason=f"Duplicate decision request '{payload.decision_id}'",
                     )
                 )
             else:
-                pending_decisions[payload_req.decision_id] = payload_req
+                pending_decisions[payload.decision_id] = payload
 
-        elif etype == DECISION_INPUT_ANSWERED:
-            try:
-                payload_ans = DecisionInputAnsweredPayload(**event.payload)
-            except Exception:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason="Invalid DecisionInputAnswered payload",
-                    )
-                )
-                continue
-            if payload_ans.run_id != run_id:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason=f"run_id mismatch: expected '{run_id}', got '{payload_ans.run_id}'",
-                    )
-                )
-                continue
-            answered_decisions[payload_ans.decision_id] = payload_ans
-            # Clear from pending when answered
-            pending_decisions.pop(payload_ans.decision_id, None)
+        elif isinstance(payload, DecisionInputAnsweredPayload):
+            answered_decisions[payload.decision_id] = payload
+            pending_decisions.pop(payload.decision_id, None)
 
-        elif etype == MISSION_RUN_COMPLETED:
-            try:
-                payload_done = MissionRunCompletedPayload(**event.payload)
-            except Exception:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason="Invalid MissionRunCompleted payload",
-                    )
-                )
-                continue
-            if payload_done.run_id != run_id:
-                anomalies.append(
-                    MissionNextAnomaly(
-                        event_id=event.event_id,
-                        event_type=event.event_type,
-                        reason=f"run_id mismatch: expected '{run_id}', got '{payload_done.run_id}'",
-                    )
-                )
-                continue
+        elif isinstance(payload, MissionRunCompletedPayload):
             run_status = MissionRunStatus.COMPLETED
 
     # 5. Assemble frozen state

@@ -45,7 +45,8 @@ added in later releases — consult `CHANGELOG.md` and the package's
 - **Glossary family:** the payloads take the shapes core emits, and
   `StepCheckpointedPayload` is added. `SemanticConflictEntry` and its schema are removed.
 - **DecisionPoint family:** a deferred decision can be reopened by a resolve, and the
-  `reduce_decision_point_records` fold reads ledger records.
+  `reduce_decision_point_records` fold reads ledger records (both retired in 13.0.0, #397:
+  the reopen rule and the folds are the decision executor's, not the record's).
 - **Removed:** `LOCAL_ONLY_EVENT_TYPES`.
 
 The normative bytes are the committed schemas under `src/spec_kitty_events/schemas/` and the
@@ -69,21 +70,15 @@ Kitty mission from request through verdict.
 | `MissionAuditDecisionRequestedPayload` | Payload for `mission.audit.decision_requested` |
 | `MissionAuditCompletedPayload` | Payload for `mission.audit.completed` |
 | `MissionAuditFailedPayload` | Payload for `mission.audit.failed` |
-| `ReducedMissionAuditState` | Aggregated state after reducing an audit event stream |
-| `reduce_mission_audit_events` | Reducer function — `List[Event] → ReducedMissionAuditState` |
 | `AuditVerdict` | Enum: `pass`, `fail`, `inconclusive` |
 | `AuditSeverity` | Enum: `blocker`, `major`, `minor`, `informational` |
-| `AuditStatus` | Enum: audit lifecycle phase |
 | `AuditArtifactRef` | Value object — audited artefact reference |
-| `PendingDecision` | Value object — outstanding human decision |
-| `MissionAuditAnomaly` | Value object — anomaly finding |
 | `MISSION_AUDIT_REQUESTED` | Event-type constant: `"mission.audit.requested"` |
 | `MISSION_AUDIT_STARTED` | Event-type constant: `"mission.audit.started"` |
 | `MISSION_AUDIT_DECISION_REQUESTED` | Event-type constant: `"mission.audit.decision_requested"` |
 | `MISSION_AUDIT_COMPLETED` | Event-type constant: `"mission.audit.completed"` |
 | `MISSION_AUDIT_FAILED` | Event-type constant: `"mission.audit.failed"` |
 | `MISSION_AUDIT_EVENT_TYPES` | Frozenset of all five event-type constants above |
-| `TERMINAL_AUDIT_STATUSES` | Frozenset of terminal `AuditStatus` values |
 | `AUDIT_SCHEMA_VERSION` | String: current schema version (e.g. `"1.0"`) |
 
 #### Quick start
@@ -94,9 +89,13 @@ from spec_kitty_events import (
     MissionAuditCompletedPayload,
     AuditVerdict,
     MISSION_AUDIT_REQUESTED,
-    reduce_mission_audit_events,
 )
 ```
+
+13.0.0 (#397) retired the audit reducer (`reduce_mission_audit_events`,
+`ReducedMissionAuditState`, `AuditStatus`, `TERMINAL_AUDIT_STATUSES`, `PendingDecision`,
+`MissionAuditAnomaly`): it treated a completed or failed audit as terminal and dropped later
+events, an audit lifecycle rule rather than a record fact.
 
 ### JSON Schemas
 
