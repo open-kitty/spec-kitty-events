@@ -1,0 +1,2152 @@
+{
+  "checks": {
+    "Events 12 Mission listed with ledger events_12, its record members null": true,
+    "Events 12 log refused on read (422 EVENTS_12_LOG)": true,
+    "Events 12 log refused on write (409 EVENTS_12_LOG), nothing written": true,
+    "Mission history serves the MissionCreated record": true,
+    "WP01 accepted (package, from the clone)": true,
+    "WP01 accepted (read service)": true,
+    "WP02 investigating (package)": true,
+    "WP02 investigating (read service)": true,
+    "a read without the Mission directory is refused (400 invalid_mission_directory)": true,
+    "change feed carries every row in log order": true,
+    "change feed names each kind": true,
+    "clone serves what the original served": true,
+    "five facts recorded (package)": true,
+    "history carries the five facts": true,
+    "no anomaly (package)": true,
+    "no anomaly (read service)": true,
+    "no task file and no .kittify in the project": true,
+    "overview serves no derived status (read service)": true,
+    "refused writes left no row": true
+  },
+  "package_reduce_of_clone": {
+    "event_count": 7,
+    "last_event_id": "01J38000000000000000DEM005",
+    "materialized_at": "2026-12-24T10:05:00+00:00",
+    "mission_number": "",
+    "mission_slug": "research-inquiry-demo",
+    "mission_type": "software-dev",
+    "operational_facts": {
+      "WP01": [
+        {
+          "actor": "claude",
+          "at": "2026-12-24T10:30:00+00:00",
+          "definition": {
+            "definition_ref": "architectural-research",
+            "lifecycle_id": "research-inquiry",
+            "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+          },
+          "event_id": "01J38000000000000000DEM030",
+          "fact_type": "progression_outcome",
+          "kind": "operational_fact",
+          "mission_id": "01J38000000000000000000D01",
+          "mission_slug": "research-inquiry-demo",
+          "payload": {
+            "from_state": "investigating",
+            "guard_outcomes": [
+              {
+                "blocking": true,
+                "guard": "evidence-cited",
+                "result": "pass"
+              }
+            ],
+            "lane_event_id": "01J38000000000000000DEM005",
+            "occurrence": "requested",
+            "result": "taken",
+            "transition": {
+              "event": "accept",
+              "to": "accepted"
+            }
+          },
+          "wp_id": "WP01"
+        },
+        {
+          "actor": "claude",
+          "at": "2026-12-24T10:31:00+00:00",
+          "event_id": "01J38000000000000000DEM031",
+          "fact_type": "contribution_boundary",
+          "kind": "operational_fact",
+          "mission_id": "01J38000000000000000000D01",
+          "mission_slug": "research-inquiry-demo",
+          "payload": {
+            "contribution_id": "WP01-c2"
+          },
+          "wp_id": "WP01"
+        },
+        {
+          "actor": "reviewer-renata",
+          "at": "2026-12-24T10:32:00+00:00",
+          "event_id": "01J38000000000000000DEM032",
+          "fact_type": "admission",
+          "kind": "operational_fact",
+          "mission_id": "01J38000000000000000000D01",
+          "mission_slug": "research-inquiry-demo",
+          "payload": {
+            "basis": {
+              "kind": "review",
+              "ref": "review-cycle://WP01/1"
+            },
+            "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "decision": "admit",
+            "lane_event_id": "01J38000000000000000DEM005"
+          },
+          "wp_id": "WP01"
+        },
+        {
+          "actor": "claude",
+          "at": "2026-12-24T10:33:00+00:00",
+          "event_id": "01J38000000000000000DEM033",
+          "fact_type": "landing",
+          "kind": "operational_fact",
+          "mission_id": "01J38000000000000000000D01",
+          "mission_slug": "research-inquiry-demo",
+          "payload": {
+            "consolidation_id": "cons-1",
+            "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "strategy": "squash",
+            "target": "refs/heads/main",
+            "target_revision": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+          },
+          "wp_id": "WP01"
+        }
+      ],
+      "WP02": [
+        {
+          "actor": "claude",
+          "at": "2026-12-24T10:34:00+00:00",
+          "definition": {
+            "definition_ref": "architectural-research",
+            "lifecycle_id": "research-inquiry",
+            "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+          },
+          "event_id": "01J38000000000000000DEM034",
+          "fact_type": "progression_outcome",
+          "kind": "operational_fact",
+          "mission_id": "01J38000000000000000000D01",
+          "mission_slug": "research-inquiry-demo",
+          "payload": {
+            "from_state": "investigating",
+            "guard_outcomes": [
+              {
+                "blocking": true,
+                "findings": [
+                  {
+                    "message": "no source cited",
+                    "path": "research.md"
+                  }
+                ],
+                "guard": "evidence-cited",
+                "result": "fail"
+              }
+            ],
+            "occurrence": "requested",
+            "reason": "blocking guard failed",
+            "result": "refused",
+            "transition": {
+              "event": "accept",
+              "to": "accepted"
+            }
+          },
+          "wp_id": "WP02"
+        }
+      ]
+    },
+    "summary": {
+      "accepted": 1,
+      "investigating": 1
+    },
+    "work_packages": {
+      "WP01": {
+        "actor": "claude",
+        "definition": {
+          "definition_ref": "architectural-research",
+          "lifecycle_id": "research-inquiry",
+          "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+        },
+        "force_count": 0,
+        "lane": "accepted",
+        "last_event_id": "01J38000000000000000DEM005",
+        "last_transition_at": "2026-12-24T10:05:00+00:00"
+      },
+      "WP02": {
+        "actor": "claude",
+        "definition": {
+          "definition_ref": "architectural-research",
+          "lifecycle_id": "research-inquiry",
+          "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+        },
+        "force_count": 0,
+        "lane": "investigating",
+        "last_event_id": "01J38000000000000000DEM012",
+        "last_transition_at": "2026-12-24T10:02:00+00:00"
+      }
+    }
+  },
+  "read_service": {
+    "WP01": [
+      200,
+      {
+        "anomalies": [],
+        "missionId": "01J38000000000000000000D01",
+        "records": [
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:01:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM001",
+            "force": false,
+            "fromState": null,
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "proposed"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:02:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM002",
+            "force": false,
+            "fromState": "proposed",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:03:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM003",
+            "force": false,
+            "fromState": "investigating",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "challenged"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:04:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM004",
+            "force": false,
+            "fromState": "challenged",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:05:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM005",
+            "force": false,
+            "fromState": "investigating",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "accepted"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:30:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM030",
+            "factType": "progression_outcome",
+            "kind": "operational_fact",
+            "payload": {
+              "from_state": "investigating",
+              "guard_outcomes": [
+                {
+                  "blocking": true,
+                  "guard": "evidence-cited",
+                  "result": "pass"
+                }
+              ],
+              "lane_event_id": "01J38000000000000000DEM005",
+              "occurrence": "requested",
+              "result": "taken",
+              "transition": {
+                "event": "accept",
+                "to": "accepted"
+              }
+            }
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:31:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM031",
+            "factType": "contribution_boundary",
+            "kind": "operational_fact",
+            "payload": {
+              "contribution_id": "WP01-c2"
+            }
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "reviewer-renata"
+            },
+            "at": "2026-12-24T10:32:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM032",
+            "factType": "admission",
+            "kind": "operational_fact",
+            "payload": {
+              "basis": {
+                "kind": "review",
+                "ref": "review-cycle://WP01/1"
+              },
+              "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "decision": "admit",
+              "lane_event_id": "01J38000000000000000DEM005"
+            }
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:33:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM033",
+            "factType": "landing",
+            "kind": "operational_fact",
+            "payload": {
+              "consolidation_id": "cons-1",
+              "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "strategy": "squash",
+              "target": "refs/heads/main",
+              "target_revision": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+            }
+          }
+        ],
+        "wpId": "WP01"
+      }
+    ],
+    "WP02": [
+      200,
+      {
+        "anomalies": [],
+        "missionId": "01J38000000000000000000D01",
+        "records": [
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:01:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM011",
+            "force": false,
+            "fromState": null,
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "proposed"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:02:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM012",
+            "force": false,
+            "fromState": "proposed",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:34:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM034",
+            "factType": "progression_outcome",
+            "kind": "operational_fact",
+            "payload": {
+              "from_state": "investigating",
+              "guard_outcomes": [
+                {
+                  "blocking": true,
+                  "findings": [
+                    {
+                      "message": "no source cited",
+                      "path": "research.md"
+                    }
+                  ],
+                  "guard": "evidence-cited",
+                  "result": "fail"
+                }
+              ],
+              "occurrence": "requested",
+              "reason": "blocking guard failed",
+              "result": "refused",
+              "transition": {
+                "event": "accept",
+                "to": "accepted"
+              }
+            }
+          }
+        ],
+        "wpId": "WP02"
+      }
+    ],
+    "events_12_history": [
+      422,
+      {
+        "code": "EVENTS_12_LOG",
+        "detail": "EVENTS_12_LOG: this log was written for Events 12: its status rows carry no definition. spec-kitty-events 13 reads only rows that carry definition; read this log with a spec-kitty-events 12.x release.",
+        "status": 422,
+        "title": "The Mission's status log was written for Events 12."
+      }
+    ],
+    "events_12_stream": [
+      422,
+      {
+        "code": "EVENTS_12_LOG",
+        "detail": "EVENTS_12_LOG: this log was written for Events 12: its status rows carry no definition. spec-kitty-events 13 reads only rows that carry definition; read this log with a spec-kitty-events 12.x release.",
+        "status": 422,
+        "title": "The Mission's status log was written for Events 12."
+      }
+    ],
+    "feed": [
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "at": "2026-12-24T09:00:00+00:00",
+            "eventId": "01J38000000000000000DEM000",
+            "eventType": "MissionCreated",
+            "row": {
+              "aggregate_id": "research-inquiry-demo",
+              "aggregate_type": "Mission",
+              "event_id": "01J38000000000000000DEM000",
+              "event_type": "MissionCreated",
+              "payload": {},
+              "project_slug": null,
+              "project_uuid": null,
+              "schema_version": "5.0.0",
+              "timestamp": "2026-12-24T09:00:00+00:00"
+            }
+          },
+          "streamCursor": {
+            "invariant": "e7e66c831b109b729d6c89fcfd792742452a7d736ecdad0a347dc0187c066160",
+            "offset": 273
+          }
+        },
+        "event": "mission-event"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:01:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM001",
+            "force": false,
+            "fromState": null,
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "proposed"
+          },
+          "streamCursor": {
+            "invariant": "1ae6400b44f2f1c83e041bcdbc0bba52adf78820ec4487cf98b4cf7356d95a20",
+            "offset": 797
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:02:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM002",
+            "force": false,
+            "fromState": "proposed",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          "streamCursor": {
+            "invariant": "3d889ed04107d33fcdacc901f0e73b07323fd8bf543202e0c0eef01040cbcbbe",
+            "offset": 1332
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:03:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM003",
+            "force": false,
+            "fromState": "investigating",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "challenged"
+          },
+          "streamCursor": {
+            "invariant": "8fbdd381eb66bbf81a1913201b152c7f9a92d9aca987f5463f86fb0ec2cfc3bb",
+            "offset": 1869
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:04:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM004",
+            "force": false,
+            "fromState": "challenged",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          "streamCursor": {
+            "invariant": "09bf4de564de335a7b2b366a1a7822252dc6d0ebc6302d99f3ab4887e5093ec9",
+            "offset": 2406
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:05:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM005",
+            "force": false,
+            "fromState": "investigating",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "accepted"
+          },
+          "streamCursor": {
+            "invariant": "cde94fcd26f356ad3adc4ac0a96c712a42fabf9859a7a47509ad9f796d2dd398",
+            "offset": 2941
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:01:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM011",
+            "force": false,
+            "fromState": null,
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "proposed"
+          },
+          "streamCursor": {
+            "invariant": "019bd1dae0f6aed3495f41b18727b74d110a217c9d7154fa2e57f9f4710e123e",
+            "offset": 3465
+          },
+          "wpId": "WP02"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:02:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM012",
+            "force": false,
+            "fromState": "proposed",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          "streamCursor": {
+            "invariant": "fc2664113b3346a506ea6a8d3c1c322a8fe86d8f6edc5d8b20ef5d3eee78ea8c",
+            "offset": 4000
+          },
+          "wpId": "WP02"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:30:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM030",
+            "factType": "progression_outcome",
+            "kind": "operational_fact",
+            "payload": {
+              "from_state": "investigating",
+              "guard_outcomes": [
+                {
+                  "blocking": true,
+                  "guard": "evidence-cited",
+                  "result": "pass"
+                }
+              ],
+              "lane_event_id": "01J38000000000000000DEM005",
+              "occurrence": "requested",
+              "result": "taken",
+              "transition": {
+                "event": "accept",
+                "to": "accepted"
+              }
+            }
+          },
+          "streamCursor": {
+            "invariant": "94c14a220f75bcb0d98c2340e754cf807ea591c0c537ccafcd1e6a66ea233d1d",
+            "offset": 4721
+          },
+          "wpId": "WP01"
+        },
+        "event": "operational-fact"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:31:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM031",
+            "factType": "contribution_boundary",
+            "kind": "operational_fact",
+            "payload": {
+              "contribution_id": "WP01-c2"
+            }
+          },
+          "streamCursor": {
+            "invariant": "9a7f639d600822c17baa79eb95f30fc35a627d35f1895e5203ec5206671d23ba",
+            "offset": 5029
+          },
+          "wpId": "WP01"
+        },
+        "event": "operational-fact"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "reviewer-renata"
+            },
+            "at": "2026-12-24T10:32:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM032",
+            "factType": "admission",
+            "kind": "operational_fact",
+            "payload": {
+              "basis": {
+                "kind": "review",
+                "ref": "review-cycle://WP01/1"
+              },
+              "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "decision": "admit",
+              "lane_event_id": "01J38000000000000000DEM005"
+            }
+          },
+          "streamCursor": {
+            "invariant": "0a3cfed87c10d3a3f7f8e6d1a7a62959dc8d2ba3007036f76c0324a9229e735a",
+            "offset": 5497
+          },
+          "wpId": "WP01"
+        },
+        "event": "operational-fact"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:33:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM033",
+            "factType": "landing",
+            "kind": "operational_fact",
+            "payload": {
+              "consolidation_id": "cons-1",
+              "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "strategy": "squash",
+              "target": "refs/heads/main",
+              "target_revision": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+            }
+          },
+          "streamCursor": {
+            "invariant": "c69a05eb7e6d9ef9828d5495902c34b6843bec2d1a02f19bdfccb9499f276e64",
+            "offset": 5969
+          },
+          "wpId": "WP01"
+        },
+        "event": "operational-fact"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:34:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM034",
+            "factType": "progression_outcome",
+            "kind": "operational_fact",
+            "payload": {
+              "from_state": "investigating",
+              "guard_outcomes": [
+                {
+                  "blocking": true,
+                  "findings": [
+                    {
+                      "message": "no source cited",
+                      "path": "research.md"
+                    }
+                  ],
+                  "guard": "evidence-cited",
+                  "result": "fail"
+                }
+              ],
+              "occurrence": "requested",
+              "reason": "blocking guard failed",
+              "result": "refused",
+              "transition": {
+                "event": "accept",
+                "to": "accepted"
+              }
+            }
+          },
+          "streamCursor": {
+            "invariant": "7324c218995d0eb3ab87e3bce1078c2462f3046a1cc23c7d97e6fd632d4d6339",
+            "offset": 6749
+          },
+          "wpId": "WP02"
+        },
+        "event": "operational-fact"
+      }
+    ],
+    "history_without_directory": [
+      400,
+      {
+        "code": "invalid_mission_directory",
+        "detail": "Name the Mission directory that holds the Mission's status log: a path relative to the project root, segments separated by '/', with no '.' or '..' segment, no backslash and no control character. On the event stream it goes with missionId.",
+        "status": 400,
+        "title": "The Mission directory was refused."
+      }
+    ],
+    "mission_history": [
+      200,
+      {
+        "missionId": "01J38000000000000000000D01",
+        "records": [
+          {
+            "at": "2026-12-24T09:00:00+00:00",
+            "eventId": "01J38000000000000000DEM000",
+            "eventType": "MissionCreated",
+            "row": {
+              "aggregate_id": "research-inquiry-demo",
+              "aggregate_type": "Mission",
+              "event_id": "01J38000000000000000DEM000",
+              "event_type": "MissionCreated",
+              "payload": {},
+              "project_slug": null,
+              "project_uuid": null,
+              "schema_version": "5.0.0",
+              "timestamp": "2026-12-24T09:00:00+00:00"
+            }
+          }
+        ]
+      }
+    ],
+    "missions": [
+      200,
+      {
+        "items": [
+          {
+            "createdAt": "2026-12-24T09:00:00+00:00",
+            "displayNumber": null,
+            "friendlyName": "Research inquiry demonstration",
+            "lastTransitionEventId": "01J38000000000000000DEM005",
+            "ledger": "read",
+            "mid8": "01J38000",
+            "missionId": "01J38000000000000000000D01",
+            "missionType": "research",
+            "slug": "research-inquiry-demo",
+            "stateCounts": {
+              "accepted": 1,
+              "investigating": 1
+            },
+            "streamCursor": {
+              "invariant": "7324c218995d0eb3ab87e3bce1078c2462f3046a1cc23c7d97e6fd632d4d6339",
+              "offset": 6749
+            },
+            "targetBranch": "main",
+            "transitionCount": 7,
+            "workPackages": [
+              {
+                "definition": {
+                  "definitionRef": "architectural-research",
+                  "lifecycleId": "research-inquiry",
+                  "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+                },
+                "lastEventId": "01J38000000000000000DEM005",
+                "lastTransitionAt": "2026-12-24T10:05:00+00:00",
+                "state": "accepted",
+                "wpId": "WP01"
+              },
+              {
+                "definition": {
+                  "definitionRef": "architectural-research",
+                  "lifecycleId": "research-inquiry",
+                  "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+                },
+                "lastEventId": "01J38000000000000000DEM012",
+                "lastTransitionAt": "2026-12-24T10:02:00+00:00",
+                "state": "investigating",
+                "wpId": "WP02"
+              }
+            ],
+            "wpTotal": 2
+          },
+          {
+            "createdAt": "2026-12-24T09:00:00+00:00",
+            "displayNumber": null,
+            "friendlyName": "A Mission written for Events 12",
+            "lastTransitionEventId": null,
+            "ledger": "events_12",
+            "mid8": "01J38000",
+            "missionId": "01J38000000000000000000D12",
+            "missionType": "research",
+            "slug": "events-12-mission",
+            "stateCounts": null,
+            "streamCursor": null,
+            "targetBranch": "main",
+            "transitionCount": null,
+            "workPackages": null,
+            "wpTotal": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "nextPageCursor": null,
+          "pageSize": 50
+        }
+      }
+    ]
+  },
+  "read_service_clone": {
+    "WP01": [
+      200,
+      {
+        "anomalies": [],
+        "missionId": "01J38000000000000000000D01",
+        "records": [
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:01:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM001",
+            "force": false,
+            "fromState": null,
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "proposed"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:02:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM002",
+            "force": false,
+            "fromState": "proposed",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:03:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM003",
+            "force": false,
+            "fromState": "investigating",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "challenged"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:04:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM004",
+            "force": false,
+            "fromState": "challenged",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:05:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM005",
+            "force": false,
+            "fromState": "investigating",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "accepted"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:30:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM030",
+            "factType": "progression_outcome",
+            "kind": "operational_fact",
+            "payload": {
+              "from_state": "investigating",
+              "guard_outcomes": [
+                {
+                  "blocking": true,
+                  "guard": "evidence-cited",
+                  "result": "pass"
+                }
+              ],
+              "lane_event_id": "01J38000000000000000DEM005",
+              "occurrence": "requested",
+              "result": "taken",
+              "transition": {
+                "event": "accept",
+                "to": "accepted"
+              }
+            }
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:31:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM031",
+            "factType": "contribution_boundary",
+            "kind": "operational_fact",
+            "payload": {
+              "contribution_id": "WP01-c2"
+            }
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "reviewer-renata"
+            },
+            "at": "2026-12-24T10:32:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM032",
+            "factType": "admission",
+            "kind": "operational_fact",
+            "payload": {
+              "basis": {
+                "kind": "review",
+                "ref": "review-cycle://WP01/1"
+              },
+              "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "decision": "admit",
+              "lane_event_id": "01J38000000000000000DEM005"
+            }
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:33:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM033",
+            "factType": "landing",
+            "kind": "operational_fact",
+            "payload": {
+              "consolidation_id": "cons-1",
+              "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "strategy": "squash",
+              "target": "refs/heads/main",
+              "target_revision": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+            }
+          }
+        ],
+        "wpId": "WP01"
+      }
+    ],
+    "WP02": [
+      200,
+      {
+        "anomalies": [],
+        "missionId": "01J38000000000000000000D01",
+        "records": [
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:01:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM011",
+            "force": false,
+            "fromState": null,
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "proposed"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:02:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM012",
+            "force": false,
+            "fromState": "proposed",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:34:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM034",
+            "factType": "progression_outcome",
+            "kind": "operational_fact",
+            "payload": {
+              "from_state": "investigating",
+              "guard_outcomes": [
+                {
+                  "blocking": true,
+                  "findings": [
+                    {
+                      "message": "no source cited",
+                      "path": "research.md"
+                    }
+                  ],
+                  "guard": "evidence-cited",
+                  "result": "fail"
+                }
+              ],
+              "occurrence": "requested",
+              "reason": "blocking guard failed",
+              "result": "refused",
+              "transition": {
+                "event": "accept",
+                "to": "accepted"
+              }
+            }
+          }
+        ],
+        "wpId": "WP02"
+      }
+    ],
+    "events_12_history": [
+      422,
+      {
+        "code": "EVENTS_12_LOG",
+        "detail": "EVENTS_12_LOG: this log was written for Events 12: its status rows carry no definition. spec-kitty-events 13 reads only rows that carry definition; read this log with a spec-kitty-events 12.x release.",
+        "status": 422,
+        "title": "The Mission's status log was written for Events 12."
+      }
+    ],
+    "events_12_stream": [
+      422,
+      {
+        "code": "EVENTS_12_LOG",
+        "detail": "EVENTS_12_LOG: this log was written for Events 12: its status rows carry no definition. spec-kitty-events 13 reads only rows that carry definition; read this log with a spec-kitty-events 12.x release.",
+        "status": 422,
+        "title": "The Mission's status log was written for Events 12."
+      }
+    ],
+    "feed": [
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "at": "2026-12-24T09:00:00+00:00",
+            "eventId": "01J38000000000000000DEM000",
+            "eventType": "MissionCreated",
+            "row": {
+              "aggregate_id": "research-inquiry-demo",
+              "aggregate_type": "Mission",
+              "event_id": "01J38000000000000000DEM000",
+              "event_type": "MissionCreated",
+              "payload": {},
+              "project_slug": null,
+              "project_uuid": null,
+              "schema_version": "5.0.0",
+              "timestamp": "2026-12-24T09:00:00+00:00"
+            }
+          },
+          "streamCursor": {
+            "invariant": "e7e66c831b109b729d6c89fcfd792742452a7d736ecdad0a347dc0187c066160",
+            "offset": 273
+          }
+        },
+        "event": "mission-event"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:01:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM001",
+            "force": false,
+            "fromState": null,
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "proposed"
+          },
+          "streamCursor": {
+            "invariant": "1ae6400b44f2f1c83e041bcdbc0bba52adf78820ec4487cf98b4cf7356d95a20",
+            "offset": 797
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:02:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM002",
+            "force": false,
+            "fromState": "proposed",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          "streamCursor": {
+            "invariant": "3d889ed04107d33fcdacc901f0e73b07323fd8bf543202e0c0eef01040cbcbbe",
+            "offset": 1332
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:03:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM003",
+            "force": false,
+            "fromState": "investigating",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "challenged"
+          },
+          "streamCursor": {
+            "invariant": "8fbdd381eb66bbf81a1913201b152c7f9a92d9aca987f5463f86fb0ec2cfc3bb",
+            "offset": 1869
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:04:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM004",
+            "force": false,
+            "fromState": "challenged",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          "streamCursor": {
+            "invariant": "09bf4de564de335a7b2b366a1a7822252dc6d0ebc6302d99f3ab4887e5093ec9",
+            "offset": 2406
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:05:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM005",
+            "force": false,
+            "fromState": "investigating",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "accepted"
+          },
+          "streamCursor": {
+            "invariant": "cde94fcd26f356ad3adc4ac0a96c712a42fabf9859a7a47509ad9f796d2dd398",
+            "offset": 2941
+          },
+          "wpId": "WP01"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:01:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM011",
+            "force": false,
+            "fromState": null,
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "proposed"
+          },
+          "streamCursor": {
+            "invariant": "019bd1dae0f6aed3495f41b18727b74d110a217c9d7154fa2e57f9f4710e123e",
+            "offset": 3465
+          },
+          "wpId": "WP02"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:02:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM012",
+            "force": false,
+            "fromState": "proposed",
+            "kind": "transition",
+            "policyMetadata": null,
+            "reason": null,
+            "reviewVerdict": null,
+            "toState": "investigating"
+          },
+          "streamCursor": {
+            "invariant": "fc2664113b3346a506ea6a8d3c1c322a8fe86d8f6edc5d8b20ef5d3eee78ea8c",
+            "offset": 4000
+          },
+          "wpId": "WP02"
+        },
+        "event": "transition"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:30:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM030",
+            "factType": "progression_outcome",
+            "kind": "operational_fact",
+            "payload": {
+              "from_state": "investigating",
+              "guard_outcomes": [
+                {
+                  "blocking": true,
+                  "guard": "evidence-cited",
+                  "result": "pass"
+                }
+              ],
+              "lane_event_id": "01J38000000000000000DEM005",
+              "occurrence": "requested",
+              "result": "taken",
+              "transition": {
+                "event": "accept",
+                "to": "accepted"
+              }
+            }
+          },
+          "streamCursor": {
+            "invariant": "94c14a220f75bcb0d98c2340e754cf807ea591c0c537ccafcd1e6a66ea233d1d",
+            "offset": 4721
+          },
+          "wpId": "WP01"
+        },
+        "event": "operational-fact"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:31:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM031",
+            "factType": "contribution_boundary",
+            "kind": "operational_fact",
+            "payload": {
+              "contribution_id": "WP01-c2"
+            }
+          },
+          "streamCursor": {
+            "invariant": "9a7f639d600822c17baa79eb95f30fc35a627d35f1895e5203ec5206671d23ba",
+            "offset": 5029
+          },
+          "wpId": "WP01"
+        },
+        "event": "operational-fact"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "reviewer-renata"
+            },
+            "at": "2026-12-24T10:32:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM032",
+            "factType": "admission",
+            "kind": "operational_fact",
+            "payload": {
+              "basis": {
+                "kind": "review",
+                "ref": "review-cycle://WP01/1"
+              },
+              "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "decision": "admit",
+              "lane_event_id": "01J38000000000000000DEM005"
+            }
+          },
+          "streamCursor": {
+            "invariant": "0a3cfed87c10d3a3f7f8e6d1a7a62959dc8d2ba3007036f76c0324a9229e735a",
+            "offset": 5497
+          },
+          "wpId": "WP01"
+        },
+        "event": "operational-fact"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:33:00+00:00",
+            "definition": null,
+            "eventId": "01J38000000000000000DEM033",
+            "factType": "landing",
+            "kind": "operational_fact",
+            "payload": {
+              "consolidation_id": "cons-1",
+              "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "strategy": "squash",
+              "target": "refs/heads/main",
+              "target_revision": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+            }
+          },
+          "streamCursor": {
+            "invariant": "c69a05eb7e6d9ef9828d5495902c34b6843bec2d1a02f19bdfccb9499f276e64",
+            "offset": 5969
+          },
+          "wpId": "WP01"
+        },
+        "event": "operational-fact"
+      },
+      {
+        "data": {
+          "missionId": "01J38000000000000000000D01",
+          "readingReports": [],
+          "record": {
+            "actor": {
+              "profile": null,
+              "role": null,
+              "tool": "claude"
+            },
+            "at": "2026-12-24T10:34:00+00:00",
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "eventId": "01J38000000000000000DEM034",
+            "factType": "progression_outcome",
+            "kind": "operational_fact",
+            "payload": {
+              "from_state": "investigating",
+              "guard_outcomes": [
+                {
+                  "blocking": true,
+                  "findings": [
+                    {
+                      "message": "no source cited",
+                      "path": "research.md"
+                    }
+                  ],
+                  "guard": "evidence-cited",
+                  "result": "fail"
+                }
+              ],
+              "occurrence": "requested",
+              "reason": "blocking guard failed",
+              "result": "refused",
+              "transition": {
+                "event": "accept",
+                "to": "accepted"
+              }
+            }
+          },
+          "streamCursor": {
+            "invariant": "7324c218995d0eb3ab87e3bce1078c2462f3046a1cc23c7d97e6fd632d4d6339",
+            "offset": 6749
+          },
+          "wpId": "WP02"
+        },
+        "event": "operational-fact"
+      }
+    ],
+    "history_without_directory": [
+      400,
+      {
+        "code": "invalid_mission_directory",
+        "detail": "Name the Mission directory that holds the Mission's status log: a path relative to the project root, segments separated by '/', with no '.' or '..' segment, no backslash and no control character. On the event stream it goes with missionId.",
+        "status": 400,
+        "title": "The Mission directory was refused."
+      }
+    ],
+    "mission_history": [
+      200,
+      {
+        "missionId": "01J38000000000000000000D01",
+        "records": [
+          {
+            "at": "2026-12-24T09:00:00+00:00",
+            "eventId": "01J38000000000000000DEM000",
+            "eventType": "MissionCreated",
+            "row": {
+              "aggregate_id": "research-inquiry-demo",
+              "aggregate_type": "Mission",
+              "event_id": "01J38000000000000000DEM000",
+              "event_type": "MissionCreated",
+              "payload": {},
+              "project_slug": null,
+              "project_uuid": null,
+              "schema_version": "5.0.0",
+              "timestamp": "2026-12-24T09:00:00+00:00"
+            }
+          }
+        ]
+      }
+    ],
+    "missions": [
+      200,
+      {
+        "items": [
+          {
+            "createdAt": "2026-12-24T09:00:00+00:00",
+            "displayNumber": null,
+            "friendlyName": "Research inquiry demonstration",
+            "lastTransitionEventId": "01J38000000000000000DEM005",
+            "ledger": "read",
+            "mid8": "01J38000",
+            "missionId": "01J38000000000000000000D01",
+            "missionType": "research",
+            "slug": "research-inquiry-demo",
+            "stateCounts": {
+              "accepted": 1,
+              "investigating": 1
+            },
+            "streamCursor": {
+              "invariant": "7324c218995d0eb3ab87e3bce1078c2462f3046a1cc23c7d97e6fd632d4d6339",
+              "offset": 6749
+            },
+            "targetBranch": "main",
+            "transitionCount": 7,
+            "workPackages": [
+              {
+                "definition": {
+                  "definitionRef": "architectural-research",
+                  "lifecycleId": "research-inquiry",
+                  "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+                },
+                "lastEventId": "01J38000000000000000DEM005",
+                "lastTransitionAt": "2026-12-24T10:05:00+00:00",
+                "state": "accepted",
+                "wpId": "WP01"
+              },
+              {
+                "definition": {
+                  "definitionRef": "architectural-research",
+                  "lifecycleId": "research-inquiry",
+                  "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+                },
+                "lastEventId": "01J38000000000000000DEM012",
+                "lastTransitionAt": "2026-12-24T10:02:00+00:00",
+                "state": "investigating",
+                "wpId": "WP02"
+              }
+            ],
+            "wpTotal": 2
+          },
+          {
+            "createdAt": "2026-12-24T09:00:00+00:00",
+            "displayNumber": null,
+            "friendlyName": "A Mission written for Events 12",
+            "lastTransitionEventId": null,
+            "ledger": "events_12",
+            "mid8": "01J38000",
+            "missionId": "01J38000000000000000000D12",
+            "missionType": "research",
+            "slug": "events-12-mission",
+            "stateCounts": null,
+            "streamCursor": null,
+            "targetBranch": "main",
+            "transitionCount": null,
+            "workPackages": null,
+            "wpTotal": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "nextPageCursor": null,
+          "pageSize": 50
+        }
+      }
+    ]
+  },
+  "writes": [
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM001"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 None -> proposed"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM002"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 proposed -> investigating"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM003"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 investigating -> challenged"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM004"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 challenged -> investigating"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM005"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 investigating -> accepted"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM011"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "work-package-transitions",
+      "status": 201,
+      "step": "WP02 None -> proposed"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM012"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "work-package-transitions",
+      "status": 201,
+      "step": "WP02 proposed -> investigating"
+    },
+    {
+      "answer": {
+        "code": "TRANSITION_REJECTED",
+        "detail": "The unit's from_lane is not the state the record holds for the work package.",
+        "status": 409,
+        "title": "Transition rejected",
+        "type": "urn:spec-kitty:write-refusal:stale_from_lane"
+      },
+      "expected": 409,
+      "path": "work-package-transitions",
+      "status": 409,
+      "step": "WP01 stale referenced write"
+    },
+    {
+      "answer": {
+        "code": "TRANSITION_REJECTED",
+        "detail": "The unit's from_lane is not the state the record holds for the work package.",
+        "status": 409,
+        "title": "Transition rejected",
+        "type": "urn:spec-kitty:write-refusal:stale_from_lane"
+      },
+      "expected": 409,
+      "path": "work-package-transitions",
+      "status": 409,
+      "step": "WP01 forced stale write (no exemption)"
+    },
+    {
+      "answer": {
+        "code": "REQUEST_MALFORMED",
+        "detail": "A transition row must carry a definition: this service records Events 13 rows only, and a row without one is an Events 12 row; use a 12.x release of the write service to write it.",
+        "status": 400,
+        "title": "Request malformed"
+      },
+      "expected": 400,
+      "path": "work-package-transitions",
+      "status": 400,
+      "step": "WP02 unreferenced row (a transition row needs a definition)"
+    },
+    {
+      "answer": {
+        "code": "REQUEST_MALFORMED",
+        "detail": "The row's at must be an RFC 3339 UTC date-time written with an upper-case T and the offset +00:00, no more than five minutes ahead of the service clock: the record orders this work package's rows by at as text.",
+        "status": 400,
+        "title": "Request malformed"
+      },
+      "expected": 400,
+      "path": "work-package-transitions",
+      "status": 400,
+      "step": "WP02 far-future at (would block the record order)"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM030"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "operational-facts",
+      "status": 201,
+      "step": "progression_outcome taken"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM031"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "operational-facts",
+      "status": 201,
+      "step": "contribution_boundary"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM032"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "operational-facts",
+      "status": 201,
+      "step": "admission"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM033"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "operational-facts",
+      "status": 201,
+      "step": "landing"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01J38000000000000000DEM034"
+        ],
+        "fsynced": true,
+        "replayed": false,
+        "statusCommit": null
+      },
+      "expected": 201,
+      "path": "operational-facts",
+      "status": 201,
+      "step": "progression_outcome refused"
+    },
+    {
+      "answer": {
+        "code": "EVENTS_12_LOG",
+        "detail": "The status event log was written for Events 12: it holds a transition row without a definition. This service reads Events 13 logs only; use a 12.x release of the write service for this Mission.",
+        "status": 409,
+        "title": "Events 12 log"
+      },
+      "expected": 409,
+      "path": "work-package-transitions",
+      "status": 409,
+      "step": "Events 12 Mission: a referenced row is refused (the log is Events 12)"
+    }
+  ]
+}
