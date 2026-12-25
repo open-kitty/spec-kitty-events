@@ -102,6 +102,7 @@
         "mission_id": {
           "description": "Canonical machine-facing mission identity (ULID) the run belongs to",
           "minLength": 1,
+          "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}(?![\\s\\S])",
           "type": "string"
         },
         "mission_slug": {

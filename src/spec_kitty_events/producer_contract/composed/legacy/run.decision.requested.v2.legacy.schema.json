@@ -38,6 +38,7 @@
         "step_id": {
           "description": "Step requiring the decision",
           "minLength": 1,
+          "pattern": "^[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])",
           "type": "string"
         },
         "question": {
@@ -124,6 +125,7 @@
         "mission_id": {
           "description": "Canonical machine-facing mission identity (ULID) the run belongs to",
           "minLength": 1,
+          "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}(?![\\s\\S])",
           "type": "string"
         },
         "mission_slug": {

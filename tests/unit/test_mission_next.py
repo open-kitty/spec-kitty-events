@@ -334,6 +334,8 @@ class TestEveryMissionLevelRow:
             {"mission_id": _ABSENT},
             {"mission_id": None},
             {"mission_id": ""},
+            {"mission_id": "mission-demo"},  # a ULID, as the upcaster lifts it
+            {"mission_id": "01J0000000000000000000MSNI"},  # I is not Crockford base32
         ],
     )
     def test_refused(self, model: type, own: dict, change: dict) -> None:  # type: ignore[type-arg]
@@ -382,6 +384,15 @@ class TestAMoveRecordsItsSourceAndEvent:
         model(**_row(own))
         with pytest.raises(PydanticValidationError):
             model(**_row(own, **change))
+
+
+@pytest.mark.parametrize("model", [NextStepAutoCompletedPayload, DecisionInputRequestedPayload])
+def test_every_step_name_has_the_open_name_form(model: type) -> None:
+    own = dict(next(own for m, own in _ALL_PAYLOADS if m is model))
+    assert model(**_row(own)).step_id == "s1"
+    for bad in ("s 1", "s1 ", "s\u00a01"):
+        with pytest.raises(PydanticValidationError):
+            model(**_row(own, step_id=bad))
 
 
 # ── Anomaly Model ────────────────────────────────────────────────────────────

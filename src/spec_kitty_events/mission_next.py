@@ -12,7 +12,11 @@ from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
-from spec_kitty_events.definition_reference import NO_SPACE_OR_CONTROL_PATTERN, MissionDefinition
+from spec_kitty_events.definition_reference import (
+    MISSION_ID_PATTERN,
+    NO_SPACE_OR_CONTROL_PATTERN,
+    MissionDefinition,
+)
 from spec_kitty_events.diary import open_state_name
 from spec_kitty_events.models import Event
 from spec_kitty_events.ordering import canonical_order_key
@@ -101,14 +105,14 @@ class MissionRunStatus(str, Enum):
 # also records the move as written: ``from_step`` (the step left, or ``null``; the key
 # is required) and ``event`` (the triggering event, never ``null``). ``null`` belongs on
 # the Mission's first move only, but the package does not check that: it holds no
-# position. The write service's continuity check does. The step names and the event have
-# the form of an open state name (``diary.open_state_name``: no whitespace, no control
+# position. The write service's continuity check does. Every step name (``step_id``,
+# ``from_step``) and the event have the form of an open state name (``diary.open_state_name``: no whitespace, no control
 # character), so a stray space cannot pass as a different step. Events checks form only
 # and applies no graph.
 
 
 def _step_name_schema(schema: Dict[str, Any]) -> None:
-    """Give a move's step names and event the open-name pattern (13.0.0, #402)."""
+    """Give a row's step names and event the open-name pattern (13.0.0, #402)."""
     for member in ("step_id", "from_step", "event"):
         prop = schema["properties"].get(member)
         if prop is None:
@@ -137,6 +141,7 @@ class MissionRunStartedPayload(BaseModel):
     mission_id: str = Field(
         ...,
         min_length=1,
+        pattern=MISSION_ID_PATTERN,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
     mission_slug: str | None = Field(
@@ -166,6 +171,7 @@ class NextStepIssuedPayload(BaseModel):
     mission_id: str = Field(
         ...,
         min_length=1,
+        pattern=MISSION_ID_PATTERN,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
     mission_slug: str | None = Field(
@@ -204,7 +210,7 @@ class NextStepIssuedPayload(BaseModel):
 class NextStepAutoCompletedPayload(BaseModel):
     """Payload for NextStepAutoCompleted event."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_step_name_schema)
 
     run_id: str = Field(..., min_length=1, description="Run identifier")
     step_id: str = Field(..., min_length=1, description="Step that completed")
@@ -214,6 +220,7 @@ class NextStepAutoCompletedPayload(BaseModel):
     mission_id: str = Field(
         ...,
         min_length=1,
+        pattern=MISSION_ID_PATTERN,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
     mission_slug: str | None = Field(
@@ -225,6 +232,11 @@ class NextStepAutoCompletedPayload(BaseModel):
         ..., description="The definition the row was made under: a reference or a marker"
     )
 
+    @field_validator("step_id", mode="after")
+    @classmethod
+    def _step_names(cls, value: Optional[str], info: ValidationInfo) -> Optional[str]:
+        return _step_name(value, info)
+
     @property
     def actor_label(self) -> str:
         """Single-label projection of ``actor``."""
@@ -234,7 +246,7 @@ class NextStepAutoCompletedPayload(BaseModel):
 class DecisionInputRequestedPayload(BaseModel):
     """Payload for DecisionInputRequested event."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_step_name_schema)
 
     run_id: str = Field(..., min_length=1, description="Run identifier")
     decision_id: str = Field(..., min_length=1, description="Unique decision identifier")
@@ -246,6 +258,7 @@ class DecisionInputRequestedPayload(BaseModel):
     mission_id: str = Field(
         ...,
         min_length=1,
+        pattern=MISSION_ID_PATTERN,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
     mission_slug: str | None = Field(
@@ -256,6 +269,11 @@ class DecisionInputRequestedPayload(BaseModel):
     definition: MissionDefinition = Field(
         ..., description="The definition the row was made under: a reference or a marker"
     )
+
+    @field_validator("step_id", mode="after")
+    @classmethod
+    def _step_names(cls, value: Optional[str], info: ValidationInfo) -> Optional[str]:
+        return _step_name(value, info)
 
     @property
     def actor_label(self) -> str:
@@ -275,6 +293,7 @@ class DecisionInputAnsweredPayload(BaseModel):
     mission_id: str = Field(
         ...,
         min_length=1,
+        pattern=MISSION_ID_PATTERN,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
     mission_slug: str | None = Field(
@@ -305,6 +324,7 @@ class MissionRunCompletedPayload(BaseModel):
     mission_id: str = Field(
         ...,
         min_length=1,
+        pattern=MISSION_ID_PATTERN,
         description="Canonical machine-facing mission identity (ULID) the run belongs to",
     )
     mission_slug: str | None = Field(

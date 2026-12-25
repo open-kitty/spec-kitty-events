@@ -27,6 +27,7 @@ from spec_kitty_events.diary import DefinitionRef, definition_string
 
 __all__ = [
     "DEFINITION_STRING_PATTERN",
+    "MISSION_ID_PATTERN",
     "MISSION_DEFINITION_MARKERS",
     "NO_SPACE_OR_CONTROL_PATTERN",
     "WHITESPACE",
@@ -56,6 +57,12 @@ NO_SPACE_OR_CONTROL_PATTERN = (
 DEFINITION_STRING_PATTERN = (
     f"^(?=[^{WHITESPACE}])(?!.*[{WHITESPACE}]$)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$"
 )
+
+
+#: A Mission-level row's ``mission_id``: a ULID, in either case (13.0.0, #402). The
+#: upcaster lifts it to ``missionid`` with the same rule (``INVALID_ID`` otherwise), in
+#: both bindings, so the model, the schemas and the upcaster refuse the same values.
+MISSION_ID_PATTERN = "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$"
 
 
 def _definition_string_patterns(schema: Dict[str, Any]) -> None:

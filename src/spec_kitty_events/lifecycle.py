@@ -23,7 +23,7 @@ from typing import Any, Dict, FrozenSet, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from spec_kitty_events.definition_reference import MissionDefinition
+from spec_kitty_events.definition_reference import MISSION_ID_PATTERN, MissionDefinition
 
 # ── Section 1: Constants ─────────────────────────────────────────────────────
 
@@ -112,6 +112,7 @@ class MissionCreatedPayload(BaseModel):
     mission_id: str = Field(
         ...,
         min_length=1,
+        pattern=MISSION_ID_PATTERN,
         description=(
             "Canonical machine-facing mission identity (ULID): the Mission the row "
             "is addressed to (required since 13.0.0, #402)"

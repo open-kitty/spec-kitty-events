@@ -321,10 +321,12 @@ the unresolved-Mission fallback is dropped from its persisted form. Every item b
   required) and `event` (never `null`; Core writes `next` when no declared event applies).
   `NextStepIssuedPayload.step_id` is the step moved to; `MissionRunCompletedPayload` has no to-step.
   `null` belongs on the Mission's first move only, but the package does not check that (it holds
-  no position); the write service's continuity check does. The step names (`step_id`, `from_step`)
-  and `event` of the two moves have the form of an open state name (`diary.open_state_name`: no
-  whitespace, no control character), so a stray space cannot pass as another step. Their published
-  payload schemas follow.
+  no position); the write service's continuity check does. Every step name (`step_id` on
+  `NextStepIssued`, `NextStepAutoCompleted` and `DecisionInputRequested`, and `from_step`) and
+  `event` have the form of an open state name (`diary.open_state_name`: no whitespace, no control
+  character), so a stray space cannot pass as another step. `mission_id` is a ULID (either case,
+  `MISSION_ID_PATTERN`), the rule the upcaster applies when it lifts it. Their published payload
+  schemas follow.
 - **`reduce_mission_next_events`** is unchanged, and validates each row with these models: a row
   written for Events 12 (no `definition` or `mission_id`) is now an `Invalid … payload` anomaly and
   is not applied. Events 12 journals are read with a `12.x` release.
@@ -345,8 +347,9 @@ unpublished before this release)
 - **`.v2` replaces `.v1`** for `mission.created`, `run.started`, `run.step.issued`,
   `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered` and `run.completed`:
   `data` requires `definition` and a non-null `mission_id`, and `run.step.issued.v2` and
-  `run.completed.v2` also `from_step` (present, string or `null`) and `event` (string), both with
-  `step_id` in the open-name pattern. Every other member is as in `v1`.
+  `run.completed.v2` also `from_step` (present, string or `null`) and `event` (string). Every step
+  name and `event` carry the open-name pattern, and `mission_id` the ULID pattern, so the schema,
+  the models and both upcasters refuse the same values. Every other member is as in `v1`.
 - **The row names its Mission, and only that Mission.** The seven entries lift `mission_id` to
   `missionid` and keep it in `data` (`lifted[].keep_in_data`, in `lifted` and in
   `transport.lifted`), and require `missionid` (`required_attributes`). So a project-`source` form
@@ -378,7 +381,7 @@ unpublished before this release)
   `invalid/run.step.issued.v2.{definition_missing,definition_marker_and_reference,mission_id_null,event_null}`,
   `invalid/run.started.v2.definition_marker_unknown`, `invalid/mission.created.v2.mission_id_null`,
   `invalid/run.completed.v2.from_step_missing`, `invalid/run.step.issued.v2.from_step_whitespace`,
-  `invalid/mission.created.v2.project_source` and `legacy_invalid/run.step.issued.v2.definition_missing`.
+  `invalid/mission.created.v2.project_source`, `invalid/run.started.v2.mission_id_not_ulid` and `legacy_invalid/run.step.issued.v2.definition_missing`.
 - Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
   `edge/journal-events-12-row` and `edge/lifecycle-events-12-row` (`EVENTS_12_LOG`, rows as Core
   wrote them for Events 12), `edge/journal-mission-from-the-row`, and the `MISSION_ID_CONFLICT`
@@ -388,7 +391,10 @@ unpublished before this release)
 - Conformance: every `MissionCreated` and `mission_next` fixture (payload, envelope, replay and
   zeitgeist) carries `definition` and a `mission_id`, and the moves `from_step` and `event`; the
   `MissionCreated` envelopes name the 26-character ULID `01J0000000000000000000MSN1` (they had a
-  25-character id), and the `mission_next` replay carries the `mission_slug` its aggregate names.
+  25-character id), the `MissionCreated` payload fixtures and replay `01KTESTM1SS10N1D0000000000`
+  (they had `01KTESTMISSIONID0000000000`, with I and O, which are not Crockford base32), the
+  zeitgeist fixtures `01J0000000000000000000MSN1` (they had `mission-demo`), and the
+  `mission_next` replay carries the `mission_slug` its aggregate names.
 
 **Migration**
 

@@ -30,7 +30,7 @@ from spec_kitty_events.lifecycle import (
 def _mission_created_payload(**overrides: object) -> MissionCreatedPayload:
     """Return a valid MissionCreated payload for lifecycle contract tests."""
     payload: dict[str, object] = {
-        "mission_id": "01KTESTMISSIONID0000000000",
+        "mission_id": "01KTESTM1SS10N1D0000000000",
         "mission_slug": "mission-contract-cutover",
         "mission_number": 14,
         "mission_type": "software-dev",
