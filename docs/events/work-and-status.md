@@ -63,8 +63,7 @@ record applies when its `from_lane` names the state held, forced or not; no
 move is judged. The result is a `wp_states` map of `wp_id` → `WPState` (current
 state, its `definition`, last event id, last transition time, optional
 `DoneEvidence`), a list of `TransitionAnomaly`, an
-`event_count` and `last_processed_event_id`. This is the reducer the mission
-[lifecycle reducer](/events/mission-lifecycle/) delegates WP events to.
+`event_count` and `last_processed_event_id`.
 
 **Durability.** Journaled and reduced into durable work-package state.
 `WPStatusChanged` is also projected onto the volatile Zeitgeist relay

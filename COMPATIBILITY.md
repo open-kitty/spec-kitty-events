@@ -65,7 +65,7 @@ touched, and a `12.x` release of this package still reads them.
 
   Raised by `diary.parse_diary`, `reduce` and `reduce_parsed` (and `StatusEvent.from_dict` for a
   single row), by `status.reduce_status_events` for a `WPStatusChanged` event (other event types
-  are not judged), and by `lifecycle.reduce_lifecycle_events` through it. The conformance gate
+  are not judged). The conformance gate
   (`validate_event`) refuses such a payload with a model violation on `definition` (missing) and
   the schema's `required`; `strict.validate_strict_envelope` maps it, like any model violation,
   to `PAYLOAD_SCHEMA_FAIL`.
@@ -130,8 +130,8 @@ touched, and a `12.x` release of this package still reads them.
   unknown-kinds,skipped-subtask,with-profile-source}` become
   `status-diary-referenced-{...}` under `status_diary/referenced/`, every lane row carrying
   `definition` and a work package's first row starting at `from_lane: null`.
-- Changed: the outputs of every referenced replay (the `summary`), and
-  `lifecycle-replay-mission-lifecycle-output` (each `wp_states` entry carries `definition`).
+- Changed: the outputs of every referenced replay (the `summary`). The WPStatusChanged events of
+  `lifecycle-replay-mission-lifecycle` carry `definition` (#397 retired its reducer output).
 - New: `status-diary-refused-events-12-mixed-log` (`status_diary/refused/`, `expected_result`
   `invalid`, no output): the former mixed log, which `reduce` refuses with `EVENTS_12_LOG`.
 - `wp-status-changed-force-no-reason` (`events/invalid/`) becomes
@@ -711,8 +711,8 @@ record.
   exemption, the bootstrap rule and the rollback ordering, and refuses 12.x payloads.) It no longer calls the
   removed rules, so a record whose `from_lane` continues the state held applies even where 12.x
   refused the move; 12.x kept the previous lane and recorded a `TransitionAnomaly` naming the
-  violation. `reduce_lifecycle_events`, which delegates its work-package events to it, changes
-  the same way.
+  violation. (`reduce_lifecycle_events`, which delegated its work-package events to it, is
+  retired by #397 in this release.)
 - **Kept:** `TransitionError` and `validation_errors.transition_error_to_validation_error`. The
   package raises `TransitionError` nowhere; it stays for a producer that reports its own refusal
   in that shape. `TERMINAL_LANES` and the other lane constants stayed as vocabulary here; #396
