@@ -155,7 +155,9 @@ payloads. Members: `definition` (required: `lifecycle_id`, `definition_ref`, `re
 optional `force`, `reason`, `review_ref`, `evidence`, `summary` (A only), `review_result`
 and `policy_metadata` (B only), and `actorbinding` (structured actor, A or B). Members
 present in only one shape are optional in the union; none is defaulted. A state name is
-checked for form only: non-empty, no whitespace or control characters.
+checked for form only: non-empty, no whitespace or control characters. The schema pattern
+approximates that rule and is looser than the model at the edges (#386); its whitespace is the
+set `str.isspace` accepts, spelled out, so every binding refuses the same spaces.
 
 `lane.transitioned.v2` replaced `lane.transitioned.v1` in 13.0.0 (#382). `v1` carried the
 closed incumbent `Lane` vocabulary and no `definition`, so it described only rows written

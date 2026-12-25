@@ -23,6 +23,11 @@ from spec_kitty_events import mission_next as mn
 from spec_kitty_events import producer_contract as pc
 from spec_kitty_events import project_lifecycle as pl
 from spec_kitty_events import work_observation as wo
+from spec_kitty_events.definition_reference import (
+    DEFINITION_STRING_PATTERN,
+    NO_SPACE_OR_CONTROL_PATTERN,
+    WHITESPACE,
+)
 from spec_kitty_events.strict import STRICT_EVENT_TYPES
 
 _ROOT = Path(pc.__file__).resolve().parent
@@ -388,6 +393,40 @@ def test_state_names_are_open_and_have_a_form() -> None:
     lane = pc.data_schema("lane.transitioned.v2")["properties"]["to_lane"]
     for member in (subtasks, harness):
         assert "enum" not in member and member["pattern"] == lane["pattern"]
+
+
+def _anchored(pattern: str) -> str:
+    return re.sub(r"(?<!\\)\$", lambda _: "(?![\\s\\S])", pattern)
+
+
+def test_the_name_patterns_are_the_models_and_name_no_binding_specific_class() -> None:
+    # #401 review: Python reads \s as Unicode whitespace, Java (networknt) as ASCII, so a
+    # state name with a NO-BREAK SPACE was invalid in one binding and valid in the other.
+    # The contract spells the whitespace out, from the one constant the models use.
+    data = pc.data_schema("lane.transitioned.v2")["properties"]
+    assert data["to_lane"]["pattern"] == _anchored(NO_SPACE_OR_CONTROL_PATTERN)
+    for member in data["definition"]["properties"].values():
+        assert member["pattern"] == _anchored(DEFINITION_STRING_PATTERN)
+    for pattern in (NO_SPACE_OR_CONTROL_PATTERN, DEFINITION_STRING_PATTERN):
+        assert "\\s" not in pattern and "\\S" not in pattern
+    spaces = re.compile(f"[{WHITESPACE}]")
+    assert [c for c in map(chr, range(0x110000)) if spaces.fullmatch(c)] == [
+        c for c in map(chr, range(0x110000)) if c.isspace()
+    ]
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u2003", "\u1680", "\u3000"])
+def test_a_non_ascii_space_is_a_space_in_names_and_at_definition_edges(space: str) -> None:
+    validator = _validator(pc.data_schema("lane.transitioned.v2"))
+    row = {"definition": _DEFINITION, "from_lane": None, "to_lane": "planned"}
+    for name in (f"a{space}b", f"{space}planned", f"planned{space}"):
+        assert not validator.is_valid(dict(row, to_lane=name)), repr(name)
+    lifecycle = _DEFINITION["lifecycle_id"]
+    for edge in (f"{space}{lifecycle}", f"{lifecycle}{space}"):
+        definition = dict(_DEFINITION, lifecycle_id=edge)
+        assert not validator.is_valid(dict(row, definition=definition)), repr(edge)
+    inner = dict(_DEFINITION, lifecycle_id=f"software{space}dev")
+    assert validator.is_valid(dict(row, definition=inner))
 
 
 def test_a_lane_row_without_definition_is_not_a_lane_row() -> None:

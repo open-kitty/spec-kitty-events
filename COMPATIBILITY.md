@@ -179,10 +179,14 @@ longer reads.
 **What changed: the producer contract** (`producer_contract/`, `registry_version` `1.1.0` → `2.0.0`)
 
 - **`lane.transitioned.v2` replaces `lane.transitioned.v1`.** Its `data` requires `definition`
-  (`lifecycle_id`, `definition_ref`, `revision`: non-empty strings without leading or trailing
-  whitespace or control characters) and carries `from_lane` (an open state name or `null`) and
-  `to_lane` (an open state name): non-empty, no whitespace or control characters, the form
-  `diary.open_state_name` checks. Every other member is as in `v1`. The type is new because the
+  (`lifecycle_id`, `definition_ref`, `revision`: non-empty strings that neither start nor end with
+  whitespace) and carries `from_lane` (an open state name or `null`) and `to_lane` (an open state
+  name: non-empty, no whitespace). The schema patterns approximate the model's form rules
+  (`diary.open_state_name`, `diary.DefinitionRef.from_dict`) and are looser than them: they accept
+  some characters the models refuse (for example U+00AD, U+200B in `definition`, unassigned and
+  private-use code points), pending #386. Whitespace is the set `str.isspace` accepts, spelled out
+  in the pattern, so the Python and Java bindings agree on every row with a non-ASCII space (no
+  `\s`, which Java reads as ASCII only). Every other member is as in `v1`. The type is new because the
   repository's versioning rule makes a `data` change that invalidates previously valid `data` a new
   `.v(N+1)` type (`docs/architecture/cloudevents-envelope.md` section 7, ADR 0001 "Further
   choices"). That rule also keeps the old type beside the new one; by the Operator's ruling above
@@ -200,8 +204,10 @@ longer reads.
   `scripts/generate_fact_data_schema.py` (`--check`; a test pins it). It is strict, as the models
   are for producers: an unknown `fact_type`, member or value fails `validate_cloudevent`, although
   `diary.reduce` reads such a row tolerantly (#379).
-- **Open names where a closed vocabulary was** (in place, widening: a previously valid `data` stays
-  valid): `wp.innerstate.changed.v1`'s `delta.subtasks` values and `harness.observed.v1`'s `lane`.
+- **Open names where a closed vocabulary was** (in place, widening): `wp.innerstate.changed.v1`'s
+  `delta.subtasks` values and `harness.observed.v1`'s `lane`. The widening is compatible for
+  producers (a previously valid `data` stays valid), not for readers: a reader that switches on
+  `harness.observed.v1`'s `lane`, or on a subtask status, now gets arbitrary state names.
 - **The transport alias is removed.** The registry's `transport.lane_aliases` member is gone from
   every entry: a `WPStatusChanged` payload's `from_lane`/`to_lane` are copied into `data` as written,
   so `doing` stays `doing` (it was rewritten to `in_progress`). The repro of the ruling (the
@@ -239,7 +245,11 @@ longer reads.
   `SubtaskStatus`, `SubtaskValue` and `Status` (#396 already removed `TERMINAL_SUBTASK_STATUSES`
   and `is_terminal_subtask`: which subtask status ends work is the lifecycle's, not the ledger's).
   `WPInnerStateDelta.subtasks` is `Mapping[str, str]`; a value must have the form of a state name,
-  and `not_applicable` is no longer rewritten to `skipped`: the snapshot holds what was written.
+  and the diary no longer rewrites `not_applicable` to `skipped`: the snapshot holds what was
+  written, so a consumer that reads subtasks through `diary.reduce_parsed` now sees
+  `not_applicable` as written. Core keeps
+  `_SUBTASK_NOT_APPLICABLE` as an input alias of its `SKIPPED` (`specify_cli/status/models.py`), so
+  Core's handling of it is its own.
 - **`Lane`** stays in `spec_kitty_events.status` with one user: the coverage target of the
   status-transition parity corpus (`conformance.parity_corpus`). No recordable payload or
   producer-contract schema names it.
@@ -256,8 +266,11 @@ longer reads.
 - Upcast corpus: every lane row of the `diary` group is now a valid row; the fact rows map (the
   operational-fact replay is read with its own Mission id as context); `edge/transport-doing-alias`
   becomes `edge/transport-doing-is-a-state-name`; new `edge/transport-events-12-payload`,
-  `edge/lane-events-12-row`, `edge/lane-events-12-null-definition` (`EVENTS_12_LOG`) and
-  `edge/lane-open-state-names`.
+  `edge/lane-events-12-row`, `edge/lane-events-12-null-definition` (`EVENTS_12_LOG`),
+  `edge/lane-open-state-names`, and the non-ASCII-space cases on which the bindings must agree
+  (NO-BREAK SPACE and EM SPACE inside a state name and at its edges, at a `definition` string's
+  edges and, valid, inside it; a harness `lane` and a subtask status): `edge/lane-state-name-*`,
+  `edge/lane-definition-*`, `edge/harness-lane-nbsp`, `edge/innerstate-subtask-status-em-space`.
 - Conformance: `status-diary-referenced-skipped-subtask-output` holds `T003: not_applicable`.
 
 **Migration**

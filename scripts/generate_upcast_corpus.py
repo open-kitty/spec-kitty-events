@@ -318,6 +318,11 @@ def _nested(levels: int) -> Dict[str, Any]:
 
 
 CTX = {"missionid": MSN, "missionslug": "041-demo"}
+# (label, character, name) of the spaces Java's ASCII-only \\s does not see.
+_NON_ASCII_SPACES = (
+    ("nbsp", "\u00a0", "NO-BREAK SPACE"),
+    ("em-space", "\u2003", "EM SPACE"),
+)
 EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
     (
         "id-uuid-hyphenated-upper",
@@ -666,6 +671,70 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         ),
         None,
         "Mapped, but not valid: data patterns end in (?![\\s\\S]), so a trailing newline fails in every binding.",
+    ),
+    # Whitespace beyond ASCII (#401 review): every binding reads a schema's whitespace
+    # class as str.isspace does, so Java (whose \\s is ASCII-only) agrees with Python.
+    *(
+        (
+            f"lane-state-name-{where}-{label}",
+            _json_line(_lane(to_lane=name)),
+            CTX,
+            f"Mapped, but not valid: a state name with {char_name} {where_text} "
+            "is refused by every binding.",
+        )
+        for label, char, char_name in _NON_ASCII_SPACES
+        for where, where_text, name in (
+            ("inner", "inside", f"in{char}review"),
+            ("leading", "first", f"{char}claimed"),
+            ("trailing", "last", f"claimed{char}"),
+        )
+    ),
+    *(
+        (
+            f"lane-definition-{where}-{label}",
+            _json_line(_lane(definition=dict(_DEFINITION, lifecycle_id=lifecycle_id))),
+            CTX,
+            f"{'Valid' if ok else 'Mapped, but not valid'}: a definition string may hold "
+            f"{char_name} inside but not {where_text}, in every binding.",
+        )
+        for label, char, char_name in _NON_ASCII_SPACES
+        for where, where_text, lifecycle_id, ok in (
+            ("inner", "at an edge", f"software{char}dev", True),
+            ("leading", "first", f"{char}software-dev", False),
+            ("trailing", "last", f"software-dev{char}", False),
+        )
+    ),
+    (
+        "harness-lane-nbsp",
+        _json_line(
+            _envelope(
+                event_type="HarnessObservation",
+                aggregate_id="session/sess-1",
+                payload={
+                    "kind": "presence",
+                    "harness": "claude",
+                    "session_id": "sess-1",
+                    "lane": "in\u00a0review",
+                },
+            )
+        ),
+        None,
+        "Mapped, but not valid: a harness lane is a state name, and NO-BREAK SPACE is a space.",
+    ),
+    (
+        "innerstate-subtask-status-em-space",
+        _json_line(
+            {
+                "event_id": "01J0000000000000000000F004",
+                "kind": "annotation",
+                "wp_id": "WP01",
+                "at": "2026-01-01T00:00:00+00:00",
+                "actor": "claude",
+                "delta": {"subtasks": {"T001": "done\u2003"}},
+            }
+        ),
+        CTX,
+        "Mapped, but not valid: a subtask status is a state name, and EM SPACE is a space.",
     ),
     (
         "nesting-at-the-limit",
