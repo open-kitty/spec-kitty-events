@@ -8,7 +8,7 @@ Covers FR-001, FR-002, FR-003.
 13.0.0 (#397) retired the connector reducer (``reduce_connector_events``,
 ``ReducedConnectorState``, ``ConnectorAnomaly``, ``UserConnectionStatus``) with
 its ``_ALLOWED_TRANSITIONS`` state machine (FR-006): it judged which connector
-transitions were legal and dropped the rest. No consumer folded connector
+transitions were legal and dropped the rest. No consumer found in this repository or core at ``8ac64c4e`` folded connector
 events through it. ``ConnectorState`` stays as the vocabulary of the recorded
 ``ConnectorReconnectedPayload.previous_state`` field.
 """

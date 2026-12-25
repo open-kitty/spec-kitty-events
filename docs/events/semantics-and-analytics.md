@@ -52,7 +52,7 @@ policy: at most three active clarifications per semantic check (later requests
 dropped), a request naming an unrecorded semantic check dropped, anomalies for a
 sense update on an unactivated scope or unobserved term, a strict mode that
 raised on any of them, and a `medium` strictness that no event recorded. No
-consumer folded through it, so 13.0.0 retired it with `ReducedGlossaryState`,
+consumer found in this repository or core at `8ac64c4e` folded through it, so 13.0.0 retired it with `ReducedGlossaryState`,
 `GlossaryAnomaly` and `ClarificationRecord` (#397). The payloads are unchanged.
 
 **Durability.** Journaled.

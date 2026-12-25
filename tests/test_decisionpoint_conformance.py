@@ -164,12 +164,34 @@ _REPLAY_STREAM_SLUGS = [
     "unfoldable-two-deferred",
     "unfoldable-deferred-canceled",
 ]
+_V1_INTERVIEW_STREAM_SLUGS = [
+    "local-only-resolved",
+    "widened-resolved",
+    "widened-closed-locally",
+    "deferred",
+    "canceled",
+    "resolved-other",
+]
+_REPLAY_STREAM_IDS = [f"decisionpoint-replay-{slug}" for slug in _REPLAY_STREAM_SLUGS] + [
+    f"decisionpoint-v1-replay-interview-{slug}" for slug in _V1_INTERVIEW_STREAM_SLUGS
+]
 
 
-@pytest.mark.parametrize("slug", _REPLAY_STREAM_SLUGS)
-def test_replay_stream_validates(slug: str) -> None:
+def test_every_decisionpoint_replay_file_is_listed() -> None:
+    """No stream in the folder escapes the manifest, and so the line check below."""
+    on_disk = {p.name for p in (_FIXTURES_DIR / "decisionpoint" / "replay").glob("*.jsonl")}
+    manifest = json.loads((_FIXTURES_DIR / "manifest.json").read_text())
+    listed = {
+        Path(e["path"]).name
+        for e in manifest["fixtures"]
+        if e["id"] in _REPLAY_STREAM_IDS and e["path"].startswith("decisionpoint/replay/")
+    }
+    assert on_disk == listed
+
+
+@pytest.mark.parametrize("stream_id", _REPLAY_STREAM_IDS)
+def test_replay_stream_validates(stream_id: str) -> None:
     """Each JSONL line of the stream is a valid DecisionPoint envelope."""
-    stream_id = f"decisionpoint-replay-{slug}"
     raw = load_replay_stream(stream_id)
     assert raw, stream_id
     for event_dict in raw:

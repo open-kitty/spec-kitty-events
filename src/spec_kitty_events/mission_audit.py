@@ -8,7 +8,7 @@ the Mission Audit Lifecycle contract.
 derived ``AuditStatus`` / ``TERMINAL_AUDIT_STATUSES``. It decided that a completed
 or failed audit ended the record (later events dropped as
 ``event_after_terminal``) and that a terminal event resolved every pending
-decision: audit lifecycle rules, not record facts. No consumer folded audits
+decision: audit lifecycle rules, not record facts. No consumer found in this repository or core at ``8ac64c4e`` folded audits
 through it; the payload contracts are unchanged.
 """
 

@@ -2,7 +2,7 @@
 title: spec-kitty-events documentation
 description: Documentation home for the Spec Kitty event contracts — the envelope, event families, reducers and compatibility policy — and the events-domain services it ships.
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 kind: Hub
 okf_version: "0.2"
 ---
@@ -11,7 +11,7 @@ okf_version: "0.2"
 
 `spec-kitty-events` is the **event-contract surface** of Spec Kitty. It owns the
 CloudEvents-shaped envelope, the payload schemas for every event family, the pure reducers
-that fold an event stream into state, the packaged conformance fixtures and the
+some families ship to fold an event stream into a factual view, the packaged conformance fixtures and the
 compatibility policy. It is the event-contract repository of the
 [Build Kitty](/context/#the-build-kitty-product-line) product line — the free Spec Kitty CLI
 and its extension surface.
@@ -36,8 +36,8 @@ in [`_meta/sections.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/
 - **New to the package?** Read [Context](/context/) for what it is, where it sits in the
   product lines, and the producer → contract → consumer model.
 - **Looking for a specific event?** [Event families](/events/) groups every family by
-  concern, each with its event types, payloads, generated schema pages and reducer; the
-  normative envelope is under [The envelope](/api/envelope/).
+  concern, each with its event types, payloads, generated schema pages and, where it has
+  one, its reducer; the normative envelope is under [The envelope](/api/envelope/).
 - **Integrating as a consumer?** [API & Contracts](/api/) is the envelope, the Python
   package surface, the lane vocabulary, the versioning policy and the strict profile.
 - **Operating or calling the services?** [Service APIs](/api/services/) introduces the read

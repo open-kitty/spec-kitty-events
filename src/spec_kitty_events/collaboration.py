@@ -10,7 +10,7 @@ presence lifecycle of its own: events from a departed or non-rostered
 participant were dropped (or raised in strict mode), a duplicate invite or join
 and a leave without a roster entry were refused, and an acknowledgement or a
 completion without its warning or start was an integrity error. Those are
-presence-lifecycle rules, not record facts, and no consumer folded through it.
+presence-lifecycle rules, not record facts, and no consumer found in this repository or core at ``8ac64c4e`` folded through it.
 """
 
 from __future__ import annotations

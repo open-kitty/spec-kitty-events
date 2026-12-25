@@ -54,10 +54,11 @@ own: it dropped, or in strict mode raised `UnknownParticipantError` for, events
 from a departed or non-rostered participant, refused a duplicate invite or join
 and a leave without a roster entry, and treated an acknowledgement of an
 unknown warning or a completion without its start as an integrity error. Those
-are presence-lifecycle rules, not record facts. No consumer folded through it,
+are presence-lifecycle rules, not record facts. No consumer found in this repository or core at `8ac64c4e` folded through it,
 so 13.0.0 retired it with `ReducedCollaborationState`, `CollaborationAnomaly`,
 `WarningEntry`, `DecisionEntry`, `CommentEntry` and `UnknownParticipantError`
-(#397). The payloads and identity models are unchanged.
+(#397). The SaaS, which this repository's planning names as a roster reader, was not checked;
+see `COMPATIBILITY.md`, 13.0.0, "Consumer search". The payloads and identity models are unchanged.
 
 **Durability.** Journaled; the
 live view projects presence and focus onto the Zeitgeist relay as volatile

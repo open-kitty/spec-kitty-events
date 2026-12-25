@@ -145,9 +145,10 @@ vocabulary of `ConnectorReconnectedPayload.previous_state`; `HealthStatus`
 **No reducer (13.0.0).** Up to 12.x, `reduce_connector_events` folded these
 events into a `ReducedConnectorState` through an allowed-transition state
 machine (`_ALLOWED_TRANSITIONS`), dropping any event it judged illegal, and kept
-a `UserConnectionStatus` roster. No consumer folded connectors through it, so
+a `UserConnectionStatus` roster. No consumer found in this repository or core at `8ac64c4e` folded connectors through it, so
 13.0.0 retired it with `ConnectorAnomaly`, `UserConnectionStatus` and
-`ReducedConnectorState` (#397).
+`ReducedConnectorState` (#397). spec-kitty-tracker and the SaaS, which this repository's planning names as
+consumers, were not checked; see `COMPATIBILITY.md`, 13.0.0, "Consumer search".
 
 **Durability.** Journaled.
 

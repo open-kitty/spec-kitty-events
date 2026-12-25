@@ -10,7 +10,7 @@ histories) it applied glossary policy: a cap of three active clarifications per
 semantic check (later requests dropped), refusal of a request naming an
 unrecorded semantic check, anomalies for a sense update on an unactivated scope
 or unobserved term, a strict mode that raised on any of them, and a default
-``medium`` strictness no event recorded. No consumer folded through it.
+``medium`` strictness no event recorded. No consumer found in this repository or core at ``8ac64c4e`` folded through it.
 
 The eight core-emitted payloads (``GlossaryScopeActivated`` ...
 ``StepCheckpointed``) mirror the records spec-kitty core's glossary builders

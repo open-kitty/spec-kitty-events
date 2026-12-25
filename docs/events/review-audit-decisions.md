@@ -49,7 +49,7 @@ refused events after `overridden`, and chose which of several
 `DecisionPointResolved` events stands (`DECISION_POINT_TERMINAL_REOPEN`, the
 deferred-to-resolved reopen, and `unfoldable_terminal_combination`). That is a
 second decision executor carrying authorisation semantics, which belong to the
-applicable definition and its executor. No consumer folded decisions through
+applicable definition and its executor. No consumer found in this repository or core at `8ac64c4e` folded decisions through
 it, so 13.0.0 retired the reducers with `DecisionPointState`,
 `DecisionPointAnomaly`, `ReducedDecisionPointState`, `DecisionPointFoldError`
 and `DECISION_POINT_TERMINAL_REOPEN` (#397). The payloads still validate every
@@ -99,7 +99,7 @@ events into a `ReducedMissionAuditState` with a derived `AuditStatus`: it
 treated `completed` and `failed` as terminal (`TERMINAL_AUDIT_STATUSES`),
 reported later events as `event_after_terminal` and dropped them, and cleared
 every pending decision on a terminal event. Those are audit lifecycle rules,
-not record facts. No consumer folded audits through it, so 13.0.0 retired it
+not record facts. No consumer found in this repository or core at `8ac64c4e` folded audits through it, so 13.0.0 retired it
 with `AuditStatus`, `TERMINAL_AUDIT_STATUSES`, `PendingDecision`,
 `MissionAuditAnomaly` and `ReducedMissionAuditState` (#397).
 
