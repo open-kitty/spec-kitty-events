@@ -277,7 +277,11 @@ class ReducedMissionRunState(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     run_id: Optional[str] = Field(
-        default=None, description="Run ID of the first event with a valid payload"
+        default=None,
+        description=(
+            "Run ID of the first recorded MissionRunStarted; without one, of the first "
+            "event with a valid payload"
+        ),
     )
     mission_type: Optional[str] = Field(
         default=None, description="Mission workflow/template type from MissionRunStarted"
@@ -321,6 +325,30 @@ _PAYLOAD_MODELS: Dict[str, type[BaseModel]] = {
 }
 
 
+def _valid_payload(event: Event) -> Optional[Any]:
+    """The event's payload model, or ``None`` when it does not validate."""
+    try:
+        return _PAYLOAD_MODELS[event.event_type](**event.payload)
+    except Exception:
+        return None
+
+
+def _identify_run(events: Sequence[Event]) -> Optional[str]:
+    """The run the view is about: the first recorded start, else the first valid event."""
+    fallback: Optional[str] = None
+    for event in events:
+        if event.event_type == NEXT_STEP_PLANNED:
+            continue
+        payload = _valid_payload(event)
+        if payload is None:
+            continue
+        if isinstance(payload, MissionRunStartedPayload):
+            return payload.run_id
+        if fallback is None:
+            fallback = payload.run_id
+    return fallback
+
+
 def reduce_mission_next_events(
     events: Sequence[Event],
 ) -> ReducedMissionRunState:
@@ -336,9 +364,12 @@ def reduce_mission_next_events(
 
     The view records what was recorded, in order (13.0.0, #397):
 
-    * ``run_id`` is the run of the first event with a valid payload. An event
-      naming another run belongs to another record: it is reported as a
-      ``run_id mismatch`` and not applied (correlation).
+    * ``run_id`` is the run of the first recorded ``MissionRunStarted`` with a
+      valid payload; when no start is recorded, the run of the first event with
+      a valid payload. An event naming another run belongs to another record:
+      it is reported as a ``run_id mismatch`` and not applied (correlation).
+      A stray event of another run that sorts first therefore cannot take the
+      view over from the run that was started.
     * ``run_status`` follows the latest recorded ``MissionRunStarted`` /
       ``MissionRunCompleted``; ``mission_type`` the latest ``MissionRunStarted``.
     * ``current_step_id`` is the latest issued step, cleared once that step's
@@ -372,7 +403,7 @@ def reduce_mission_next_events(
     unique_events = dedup_events(sorted_events)
 
     # 4. Apply (mutable intermediates)
-    run_id: Optional[str] = None
+    run_id: Optional[str] = _identify_run(unique_events)
     mission_type: Optional[str] = None
     run_status: Optional[MissionRunStatus] = None
     current_step_id: Optional[str] = None
@@ -400,9 +431,7 @@ def reduce_mission_next_events(
             )
             continue
 
-        if run_id is None:
-            run_id = payload.run_id
-        elif payload.run_id != run_id:
+        if payload.run_id != run_id:
             anomalies.append(
                 MissionNextAnomaly(
                     event_id=event.event_id,
