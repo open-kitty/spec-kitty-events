@@ -11,7 +11,6 @@ from spec_kitty_events import (
     DoneEvidence,
     Event,
     ExecutionMode,
-    Lane,
     RepoEvidence,
     ReviewVerdict,
     StatusTransitionPayload,
@@ -61,71 +60,6 @@ VALID_TRANSITION_DATA: dict = {
     "actor": "agent-1",
     "execution_mode": "worktree",
 }
-
-
-# ---------------------------------------------------------------------------
-# Lane enum
-# ---------------------------------------------------------------------------
-
-
-class TestLane:
-    """Test Lane enum members and string behavior."""
-
-    def test_planned_value(self) -> None:
-        assert Lane.PLANNED.value == "planned"
-
-    def test_claimed_value(self) -> None:
-        assert Lane.CLAIMED.value == "claimed"
-
-    def test_in_progress_value(self) -> None:
-        assert Lane.IN_PROGRESS.value == "in_progress"
-
-    def test_for_review_value(self) -> None:
-        assert Lane.FOR_REVIEW.value == "for_review"
-
-    def test_approved_value(self) -> None:
-        assert Lane.APPROVED.value == "approved"
-
-    def test_done_value(self) -> None:
-        assert Lane.DONE.value == "done"
-
-    def test_blocked_value(self) -> None:
-        assert Lane.BLOCKED.value == "blocked"
-
-    def test_canceled_value(self) -> None:
-        assert Lane.CANCELED.value == "canceled"
-
-    def test_in_review_value(self) -> None:
-        assert Lane.IN_REVIEW.value == "in_review"
-
-    def test_all_members(self) -> None:
-        # IN_REVIEW was added to the canonical vocabulary in mission
-        # teamspace-event-contract-foundation-01KQHDE4 (WP01).
-        # GENESIS (non-display pre-finalize origin lane) was added in the 6.0.0
-        # major release (mission wp-lane-state-machine-fsm-01KTGZAZ, WP04).
-        assert len(Lane) == 10
-        assert Lane.GENESIS.value == "genesis"
-
-    def test_string_equality(self) -> None:
-        assert Lane.PLANNED == "planned"
-        assert Lane.DONE == "done"
-
-    def test_iteration_yields_all(self) -> None:
-        values = [m.value for m in Lane]
-        assert "genesis" in values
-        assert "approved" in values
-        assert "planned" in values
-        assert "canceled" in values
-        assert "in_review" in values
-        assert len(values) == 10
-
-    def test_from_value(self) -> None:
-        assert Lane("planned") is Lane.PLANNED
-        assert Lane("in_progress") is Lane.IN_PROGRESS
-
-    def test_invalid_value_raises(self) -> None:
-        with pytest.raises(ValueError):
-            Lane("nonexistent")
 
 
 # ---------------------------------------------------------------------------
@@ -456,8 +390,8 @@ class TestTransitionError:
 
 
 def _make_payload(
-    from_lane: str | None = Lane.PLANNED,
-    to_lane: str = Lane.CLAIMED,
+    from_lane: str | None = "planned",
+    to_lane: str = "claimed",
     force: bool = False,
     reason: str | None = None,
     review_ref: str | None = None,
@@ -484,18 +418,6 @@ def _make_evidence() -> DoneEvidence:
         verification=[],
         review=ReviewVerdict(reviewer="alice", verdict="approved"),
     )
-
-
-class TestGenesisLane:
-    """The genesis non-display origin lane (added in 6.0.0).
-
-    An unseeded work-package derives as ``genesis`` until ``finalize-tasks``
-    seeds it to ``planned``. ``genesis`` is producer-side only.
-    """
-
-    def test_genesis_is_an_enum_member(self) -> None:
-        assert Lane.GENESIS.value == "genesis"
-        assert Lane("genesis") is Lane.GENESIS
 
 
 # ---------------------------------------------------------------------------
@@ -548,25 +470,23 @@ class TestStatusEventSortKey:
     """Test status_event_sort_key function."""
 
     def test_sort_by_lamport_clock(self) -> None:
-        e1 = _make_event("01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1)
-        e2 = _make_event("01HV0000000000000000000002", "WP01", Lane.PLANNED, Lane.CLAIMED, 2)
+        e1 = _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1)
+        e2 = _make_event("01HV0000000000000000000002", "WP01", "planned", "claimed", 2)
         assert status_event_sort_key(e1) < status_event_sort_key(e2)
 
     def test_tiebreak_by_timestamp(self) -> None:
         t1 = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
         t2 = datetime(2026, 1, 1, 0, 0, 1, tzinfo=timezone.utc)
-        e1 = _make_event("01HV0000000000000000000002", "WP01", None, Lane.PLANNED, 1, timestamp=t1)
+        e1 = _make_event("01HV0000000000000000000002", "WP01", None, "planned", 1, timestamp=t1)
         e2 = _make_event(
-            "01HV0000000000000000000001", "WP01", Lane.PLANNED, Lane.CLAIMED, 1, timestamp=t2
+            "01HV0000000000000000000001", "WP01", "planned", "claimed", 1, timestamp=t2
         )
         assert status_event_sort_key(e1) < status_event_sort_key(e2)
 
     def test_tiebreak_by_event_id(self) -> None:
         t = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
-        e1 = _make_event("01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=t)
-        e2 = _make_event(
-            "01HV0000000000000000000002", "WP01", Lane.PLANNED, Lane.CLAIMED, 1, timestamp=t
-        )
+        e1 = _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1, timestamp=t)
+        e2 = _make_event("01HV0000000000000000000002", "WP01", "planned", "claimed", 1, timestamp=t)
         assert status_event_sort_key(e1) < status_event_sort_key(e2)
 
 
@@ -574,8 +494,8 @@ class TestDedupEvents:
     """Test dedup_events function."""
 
     def test_removes_duplicates(self) -> None:
-        e1 = _make_event("01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1)
-        e2 = _make_event("01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1)
+        e1 = _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1)
+        e2 = _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1)
         result = dedup_events([e1, e2])
         assert len(result) == 1
         assert result[0] is e1
@@ -583,15 +503,15 @@ class TestDedupEvents:
     def test_preserves_first_occurrence(self) -> None:
         t1 = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
         t2 = datetime(2026, 1, 1, 0, 0, 1, tzinfo=timezone.utc)
-        e1 = _make_event("01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=t1)
-        e2 = _make_event("01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 2, timestamp=t2)
+        e1 = _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1, timestamp=t1)
+        e2 = _make_event("01HV0000000000000000000001", "WP01", None, "planned", 2, timestamp=t2)
         result = dedup_events([e1, e2])
         assert len(result) == 1
         assert result[0].timestamp == t1
 
     def test_no_duplicates_passthrough(self) -> None:
-        e1 = _make_event("01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1)
-        e2 = _make_event("01HV0000000000000000000002", "WP01", Lane.PLANNED, Lane.CLAIMED, 2)
+        e1 = _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1)
+        e2 = _make_event("01HV0000000000000000000002", "WP01", "planned", "claimed", 2)
         result = dedup_events([e1, e2])
         assert len(result) == 2
 
@@ -617,46 +537,44 @@ class TestReduceStatusEvents:
             review=ReviewVerdict(reviewer="alice", verdict="approved"),
         )
         events = [
-            _make_event(
-                "01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
+            _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1, timestamp=base_t),
             _make_event(
                 "01HV0000000000000000000002",
                 "WP01",
-                Lane.PLANNED,
-                Lane.CLAIMED,
+                "planned",
+                "claimed",
                 2,
                 timestamp=base_t + timedelta(seconds=1),
             ),
             _make_event(
                 "01HV0000000000000000000003",
                 "WP01",
-                Lane.CLAIMED,
-                Lane.IN_PROGRESS,
+                "claimed",
+                "in_progress",
                 3,
                 timestamp=base_t + timedelta(seconds=2),
             ),
             _make_event(
                 "01HV0000000000000000000004",
                 "WP01",
-                Lane.IN_PROGRESS,
-                Lane.FOR_REVIEW,
+                "in_progress",
+                "for_review",
                 4,
                 timestamp=base_t + timedelta(seconds=3),
             ),
             _make_event(
                 "01HV0000000000000000000005",
                 "WP01",
-                Lane.FOR_REVIEW,
-                Lane.IN_REVIEW,
+                "for_review",
+                "in_review",
                 5,
                 timestamp=base_t + timedelta(seconds=4),
             ),
             _make_event(
                 "01HV0000000000000000000007",
                 "WP01",
-                Lane.IN_REVIEW,
-                Lane.APPROVED,
+                "in_review",
+                "approved",
                 6,
                 timestamp=base_t + timedelta(seconds=5),
                 evidence=evidence,
@@ -664,8 +582,8 @@ class TestReduceStatusEvents:
             _make_event(
                 "01HV0000000000000000000006",
                 "WP01",
-                Lane.APPROVED,
-                Lane.DONE,
+                "approved",
+                "done",
                 7,
                 timestamp=base_t + timedelta(seconds=6),
                 evidence=evidence,
@@ -674,7 +592,7 @@ class TestReduceStatusEvents:
         result = reduce_status_events(events)
         assert "WP01" in result.wp_states
         state = result.wp_states["WP01"]
-        assert state.current_lane == Lane.DONE
+        assert state.current_lane == "done"
         assert state.last_event_id == "01HV0000000000000000000006"
         assert state.evidence is not None
         assert result.anomalies == []
@@ -689,10 +607,10 @@ class TestReduceStatusEvents:
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
         evidence = _make_evidence()
         steps = [
-            (None, Lane.PLANNED),
-            (Lane.PLANNED, Lane.CLAIMED),
-            (Lane.CLAIMED, Lane.IN_PROGRESS),
-            (Lane.IN_PROGRESS, Lane.FOR_REVIEW),
+            (None, "planned"),
+            ("planned", "claimed"),
+            ("claimed", "in_progress"),
+            ("in_progress", "for_review"),
         ]
         events = [
             _make_event(
@@ -709,8 +627,8 @@ class TestReduceStatusEvents:
             _make_event(
                 "01HV00000000000000000D0009",
                 "WP01",
-                Lane.FOR_REVIEW,
-                Lane.DONE,
+                "for_review",
+                "done",
                 9,
                 timestamp=base_t + timedelta(seconds=9),
                 evidence=evidence,
@@ -718,81 +636,77 @@ class TestReduceStatusEvents:
         )
         result = reduce_status_events(events)
         assert result.anomalies == []
-        assert result.wp_states["WP01"].current_lane == Lane.DONE
+        assert result.wp_states["WP01"].current_lane == "done"
         assert result.wp_states["WP01"].evidence == evidence
 
     def test_reducer_preserves_approved_without_done(self) -> None:
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
         evidence = _make_evidence()
         events = [
-            _make_event(
-                "01HV0000000000000000000101", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
+            _make_event("01HV0000000000000000000101", "WP01", None, "planned", 1, timestamp=base_t),
             _make_event(
                 "01HV0000000000000000000102",
                 "WP01",
-                Lane.PLANNED,
-                Lane.CLAIMED,
+                "planned",
+                "claimed",
                 2,
                 timestamp=base_t + timedelta(seconds=1),
             ),
             _make_event(
                 "01HV0000000000000000000103",
                 "WP01",
-                Lane.CLAIMED,
-                Lane.IN_PROGRESS,
+                "claimed",
+                "in_progress",
                 3,
                 timestamp=base_t + timedelta(seconds=2),
             ),
             _make_event(
                 "01HV0000000000000000000104",
                 "WP01",
-                Lane.IN_PROGRESS,
-                Lane.APPROVED,
+                "in_progress",
+                "approved",
                 4,
                 timestamp=base_t + timedelta(seconds=3),
                 evidence=evidence,
             ),
         ]
         result = reduce_status_events(events)
-        assert result.wp_states["WP01"].current_lane == Lane.APPROVED
+        assert result.wp_states["WP01"].current_lane == "approved"
 
     def test_multiple_wps(self) -> None:
         """Interleaved events for WP01 and WP02."""
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
         events = [
-            _make_event(
-                "01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
+            _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1, timestamp=base_t),
             _make_event(
                 "01HV0000000000000000000002",
                 "WP02",
                 None,
-                Lane.PLANNED,
+                "planned",
                 2,
                 timestamp=base_t + timedelta(seconds=1),
             ),
             _make_event(
                 "01HV0000000000000000000003",
                 "WP01",
-                Lane.PLANNED,
-                Lane.CLAIMED,
+                "planned",
+                "claimed",
                 3,
                 timestamp=base_t + timedelta(seconds=2),
             ),
             _make_event(
                 "01HV0000000000000000000004",
                 "WP02",
-                Lane.PLANNED,
-                Lane.CLAIMED,
+                "planned",
+                "claimed",
                 4,
                 timestamp=base_t + timedelta(seconds=3),
             ),
         ]
         result = reduce_status_events(events)
         assert len(result.wp_states) == 2
-        assert result.wp_states["WP01"].current_lane == Lane.CLAIMED
-        assert result.wp_states["WP02"].current_lane == Lane.CLAIMED
+        assert result.wp_states["WP01"].current_lane == "claimed"
+        assert result.wp_states["WP02"].current_lane == "claimed"
 
     def test_empty_events(self) -> None:
         result = reduce_status_events([])
@@ -849,42 +763,36 @@ class TestReduceStatusEvents:
     def test_from_lane_mismatch_flagged(self) -> None:
         """Event claims from_lane=claimed when WP is in planned -> anomaly."""
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        e1 = _make_event(
-            "01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-        )
+        e1 = _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1, timestamp=base_t)
         # Claims from_lane=claimed but WP is actually in planned
         e2 = _make_event(
             "01HV0000000000000000000002",
             "WP01",
-            Lane.CLAIMED,
-            Lane.IN_PROGRESS,
+            "claimed",
+            "in_progress",
             2,
             timestamp=base_t + timedelta(seconds=1),
         )
         result = reduce_status_events([e1, e2])
         assert len(result.anomalies) == 1
         assert "discontinuous" in result.anomalies[0].reason
-        assert result.wp_states["WP01"].current_lane == Lane.PLANNED
+        assert result.wp_states["WP01"].current_lane == "planned"
 
     def test_event_count_correct(self) -> None:
         """Verify count matches unique status events."""
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
         events = [
-            _make_event(
-                "01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
+            _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1, timestamp=base_t),
             _make_event(
                 "01HV0000000000000000000002",
                 "WP01",
-                Lane.PLANNED,
-                Lane.CLAIMED,
+                "planned",
+                "claimed",
                 2,
                 timestamp=base_t + timedelta(seconds=1),
             ),
             # Duplicate of first event
-            _make_event(
-                "01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
+            _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1, timestamp=base_t),
         ]
         result = reduce_status_events(events)
         assert result.event_count == 2  # deduped
@@ -893,14 +801,12 @@ class TestReduceStatusEvents:
         """Verify it's the last event in sorted order."""
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
         events = [
-            _make_event(
-                "01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
+            _make_event("01HV0000000000000000000001", "WP01", None, "planned", 1, timestamp=base_t),
             _make_event(
                 "01HV0000000000000000000002",
                 "WP01",
-                Lane.PLANNED,
-                Lane.CLAIMED,
+                "planned",
+                "claimed",
                 2,
                 timestamp=base_t + timedelta(seconds=1),
             ),
@@ -1037,7 +943,7 @@ class TestStatusTransitionPayloadActor:
             wp_id="WP01",
             definition=DEFINITION,  # type: ignore[arg-type]
             from_lane=None,
-            to_lane=Lane.PLANNED,
+            to_lane="planned",
             actor="claude",
             execution_mode=ExecutionMode.WORKTREE,
         )
@@ -1050,7 +956,7 @@ class TestStatusTransitionPayloadActor:
             wp_id="WP01",
             definition=DEFINITION,  # type: ignore[arg-type]
             from_lane=None,
-            to_lane=Lane.PLANNED,
+            to_lane="planned",
             actor={"role": "implementer", "profile": "implementer", "tool": "claude-code"},
             execution_mode=ExecutionMode.WORKTREE,
         )
@@ -1062,7 +968,7 @@ class TestStatusTransitionPayloadActor:
             wp_id="WP01",
             definition=DEFINITION,  # type: ignore[arg-type]
             from_lane=None,
-            to_lane=Lane.PLANNED,
+            to_lane="planned",
             actor={"role": "a", "profile": "b"},
             execution_mode=ExecutionMode.WORKTREE,
         )
@@ -1074,7 +980,7 @@ class TestStatusTransitionPayloadActor:
             wp_id="WP01",
             definition=DEFINITION,  # type: ignore[arg-type]
             from_lane=None,
-            to_lane=Lane.PLANNED,
+            to_lane="planned",
             actor={"tool": "cli", "model": "claude-sonnet"},
             execution_mode=ExecutionMode.WORKTREE,
         )
@@ -1086,7 +992,7 @@ class TestStatusTransitionPayloadActor:
                 mission_slug="m",
                 wp_id="WP01",
                 from_lane=None,
-                to_lane=Lane.PLANNED,
+                to_lane="planned",
                 actor={},
                 execution_mode=ExecutionMode.WORKTREE,
             )

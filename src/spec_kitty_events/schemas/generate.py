@@ -14,10 +14,7 @@ from pydantic import BaseModel
 # Import all models to generate schemas for
 from spec_kitty_events.models import Event
 from spec_kitty_events.operational_fact import OperationalFact
-from spec_kitty_events.status import (
-    Lane,
-    StatusTransitionPayload,
-)
+from spec_kitty_events.status import StatusTransitionPayload
 from spec_kitty_events.lifecycle import (
     MissionCreatedPayload,
     MissionClosedPayload,
@@ -335,9 +332,7 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
 ]
 
 # Enums (use TypeAdapter)
-ENUM_TYPES: List[tuple[str, type]] = [
-    ("lane", Lane),
-]
+ENUM_TYPES: List[tuple[str, type]] = []
 
 # Discriminated-union payloads (V1): use TypeAdapter.json_schema() to emit oneOf
 # Each entry: (schema_name, TypeAdapter_instance)

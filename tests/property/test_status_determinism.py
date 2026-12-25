@@ -10,7 +10,6 @@ from ulid import ULID
 
 from spec_kitty_events import (
     Event,
-    Lane,
     ExecutionMode,
     StatusTransitionPayload,
     WP_STATUS_CHANGED,
@@ -32,10 +31,10 @@ _PROJECT_UUID = uuid.UUID("12345678-1234-1234-1234-123456789012")
 def _make_lifecycle_events(wp_id: str, base_clock: int = 1) -> List[Event]:
     """Create a valid lifecycle for a WP: planned -> claimed -> in_progress -> for_review."""
     transitions = [
-        (None, Lane.PLANNED),
-        (Lane.PLANNED, Lane.CLAIMED),
-        (Lane.CLAIMED, Lane.IN_PROGRESS),
-        (Lane.IN_PROGRESS, Lane.FOR_REVIEW),
+        (None, "planned"),
+        ("planned", "claimed"),
+        ("claimed", "in_progress"),
+        ("in_progress", "for_review"),
     ]
     events: List[Event] = []
     for i, (from_l, to_l) in enumerate(transitions):

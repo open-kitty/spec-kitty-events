@@ -138,7 +138,6 @@
         "factory_attempt_ref.schema.json",
         "file_action.schema.json",
         "focus_target.schema.json",
-        "lane.schema.json",
         "local_namespace_tuple.schema.json",
         "mission_identity.schema.json",
         "participant_external_refs.schema.json",

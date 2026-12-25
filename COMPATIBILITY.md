@@ -96,8 +96,10 @@ touched, and a `12.x` release of this package still reads them.
   `NON_DISPLAY_LANES`, `DISPLAY_LANES`, `LANE_ALIASES` (the `doing` alias), `normalize_lane`,
   `is_bootstrap_planned_event`, `StatusTransitionPayload.referenced`, the `approved`/`done`
   evidence rule, and in `reduce_status_events` the `force` exemption, the bootstrap-planned rule
-  and the rollback-last ordering of a concurrent group. `Lane` itself stays, no longer a payload
-  or state type of a status row; #382 (section below) removes its other uses but one.
+  and the rollback-last ordering of a concurrent group. `Lane` itself stayed here, no longer a payload
+  or state type of a status row; #382 (section below) removes its other uses but one, and #380
+  removes the enum with that last user (section "the 12.x status-transition parity corpus
+  removed", below).
 - **Behaviour changes in the snapshot** (`State`), against #377's referenced fold:
   - `summary` counts only the states held, each under its own name. It no longer lists the nine
     incumbent lanes with `0`: an empty log's `summary` is `{}`;
@@ -111,16 +113,11 @@ touched, and a `12.x` release of this package still reads them.
 - **This repository's own logs.** 39 of the 40 `kitty-specs/*/status.events.jsonl` files (this
   mission's own included) now raise `Events12LogError`; nothing in the repository reduces them.
 
-**Not yet aligned (owned by #387).**
-- **The Events services.** Until #387 lands, the released read and write services accept and write
-  status rows without `definition`, which this package refuses, and the read service does not see
-  `definition`. `StatusReducer.PORTED_EVENTS_VERSION` `13.0.0` therefore attests no parity with
-  the `13.0.0` package. #387 brings both services onto this rule, with `EVENTS_12_LOG`.
-- **A lane-rule leftover in the package.** The status-transition parity corpus
-  (`conformance/status_transition_parity/`, `conformance/parity_corpus.py` with its `LEGAL_EDGES`
-  edge set, and `conformance/test_status_transition_parity.py`) still ships in the packaged gate
-  and the wheel. It describes the 12.x write authority's lane rules, which this package no longer
-  applies; the services' tests still read it. #387 removes it.
+**Aligned by #387 (#380), also in `13.0.0`.** The read and write services refuse a log holding a
+row without `definition` with the same code, `EVENTS_12_LOG`, and fold by the same continuity rule
+(`service/CHANGELOG.md`). The status-transition parity corpus, the 12.x lane-rule leftover that
+still shipped with #396, is removed (section "the 12.x status-transition parity corpus removed",
+below).
 
 **Fixtures** (conformance manifest):
 - Removed: the 12.x status-diary replays (`status-diary-replay-*`: fresh-mission, every-lane,
@@ -147,7 +144,7 @@ touched, and a `12.x` release of this package still reads them.
 - The package's write-fold differential (`scripts/conformance/generate_fold_differential.py`,
   `tests/test_fold_differential.py`) is removed with the 12.x fold it compared. Its committed
   cases under `service/command-cli/src/test/resources/fold-differential/` and the Java
-  `FoldDifferentialTest` are frozen until #387 removes them.
+  `FoldDifferentialTest` are removed with them by #387 (#380).
 
 **Migration**
 
@@ -155,8 +152,8 @@ touched, and a `12.x` release of this package still reads them.
   conversion is provided; the package does not rewrite history.
 - **Core** writes `definition` on every row from `13` on (Core's rebuild, S1b), and must not write
   a row without it: the whole log becomes unreadable to `13`.
-- **The Events services** will follow the same ruling and refuse with the same code,
-  `EVENTS_12_LOG` (#387; see "Not yet aligned" above).
+- **The Events services** follow the same ruling and refuse with the same code,
+  `EVENTS_12_LOG` (#387, #380; see "Aligned by #387" above).
 - **Readers of `State`, `WPState`, `ReducedStatus`, `TransitionAnomaly`:** states are open names
   (`str`), `definition` is always present, `summary` holds only the states held, and an
   annotation-only work package has `lane: null`.
@@ -250,9 +247,10 @@ longer reads.
   `not_applicable` as written. Core keeps
   `_SUBTASK_NOT_APPLICABLE` as an input alias of its `SKIPPED` (`specify_cli/status/models.py`), so
   Core's handling of it is its own.
-- **`Lane`** stays in `spec_kitty_events.status` with one user: the coverage target of the
-  status-transition parity corpus (`conformance.parity_corpus`). No recordable payload or
-  producer-contract schema names it.
+- **`Lane`** stayed in `spec_kitty_events.status` here with one user, the coverage target of the
+  status-transition parity corpus (`conformance.parity_corpus`); no recordable payload or
+  producer-contract schema names it. #380 removes the corpus and the enum with it (section "the
+  12.x status-transition parity corpus removed", below).
 
 **Fixtures**
 
@@ -468,8 +466,9 @@ ledgers of the services (12 more are malformed by design), one reduces different
   and the write service's `TransitionFold` (`service/command-cli`).
   `StatusReducer.PORTED_EVENTS_VERSION` and the conformance manifest move to `13.0.0`, so the
   release gate (`scripts/release/check_service_events_version.py`) accepts a `service-v*` tag cut
-  against this package. The write service's transition rules (`LaneMachine`, `Guards`) are
-  unchanged: they copy core's lane machine and already accepted the three edges unforced.
+  against this package. The write service's transition rules (`LaneMachine`, `Guards`) were
+  unchanged by this; they are removed from the service in the same service release (#380,
+  "Ledger checks only").
 
 Unaffected: the envelope and its `schema_version` (`3.0.0`), the payload fields, the edge table,
 the `Lane` values, `reduce_status_events`' strict `from_lane` check, the Java binding's code, and
@@ -663,12 +662,13 @@ Fixtures:
     `diary.reduce`, without saying so.
 
   `StatusReducer.PORTED_EVENTS_VERSION` stays `13.0.0`. As #377 shipped it attested parity for
-  rows without `definition`; since #396 the package refuses those rows, so until #387 lands the
-  pin attests no parity with the package (see the #396 section, "Not yet aligned"). The
+  rows without `definition`; since #396 the package refuses those rows, and #387 (#380, in the
+  same release) brings both services onto that rule (see the #396 section, "Aligned by #387"). The
   services' contracts (`contracts/mission-status`, `contracts/mission-write`) keep the closed
   nine-lane vocabulary. How the services carry referenced rows is service-line work on their own
   contracts, and is not decided here.
-  command-cli's `LaneMachine` and guards are not extended (ADR-0008 §8).
+  command-cli's `LaneMachine` and guards are not extended (ADR-0008 §8); under the Operator's
+  later ruling "Ledger checks only" (25 December 2026, #380) the service runs them on no row.
 - Not attempted: lifecycle evaluation, any mapping to the nine lanes, a shared terminal or
   outcome vocabulary, and override representation (ADR-0008 §6).
 
@@ -849,8 +849,8 @@ record.
 (#396 then removes the 12.x fold and its goldens); the envelope and its `schema_version`
 (`3.0.0`); every payload field and every generated schema;
 the producer contract; the `Lane` values; the Java binding (it never ported the rules). The
-services' write authority (`service/command-cli` `LaneMachine` and guards) is service-line work
-and is not changed by this package change.
+services' write authority (`service/command-cli` `LaneMachine` and guards) is service-line work,
+not changed by this package change; #380 removes it on the service line (`service/CHANGELOG.md`).
 
 **Fixtures** (conformance manifest):
 - Renamed `-invalid` to `-valid` and moved to `edge_cases/valid/` (payload unchanged,
@@ -864,7 +864,8 @@ and is not changed by this package change.
   and `wp-status-changed-unforced-approved-to-in-progress-missing-review-ref-invalid`.
 - The executable scenarios `PR-EVENTS-STATUS-TRANSITION-004` to `-006`, which pinned
   `validate_transition`'s edge graph against the status-transition parity corpus, are retired.
-  The corpus itself, and `-001` to `-003` and `-007`, are unchanged.
+  The corpus, with `-001` to `-003` and `-007`, is removed too, in
+  [its own section](#also-in-1300-the-12x-status-transition-parity-corpus-removed-breaking-packaged-conformance-data-spec-kitty-events380).
 
 **Why major, without deprecation.** Public names are removed, and the conformance gate accepts
 payloads `12.0.0` refused. The one consumer that relied on the package judging legality was the
@@ -1074,6 +1075,39 @@ two of them as consumers: the tracker (`reduce_connector_events`) and the SaaS
   - Nothing else in core imports a removed name.
 - **Any other reader** that needs a mission's, a decision's, an audit's or a connector's state
   folds the recorded events under the rules of the definition that applies.
+
+### Also in `13.0.0`: the 12.x status-transition parity corpus removed (breaking packaged conformance data; spec-kitty-events#380)
+
+Ruled by the Operator on 25 December 2026 ("Ledger checks only"; "Require definition, we will not
+support 12.x versions anymore"). The corpus's 266 cases pinned Core's 12.x lane machine over
+Events 12 logs. Nothing reads them any more: the package no longer judges legality (#394, above),
+and the events write service checks record form and continuity only and refuses Events 12 logs.
+
+**What changed**
+
+- **Removed from the package:** `conformance/status_transition_parity/` (the cases,
+  `case.schema.json`, `unreachable.json` and its README), the loader module
+  `spec_kitty_events.conformance.parity_corpus` (`load_parity_cases`, `load_unreachable`,
+  `load_partial_unreachable`, `coverage`, `ParityCoverage`, `WRITE_REFUSAL_CODES`, `REASON_URNS`
+  and `LEGAL_EDGES`, the 12.x lane edge set), and the packaged
+  runner `conformance/test_status_transition_parity.py`, which `pytest --pyargs
+  spec_kitty_events.conformance` collected.
+- **Removed from the repository:** the executable scenarios `PR-EVENTS-STATUS-TRANSITION-001` to
+  `-003` and `-007`, and `scripts/conformance/generate_transition_parity.py`.
+- **`Lane` removed** (`spec_kitty_events.Lane`, `spec_kitty_events.status.Lane`), with its
+  generated schema `schemas/lane.schema.json` and that schema's page. The corpus was its last
+  user (#396 and #382, above); the package now carries no closed lane vocabulary
+  (`contracts/lane-vocabulary.md`).
+
+**Unchanged:** every other conformance fixture, the `status_append` family and its runner, the
+`status_diary` goldens and `diary.reduce`.
+
+**Migration.** A consumer that imported `parity_corpus` or read the corpus files drops that use.
+There is no replacement: Events no longer pins transition legality, which is Core's. A consumer
+that imported `Lane` defines the names it needs itself or takes them from the applicable
+lifecycle definition. Core at `8ac64c4e` imports `status.Lane` (`status_lanes.py:17`,
+`tasks_transition_core.py:274` and one test, per #382's consumer search); its rebuild onto 13
+(S1b) replaces those imports.
 
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 

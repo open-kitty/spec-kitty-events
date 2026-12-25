@@ -16,7 +16,6 @@ from spec_kitty_events.ordering import canonical_order_key, is_clocked, node_ord
 from spec_kitty_events.status import (
     WP_STATUS_CHANGED,
     ExecutionMode,
-    Lane,
     StatusTransitionPayload,
     reduce_status_events,
     status_event_sort_key,
@@ -133,7 +132,7 @@ def test_unclocked_is_never_concurrent() -> None:
 
 
 def _status_event(
-    event_id: str, from_lane: Optional[Lane], to_lane: Lane, clock: Optional[int], second: int
+    event_id: str, from_lane: Optional[str], to_lane: str, clock: Optional[int], second: int
 ) -> Event:
     payload = StatusTransitionPayload(
         mission_slug="m",
@@ -152,21 +151,21 @@ def _status_event(
 def test_status_unclocked_events_group_as_singletons() -> None:
     """Two unclocked transitions are sequential, not one concurrent group."""
     events = [
-        _status_event("01ARZ3NDEKTSV4RRFFQ69G5FA1", None, Lane.PLANNED, None, 1),
-        _status_event("01ARZ3NDEKTSV4RRFFQ69G5FA2", Lane.PLANNED, Lane.CLAIMED, None, 2),
+        _status_event("01ARZ3NDEKTSV4RRFFQ69G5FA1", None, "planned", None, 1),
+        _status_event("01ARZ3NDEKTSV4RRFFQ69G5FA2", "planned", "claimed", None, 2),
     ]
     result = reduce_status_events(events)
     assert not result.anomalies
-    assert result.wp_states["WP01"].current_lane == Lane.CLAIMED
+    assert result.wp_states["WP01"].current_lane == "claimed"
 
 
 def test_status_mixed_stream_reduces_without_type_error() -> None:
     events = [
-        _status_event("01ARZ3NDEKTSV4RRFFQ69G5FA2", Lane.PLANNED, Lane.CLAIMED, 1, 2),
-        _status_event("01ARZ3NDEKTSV4RRFFQ69G5FA1", None, Lane.PLANNED, None, 1),
+        _status_event("01ARZ3NDEKTSV4RRFFQ69G5FA2", "planned", "claimed", 1, 2),
+        _status_event("01ARZ3NDEKTSV4RRFFQ69G5FA1", None, "planned", None, 1),
     ]
     result = reduce_status_events(events)
-    assert result.wp_states["WP01"].current_lane == Lane.CLAIMED
+    assert result.wp_states["WP01"].current_lane == "claimed"
 
 
 def test_work_replay_refuses_unclocked_envelope() -> None:

@@ -234,11 +234,6 @@ DOCS_DETECT = (DOCS, "build", "Decide whether the change touches the docs")
             "src/spec_kitty_events/conformance/fixtures/status_append/valid/case.json",
             "true",
         ),
-        (
-            SERVICE_DETECT,
-            "src/spec_kitty_events/conformance/status_transition_parity/case.json",
-            "true",
-        ),
         (SERVICE_DETECT, "scripts/conformance/generate_status_append.py", "true"),
         (SERVICE_DETECT, "docs/guides/contributing.md", "false"),
         (SERVICE_DETECT, "src/spec_kitty_events/status.py", "false"),

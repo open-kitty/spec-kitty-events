@@ -268,7 +268,6 @@ from spec_kitty_events.zeitgeist_attrs import (
 from spec_kitty_events.definition_reference import DefinitionReference
 from spec_kitty_events.diary import EVENTS_12_LOG, Events12LogError
 from spec_kitty_events.status import (
-    Lane,
     ExecutionMode,
     RepoEvidence,
     VerificationEntry,
@@ -670,7 +669,6 @@ __all__ = [
     "PhaseEnteredPayload",
     "ReviewRollbackPayload",
     # Status state model
-    "Lane",
     "ExecutionMode",
     "RepoEvidence",
     "VerificationEntry",

@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import random
 from dataclasses import dataclass
-from importlib import resources
 from typing import Any
 
 import jsonschema
@@ -20,13 +19,6 @@ from pytest_bdd import given, parsers, then, when
 
 from spec_kitty_events import producer_contract, status_log
 from spec_kitty_events.conformance.loader import load_reducer_output, load_replay_stream
-from spec_kitty_events.conformance.parity_corpus import (
-    REASON_URNS,
-    WRITE_REFUSAL_CODES,
-    load_parity_cases,
-    load_partial_unreachable,
-    load_unreachable,
-)
 from spec_kitty_events.diary import decode_actor, reduce
 from tests.support.status_fixtures import (
     ActorFixture,
@@ -156,70 +148,6 @@ def every_stream_matches_its_output(reduced: list[Reduced]) -> None:
             f"{item.replay.output_id}"
         )
 
-
-# --- status/transition: the parity corpus ---------------------------------------------------
-
-
-def _corpus_resource(name: str) -> Any:
-    return resources.files("spec_kitty_events.conformance").joinpath(
-        "status_transition_parity", name
-    )
-
-
-@given("every status-transition parity case", target_fixture="parity_cases")
-def every_parity_case() -> list[dict[str, Any]]:
-    cases = load_parity_cases()
-    assert cases, "the status-transition parity corpus holds no case"
-    return cases
-
-
-@given(
-    "every status-transition parity case the corpus pins as a refusal",
-    target_fixture="parity_cases",
-)
-def every_refused_parity_case() -> list[dict[str, Any]]:
-    cases = [c for c in every_parity_case() if c["expected"]["result"] == "refusal"]
-    assert cases, "the status-transition parity corpus pins no refusal"
-    return cases
-
-
-@then("every case conforms to the corpus case schema")
-def every_case_conforms(parity_cases: list[dict[str, Any]]) -> None:
-    schema = json.loads(_corpus_resource("case.schema.json").read_text(encoding="utf-8"))
-    validator = jsonschema.Draft202012Validator(schema)
-    validator.check_schema(schema)
-    for case in parity_cases:
-        errors = [e.message for e in validator.iter_errors(case)]
-        assert not errors, f"{case['id']}: {errors}"
-
-
-@then("every refusal pins a write-refusal code and a reason from the closed vocabularies")
-def every_refusal_in_vocabulary(parity_cases: list[dict[str, Any]]) -> None:
-    for case in parity_cases:
-        expected = case["expected"]
-        assert expected["code"] in WRITE_REFUSAL_CODES, f"{case['id']}: code {expected['code']!r}"
-        reason = expected.get("reason")
-        assert reason is None or reason in REASON_URNS, f"{case['id']}: reason {reason!r}"
-
-
-@then("every refusal reason is reached by a case or has its cause recorded as unreachable")
-def every_reason_reached_or_explained(parity_cases: list[dict[str, Any]]) -> None:
-    reached = {c["expected"]["reason"] for c in parity_cases if c["expected"].get("reason")}
-    unreachable = load_unreachable()
-    partial = load_partial_unreachable()
-    assert all(cause.strip() for cause in (*unreachable.values(), *partial.values()))
-    assert reached.isdisjoint(unreachable), sorted(reached & set(unreachable))
-    assert set(partial) <= reached, sorted(set(partial) - reached)
-    assert reached | set(unreachable) == REASON_URNS, sorted(
-        REASON_URNS - reached - set(unreachable)
-    )
-
-
-# --- status/transition: the services (JVM; the Python package has no write service) ---------
-# "each case's request is applied to its prior log" and "every outcome is the acknowledgement or
-# refusal its case pins" are deliberately unbound here: only service/command-cli and
-# service/event-log apply a request to a log. PR-EVENTS-STATUS-TRANSITION-007 is @jvm-only
-# (operator ruling on #289), bound by TransitionSteps.java in service/command-cli.
 
 # --- status/actor ---------------------------------------------------------------------------
 

@@ -28,7 +28,7 @@ tests/scenarios/<area>/test_*.py     # binds the area's features (pytest_bdd.sce
 | [`ledger/`](ledger/README.md) | Appending to a local JSONL ledger: the exact line an accepted append adds, a refused append leaving the ledger byte-identical, refusing a torn tail and NaN | python |
 | [`upcast/`](upcast/README.md) | Reading legacy log rows into the exact CloudEvent bytes their corpus case pins, passing through what cannot be mapped, idempotence, strict use | python, jvm |
 | [`compatibility/`](compatibility/README.md) | The 8.0.0 cutover boundary: `validate_event` accepts what the removed gate refused, the strict profile refuses it with the pinned codes | python |
-| [`status/`](status/README.md) | Appending a status row as its pinned bytes or refusing it, replaying a status diary to its recorded output, the transition parity corpus, the structured status actor | python; `APPEND-003` also jvm, `TRANSITION-007` jvm only |
+| [`status/`](status/README.md) | Appending a status row as its pinned bytes or refusing it, replaying a status diary to its recorded output, the structured status actor | python; `APPEND-003` also jvm |
 
 ## Writing a scenario
 
@@ -83,7 +83,6 @@ runs through Cucumber's own CLI, once per runner in [`jvm-runners.json`](jvm-run
 |--------|-------|-------------------------|
 | `:java-binding` | `upcast/` | `ai.speckitty.events.cloudevents` in `java/src/test/java/` |
 | `:event-log` | `status/append/` | `org.speckitty.missionstatus.adapter.out.filesystem.codec` in `service/event-log/src/test/java/` |
-| `:command-cli` | `status/transition/` | `org.speckitty.commandcli.domain.authority.scenarios` in `service/command-cli/src/test/java/` |
 
 The build-logic plugin `events.scenarios` gives each runner's project a `scenarios` task (part of
 `check`, so `verifyAll` and `service-gate` run it). It reads only its areas' features, in place,

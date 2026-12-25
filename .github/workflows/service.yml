@@ -51,10 +51,9 @@ on:
       - "gradlew.bat"
       # The Java binding reads the producer contract in place.
       - "src/spec_kitty_events/producer_contract/**"
-      # The Java conformance runners consume these committed oracles (first generated from core;
+      # The Java conformance runners consume this committed oracle (first generated from core;
       # this repository's contract since #389).
       - "src/spec_kitty_events/conformance/fixtures/status_append/**"
-      - "src/spec_kitty_events/conformance/status_transition_parity/**"
       - "scripts/conformance/**"
       # The Java binding's Cucumber-JVM run reads the @jvm BDD scenarios in place (#199).
       - "tests/scenarios/**"
@@ -168,7 +167,7 @@ jobs:
         # A PR diffs its base tip against its head. If the SHAs cannot be fetched or diffed,
         # everything runs. The PATTERN mirrors the push paths (tests/test_ci_gate_workflows.py).
         run: |
-          PATTERN='^(service/|contracts/|java/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|src/spec_kitty_events/producer_contract/|src/spec_kitty_events/conformance/fixtures/status_append/|src/spec_kitty_events/conformance/status_transition_parity/|scripts/conformance/|tests/scenarios/|\.github/workflows/service\.yml$)'
+          PATTERN='^(service/|contracts/|java/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|src/spec_kitty_events/producer_contract/|src/spec_kitty_events/conformance/fixtures/status_append/|scripts/conformance/|tests/scenarios/|\.github/workflows/service\.yml$)'
           case "$EVENT" in
             pull_request) base="$PR_BASE"; fetch_base="$PR_BASE"; head="$PR_HEAD" ;;
             *) echo "run=true" >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
