@@ -46,10 +46,10 @@ This section groups the families by concern. For the envelope they all ride in, 
 | [Review, audit & decisions](/events/review-audit-decisions/) | `decisionpoint`, `mission_audit`, `retrospective`, `dossier`, `gates` | `reduce_mission_dossier` |
 | [Runtime observation](/events/runtime-observation/) | `harness_observation`, `work_observation`, `work_replay`, `build_lifecycle`, `profile_invocation`, `ops_invocation`, `connector` | `classify_work_stream` |
 | [Collaboration](/events/collaboration/) | `collaboration`, `coordination_message` | — |
-| [Semantics & analytics](/events/semantics-and-analytics/) | `glossary`, `analytics` | `reduce_glossary_events` |
+| [Semantics & analytics](/events/semantics-and-analytics/) | `glossary`, `analytics` | — |
 
-13.0.0 (#397) retired the mission lifecycle, DecisionPoint, mission audit, connector and
-collaboration reducers, which judged legality and supersession rather than reconstruct the record, and
+13.0.0 (#397) retired the mission lifecycle, DecisionPoint, mission audit, connector,
+collaboration and glossary reducers, which judged legality and supersession rather than reconstruct the record, and
 reduced `reduce_mission_next_events` to a factual view. See each family page.
 
 ## What changed in 11.0.0

@@ -690,6 +690,15 @@ changes, not preserved compatibility.
   error. No consumer outside its own tests (core imports nothing from `collaboration`). The
   constants, payload models and identity models (`ParticipantIdentity`, `FocusTarget`, ...) are
   unchanged.
+- **`glossary`: reducer retired.** Removed `reduce_glossary_events`, `ReducedGlossaryState`,
+  `GlossaryAnomaly` and `ClarificationRecord` (module and top-level package), with the private
+  `_CLARIFICATION_BURST_CAP`. Beside factual views (latest scope, strictness, sense and checkpoint
+  per key, ordered histories) it applied glossary policy: at most three active clarifications per
+  semantic check (later requests dropped), a request naming an unrecorded semantic check dropped,
+  anomalies for a sense update on an unactivated scope or an unobserved term, a strict mode (the
+  default) that raised on any of them, and a `medium` strictness that no event recorded. No
+  consumer outside its own tests: core imports nothing from `glossary` (its glossary writes go
+  through `persistence.append_event`). The payloads, value objects and enums are unchanged.
 - **`merge.state_machine_merge` removed, with `ConflictResolution`.** It picked the winner of
   concurrent events by a caller-supplied state priority ("higher wins"): a supersession rule.
   Nothing in the package called it, and core does not call it; `ConflictResolution` was only its
@@ -728,8 +737,10 @@ services (neither ported these reducers or the merge). `reduce_status_events` an
   files, plus nine unlisted DecisionPoint `*_output.json` copies. The `replay_stream` entries stay;
   the conformance tests now check that each line validates. The notes of the streams that
   described a fold say so.
-- No conformance fixture exercised the collaboration reducer or the merge; their own tests
-  (unit, property, the collaboration benchmark) are removed.
+- No conformance fixture exercised the collaboration or glossary reducer or the merge; their
+  own tests (unit, property, the collaboration benchmark, `tests/test_glossary_reducer.py`, and
+  the reducer scenarios of `tests/test_glossary_conformance.py`) are removed. The glossary
+  payload fixtures still validate.
 - Retired the packaged runner `conformance/test_lifecycle_reducer_replay.py` and the BDD area
   `tests/scenarios/replay/` (`PR-EVENTS-REPLAY-001` to `-003`, python binding only), with
   `tests/fixtures/decisionpoint_golden/` and `scripts/generate_v1_golden_fixtures.py`.
