@@ -1,0 +1,19 @@
+{
+  "case": "status_diary_referenced_operational_facts.013",
+  "group": "diary",
+  "origin": "conformance/fixtures/status_diary/referenced/status_diary_referenced_operational_facts.jsonl:13",
+  "notes": "A status.events.jsonl line, read with the Mission id from context.",
+  "context": {
+    "missionid": "01J0000000000000000000RP02"
+  },
+  "line": "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:07:00+00:00\", \"event_id\": \"01JQPFT0000000000000000F09\", \"fact_type\": \"contribution_boundary\", \"kind\": \"operational_fact\", \"mission_id\": \"01J0000000000000000000MSN4\", \"mission_slug\": \"044-operational-facts\", \"payload\": {\"added_later\": \"ignored\", \"contribution_id\": \"WP03-c2\"}, \"recorded_by\": \"ignored\", \"wp_id\": \"WP03\"}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "none",
+    "codes": [
+      "UNRECOGNISED_ROW"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

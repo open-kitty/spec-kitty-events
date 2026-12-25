@@ -66,7 +66,6 @@ VALID_EVENT_FILES = [
     ("events/valid/tasks_started.json", "TasksStarted"),
     ("events/valid/tasks_completed.json", "TasksCompleted"),
     ("events/valid/wp_created.json", "WPCreated"),
-    ("edge_cases/valid/wp_status_changed_approved_rewind.json", "WPStatusChanged"),
 ]
 
 
@@ -252,25 +251,7 @@ class TestLaneMappingFixtures:
 
 
 class TestEdgeCaseFixtures:
-    """Verify edge case fixtures for alias normalization and optional fields."""
-
-    def test_alias_doing_normalizes(self) -> None:
-        """Alias 'doing' normalises to in_progress at the Pydantic layer.
-
-        JSON Schema may still flag the alias because the enum only lists
-        canonical values. The important contract is that Pydantic accepts it.
-        """
-        full = _FIXTURES_DIR / "edge_cases/valid/alias_doing_normalized.json"
-        with open(full, encoding="utf-8") as f:
-            data = json.load(f)
-        result = validate_event(data, "WPStatusChanged")
-        # Pydantic normalisation must succeed (no model violations)
-        assert len(result.model_violations) == 0
-        # The model itself should resolve the alias
-        from spec_kitty_events.status import StatusTransitionPayload, Lane
-
-        model = StatusTransitionPayload.model_validate(data)
-        assert model.to_lane == Lane.IN_PROGRESS
+    """Verify edge case fixtures for optional fields."""
 
     def test_optional_fields_omitted_valid(self) -> None:
         full = _FIXTURES_DIR / "edge_cases/valid/optional_fields_omitted.json"
@@ -417,7 +398,9 @@ class TestLoadFixtures:
         # mission-lifecycle-reconciliation-01M574ET.
         # + 3 gates/build_lifecycle invalid fixtures (GatePassed, BuildRegistered,
         # BuildHeartbeat) closing the fixture-breadth gap of #132.
-        assert len(invalid_cases) == 21
+        # - 1 in 13.0.0 (#396): the closed-lane-vocabulary fixture
+        # (wp_status_changed_invalid_lane) went with the closed vocabulary.
+        assert len(invalid_cases) == 20
 
     def test_fixture_case_has_payload(self) -> None:
         cases = load_fixtures("events")

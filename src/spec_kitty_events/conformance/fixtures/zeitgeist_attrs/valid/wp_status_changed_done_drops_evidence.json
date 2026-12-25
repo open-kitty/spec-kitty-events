@@ -7,6 +7,11 @@
   "payload": {
     "mission_slug": "demo-mission",
     "wp_id": "WP03",
+    "definition": {
+      "definition_ref": "kitty-specs/fixture-mission/mission-type/",
+      "lifecycle_id": "software-dev",
+      "revision": "sha256:5e1f0c3a7b9d2e4f6a8c0b1d3e5f7a9c2b4d6e8f0a1c3e5b7d9f1a2c4e6b8d0f"
+    },
     "from_lane": "in_review",
     "to_lane": "done",
     "actor": "robert",
@@ -36,6 +41,9 @@
     "occurred_at": "2026-08-25T09:00:00+00:00",
     "mission_slug": "demo-mission",
     "wp_id": "WP03",
+    "definition.definition_ref": "kitty-specs/fixture-mission/mission-type/",
+    "definition.lifecycle_id": "software-dev",
+    "definition.revision": "sha256:5e1f0c3a7b9d2e4f6a8c0b1d3e5f7a9c2b4d6e8f0a1c3e5b7d9f1a2c4e6b8d0f",
     "from_lane": "in_review",
     "to_lane": "done",
     "actor": "robert",

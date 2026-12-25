@@ -1,4 +1,4 @@
-"""The eight-class envelope verdict, shared by the pytest suite and the BDD scenarios (test-only).
+"""The class-taxonomy envelope verdict, shared by the pytest suite and the BDD scenarios (test-only).
 
 Moved verbatim from ``tests/test_conformance_classes.py`` (spec-kitty-events#197) so that the
 ``envelope/`` scenarios under ``tests/scenarios/`` judge the class-taxonomy fixtures with the same
@@ -13,13 +13,11 @@ the code (``tests/test_class_taxonomy_support.py`` pins the order):
 3. No forbidden legacy keys (recursive walk via
    :func:`spec_kitty_events.forbidden_keys.find_forbidden_keys`).
 4. ``payload`` must be a JSON object.
-5. Lane fields (when present, on ``WPStatusChanged``) must be in the
-   canonical vocabulary; aliases like ``doing`` are accepted.
-6. The full envelope must validate against
+5. The full envelope must validate against
    :class:`spec_kitty_events.models.Event`. A ``payload``-localised
    failure becomes ``PAYLOAD_SCHEMA_FAIL``; any other envelope-level
    failure becomes ``ENVELOPE_SHAPE_INVALID``.
-7. The typed payload model (when known) must accept the inner payload
+6. The typed payload model (when known) must accept the inner payload
    — this catches payload-level rejections (e.g. ``extra='forbid'``,
    missing required fields, type mismatches).
 
@@ -35,14 +33,12 @@ from typing import Any
 from pydantic import ValidationError as PydanticValidationError
 
 from spec_kitty_events import (
-    LANE_ALIASES,
     MISSION_CLOSED,
     MISSION_CREATED,
     MissionClosedPayload,
     MissionCreatedPayload,
     StatusTransitionPayload,
     WP_STATUS_CHANGED,
-    Lane,
 )
 from spec_kitty_events.forbidden_keys import (
     FORBIDDEN_LEGACY_KEYS,
@@ -83,8 +79,6 @@ _REQUIRED_ENVELOPE_FIELDS: tuple[str, ...] = (
     "correlation_id",
     "project_uuid",
 )
-
-_CANONICAL_LANE_VALUES: frozenset[str] = frozenset(member.value for member in Lane)
 
 
 def _classify_pydantic_error(exc: PydanticValidationError) -> ValidationErrorCode:
@@ -157,35 +151,9 @@ def envelope_verdict(envelope: Any) -> VerdictOutcome:
             ),
         )
 
-    # 5. Lane vocabulary check (only meaningful for WPStatusChanged).
     event_type = envelope["event_type"]
-    if event_type == WP_STATUS_CHANGED:
-        for lane_field in ("from_lane", "to_lane"):
-            value = payload.get(lane_field)
-            if value is None:
-                continue
-            if not isinstance(value, str):
-                return VerdictOutcome(
-                    ok=False,
-                    error=ValidationError(
-                        code=ValidationErrorCode.PAYLOAD_SCHEMA_FAIL,
-                        message=f"{lane_field} must be a string",
-                        path=["payload", lane_field],
-                        details={"actual_type": type(value).__name__},
-                    ),
-                )
-            if value not in _CANONICAL_LANE_VALUES and value not in LANE_ALIASES:
-                return VerdictOutcome(
-                    ok=False,
-                    error=ValidationError(
-                        code=ValidationErrorCode.UNKNOWN_LANE,
-                        message=f"{lane_field}={value!r} is outside the canonical lane vocabulary",
-                        path=["payload", lane_field],
-                        details={"value": value},
-                    ),
-                )
 
-    # 6. Real Event model validation. Public envelope SSOT.
+    # 5. Real Event model validation. Public envelope SSOT.
     try:
         Event.model_validate(envelope)
     except PydanticValidationError as exc:
@@ -200,7 +168,7 @@ def envelope_verdict(envelope: Any) -> VerdictOutcome:
             ),
         )
 
-    # 7. Typed payload model (catches payload-level errors that Event
+    # 6. Typed payload model (catches payload-level errors that Event
     # doesn't constrain because it carries `payload: Dict[str, Any]`).
     model = _PAYLOAD_MODELS.get(event_type)
     if model is not None:
@@ -220,72 +188,5 @@ def envelope_verdict(envelope: Any) -> VerdictOutcome:
     return VerdictOutcome(ok=True, error=None)
 
 
-def lane_mapping_verdict(input_obj: dict[str, Any]) -> VerdictOutcome:
-    """Validate a lane_mapping_legacy fixture.
-
-    The fixture's ``input`` carries a ``legacy_lane`` and (for valid cases) a
-    ``canonical_lane``. The mapping is valid iff ``legacy_lane`` resolves to
-    a canonical ``Lane`` (directly or via ``LANE_ALIASES``) and, when
-    ``canonical_lane`` is provided, equals it.
-    """
-
-    legacy = input_obj.get("legacy_lane")
-    if not isinstance(legacy, str):
-        return VerdictOutcome(
-            ok=False,
-            error=ValidationError(
-                code=ValidationErrorCode.PAYLOAD_SCHEMA_FAIL,
-                message="legacy_lane must be a string",
-                path=["legacy_lane"],
-                details={},
-            ),
-        )
-
-    resolved: Lane | None
-    if legacy in _CANONICAL_LANE_VALUES:
-        resolved = Lane(legacy)
-    elif legacy in LANE_ALIASES:
-        resolved = LANE_ALIASES[legacy]
-    else:
-        return VerdictOutcome(
-            ok=False,
-            error=ValidationError(
-                code=ValidationErrorCode.UNKNOWN_LANE,
-                message=f"legacy lane {legacy!r} is outside the canonical lane vocabulary and not in LANE_ALIASES",
-                path=["legacy_lane"],
-                details={"value": legacy},
-            ),
-        )
-
-    expected_canonical = input_obj.get("canonical_lane")
-    if expected_canonical is not None and resolved.value != expected_canonical:
-        return VerdictOutcome(
-            ok=False,
-            error=ValidationError(
-                code=ValidationErrorCode.UNKNOWN_LANE,
-                message=(
-                    f"legacy lane {legacy!r} resolved to {resolved.value!r}, "
-                    f"not the declared canonical {expected_canonical!r}"
-                ),
-                path=["canonical_lane"],
-                details={"resolved": resolved.value},
-            ),
-        )
-
-    return VerdictOutcome(ok=True, error=None)
-
-
 def class_verdict(fixture_class: str, input_obj: Any) -> VerdictOutcome:
-    if fixture_class == "lane_mapping_legacy":
-        if not isinstance(input_obj, dict):
-            return VerdictOutcome(
-                ok=False,
-                error=ValidationError(
-                    code=ValidationErrorCode.PAYLOAD_SCHEMA_FAIL,
-                    message="lane_mapping fixture input must be a JSON object",
-                    path=[],
-                    details={},
-                ),
-            )
-        return lane_mapping_verdict(input_obj)
     return envelope_verdict(input_obj)

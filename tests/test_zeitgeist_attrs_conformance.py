@@ -414,6 +414,11 @@ def _wp_status_changed_case() -> tuple[StatusTransitionPayload, Event]:
     payload = StatusTransitionPayload(
         mission_slug="demo-mission",
         wp_id="WP01",
+        definition={  # type: ignore[arg-type]
+            "lifecycle_id": "software-dev",
+            "definition_ref": "kitty-specs/demo-mission/mission-type/",
+            "revision": "sha256:00ff",
+        },
         to_lane="doing",
         actor="robert",
         execution_mode="worktree",

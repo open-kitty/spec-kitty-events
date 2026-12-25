@@ -19,16 +19,11 @@ from spec_kitty_events import (
     TransitionError,
     VerificationEntry,
     dedup_events,
-    normalize_lane,
     reduce_status_events,
     status_event_sort_key,
-    DISPLAY_LANES,
-    LANE_ALIASES,
-    NON_DISPLAY_LANES,
-    TERMINAL_LANES,
     WP_STATUS_CHANGED,
+    Events12LogError,
     SpecKittyEventsError,
-    ValidationError,
 )
 
 
@@ -52,9 +47,16 @@ VALID_DONE_EVIDENCE: dict = {
     "review": VALID_REVIEW_VERDICT,
 }
 
+DEFINITION: dict = {
+    "lifecycle_id": "software-dev",
+    "definition_ref": "kitty-specs/003-status/mission-type/",
+    "revision": "sha256:0000000000000000000000000000000000000000000000000000000000000003",
+}
+
 VALID_TRANSITION_DATA: dict = {
     "mission_slug": "003-status",
     "wp_id": "WP01",
+    "definition": DEFINITION,
     "from_lane": "planned",
     "to_lane": "claimed",
     "actor": "agent-1",
@@ -157,63 +159,8 @@ class TestExecutionMode:
 class TestConstants:
     """Test module-level constants."""
 
-    def test_terminal_lanes_contains_done(self) -> None:
-        assert Lane.DONE in TERMINAL_LANES
-
-    def test_terminal_lanes_contains_canceled(self) -> None:
-        assert Lane.CANCELED in TERMINAL_LANES
-
-    def test_terminal_lanes_size(self) -> None:
-        assert len(TERMINAL_LANES) == 2
-
-    def test_lane_aliases_doing(self) -> None:
-        assert LANE_ALIASES["doing"] is Lane.IN_PROGRESS
-
     def test_wp_status_changed(self) -> None:
         assert WP_STATUS_CHANGED == "WPStatusChanged"
-
-
-# ---------------------------------------------------------------------------
-# normalize_lane
-# ---------------------------------------------------------------------------
-
-
-class TestNormalizeLane:
-    """Test normalize_lane function."""
-
-    @pytest.mark.parametrize(
-        "value",
-        [
-            "planned",
-            "claimed",
-            "in_progress",
-            "for_review",
-            "in_review",
-            "approved",
-            "done",
-            "blocked",
-            "canceled",
-        ],
-    )
-    def test_canonical_values(self, value: str) -> None:
-        result = normalize_lane(value)
-        assert result.value == value
-
-    def test_alias_doing_maps_to_in_progress(self) -> None:
-        result = normalize_lane("doing")
-        assert result is Lane.IN_PROGRESS
-
-    def test_unknown_raises_validation_error(self) -> None:
-        with pytest.raises(ValidationError, match="Unknown lane value"):
-            normalize_lane("nonexistent")
-
-    def test_error_is_spec_kitty_events_error_subclass(self) -> None:
-        with pytest.raises(SpecKittyEventsError):
-            normalize_lane("bogus")
-
-    def test_empty_string_raises(self) -> None:
-        with pytest.raises(ValidationError):
-            normalize_lane("")
 
 
 # ---------------------------------------------------------------------------
@@ -421,8 +368,9 @@ class TestStatusTransitionPayload:
         p = StatusTransitionPayload(**VALID_TRANSITION_DATA)
         assert p.mission_slug == "003-status"
         assert p.wp_id == "WP01"
-        assert p.from_lane is Lane.PLANNED
-        assert p.to_lane is Lane.CLAIMED
+        assert p.from_lane == "planned" and type(p.from_lane) is str
+        assert p.to_lane == "claimed" and type(p.to_lane) is str
+        assert p.definition.lifecycle_id == "software-dev"
         assert p.actor == "agent-1"
         assert p.force is False
         assert p.reason is None
@@ -430,15 +378,22 @@ class TestStatusTransitionPayload:
         assert p.review_ref is None
         assert p.evidence is None
 
-    def test_alias_normalization_from_lane(self) -> None:
-        data = {**VALID_TRANSITION_DATA, "from_lane": "doing"}
-        p = StatusTransitionPayload(**data)
-        assert p.from_lane is Lane.IN_PROGRESS
+    def test_definition_is_required(self) -> None:
+        """A payload without definition was written for Events 12 (#396)."""
+        data = {k: v for k, v in VALID_TRANSITION_DATA.items() if k != "definition"}
+        with pytest.raises(pydantic.ValidationError, match="definition"):
+            StatusTransitionPayload(**data)
+        with pytest.raises(pydantic.ValidationError, match="definition"):
+            StatusTransitionPayload(**{**data, "definition": None})
 
-    def test_alias_normalization_to_lane(self) -> None:
-        data = {**VALID_TRANSITION_DATA, "to_lane": "doing"}
-        p = StatusTransitionPayload(**data)
-        assert p.to_lane is Lane.IN_PROGRESS
+    def test_doing_is_an_open_state_name_not_an_alias(self) -> None:
+        p = StatusTransitionPayload(**{**VALID_TRANSITION_DATA, "to_lane": "doing"})
+        assert p.to_lane == "doing"
+
+    @pytest.mark.parametrize("value", ["", "in review", "done\n"])
+    def test_a_malformed_state_name_is_refused(self, value: str) -> None:
+        with pytest.raises(pydantic.ValidationError):
+            StatusTransitionPayload(**{**VALID_TRANSITION_DATA, "to_lane": value})
 
     def test_from_lane_none_is_valid(self) -> None:
         data = {**VALID_TRANSITION_DATA, "from_lane": None}
@@ -469,58 +424,15 @@ class TestStatusTransitionPayload:
         with pytest.raises(pydantic.ValidationError, match="force=True requires"):
             StatusTransitionPayload(**data)
 
-    def test_done_requires_evidence(self) -> None:
-        data = {**VALID_TRANSITION_DATA, "to_lane": "done"}
-        with pytest.raises(pydantic.ValidationError, match="requires evidence"):
-            StatusTransitionPayload(**data)
+    @pytest.mark.parametrize("to_lane", ["approved", "done"])
+    def test_no_state_name_requires_evidence(self, to_lane: str) -> None:
+        """The 12.x approved/done evidence rule is gone (#396)."""
+        p = StatusTransitionPayload(**{**VALID_TRANSITION_DATA, "to_lane": to_lane})
+        assert p.evidence is None
 
-    def test_approved_requires_evidence(self) -> None:
-        data = {**VALID_TRANSITION_DATA, "to_lane": "approved"}
-        with pytest.raises(pydantic.ValidationError, match="requires evidence"):
-            StatusTransitionPayload(**data)
-
-    def test_approved_with_evidence_valid(self) -> None:
-        data = {
-            **VALID_TRANSITION_DATA,
-            "to_lane": "approved",
-            "evidence": VALID_DONE_EVIDENCE,
-        }
-        p = StatusTransitionPayload(**data)
-        assert p.to_lane is Lane.APPROVED
-        assert p.evidence is not None
-
-    def test_done_with_evidence_valid(self) -> None:
-        data = {
-            **VALID_TRANSITION_DATA,
-            "to_lane": "done",
-            "evidence": VALID_DONE_EVIDENCE,
-        }
-        p = StatusTransitionPayload(**data)
-        assert p.to_lane is Lane.DONE
-        assert p.evidence is not None
-        assert len(p.evidence.repos) == 1
-
-    def test_forced_done_still_requires_evidence(self) -> None:
-        data = {
-            **VALID_TRANSITION_DATA,
-            "to_lane": "done",
-            "force": True,
-            "reason": "override",
-        }
-        with pytest.raises(pydantic.ValidationError, match="requires evidence"):
-            StatusTransitionPayload(**data)
-
-    def test_forced_done_with_evidence_valid(self) -> None:
-        data = {
-            **VALID_TRANSITION_DATA,
-            "to_lane": "done",
-            "force": True,
-            "reason": "override",
-            "evidence": VALID_DONE_EVIDENCE,
-        }
-        p = StatusTransitionPayload(**data)
-        assert p.force is True
-        assert p.to_lane is Lane.DONE
+    def test_evidence_is_recorded_as_supplied(self) -> None:
+        p = StatusTransitionPayload(**{**VALID_TRANSITION_DATA, "evidence": VALID_DONE_EVIDENCE})
+        assert p.evidence is not None and len(p.evidence.repos) == 1
 
     def test_round_trip(self) -> None:
         data = {
@@ -585,8 +497,8 @@ class TestTransitionError:
 
 
 def _make_payload(
-    from_lane: Lane | None = Lane.PLANNED,
-    to_lane: Lane = Lane.CLAIMED,
+    from_lane: str | None = Lane.PLANNED,
+    to_lane: str = Lane.CLAIMED,
     force: bool = False,
     reason: str | None = None,
     review_ref: str | None = None,
@@ -595,6 +507,7 @@ def _make_payload(
     return StatusTransitionPayload(
         mission_slug="test-feature",
         wp_id="WP01",
+        definition=DEFINITION,  # type: ignore[arg-type]
         from_lane=from_lane,
         to_lane=to_lane,
         actor="test-actor",
@@ -625,14 +538,6 @@ class TestGenesisLane:
         assert Lane.GENESIS.value == "genesis"
         assert Lane("genesis") is Lane.GENESIS
 
-    def test_genesis_is_not_terminal(self) -> None:
-        assert Lane.GENESIS not in TERMINAL_LANES
-
-    def test_genesis_is_classified_non_display(self) -> None:
-        assert NON_DISPLAY_LANES == frozenset({Lane.GENESIS})
-        assert Lane.GENESIS not in DISPLAY_LANES
-        assert DISPLAY_LANES == tuple(lane for lane in Lane if lane is not Lane.GENESIS)
-
     def test_genesis_maps_to_planned_in_sync_v1_and_v2(self) -> None:
         from spec_kitty_events.status import (
             SyncLaneV1,
@@ -655,13 +560,14 @@ _PROJECT_UUID = uuid.UUID("12345678-1234-1234-1234-123456789012")
 def _make_event(
     event_id: str,
     wp_id: str,
-    from_lane: Lane | None,
-    to_lane: Lane,
+    from_lane: str | None,
+    to_lane: str,
     lamport_clock: int,
     timestamp: datetime | None = None,
     **kwargs: object,
 ) -> Event:
     """Helper to create status events for testing."""
+    kwargs.setdefault("definition", DEFINITION)
     payload = StatusTransitionPayload(
         mission_slug="test-feature",
         wp_id=wp_id,
@@ -973,6 +879,7 @@ class TestReduceStatusEvents:
             payload={
                 "mission_slug": "test-feature",
                 "wp_id": "WP01",
+                "definition": DEFINITION,
                 "from_lane": None,
                 "to_lane": "planned",
                 # Missing required fields like actor/execution_mode
@@ -1008,148 +915,8 @@ class TestReduceStatusEvents:
         )
         result = reduce_status_events([e1, e2])
         assert len(result.anomalies) == 1
-        assert "mismatch" in result.anomalies[0].reason
+        assert "discontinuous" in result.anomalies[0].reason
         assert result.wp_states["WP01"].current_lane == Lane.PLANNED
-
-    def test_rollback_precedence(self) -> None:
-        """Two concurrent events (same lamport_clock) for same WP.
-
-        One moves for_review -> done, other is rollback (for_review -> in_progress
-        with review_ref). Final state should be in_progress because rollback
-        is applied last.
-        """
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        evidence = DoneEvidence(
-            repos=[RepoEvidence(repo="test", branch="main", commit="abc123")],
-            verification=[],
-            review=ReviewVerdict(reviewer="alice", verdict="approved"),
-        )
-        # Build up to FOR_REVIEW
-        events = [
-            _make_event(
-                "01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
-            _make_event(
-                "01HV0000000000000000000002",
-                "WP01",
-                Lane.PLANNED,
-                Lane.CLAIMED,
-                2,
-                timestamp=base_t + timedelta(seconds=1),
-            ),
-            _make_event(
-                "01HV0000000000000000000003",
-                "WP01",
-                Lane.CLAIMED,
-                Lane.IN_PROGRESS,
-                3,
-                timestamp=base_t + timedelta(seconds=2),
-            ),
-            _make_event(
-                "01HV0000000000000000000004",
-                "WP01",
-                Lane.IN_PROGRESS,
-                Lane.FOR_REVIEW,
-                4,
-                timestamp=base_t + timedelta(seconds=3),
-            ),
-        ]
-        # Two concurrent events at same lamport_clock=5
-        e_done = _make_event(
-            "01HV0000000000000000000005",
-            "WP01",
-            Lane.FOR_REVIEW,
-            Lane.DONE,
-            5,
-            timestamp=base_t + timedelta(seconds=4),
-            evidence=evidence,
-            force=True,
-            reason="merge-time completion",
-        )
-        e_rollback = _make_event(
-            "01HV0000000000000000000006",
-            "WP01",
-            Lane.FOR_REVIEW,
-            Lane.IN_PROGRESS,
-            5,
-            timestamp=base_t + timedelta(seconds=4),
-            review_ref="PR#42",
-            force=True,
-            reason="rework needed",
-        )
-        events.extend([e_done, e_rollback])
-        result = reduce_status_events(events)
-        assert result.wp_states["WP01"].current_lane == Lane.IN_PROGRESS
-
-    def test_rollback_precedence_with_interleaved_other_wp(self) -> None:
-        """Rollback still wins when same-key concurrent events are interleaved."""
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        evidence = DoneEvidence(
-            repos=[RepoEvidence(repo="test", branch="main", commit="abc123")],
-            verification=[],
-            review=ReviewVerdict(reviewer="alice", verdict="approved"),
-        )
-        events = [
-            _make_event(
-                "01HV0000000000000000000010", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
-            _make_event(
-                "01HV0000000000000000000011",
-                "WP01",
-                Lane.PLANNED,
-                Lane.CLAIMED,
-                2,
-                timestamp=base_t + timedelta(seconds=1),
-            ),
-            _make_event(
-                "01HV0000000000000000000012",
-                "WP01",
-                Lane.CLAIMED,
-                Lane.IN_PROGRESS,
-                3,
-                timestamp=base_t + timedelta(seconds=2),
-            ),
-            _make_event(
-                "01HV0000000000000000000013",
-                "WP01",
-                Lane.IN_PROGRESS,
-                Lane.FOR_REVIEW,
-                4,
-                timestamp=base_t + timedelta(seconds=3),
-            ),
-            _make_event(
-                "01HV0000000000000000000014",
-                "WP01",
-                Lane.FOR_REVIEW,
-                Lane.DONE,
-                5,
-                timestamp=base_t + timedelta(seconds=4),
-                evidence=evidence,
-                force=True,
-                reason="merge-time completion",
-            ),
-            _make_event(
-                "01HV0000000000000000000015",
-                "WP02",
-                None,
-                Lane.PLANNED,
-                5,
-                timestamp=base_t + timedelta(seconds=5),
-            ),
-            _make_event(
-                "01HV0000000000000000000016",
-                "WP01",
-                Lane.FOR_REVIEW,
-                Lane.IN_PROGRESS,
-                5,
-                timestamp=base_t + timedelta(seconds=6),
-                review_ref="PR#42",
-                force=True,
-                reason="rework needed",
-            ),
-        ]
-        result = reduce_status_events(events)
-        assert result.wp_states["WP01"].current_lane == Lane.IN_PROGRESS
 
     def test_event_count_correct(self) -> None:
         """Verify count matches unique status events."""
@@ -1195,81 +962,122 @@ class TestReduceStatusEvents:
 
 
 # ---------------------------------------------------------------------------
-# Section 6: Force=True bypasses from_lane mismatch (spec-kitty-saas#86)
+# Section 6: Continuity only, and the Events 12 refusal (#396)
 # ---------------------------------------------------------------------------
 
 
-class TestReduceStatusEventsForceBypass:
-    """Force=True must bypass the from_lane-mismatch check.
+class TestReduceStatusEventsContinuityOnly:
+    """No force, seed or rollback rule: a record applies only by continuity (#396)."""
 
-    Historical/bootstrap migration events carry mid-lifecycle from_lane with
-    force=true and a non-empty reason (enforced by StatusTransitionPayload).
-    The reducer treats these as valid state-establishing transitions.
-    """
-
-    def test_force_true_bypasses_from_lane_mismatch(self) -> None:
-        """Standalone forced event with mid-lifecycle from_lane emits no anomaly."""
+    def test_force_is_not_exempt_from_continuity(self) -> None:
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        # No prior state for WP01. Forced event claims from_lane=IN_PROGRESS.
-        e = _make_event(
-            "01HV0000000000000000000F01",
-            "WP01",
-            Lane.IN_PROGRESS,
-            Lane.FOR_REVIEW,
-            1,
-            timestamp=base_t,
-            force=True,
-            reason="historical_frontmatter_to_jsonl:v1",
-        )
-        result = reduce_status_events([e])
-        assert result.anomalies == []
-        assert result.wp_states["WP01"].current_lane == Lane.FOR_REVIEW
-
-    def test_force_false_still_flags_mismatch(self) -> None:
-        """Same scenario without force still emits a from_lane_mismatch anomaly."""
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        e = _make_event(
+        e1 = _make_event("01HV0000000000000000000F01", "WP01", None, "planned", 1, timestamp=base_t)
+        e2 = _make_event(
             "01HV0000000000000000000F02",
             "WP01",
-            Lane.IN_PROGRESS,
-            Lane.FOR_REVIEW,
-            1,
-            timestamp=base_t,
-        )
-        result = reduce_status_events([e])
-        assert len(result.anomalies) == 1
-        assert "from_lane mismatch" in result.anomalies[0].reason
-
-    @pytest.mark.parametrize(
-        "reason",
-        [
-            "historical migration",
-            "canonical bootstrap",
-            "historical_frontmatter_to_jsonl:v1",
-            "bootstrapped from legacy state",
-            "bootstrap from frontmatter lane in_progress before move-task transition",
-        ],
-    )
-    def test_force_true_accepts_known_bootstrap_reasons(self, reason: str) -> None:
-        """All five bootstrap reasons observed in the field project cleanly."""
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        e = _make_event(
-            "01HV0000000000000000000F03",
-            "WP01",
-            Lane.PLANNED,
-            Lane.IN_PROGRESS,
-            1,
-            timestamp=base_t,
+            "in_progress",
+            "for_review",
+            2,
+            timestamp=base_t + timedelta(seconds=1),
             force=True,
-            reason=reason,
+            reason="historical migration",
         )
-        result = reduce_status_events([e])
+        result = reduce_status_events([e1, e2])
+        assert result.wp_states["WP01"].current_lane == "planned"
+        assert [a.event_id for a in result.anomalies] == ["01HV0000000000000000000F02"]
+
+    def test_a_late_seed_does_not_regress_and_is_reported(self) -> None:
+        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        events = [
+            _make_event("01HV0000000000000000000F11", "WP01", None, "planned", 1, timestamp=base_t),
+            _make_event(
+                "01HV0000000000000000000F12",
+                "WP01",
+                "planned",
+                "approved",
+                2,
+                timestamp=base_t + timedelta(seconds=1),
+            ),
+            _make_event(
+                "01HV0000000000000000000F13",
+                "WP01",
+                None,
+                "planned",
+                3,
+                timestamp=base_t + timedelta(seconds=2),
+                force=True,
+                reason="canonical bootstrap",
+            ),
+        ]
+        result = reduce_status_events(events)
+        assert result.wp_states["WP01"].current_lane == "approved"
+        assert [a.event_id for a in result.anomalies] == ["01HV0000000000000000000F13"]
+
+    def test_open_state_names_fold_with_their_definition(self) -> None:
+        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        research = {**DEFINITION, "lifecycle_id": "research-inquiry"}
+        events = [
+            _make_event(
+                "01HV0000000000000000000F21",
+                "WP01",
+                None,
+                "proposed",
+                1,
+                timestamp=base_t,
+                definition=research,
+            ),
+            _make_event(
+                "01HV0000000000000000000F22",
+                "WP01",
+                "proposed",
+                "accepted",
+                2,
+                timestamp=base_t + timedelta(seconds=1),
+                definition=research,
+            ),
+        ]
+        result = reduce_status_events(events)
+        state = result.wp_states["WP01"]
+        assert state.current_lane == "accepted"
+        assert state.definition.lifecycle_id == "research-inquiry"
         assert result.anomalies == []
 
 
-# ---------------------------------------------------------------------------
-# Section 7: Structured actor support (spec-kitty-saas#86 R3)
-# ---------------------------------------------------------------------------
+class TestReduceStatusEventsRefusesEvents12:
+    """A stream holding a payload without definition was written for Events 12 (#396)."""
+
+    def _events_12_event(self, event_id: str) -> Event:
+        event = _make_event(event_id, "WP01", None, "planned", 1)
+        payload = dict(event.payload)
+        del payload["definition"]
+        return event.model_copy(update={"payload": payload})
+
+    def test_an_events_12_stream_is_refused_with_the_stable_code(self) -> None:
+        with pytest.raises(Events12LogError) as caught:
+            reduce_status_events([self._events_12_event("01HV0000000000000000000E01")])
+        assert caught.value.code == "EVENTS_12_LOG"
+        assert caught.value.event_id == "01HV0000000000000000000E01"
+        assert "12.x release" in str(caught.value)
+
+    def test_a_mixed_stream_is_refused(self) -> None:
+        good = _make_event("01HV0000000000000000000E02", "WP02", None, "planned", 2)
+        bad = self._events_12_event("01HV0000000000000000000E03")
+        for events in ([good, bad], [bad, good]):
+            with pytest.raises(Events12LogError) as caught:
+                reduce_status_events(events)
+            assert caught.value.row_count == 1
+
+    def test_a_null_definition_is_refused(self) -> None:
+        event = _make_event("01HV0000000000000000000E04", "WP01", None, "planned", 1)
+        nulled = event.model_copy(update={"payload": {**event.payload, "definition": None}})
+        with pytest.raises(Events12LogError):
+            reduce_status_events([nulled])
+
+    def test_other_event_types_are_not_judged(self) -> None:
+        event = self._events_12_event("01HV0000000000000000000E05").model_copy(
+            update={"event_type": "SomethingElse"}
+        )
+        assert reduce_status_events([event]).event_count == 0
 
 
 class TestStatusTransitionPayloadActor:
@@ -1279,6 +1087,7 @@ class TestStatusTransitionPayloadActor:
         p = StatusTransitionPayload(
             mission_slug="m",
             wp_id="WP01",
+            definition=DEFINITION,  # type: ignore[arg-type]
             from_lane=None,
             to_lane=Lane.PLANNED,
             actor="claude",
@@ -1291,6 +1100,7 @@ class TestStatusTransitionPayloadActor:
         p = StatusTransitionPayload(
             mission_slug="m",
             wp_id="WP01",
+            definition=DEFINITION,  # type: ignore[arg-type]
             from_lane=None,
             to_lane=Lane.PLANNED,
             actor={"role": "implementer", "profile": "implementer", "tool": "claude-code"},
@@ -1302,6 +1112,7 @@ class TestStatusTransitionPayloadActor:
         p = StatusTransitionPayload(
             mission_slug="m",
             wp_id="WP01",
+            definition=DEFINITION,  # type: ignore[arg-type]
             from_lane=None,
             to_lane=Lane.PLANNED,
             actor={"role": "a", "profile": "b"},
@@ -1313,6 +1124,7 @@ class TestStatusTransitionPayloadActor:
         p = StatusTransitionPayload(
             mission_slug="m",
             wp_id="WP01",
+            definition=DEFINITION,  # type: ignore[arg-type]
             from_lane=None,
             to_lane=Lane.PLANNED,
             actor={"tool": "cli", "model": "claude-sonnet"},
@@ -1333,268 +1145,7 @@ class TestStatusTransitionPayloadActor:
 
 
 # ---------------------------------------------------------------------------
-# Section 8: Bootstrap planned events are initialize-only (spec-kitty-events#25)
-# ---------------------------------------------------------------------------
-
-
-class TestBootstrapPlannedInitializeOnly:
-    """Forced bootstrap planned events must never regress known later state.
-
-    Producers (e.g. Spec Kitty's ``finalize-tasks`` bootstrap path) emit
-    forced ``planned`` events to seed initial WP state when the local
-    canonical event log is empty. When such an event arrives *late*,
-    e.g. via a merged-in stream from another worktree, the reducer must
-    treat it as initialize-only and leave already-known approved/done
-    state intact.
-    """
-
-    @staticmethod
-    def _approved_pair(
-        wp_id: str = "WP01",
-        base_t: datetime | None = None,
-    ) -> list[Event]:
-        base_t = base_t or datetime(2026, 1, 1, tzinfo=timezone.utc)
-        evidence = DoneEvidence(
-            repos=[RepoEvidence(repo="r", branch="main", commit="abc")],
-            verification=[],
-            review=ReviewVerdict(reviewer="alice", verdict="approved"),
-        )
-        return [
-            _make_event(
-                "01HV0000000000000000B00001", wp_id, None, Lane.PLANNED, 1, timestamp=base_t
-            ),
-            _make_event(
-                "01HV0000000000000000B00002",
-                wp_id,
-                Lane.PLANNED,
-                Lane.CLAIMED,
-                2,
-                timestamp=base_t + timedelta(seconds=1),
-            ),
-            _make_event(
-                "01HV0000000000000000B00003",
-                wp_id,
-                Lane.CLAIMED,
-                Lane.IN_PROGRESS,
-                3,
-                timestamp=base_t + timedelta(seconds=2),
-            ),
-            _make_event(
-                "01HV0000000000000000B00004",
-                wp_id,
-                Lane.IN_PROGRESS,
-                Lane.APPROVED,
-                4,
-                timestamp=base_t + timedelta(seconds=3),
-                evidence=evidence,
-            ),
-        ]
-
-    def test_late_bootstrap_planned_planned_does_not_regress_approved(self) -> None:
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        approved = self._approved_pair("WP01", base_t)
-        # Late bootstrap event arriving with a higher lamport clock.
-        late_bootstrap = _make_event(
-            "01HV0000000000000000B00099",
-            "WP01",
-            Lane.PLANNED,
-            Lane.PLANNED,
-            10,
-            timestamp=base_t + timedelta(hours=1),
-            force=True,
-            reason="canonical bootstrap",
-        )
-        result = reduce_status_events(approved + [late_bootstrap])
-        assert result.wp_states["WP01"].current_lane == Lane.APPROVED
-        assert result.wp_states["WP01"].last_event_id == "01HV0000000000000000B00004"
-        # The ignored bootstrap is surfaced as an anomaly for observability.
-        assert any(
-            a.event_id == "01HV0000000000000000B00099" and "bootstrap planned ignored" in a.reason
-            for a in result.anomalies
-        )
-
-    def test_late_bootstrap_none_planned_does_not_regress_approved(self) -> None:
-        """A forced bootstrap that uses ``from_lane=None`` is also initialize-only."""
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        approved = self._approved_pair("WP01", base_t)
-        late_bootstrap = _make_event(
-            "01HV0000000000000000B0009A",
-            "WP01",
-            None,
-            Lane.PLANNED,
-            11,
-            timestamp=base_t + timedelta(hours=1),
-            force=True,
-            reason="canonical bootstrap",
-        )
-        result = reduce_status_events(approved + [late_bootstrap])
-        assert result.wp_states["WP01"].current_lane == Lane.APPROVED
-
-    def test_late_bootstrap_does_not_regress_done(self) -> None:
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        evidence = DoneEvidence(
-            repos=[RepoEvidence(repo="r", branch="main", commit="abc")],
-            verification=[],
-            review=ReviewVerdict(reviewer="alice", verdict="approved"),
-        )
-        prior = [
-            _make_event(
-                "01HV0000000000000000C00001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-            ),
-            _make_event(
-                "01HV0000000000000000C00002",
-                "WP01",
-                Lane.PLANNED,
-                Lane.CLAIMED,
-                2,
-                timestamp=base_t + timedelta(seconds=1),
-            ),
-            _make_event(
-                "01HV0000000000000000C00003",
-                "WP01",
-                Lane.CLAIMED,
-                Lane.IN_PROGRESS,
-                3,
-                timestamp=base_t + timedelta(seconds=2),
-            ),
-            _make_event(
-                "01HV0000000000000000C00004",
-                "WP01",
-                Lane.IN_PROGRESS,
-                Lane.FOR_REVIEW,
-                4,
-                timestamp=base_t + timedelta(seconds=3),
-            ),
-            _make_event(
-                "01HV0000000000000000C00005",
-                "WP01",
-                Lane.FOR_REVIEW,
-                Lane.DONE,
-                5,
-                timestamp=base_t + timedelta(seconds=4),
-                evidence=evidence,
-                force=True,
-                reason="merge-time completion",
-            ),
-        ]
-        late_bootstrap = _make_event(
-            "01HV0000000000000000C00099",
-            "WP01",
-            Lane.PLANNED,
-            Lane.PLANNED,
-            20,
-            timestamp=base_t + timedelta(hours=1),
-            force=True,
-            reason="canonical bootstrap",
-        )
-        result = reduce_status_events(prior + [late_bootstrap])
-        assert result.wp_states["WP01"].current_lane == Lane.DONE
-
-    def test_initial_bootstrap_still_establishes_planned_when_no_prior_state(self) -> None:
-        """When the WP has no prior state, the bootstrap seeds PLANNED cleanly."""
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        bootstrap = _make_event(
-            "01HV0000000000000000D00001",
-            "WP02",
-            Lane.PLANNED,
-            Lane.PLANNED,
-            1,
-            timestamp=base_t,
-            force=True,
-            reason="canonical bootstrap",
-        )
-        result = reduce_status_events([bootstrap])
-        assert result.wp_states["WP02"].current_lane == Lane.PLANNED
-        assert result.anomalies == []
-
-    def test_initial_bootstrap_none_to_planned_establishes_planned(self) -> None:
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        bootstrap = _make_event(
-            "01HV0000000000000000D00002",
-            "WP03",
-            None,
-            Lane.PLANNED,
-            1,
-            timestamp=base_t,
-            force=True,
-            reason="canonical bootstrap",
-        )
-        result = reduce_status_events([bootstrap])
-        assert result.wp_states["WP03"].current_lane == Lane.PLANNED
-        assert result.anomalies == []
-
-    def test_legitimate_forced_repair_from_approved_to_planned_still_applies(self) -> None:
-        """Forced rollback from APPROVED to PLANNED is not 'bootstrap planned'.
-
-        The distinguishing feature is ``from_lane != PLANNED``. A forced
-        rollback that knowingly cites the WP's real prior lane is a
-        legitimate repair path and the reducer applies it.
-        """
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        approved = self._approved_pair("WP01", base_t)
-        forced_repair = _make_event(
-            "01HV0000000000000000E00001",
-            "WP01",
-            Lane.APPROVED,
-            Lane.PLANNED,
-            10,
-            timestamp=base_t + timedelta(hours=1),
-            force=True,
-            reason="reviewer requested redo",
-            review_ref="PR#42",
-        )
-        result = reduce_status_events(approved + [forced_repair])
-        assert result.wp_states["WP01"].current_lane == Lane.PLANNED
-
-    def test_bootstrap_to_intermediate_lane_still_applies(self) -> None:
-        """A forced bootstrap to IN_PROGRESS (frontmatter migration) still applies.
-
-        Only PLANNED bootstraps are initialize-only. Forced events that
-        migrate a WP to a mid-lifecycle lane (e.g. ``planned -> in_progress``
-        with ``force=True``) remain legitimate state-establishing events,
-        even when prior state exists, because they explicitly carry the
-        intended lane.
-        """
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        approved = self._approved_pair("WP01", base_t)
-        forced_mid = _make_event(
-            "01HV0000000000000000E00002",
-            "WP01",
-            Lane.PLANNED,
-            Lane.IN_PROGRESS,
-            10,
-            timestamp=base_t + timedelta(hours=1),
-            force=True,
-            reason="historical_frontmatter_to_jsonl:v1",
-        )
-        result = reduce_status_events(approved + [forced_mid])
-        assert result.wp_states["WP01"].current_lane == Lane.IN_PROGRESS
-
-    def test_predicate_signatures(self) -> None:
-        """is_bootstrap_planned_event matches structural discriminator only."""
-        from spec_kitty_events import is_bootstrap_planned_event
-
-        def _p(from_lane: Lane | None, to_lane: Lane, force: bool) -> StatusTransitionPayload:
-            return StatusTransitionPayload(
-                mission_slug="m",
-                wp_id="WP01",
-                from_lane=from_lane,
-                to_lane=to_lane,
-                actor="test",
-                execution_mode=ExecutionMode.WORKTREE,
-                force=force,
-                reason="canonical bootstrap" if force else None,
-            )
-
-        assert is_bootstrap_planned_event(_p(None, Lane.PLANNED, True))
-        assert is_bootstrap_planned_event(_p(Lane.PLANNED, Lane.PLANNED, True))
-        assert not is_bootstrap_planned_event(_p(None, Lane.PLANNED, False))
-        assert not is_bootstrap_planned_event(_p(Lane.CLAIMED, Lane.PLANNED, True))
-        assert not is_bootstrap_planned_event(_p(Lane.PLANNED, Lane.CLAIMED, True))
-
-
-# ---------------------------------------------------------------------------
-# Review-rejection family (force-required-review-rejection-01KRWWVJ)
+# A forced record carries a reason (a form rule the model keeps)
 # ---------------------------------------------------------------------------
 
 

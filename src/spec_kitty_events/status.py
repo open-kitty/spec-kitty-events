@@ -1,8 +1,17 @@
 """Status state model contracts for work-package lane transitions.
 
 This module holds the wire form of a ``WPStatusChanged`` record
-(``StatusTransitionPayload``), the lane vocabulary, the sync-lane mappings and
-the reference reducer that folds recorded transitions into per-WP state.
+(``StatusTransitionPayload``), the sync-lane mappings and the reference reducer
+that folds recorded transitions into per-WP state.
+
+## Every record carries ``definition`` (13.0.0)
+
+A ``WPStatusChanged`` payload names the lifecycle definition it was made under
+(``definition``, #377); ``from_lane`` and ``to_lane`` are open state names of that
+definition. Since #396 ``definition`` is required: a payload without one was
+written for Events 12. The model refuses it, and ``reduce_status_events``
+refuses a stream holding one with :class:`~spec_kitty_events.diary.Events12LogError`
+(code ``EVENTS_12_LOG``). A 12.x release of this package still reads such records.
 
 ## No lane legality (13.0.0)
 
@@ -10,21 +19,12 @@ Events is a ledger: it records transitions and reconstructs state from the
 record, and it does not judge whether a move is permitted. Lifecycle legality
 belongs to core and the Charter-defined lifecycles (Operator ruling of
 2026-12-25; open-kitty/wayfinder ADR-0008). Package 13.0.0 therefore removed
-``validate_transition``, ``TransitionValidationResult`` and the 12.x
-lane-transition rules (the unforced edge graph, the review-rejection and
-review-ref-gated rewind family guards, the terminal-lane check), and the
-conformance gate (``conformance.validate_event``) no longer applies them to a
-``WPStatusChanged`` payload (#394). What the package still checks is form:
-the model's own rules (a forced record carries a non-empty ``reason``; an
-unreferenced record into ``approved`` or ``done`` carries ``evidence``; the
-closed ``Lane`` vocabulary without ``definition``) and the JSON Schema.
-
-## Bootstrap-planned records
-
-A forced ``* -> planned`` record with ``from_lane`` ``None`` or ``planned`` is a
-*bootstrap-planned event* (``is_bootstrap_planned_event()``): it seeds a work
-package's first state and is initialize-only, so the reducer ignores one that
-arrives once the work package already holds a state (spec-kitty-events#25).
+``validate_transition`` and the 12.x lane-transition rules (#394), and the 12.x
+record rules with them (#396): the closed ``Lane`` vocabulary on the payload,
+the ``doing`` alias, the ``approved``/``done`` evidence rule, the bootstrap-planned
+seed rule, the ``force`` continuity exemption and the rollback ordering. What
+the package still checks is form: open state names, the ``definition``
+reference, a forced record's non-empty ``reason``, and the JSON Schema.
 
 ## Relationship to ReviewRollback
 
@@ -36,14 +36,12 @@ projection that wants both views reduces both streams.
 """
 
 import json
-import logging
 from datetime import datetime
 from enum import Enum
 from types import MappingProxyType
 from typing import (
     Any,
     Dict,
-    FrozenSet,
     List,
     Literal,
     Mapping,
@@ -54,18 +52,12 @@ from typing import (
     Union,
 )
 
-from pydantic_core.core_schema import (
-    SerializerFunctionWrapHandler,
-    ValidationInfo,
-    ValidatorFunctionWrapHandler,
-)
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    TypeAdapter,
+    ValidationInfo,
     field_validator,
-    model_serializer,
     model_validator,
 )
 
@@ -83,29 +75,28 @@ from spec_kitty_events.definition_reference import (
 )
 from spec_kitty_events.diary import (
     DiaryError,
+    Events12LogError,
     State,
     open_state_name,
     parse_diary,
     reduce,
+    refuse_events_12_rows,
 )
-from spec_kitty_events.models import Event, SpecKittyEventsError, ValidationError
+from spec_kitty_events.models import Event, SpecKittyEventsError
 from spec_kitty_events.ordering import canonical_order_key
-
-logger = logging.getLogger(__name__)
 
 #: Names re-exported from :mod:`spec_kitty_events.diary` (see the import
 #: above): the shared ``status.events.jsonl`` -> kanban-state contract.
-diary_reexports = (DiaryError, State, parse_diary, reduce)
+diary_reexports = (DiaryError, Events12LogError, State, parse_diary, reduce)
 
 
 class Lane(str, Enum):
-    """Work-package lifecycle lanes.
+    """The incumbent Spec Kitty work-package lane names.
 
-    ``GENESIS`` is the non-display, pre-finalize origin lane: a work-package
-    with no recorded lane events derives as ``genesis`` until ``finalize-tasks``
-    seeds it to ``planned``. It is a producer-side state only — it is never a
-    display/summary lane and the only legal edges out of it are
-    ``genesis -> planned`` (the seed) and ``genesis -> canceled``.
+    Not a payload or state type since 13.0.0 (#396): a ``WPStatusChanged``
+    payload carries open state names under its ``definition``. Kept as the
+    domain of the sync-lane mappings (``CANONICAL_TO_SYNC_V1``/``V2``) and of
+    ``harness_observation.HarnessObservationPayload.lane``.
     """
 
     GENESIS = "genesis"
@@ -198,82 +189,7 @@ class ExecutionMode(str, Enum):
     DIRECT_REPO = "direct_repo"
 
 
-TERMINAL_LANES: FrozenSet[Lane] = frozenset({Lane.DONE, Lane.CANCELED})
-
-NON_DISPLAY_LANES: FrozenSet[Lane] = frozenset({Lane.GENESIS})
-
-DISPLAY_LANES: Tuple[Lane, ...] = tuple(lane for lane in Lane if lane not in NON_DISPLAY_LANES)
-
-LANE_ALIASES: Dict[str, Lane] = {"doing": Lane.IN_PROGRESS}
-
-_LANE_ADAPTER: TypeAdapter[Lane] = TypeAdapter(Lane)
-
-
-def _without_unset_definition(data: Any) -> Any:
-    """``data`` without a ``definition`` key whose value is ``None`` (13.0.0, #377)."""
-    if isinstance(data, dict) and data.get("definition", ...) is None:
-        data.pop("definition")
-    return data
-
-
 WP_STATUS_CHANGED: str = "WPStatusChanged"
-
-
-def is_bootstrap_planned_event(payload: "StatusTransitionPayload") -> bool:
-    """Return True for forced bootstrap-planned status events.
-
-    A *bootstrap planned* event is a forced WPStatusChanged event whose
-    declared transition seeds initial ``PLANNED`` state for a work-package:
-
-    * ``force == True``
-    * ``to_lane == Lane.PLANNED``
-    * ``from_lane`` is ``None`` or ``Lane.PLANNED``
-
-    These events are emitted by producers such as Spec Kitty's
-    ``finalize-tasks`` bootstrap path when the local canonical event log is
-    empty for a WP. They are **initialize-only**: when reduced against state
-    that already records a later lane (claimed, in_progress, approved, done,
-    etc.), the reducer must ignore them rather than regress the WP.
-
-    Legitimate forced repair paths (e.g. ``approved -> planned`` with a real
-    review_ref) are distinguished by carrying a non-PLANNED ``from_lane`` and
-    are therefore *not* matched by this predicate.
-    """
-    return (
-        not payload.referenced
-        and payload.force
-        and payload.to_lane == Lane.PLANNED
-        and payload.from_lane in (None, Lane.PLANNED)
-    )
-
-
-def normalize_lane(value: str) -> Lane:
-    """Resolve a string to a Lane, handling aliases.
-
-    Args:
-        value: A lane value string, either a canonical Lane member value
-            or a known alias.
-
-    Returns:
-        The corresponding Lane enum member.
-
-    Raises:
-        ValidationError: If value is not a valid lane or alias.
-    """
-    # Check if value is already a Lane member value
-    for member in Lane:
-        if member.value == value:
-            return member
-
-    # Check aliases
-    if value in LANE_ALIASES:
-        return LANE_ALIASES[value]
-
-    raise ValidationError(
-        f"Unknown lane value: {value!r}. "
-        f"Valid values: {[m.value for m in Lane]}. "
-        f"Aliases: {list(LANE_ALIASES.keys())}"
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -313,7 +229,7 @@ class ReviewVerdict(BaseModel):
 
 
 class DoneEvidence(BaseModel):
-    """Evidence bundle required when a WP transitions to DONE."""
+    """Evidence bundle a producer may record on a transition (no lane requires it)."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -341,7 +257,7 @@ class ForceMetadata(BaseModel):
     reason: str = Field(..., min_length=1, description="Why the transition was forced")
 
 
-#: A referenced payload's ``from_lane``/``to_lane`` (open state name) JSON Schema form;
+#: A payload's ``from_lane``/``to_lane`` (open state name) JSON Schema form;
 #: :func:`spec_kitty_events.diary.open_state_name` is the rule.
 _OPEN_STATE_SCHEMA: Dict[str, Any] = {
     "type": "string",
@@ -350,50 +266,26 @@ _OPEN_STATE_SCHEMA: Dict[str, Any] = {
 }
 
 
-def _closed_lanes_unless_referenced(schema: Dict[str, Any]) -> None:
-    """Shape the generated schema: open names only with ``definition`` (13.0.0, #377).
-
-    The ``str`` branch of ``from_lane``/``to_lane`` gets the open-name form, and
-    a payload without ``definition`` (absent or ``null``) keeps the closed
-    ``Lane`` vocabulary.
-    """
+def _open_state_schema(schema: Dict[str, Any]) -> None:
+    """Give ``from_lane``/``to_lane``'s string form the open-name pattern (13.0.0, #377)."""
     properties = schema["properties"]
     for member in ("from_lane", "to_lane"):
-        for branch in properties[member]["anyOf"]:
+        prop = properties[member]
+        for branch in prop.get("anyOf", [prop]):
             if branch.get("type") == "string":
                 branch.update(_OPEN_STATE_SCHEMA)
-    lane_ref = next(b for b in properties["to_lane"]["anyOf"] if "$ref" in b)
-    unreferenced = {
-        "anyOf": [
-            {"not": {"required": ["definition"]}},
-            {"properties": {"definition": {"type": "null"}}, "required": ["definition"]},
-        ]
-    }
-    schema["allOf"] = [
-        {
-            "if": unreferenced,
-            "then": {
-                "properties": {
-                    "from_lane": {"anyOf": [dict(lane_ref), {"type": "null"}]},
-                    "to_lane": dict(lane_ref),
-                }
-            },
-        }
-    ]
 
 
 class StatusTransitionPayload(BaseModel):
     """Payload for a WPStatusChanged event describing a lane transition.
 
-    With ``definition`` (13.0.0, #377) the payload is *referenced*: ``from_lane``
-    and ``to_lane`` are open state names, kept as written (``str``), and no rule
-    keyed on a lane name applies to it. Without it, the 12.x closed ``Lane``
-    vocabulary and rules hold.
+    ``definition`` is required (13.0.0, #396): ``from_lane`` and ``to_lane`` are
+    open state names of that definition, kept as written, and no rule keyed on a
+    lane name applies. A payload without ``definition`` was written for Events 12
+    and is refused.
     """
 
-    model_config = ConfigDict(
-        frozen=True, extra="forbid", json_schema_extra=_closed_lanes_unless_referenced
-    )
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_open_state_schema)
 
     mission_slug: str = Field(..., min_length=1, description="Mission identifier")
     mission_id: Optional[str] = Field(
@@ -407,24 +299,21 @@ class StatusTransitionPayload(BaseModel):
         ),
     )
     wp_id: str = Field(..., min_length=1, description="Work-package identifier")
-    definition: Optional[DefinitionReference] = Field(
-        None,
-        description=(
-            "The lifecycle definition the transition was made under (13.0.0). Set: "
-            "from_lane/to_lane are open state names and no lane-keyed rule applies. "
-            "Absent: a 12.x payload, read with the closed Lane vocabulary."
-        ),
-    )
-    from_lane: Optional[Union[Lane, str]] = Field(
-        None,
-        description=(
-            "Lane the WP is transitioning from (None for initial); an open state name "
-            "when definition is set"
-        ),
-    )
-    to_lane: Union[Lane, str] = Field(
+    definition: DefinitionReference = Field(
         ...,
-        description="Lane the WP is transitioning to; an open state name when definition is set",
+        description=(
+            "The lifecycle definition the transition was made under (required since "
+            "13.0.0). from_lane/to_lane are open state names of it; no lane-keyed rule "
+            "applies."
+        ),
+    )
+    from_lane: Optional[str] = Field(
+        None,
+        description="State the WP is transitioning from, an open state name (None: no state held)",
+    )
+    to_lane: str = Field(
+        ...,
+        description="State the WP is transitioning to, an open state name",
     )
     actor: Union[str, Dict[str, Any]] = Field(
         ...,
@@ -464,43 +353,16 @@ class StatusTransitionPayload(BaseModel):
         ),
     )
     evidence: Optional[DoneEvidence] = Field(
-        None, description="Evidence bundle (required when to_lane=DONE)"
+        None, description="Evidence bundle, recorded as the producer supplied it"
     )
 
-    @field_validator("from_lane", "to_lane", mode="wrap")
+    @field_validator("from_lane", "to_lane", mode="after")
     @classmethod
-    def _decode_state(
-        cls, value: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
-    ) -> Any:
-        """The closed ``Lane`` (aliases included) on a 12.x payload; an open name otherwise.
-
-        ``definition`` is declared before both lanes, so ``info.data`` holds it.
-        A payload without one, or with ``definition: None`` (the Python default),
-        validates exactly as the 12.x ``Lane`` field did, with the same errors.
-        """
-        if info.data.get("definition") is None:
-            if value is None and info.field_name == "from_lane":
-                return None
-            if isinstance(value, str) and value in LANE_ALIASES:
-                value = LANE_ALIASES[value].value
-            return _LANE_ADAPTER.validate_python(value)
-        if isinstance(value, str) and not isinstance(value, Lane):
-            return open_state_name(value, info.field_name or "state")
-        return handler(value)
-
-    @property
-    def referenced(self) -> bool:
-        """Whether the payload carries its own ``definition`` (13.0.0, #377)."""
-        return self.definition is not None
-
-    @model_serializer(mode="wrap")
-    def _omit_unset_definition(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
-        """Serialize ``definition`` only when set: a 12.x payload dumps exactly as before.
-
-        Unannotated on purpose: a return annotation replaces the model's
-        serialization JSON schema with the annotation's.
-        """
-        return _without_unset_definition(handler(self))
+    def _open_state(cls, value: Optional[str], info: ValidationInfo) -> Optional[str]:
+        """An open state name (``diary.open_state_name``); ``from_lane`` may be ``None``."""
+        if value is None:
+            return None
+        return open_state_name(value, info.field_name or "state")
 
     @field_validator("actor", mode="after")
     @classmethod
@@ -541,13 +403,9 @@ class StatusTransitionPayload(BaseModel):
 
     @model_validator(mode="after")
     def _check_business_rules(self) -> "StatusTransitionPayload":
-        """Enforce business rules on the transition payload."""
+        """A forced transition records why it was forced."""
         if self.force and (self.reason is None or self.reason.strip() == ""):
             raise ValueError("force=True requires a non-empty reason")
-        if self.referenced:
-            return self
-        if self.to_lane in {Lane.APPROVED, Lane.DONE} and self.evidence is None:
-            raise ValueError("to_lane in {'approved', 'done'} requires evidence")
         return self
 
 
@@ -600,22 +458,13 @@ class WPState(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     wp_id: str = Field(..., min_length=1)
-    #: A ``Lane`` from a 12.x payload; the state as written from a referenced one.
-    current_lane: Union[Lane, str]
+    #: The state as written by the record that set it.
+    current_lane: str
     last_event_id: str = Field(..., min_length=1)
     last_transition_at: datetime
     evidence: Optional[DoneEvidence] = None
-    #: The definition the state was written under; ``None`` for a 12.x payload.
-    definition: Optional[DefinitionReference] = None
-
-    @model_serializer(mode="wrap")
-    def _omit_unset_definition(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
-        """Serialize ``definition`` only when set, so a 12.x state dumps as before.
-
-        Unannotated on purpose: a return annotation replaces the model's
-        serialization JSON schema with the annotation's.
-        """
-        return _without_unset_definition(handler(self))
+    #: The definition the state was written under.
+    definition: DefinitionReference
 
 
 class TransitionAnomaly(BaseModel):
@@ -625,8 +474,8 @@ class TransitionAnomaly(BaseModel):
 
     event_id: str = Field(..., min_length=1)
     wp_id: str = Field(..., min_length=1)
-    from_lane: Optional[Union[Lane, str]] = None
-    to_lane: Optional[Union[Lane, str]] = None
+    from_lane: Optional[str] = None
+    to_lane: Optional[str] = None
     reason: str = Field(..., min_length=1)
 
 
@@ -641,43 +490,27 @@ class ReducedStatus(BaseModel):
     last_processed_event_id: Optional[str] = None
 
 
-def _state_value(lane: Optional[Union[Lane, str]]) -> Optional[str]:
-    """A lane or open state name as its plain value (``None`` stays ``None``)."""
-    if isinstance(lane, Lane):
-        return lane.value
-    return lane
-
-
-def _carries_definition(event: Event) -> bool:
-    return isinstance(event.payload, dict) and event.payload.get("definition") is not None
-
-
-def _dedup_referenced_status_events(
+def _dedup_status_events(
     sorted_events: List[Event],
 ) -> Tuple[List[Event], List[TransitionAnomaly]]:
-    """:func:`dedup_events`, except for an ``event_id`` shared with a referenced payload.
+    """Deduplicate by ``event_id``, independently of input order (13.0.0, #377).
 
-    Such a group keeps its canonical-minimum event, whatever the input order, and
-    reports each event that disagrees with it (13.0.0, #377); identical events are
-    one event. A group with no referenced payload keeps its first event, as before.
+    A group sharing an ``event_id`` keeps its canonical-minimum event and reports
+    each event that disagrees with it; identical events are one event.
     """
+
+    def _key(event: Event) -> str:
+        return json.dumps(event.model_dump(mode="json"), sort_keys=True)
+
     groups: Dict[str, List[Event]] = {}
     for event in sorted_events:
         groups.setdefault(event.event_id, []).append(event)
-    if all(
-        len(group) == 1 or not any(map(_carries_definition, group)) for group in groups.values()
-    ):
-        return dedup_events(sorted_events), []
     kept: List[Event] = []
     anomalies: List[TransitionAnomaly] = []
     for group in groups.values():
-        if len(group) == 1 or not any(map(_carries_definition, group)):
+        if len(group) == 1:
             kept.append(group[0])
             continue
-
-        def _key(event: Event) -> str:
-            return json.dumps(event.model_dump(mode="json"), sort_keys=True)
-
         winner = min(group, key=_key)
         kept.append(winner)
         reported: Set[str] = {_key(winner)}
@@ -698,236 +531,90 @@ def _dedup_referenced_status_events(
     return sorted(kept, key=status_event_sort_key), anomalies
 
 
-def _rollback_aware_order(
-    group: List[Tuple[Event, StatusTransitionPayload]],
-) -> List[Tuple[Event, StatusTransitionPayload]]:
-    """Within a concurrent group, ensure reviewer rollbacks are applied last."""
-
-    def _is_rollback(payload: StatusTransitionPayload) -> bool:
-        return (
-            not payload.referenced
-            and payload.from_lane in {Lane.FOR_REVIEW, Lane.IN_REVIEW}
-            and payload.to_lane == Lane.IN_PROGRESS
-            and payload.review_ref is not None
-        )
-
-    non_rollbacks: List[Tuple[Event, StatusTransitionPayload]] = [
-        (e, p) for e, p in group if not _is_rollback(p)
-    ]
-    rollbacks: List[Tuple[Event, StatusTransitionPayload]] = [
-        (e, p) for e, p in group if _is_rollback(p)
-    ]
-    return non_rollbacks + rollbacks
+def _raw_state(value: object) -> Optional[str]:
+    return value if isinstance(value, str) else None
 
 
 def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
-    """Reduce status events to per-WP current lane state.
+    """Reduce status events to per-WP current state.
 
-    Pipeline: filter -> sort -> dedup -> rollback-aware reduce.
+    Pipeline: filter -> refuse Events 12 records -> sort -> dedup -> fold.
     Pure function, no I/O. Deterministic for any permutation.
 
     A fold of the record, not a judge of it: a record applies when its
-    ``from_lane`` continues the state held (a forced 12.x record may skip
-    that check), a bootstrap-planned record only seeds, and no lane-transition
-    rule is applied (13.0.0, #394). A record that does not apply is reported
-    in ``anomalies``.
+    ``from_lane`` names the state the record holds for its WP (``None``: none),
+    in canonical order, and is otherwise reported in ``anomalies``. No
+    lane-transition, seed, ``force`` or rollback rule applies (13.0.0, #394,
+    #396). A payload that does not validate is reported, not applied.
+
+    Raises:
+        Events12LogError: When any ``WPStatusChanged`` payload carries no
+            ``definition`` (absent or ``null``): the stream was written for
+            Events 12 (code ``EVENTS_12_LOG``).
     """
     # 1. Filter: keep only WPStatusChanged events
     status_events = [e for e in events if e.event_type == WP_STATUS_CHANGED]
 
-    # 2. Sort: deterministic ordering
-    sorted_events = sorted(status_events, key=status_event_sort_key)
+    # 2. Refuse a stream holding any Events 12 record (#396)
+    refuse_events_12_rows(
+        {
+            "event_id": e.event_id,
+            "definition": e.payload.get("definition") if isinstance(e.payload, dict) else None,
+        }
+        for e in status_events
+    )
 
-    # 3. Dedup (a disagreeing duplicate of a referenced payload is reported)
-    unique_events, anomalies = _dedup_referenced_status_events(sorted_events)
+    # 3. Sort, then dedup (a disagreeing duplicate is reported)
+    sorted_events = sorted(status_events, key=status_event_sort_key)
+    unique_events, anomalies = _dedup_status_events(sorted_events)
 
     if not unique_events:
         return ReducedStatus()
 
-    def _safe_lane(raw_lane: object) -> Optional[Lane]:
-        if isinstance(raw_lane, Lane):
-            return raw_lane
-        if isinstance(raw_lane, str):
-            try:
-                return normalize_lane(raw_lane)
-            except ValidationError:
-                return None
-        return None
-
-    # 4. Parse payloads
-    parsed: List[Tuple[Event, StatusTransitionPayload]] = []
+    # 4. Fold by record-level continuity, in canonical order
+    wp_states: Dict[str, WPState] = {}
     for event in unique_events:
         try:
             payload = StatusTransitionPayload.model_validate(event.payload)
-            parsed.append((event, payload))
         except Exception as exc:
             payload_dict = event.payload if isinstance(event.payload, dict) else {}
             wp_id_raw = payload_dict.get("wp_id")
-            wp_id = wp_id_raw if isinstance(wp_id_raw, str) and wp_id_raw else "<unknown>"
             anomalies.append(
                 TransitionAnomaly(
                     event_id=event.event_id,
-                    wp_id=wp_id,
-                    from_lane=_safe_lane(payload_dict.get("from_lane")),
-                    to_lane=_safe_lane(payload_dict.get("to_lane")),
+                    wp_id=wp_id_raw if isinstance(wp_id_raw, str) and wp_id_raw else "<unknown>",
+                    from_lane=_raw_state(payload_dict.get("from_lane")),
+                    to_lane=_raw_state(payload_dict.get("to_lane")),
                     reason=f"payload validation failed: {exc}",
                 )
             )
             continue
-
-    if not parsed:
-        return ReducedStatus(
-            anomalies=anomalies,
-            event_count=len(unique_events),
-            last_processed_event_id=unique_events[-1].event_id,
-        )
-
-    # 5. Rollback-aware reordering: group by (wp_id, lamport_clock); unclocked = singleton
-    # Use insertion-order dict grouping to handle interleaving keys correctly.
-    grouped: List[List[Tuple[Event, StatusTransitionPayload]]] = []
-    grouped_by_key: Dict[
-        Tuple[str, Optional[int], str], List[Tuple[Event, StatusTransitionPayload]]
-    ] = {}
-    for event, payload in parsed:
-        # An unclocked event is never concurrent: it forms its own singleton group.
-        key = (
-            payload.wp_id,
-            event.lamport_clock,
-            event.event_id if event.lamport_clock is None else "",
-        )
-        grouped_by_key.setdefault(key, []).append((event, payload))
-    for group in grouped_by_key.values():
-        grouped.append(_rollback_aware_order(group))
-
-    # Per WP, every payload from its first referenced one on folds by continuity
-    # only (13.0.0, #377); payloads before it keep the 12.x fold: the force
-    # exemption from continuity and the bootstrap-planned rule. Neither path
-    # judges whether a move is permitted (#394).
-    continuity_from: Dict[str, int] = {}
-    for position, (_event, payload) in enumerate(parsed):
-        if payload.referenced:
-            continuity_from.setdefault(payload.wp_id, position)
-    continuity_only: Set[str] = {
-        event.event_id
-        for position, (event, payload) in enumerate(parsed)
-        if continuity_from.get(payload.wp_id, len(parsed)) <= position
-    }
-
-    # 6. Sequential reduce with concurrent-group awareness
-    wp_states: Dict[str, WPState] = {}
-
-    for group in grouped:
-        # Snapshot state at the start of each concurrent group.
-        # Within a group, every record's from_lane is checked against the
-        # snapshot, and the last continuing record wins (overwriting earlier ones).
-        snapshot: Dict[str, Optional[WPState]] = {}
-        for _evt, p in group:
-            if p.wp_id not in snapshot:
-                snapshot[p.wp_id] = wp_states.get(p.wp_id)
-
-        for event, payload in group:
-            wp_id = payload.wp_id
-            snapped = snapshot[wp_id]
-
-            if event.event_id in continuity_only:
-                # Record-level continuity only: no bootstrap rule, no force
-                # exemption (wayfinder ADR-0008 §3).
-                # Against the state the record holds now, not the group's
-                # snapshot: of two referenced writes from one state at one
-                # clock, the one folded first holds and the other is reported.
-                current = wp_states.get(wp_id)
-                held = current.current_lane if current else None
-                if _state_value(payload.from_lane) != _state_value(held):
-                    anomalies.append(
-                        TransitionAnomaly(
-                            event_id=event.event_id,
-                            wp_id=wp_id,
-                            from_lane=payload.from_lane,
-                            to_lane=payload.to_lane,
-                            reason=(
-                                "discontinuous: from_lane "
-                                f"{_state_value(payload.from_lane)!r} is not the state held "
-                                f"({_state_value(held)!r})"
-                            ),
-                        )
-                    )
-                    continue
-                wp_states[wp_id] = WPState(
+        wp_id = payload.wp_id
+        current = wp_states.get(wp_id)
+        held = current.current_lane if current else None
+        if payload.from_lane != held:
+            anomalies.append(
+                TransitionAnomaly(
+                    event_id=event.event_id,
                     wp_id=wp_id,
-                    current_lane=payload.to_lane,
-                    last_event_id=event.event_id,
-                    last_transition_at=event.timestamp,
-                    evidence=payload.evidence,
-                    definition=payload.definition,
+                    from_lane=payload.from_lane,
+                    to_lane=payload.to_lane,
+                    reason=(
+                        f"discontinuous: from_lane {payload.from_lane!r} is not the state "
+                        f"held ({held!r})"
+                    ),
                 )
-                continue
-
-            # Bootstrap-planned events are initialize-only. They may seed
-            # initial PLANNED state but must never regress a WP that already
-            # has a later lane recorded (issue spec-kitty-events#25).
-            if is_bootstrap_planned_event(payload) and snapped is not None:
-                current_lane_value = (
-                    snapped.current_lane.value
-                    if isinstance(snapped.current_lane, Lane)
-                    else str(snapped.current_lane)
-                )
-                anomalies.append(
-                    TransitionAnomaly(
-                        event_id=event.event_id,
-                        wp_id=wp_id,
-                        from_lane=payload.from_lane,
-                        to_lane=payload.to_lane,
-                        reason=(
-                            "bootstrap planned ignored: WP already "
-                            f"initialized at {current_lane_value}"
-                        ),
-                    )
-                )
-                continue
-
-            # Check from_lane matches state at group start
-            expected_lane = snapped.current_lane if snapped else None
-            if payload.from_lane != expected_lane:
-                if payload.force:
-                    # Historical/bootstrap migration events (e.g. frontmatter-to-JSONL
-                    # backfill) legitimately carry mid-lifecycle from_lane values.
-                    # StatusTransitionPayload requires a non-empty reason when
-                    # force=true, which provides the audit trail.
-                    logger.warning(
-                        "forced transition bypassing from_lane mismatch: "
-                        "wp=%s event=%s expected=%s got=%s reason=%s",
-                        wp_id,
-                        event.event_id,
-                        expected_lane,
-                        payload.from_lane,
-                        payload.reason,
-                    )
-                else:
-                    anomalies.append(
-                        TransitionAnomaly(
-                            event_id=event.event_id,
-                            wp_id=wp_id,
-                            from_lane=payload.from_lane,
-                            to_lane=payload.to_lane,
-                            reason=(
-                                f"from_lane mismatch: expected {expected_lane}, "
-                                f"got {payload.from_lane}"
-                            ),
-                        )
-                    )
-                    continue
-
-            # Apply transition (last continuing record in group wins)
-            evidence = payload.evidence if payload.to_lane == Lane.DONE else None
-            wp_states[wp_id] = WPState(
-                wp_id=wp_id,
-                current_lane=payload.to_lane,
-                last_event_id=event.event_id,
-                last_transition_at=event.timestamp,
-                evidence=evidence,
             )
+            continue
+        wp_states[wp_id] = WPState(
+            wp_id=wp_id,
+            current_lane=payload.to_lane,
+            last_event_id=event.event_id,
+            last_transition_at=event.timestamp,
+            evidence=payload.evidence,
+            definition=payload.definition,
+        )
 
-    # 7. Return
     return ReducedStatus(
         wp_states=wp_states,
         anomalies=anomalies,

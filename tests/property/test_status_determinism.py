@@ -19,6 +19,13 @@ from spec_kitty_events import (
     status_event_sort_key,
 )
 
+
+_STATUS_DEFINITION = {
+    "lifecycle_id": "software-dev",
+    "definition_ref": "kitty-specs/test/mission-type/",
+    "revision": "sha256:00ff",
+}  # every WPStatusChanged payload carries definition since 13.0.0 (#396)
+
 _PROJECT_UUID = uuid.UUID("12345678-1234-1234-1234-123456789012")
 
 
@@ -36,6 +43,7 @@ def _make_lifecycle_events(wp_id: str, base_clock: int = 1) -> List[Event]:
         payload = StatusTransitionPayload(
             mission_slug="test",
             wp_id=wp_id,
+            definition=_STATUS_DEFINITION,  # type: ignore[arg-type]
             from_lane=from_l,
             to_lane=to_l,
             actor="a",

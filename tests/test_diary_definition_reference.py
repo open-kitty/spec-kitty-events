@@ -1,7 +1,7 @@
-"""Referenced lane-transition rows in the status diary (spec-kitty-events#377, 13.0.0).
+"""Referenced lane-transition rows in the status diary (spec-kitty-events#377, #396, 13.0.0).
 
 The replay goldens (``status-diary-referenced-*``) pin the folds; these tests pin the form boundary
-a referenced row must meet and the 12.x boundary it must not move.
+a row must meet. A row without ``definition`` is refused (``tests/test_status_diary_reducer.py``).
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ from typing import Any
 import pytest
 
 from spec_kitty_events.diary import (
-    IMPLICIT_DEFINITION,
     DiaryError,
+    Events12LogError,
     StatusEvent,
     parse_diary,
     reduce,
@@ -45,9 +45,9 @@ def _row(from_lane: str | None, to_lane: str, **extra: Any) -> dict[str, Any]:
     return row
 
 
-def test_an_open_state_without_definition_is_still_refused() -> None:
-    """A 12.x row keeps the closed ``Lane``: the #377 failure stays a failure without a reference."""
-    with pytest.raises(DiaryError, match="'open' is not a valid Lane"):
+def test_an_open_state_without_definition_is_refused_as_events_12() -> None:
+    """Without a reference the row was written for Events 12 and is refused (#396)."""
+    with pytest.raises(Events12LogError):
         reduce([_row("open", "investigating")])
 
 
@@ -58,10 +58,9 @@ def test_a_referenced_open_state_parses_as_written() -> None:
     assert event.definition is not None and event.definition.to_dict() == DEFINITION
 
 
-def test_a_referenced_row_round_trips_and_a_12x_row_gains_no_key() -> None:
+def test_a_referenced_row_round_trips() -> None:
     referenced = _row("open", "investigating", definition=DEFINITION)
     assert StatusEvent.from_dict(referenced).to_dict()["definition"] == DEFINITION
-    assert "definition" not in StatusEvent.from_dict(_row("planned", "claimed")).to_dict()
 
 
 @pytest.mark.parametrize(
@@ -80,7 +79,7 @@ def test_a_referenced_row_round_trips_and_a_12x_row_gains_no_key() -> None:
         "not-an-object",
         "missing-key",
         "extra-key",
-        "null-ref-is-the-implicit-reference",
+        "null-ref",
         "empty",
         "surrounding-whitespace",
         "not-a-string",
@@ -109,14 +108,6 @@ def test_a_malformed_referenced_member_is_refused(member: str, value: Any) -> No
         row = _row("open", "investigating", definition=DEFINITION)
         row[member] = value
         reduce([row])
-
-
-def test_the_implicit_reference_is_fixed() -> None:
-    assert IMPLICIT_DEFINITION.to_dict() == {
-        "lifecycle_id": "spec-kitty-incumbent-lanes",
-        "definition_ref": None,
-        "revision": "events-12",
-    }
 
 
 def test_name_keyed_slot_rules_do_not_run_on_a_referenced_row() -> None:
@@ -183,11 +174,6 @@ def test_a_null_from_lane_is_no_state_held() -> None:
     assert StatusEvent.from_dict(first).to_dict()["from_lane"] is None
 
 
-def test_a_12x_row_still_refuses_a_null_from_lane() -> None:
-    with pytest.raises(DiaryError):
-        reduce([_row(None, "planned")])
-
-
 def test_no_module_imports_charter() -> None:
     """#377 acceptance: no module of Events imports or calls Charter (wayfinder ADR-0008 §7)."""
     package = Path(__file__).resolve().parents[1] / "src" / "spec_kitty_events"
@@ -203,10 +189,14 @@ def test_no_module_imports_charter() -> None:
     assert offenders == []
 
 
-def test_duplicates_in_the_continuity_region_are_order_independent_and_reported() -> None:
-    """An unreferenced duplicate after a WP's first referenced row follows the referenced rule."""
+def test_duplicates_are_order_independent_and_reported() -> None:
+    """Rows sharing an ``event_id`` keep the canonical-minimum row, in any input order."""
     start = _row(None, "planned", definition=DEFINITION, event_id="01JRSRCH00000000000000000A")
-    late = {"event_id": "01JRSRCH00000000000000000B", "at": "2026-12-24T10:02:00+00:00"}
+    late = {
+        "event_id": "01JRSRCH00000000000000000B",
+        "at": "2026-12-24T10:02:00+00:00",
+        "definition": DEFINITION,
+    }
     claimed, blocked = _row("planned", "claimed", **late), _row("planned", "blocked", **late)
     other_wp = [
         _row(None, "x", definition=DEFINITION, event_id="01JRSRCH00000000000000000C", wp_id="WP02"),

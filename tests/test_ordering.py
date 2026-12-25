@@ -26,6 +26,13 @@ from spec_kitty_events.strict import STRICT_ENVELOPE_KEYS, validate_strict_envel
 from spec_kitty_events.work_observation import WORK_OBSERVATION
 from spec_kitty_events.work_replay import work_item_from_event
 
+
+_STATUS_DEFINITION = {
+    "lifecycle_id": "software-dev",
+    "definition_ref": "kitty-specs/test/mission-type/",
+    "revision": "sha256:00ff",
+}  # every WPStatusChanged payload carries definition since 13.0.0 (#396)
+
 _PROJECT = uuid.UUID("12345678-1234-5678-1234-567812345678")
 
 
@@ -131,6 +138,7 @@ def _status_event(
     payload = StatusTransitionPayload(
         mission_slug="m",
         wp_id="WP01",
+        definition=_STATUS_DEFINITION,  # type: ignore[arg-type]
         from_lane=from_lane,
         to_lane=to_lane,
         actor="a",

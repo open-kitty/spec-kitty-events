@@ -314,14 +314,6 @@
       "min_version": "11.0.0"
     },
     {
-      "id": "wp-status-changed-invalid-lane",
-      "path": "events/invalid/wp_status_changed_invalid_lane.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "StatusTransitionPayload with invalid to_lane value 'in_reveiw' (typo); fails the Lane enum. Updated by mission canonical-producer-contracts-legacy-envelope-01KS7JM3 \u2014 the prior value 'in_review' became canonical in 3.0 so the fixture no longer exercised the invalid-lane path.",
-      "min_version": "2.0.0"
-    },
-    {
       "id": "wp-status-changed-force-no-reason",
       "path": "events/invalid/wp_status_changed_force_no_reason.json",
       "expected_result": "invalid",
@@ -351,14 +343,6 @@
       "expected_result": "invalid",
       "event_type": "LaneMapping",
       "notes": "Unknown lane values that should fail Lane enum construction",
-      "min_version": "2.0.0"
-    },
-    {
-      "id": "edge-alias-doing-normalized",
-      "path": "edge_cases/valid/alias_doing_normalized.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "StatusTransitionPayload with to_lane='doing' alias (normalizes to in_progress)",
       "min_version": "2.0.0"
     },
     {
@@ -1501,35 +1485,11 @@
       "min_version": "5.0.0"
     },
     {
-      "id": "class-taxonomy-envelope-valid-historical-synthesized-from-in-review-legacy-synonym",
-      "path": "class_taxonomy/envelope_valid_historical_synthesized/from_in_review_legacy_synonym.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "WP05 class taxonomy: synthesized from a row using the legacy 'awaiting-review' synonym.",
-      "min_version": "5.0.0"
-    },
-    {
       "id": "class-taxonomy-envelope-valid-historical-synthesized-from-envelope-with-legacy-keys",
       "path": "class_taxonomy/envelope_valid_historical_synthesized/from_envelope_with_legacy_keys.json",
       "expected_result": "valid",
       "event_type": "MissionClosed",
       "notes": "WP05 class taxonomy: synthesized from an envelope that originally carried feature_slug/feature_number.",
-      "min_version": "5.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-invalid-unknown-lane-typo",
-      "path": "class_taxonomy/envelope_invalid_unknown_lane/to_lane_blocked_typo.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "WP05 class taxonomy: to_lane='blockd' (typo) must reject with UNKNOWN_LANE.",
-      "min_version": "5.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-invalid-unknown-lane-uppercase",
-      "path": "class_taxonomy/envelope_invalid_unknown_lane/to_lane_uppercase.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "WP05 class taxonomy: to_lane='IN_REVIEW' (uppercase) must reject with UNKNOWN_LANE.",
       "min_version": "5.0.0"
     },
     {
@@ -1645,30 +1605,6 @@
       "min_version": "5.0.0"
     },
     {
-      "id": "class-taxonomy-lane-mapping-doing-alias",
-      "path": "class_taxonomy/lane_mapping_legacy/valid/doing_alias_resolves_to_in_progress.json",
-      "expected_result": "valid",
-      "event_type": "<lane-mapping>",
-      "notes": "WP05 class taxonomy: 'doing' alias resolves to canonical 'in_progress'.",
-      "min_version": "5.0.0"
-    },
-    {
-      "id": "class-taxonomy-lane-mapping-canonical-in-review-passthrough",
-      "path": "class_taxonomy/lane_mapping_legacy/valid/canonical_in_review_passthrough.json",
-      "expected_result": "valid",
-      "event_type": "<lane-mapping>",
-      "notes": "WP05 class taxonomy: canonical 'in_review' resolves to itself.",
-      "min_version": "5.0.0"
-    },
-    {
-      "id": "class-taxonomy-lane-mapping-awaiting-review-unmapped",
-      "path": "class_taxonomy/lane_mapping_legacy/invalid/awaiting_review_legacy_unmapped.json",
-      "expected_result": "invalid",
-      "event_type": "<lane-mapping>",
-      "notes": "WP05 class taxonomy: legacy 'awaiting-review' synonym is currently unmapped; must reject with UNKNOWN_LANE.",
-      "min_version": "5.0.0"
-    },
-    {
       "id": "timestamp-semantics-old-producer-recent-receipt",
       "path": "timestamp_semantics/valid/old_producer_recent_receipt.json",
       "expected_result": "valid",
@@ -1696,14 +1632,6 @@
       "min_version": "5.1.0"
     },
     {
-      "id": "wp-status-changed-approved-rewind-valid",
-      "path": "edge_cases/valid/wp_status_changed_approved_rewind.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced backward transition approved->planned with a non-empty reason and no review_ref. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
-      "min_version": "3.0.0"
-    },
-    {
       "id": "wp-status-changed-referenced-open-states-valid",
       "path": "edge_cases/valid/wp_status_changed_referenced_open_states.json",
       "expected_result": "valid",
@@ -1720,11 +1648,11 @@
       "min_version": "13.0.0"
     },
     {
-      "id": "wp-status-changed-unreferenced-open-state-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unreferenced_open_state.json",
+      "id": "wp-status-changed-without-definition-invalid",
+      "path": "edge_cases/invalid/wp_status_changed_without_definition.json",
       "expected_result": "invalid",
       "event_type": "WPStatusChanged",
-      "notes": "#377: the same open state names without definition: a 12.x payload keeps the closed Lane vocabulary and is refused",
+      "notes": "#396: a payload without definition, as Events 12 wrote it, is refused: definition is required since 13.0.0. A 12.x release still reads it.",
       "min_version": "13.0.0"
     },
     {
@@ -1733,94 +1661,6 @@
       "expected_result": "invalid",
       "event_type": "WPStatusChanged",
       "notes": "#377: a definition with a key outside {lifecycle_id, definition_ref, revision} is refused; Events checks the reference's form only",
-      "min_version": "13.0.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-in-review-to-planned-valid",
-      "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition in_review->planned with its evidence (review_ref) populated. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
-      "min_version": "13.0.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-in-progress-to-planned-valid",
-      "path": "edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition in_progress->planned with its evidence (reason) populated. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
-      "min_version": "13.0.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-for-review-to-planned-valid",
-      "path": "edge_cases/valid/wp_status_changed_unforced_for_review_to_planned.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced for_review->planned with review_ref and reason: off core's 12.x edge graph and refused by the 12.x review-rejection guard. Well formed, so valid: since 13.0.0 the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
-      "min_version": "13.0.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-approved-to-planned-valid",
-      "path": "edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition approved->planned with its evidence (review_ref) populated. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
-      "min_version": "13.0.0"
-    },
-    {
-      "id": "wp-status-changed-forced-in-progress-to-planned-valid",
-      "path": "edge_cases/valid/wp_status_changed_forced_in_progress_to_planned.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced backward transition in_progress->planned with a non-empty reason and no review_ref. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-forced-for-review-to-planned-valid",
-      "path": "edge_cases/valid/wp_status_changed_forced_for_review_to_planned.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced backward transition for_review->planned with a non-empty reason and no review_ref. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-forced-in-review-to-planned-valid",
-      "path": "edge_cases/valid/wp_status_changed_forced_in_review_to_planned.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced backward transition in_review->planned with a non-empty reason and no review_ref. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-for-review-to-in-progress-with-review-ref-valid",
-      "path": "edge_cases/valid/wp_status_changed_unforced_for_review_to_in_progress_with_review_ref.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced rewind for_review->in_progress with review_ref and reason set; the id keeps its historical name. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-in-review-to-in-progress-with-review-ref-valid",
-      "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_in_progress_with_review_ref.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced rewind in_review->in_progress with review_ref and reason set. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-approved-to-in-progress-with-review-ref-valid",
-      "path": "edge_cases/valid/wp_status_changed_unforced_approved_to_in_progress_with_review_ref.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced rewind approved->in_progress with review_ref and reason set. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-forced-approved-to-in-progress-missing-review-ref-valid",
-      "path": "edge_cases/valid/wp_status_changed_forced_approved_to_in_progress_missing_review_ref.json",
-      "expected_result": "valid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced rewind approved->in_progress with a non-empty reason and no review_ref: refused by the 12.x review-ref guard. Well formed, so valid: since 13.0.0 the conformance gate checks form only and applies no lane-transition rule (#394).",
       "min_version": "13.0.0"
     },
     {
@@ -2786,111 +2626,39 @@
       "min_version": "8.0.0"
     },
     {
-      "id": "status-diary-replay-fresh-mission",
-      "path": "status_diary/replay/status_diary_fresh_mission.jsonl",
+      "id": "status-diary-referenced-out-of-order-duplicates",
+      "path": "status_diary/referenced/status_diary_referenced_out_of_order_duplicates.jsonl",
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Fresh mission: genesis seed -> planned -> claimed (policy_metadata claim triple) -> in_progress; runtime slots carried forward",
-      "min_version": "8.1.0"
-    },
-    {
-      "id": "status-diary-replay-fresh-mission-output",
-      "path": "status_diary/replay/status_diary_fresh_mission_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_fresh-mission.jsonl (issue #41)",
-      "min_version": "8.1.0"
-    },
-    {
-      "id": "status-diary-replay-every-lane",
-      "path": "status_diary/replay/status_diary_every_lane.jsonl",
-      "fixture_type": "replay_stream",
-      "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "WP01 traverses every display lane planned..done (review_result + done evidence), WP02 detours through blocked, WP03 canceled mid-flight",
-      "min_version": "8.1.0"
-    },
-    {
-      "id": "status-diary-replay-every-lane-output",
-      "path": "status_diary/replay/status_diary_every_lane_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_every-lane.jsonl (issue #41)",
-      "min_version": "8.1.0"
-    },
-    {
-      "id": "status-diary-replay-out-of-order-duplicates",
-      "path": "status_diary/replay/status_diary_out_of_order_duplicates.jsonl",
-      "fixture_type": "replay_stream",
-      "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "Same stream shuffled relative to (at, event_id) order with exact duplicate rows appended; dedup + sort make the fold deterministic",
-      "min_version": "8.1.0"
-    },
-    {
-      "id": "status-diary-replay-out-of-order-duplicates-output",
-      "path": "status_diary/replay/status_diary_out_of_order_duplicates_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_out-of-order-duplicates.jsonl (issue #41)",
-      "min_version": "8.1.0"
-    },
-    {
-      "id": "status-diary-replay-unknown-kinds",
-      "path": "status_diary/replay/status_diary_unknown_kinds.jsonl",
-      "fixture_type": "replay_stream",
-      "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "Unknown event_type writers (DecisionPointOpened, future protocol events) and retrospective.* rows are ignored in place; annotation row still folds",
-      "min_version": "8.1.0"
-    },
-    {
-      "id": "status-diary-replay-unknown-kinds-output",
-      "path": "status_diary/replay/status_diary_unknown_kinds_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_unknown-kinds.jsonl (issue #41)",
-      "min_version": "8.1.0"
-    },
-    {
-      "id": "status-diary-replay-concurrent-reject-beats-approve",
-      "path": "status_diary/replay/status_diary_concurrent_reject_beats_approve.jsonl",
-      "fixture_type": "replay_stream",
-      "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "#69 race: an in_review -> planned rejection is followed by an in_review -> approved approval at a LATER `at` that left the same in_review. Since 13.0.0 (spec-kitty#8177) the rejection holds because it is folded first and the approval no longer continues the lane; no kind of move outranks another. Before 13.0.0 the rejection also won in the opposite order, by rollback precedence",
-      "min_version": "10.4.0"
-    },
-    {
-      "id": "status-diary-replay-concurrent-reject-beats-approve-output",
-      "path": "status_diary/replay/status_diary_concurrent_reject_beats_approve_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_concurrent_reject_beats_approve.jsonl: the rejection, folded first, holds and WP01 lands back in planned; unchanged in 13.0.0, where it holds by from_lane continuity rather than by rollback precedence",
-      "min_version": "10.4.0"
-    },
-    {
-      "id": "status-diary-replay-terminal-lane-holds",
-      "path": "status_diary/replay/status_diary_terminal_lane_holds.jsonl",
-      "fixture_type": "replay_stream",
-      "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "spec-kitty#8177: continuity, not lifecycle. A stale unforced in_review -> planned rejection arriving after approved -> done (WP01), and a stale unforced in_review -> in_progress rejection arriving after in_review -> canceled (WP02), do not continue the lane in force and are dropped; before 13.0.0 a rejection was exempt from continuity and both reopened the WP",
+      "notes": "Same stream shuffled relative to (at, event_id) order with exact duplicate rows appended; dedup + sort make the fold deterministic. Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
       "min_version": "13.0.0"
     },
     {
-      "id": "status-diary-replay-terminal-lane-holds-output",
-      "path": "status_diary/replay/status_diary_terminal_lane_holds_output.json",
+      "id": "status-diary-referenced-out-of-order-duplicates-output",
+      "path": "status_diary/referenced/status_diary_referenced_out_of_order_duplicates_output.json",
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_terminal_lane_holds.jsonl (spec-kitty#8177): WP01 stays done, WP02 stays canceled",
+      "notes": "Golden reduce() output for status_diary_referenced_out_of_order_duplicates.jsonl (issue #41). Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-referenced-unknown-kinds",
+      "path": "status_diary/referenced/status_diary_referenced_unknown_kinds.jsonl",
+      "fixture_type": "replay_stream",
+      "event_type": "mixed",
+      "expected_result": "valid",
+      "notes": "Unknown event_type writers (DecisionPointOpened, future protocol events) and retrospective.* rows are ignored in place; annotation row still folds; the claimed row's policy_metadata is recorded on the row and writes no slot. Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "status-diary-referenced-unknown-kinds-output",
+      "path": "status_diary/referenced/status_diary_referenced_unknown_kinds_output.json",
+      "fixture_type": "reducer_output",
+      "event_type": "State",
+      "expected_result": "valid",
+      "notes": "Golden reduce() output for status_diary_referenced_unknown_kinds.jsonl (issue #41). Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
       "min_version": "13.0.0"
     },
     {
@@ -2948,111 +2716,48 @@
       "min_version": "13.0.0"
     },
     {
-      "id": "status-diary-referenced-mixed-log",
-      "path": "status_diary/referenced/status_diary_referenced_mixed_log.jsonl",
+      "id": "status-diary-referenced-skipped-subtask",
+      "path": "status_diary/referenced/status_diary_referenced_skipped_subtask.jsonl",
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "#377: a mixed log. WP01 folds its 12.x rows with the frozen rules (the planned -> claimed claim sidecar) up to its first referenced row and by continuity only from it, an unreferenced row after it included, recording a change of definition; WP02 is 12.x only (a stale rejection after done is dropped); WP03's referenced null -> in_review -> planned writes no verdict slot: the incumbent names carry no meaning under a definition",
+      "notes": "A WPInnerStateDelta annotation carries a skipped subtask and a not_applicable input alias; both reduce to the canonical skipped value. Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
       "min_version": "13.0.0"
     },
     {
-      "id": "status-diary-referenced-mixed-log-output",
-      "path": "status_diary/referenced/status_diary_referenced_mixed_log_output.json",
+      "id": "status-diary-referenced-skipped-subtask-output",
+      "path": "status_diary/referenced/status_diary_referenced_skipped_subtask_output.json",
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_referenced_mixed_log.jsonl (#377): WP01 approved under the second definition with the 12.x claim slots carried, WP02 done, WP03 planned",
+      "notes": "Golden reduce() output for status_diary_referenced_skipped_subtask.jsonl: T002 skipped, T003 not_applicable normalized to skipped. Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
       "min_version": "13.0.0"
     },
     {
-      "id": "status-diary-replay-seed-payload-fold",
-      "path": "status_diary/replay/status_diary_seed_payload_fold.jsonl",
+      "id": "status-diary-referenced-with-profile-source",
+      "path": "status_diary/referenced/status_diary_referenced_with_profile_source.jsonl",
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "spec-kitty#6058: a migration: reconstruction seed that loses the lane contest on from_lane continuity still folds the claim slots and the backfilled verdict no real event has written (per slot, fill-if-absent); the seed never becomes the setter",
-      "min_version": "10.4.3"
+      "notes": "Lane rows and an annotation whose structured actor carries the optional fifth key profile_source (wp_frontmatter, invocation, flag, and null with a null profile), beside a 4-key and a string actor (#263). Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
+      "min_version": "13.0.0"
     },
     {
-      "id": "status-diary-replay-seed-payload-fold-output",
-      "path": "status_diary/replay/status_diary_seed_payload_fold_output.json",
+      "id": "status-diary-referenced-with-profile-source-output",
+      "path": "status_diary/referenced/status_diary_referenced_with_profile_source_output.json",
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_seed_payload_fold.jsonl (spec-kitty#6058), written by hand from the contract: WP01 keeps the seed triple, WP02 takes only the slots its real claim left missing, WP03 keeps the backfilled verdict",
-      "min_version": "10.4.3"
+      "notes": "Golden reduce() output for status_diary_referenced_with_profile_source.jsonl: the 5-key actors decode and project to their tool, exactly as the 4-key actor does. Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
+      "min_version": "13.0.0"
     },
     {
-      "id": "status-diary-replay-skipped-subtask",
-      "path": "status_diary/replay/status_diary_skipped_subtask.jsonl",
+      "id": "status-diary-refused-events-12-mixed-log",
+      "path": "status_diary/refused/status_diary_events_12_mixed_log.jsonl",
       "fixture_type": "replay_stream",
       "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "A WPInnerStateDelta annotation carries a skipped subtask and a not_applicable input alias; both reduce to the canonical skipped value",
-      "min_version": "10.6.0"
-    },
-    {
-      "id": "status-diary-replay-skipped-subtask-output",
-      "path": "status_diary/replay/status_diary_skipped_subtask_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_skipped_subtask.jsonl: T002 skipped, T003 not_applicable normalized to skipped",
-      "min_version": "10.6.0"
-    },
-    {
-      "id": "status-diary-replay-with-profile-source",
-      "path": "status_diary/replay/status_diary_with_profile_source.jsonl",
-      "fixture_type": "replay_stream",
-      "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "Lane rows and an annotation whose structured actor carries the optional fifth key profile_source (wp_frontmatter, invocation, flag, and null with a null profile), beside a 4-key and a string actor (#263)",
-      "min_version": "11.5.0"
-    },
-    {
-      "id": "status-diary-replay-with-profile-source-output",
-      "path": "status_diary/replay/status_diary_with_profile_source_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_with_profile_source.jsonl: the 5-key actors decode and project to their tool, exactly as the 4-key actor does",
-      "min_version": "11.5.0"
-    },
-    {
-      "id": "status-diary-replay-claim-release-order",
-      "path": "status_diary/replay/status_diary_claim_release_order.jsonl",
-      "fixture_type": "replay_stream",
-      "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "A release_runtime_claim annotation stamped before a later re-claim (WP01) leaves that claim's agent and shell_pid; one stamped after its claim (WP02) clears it (spec-kitty#7794); an agent replant stamped before a later claim (WP03) yields to that claim (#297)",
-      "min_version": "11.5.0"
-    },
-    {
-      "id": "status-diary-replay-claim-release-order-output",
-      "path": "status_diary/replay/status_diary_claim_release_order_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_claim_release_order.jsonl: WP01 is claimed by codex/222, WP02 is released to agent=None, WP03 is claimed by codex/444",
-      "min_version": "11.5.0"
-    },
-    {
-      "id": "status-diary-replay-seed-lane-authority",
-      "path": "status_diary/replay/status_diary_seed_lane_authority.jsonl",
-      "fixture_type": "replay_stream",
-      "event_type": "mixed",
-      "expected_result": "valid",
-      "notes": "spec-kitty#6061, spec-kitty#8177: a migration: seed never takes a lane against the recorded lifecycle. WP01 the 079 shape (compatibility repair keeps the lane), WP02 a rollback seed after a real done, WP03 approval then seed then done, WP04, WP06 and WP07 a rejection seed and the real approval that left the same in_review, in each order and at an equal at (the real approval holds; up to 12.0.0 the seed won, spec-kitty-events#81), WP05 a seed first then a real claim",
-      "min_version": "10.4.5"
-    },
-    {
-      "id": "status-diary-replay-seed-lane-authority-output",
-      "path": "status_diary/replay/status_diary_seed_lane_authority_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "State",
-      "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_seed_lane_authority.jsonl (spec-kitty#6061, spec-kitty#8177): WP01 planned/changes_requested, WP02 and WP03 done/approved, WP04, WP06 and WP07 approved/approved (changed in 13.0.0: the seed no longer outranks the real approval), WP05 claimed by the real claim",
+      "expected_result": "invalid",
+      "notes": "#396: a log mixing Events 12 lane rows (no definition) with rows that carry one. reduce() refuses the whole log with Events12LogError, code EVENTS_12_LOG (6 rows without definition; event_id 01JMIXD0000000000000000001), and has no reducer_output: a 12.x release reads it",
       "min_version": "13.0.0"
     },
     {
@@ -4661,7 +4366,7 @@
       "path": "lifecycle/valid/wp_status_changed_genesis_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Genesis seed: genesis -> planned, the only legal non-cancel edge out of genesis.",
+      "notes": "genesis -> planned under its definition: open state names, checked for form only (#396).",
       "min_version": "11.1.0"
     },
     {
@@ -4669,7 +4374,7 @@
       "path": "lifecycle/valid/wp_status_changed_genesis_to_canceled.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "genesis -> canceled, the other legal edge out of genesis.",
+      "notes": "genesis -> canceled under its definition: open state names, checked for form only (#396).",
       "min_version": "11.1.0"
     },
     {
@@ -4685,7 +4390,7 @@
       "path": "lifecycle/valid/wp_status_changed_in_review_to_approved.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Approval: in_review -> approved with the evidence bundle approved requires.",
+      "notes": "in_review -> approved with an evidence bundle, recorded as supplied; no state name requires evidence since #396.",
       "min_version": "11.1.0"
     },
     {
@@ -4693,7 +4398,7 @@
       "path": "lifecycle/valid/wp_status_changed_in_progress_to_blocked.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Any non-terminal lane may move to blocked; in_progress -> blocked.",
+      "notes": "in_progress -> blocked; the gate checks form only (#394).",
       "min_version": "11.1.0"
     },
     {
@@ -4701,7 +4406,7 @@
       "path": "lifecycle/valid/wp_status_changed_in_progress_to_canceled.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Any lane may move to canceled; in_progress -> canceled.",
+      "notes": "in_progress -> canceled; the gate checks form only (#394).",
       "min_version": "11.1.0"
     },
     {
@@ -4709,7 +4414,7 @@
       "path": "lifecycle/valid/wp_status_changed_summary_rework.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Rework rewind in_review -> in_progress (review-ref gated) carrying a one-line summary (#62).",
+      "notes": "Rework in_review -> in_progress carrying a review_ref and a one-line summary (#62); the gate checks form only (#394).",
       "min_version": "11.1.0"
     },
     {
@@ -4732,7 +4437,7 @@
   ],
   "classes": {
     "version": "1.0.0",
-    "description": "Eight-class conformance taxonomy from kitty-specs/.../contracts/conformance-fixture-classes.md (R-05). Each entry registers a fixture under the new directory layout with its class label, expected outcome, and (when invalid) expected_error_code. The legacy 'fixtures' array above is preserved for backward compatibility with the existing loader; the 'classes' suite is the authoritative input for the new conformance class assertion test (WP05).",
+    "description": "Conformance class taxonomy from kitty-specs/.../contracts/conformance-fixture-classes.md (R-05). Each entry registers a fixture under the new directory layout with its class label, expected outcome, and (when invalid) expected_error_code. The legacy 'fixtures' array above is preserved for backward compatibility with the existing loader; the 'classes' suite is the authoritative input for the new conformance class assertion test (WP05). Since 13.0.0 (#396) it holds six classes: envelope_invalid_unknown_lane and lane_mapping_legacy went with the closed lane vocabulary on WPStatusChanged.",
     "entries": [
       {
         "id": "envelope-valid-canonical-mission-created-baseline",
@@ -4770,34 +4475,11 @@
         "event_type": "MissionCreated"
       },
       {
-        "id": "envelope-valid-historical-synthesized-from-in-review-legacy-synonym",
-        "class": "envelope_valid_historical_synthesized",
-        "path": "class_taxonomy/envelope_valid_historical_synthesized/from_in_review_legacy_synonym.json",
-        "expected": "valid",
-        "event_type": "WPStatusChanged"
-      },
-      {
         "id": "envelope-valid-historical-synthesized-from-envelope-with-legacy-keys",
         "class": "envelope_valid_historical_synthesized",
         "path": "class_taxonomy/envelope_valid_historical_synthesized/from_envelope_with_legacy_keys.json",
         "expected": "valid",
         "event_type": "MissionClosed"
-      },
-      {
-        "id": "envelope-invalid-unknown-lane-typo",
-        "class": "envelope_invalid_unknown_lane",
-        "path": "class_taxonomy/envelope_invalid_unknown_lane/to_lane_blocked_typo.json",
-        "expected": "invalid",
-        "expected_error_code": "UNKNOWN_LANE",
-        "event_type": "WPStatusChanged"
-      },
-      {
-        "id": "envelope-invalid-unknown-lane-uppercase",
-        "class": "envelope_invalid_unknown_lane",
-        "path": "class_taxonomy/envelope_invalid_unknown_lane/to_lane_uppercase.json",
-        "expected": "invalid",
-        "expected_error_code": "UNKNOWN_LANE",
-        "event_type": "WPStatusChanged"
       },
       {
         "id": "envelope-invalid-forbidden-key-top-level",
@@ -4910,28 +4592,6 @@
         "expected": "invalid",
         "expected_error_code": "RAW_HISTORICAL_ROW",
         "event_type": "<historical>"
-      },
-      {
-        "id": "lane-mapping-doing-alias-resolves-to-in-progress",
-        "class": "lane_mapping_legacy",
-        "path": "class_taxonomy/lane_mapping_legacy/valid/doing_alias_resolves_to_in_progress.json",
-        "expected": "valid",
-        "event_type": "<lane-mapping>"
-      },
-      {
-        "id": "lane-mapping-canonical-in-review-passthrough",
-        "class": "lane_mapping_legacy",
-        "path": "class_taxonomy/lane_mapping_legacy/valid/canonical_in_review_passthrough.json",
-        "expected": "valid",
-        "event_type": "<lane-mapping>"
-      },
-      {
-        "id": "lane-mapping-awaiting-review-legacy-unmapped",
-        "class": "lane_mapping_legacy",
-        "path": "class_taxonomy/lane_mapping_legacy/invalid/awaiting_review_legacy_unmapped.json",
-        "expected": "invalid",
-        "expected_error_code": "UNKNOWN_LANE",
-        "event_type": "<lane-mapping>"
       }
     ]
   }

@@ -20,7 +20,7 @@ from spec_kitty_events.conformance.loader import load_status_append_cases
 from tests.support.class_taxonomy import MANIFEST_PATH
 
 PRODUCER_ROWS: Path = Path(producer_contract.__file__).resolve().parent / "fixtures" / "rows"
-STATUS_DIARY_REPLAY_DIR = "status_diary/replay/"
+STATUS_DIARY_REPLAY_DIR = "status_diary/referenced/"
 _OUTPUT_SUFFIX = "-output"
 # Where a producer-row fixture pins its error when the structured actor is what is wrong.
 _ACTOR_ERROR_PATHS = ("/actor", "/data/actorbinding")
@@ -47,7 +47,10 @@ class Replay:
 
 @lru_cache(maxsize=1)
 def status_diary_replays() -> tuple[Replay, ...]:
-    """Every ``status_diary/replay`` stream in the manifest, paired with its ``-output`` golden.
+    """Every ``status_diary/referenced`` stream in the manifest, paired with its ``-output`` golden.
+
+    Since 13.0.0 (#396) these are the only status-diary replays: a log holding an Events 12
+    row is refused (``status_diary/refused/``).
 
     A stream without its golden, or a golden without its stream, fails the listing.
     """

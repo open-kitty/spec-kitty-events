@@ -75,6 +75,11 @@ def _baseline_status_transition() -> Dict[str, Any]:
     return {
         "mission_slug": "demo-mission-01KQHDE4",
         "wp_id": "WP01",
+        "definition": {
+            "lifecycle_id": "software-dev",
+            "definition_ref": "kitty-specs/demo-mission-01KQHDE4/mission-type/",
+            "revision": "sha256:00ff",
+        },
         "from_lane": Lane.FOR_REVIEW.value,
         "to_lane": Lane.IN_REVIEW.value,
         "actor": "claude",
@@ -150,13 +155,14 @@ def test_FR_004_status_transition_accepts_in_review_to_lane() -> None:
     """WP01 added Lane.IN_REVIEW to the canonical vocabulary; this test
     pins that the WPStatusChanged model accepts it as ``to_lane`` from
     FOR_REVIEW (and, separately, as a transition out of IN_PROGRESS via
-    FOR_REVIEW first — see status.py LANE_TRANSITIONS).
+    FOR_REVIEW first). Since 13.0.0 (#396) the names are open state names
+    under the payload's ``definition``; ``in_review`` is one of them.
     """
     raw = _baseline_status_transition()
     raw["from_lane"] = Lane.FOR_REVIEW.value
     raw["to_lane"] = Lane.IN_REVIEW.value
     payload = StatusTransitionPayload(**raw)
-    assert payload.to_lane is Lane.IN_REVIEW
+    assert payload.to_lane == Lane.IN_REVIEW
 
 
 def test_FR_004_status_transition_accepts_in_review_from_lane() -> None:
@@ -165,8 +171,8 @@ def test_FR_004_status_transition_accepts_in_review_from_lane() -> None:
     raw["from_lane"] = Lane.IN_REVIEW.value
     raw["to_lane"] = Lane.PLANNED.value
     payload = StatusTransitionPayload(**raw)
-    assert payload.from_lane is Lane.IN_REVIEW
-    assert payload.to_lane is Lane.PLANNED
+    assert payload.from_lane == Lane.IN_REVIEW
+    assert payload.to_lane == Lane.PLANNED
 
 
 # ---------------------------------------------------------------------------

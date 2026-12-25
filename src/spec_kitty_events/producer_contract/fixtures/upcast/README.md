@@ -17,7 +17,7 @@ Each `cases/<group>/<case>.json` holds:
 | `origin`, `notes` | Where the line comes from, and why the case exists. |
 
 Groups: `transport` (one 3.0.0 envelope per registered transport type), `conformance` (every
-3.0.0 envelope in the packaged conformance fixtures), `diary` (every status-diary replay line,
+3.0.0 envelope in the packaged conformance fixtures), `diary` (every referenced status-diary replay line,
 with a Mission id in context), `cli` (every producer fixture's legacy row) and `edge`.
 
 `scripts/generate_upcast_corpus.py` writes the corpus from those sources and the edge cases it

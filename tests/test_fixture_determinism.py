@@ -1,6 +1,6 @@
-"""Determinism audit for the eight-class conformance fixture suite.
+"""Determinism audit for the class-taxonomy conformance fixture suite.
 
-Walks every JSON fixture under the eight class directories described in
+Walks every JSON fixture under the class-taxonomy directories described in
 ``src/spec_kitty_events/conformance/README.md`` and asserts each
 timestamp-shaped string matches the pinned anchor and each ULID-shaped
 string matches the pinned ULID prefix.
@@ -35,22 +35,20 @@ from tests.support.class_taxonomy import list_class_fixtures
 PINNED_TIMESTAMP: str = "2026-01-01T00:00:00+00:00"
 PINNED_ULID_PREFIX: str = "01J0000000000000000000"
 
-# Classes governed by the eight-class fixture taxonomy, listed through the shared
+# Classes governed by the class-taxonomy fixture taxonomy, listed through the shared
 # test-only lister (tests/support/class_taxonomy.py). Other directories under
 # ``fixtures/`` are pre-existing fixture suites with their own conventions
-# (different determinism rules) and are not audited here. The eight-class layout
+# (different determinism rules) and are not audited here. The class-taxonomy layout
 # lives under ``class_taxonomy/`` so it can coexist with the legacy fixture tree
 # without disturbing the existing loader (which filters by event-type-category
 # prefix).
 CLASSES: tuple[str, ...] = (
     "envelope_valid_canonical",
     "envelope_valid_historical_synthesized",
-    "envelope_invalid_unknown_lane",
     "envelope_invalid_forbidden_key",
     "envelope_invalid_payload_schema",
     "envelope_invalid_shape",
     "historical_row_raw",
-    "lane_mapping_legacy",
 )
 
 # A 26-char Crockford-base32 string. Crockford-base32 excludes I, L, O, U.
@@ -61,7 +59,7 @@ _TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|
 
 
 def _iter_class_fixture_paths() -> Iterator[Path]:
-    """Yield every JSON fixture path under the eight class directories."""
+    """Yield every JSON fixture path under the class-taxonomy directories."""
     for fixture in list_class_fixtures(*CLASSES):
         yield fixture.path
 
@@ -116,8 +114,8 @@ def test_fixture_uses_pinned_determinism(fixture_path: Path) -> None:
 
 
 def test_fixture_corpus_non_empty() -> None:
-    """The eight-class fixture corpus must not be empty."""
+    """The class-taxonomy fixture corpus must not be empty."""
     paths = _collect_fixture_paths()
     assert paths, (
-        f"No fixtures found under the eight-class taxonomy directories. Searched: {CLASSES}"
+        f"No fixtures found under the class-taxonomy taxonomy directories. Searched: {CLASSES}"
     )

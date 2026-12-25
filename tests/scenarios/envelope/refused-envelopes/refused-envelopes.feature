@@ -17,12 +17,6 @@ Feature: An invalid envelope is refused with the code its fixture pins
     When each fixture's input is judged as an envelope
     Then every fixture is refused with the error code it pins
 
-  @promise:PR-EVENTS-ENVELOPE-004
-  Scenario: An envelope moving to a lane outside the vocabulary is refused
-    Given every fixture of the class "envelope_invalid_unknown_lane"
-    When each fixture's input is judged as an envelope
-    Then every fixture is refused with the error code it pins
-
   @promise:PR-EVENTS-ENVELOPE-005
   Scenario: An envelope whose payload fails its schema is refused
     Given every fixture of the class "envelope_invalid_payload_schema"

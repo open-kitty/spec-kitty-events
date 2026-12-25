@@ -1,9 +1,10 @@
-"""The conformance gate checks form, never lane legality (13.0.0, #394).
+"""The conformance gate checks form, never lane legality (13.0.0, #394, #396).
 
 ``validate_event`` validates a payload against its model and its JSON Schema.
 Since 13.0.0 it applies no lane-transition rule to a ``WPStatusChanged``
 payload: Events is a ledger, and lifecycle legality is core's and the
-Charter's. The model's own form rules still hold, and every other event type
+Charter's. The model's own form rules still hold (``definition`` required,
+open state names, a forced record's reason), and every other event type
 validates as before (core's ``MissionCreated`` check among them).
 """
 
@@ -23,6 +24,11 @@ def _status_payload(from_lane: Any, to_lane: str, **overrides: Any) -> Dict[str,
     payload: Dict[str, Any] = {
         "mission_slug": "mission-test",
         "wp_id": "WP01",
+        "definition": {
+            "lifecycle_id": "software-dev",
+            "definition_ref": "kitty-specs/mission-test/mission-type/",
+            "revision": "sha256:00ff",
+        },
         "from_lane": from_lane,
         "to_lane": to_lane,
         "actor": "user",
@@ -52,6 +58,9 @@ _EVIDENCE = {
         pytest.param(_status_payload("approved", "in_progress"), id="rewind_without_review_ref"),
         # A terminal-lane exit, unforced.
         pytest.param(_status_payload("done", "in_progress"), id="terminal_exit"),
+        # 12.x record rules gone in #396: approved/done without evidence, a name outside Lane.
+        pytest.param(_status_payload("in_review", "approved"), id="approved_without_evidence"),
+        pytest.param(_status_payload("planned", "doing_it"), id="open_state_name"),
     ],
 )
 def test_a_well_formed_record_passes_whatever_the_move(payload: Dict[str, Any]) -> None:
@@ -68,10 +77,12 @@ def test_a_well_formed_record_passes_whatever_the_move(payload: Dict[str, Any]) 
             "",
             id="forced_without_reason",
         ),
-        pytest.param(_status_payload("in_review", "approved"), "", id="approved_without_evidence"),
         pytest.param(
-            _status_payload("planned", "doing_it"), "to_lane", id="lane_outside_vocabulary"
+            {k: v for k, v in _status_payload("planned", "claimed").items() if k != "definition"},
+            "definition",
+            id="without_definition",
         ),
+        pytest.param(_status_payload("planned", "in review"), "to_lane", id="malformed_state_name"),
         pytest.param(_status_payload("planned", "claimed", extra=1), "extra", id="unknown_field"),
     ],
 )

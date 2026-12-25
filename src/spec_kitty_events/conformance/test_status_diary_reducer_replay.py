@@ -13,14 +13,8 @@ spec-kitty-events#145 gap ``test_zeitgeist_attrs_codec.py`` closed for the
 
 This module drives :func:`~spec_kitty_events.diary.reduce` through the
 packaged golden pairs so a downstream consumer running the pyargs entrypoint
-inherits the fold guarantees pinned by those fixtures -- including the #69
-pair (a rejection and an approval that left the same ``in_review``; since
-13.0.0 the one folded first holds, by ``from_lane`` continuity). Note the
-packaged set pins only the canonical shapes; the legacy ``in_review ->
-in_progress`` and the ``force`` / ``claimed`` edge cases remain pinned by the in-repo
-``tests/test_status_diary_reducer.py``
-suite (which the wheel does not ship). A future revision may package a
-legacy-shape golden to close that gap for pyargs consumers.
+inherits the fold guarantees pinned by those fixtures, and checks that a log
+holding an Events 12 row is refused (#396).
 """
 
 from __future__ import annotations
@@ -30,27 +24,19 @@ import random
 import pytest
 
 from spec_kitty_events.conformance.loader import load_reducer_output, load_replay_stream
-from spec_kitty_events.diary import reduce
+from spec_kitty_events.diary import EVENTS_12_LOG, Events12LogError, reduce
 
 # Every packaged status-diary replay_stream id, paired by convention with a
 # like-named "<id>-output" reducer_output id. Mirrors
 # ``tests/test_status_diary_reducer.py::_GOLDEN_REPLAYS``.
 _GOLDEN_REPLAYS = (
-    "status-diary-replay-fresh-mission",
-    "status-diary-replay-every-lane",
-    "status-diary-replay-out-of-order-duplicates",
-    "status-diary-replay-unknown-kinds",
-    "status-diary-replay-concurrent-reject-beats-approve",
-    "status-diary-replay-seed-payload-fold",
-    "status-diary-replay-seed-lane-authority",
-    "status-diary-replay-skipped-subtask",
-    "status-diary-replay-with-profile-source",
-    "status-diary-replay-claim-release-order",
-    "status-diary-replay-terminal-lane-holds",
     "status-diary-referenced-research-inquiry",
     "status-diary-referenced-anomalies",
-    "status-diary-referenced-mixed-log",
     "status-diary-referenced-operational-facts",
+    "status-diary-referenced-out-of-order-duplicates",
+    "status-diary-referenced-unknown-kinds",
+    "status-diary-referenced-skipped-subtask",
+    "status-diary-referenced-with-profile-source",
 )
 
 
@@ -70,3 +56,17 @@ def test_golden_replay_is_permutation_invariant(fixture_id: str) -> None:
     shuffled = list(rows)
     random.Random(41).shuffle(shuffled)
     assert reduce(shuffled).to_dict() == baseline
+
+
+def test_a_log_holding_events_12_rows_is_refused() -> None:
+    """A mixed log is refused whole, with the stable code, in any row order (#396)."""
+    rows = load_replay_stream("status-diary-refused-events-12-mixed-log")
+    shuffled = list(rows)
+    random.Random(396).shuffle(shuffled)
+    for stream in (rows, shuffled):
+        with pytest.raises(Events12LogError) as caught:
+            reduce(stream)
+        assert caught.value.code == EVENTS_12_LOG
+        assert caught.value.row_count == 6
+        assert caught.value.event_id == "01JMIXD0000000000000000001"
+        assert "Events 12" in str(caught.value) and "12.x release" in str(caught.value)

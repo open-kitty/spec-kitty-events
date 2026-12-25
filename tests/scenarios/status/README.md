@@ -3,7 +3,7 @@
 How a status row is written and read: appended as the bytes its fixture pins or refused, a
 status diary replayed to its recorded state, a transition acknowledged or refused as the parity
 corpus pins, and the structured status actor.
-Driven by `conformance/fixtures/status_append/`, the manifest's `status_diary/replay` entries,
+Driven by `conformance/fixtures/status_append/`, the manifest's `status_diary/referenced` entries,
 `conformance/status_transition_parity/` and the status producer-row fixtures. Promises:
 [`PROMISES.md`](PROMISES.md).
 

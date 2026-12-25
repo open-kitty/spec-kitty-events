@@ -9,8 +9,6 @@ real cost a downstream caller pays:
 * envelope shape check (object + required fields)
 * recursive forbidden-key walk
   (``spec_kitty_events.forbidden_keys.find_forbidden_keys``)
-* canonical lane vocabulary check
-  (``spec_kitty_events.Lane`` + ``LANE_ALIASES``)
 * typed payload-model validation
   (``MissionCreatedPayload``, ``MissionClosedPayload``,
   ``StatusTransitionPayload``)
@@ -57,14 +55,12 @@ import pytest
 from pydantic import ValidationError as PydanticValidationError
 
 from spec_kitty_events import (
-    LANE_ALIASES,
     MISSION_CLOSED,
     MISSION_CREATED,
     MissionClosedPayload,
     MissionCreatedPayload,
     StatusTransitionPayload,
     WP_STATUS_CHANGED,
-    Lane,
 )
 from spec_kitty_events.forbidden_keys import (
     FORBIDDEN_LEGACY_KEYS,
@@ -102,7 +98,6 @@ _REQUIRED_ENVELOPE_FIELDS: tuple[str, ...] = (
     "project_uuid",
 )
 
-_CANONICAL_LANE_VALUES: frozenset[str] = frozenset(member.value for member in Lane)
 
 _ITERATIONS_PER_FIXTURE: int = 100
 
@@ -140,15 +135,6 @@ def _validate_envelope(envelope: Any) -> bool:
         return False
 
     event_type = envelope["event_type"]
-    if event_type == WP_STATUS_CHANGED:
-        for lane_field in ("from_lane", "to_lane"):
-            value = payload.get(lane_field)
-            if value is None:
-                continue
-            if not isinstance(value, str):
-                return False
-            if value not in _CANONICAL_LANE_VALUES and value not in LANE_ALIASES:
-                return False
 
     # Real Event model validation — the public envelope SSOT.
     try:

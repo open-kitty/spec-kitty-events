@@ -24,7 +24,130 @@ This document is the public compatibility policy for consumers of:
 - `spec-kitty`
 
 
-## `13.0.0` — review rejections need no force; the status fold judges continuity, not lifecycle (breaking accept/reject and fold boundary)
+## `13.0.0` — Events records, Core decides: every status row carries `definition`, Events 12 logs are refused, and no lane rule is left (breaking)
+
+`13.0.0` is a SemVer major under `contracts/versioning-and-compatibility.md`. The envelope
+`schema_version` is unchanged (`3.0.0`). Read the first section first: it sets the boundary every
+later section of this release is subject to.
+
+### Events 12 logs are refused; `definition` is required and the 12.x paths are removed (breaking reader and accept boundary; spec-kitty-events#396)
+
+Ruled by the Operator on 25 December 2026: "Require definition, we will not support 12.x versions
+anymore. Clients using that version are welcome to use older versions of the code. Remove
+compatibility to old-style stuff so our codebase stops being held hostage by past mistakes." On
+logs that hold 12.x rows, mixed logs included: "Refuse with a clear error".
+
+This is an **intentional break**. It supersedes the original Events 13 brief that 12.x logs reduce
+byte-identically, and every statement below, in the #331, #377 and #394 sections, about how
+`13.0.0` reads a row without `definition`: no `13.0.0` reader reads one. The records on disk are not
+touched, and a `12.x` release of this package still reads them.
+
+**What changed**
+
+- **`definition` is required** on every status-diary lane row and every `WPStatusChanged` payload:
+  `StatusTransitionPayload.definition`, `diary.StatusEvent.definition` (keyword-only) and
+  `WPState.definition`. `from_lane`/`to_lane` are open state names (`str`) everywhere; `null`
+  `from_lane` means no state held. `status_transition_payload.schema.json` requires `definition`
+  and has no closed `Lane` branch.
+- **How a 12.x log is refused.** A lane row, or a `WPStatusChanged` payload, whose `definition` is
+  absent or `null` is an Events 12 row. One such row refuses the whole log:
+  - exception `spec_kitty_events.diary.Events12LogError` (a subclass of `DiaryError`, also
+    exported as `spec_kitty_events.Events12LogError`);
+  - stable code `EVENTS_12_LOG` (`Events12LogError.code`, and the constant
+    `spec_kitty_events.EVENTS_12_LOG`). Route on the code, not the message;
+  - `row_count`, the number of rows without `definition`, and `event_id`, the smallest of their
+    ids, so the error does not depend on row order;
+  - message: `EVENTS_12_LOG: this log was written for Events 12: <n> status row(s) carry no
+    definition (event_id '<id>'). spec-kitty-events 13 reads only rows that carry definition;
+    read this log with a spec-kitty-events 12.x release.`
+
+  Raised by `diary.parse_diary`, `reduce` and `reduce_parsed` (and `StatusEvent.from_dict` for a
+  single row), by `status.reduce_status_events` for a `WPStatusChanged` event (other event types
+  are not judged), and by `lifecycle.reduce_lifecycle_events` through it. The conformance gate
+  (`validate_event`) refuses such a payload with a model violation on `definition` (missing) and
+  the schema's `required`; `strict.validate_strict_envelope` maps it, like any model violation,
+  to `PAYLOAD_SCHEMA_FAIL`.
+- **One fold, by record-level continuity.** `diary.reduce`/`reduce_parsed` and
+  `reduce_status_events` fold every row the way #377 folded referenced rows: in `(at, event_id)`
+  order (`reduce_status_events`: canonical order, Lamport clock first), a row applies when its
+  `from_lane` names the state the record holds and is otherwise reported (`discontinuous`), rows
+  sharing an `event_id` keep the canonical-minimum row and report each disagreeing one. No
+  `force`, seed, rollback or lane-name rule exists. `force=True` still needs a non-empty
+  `reason`: a form rule of the record, not of any lifecycle.
+- **Removed from `spec_kitty_events.diary`:** `IMPLICIT_DEFINITION`; `Lane` and
+  `NON_DISPLAY_LANES`; `StatusEvent.referenced`; and the 12.x fold with every rule in it: the
+  split at a work package's first referenced row (the mixed-log bridge) and the continuity-region
+  dedup; the `force` exemption from continuity; the reconstruction-seed (`migration:`) lane and
+  payload rules; the `planned -> claimed` `policy_metadata` claim slots; the explicit `None`
+  verdict on an `in_review` exit; the `approved -> X` ordering lift; first-occurrence dedup; and
+  the rule that kept an earlier annotation's claim writes from overriding a later claim (only a
+  12.x claim sidecar ever wrote one). `DefinitionRef.definition_ref` is now a `str`.
+- **Removed from `spec_kitty_events.status`** (and the top-level package): `TERMINAL_LANES`,
+  `NON_DISPLAY_LANES`, `DISPLAY_LANES`, `LANE_ALIASES` (the `doing` alias), `normalize_lane`,
+  `is_bootstrap_planned_event`, `StatusTransitionPayload.referenced`, the `approved`/`done`
+  evidence rule, and in `reduce_status_events` the `force` exemption, the bootstrap-planned rule
+  and the rollback-last ordering of a concurrent group. `Lane` itself stays: it is the domain of
+  the sync-lane mappings (`CANONICAL_TO_SYNC_V1`/`V2`), of `HarnessObservationPayload.lane` and of
+  the producer contract's `lane.transitioned.v1`, and no longer a payload or state type of a
+  status row.
+- **Behaviour changes in the snapshot** (`State`), against #377's referenced fold:
+  - `summary` counts only the states held, each under its own name. It no longer lists the nine
+    incumbent lanes with `0`: an empty log's `summary` is `{}`;
+  - a work package that holds only annotations has `lane: null` (it was the sentinel
+    `"uninitialized"`) and is not counted;
+  - the mission-level markers come from all rows in `(at, event_id)` order.
+- **Zeitgeist attrs.** Every `WPStatusChanged` now carries `definition`, so every projection
+  carries its three `definition.*` attrs, as #377 already did for a referenced payload.
+- **The conformance class taxonomy** loses `envelope_invalid_unknown_lane` and
+  `lane_mapping_legacy` (test-only classes): a state name is no longer judged against `Lane`.
+
+**Fixtures** (conformance manifest):
+- Removed: the 12.x status-diary replays (`status-diary-replay-*`: fresh-mission, every-lane,
+  concurrent-reject-beats-approve, seed-payload-fold, seed-lane-authority, claim-release-order,
+  terminal-lane-holds) and `status-diary-referenced-mixed-log`, each with its `-output`.
+- Converted, because they pin no 12.x rule: `status-diary-replay-{out-of-order-duplicates,
+  unknown-kinds,skipped-subtask,with-profile-source}` become
+  `status-diary-referenced-{...}` under `status_diary/referenced/`, every lane row carrying
+  `definition` and a work package's first row starting at `from_lane: null`.
+- Changed: the outputs of every referenced replay (the `summary`), and
+  `lifecycle-replay-mission-lifecycle-output` (each `wp_states` entry carries `definition`).
+- New: `status-diary-refused-events-12-mixed-log` (`status_diary/refused/`, `expected_result`
+  `invalid`, no output): the former mixed log, which `reduce` refuses with `EVENTS_12_LOG`.
+- Every remaining `WPStatusChanged` fixture carries `definition`. Removed, because they pinned only
+  12.x rules: `wp-status-changed-invalid-lane`, `edge-alias-doing-normalized`, the twelve
+  `wp-status-changed-{unforced,forced}-*` and `-approved-rewind-valid` ids that #331 and #394
+  made valid, and the class-taxonomy fixtures of the two removed classes and
+  `...-from-in-review-legacy-synonym`. `wp-status-changed-unreferenced-open-state-invalid`
+  becomes `wp-status-changed-without-definition-invalid`.
+- The upcast corpus's `diary` group is regenerated from the referenced replays. A lane row's
+  golden there is not a valid `lane.transitioned.v1` row (`valid: false`): the producer contract
+  cannot carry `definition` yet (#382).
+- The package's write-fold differential (`scripts/conformance/generate_fold_differential.py`,
+  `tests/test_fold_differential.py`) is removed with the 12.x fold it compared. Its committed
+  cases under `service/command-cli/src/test/resources/fold-differential/` and the Java
+  `FoldDifferentialTest` stay until the write service is reworked.
+
+**Migration**
+
+- **A reader of an Events 12 log** stays on `spec-kitty-events>=12,<13` for that log. No
+  conversion is provided; the package does not rewrite history.
+- **Core** writes `definition` on every row from `13` on (Core's rebuild, S1b), and must not write
+  a row without it: the whole log becomes unreadable to `13`.
+- **The Events services** follow the same ruling and should refuse with the same code,
+  `EVENTS_12_LOG`; that is service-line work.
+- **Readers of `State`, `WPState`, `ReducedStatus`, `TransitionAnomaly`:** states are open names
+  (`str`), `definition` is always present, `summary` holds only the states held, and an
+  annotation-only work package has `lane: null`.
+
+### Also in `13.0.0`: review rejections need no force; the status fold judges continuity, not lifecycle (spec-kitty#8177, spec-kitty-events#331)
+
+> **Superseded for every Events 12 log by #396 (above).** This section records #331's decisions as
+> they were taken within the `13.0.0` line. What it says about how `diary.reduce`,
+> `reduce_status_events` or the conformance gate treat a row or payload without `definition` (the
+> fold changes, the seed rules, the `force` exemption, the warning, the fixtures named below) is
+> not what `13.0.0` does: such a log is refused with `EVENTS_12_LOG`. What carries into the release
+> is the principle: no kind of move ranks above another, and continuity is a record rule.
+
 
 `13.0.0` (spec-kitty#8177, spec-kitty-events#331) is a SemVer major under
 `contracts/versioning-and-compatibility.md`: an event `12.0.0` rejected is now accepted, and the
@@ -48,7 +171,7 @@ the force exemption, the seed rules, the lane-named `approved -> X` ordering, an
 verdict-consistency rule that compares lanes only for equality. The transition validation that
 was still held here is removed in this release (#394, its own section below).
 
-### What changed
+**What changed**
 
 Breaking, accept boundary widened (`validate_transition`, and through it
 `conformance.validate_event("WPStatusChanged", ...)` and `reduce_status_events`; #394, in this
@@ -144,7 +267,7 @@ equivalence on core `09c76ee6` for the first draft, and showed that un-forcing a
 ledgers of the services (12 more are malformed by design), one reduces differently:
 `interleaved/reconstruction-seeds` (a rejection seed beside a real approval).
 
-### Migration
+**Migration**
 
 - **spec-kitty (core).** Core `main` pins `spec-kitty-events>=11.5.0,<12`; core #8319 (open)
   moves it to `>=12.0.0,<13`. Adopting `13.0.0` is core's own change, made deliberately, and
@@ -203,7 +326,7 @@ Unaffected: the envelope and its `schema_version` (`3.0.0`), the payload fields,
 the `Lane` values, `reduce_status_events`' strict `from_lane` check, the Java binding's code, and
 every log in which no transition breaks `from_lane` continuity.
 
-### Remaining limitations
+**Remaining limitations**
 
 - A forced row is never dropped, so a forced late rejection still reopens a WP. What continuity
   means for an override, and for a `migration:` seed, needs the semantics of those exceptional
@@ -238,10 +361,12 @@ never rewritten; §7, Events does not consult Charter. Core needs it to record a
 lifecycle authored by the Mission Type, such as Crossroads research-inquiry. `12.0.0` refused
 such a row (`DiaryError: Invalid lane-transition row: 'open' is not a valid Lane`).
 
-**What "12.x" means here.** A *12.x row* is a row without `definition`, read with the rules of
-the `13.0.0` that ships. That means the fold above, including #331's continuity change. Every
-replay golden, fold-differential case, upcast case and fixture committed before this change is
-byte-identical.
+**Superseded in part by #396.** As #377 was written, a *12.x row* (one without `definition`)
+was still read, and #377 promised that every golden, fold-differential case, upcast case and
+fixture committed before it stayed byte-identical. #396, in this release, withdraws that: a log
+holding a row without `definition` is refused (`EVENTS_12_LOG`), and the goldens and fixtures that
+only served 12.x are removed. The bullets below describe referenced rows, which is every row
+`13.0.0` reads; where they describe 12.x handling, #396 replaces it.
 
 **What changed**
 
@@ -258,21 +383,14 @@ byte-identical.
   Events never checks a name against a lifecycle, and no module of the package imports or
   consults Charter.
 - **`definition` on the wire.** #377 requires `definition` on every new row, and Core writes it
-  on every row it writes on `13.0.0`. The reader cannot require it, because old logs have none:
-  a row without it is a 12.x row, read under the fixed implicit reference
-  `{lifecycle_id: "spec-kitty-incumbent-lanes", definition_ref: null, revision: "events-12"}`
-  (`diary.IMPLICIT_DEFINITION`), with the closed `Lane` vocabulary and the 12.x rules. That
-  reference cannot be written explicitly, because an explicit `definition_ref` is never `null`.
-  `definition: null` reads as absent, in the diary and in `WPStatusChanged` alike. Nothing on the
-  wire tells a 13 writer's omission from a genuine 12.x row: the requirement is Core's, as the
-  writer.
+  on every row it writes on `13.0.0`. #377 kept reading rows without it under an implicit
+  reference; #396 removes that reference (`IMPLICIT_DEFINITION`) and refuses such a log.
 - **Record-level continuity only, for referenced rows** (`diary.reduce`/`reduce_parsed`):
   - rows fold in `(at, event_id)` order;
   - a row applies when its `from_lane` names the state the record holds, with `null` standing
     for none. Otherwise it is **not applied, and is reported** in `State.anomalies` as
     `{event_id, wp_id, from_lane, to_lane, lane_in_force, reason: "discontinuous"}`;
-  - duplicate `event_id`s whose rows agree are one event. If they disagree, and any of them is
-    referenced or belongs to a Work Package's continuity region (below), the canonical-minimum
+  - duplicate `event_id`s whose rows agree are one event. If they disagree, the canonical-minimum
     row is kept, independent of file order, and each other row is reported
     (`reason: "duplicate_event_id_disagrees"`, `lane_in_force: null`). Anomalies are ordered by
     `event_id` and content, never by input order;
@@ -282,64 +400,46 @@ byte-identical.
   - no slot rule keyed on a lane name runs: `planned -> claimed`'s `policy_metadata` sidecar
     writes no claim slot (Core writes claims as `kind: annotation` rows), and an exit from
     `in_review` writes no verdict. A row carrying a `review_result` lands it.
-- **Mixed logs.** Per Work Package, rows before its first referenced row, in stored
-  `(at, event_id)` order, fold with the 12.x rules. From that row on, every row folds by
-  continuity only, including any later row without `definition`, read under the implicit
-  reference. A change of `definition` within a history is recorded, never re-adjudicated.
+- **Mixed logs.** #377 folded a work package's rows before its first referenced row with the 12.x
+  rules and continued from the 12.x lane. #396 removes that bridge: a mixed log is refused.
 - **The snapshot.**
   - The per-WP slot of a referenced Work Package carries the state as written, its
     `last_event_id`, `actor` and `last_transition_at`, `force_count`, the runtime slots, and
     the `definition` of the row in force.
-  - `summary` adds a key for a referenced state outside the nine lanes. A referenced state that
-    shares a name with a lane (`done`, `planned`) counts in that lane's key: `summary` is a
-    display count by name and says nothing about which lifecycle a name belongs to.
-  - The mission-level markers (`mission_slug`, `materialized_at`, `last_event_id`) are taken from
-    the 12.x rows in their own order and from the continuity rows by `(at, event_id)`, so adding
-    a referenced Work Package does not move a 12.x-only Work Package's markers.
-  - `State.to_dict()` emits `anomalies` only when there is one, and `definition` only on a
-    referenced slot, so a 12.x log's snapshot is unchanged.
+  - `summary` counts the work packages per state held, by name; it says nothing about which
+    lifecycle a name belongs to. (#377 also listed the nine lanes with `0`; #396 drops them.)
+  - The mission-level markers (`mission_slug`, `materialized_at`, `last_event_id`) come from the
+    rows in `(at, event_id)` order.
+  - `State.to_dict()` emits `anomalies` only when there is one.
 - **`WPStatusChanged`** (`status`):
   - `StatusTransitionPayload.definition` (`DefinitionReference`) is added;
   - no transition rule applies to a referenced payload; the model checks its form only. The
     `approved`/`done` evidence rule does not run. `force=True` still needs a `reason`. (#377 first
     added `TransitionValidationResult.judged` to say so; #394, in this release, removed
     `validate_transition` and the result type before any release carried them);
-  - `reduce_status_events` folds a WP by continuity only from its first referenced payload, in
-    its own order (Lamport clock first), and checks each such payload against the state the
-    record holds as it folds, not against the concurrent group's snapshot. A mismatch is reported
-    as a `TransitionAnomaly` even when forced, so of two referenced writes from one state at one
-    clock the one folded first holds and the other is reported. A disagreeing duplicate of a
-    referenced payload keeps the canonical-minimum event and is reported;
-  - `StatusTransitionPayload` and `WPState` serialize `definition` only when set, so a 12.x
-    payload's `model_dump()` and a 12.x state's dump are byte-identical to `12.0.0`'s, and a 12.x
-    reader reads what this release writes. 12.x payloads keep `12.0.0`'s validation errors
-    (`enum`, at `from_lane`/`to_lane`), with one difference: `model_validate(..., strict=True)` no
-    longer refuses a 12.x lane given as a string;
-  - `status_transition_payload.schema.json` keeps the closed `Lane` enum unless `definition` is
-    set.
+  - `reduce_status_events` folds by continuity only, in its own order (Lamport clock first), and
+    checks each payload against the state the record holds as it folds. A mismatch is reported as
+    a `TransitionAnomaly` even when forced, so of two writes from one state at one clock the one
+    folded first holds and the other is reported. A disagreeing duplicate keeps the
+    canonical-minimum event and is reported;
+  - #377 kept `definition` optional, serialized it only when set and kept the closed `Lane` enum in
+    the schema for payloads without it; #396 makes it required and removes that branch.
 
 **Interim record semantics.** Wayfinder leaves the record-level handling of missing
 predecessors, duplicates, competing writes and recovery open
 ([operational history](https://github.com/open-kitty/wayfinder/blob/main/docs/architecture/domain/decisions-and-operational-history.md#legality-and-the-consistency-of-the-record)).
-For referenced rows this release takes record-integrity choices that keep the reduction
-deterministic, without selecting an operational outcome by lifecycle:
+This release takes record-integrity choices that keep the reduction deterministic, without
+selecting an operational outcome by lifecycle:
 - a discontinuous row is kept in the log and reported, not applied;
-- a work package without 12.x history starts its referenced rows at `null -> <initial>`; one
-  with 12.x history continues from the 12.x lane it holds (the `-mixed-log` golden continues from
-  `claimed`);
+- a work package's rows start at `null -> <initial>` (a log with 12.x history is refused, #396);
 - a disagreeing duplicate keeps its canonical-minimum row. The minimum is computed per path:
   the diary compares the row, `reduce_status_events` the whole event, so the two can keep
   different rows of one disagreeing duplicate;
 - `force` and `migration:` actors carry no exemption;
-- `at` is ordered as a string, as in 12.x. Writers should use one UTC form: mixed offsets, or `Z`
-  against `+00:00`, can misorder rows, and under continuity a misordered row is dropped as an
-  anomaly;
-- on the status path, the 12.x evidence rule (`StatusTransitionPayload`'s own check) still
-  applies to a 12.x payload inside a Work Package's continuity region;
-- a continuity break is reported, not raised; a malformed referenced row still raises
-  `DiaryError` for the whole log, as in 12.x;
-- the mixed-log bridge (`_split_at_first_reference`, the continuity-region dedup) retires
-  together with `IMPLICIT_DEFINITION`.
+- `at` is ordered as a string. Writers should use one UTC form: mixed offsets, or `Z` against
+  `+00:00`, can misorder rows, and under continuity a misordered row is dropped as an anomaly;
+- a continuity break is reported, not raised; a malformed row, or one without `definition`,
+  still raises for the whole log.
 
 Core agreed to these (24 December 2026), and carries override authority as provenance of its own
 (ADR-0008 §6). They are interim, pending that open item, and are not a ruling on it.
@@ -355,15 +455,15 @@ know:
   `planned -> claimed`, then a referenced, forced `in_review -> done`, `12.0.0` gives `done` with
   `force_count` 1, and `13.0.0` gives `claimed` with a `discontinuous` anomaly.
 
-A row without `definition` (absent or `null`) reads as it did before #377: #377 reduces no log of
-such rows differently, and its goldens and fixtures are byte-identical.
+As #377 shipped within the line, a row without `definition` read as it did before; #396 then
+refuses such a log, so that compatibility is not part of `13.0.0`.
 
 Fixtures:
-- New replay goldens `status-diary-referenced-research-inquiry`, `-anomalies` and `-mixed-log`
-  (each with `-output`), under `status_diary/referenced/`. They sit outside `status_diary/replay/`,
-  so the upcast corpus, which reads every line there, is unchanged.
+- New replay goldens `status-diary-referenced-research-inquiry` and `-anomalies` (each with
+  `-output`), under `status_diary/referenced/`. (#377's `-mixed-log` was removed by #396.)
 - New `WPStatusChanged` fixtures: `wp-status-changed-referenced-{open-states,first-row}-valid` and
-  `wp-status-changed-{unreferenced-open-state,referenced-malformed-definition}-invalid`.
+  `wp-status-changed-{unreferenced-open-state,referenced-malformed-definition}-invalid` (#396
+  renames the first to `wp-status-changed-without-definition-invalid`).
 
 **Migration**
 
@@ -384,14 +484,12 @@ Fixtures:
     and approval semantics for referenced rows. It moves legality, guards and review/approval
     semantics into coordination over the recorded lifecycle (ADR-0008 §2), and stops assuming the
     nine names.
-  - A Mission created before Core's move keeps writing 12.x rows.
-  - Existing logs need no migration.
+  - A log that holds 12.x rows is refused by `13` (#396); it is read with a `12.x` release.
   - The pin bump to `13` needs the Operator.
 - **Readers of `State`, `WPState`, `TransitionAnomaly`.**
   - `lane`/`current_lane` may be an open state name (`str`), and a diary row's `from_lane` may
     be `None`.
-  - Display unknown names as written. The closed `Lane` export stays for 12.x interpretation
-    only.
+  - Display unknown names as written. `Lane` is no longer a status-row type (#396).
 
 **Not in `13.0.0`**
 
@@ -535,6 +633,11 @@ will not provide backwards compatibility for an endeavour that has been shut dow
 therefore no deprecation period and no alias. `diary.reduce` stays, as the reconstruction of the
 record.
 
+> #396, later in this release, removes what this section still kept for payloads without
+> `definition` (the closed `Lane` vocabulary, the evidence rule, the `force` exemption, the
+> bootstrap-planned rule, the rollback-last ordering, the lane constants) and refuses such
+> payloads; the notes marked "(#396)" below say where.
+
 **What changed**
 
 - **Removed from the Python package** (`spec_kitty_events.status`, and the top-level re-exports):
@@ -557,8 +660,10 @@ record.
   private) had no other entry and is gone. What the gate still checks, unchanged:
   - the model: `extra="forbid"`; the closed `Lane` vocabulary (aliases included) on a payload
     without `definition`, open state names with one; `force=True` needs a non-empty `reason`; a
-    payload without `definition` into `approved` or `done` needs `evidence`;
-  - the JSON Schema (`status_transition_payload.schema.json`, unchanged).
+    payload without `definition` into `approved` or `done` needs `evidence`. (#396: `definition`
+    is required, so only open state names and the `reason` rule remain);
+  - the JSON Schema (`status_transition_payload.schema.json`, unchanged by #394; #396 requires
+    `definition`).
 
   Every other event type validates exactly as before; core's strict check of a `MissionCreated`
   payload (`validate_event(payload, "MissionCreated", strict=True)`) is among them.
@@ -567,26 +672,30 @@ record.
   error. With no such violations that mapping is removed, so an envelope carrying a well-formed
   `WPStatusChanged` the 12.x rules refused is now accepted: an unforced `for_review -> planned`
   (the `wp-status-changed-unforced-for-review-to-planned-valid` payload) returned two
-  `UNKNOWN_LANE` errors in `12.x` and returns none now. `UNKNOWN_LANE` keeps its other meaning, a
-  lane outside the vocabulary; every remaining model violation still maps to
-  `PAYLOAD_SCHEMA_FAIL`.
+  `UNKNOWN_LANE` errors in `12.x` and returns none now. Every remaining model violation still maps
+  to `PAYLOAD_SCHEMA_FAIL`. (#396: with open state names, no `WPStatusChanged` state is outside a
+  vocabulary, so the strict profile reports no `UNKNOWN_LANE` for one; a payload without
+  `definition` is a `PAYLOAD_SCHEMA_FAIL`.)
 - **Accept boundary widened.** Every well-formed `WPStatusChanged` payload is valid, whatever the
   move: for example an unforced `for_review -> planned`, `for_review -> done` or
   `done -> in_progress`, and a rewind to `in_progress` without a `review_ref`, forced or not.
 - **`reduce_status_events` folds without judging.** It keeps what folds the record: the
   canonical ordering, dedup, the `from_lane` continuity check (a forced 12.x record may skip it,
   as before), the bootstrap-planned rule (a seed only initializes), the rollback-last ordering of
-  a concurrent group, and the referenced-payload continuity of #377. It no longer calls the
+  a concurrent group, and the referenced-payload continuity of #377. (#396 removes the force
+  exemption, the bootstrap rule and the rollback ordering, and refuses 12.x payloads.) It no longer calls the
   removed rules, so a record whose `from_lane` continues the state held applies even where 12.x
   refused the move; 12.x kept the previous lane and recorded a `TransitionAnomaly` naming the
   violation. `reduce_lifecycle_events`, which delegates its work-package events to it, changes
   the same way.
 - **Kept:** `TransitionError` and `validation_errors.transition_error_to_validation_error`. The
   package raises `TransitionError` nowhere; it stays for a producer that reports its own refusal
-  in that shape. `TERMINAL_LANES` and the other lane constants stay as vocabulary.
+  in that shape. `TERMINAL_LANES` and the other lane constants stayed as vocabulary here; #396
+  removes them.
 
-**Unchanged:** `diary.reduce`/`reduce_parsed` and every status-diary replay golden (byte-identical);
-the envelope and its `schema_version` (`3.0.0`); every payload field and every generated schema;
+**Unchanged by #394:** `diary.reduce`/`reduce_parsed` and every status-diary replay golden
+(#396 then removes the 12.x fold and its goldens); the envelope and its `schema_version`
+(`3.0.0`); every payload field and every generated schema;
 the producer contract; the `Lane` values; the Java binding (it never ported the rules). The
 services' write authority (`service/command-cli` `LaneMachine` and guards) is service-line work
 and is not changed by this package change.

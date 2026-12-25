@@ -62,7 +62,7 @@ def test_a_forbidden_key_is_judged_before_the_payload_shape() -> None:
     assert _code(envelope) == "FORBIDDEN_KEY"
 
 
-@pytest.mark.parametrize("fixture_class", ["envelope_valid_canonical", "lane_mapping_legacy"])
+@pytest.mark.parametrize("fixture_class", ["envelope_valid_canonical", "envelope_invalid_shape"])
 def test_the_lister_walks_a_class_recursively_in_path_order(fixture_class: str) -> None:
     fixtures = list_class_fixtures(fixture_class)
     on_disk = sorted((FIXTURES_ROOT / "class_taxonomy" / fixture_class).rglob("*.json"))

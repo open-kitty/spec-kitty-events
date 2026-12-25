@@ -266,6 +266,7 @@ from spec_kitty_events.zeitgeist_attrs import (
 
 # Status state model contracts
 from spec_kitty_events.definition_reference import DefinitionReference
+from spec_kitty_events.diary import EVENTS_12_LOG, Events12LogError
 from spec_kitty_events.status import (
     Lane,
     SyncLaneV1,
@@ -282,13 +283,7 @@ from spec_kitty_events.status import (
     ForceMetadata,
     StatusTransitionPayload,
     TransitionError,
-    normalize_lane,
-    TERMINAL_LANES,
-    NON_DISPLAY_LANES,
-    DISPLAY_LANES,
-    LANE_ALIASES,
     WP_STATUS_CHANGED,
-    is_bootstrap_planned_event,
     status_event_sort_key,
     dedup_events,
     reduce_status_events,
@@ -698,13 +693,9 @@ __all__ = [
     "DefinitionReference",
     "StatusTransitionPayload",
     "TransitionError",
-    "normalize_lane",
-    "TERMINAL_LANES",
-    "NON_DISPLAY_LANES",
-    "DISPLAY_LANES",
-    "LANE_ALIASES",
+    "Events12LogError",
+    "EVENTS_12_LOG",
     "WP_STATUS_CHANGED",
-    "is_bootstrap_planned_event",
     "status_event_sort_key",
     "dedup_events",
     "reduce_status_events",
