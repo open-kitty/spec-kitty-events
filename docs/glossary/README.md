@@ -121,14 +121,15 @@ and the conformance fixtures — versioned and released apart from the package's
 [service protocol and releases](/guides/service-protocol-and-releases/).
 
 ### Launcher
-The core-side piece that finds or starts a service instance for a git common dir: it resolves
-a pinned asset (env override, entry point, the cached digest-checked native binary, the jar),
-spawns `serve --git-common-dir`, waits for readiness (`endpoint.json`, handshake, health) and
-stops the instance. See [the CLI-to-write-service protocol](/guides/service-protocol-and-releases/).
+The core-side piece that finds or starts a service instance for a repository: it resolves
+a pinned asset (env override, the cached digest-checked native binary, the jar), spawns
+`serve --root <main working tree> --state-dir <git common dir>/spec-kitty-write-service`
+([#418](https://github.com/open-kitty/spec-kitty-events/issues/418)), waits for readiness
+(`endpoint.json`, handshake, health) and stops the instance. See [the CLI-to-write-service protocol](/guides/service-protocol-and-releases/).
 
 ### `endpoint.json`
 The file that binds a loopback service instance: the write service publishes it by rename into
-`<git-common-dir>/spec-kitty-write-service/`, carrying `schema_version`, the loopback host, the
+its state directory (the launcher names `<git-common-dir>/spec-kitty-write-service/`), carrying `schema_version`, the loopback host, the
 port, the bearer token, the `instance_id`, the protocol versions it speaks, plus `pid` and
 `started_at`. The client
 refuses an exposed, malformed or non-loopback file. See

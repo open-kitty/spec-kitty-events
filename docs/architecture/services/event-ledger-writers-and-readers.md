@@ -122,10 +122,11 @@ core's Python writers during the strangler. Its code is in
 `adapter.out.statuslog.EventLogStatusLog` hands the encoded bytes to `event-log`'s
 `StatusLogAppender`.
 
-- **One lock, both writers.** Python's `feature_status_lock` and the service's
-  `MissionLockPath` both use
-  `<gcd>/spec-kitty-locks/<missionDirectory basename>.status.lock`, so an append from either
-  language excludes the other.
+- **One lock per ledger.** Since #404 the service takes the ledger's own lock,
+  `<ledger>.lock` beside it (`LedgerLockPath`), not core's `feature_status_lock`; since #418 the
+  ledger is `<storage>/<mission_id>/status.events.jsonl` in the service's own storage, which Core
+  writes only through the service (ADR-0010). A process that appends to the file directly is not
+  excluded.
 - **The same bytes.** The service writes what core's one encoder writes
   (`serialize_event_line`: `sanitize_event_for_log`, then `json.dumps(..., sort_keys=True)`), and
   the shared `status_append` fixtures hold Python and Java to the same bytes.

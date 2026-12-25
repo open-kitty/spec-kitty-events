@@ -2,7 +2,7 @@
 title: Python client of the services
 description: 'Install the Python client each service-v* release publishes for the mission-status and mission-write contracts: pin, verify, install offline, call the service.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -101,18 +101,69 @@ import openkitty_events_mission_write_client as client
 from openkitty_events_mission_write_client.models.transition_unit import TransitionUnit
 
 endpoint = json.load(open("<state directory>/endpoint.json"))
-# Each transition row carries the definition it was made under (Events 13); a row without one is refused.
+# Each transition row carries the definition it was made under (Events 13) and the path's mission_id,
+# and no event_id: the service mints it (#418).
 configuration = client.Configuration(
     host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
 )
 with client.ApiClient(configuration) as api_client:
     handshake = client.ServiceApi(api_client).handshake()
-    unit = TransitionUnit.from_dict({"wpId": "WP01", "rows": [...], "context": {...}})
-    ack = client.WorkPackagesApi(api_client).record_work_package_transition(mission_id, 1, unit)
+    unit = TransitionUnit.from_dict({"wpId": "WP01", "rows": [...], "context": {"actor": "claude"}})
+    ack = client.WorkPackagesApi(api_client).record_work_package_transition(
+        mission_id, 1, unit, idempotency_key="<a key for this write>"
+    )
+    event_id = ack.event_ids[0]  # the id the service minted for the row
 ```
 
-**Removed (#404):** `RequestContext` is `actor` and `mission_directory` (`missionDirectory` on the
-wire), the Mission directory relative to the root the service was started on. `RequestContext.write_surface`
+**Changed (#418).** The mission-write client Core generates from `1.0.2-SNAPSHOT` differs from the #404
+one in these points, and nothing else:
+
+- `RequestContext` has `actor` only: `mission_directory` is gone. The Mission is the path's `mission_id`,
+  and every row must carry it as `mission_id`.
+- `EventRow` and `OperationalFactRow` have no `event_id` field, and the contract refuses a row that carries
+  `event_id` or `idempotency_key` (`400 REQUEST_MALFORMED`). Read each row's id from `DurabilityAck.event_ids`
+  (per unit for a batch); an operational fact's `lane_event_id` is the id answered for that lane row.
+- The four write methods (`record_work_package_transition`, `record_work_package_transition_batch`,
+  `record_inner_state_annotation`, `record_operational_fact`) take an optional keyword `idempotency_key`
+  (the `Idempotency-Key` header). A retry with the same key and the same rows answers the first
+  acknowledgement (`replayed` true, the same `event_ids`, nothing appended); the key with other rows raises a
+  422 whose `WriteRefusal.code` is `IDEMPOTENCY_KEY_REUSED`. Without a key a retry appends again.
+  **Send a key with every write to make retries safe**, and retry with byte-identical rows: a replay is
+  recognised only when the rows are the same bytes, `at` included, so a client that re-stamps `at` on a
+  retry gets the 422. A keyed request of which only the first rows are recorded under its key (a write cut
+  short, or a key reused for a longer request) also answers `IDEMPOTENCY_KEY_REUSED`, with a detail that
+  says so: send the rest under a new key. A replay answers `fsynced` true only after the service has forced
+  the ledger as it stands.
+- `WriteRefusal.code` no longer takes `WRITE_LOCATION_UNVERIFIED`, `EVENT_ID_CONFLICT` or
+  `BOOKKEEPING_DOUBLE_EVENT_ID`, and takes `IDEMPOTENCY_KEY_REUSED`.
+
+**Missions in progress at the upgrade: Core seeds them.** There is no migration (Operator decision of
+25 December 2026, "No migration, Core seeds"). Events does not read or move the ledgers under
+`kitty-specs/`, and the read service does not serve them. After the upgrade, a Mission already in progress
+has no rows in the storage, and the first transition of a work package that is already moving is refused
+(409, `stale_from_lane`). Core continues the Mission by writing, through the write client, one seed row per
+work package in progress: a lane transition from `from_lane: None` to the state the work package is in,
+which the service accepts for a work package with no rows. The seed records a transition that did not
+happen as such; it marks where the work package's record starts in the new storage.
+
+- Seed every work package that should stay visible, settled ones (`done`) included. An unseeded work
+  package is absent from the read service's model, and a later transition from the state it had (a reopen,
+  say) raises the 409.
+- Give the seed `at` the time of seeding (now), `actor` the actor performing the migration, and `reason` a
+  fixed text such as `seeded at the 13.0.0 upgrade`. A seed is indistinguishable from a real transition
+  except by that `reason`.
+- An operational fact's `lane_event_id` names the seed's id (from the seed's `DurabilityAck.event_ids`) or
+  a later one. An id from the old ledger names no row in the storage, and the read service reports it as
+  `lane_event_id_unknown`.
+
+**Where the ledgers are.** The clients name no path: the services keep the ledgers in their storage
+directory, by default `<main working tree>/kitty-events`. That default does not follow the standing rule
+to keep the ledgers in a dedicated ledger worktree, since a checkout, reset, stash, pull or merge of the main
+working tree rewrites them without a lock. The dedicated worktree is opt-in: set the services'
+`--storage-dir` and `mission-status.storage-dir` to `<ledger worktree>/kitty-events` before the write
+service's first start ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#the-storage-folder-in-git)).
+
+**Removed (#404):** `RequestContext.write_surface`
 (`writeSurface`, and its `WriteSurface` enum class), `RequestContext.destination_ref` (`destinationRef`),
 `RequestContext.checkout` and `DurabilityAck.status_commit` (`statusCommit`) are gone from the contract
 and so from the mission-write client ([#404](https://github.com/open-kitty/spec-kitty-events/issues/404)):
@@ -135,24 +186,31 @@ import openkitty_events_mission_status_client as client
 with client.ApiClient(client.Configuration(host="http://127.0.0.1:8787/api/v1")) as api_client:
     missions = client.MissionsApi(api_client)
     page = missions.list_missions()
-    history = missions.get_work_package_history(
-        mission_id=mission_id,
-        mission_directory="kitty-specs/042-research-inquiry-01JRSRCH",
-        wp_id="WP01",
-    )
+    overview = missions.get_mission(mission_id)
+    work_package = missions.get_work_package(mission_id, "WP01")
+    history = missions.get_work_package_history(mission_id, "WP01")
     rows = [record.actual_instance for record in history.records]
 ```
 
-The per-Mission routes (`get_mission_history`, `get_work_package_history`, and `stream_events` with a
-`mission_id`) take `mission_directory`, second after `mission_id`, so pass arguments by keyword. What
-it names, and the form it must have, is the contract's `missionDirectory` parameter and its
-`MissionDirectory` schema (`contracts/mission-status/parameters/MissionDirectory.yaml`, and
-`EventsMissionDirectory.yaml` for the stream); the generated method's docstring carries the
-parameter's description. The client requires the argument on the
-history routes; a request without it, or with a value not of the form, is answered 400 with a
-`MissionDirectoryRefusal` whose `code` is `invalid_mission_directory`. On a Mission overview,
-`transition_count` and `last_transition_event_id` count and name lane-transition rows only, and
-every member read from the log is `None` unless `ledger` is `read`.
+Every per-Mission route takes the Mission's id alone (#418): the service reads the ledger its storage
+keeps for that id. On a Mission overview, `transition_count` and `last_transition_event_id` count and
+name lane-transition rows only, and every member read from the log is `None` unless `ledger` is `read`.
+
+**Changed (#418, #411).** The mission-status client Core generates from `1.0.1-SNAPSHOT` differs from the
+#404 one in these points, and nothing else:
+
+- `MissionsApi.get_mission(mission_id)` and `MissionsApi.get_work_package(mission_id, wp_id)` are served
+  (they answered 404 before). `get_mission_history`, `get_work_package_history` and `stream_events` no
+  longer take `mission_directory`, so `get_work_package_history(mission_id, wp_id)` is positional again.
+- `MissionOverview` has `mission_id` and `mid8` and the record members only: `slug`, `friendly_name`,
+  `display_number`, `mission_type`, `target_branch` and `created_at` are gone (no `meta.json` is read). The
+  listing is ordered by `mission_id` descending.
+- The classes `MissionDetail` and `MissionDirectoryRefusal` are gone, and so is the `400
+  invalid_mission_directory` refusal.
+- `HistoryTransitionRecord` gains `evidence`, `review_ref`, `review_result` and `execution_mode`, the row's
+  members as written (#411); a secret-shaped text value is `None`.
+- `MissionDroppedEvent.code` and the diagnostics take `mission_id_mismatch` (a ledger holding a row of
+  another Mission).
 
 A work package's history holds lane-transition rows and operational facts, so each record is a
 `oneOf` wrapper: `actual_instance` is a `HistoryTransitionRecord` or one of the four fact records
@@ -219,11 +277,12 @@ them (see below) until the contract gives one of them a distinct title.
   a wheel: the check behind the model view's.
 - **Checking.** `service.yml`'s `gradle` job installs both wheels offline over the hashed
   requirements and runs `scripts/ci/python-client/check.sh` against the jars it built, on a
-  throwaway Events 13 repository: the write client negotiates, writes one transition row with its
-  definition, decodes a real refusal and shuts the service down, and the read client lists the
-  Mission with that row as its latest transition and finds the row, with its definition, in the work
-  package's history read from the Mission directory it names; the same request without
-  `missionDirectory` must be refused 400 `invalid_mission_directory`. Each client also decodes an answer with an enum value it does not know (a
+  throwaway Events 13 repository whose storage (`kitty-events/`) holds one Mission: the write client
+  negotiates, writes one transition row with its definition and no `event_id` under an
+  `Idempotency-Key`, checks the minted id, retries under the key (a replay with the same id), decodes the
+  422 refusal of the key reused for another row and shuts the service down; the read client lists the
+  Mission with that row as its latest transition, reads the Mission and the work package by their ids,
+  and finds the row, with its definition and execution mode, in the work package's history. Each client also decodes an answer with an enum value it does not know (a
   refusal code, a ledger state) and must keep it as written; a client generated with the stock
   template fails both, and fails the write before them. The release's assets script refuses a `-SNAPSHOT`
   contract and runs `python-client-wheel.py verify` on each wheel for the version of the bundle it

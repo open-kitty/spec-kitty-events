@@ -2,7 +2,7 @@
 title: Service cutover runbook
 description: 'Maintainer procedure to import the events-domain services from core with history, integrate the build, hand the first release to core, move the issues, repair torn logs.'
 doc_status: active
-updated: 2026-11-09T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -561,13 +561,15 @@ explicit repair operation does, and an operator runs it. The operation is
 
 ```bash
 GCD="$(git rev-parse --path-format=absolute --git-common-dir)"
-MISSION_DIR="kitty-specs/<mission-slug>"                  # the Mission's directory, relative to the service's root
+ROOT="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"   # the service's root: the main working tree
+MISSION_ID="<mission-id>"                                  # the Mission's id, an upper-case ULID
+MISSION_DIR="$ROOT/kitty-events/$MISSION_ID"               # its folder in the service's storage (default --storage-dir, #418)
 tail -c 1 "$MISSION_DIR/status.events.jsonl" | od -An -c
 ```
 
 Then check that no writer holds the log. The repair takes the same ledger lock a write takes
-(`status.events.jsonl.lock` beside the log, #404), but a writer outside the service (a core process
-that still appends directly, an editor) is not bound by it. The command
+(`status.events.jsonl.lock` beside the log), but a writer outside the service (a process that
+appends to the file directly, an editor) is not bound by it. The command
 must print nothing:
 
 ```bash
@@ -589,38 +591,35 @@ it, and never paste the token into a log or a chat.
 EP="$GCD/spec-kitty-write-service/endpoint.json"
 PORT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$EP")"
 TOKEN="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$EP")"
-MISSION_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mission_id"])' "$MISSION_DIR/meta.json")"
 
 # The token goes in on stdin as a curl config, so it never appears in the process list.
 printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" | curl -sS --config - -X POST \
   "http://127.0.0.1:$PORT/api/v1/missions/$MISSION_ID/status-log-repairs" \
   -H "Spec-Kitty-Write-Protocol: 1" \
   -H "Content-Type: application/json" \
-  -d "{\"context\": {\"actor\": \"<your-actor>\", \"missionDirectory\": \"$MISSION_DIR\"}}"
+  -d '{"context": {"actor": "<your-actor>"}}'
 unset TOKEN
 ```
 
-The request body has one member, `context`: `actor` (any non-empty string) and `missionDirectory`,
-relative to the root the service was started on (a coordination worktree's Mission directory under
-the root included). The `missionId` in the path is the Mission's id; the log's rows must not name
-another Mission (#404).
+The request body has one member, `context`, with one member, `actor` (any non-empty string). The
+`missionId` in the path names the Mission, and the service repairs the ledger its storage keeps for
+it; the log's rows must not name another Mission (#418).
 
 A `200` answer has one of three actions. The fields are `repaired`, `action`, `movedBytes`,
 `quarantinedFile` and `readableAfterRepair`:
 
 | `action` | What happened | Answer |
 |---|---|---|
-| `none` | The log was missing, empty or ended in LF. Nothing was touched, and no file was created. | `repaired: false`, `movedBytes: 0`, `quarantinedFile: null` |
+| `none` | The log was empty or ended in LF. Nothing was touched, and no file was created. | `repaired: false`, `movedBytes: 0`, `quarantinedFile: null` |
 | `completed` | The tail was exactly one status row, with an `event_id` no earlier row has, that folds after the log's prefix. One LF was appended. | `repaired: true`, `movedBytes: 0`, `quarantinedFile: null` |
 | `quarantined` | Any other tail. The fragment was moved to `status.events.jsonl.torn` beside the log, and the log was cut to its last LF. | `repaired: true`, `movedBytes` is the fragment's length, `quarantinedFile: "status.events.jsonl.torn"` |
 
 Other answers:
 
 - `401 WRITE_TOKEN_INVALID`: the token is wrong. Read the endpoint file again.
-- `404 MISSION_NOT_FOUND`: the directory does not exist under the root, or the log holds rows of
-  another Mission.
+- `404 MISSION_NOT_FOUND`: the storage holds no ledger for the Mission (nothing is created), or the
+  log holds rows of another Mission.
 - `409 STATUS_LOCK_HELD`: the ledger lock was not free within the 10 s budget. Retry later.
-- `422 WRITE_LOCATION_UNVERIFIED`: the directory resolves outside the service's root.
 - `503 SERVICE_BUSY` (retry after 1 s), or `503 SERVICE_DRAINING` (read the endpoint file again;
   the service is stopping).
 - `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`: the repair failed, and no byte was lost. The
@@ -636,57 +635,13 @@ Other answers:
 - **`readableAfterRepair: false`.** The log still does not fold as the next write would, so writes
   fail for another reason. Stop, do not run the repair again, and escalate.
 - **A torn multi-row unit, after a `quarantined` repair.** The rows that landed before the tear stay in the log. Retrying the same
-  unit then answers `409 EVENT_ID_CONFLICT`, because some of its `event_id`s are present and some
-  are not. Re-issue the unit with new `event_id`s.
+  unit then answers `409 TRANSITION_REJECTED`: its transition row no longer continues the record,
+  which now holds it. Re-read the record and write what is still missing (#418: there is no replay by
+  `event_id`; a retry under the unit's `Idempotency-Key` meets rows that are not the whole unit and
+  answers `422 IDEMPOTENCY_KEY_REUSED`).
 
 ### Coordination-routed Missions
 
-Since #404 the operation repairs a coordination worktree's log like any other: name its Mission
-directory, relative to the service's root (`.worktrees/<mission>-coord/kitty-specs/<mission>`), as
-`MISSION_DIR`. The manual remedy below is for a service older than #404, which answers
-`422 WRITE_LOCATION_UNVERIFIED` there.
-
-**[operator]** First find the log core actually writes for this Mission. A coordination-routed
-Mission's status is written through its coordination worktree (ADR-0007: today under
-`.worktrees/<mission>-coord/`), so the authoritative file is
-`<coordination worktree>/<missionDirectory>/status.events.jsonl`, **not** the copy under the root
-checkout's `kitty-specs/`. Confirm it is the file core's last write touched (its last line is the
-torn one) before you change anything. If you cannot tell which file is authoritative, stop and ask.
-
-Stop the write service with `POST /api/v1/shutdown`, or let it exit on its idle timeout. Make sure no
-core writer is running for that Mission. This guide does not verify which lock file core takes for
-a coordination-routed Mission, and it does not show a command that takes the lock. Be sure no other
-process is running before you cut.
-
-Core's remedy text (`src/kernel/event_log_append.py` on core `main`) says to inspect the file and
-cut the bytes after its last newline. The script below also keeps a copy of the cut bytes in
-`status.events.jsonl.torn`, so no byte is lost. That copy is this guide's addition, not core's
-text.
-
-```bash
-LOG="<coordination worktree>/<missionDirectory>/status.events.jsonl"   # the file you confirmed above
-python3 - "$LOG" <<'EOF'
-import os, sys
-path = sys.argv[1]
-with open(path, "rb+") as log:
-    data = log.read()
-    cut = data.rfind(b"\n") + 1
-    if cut == len(data):
-        sys.exit("the log ends in LF; nothing to cut")
-    with open(path + ".torn", "ab") as torn:
-        torn.write(data[cut:] + b"\n")
-        torn.flush()
-        os.fsync(torn.fileno())
-    log.truncate(cut)
-    log.flush()
-    os.fsync(log.fileno())
-# As the service does, sync the directory too, so the new .torn entry survives a crash.
-dir_fd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
-try:
-    os.fsync(dir_fd)
-finally:
-    os.close(dir_fd)
-EOF
-```
-
-Then start the service again with the launcher, as core does for any write.
+Since #418 there is no coordination-routed ledger: every Mission's ledger is in the service's storage,
+found by its id, whatever checkout or branch Core's work is on (ADR-0010). A ledger written before
+#418 under a coordination worktree is not read by either service; it is not repaired here.

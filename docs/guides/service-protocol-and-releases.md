@@ -18,8 +18,9 @@ related:
 > - The write service, `command-cli`, is built (#156) and ships on the `service-v*` line since
 >   `service-v0.1.0-rc.2`.
 > - Its write core (#160, #161) ships from `service-v0.1.0-rc.3`, the release core's binding
->   (#6195) pins. Since #404 the service appends to the ledger the caller names under the root it
->   was started on, runs no git and commits nothing (`coordination_ref_commit` is removed). See
+>   (#6195) pins. Since #404 the service runs no git and commits nothing (`coordination_ref_commit`
+>   is removed); since #418 it keeps each Mission's ledger in its own storage by `mission_id` and
+>   mints every `event_id` ([ADR-0010](../adr/0010-events-services-keep-ledgers-in-their-own-storage.md)). See
 >   [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
 > - The rc line so far:
 >   - `service-v0.1.0-rc.1` carries the read service only.
@@ -45,8 +46,8 @@ single instance, ready, stop). That contract is not restated here.
 ### Find and check the endpoint file
 
 The service publishes its endpoint file in the state directory its launcher names (`--state-dir`,
-#404). Core's launcher names `<git common dir>/spec-kitty-write-service`, so every worktree of a clone
-reaches the same service:
+#404). Core's launcher names `<git common dir>/spec-kitty-write-service` and starts the service on the
+main working tree (#418), so every worktree of a clone reaches the same service and storage:
 
 ```bash
 gcd="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
@@ -99,7 +100,7 @@ run in a fixed order, so the status tells you which one failed:
 | 413 | size cap | `REQUEST_TOO_LARGE` |
 | 503 | the service drains before it exits (after `/shutdown` or its idle timeout); a write or repair still waiting for the turn or the Mission lock stops waiting and writes nothing | `SERVICE_DRAINING` |
 | 400 | body shape (a batch over 64 units included) | `REQUEST_MALFORMED` |
-| 404, 409, 422, 500 | the domain | the CLI's codes and the protocol-only domain codes, such as `TRANSITION_REJECTED`, `EVENTS_12_LOG` or `EVENT_ID_CONFLICT` |
+| 404, 409, 422, 500 | the domain | the CLI's codes and the protocol-only domain codes, such as `TRANSITION_REJECTED`, `EVENTS_12_LOG` or `IDEMPOTENCY_KEY_REUSED` |
 
 There are two `503` codes:
 - `SERVICE_DRAINING`, settled with `command-cli` (#156): re-read the endpoint file and retry
@@ -107,14 +108,16 @@ There are two `503` codes:
 - `SERVICE_BUSY`, still provisional: retry the same service after `Retry-After` seconds.
 
 The service is authoritative. A write that passes every check is appended and synced before the
-`201`, or replayed when every row is already persisted with identical bytes. A `201` therefore
+`201`, or replayed when the request's `Idempotency-Key` names an earlier write with the same rows
+(#418); the service mints every row's `event_id` and answers it. A `201` therefore
 means durable: one `O_APPEND` write and one `fsync` (plus a parent
 directory sync when the log is created), rolled back and refused `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`
 on a failed write. A refused write wrote nothing. A torn tail is refused by every write, and it is
 repaired only by the explicit repair operation (`POST /api/v1/missions/{missionId}/status-log-repairs`,
 [#222](https://github.com/open-kitty/spec-kitty-events/issues/222)). The repair is never part of a write.
 The service commits and publishes nothing (#404): the write surface, `destinationRef` and
-`statusCommit` are removed from the contract, and committing the log is the caller's.
+`statusCommit` are removed from the contract. The user's ordinary commits carry the storage folder
+(`LAUNCHER.md`); neither Core nor the service commits it.
 
 The client-side checks that stay advisory (C-004) are `move-task`'s agent-mismatch guard and the
 lane-specific for-review commit gate; they run above core's emit pipeline and do not replace the
@@ -261,11 +264,12 @@ A core change that needs a new package and a new service release bumps both pins
    (see [The assets](#the-assets)), so consumers pin the tag and the sha256.
    `scripts/release/service-release-assets.sh --check-contracts` runs the same check locally.
 
-   **No release with client wheels before #404.** No service release that carries the client
-   wheels is cut before [#404](https://github.com/open-kitty/spec-kitty-events/issues/404) lands
-   (Operator decision of 2026-12-25). #404 removes `writeSurface: coordination_ref_commit` and
-   `destinationRef` from `mission-write`, and the mission-write client generated today still
-   exposes both: Core must not adopt members it would then lose.
+   **No release with client wheels before #404: satisfied.** The Operator decided on 2026-12-25 that
+   no service release carrying the client wheels is cut before
+   [#404](https://github.com/open-kitty/spec-kitty-events/issues/404) lands, so that Core adopts no
+   member it would then lose (`writeSurface: coordination_ref_commit`, `destinationRef`). #404 has
+   landed, and #418 removed `missionDirectory`, which #404 had added, and the client-sent `event_id`
+   before any release; the gate no longer holds a release back.
 3. **Rehearse.** Run `service-release` by hand (Actions → service-release → Run workflow,
    or `gh workflow run service-release.yml -f tag=service-v<ver>`). It builds and assembles
    every asset and uploads them as the `service-release` artifact; it publishes nothing.

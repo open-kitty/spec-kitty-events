@@ -38,8 +38,8 @@ section: Changed
   - **A work package is known by its id** (Operator ruling "Drop it", 25 December 2026). The
     service no longer reads Core's `tasks/` folder: a well-formed `wpId` is the work package's
     identity, so a write for a work package without a task file is recorded, where it was `404
-    WP_NOT_FOUND`. The Mission is still located by its `meta.json`; no other Core-owned file is
-    read on the write side.
+    WP_NOT_FOUND`. No Core-owned file is read on the write side (#418 locates a Mission by
+    its id).
   - **Every transition row gets these checks and only these:** its form (a definition, open state
     names, a `from_lane` that may be `null`), the `at` gate (an RFC 3339 instant written with `T` and
     `+00:00`, at most five minutes ahead of the service clock), and record continuity: its
@@ -47,8 +47,8 @@ section: Changed
     after the work package's last row in `(at, event_id)` order (`TRANSITION_REJECTED` /
     `stale_from_lane` otherwise). Neither `force` nor any actor is exempt, and `force` and `reason`
     are recorded as written: no row is refused because of them, so a forced row with a null or blank
-    `reason` is recorded (Operator ruling of 25 December 2026; that rule is Core's write policy). The identity, duplicate,
-    replay, lock, append, fsync, read-back and repair checks are unchanged. No new concurrency
+    `reason` is recorded (Operator ruling of 25 December 2026; that rule is Core's write policy). This entry leaves the
+    append, fsync, read-back and repair checks unchanged. No new concurrency
     mechanism is added.
   - **The write fold computes the held state only**: per work package, the state held and its last
     row. Rows sharing an `event_id` keep the canonical minimum (the one `CanonicalKey` the read fold

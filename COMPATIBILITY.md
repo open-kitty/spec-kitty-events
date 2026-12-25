@@ -1104,6 +1104,30 @@ lifecycle definition. Core at `8ac64c4e` imports `status.Lane` (`status_lanes.py
 `tasks_transition_core.py:274` and one test, per #382's consumer search); its rebuild onto 13
 (S1b) replaces those imports.
 
+### Also in `13.0.0`: an optional `idempotency_key` row member; service-minted ids (additive; spec-kitty-events#418)
+
+- **A new optional data member, `idempotency_key`.** A lane-transition, annotation or
+  operational-fact row may carry it: the key a client sent with the write that produced the row,
+  which the Events write service stores in every row of that write, so that a retry is recognised
+  from the ledger alone. It is 1 to 128 of `A-Z a-z 0-9 . _ : -` (`diary.IDEMPOTENCY_KEY_PATTERN`,
+  matched with `fullmatch`), absent when the client sent none, never null. In the producer contract
+  it is a member of `data` of `lane.transitioned.v2`, `wp.innerstate.changed.v1` and
+  `wp.fact.recorded.v1`, not a CloudEvents extension attribute.
+- **Strict validators need a build that includes #418.** `OperationalFactRow`, the published
+  `operational_fact_row.schema.json` and the producer contract's closed `data` schemas accept the
+  member only from #418 on; an earlier strict validator refuses a row the write service stored under
+  a key. They refuse a malformed key and an explicit null.
+- **The key does not change the fold.** `diary.reduce` and `parse_diary` reduce a keyed row exactly as
+  the same row without the key.
+- **A malformed key reads as no key.** The tolerant readers (`StatusEvent.from_dict`,
+  `InnerStateChanged.from_dict`, `operational_fact.read_fact` and so `parse_diary`) read a key that
+  is not text of the published form (a number, null, empty, with a space, longer than 128
+  characters) as no key, and the rest of the row and the ledger read.
+- **Ids are minted by the write service.** From #418 the service mints every row's `event_id` (a ULID,
+  increasing in append order under the ledger lock, not in `at` order); a client no longer sends one.
+  The row format is unchanged: `event_id` is still a ULID, and a reader orders rows by
+  `(at, event_id)` as before.
+
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
 `12.0.0` (spec-kitty-events#334; operator decision 2026-12-15) is a SemVer major. The

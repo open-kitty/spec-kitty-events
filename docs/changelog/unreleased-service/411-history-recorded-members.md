@@ -1,0 +1,5 @@
+---
+section: Added
+---
+
+- The work package history and the stream's transition records serve the row's `evidence`, `reviewRef`, the whole `reviewResult` and `executionMode` as written (#411; Operator ruling of 25 December 2026). Every text value is redacted on its own: a secret-shaped value is served as null and the rest of the row is served ("Redact the value"). In `evidence` and `reviewResult`, which Core populates, a member is left out, at any depth and whatever its value, when its name holds secret-shaped text ("Drop secret-named members") or denotes a credential (Operator decision of 26 December 2026, "Also drop secret-ish names"): cut into segments at non-alphanumeric characters and camelCase boundaries and compared in lower case, its last segment is `password`, `passwd`, `secret`, `token`, `apikey`, `credential` or `credentials`, or its last two segments are `api key`, `private key`, `access key`, `client secret` or `auth token`. So `password`, `api_key`, `apiKey`, `clientSecret`, `private_key` and `AUTH_TOKEN` are left out and `token_count`, `api_key_present`, `secret_santa` and `tokens_used` are served. Member names elsewhere are served as written.

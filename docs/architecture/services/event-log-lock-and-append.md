@@ -2,22 +2,19 @@
 title: Event-log lock and append
 description: 'How command-cli appends to the CLI-shared event log under its lock; the write ordering, the Windows atomicity caveat, torn-tail repair, and the core-SHA CI pin.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
 
 # Event-log lock and append
 
-> **Since [#404](https://github.com/open-kitty/spec-kitty-events/issues/404) (2026-12-25).** The write
-> service is started with `serve --root <dir> --state-dir <dir>`, runs no git, and writes the ledger the
-> caller names (`missionDirectory`, relative to the root); Mission identity comes from the ledger's rows,
-> never `meta.json`; the lock is the ledger's own `<ledger>.lock`, not core's `feature_status_lock`; and
-> `RequestContext` is `actor` and `missionDirectory` (no `checkout`, `writeSurface` or `destinationRef`;
-> no `statusCommit`). Where this page says otherwise it describes the service before #404:
-> [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
-> and [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md)
-> are current.
+> **Current layout.** Each Mission's ledger is `<storage>/<mission_id>/status.events.jsonl` in the write
+> service's own storage (`--storage-dir`, by default `<root>/kitty-events`), and its lock is the ledger's own
+> sibling `status.events.jsonl.lock` ([ADR-0010](../../adr/0010-events-services-keep-ledgers-in-their-own-storage.md),
+> #418). The service runs no git (#404), and Core writes status through the service only (Operator ruling of
+> 25 December 2026, "Services only"), so the lock excludes Events writers, not Core's former writer. The
+> spike and the Python lock contract below are the history that chose the lock primitive.
 
 > **Where this code lives.** The code described here lives in this repository, under
 > [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service) and
@@ -27,11 +24,10 @@ kind: Explanation
 > point here; citations of what stays in core (its ADRs, the CLI, the Python appenders) point
 > at core at `4eecb124`, where they were checked.
 
-While the CLI still writes a log, a Java writer that touches the same log must exclude the
-CLI's writer and write the same bytes. Even after a log is handed over whole, an older CLI
-installed in another checkout of the same repository can keep appending to it, so the lock
-must hold across languages
-([the lock-interop spike](./lock-interop-spike.md)).
+The lock primitive had to hold across languages while Core's CLI still wrote the logs
+([the lock-interop spike](./lock-interop-spike.md)). Since #404 the status ledger's lock is the ledger's
+own, which only Events writers take; a process that appends to a ledger without it is not excluded
+(`LAUNCHER.md`, "Every status write goes through the service").
 
 ## The lock the Python appender takes
 
@@ -68,10 +64,10 @@ The `event-log` library's `adapter.out.ledger` package holds the Java half
 
 The #160 work added the status-log appender as a fourth package, `adapter.out.statuslog`:
 
-- **`StatusLogAppender`** takes `<gcd>/spec-kitty-locks/<missionDirectory basename>.status.lock`
-  — the key core's `feature_status_lock` takes, from the directory's basename rather than its
-  slug or mission id — with the time left to the caller's deadline, and yields one
-  `LockedStatusLogSession` for `<missionDirectory>/status.events.jsonl`.
+- **`StatusLogAppender`** takes the ledger's own lock, `<storage>/<mission_id>/status.events.jsonl.lock`
+  (`LedgerLockPath`; until #404 it took core's `<gcd>/spec-kitty-locks/<basename>.status.lock`), with the
+  time left to the caller's deadline, and yields one `LockedStatusLogSession` for
+  `<storage>/<mission_id>/status.events.jsonl` (#418, `LedgerLayout`).
 - **`LockedStatusLogSession`** reads the whole log under the lock, refuses a torn tail, then
   writes every new row in one `O_APPEND` write of full JSON lines and `force()`s it. When the
   log is created it syncs the parent directory too. A failed or short write is rolled back by
@@ -103,9 +99,11 @@ its writer wrote, and both the Python reader and the Java `LedgerLineDecoder` ac
 whole log. The spike listed what the write service still needed, among them: computing the
 lock path itself, porting the status lock's path rule, `O_CLOEXEC` and `O_NOFOLLOW` on the
 lock file, checking and writing through one descriptor, and registering the FFM downcall
-for the native image. The production appender above does all five; `StatusLogInteropTest`
-now proves the same cross-process exclusion and byte framing against core's real status
-writer, and the `lock-interop` job runs it with `LockInteropSpikeTest`.
+for the native image. The production appender above does all five. Since #404 the appender takes
+the ledger's own lock (`<ledger>.lock`), not core's status lock, so `StatusLogInteropTest`, which
+proved exclusion against core's status writer, is retired; the `lock-interop` job runs
+`LockInteropSpikeTest` and `LedgerLockProcessTest` (the ledger lock across processes) on Linux and
+Windows.
 
 ## Atomic, durable append
 
@@ -114,12 +112,15 @@ The append contract of the write service is set by core
 D-5:
 
 - A unit (one transition and its annotations) is **one `O_APPEND` write of full JSON lines**,
-  synced with `fsync` before the answer. A batch is one write and one `fsync`, all or
-  nothing. A refusal writes nothing.
+  synced with `fsync` before the answer. A batch is one write and one `fsync`. A refusal
+  writes nothing, and a failed write is rolled back. A crash during the write is not all or
+  nothing: it can leave the batch's leading complete rows, and a torn tail that the repair then
+  removes; a retry under the same `Idempotency-Key` reports that case (`422
+  IDEMPOTENCY_KEY_REUSED`, with a detail that says only the first rows are recorded).
 - The service writes the bytes the CLI's encoder writes: `sanitize_event_for_log`, then
   `json.dumps(..., sort_keys=True)`.
 - On Windows there is no `O_APPEND` atomicity between processes, so the service holds the
-  repository's write lock around the write.
+  ledger's own lock (`<ledger>.lock`) around the write.
 - **Known limitation on macOS: durability against power loss** (#359). The service's sync is
   `FileChannel.force`, which calls `fsync`, as core's Python writer does with `os.fsync`. On
   macOS, `fsync` hands the data to the drive but does not flush the drive's cache; only
@@ -131,18 +132,20 @@ D-5:
 
 The production Java append is the `adapter.out.statuslog` package above
 (`StatusLogAppender` + `LockedStatusLogSession`). It appends the encoded bytes the CLI's
-encoder writes, under the Mission status lock, one write and one sync per request. The
+encoder writes, under the ledger's own lock, one write and one sync per request. The
 spike's harness remains in the `event-log` test sources, package
-`org.speckitty.missionstatus.spike.lockinterop`; `StatusLogInteropTest` is the production
-counterpart and runs in the same `lock-interop` job.
+`org.speckitty.missionstatus.spike.lockinterop`; `LedgerLockProcessTest`, the production lock's
+cross-process test, runs in the same `lock-interop` job.
 
 ## Torn-tail detection and repair
 
 A torn tail is what a write cut short by a crash leaves after the last newline.
 
-- **Detection.** The Python appender refuses to append after one (above). The read service
-  answers an unterminated last line with `500` and the diagnostic `ledger_torn_tail`, and
-  never serves the partial line (README, "Fail-loud reads", L4).
+- **Detection.** The Python appender refuses to append after one (above), and so does every
+  write of the write service. The read service treats an unterminated last line as not yet
+  written: it serves the terminated rows, never the partial line, and writes the diagnostic
+  `ledger_torn_tail` to its log when it meets the same unterminated line unchanged on a later
+  read (#404).
 - **Repair.**
   [`TornTailRepair`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/ledger/TornTailRepair.java)
   appends the fragment as one line to `<ledger>.torn` and makes that durable, then cuts the
@@ -163,10 +166,11 @@ The status log has its own explicit repair, and it lands before core #6195 remov
 status-log writer ([spec-kitty-events#222](https://github.com/open-kitty/spec-kitty-events/issues/222),
 delivered with [#236](https://github.com/open-kitty/spec-kitty-events/issues/236)). It is the
 operation `POST /api/v1/missions/{missionId}/status-log-repairs`. It takes the same in-process
-turn and the same Mission status lock as a write, under the same 10 s budget. A repair never
-runs inside a write. It reads the tail and answers one of three actions:
+turn and the same ledger lock as a write, under the same 10 s budget. A repair never
+runs inside a write. A Mission with no ledger is `404 MISSION_NOT_FOUND`, and nothing is created.
+Otherwise it reads the tail and answers one of three actions:
 
-- `none`: the log is missing, empty or ends in LF. Nothing is touched, and no file is created.
+- `none`: the log is empty or ends in LF. Nothing is touched.
 - `completed`: the tail is exactly one status row, with an `event_id` no earlier row has, that folds after the log's prefix. One LF is
   appended.
 - `quarantined`: any other tail. The fragment is appended to `status.events.jsonl.torn` beside
@@ -179,9 +183,13 @@ truncate is the only step that removes bytes from the log, so a failure before i
 unchanged. A failure after it leaves the fragment in the quarantine file. The answer reports
 `readableAfterRepair`, which says whether the log now folds as the next write would.
 
-The glossary writer's `TornTailRepair` described above is a different operation. It has its own
-lock (`<ledger>.lock`) and its own file, and it stays available to the caller that chooses to
-repair a ledger. The status log's repair is the operation above.
+The glossary writer's `TornTailRepair` described above is a different operation, on its own file,
+and it stays available to the caller that chooses to repair a glossary ledger. The status log's
+repair is the operation above. Since #404 both use the same lock file name, `<ledger>.lock`: on a
+status ledger `TornTailRepair` would take the very lock the status appender and the status-log repair
+take, so it excludes them and they exclude it. That shared lock is the only coordination between them;
+`TornTailRepair` does not refuse an Events 12 log or check the Mission, so a status ledger is repaired
+through the status-log repair operation only.
 
 ## Why CI pins a core SHA for the interop test
 
