@@ -8,7 +8,6 @@ from typing import List
 from spec_kitty_events.models import Event
 from spec_kitty_events.status import (
     ExecutionMode,
-    Lane,
     StatusTransitionPayload,
     WP_STATUS_CHANGED,
     dedup_events,
@@ -56,8 +55,8 @@ def _make_event(
 
 
 def _status_payload(
-    from_lane: Lane | None,
-    to_lane: Lane,
+    from_lane: str | None,
+    to_lane: str,
 ) -> dict[str, object]:
     return StatusTransitionPayload(
         mission_slug="mission-001",
@@ -79,13 +78,13 @@ class TestDedupNormalizesBareUUID:
             event_id=UUID_BARE,
             event_type=WP_STATUS_CHANGED,
             lamport_clock=1,
-            payload=_status_payload(None, Lane.PLANNED),
+            payload=_status_payload(None, "planned"),
         )
         e2 = _make_event(
             event_id=UUID_HYPHEN,
             event_type=WP_STATUS_CHANGED,
             lamport_clock=1,
-            payload=_status_payload(None, Lane.PLANNED),
+            payload=_status_payload(None, "planned"),
         )
         # Both normalize to the same canonical form at construction
         assert e1.event_id == e2.event_id
@@ -102,13 +101,13 @@ class TestSortKeyDeterministicMixedFormats:
             event_id=ULID_ID,
             event_type=WP_STATUS_CHANGED,
             lamport_clock=1,
-            payload=_status_payload(None, Lane.PLANNED),
+            payload=_status_payload(None, "planned"),
         )
         e_uuid = _make_event(
             event_id=UUID_HYPHEN,
             event_type=WP_STATUS_CHANGED,
             lamport_clock=2,
-            payload=_status_payload(Lane.PLANNED, Lane.CLAIMED),
+            payload=_status_payload("planned", "claimed"),
         )
         keys = [status_event_sort_key(e) for e in [e_ulid, e_uuid]]
         # Should be sortable without error
@@ -125,16 +124,16 @@ class TestReduceStatusMixedIds:
             event_id=ULID_ID,
             event_type=WP_STATUS_CHANGED,
             lamport_clock=1,
-            payload=_status_payload(None, Lane.PLANNED),
+            payload=_status_payload(None, "planned"),
         )
         e2 = _make_event(
             event_id=UUID_HYPHEN,
             event_type=WP_STATUS_CHANGED,
             lamport_clock=2,
-            payload=_status_payload(Lane.PLANNED, Lane.CLAIMED),
+            payload=_status_payload("planned", "claimed"),
         )
         result = reduce_status_events([e1, e2])
-        assert result.wp_states["WP-001"].current_lane == Lane.CLAIMED
+        assert result.wp_states["WP-001"].current_lane == "claimed"
         assert len(result.anomalies) == 0
 
 

@@ -2,7 +2,7 @@
 title: API & Contracts
 description: The consumable contract surface of spec-kitty-events — the envelope, the Python package, the lane vocabulary, the versioning policy and the strict profile.
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: API
 kind: Hub
 okf_version: "0.2"
@@ -28,8 +28,8 @@ contract, that root file governs.
   write service, the `service-v*` line they ship on, and their OpenAPI reference pages.
 - [The Python package](/api/python-package/) — the import surface: emitting, validating,
   reducing, and loading JSON Schemas and conformance fixtures.
-- [Lane vocabulary](/api/lane-vocabulary/) — the canonical `Lane` enum, the display subset,
-  and why a lane change is always a major bump.
+- [Lane vocabulary](/api/lane-vocabulary/) — open state names under a definition, the
+  Events 12 refusal, and the removed `Lane` enum.
 - [Versioning & compatibility](/api/versioning-and-compatibility/) — the two version numbers,
   what makes a change major, and the artifacts a bump must ship.
 - [Ledger write contract](/api/ledger-write-contract/) — `persistence.append_event`, the

@@ -88,29 +88,6 @@ from spec_kitty_events.ordering import canonical_order_key
 diary_reexports = (DiaryError, Events12LogError, State, parse_diary, reduce)
 
 
-class Lane(str, Enum):
-    """The incumbent Spec Kitty work-package lane names.
-
-    Not a payload or state type since 13.0.0 (#396): a ``WPStatusChanged``
-    payload carries open state names under its ``definition``, and since #382 no
-    recordable payload or producer-contract schema names it (the sync-lane mappings
-    are removed; ``HarnessObservationPayload.lane`` and the subtask statuses are open
-    names). Kept only as the coverage target of the status-transition parity corpus
-    (``conformance.parity_corpus``).
-    """
-
-    GENESIS = "genesis"
-    PLANNED = "planned"
-    CLAIMED = "claimed"
-    IN_PROGRESS = "in_progress"
-    FOR_REVIEW = "for_review"
-    IN_REVIEW = "in_review"
-    APPROVED = "approved"
-    DONE = "done"
-    BLOCKED = "blocked"
-    CANCELED = "canceled"
-
-
 class ExecutionMode(str, Enum):
     """How a work-package is being executed."""
 

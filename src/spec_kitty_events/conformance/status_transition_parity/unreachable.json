@@ -1,3 +1,0 @@
-{
-  "urn:spec-kitty:write-refusal:workspace_context_required": "No wire request can produce it: core's guard is fail-closed for its own same-WP batch API, which leaves the workspace context empty (transition_pipeline.py:322-337 at core origin/main @ 366ff233, :289-304 at the pinned 512567ee; operator decision 2026-09-07, #946, DRIFT-3), while every wire door supplies or synthesises a context (#223)."
-}

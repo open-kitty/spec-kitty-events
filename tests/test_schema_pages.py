@@ -381,10 +381,11 @@ def test_an_event_type_for_an_unmapped_payload_fails_naming_it(
     assert "ghost_payload (map's event_types names no mapped payload" in capsys.readouterr().err
 
 
-def test_the_committed_tree_has_no_drift_and_167_pages() -> None:
+def test_the_committed_tree_has_no_drift_and_166_pages() -> None:
     assert sp.main(["--check", "--root", str(_REPO_ROOT)]) == 0
     pages, _ = sp.build_plan(_REPO_ROOT)
-    assert len(pages) == 167  # 13.0.0 (#382): -2 sync-lane pages, +1 wp.fact.recorded.v1
+    # 13.0.0: -2 sync-lane pages, +1 wp.fact.recorded.v1 (#382); -1 lane (#380)
+    assert len(pages) == 166
 
 
 def test_every_read_envelope_page_comes_from_the_read_schema() -> None:

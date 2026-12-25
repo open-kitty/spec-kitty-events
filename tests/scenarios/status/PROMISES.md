@@ -1,21 +1,19 @@
 # `status/` promises
 
 Each row maps a `@promise:` id to the guarantee its scenario asserts, the requirement that states
-it, and the binding that runs it. The fixtures and the corpus stay the single source of truth.
+it, and the binding that runs it. The fixtures stay the single source of truth.
 
 JVM binding: partial
 
-The services (`service/event-log`, `service/command-cli`) implement status append and the
-transition fold, and Cucumber-JVM binds two promises against them through `verifyAll` and
-`service-gate` (the `:event-log` and `:command-cli` runners of
-[`../jvm-runners.json`](../jvm-runners.json)). `APPEND-003` is bound in both languages.
-`TRANSITION-007` is JVM-only (operator ruling on #289): only the services apply a request to a
-prior log, and there is no Python write fold. By the operator's ruling it covers the
-**domain-layer** parity cases only, through command-cli's authority. The 16 later-layer cases
-(replay classification, log decoding, Mission discovery and the R16 write location, listed with
-their reasons in `service/command-cli/src/test/java/org/speckitty/commandcli/domain/authority/batch/FullParityCorpusTest.java`)
-need the HTTP service; `service/command-cli/src/test/java/org/speckitty/commandcli/adapter/in/http/operations/ProtocolCorpusTest.java`
-runs them over real HTTP, also in `service-gate`. No `status/` promise is `@manual`.
+The service `service/event-log` implements status append, and Cucumber-JVM binds `APPEND-003`
+against it through `verifyAll` and `service-gate` (the `:event-log` runner of
+[`../jvm-runners.json`](../jvm-runners.json)); it is bound in both languages. The write service
+(`service/command-cli`) no longer judges transitions: by the Operator's ruling "Ledger checks only"
+(25 December 2026, #380) it checks record form and continuity of Events 13 rows only, and Core
+decides legality. The `TRANSITION-001` to `-003` and `-007` promises, which bound the bindings to
+the 12.x status-transition parity corpus, are retired with the corpus (#380); `-004` to `-006`,
+which pinned `validate_transition`'s edge graph, went with it in 13.0.0 (#394). No `status/`
+promise is `@manual`.
 
 | Promise | Guarantee | Requirement | Binding |
 |---------|-----------|-------------|---------|
@@ -24,10 +22,6 @@ runs them over real HTTP, also in `service-gate`. No `status/` promise is `@manu
 | `PR-EVENTS-STATUS-APPEND-003` | Every binding appends every `status_append` row as its fixture pins: the bytes, or the refusal. Python's `encode_status_row` and the service's `StatusRowEncoder` alike. | `status_log.encode_status_row`; `service/event-log` `StatusRowEncoder`; #160, #270 | python, jvm |
 | `PR-EVENTS-STATUS-REPLAY-001` | Every `status_diary/referenced` stream reduces to its recorded `-output` golden. | `spec_kitty_events.diary.reduce`; #270 | python |
 | `PR-EVENTS-STATUS-REPLAY-002` | A replay stream reduced in reverse or shuffled order gives the same recorded output. | `diary.reduce` is order-independent; #270 | python |
-| `PR-EVENTS-STATUS-TRANSITION-001` | Every status-transition parity case conforms to `case.schema.json`. | `conformance/status_transition_parity/`; #270 | python |
-| `PR-EVENTS-STATUS-TRANSITION-002` | Every refusal case pins a code from the closed write-refusal codes and a reason URN from the closed set, or no reason. | `parity_corpus.WRITE_REFUSAL_CODES`, `REASON_URNS`; #270 | python |
-| `PR-EVENTS-STATUS-TRANSITION-003` | Every refusal reason is reached by a case, or `unreachable.json` records why no request can reach it. | `unreachable.json`; #223, #270 | python |
-| `PR-EVENTS-STATUS-TRANSITION-007` | command-cli's authority applies every domain-layer case's request to its prior log and gives the acknowledgement, or the refusal code, reason, message (core-oracle cases) and unit, it pins. | `service/command-cli` write fold and guards (`Authority`); #237, #270 | jvm |
 | `PR-EVENTS-STATUS-ACTOR-001` | Every four-key structured status actor a fixture accepts decodes to itself, and the `actorbinding` schema accepts it too. | `diary.decode_actor`; producer contract `actorbinding`; #263, #270 | python |
 | `PR-EVENTS-STATUS-ACTOR-002` | Every five-key structured status actor (`profile_source`) a fixture accepts decodes to itself, and the schema accepts it too. | `diary.decode_actor`; #263, #270 | python |
 | `PR-EVENTS-STATUS-ACTOR-003` | A `profile_source` that is null while `profile` is set, or set while `profile` is null, is refused by the decoder and the schema. | `diary.decode_actor`; fixtures with `violation: profile_source_nullness`; #263, #270 | python |
