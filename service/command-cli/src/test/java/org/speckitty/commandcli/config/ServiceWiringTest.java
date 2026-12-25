@@ -9,7 +9,6 @@ import java.util.function.LongSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.commandcli.adapter.out.filesystem.RepositoryIdentity;
-import org.speckitty.commandcli.adapter.out.mission.RootMissionDirectories;
 import org.speckitty.commandcli.application.write.WriteService;
 import org.speckitty.commandcli.application.write.WriteTurn;
 import org.speckitty.commandcli.application.write.port.StatusLog;
@@ -34,11 +33,11 @@ class ServiceWiringTest {
       ServiceWiring wiring = new ServiceWiring();
       Duration budget = wiring.defaultWriteBudget();
       assertThat(budget).isEqualTo(Duration.ofSeconds(10));
-      RootMissionDirectories missions = wiring.missionDirectories(runtime);
+      java.nio.file.Files.createDirectories(runtime.options().storageDirectory());
       WriteTurn turn = wiring.writeTurn();
       LongSupplier clock = wiring.nanoClock();
-      StatusLog statusLog = wiring.statusLog(missions, clock);
-      WriteService writes = wiring.writeService(missions, statusLog, wiring.rowCodec(), turn, budget, clock,
+      StatusLog statusLog = wiring.statusLog(runtime, clock);
+      WriteService writes = wiring.writeService(statusLog, wiring.rowCodec(), turn, budget, clock,
           new org.speckitty.commandcli.application.lifecycle.ServiceLifecycle(java.time.Clock.systemUTC(), () -> { }), wiring.clock());
       assertThat(writes.budget()).isEqualTo(Duration.ofSeconds(10));
     }

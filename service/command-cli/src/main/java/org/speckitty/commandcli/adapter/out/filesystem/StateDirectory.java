@@ -10,9 +10,14 @@ import java.nio.file.attribute.BasicFileAttributes;
 /**
  * The write service's own directory, the one the launcher names with {@code --state-dir} (LAUNCHER.md; core's launcher names
  * {@code <gcd>/spec-kitty-write-service/}, its {@code ENDPOINT_DIRECTORY}). The service gives the path no meaning beyond this: it does
- * not derive it from, or read, any git directory (spec-kitty-events#404). It holds {@code service.lock}, {@code endpoint.json} and the launcher's {@code service.log}. It must be a
- * real directory, never a symbolic link, with owner-only access: core's launcher creates it 0700 and its endpoint reader refuses a
- * directory others can reach, so the service tightens a loose mode and refuses a link.
+ * not derive it from, or read, any git directory (spec-kitty-events#404). It holds {@code service.lock}, {@code endpoint.json} (the bearer
+ * token), the binding to the root and storage directory it serves ({@link StateBinding}) and the launcher's {@code service.log}.
+ *
+ * <p>It must be a real directory, never a symbolic link, with owner-only access: core's launcher creates it 0700 and its endpoint reader
+ * refuses a directory others can reach. The service creates it owner-only when it is absent, and refuses one that exists and others can
+ * reach: it never changes the access of a directory it did not create (spec-kitty-events#418). It also refuses a state directory inside
+ * the storage directory, whose folder the user's ordinary commits carry, so the token never lands in a commit that way. A state directory
+ * elsewhere under the root is accepted: the launcher's own {@code <gcd>/spec-kitty-write-service} is under the root's {@code .git}.
  */
 public final class StateDirectory {
 
@@ -25,12 +30,25 @@ public final class StateDirectory {
     this.path = path;
   }
 
-  /** Prepares {@code directory}: creates it owner-only (its parent must exist), tightens a loose mode, refuses a link. */
+  /** Prepares {@code directory} with no storage directory to keep it out of (a test's own state directory). */
   public static StateDirectory prepare(Path directory) throws StateDirectoryRefused {
+    return prepare(directory, null);
+  }
+
+  /**
+   * Prepares {@code directory}: refuses one inside {@code storage} (a real path, or null), creates it owner-only (its parent must exist),
+   * refuses a link and refuses an existing directory that others can reach.
+   */
+  public static StateDirectory prepare(Path directory, Path storage) throws StateDirectoryRefused {
     try {
+      if (storage != null && StorageDirectory.locate(directory).startsWith(storage)) {
+        throw new StateDirectoryRefused(NAME + " is inside the storage directory, which ordinary commits carry; name one outside it");
+      }
+      boolean created = false;
       try {
         Files.createDirectory(directory, OwnerOnly.directoryAttributes(directory));
         OwnerOnly.restrict(directory, true);
+        created = true;
       } catch (FileAlreadyExistsException exists) {
         // checked below without following links
       }
@@ -42,10 +60,8 @@ public final class StateDirectory {
         throw new StateDirectoryRefused(NAME + " exists and is not a directory");
       }
       if (OwnerOnly.exposure(directory).isPresent()) {
-        OwnerOnly.restrict(directory, true);
-      }
-      if (OwnerOnly.exposure(directory).isPresent()) {
-        throw new StateDirectoryRefused(NAME + " stays reachable by other users");
+        throw new StateDirectoryRefused(
+            NAME + (created ? " stays reachable by other users" : " is reachable by other users; the write service does not change the access of a directory it did not create"));
       }
     } catch (IOException e) {
       throw new StateDirectoryRefused(NAME + " cannot be prepared (" + e.getClass().getSimpleName() + ")");

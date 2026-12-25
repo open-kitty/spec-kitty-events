@@ -22,13 +22,16 @@ import org.speckitty.commandcli.domain.service.WriteToken;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** A real temporary root and the production HTTP application started on it, with its state directory outside the root. */
+/**
+ * A real temporary root and the production HTTP application started on it, with its state directory outside the root and its storage
+ * directory the default {@code <root>/kitty-events} (spec-kitty-events#418). The rig's Mission's ledger is seeded with one row.
+ */
 final class WriteRig implements AutoCloseable {
   static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
-  static final String DIRECTORY = "kitty-specs/mission";
   static final String PRIOR_ID = "00000000000000000000000001";
 
   final Path repository;
+  final Path storage;
   final Path stateParent;
   final ServeRuntime runtime;
   final WriteToken token;
@@ -39,9 +42,10 @@ final class WriteRig implements AutoCloseable {
 
   private WriteRig(Duration budget, java.util.function.Consumer<org.springframework.context.support.GenericApplicationContext> customizer)
       throws Exception {
-    repository = Files.createTempDirectory("command-cli-write-repository");
+    repository = Files.createTempDirectory("command-cli-write-repository").toRealPath();
     stateParent = Files.createTempDirectory("command-cli-write-state");
-    missionDirectory = repository.resolve(DIRECTORY);
+    storage = Files.createDirectory(repository.resolve("kitty-events"));
+    missionDirectory = storage.resolve(MISSION);
     Files.createDirectories(missionDirectory);
     Files.writeString(missionDirectory.resolve("status.events.jsonl"), priorPlannedLine());
     StateDirectory directory = StateDirectory.prepare(stateParent.resolve("spec-kitty-write-service"));
@@ -134,7 +138,7 @@ final class WriteRig implements AutoCloseable {
     return context.getBean(org.speckitty.commandcli.application.write.WriteTurn.class);
   }
 
-  /** Every regular file of the Mission directory, as relative path, size and modification time. */
+  /** Every regular file of the Mission's folder, as relative path, size and modification time. */
   List<String> missionTree() {
     try (Stream<Path> files = Files.walk(missionDirectory)) {
       return files.filter(Files::isRegularFile).sorted().map(path -> {
@@ -191,12 +195,13 @@ final class WriteRig implements AutoCloseable {
     seedLog(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
   }
 
-  void replaceMission(String id, String directory, byte[] initialLog) throws IOException {
+  /** Replaces the rig's Mission by the Mission {@code id}, whose folder holds {@code initialLog} (no ledger when null). */
+  void replaceMission(String id, byte[] initialLog) throws IOException {
     try (Stream<Path> paths = Files.walk(missionDirectory)) {
       paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
     }
     missionId = id;
-    missionDirectory = repository.resolve("kitty-specs").resolve(directory);
+    missionDirectory = storage.resolve(id);
     Files.createDirectories(missionDirectory);
     if (initialLog == null) {
       Files.deleteIfExists(log());
@@ -205,13 +210,19 @@ final class WriteRig implements AutoCloseable {
     }
   }
 
+  /** The request context: the actor only (spec-kitty-events#418). */
   static String context() {
-    return "{\"actor\":\"java-jenny\",\"missionDirectory\":\"" + DIRECTORY
-        + "\"}";
+    return "{\"actor\":\"java-jenny\"}";
   }
 
+  /** The member every row of the rig's Mission carries: its id, which must be the request path's. */
+  static final String MISSION_MEMBER = "\"mission_id\":\"" + MISSION + "\",";
+
+  /** {@link #MISSION_MEMBER} as the service encodes it in a log line (keys sorted), with the separator that follows it. */
+  static final String ENCODED_MISSION = "\"mission_id\": \"" + MISSION + "\", ";
+
   static String claimRow(String eventId) {
-    return "{\"event_id\":\"" + eventId + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
+    return "{\"event_id\":\"" + eventId + "\"," + MISSION_MEMBER + "\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
         + "\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
         + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,"
         + "\"definition\":" + DEFINITION + "}";
@@ -230,7 +241,7 @@ final class WriteRig implements AutoCloseable {
   }
 
   static String transitionRow(String id, String wp, String from, String to, String actor) {
-    return "{\"event_id\":\"" + id + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":" + (from == null ? "null" : "\"" + from + "\"")
+    return "{\"event_id\":\"" + id + "\"," + MISSION_MEMBER + "\"wp_id\":\"" + wp + "\",\"from_lane\":" + (from == null ? "null" : "\"" + from + "\"")
         + ",\"to_lane\":\"" + to
         + "\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"" + actor + "\",\"force\":false,"
         + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,"
@@ -246,7 +257,7 @@ final class WriteRig implements AutoCloseable {
   }
 
   static String annotationRow(String id, String wp, String note) {
-    return "{\"event_id\":\"" + id + "\",\"kind\":\"annotation\",\"wp_id\":\"" + wp
+    return "{\"event_id\":\"" + id + "\"," + MISSION_MEMBER + "\"kind\":\"annotation\",\"wp_id\":\"" + wp
         + "\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"delta\":{\"note\":\"" + note + "\"}}";
   }
 
@@ -264,7 +275,7 @@ final class WriteRig implements AutoCloseable {
 
   /** A referenced transition row (spec-kitty-events#377): open state names, {@code from} null for no state held. */
   static String referencedRow(String id, String wp, String from, String to, String at, boolean force) {
-    return "{\"event_id\":\"" + id + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":" + (from == null ? "null" : "\"" + from + "\"")
+    return "{\"event_id\":\"" + id + "\"," + MISSION_MEMBER + "\"wp_id\":\"" + wp + "\",\"from_lane\":" + (from == null ? "null" : "\"" + from + "\"")
         + ",\"to_lane\":\"" + to + "\",\"at\":\"" + at + "\",\"actor\":\"java-jenny\",\"force\":" + force
         + ",\"execution_mode\":\"worktree\",\"reason\":" + (force ? "\"operator override\"" : "null")
         + ",\"review_ref\":null,\"evidence\":null,\"definition\":" + DEFINITION + "}";
@@ -283,13 +294,13 @@ final class WriteRig implements AutoCloseable {
 
   static String expectedClaimLine(String eventId) {
     return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T10:00:00+00:00\", " + ENCODED_DEFINITION + "\"event_id\": \"" + eventId
-        + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"planned\", "
+        + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"planned\", " + ENCODED_MISSION
         + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}\n";
   }
 
   static String priorPlannedLine() {
     return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", " + ENCODED_DEFINITION + "\"event_id\": \"" + PRIOR_ID
-        + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, "
+        + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, " + ENCODED_MISSION
         + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n";
   }
 

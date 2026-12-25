@@ -27,6 +27,8 @@ class WriteIntegrationTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String ID1 = "01J6XW9KQT7M0YB3N4R5CQZ2EY";
   private static final String ID2 = "01J6XW9KQT7M0YB3N4R5CQZ2EZ";
+  /** A Mission other than the rig's, with no ledger. */
+  private static final String OTHER = "01J6XW9KQT7M0YB3N4R5CQZ2Z9";
   private static final String ID3 = "01J6XW9KQT7M0YB3N4R5CQZ2F0";
   private static final String ID4 = "01J6XW9KQT7M0YB3N4R5CQZ2F1";
 
@@ -133,14 +135,14 @@ class WriteIntegrationTest {
     }
   }
 
+  /** #418: the Mission is the path's, and every row names it; a row naming another Mission is malformed, and nothing is created. */
   @Test
-  void us2ScenarioFiveAnUnknownMissionIs404AndAWorkPackageIsKnownByItsIdAlone() throws Exception {
+  void us2ScenarioFiveARowOfAnotherMissionThanThePathIsMalformedAndAWorkPackageIsKnownByItsIdAlone() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      // #404: the ledger's rows name their Mission; a request for another Mission is refused (a row without mission_id names none)
-      rig.seedLog(WriteRig.encodedRow("{\"mission_id\":\"" + WriteRig.MISSION + "\","
-          + WriteRig.transitionRow(WriteRig.PRIOR_ID, "WP01", null, "planned", "java-jenny").substring(1)));
-      RawClient.Reply mission = rig.postMission("00000000000000000000000000", "unit", WriteRig.unit(WriteRig.claimRow(ID1)));
-      assertRefusal(mission, 404, "MISSION_NOT_FOUND", null);
+      String before = treeHash(rig.repository);
+      RawClient.Reply misdirected = rig.postMission(OTHER, "unit", WriteRig.unit(WriteRig.claimRow(ID1)));
+      assertRefusal(misdirected, 400, "REQUEST_MALFORMED", null);
+      assertThat(treeHash(rig.repository)).as("no folder, ledger or lock file of either Mission is created").isEqualTo(before);
       // #380: Events reads no tasks/ folder; a well-formed wp_id is the work package's identity
       assertThat(rig.missionDirectory.resolve("tasks")).doesNotExist();
       RawClient.Reply wp = rig.post("unit", WriteRig.unit("WP99",
@@ -187,12 +189,14 @@ class WriteIntegrationTest {
   }
 
   @Test
-  void us3ScenarioThreeMixedLocationsAreMalformed() throws Exception {
+  void us3ScenarioThreeABatchUnitWhoseRowsNameAnotherMissionIsMalformed() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      String other = WriteRig.unit(WriteRig.claimRow(ID2)).replace("kitty-specs/mission", "kitty-specs/other");
+      String other = WriteRig.unit(WriteRig.claimRow(ID2)).replace(WriteRig.MISSION, OTHER);
+      byte[] before = Files.readAllBytes(rig.log());
       RawClient.Reply reply = rig.post("batch", WriteRig.batch(WriteRig.unit(WriteRig.claimRow(ID1)), other));
       assertRefusal(reply, 400, "REQUEST_MALFORMED", null);
       assertThat(JSON.readTree(reply.body()).get("instance").asString()).isEqualTo("#/units/1");
+      assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
     }
   }
 
@@ -216,61 +220,43 @@ class WriteIntegrationTest {
     }
   }
 
-  /** #404: the caller names the ledger; a directory that is absent, outside the root or not a directory writes nothing. */
+  /**
+   * #418: the ledger is the service's to place, {@code <storage>/<missionId>/status.events.jsonl}; the first write of a Mission creates its
+   * folder, its ledger and the ledger's lock, and a first write that is refused creates nothing at all.
+   */
   @Test
-  void us4AMissionDirectoryThatIsAbsentOutsideTheRootOrNotADirectoryWritesNothing() throws Exception {
+  void us4AFirstWriteCreatesTheMissionsLedgerAndARefusedFirstWriteCreatesNothing() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      String body = WriteRig.unit(WriteRig.claimRow(ID1));
-      Path outside = Files.createTempDirectory("command-cli-outside");
-      try {
-        Files.createSymbolicLink(rig.repository.resolve("kitty-specs/escape"), outside);
-        Files.writeString(rig.repository.resolve("kitty-specs/file"), "not a directory");
-        String before = treeHash(rig.repository);
-        assertRefusal(rig.post("unit", body.replace(WriteRig.DIRECTORY, "kitty-specs/absent")), 404, "MISSION_NOT_FOUND", null);
-        assertRefusal(rig.post("unit", body.replace(WriteRig.DIRECTORY, "kitty-specs/escape")), 422, "WRITE_LOCATION_UNVERIFIED", null);
-        assertRefusal(rig.post("unit", body.replace(WriteRig.DIRECTORY, "kitty-specs/file")), 422, "WRITE_LOCATION_UNVERIFIED", null);
-        assertThat(treeHash(rig.repository)).isEqualTo(before);
-        try (java.util.stream.Stream<Path> files = Files.list(outside)) {
-          assertThat(files).as("nothing written through the link").isEmpty();
-        }
-        assertThat(rig.repository.resolve("kitty-specs/absent")).as("no directory is created").doesNotExist();
-      } finally {
-        Files.deleteIfExists(outside);
+      String before = treeHash(rig.repository);
+      String stale = WriteRig.unit(WriteRig.claimRow(ID1).replace(WriteRig.MISSION, OTHER));
+      assertRefusal(rig.postMission(OTHER, "unit", stale), 409, "TRANSITION_REJECTED", "urn:spec-kitty:write-refusal:stale_from_lane");
+      assertThat(treeHash(rig.repository)).isEqualTo(before);
+      assertThat(rig.storage.resolve(OTHER)).as("no folder is created for a refused first write").doesNotExist();
+
+      String genesis = WriteRig.transitionRow(ID1, "WP01", null, "planned", "java-jenny").replace(WriteRig.MISSION, OTHER);
+      RawClient.Reply reply = rig.postMission(OTHER, "unit", WriteRig.unit(genesis));
+      assertThat(reply.status()).as(reply.text()).isEqualTo(201);
+      assertThat(Files.readString(rig.storage.resolve(OTHER).resolve("status.events.jsonl"))).isEqualTo(WriteRig.encodedRow(genesis));
+      assertThat(rig.storage.resolve(OTHER).resolve("status.events.jsonl.lock")).exists();
+      try (Stream<Path> files = Files.list(rig.storage.resolve(OTHER))) {
+        assertThat(files.map(path -> path.getFileName().toString()).sorted().toList())
+            .containsExactly("status.events.jsonl", "status.events.jsonl.lock");
       }
-      assertThat(rig.post("unit", body).status()).isEqualTo(201);
     }
   }
 
-  /** #404: identity comes from the ledger's rows; a ledger holding a row of another Mission is refused, and meta.json is never read. */
+  /** #404: identity comes from the ledger's rows; a ledger holding a row of another Mission is refused and nothing is written. */
   @Test
-  void us4ALedgerHoldingRowsOfAnotherMissionIsRefusedAndMetaJsonIsNotConsulted() throws Exception {
+  void us4ALedgerHoldingRowsOfAnotherMissionIsRefusedAndWritesNothing() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       rig.seedLog(WriteRig.encodedRow(WriteRig.factRow("00000000000000000000000009", "WP01", "admission", "{}", null))
-          .replace(WriteRig.MISSION, "01J6XW9KQT7M0YB3N4R5CQZ2Z9"));
+          .replace(WriteRig.MISSION, OTHER));
+      // a ledger the service wrote has its lock file from its first write
+      Files.createFile(rig.missionDirectory.resolve("status.events.jsonl.lock"));
       String before = treeHash(rig.repository);
       RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", null, "claimed", "java-jenny")));
       assertRefusal(reply, 404, "MISSION_NOT_FOUND", null);
       assertThat(treeHash(rig.repository)).isEqualTo(before);
-
-      // a meta.json naming another Mission changes nothing: the rows decide, and the log's rows are this Mission's
-      rig.seedLog(WriteRig.priorPlannedLine());
-      Files.writeString(rig.missionDirectory.resolve("meta.json"), "{\"mission_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2Z9\"}\n");
-      assertThat(rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1))).status()).isEqualTo(201);
-    }
-  }
-
-  /** #404: a first write to an absent ledger in an existing directory under the root creates the ledger (and its lock beside it). */
-  @Test
-  void us4AFirstWriteCreatesAnAbsentLedgerInACheckoutUnderTheRoot() throws Exception {
-    try (WriteRig rig = WriteRig.start()) {
-      Path worktreeMission = Files.createDirectories(rig.repository.resolve(".worktrees/m-01J6XW9K-coord/kitty-specs/mission"));
-      String body = WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", null, "planned", "java-jenny"))
-          .replace(WriteRig.DIRECTORY, ".worktrees/m-01J6XW9K-coord/kitty-specs/mission");
-      RawClient.Reply reply = rig.post("unit", body);
-      assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-      assertThat(Files.readString(worktreeMission.resolve("status.events.jsonl")))
-          .isEqualTo(WriteRig.encodedRow(WriteRig.transitionRow(ID1, "WP01", null, "planned", "java-jenny")));
-      assertThat(worktreeMission.resolve("status.events.jsonl.lock")).exists();
     }
   }
 
@@ -438,10 +424,12 @@ class WriteIntegrationTest {
   private static String treeHash(Path repository) throws Exception {
     MessageDigest digest = MessageDigest.getInstance("SHA-256");
     try (Stream<Path> paths = Files.walk(repository)) {
-      // a ledger lock file is the service's own, created empty when the lock is first taken and never written: it is not content
-      for (Path path : paths.filter(Files::isRegularFile).filter(path -> !path.toString().endsWith(".jsonl.lock")).sorted().toList()) {
+      // every file and directory counts, lock files included (#418: a refused write leaves none behind)
+      for (Path path : paths.sorted().toList()) {
         digest.update(repository.relativize(path).toString().getBytes(StandardCharsets.UTF_8));
-        digest.update(Files.readAllBytes(path));
+        if (Files.isRegularFile(path)) {
+          digest.update(Files.readAllBytes(path));
+        }
       }
     }
     return HexFormat.of().formatHex(digest.digest());

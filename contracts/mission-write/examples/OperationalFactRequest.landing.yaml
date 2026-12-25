@@ -16,4 +16,3 @@ row:
     strategy: squash
 context:
   actor: claude
-  missionDirectory: kitty-specs/research-inquiry-demo-01M5Z6N5

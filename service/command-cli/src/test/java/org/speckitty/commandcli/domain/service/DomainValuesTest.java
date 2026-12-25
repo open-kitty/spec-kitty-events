@@ -107,7 +107,6 @@ class DomainValuesTest {
     assertThat(RefusalCode.STATUS_LOCK_HELD.status()).isEqualTo(409);
     assertThat(RefusalCode.BOOKKEEPING_DOUBLE_EVENT_ID.status()).isEqualTo(409);
     assertThat(RefusalCode.EVENT_ID_CONFLICT.status()).isEqualTo(409);
-    assertThat(RefusalCode.WRITE_LOCATION_UNVERIFIED.status()).isEqualTo(422);
     assertThat(RefusalCode.SERVICE_BUSY.status()).isEqualTo(503);
     for (RefusalCode code : RefusalCode.values()) {
       assertThat(code.title()).isNotBlank();

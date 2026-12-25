@@ -1,6 +1,6 @@
 title: TransitionBatch
 description: >-
-  Several transition units persisted in one write and one fsync, all or nothing. Every unit names the same missionDirectory, or the batch is malformed (REQUEST_MALFORMED). A refusal of any
+  Several transition units persisted in one write and one fsync, all or nothing. Every row of every unit names the Mission of the request path in mission_id, or the batch is malformed (REQUEST_MALFORMED, its instance naming the unit), so a batch is one append to one Mission's ledger. A refusal of any
   unit refuses the batch and writes nothing.
 type: object
 additionalProperties: false

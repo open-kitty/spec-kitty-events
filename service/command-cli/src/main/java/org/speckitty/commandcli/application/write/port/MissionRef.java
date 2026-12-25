@@ -1,4 +1,14 @@
 package org.speckitty.commandcli.application.write.port;
 
-/** The Mission a request names and its directory, the real path relative to the root's real path, where its status log is. */
-public record MissionRef(String missionId, String directory) {}
+import java.util.Objects;
+
+/**
+ * The Mission a request names by the {@code missionId} of its path (spec-kitty-events#418): the only key of its ledger. Where the ledger
+ * is stored is the {@link StatusLog}'s to compute from it; no caller names a path.
+ */
+public record MissionRef(String missionId) {
+
+  public MissionRef {
+    Objects.requireNonNull(missionId, "missionId");
+  }
+}

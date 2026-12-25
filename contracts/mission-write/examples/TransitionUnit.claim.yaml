@@ -20,4 +20,3 @@ rows:
     policy_metadata: null
 context:
   actor: claude
-  missionDirectory: kitty-specs/write-service-demo-01M5Z6N5

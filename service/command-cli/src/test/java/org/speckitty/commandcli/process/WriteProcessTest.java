@@ -8,18 +8,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
-import org.speckitty.missionstatus.adapter.out.ledger.LedgerLock;
-import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
-import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLockPath;
 import tools.jackson.databind.JsonNode;
 
 @Tag("process")
@@ -30,18 +22,18 @@ class WriteProcessTest {
 
   @Test
   void bootJarWritesALegalUnitWithoutRestrictedMethodWarnings() throws Exception {
-    Path mission = repository.resolve("kitty-specs/mission");
+    Path mission = repository.resolve("kitty-events").resolve(MISSION);
     Files.createDirectories(mission);
     Files.writeString(mission.resolve("status.events.jsonl"),
         "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"00000000000000000000000001\", "
-            + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, "
+            + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, \"mission_id\": \"" + MISSION + "\", "
             + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n");
     try (ServiceProcess service = ServiceProcess.launch(repository)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
-      String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
+      String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
           + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
           + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-      String context = "{\"actor\":\"java-jenny\",\"missionDirectory\":\"kitty-specs/mission\"}";
+      String context = "{\"actor\":\"java-jenny\"}";
       String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + context + "}";
       int port = endpoint.get("port").asInt();
       RawClient.Reply reply = RawClient.request(port,
@@ -62,7 +54,7 @@ class WriteProcessTest {
    */
   @Test
   void aStopDuringAStalledWriteKeepsTheLedgerConsistentForTheNextInstance() throws Exception {
-    Path mission = repository.resolve("kitty-specs/mission");
+    Path mission = repository.resolve("kitty-events").resolve(MISSION);
     Files.createDirectories(mission);
     Path log = mission.resolve("status.events.jsonl");
     Files.writeString(log, genesis("WP01", "00000000000000000000000001") + genesis("WP02", "00000000000000000000000002"));
@@ -104,77 +96,17 @@ class WriteProcessTest {
     assertThat(afterReopen.get(3)).contains("01J6XW9KQT7M0YB3N4R5CQZ2EZ");
   }
 
-  /**
-   * #359: on a case-insensitive volume (APFS's default on macOS), the ledger lock is one file whatever the case of the
-   * directory name it is spelled with. A writer that names the directory in another case, as another tool could, still excludes
-   * this service. While the lock is held under the other spelling, the write waits and appends nothing; once it is released, the
-   * write appends its one row. On a case-sensitive volume two spellings are two directories, so the test does not apply there.
-   * Set SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS=true on macOS so that it must run rather than skip; CI no longer runs on macOS
-   * (#407), so that is a run by hand.
-   */
-  @Test
-  void onACaseInsensitiveVolumeTheLedgerLockExcludesAWriterSpellingTheDirectoryInAnotherCase() throws Exception {
-    boolean caseInsensitive = caseInsensitive(repository);
-    if (Boolean.parseBoolean(System.getenv("SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS"))) {
-      assertThat(caseInsensitive).as("this runner's volume is expected to be case-insensitive").isTrue();
-    }
-    Assumptions.assumeTrue(caseInsensitive, "the volume is case-sensitive: two spellings name two directories");
-    Path mission = repository.resolve("kitty-specs/Mission");
-    Files.createDirectories(mission);
-    Path log = mission.resolve("status.events.jsonl");
-    Files.writeString(log, genesis("WP01", "00000000000000000000000001"));
-    Path otherSpelling = LedgerLockPath.of(repository.resolve("kitty-specs/mission/status.events.jsonl").toAbsolutePath());
-
-    try (ServiceProcess service = ServiceProcess.launch(repository)) {
-      JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
-      ExecutorService client = Executors.newSingleThreadExecutor();
-      try {
-        Future<RawClient.Reply> pending;
-        try (LedgerLock.Held held = LedgerLocks.forThisOs().tryAcquire(otherSpelling)) {
-          assertThat(held).as("the lock under the other spelling is free before the write").isNotNull();
-          pending = client.submit(() -> claimIn(endpoint, "kitty-specs/Mission", "WP01", "01J6XW9KQT7M0YB3N4R5CQZ2F0"));
-          Thread.sleep(1500);
-          assertThat(pending.isDone()).as("the write waits for the lock held under the other spelling").isFalse();
-          assertThat(completeRows(log)).as("nothing is appended while the lock is held").hasSize(1);
-        }
-        RawClient.Reply reply = pending.get(15, TimeUnit.SECONDS);
-        assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-      } finally {
-        client.shutdownNow();
-      }
-      List<String> rows = completeRows(log);
-      assertThat(rows).hasSize(2);
-      assertThat(rows.get(1)).contains("01J6XW9KQT7M0YB3N4R5CQZ2F0");
-      assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
-      assertThat(service.awaitExit(Duration.ofSeconds(10))).isTrue();
-    }
-  }
-
-  /** Whether {@code directory}'s volume treats names that differ only in case as one name. */
-  private static boolean caseInsensitive(Path directory) throws Exception {
-    Path probe = Files.createFile(directory.resolve("CaseProbe"));
-    try {
-      return Files.exists(directory.resolve("caseprobe"));
-    } finally {
-      Files.delete(probe);
-    }
-  }
-
   private static String genesis(String wp, String eventId) {
     return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"" + eventId + "\", "
-        + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, "
+        + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, \"mission_id\": \"" + MISSION + "\", "
         + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"" + wp + "\"}\n";
   }
 
   private static RawClient.Reply claim(JsonNode endpoint, String wp, String eventId) {
-    return claimIn(endpoint, "kitty-specs/mission", wp, eventId);
-  }
-
-  private static RawClient.Reply claimIn(JsonNode endpoint, String missionDirectory, String wp, String eventId) {
-    String row = "{\"event_id\":\"" + eventId + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":\"planned\","
+    String row = "{\"event_id\":\"" + eventId + "\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":\"planned\","
         + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
         + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-    String context = "{\"actor\":\"java-jenny\",\"missionDirectory\":\"" + missionDirectory + "\"}";
+    String context = "{\"actor\":\"java-jenny\"}";
     String body = "{\"wpId\":\"" + wp + "\",\"rows\":[" + row + "],\"context\":" + context + "}";
     int port = endpoint.get("port").asInt();
     return RawClient.request(port, "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,

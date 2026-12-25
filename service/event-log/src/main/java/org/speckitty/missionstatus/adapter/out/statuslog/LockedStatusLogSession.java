@@ -30,6 +30,14 @@ final class LockedStatusLogSession implements StatusLogSession {
   }
 
   @Override
+  public byte[] storedBytes() throws IOException {
+    if (closed) {
+      throw new IOException("the status log session is closed");
+    }
+    return files.read(log);
+  }
+
+  @Override
   public void appendAndSync(byte[] bytes) throws IOException {
     if (closed || mutationAttempted) {
       throw new IllegalStateException("a status log session permits one append before it closes");
@@ -51,6 +59,21 @@ final class LockedStatusLogSession implements StatusLogSession {
         throw rollback(channel, sizeBefore, failure);
       }
     }
+  }
+
+  @Override
+  public void syncStored() throws IOException {
+    if (closed) {
+      throw new IOException("the status log session is closed");
+    }
+    // vetted first, so the open below can neither create a ledger nor follow a link to one
+    if (!files.exists(log) || !files.regularOrAbsent(log)) {
+      throw new PersistenceFailedException(log, new IOException("there is no status log to sync"));
+    }
+    try (FileOps.AppendChannel channel = files.openForAppend(log)) {
+      channel.force();
+    }
+    files.syncDirectory(log.getParent());
   }
 
   @Override

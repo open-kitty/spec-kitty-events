@@ -4,12 +4,14 @@ post:
   description: >-
     The service records the unit with the ledger's checks only (see TransitionUnit): a transition row
     must carry a definition, and the Mission's log must hold no Events 12 row; the rows' form and identity, the transition row's at, and record
-    continuity against the state the record holds for the work package; legality is the CLI's. It
-    resolves the Mission directory of the request context under its root, takes the ledger's own lock,
+    continuity against the state the record holds for the work package; legality is the CLI's. Every row
+    names the Mission of the path in mission_id (REQUEST_MALFORMED otherwise). The service finds the
+    Mission's ledger by its missionId in the storage it was started with, takes the ledger's own lock,
     checks that the ledger's rows are this Mission's (MISSION_NOT_FOUND otherwise), then persists the
     unit's rows in one O_APPEND write of full JSON lines, synced, and answers 201 once they are
-    durable. An absent log is created by the first write. The service commits nothing; committing or
-    publishing the log is the caller's (spec-kitty-events#404). A refusal writes nothing. A
+    durable. The first write of a Mission creates its ledger; a first write that is refused creates
+    nothing (spec-kitty-events#418). The service runs no git and commits nothing (spec-kitty-events#404).
+    A refusal writes nothing. A
     TRANSITION_REJECTED refusal (409, stale_from_lane) means the record moved on since the caller read
     it: the caller re-reads the record and decides again, and never retries the same row. Writes are
     serialized by the service.
@@ -43,8 +45,6 @@ post:
       $ref: ../responses/WriteConflict.yaml
     '413':
       $ref: ../responses/RequestTooLarge.yaml
-    '422':
-      $ref: ../responses/PlacementRefused.yaml
     '500':
       $ref: ../responses/WriteFailed.yaml
     '503':

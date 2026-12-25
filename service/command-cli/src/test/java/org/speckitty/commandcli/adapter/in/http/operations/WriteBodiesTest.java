@@ -20,12 +20,12 @@ import tools.jackson.databind.json.JsonMapper;
 /** The typed request and the request-side row rules of FR-023, FR-024, FR-027 and FR-028. */
 class WriteBodiesTest {
 
-  private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
+  private static final String MISSION = "01M5Z6N54A59R5FVKJRAGZNTVK";
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String CONTEXT =
-      "{\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}";
+      "{\"actor\":\"claude\"}";
   private static final String ROW =
-      "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
+      "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
           + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
           + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
 
@@ -48,7 +48,6 @@ class WriteBodiesTest {
     assertThat(value(row).get("force")).isEqualTo(false);
     assertThat(value(row)).containsEntry("reason", null);
     assertThat(request.context().actor()).isEqualTo("claude");
-    assertThat(request.context().missionDirectory()).isEqualTo("kitty-specs/write-service-demo-01M5Z6N5");
   }
 
   /** The methodology members of 1.0.1 are gone (#380, "Ledger checks only"): a unit carrying one is malformed, as any unknown member is. */
@@ -65,7 +64,7 @@ class WriteBodiesTest {
     WriteRequest batch = success(bodies.parseBatch(MISSION, example("TransitionBatch.two-units.yaml")));
     assertThat(batch.kind()).isEqualTo(WriteRequest.Kind.BATCH);
     assertThat(batch.units()).extracting(WriteRequest.UnitRequest::wpId).containsExactly("WP01", "WP02");
-    assertThat(batch.context().missionDirectory()).isEqualTo("kitty-specs/write-service-demo-01M5Z6N5");
+    assertThat(batch.context().actor()).isEqualTo("claude");
 
     WriteRequest annotation = success(bodies.parseAnnotation(MISSION, example("AnnotationRequest.note.yaml")));
     assertThat(annotation.kind()).isEqualTo(WriteRequest.Kind.ANNOTATION);
@@ -174,7 +173,7 @@ class WriteBodiesTest {
   @Test
   void laterAndStandaloneRowsMustBeUsefulAnnotations() {
     String annotation =
-        "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\",\"kind\":\"annotation\",\"wp_id\":\"WP01\","
+        "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\",\"mission_id\":\"" + MISSION + "\",\"kind\":\"annotation\",\"wp_id\":\"WP01\","
             + "\"actor\":\"claude\",\"delta\":{\"note\":\"ok\"}}";
     assertThat(requestWithRows(ROW + "," + annotation).units().get(0).rows()).hasSize(2);
     assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(ROW + "," + annotation.replace("\"kind\":\"annotation\"", "\"kind\":null"))))).detail())
@@ -202,6 +201,41 @@ class WriteBodiesTest {
     assertThat(requestWithRow(times("not-a-time", "also-not-a-time")).units()).hasSize(1);
   }
 
+  /**
+   * #418: the Mission is the request path's, and every row must name it, so a write can never land in another Mission's ledger. A row
+   * without mission_id, with one of another type, or naming another Mission is malformed, in a unit, an annotation and a batch alike.
+   */
+  @Test
+  void everyRowMustNameTheMissionOfTheRequestPath() {
+    String other = "01J6XW9KQT7M0YB3N4R5CQZ2Z9";
+    String missing = ROW.replace("\"mission_id\":\"" + MISSION + "\",", "");
+    String nullId = ROW.replace("\"mission_id\":\"" + MISSION + "\"", "\"mission_id\":null");
+    String misdirected = ROW.replace(MISSION, other);
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(missing)))).detail()).isEqualTo(RowSubject.MISSING_MISSION);
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(nullId)))).detail()).isEqualTo(RowSubject.MISSING_MISSION);
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(misdirected)))).detail()).isEqualTo(RowSubject.OTHER_MISSION);
+    // the same row is accepted for the Mission it names
+    assertThat(success(bodies.parseUnit(other, bytes(unit(misdirected)))).missionId()).isEqualTo(other);
+    WriteBodies.Malformed batch = failure(bodies.parseBatch(MISSION, bytes("{\"units\":[" + unit(ROW) + "," + unit(misdirected) + "]}")));
+    assertThat(batch.detail()).isEqualTo(RowSubject.OTHER_MISSION);
+    assertThat(batch.instance()).isEqualTo("#/units/1");
+  }
+
+  /** #418: the context is the actor only; the former missionDirectory member is unknown, so a body carrying it is malformed. */
+  @Test
+  void aContextCarryingAMissionDirectoryIsMalformed() {
+    String body = unit(ROW).replace(CONTEXT, "{\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}");
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(body))).detail()).isEqualTo("The context must have exactly the member actor.");
+  }
+
+  @Test
+  void aPathMissionIdOutsideTheStrictGrammarIsMalformed() {
+    assertThat(bodies.missionId(MISSION)).isEmpty();
+    for (String bad : List.of("01m5z6n54a59r5fvkjragzntvk", MISSION + "\n", "../" + MISSION.substring(3), MISSION.substring(1), "01M5Z6N54A59R5FVKJRAGZNTVU")) {
+      assertThat(bodies.missionId(bad)).as(bad).isPresent();
+    }
+  }
+
   @Test
   void aBatchRuleFailureNamesItsUnit() {
     String fourth = unit(ROW.replace("planned", " planned"));
@@ -219,7 +253,7 @@ class WriteBodiesTest {
       assertThat(examples).hasSize(7);
       for (Path example : examples) {
         JsonNode root = ContractSchemas.yaml(example);
-        byte[] body = OperationsTest.body(example).getBytes(StandardCharsets.UTF_8);
+        byte[] body = OperationsTest.body(example, MISSION).getBytes(StandardCharsets.UTF_8);
         boolean fact = root.has("row") && "operational_fact".equals(root.get("row").path("kind").asString());
         WriteBodies.Parsed parsed = root.has("units") ? bodies.parseBatch(MISSION, body)
             : fact ? bodies.parseFact(MISSION, body) : root.has("row") ? bodies.parseAnnotation(MISSION, body) : bodies.parseUnit(MISSION, body);
@@ -238,7 +272,7 @@ class WriteBodiesTest {
   }
 
   private static byte[] example(String name) {
-    return OperationsTest.body(ContractSchemas.root().resolve("examples").resolve(name)).getBytes(StandardCharsets.UTF_8);
+    return OperationsTest.body(ContractSchemas.root().resolve("examples").resolve(name), MISSION).getBytes(StandardCharsets.UTF_8);
   }
 
   private static String unit(String rows) {

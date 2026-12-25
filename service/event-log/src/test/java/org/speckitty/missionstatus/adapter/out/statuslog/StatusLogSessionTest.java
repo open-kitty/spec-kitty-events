@@ -55,6 +55,46 @@ class StatusLogSessionTest {
     assertThat(files.events).containsExactly("open", "size", "write", "force", "directory-sync", "close");
   }
 
+  /**
+   * #419: a replay makes the ledger as it stands durable before it answers fsynced: the file is forced and its folder synced, nothing is
+   * written, and the session may still append.
+   */
+  @Test
+  void syncingTheStoredLogForcesTheFileAndItsFolderAndWritesNothing() throws Exception {
+    Files.writeString(log, "old\n");
+
+    appender.withLedgerLock(mission, System.nanoTime() + 5_000_000_000L, session -> {
+      session.syncStored();
+      return null;
+    });
+
+    assertThat(files.events).containsExactly("open", "force", "close", "directory-sync");
+    assertThat(files.writes).isEmpty();
+    assertThat(Files.readString(log)).isEqualTo("old\n");
+  }
+
+  /** A missing ledger, or one that is a link, cannot be synced: the sync fails and creates nothing. */
+  @Test
+  void syncingAMissingOrLinkedLogFailsAndCreatesNothing() throws Exception {
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> appender.withLedgerLock(mission, System.nanoTime() + 5_000_000_000L, session -> {
+      session.syncStored();
+      return null;
+    })).isInstanceOf(PersistenceFailedException.class);
+    assertThat(log).doesNotExist();
+
+    Path target = Files.writeString(repository.resolve("target.jsonl"), "row\n");
+    try {
+      Files.createSymbolicLink(log, target);
+    } catch (UnsupportedOperationException | IOException noLinks) {
+      return;
+    }
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> appender.withLedgerLock(mission, System.nanoTime() + 5_000_000_000L, session -> {
+      session.syncStored();
+      return null;
+    })).isInstanceOf(PersistenceFailedException.class);
+    assertThat(files.events).isEmpty();
+  }
+
   @Test
   void appendCanRunOnlyOncePerSession() throws Exception {
     appender.withLedgerLock(mission,

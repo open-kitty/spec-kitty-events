@@ -20,7 +20,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
-import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
@@ -33,8 +32,7 @@ import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 /** FR-026 step tests with recording in-memory ports. */
 class WriteServiceTest {
   private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
-  private static final String ROOT = "kitty-specs/m";
-  private static final MissionRef REF = new MissionRef(MISSION, ROOT);
+  private static final MissionRef REF = new MissionRef(MISSION);
 
   @Test
   void malformedRowStopsBeforeMissionLookup() {
@@ -43,20 +41,29 @@ class WriteServiceTest {
     row.put("n", Double.NaN);
     WriteOutcome outcome = ports.service().write(request(List.of(unit(row))));
     assertRefusal(outcome, RefusalCode.REQUEST_MALFORMED, null);
-    assertThat(ports.missions.resolveCalls).isZero();
+    assertThat(ports.log.calls).isZero();
+  }
+
+  /** #418: a Mission with no ledger gets one from its first write; a first write that is refused takes no lock and leaves nothing. */
+  @Test
+  void aRefusedFirstWriteOfAMissionWithoutALedgerTakesNoLockAndCreatesNothing() {
+    Ports ports = new Ports();
+    ports.log.log = null;
+    // the record holds no state for WP01, so a row leaving planned does not continue it
+    WriteOutcome outcome = ports.service().write(validRequest());
+    assertRefusal(outcome, RefusalCode.TRANSITION_REJECTED, null);
+    assertThat(ports.log.calls).as("no lock was taken, so no folder or lock file was created").isZero();
+    assertThat(ports.log.appendCalls).isZero();
   }
 
   @Test
-  void anAbsentOrOutsideMissionDirectoryStopsBeforeTheLock() {
-    Ports missing = new Ports();
-    missing.missions.resolution = new MissionDirectories.Absent();
-    assertRefusal(missing.service().write(validRequest()), RefusalCode.MISSION_NOT_FOUND, null);
-    assertThat(missing.log.calls).isZero();
-    Ports outside = new Ports();
-    outside.missions.resolution = new MissionDirectories.Outside();
-    assertRefusal(outside.service().write(validRequest()), RefusalCode.WRITE_LOCATION_UNVERIFIED, null);
-    assertThat(outside.missions.resolveCalls).isOne();
-    assertThat(outside.log.calls).isZero();
+  void anAcceptedFirstWriteOfAMissionWithoutALedgerIsJudgedAgainUnderTheLockAndAppended() {
+    Ports ports = new Ports();
+    ports.log.log = null;
+    WriteOutcome outcome = ports.service().write(request(List.of(unit(row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", null, "planned", "actor")))));
+    assertThat(outcome).isInstanceOf(WriteOutcome.Acked.class);
+    assertThat(ports.log.calls).isOne();
+    assertThat(ports.log.appendCalls).isOne();
   }
 
   /** #404: the ledger's own rows decide whose it is; a log holding a row of another Mission is not this one's, and nothing is written. */
@@ -220,7 +227,7 @@ class WriteServiceTest {
     Ports ports = new Ports();
     Authority authority = mock(Authority.class);
     when(authority.judge(anyList(), anyList(), anyBoolean(), any())).thenThrow(new UnreducibleLog("log"));
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), authority,
+    WriteService service = new WriteService(ports.log, ports.codec, new WriteTurn(), authority,
         Duration.ofMillis(200), System::nanoTime);
     assertRefusal(service.write(validRequest()), RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, null);
     assertThat(ports.log.appendCalls).isZero();
@@ -231,7 +238,7 @@ class WriteServiceTest {
   void aHeldTurnIsBusyAndTheLockReceivesTheOriginalAbsoluteDeadline() throws Exception {
     Ports ports = new Ports();
     WriteTurn turn = new WriteTurn();
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, new Authority(),
+    WriteService service = new WriteService(ports.log, ports.codec, turn, new Authority(),
         Duration.ofMillis(200), System::nanoTime);
     CountDownLatch held = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
@@ -260,7 +267,7 @@ class WriteServiceTest {
 
     // The deadline is the clock at the start of the write plus the budget. A frozen clock makes that exact, whatever the runner's speed.
     long frozen = 5_000_000_000L;
-    WriteService frozenClock = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), new Authority(),
+    WriteService frozenClock = new WriteService(ports.log, ports.codec, new WriteTurn(), new Authority(),
         Duration.ofMillis(200), () -> frozen);
     assertThat(frozenClock.write(validRequest())).isInstanceOf(WriteOutcome.Acked.class);
     assertThat(ports.log.deadline).isEqualTo(frozen + Duration.ofMillis(200).toNanos());
@@ -272,7 +279,7 @@ class WriteServiceTest {
     Ports ports = new Ports();
     WriteTurn turn = new WriteTurn();
     java.util.concurrent.atomic.AtomicBoolean draining = new java.util.concurrent.atomic.AtomicBoolean();
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, new Authority(), Duration.ofSeconds(30),
+    WriteService service = new WriteService(ports.log, ports.codec, turn, new Authority(), Duration.ofSeconds(30),
         System::nanoTime, draining::get);
     CountDownLatch held = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
@@ -303,7 +310,7 @@ class WriteServiceTest {
     Ports ports = new Ports();
     ports.log.abandoned = true;
     java.util.function.BooleanSupplier draining = () -> true;
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), new Authority(),
+    WriteService service = new WriteService(ports.log, ports.codec, new WriteTurn(), new Authority(),
         Duration.ofMillis(200), System::nanoTime, draining);
 
     assertRefusal(service.write(validRequest()), RefusalCode.SERVICE_DRAINING, null);
@@ -316,6 +323,11 @@ class WriteServiceTest {
   void aStoreThatOnlyKnowsTheOldWithLockIgnoresTheSignalAndKeepsItsContract() {
     int[] calls = new int[1];
     StatusLog oldStore = new StatusLog() {
+      @Override
+      public boolean holdsLedger(MissionRef mission) {
+        return true;
+      }
+
       @Override
       public <T> LockResult<T> withLock(MissionRef mission, long deadlineNanos, SessionWork<T> work) {
         calls[0]++;
@@ -332,7 +344,7 @@ class WriteServiceTest {
   @Test
   void aDrainSignalAloneRefusesNothingOnceTheTurnAndTheLockAreFree() {
     Ports ports = new Ports();
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), new Authority(),
+    WriteService service = new WriteService(ports.log, ports.codec, new WriteTurn(), new Authority(),
         Duration.ofMillis(200), System::nanoTime, () -> true);
 
     assertThat(service.write(validRequest())).as("abandonment is for waiters; a request that waits for nothing is served")
@@ -344,7 +356,7 @@ class WriteServiceTest {
   void aHeldTurnIsRefusedAtOnceWhenTheBudgetIsZero() throws Exception {
     Ports ports = new Ports();
     WriteTurn turn = new WriteTurn();
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, new Authority(), Duration.ZERO, System::nanoTime);
+    WriteService service = new WriteService(ports.log, ports.codec, turn, new Authority(), Duration.ZERO, System::nanoTime);
     CountDownLatch held = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     Thread holder = new Thread(() -> {
@@ -407,7 +419,7 @@ class WriteServiceTest {
   }
 
   private static WriteRequest.Context context() {
-    return new WriteRequest.Context("actor", ROOT);
+    return new WriteRequest.Context("actor");
   }
 
   private static WriteRequest.UnitRequest unit(Map<String, Object> row) {
@@ -457,7 +469,6 @@ class WriteServiceTest {
   }
 
   private static final class Ports {
-    final FakeMissions missions = new FakeMissions();
     final FakeLog log = new FakeLog();
     final RowCodec codec = new EventLogRowCodec();
 
@@ -471,17 +482,7 @@ class WriteServiceTest {
     }
 
     WriteService service(Duration budget) {
-      return new WriteService(missions, log, codec, new WriteTurn(), new Authority(), budget, System::nanoTime);
-    }
-  }
-
-  private static final class FakeMissions implements MissionDirectories {
-    Resolution resolution = new Inside(REF);
-    int resolveCalls;
-
-    @Override public Resolution resolve(String missionId, String missionDirectory) {
-      resolveCalls++;
-      return resolution;
+      return new WriteService(log, codec, new WriteTurn(), new Authority(), budget, System::nanoTime);
     }
   }
 
@@ -499,6 +500,12 @@ class WriteServiceTest {
     int locksHeld;
     CountDownLatch entered;
     CountDownLatch release;
+
+    /** A Mission has a ledger exactly when the fake holds a log (null: none yet). */
+    @Override
+    public boolean holdsLedger(MissionRef mission) {
+      return log != null;
+    }
 
     @Override
     public <T> LockResult<T> withLock(MissionRef mission, long deadline, java.util.function.BooleanSupplier abandon, SessionWork<T> work) {
@@ -523,6 +530,7 @@ class WriteServiceTest {
       if (abandoned) return new LockResult.Abandoned<>();
       if (persistenceFails) return new LockResult.PersistenceFailed<>();
       locksHeld++;
+      if (log == null) log = new byte[0]; // the store creates the ledger with the lock
       try {
         T result = work.run(new Session() {
           @Override public byte[] currentBytes() {

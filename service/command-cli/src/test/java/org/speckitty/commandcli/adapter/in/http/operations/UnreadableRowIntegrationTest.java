@@ -382,7 +382,7 @@ class UnreadableRowIntegrationTest {
   }
 
   private static String annotationRow(String id, String actorJson, String deltaJson, String atJson) {
-    return "{\"event_id\":\"" + id + "\",\"kind\":\"annotation\",\"wp_id\":\"WP01\",\"at\":" + atJson + ",\"actor\":" + actorJson
+    return "{\"event_id\":\"" + id + "\"," + WriteRig.MISSION_MEMBER + "\"kind\":\"annotation\",\"wp_id\":\"WP01\",\"at\":" + atJson + ",\"actor\":" + actorJson
         + ",\"delta\":" + deltaJson + "}";
   }
 

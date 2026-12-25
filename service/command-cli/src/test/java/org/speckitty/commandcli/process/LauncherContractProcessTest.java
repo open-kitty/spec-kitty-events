@@ -149,6 +149,108 @@ public class LauncherContractProcessTest {
     assertThat(ServiceProcess.stateDirectory(root).resolve("endpoint.json")).doesNotExist();
   }
 
+  /**
+   * #418 (worktree root): a state directory serves one root and one storage directory. A start on it with another root, as a Core in a
+   * worktree that took the worktree for the root would make, exits 3 with the named error STATE_DIR_ROOT_MISMATCH and publishes nothing,
+   * both while the bound service runs and after it stopped.
+   */
+  @Test
+  void aStartWithAnotherRootOnABoundStateDirectoryExitsThreeByName() throws Exception {
+    Path worktree = Files.createDirectories(root.resolve(".worktrees/feature"));
+    List<String> mismatched = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
+    mismatched.addAll(List.of("serve", "--root", worktree.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString()));
+    try (ServiceProcess bound = ServiceProcess.launch(root)) {
+      JsonNode endpoint = assertReady(bound);
+      try (ServiceProcess other = ServiceProcess.start(root, mismatched)) {
+        assertThat(other.awaitExit(Duration.ofSeconds(15))).isTrue();
+        assertThat(other.process.exitValue()).isEqualTo(3);
+      }
+      assertThat(bound.log()).contains("STATE_DIR_ROOT_MISMATCH");
+      assertThat(ServiceProcess.JSON.readTree(Files.readAllBytes(bound.endpointFile())).get("instance_id").asString())
+          .as("the running service's endpoint is untouched").isEqualTo(endpoint.get("instance_id").asString());
+      assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
+      assertThat(bound.awaitExit(Duration.ofSeconds(10))).isTrue();
+    }
+    try (ServiceProcess other = ServiceProcess.start(root, mismatched)) {
+      assertThat(other.awaitExit(Duration.ofSeconds(15))).isTrue();
+      assertThat(other.process.exitValue()).as("the binding outlives the service").isEqualTo(3);
+    }
+    assertThat(ServiceProcess.stateDirectory(root).resolve("endpoint.json")).doesNotExist();
+    assertThat(worktree.resolve("kitty-events")).as("the refused start prepared no storage").doesNotExist();
+  }
+
+  /** #418: --storage-dir names the storage directory; the default is <root>/kitty-events, created at startup. */
+  @Test
+  void theStorageDirectoryDefaultsToKittyEventsUnderTheRootAndCanBeNamed() throws Exception {
+    try (ServiceProcess service = ServiceProcess.launch(root)) {
+      JsonNode endpoint = assertReady(service);
+      assertThat(root.resolve("kitty-events")).isDirectory();
+      assertThat(root.resolve("kitty-events/.gitignore")).as("lock and quarantine files stay out of commits").content().contains("*.lock", "*.torn");
+      assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
+      assertThat(service.awaitExit(Duration.ofSeconds(10))).isTrue();
+    }
+    Path named = root.resolve("elsewhere-ledgers");
+    try (ServiceProcess service = ServiceProcess.launch(root, "--storage-dir", named.toAbsolutePath().toString())) {
+      assertThat(service.awaitExit(Duration.ofSeconds(15))).as("another storage directory is another binding").isTrue();
+      assertThat(service.process.exitValue()).isEqualTo(3);
+    }
+  }
+
+  /** #418: a storage directory that is a symbolic link exits 1 before anything is created, there or in the state directory. */
+  @Test
+  void aStorageDirectoryThatIsALinkExitsOneAndCreatesNothing() throws Exception {
+    Path elsewhere = Files.createDirectory(root.resolve("elsewhere"));
+    try {
+      Files.createSymbolicLink(root.resolve("kitty-events"), elsewhere);
+    } catch (UnsupportedOperationException | java.io.IOException noLinks) {
+      assumeTrue(false, "symbolic links are not available here");
+    }
+    List<String> command = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
+    command.add("serve");
+    command.addAll(ServiceProcess.serveFlags(root));
+    try (ServiceProcess service = ServiceProcess.start(root, command)) {
+      assertThat(service.awaitExit(Duration.ofSeconds(15))).isTrue();
+      assertThat(service.process.exitValue()).isEqualTo(1);
+    }
+    assertThat(ServiceProcess.stateDirectory(root)).doesNotExist();
+    try (var written = Files.list(elsewhere)) {
+      assertThat(written).isEmpty();
+    }
+  }
+
+  /** #418: a state directory inside the storage directory, which ordinary commits carry, exits 1 and publishes no token there. */
+  @Test
+  void aStateDirectoryInsideTheStorageDirectoryExitsOneAndPublishesNothing() throws Exception {
+    Path storage = Files.createDirectories(root.resolve("kitty-events"));
+    Path inside = storage.resolve("state");
+    List<String> command = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
+    command.addAll(List.of("serve", "--root", root.toString(), "--state-dir", inside.toString()));
+    try (ServiceProcess service = ServiceProcess.start(root, command)) {
+      assertThat(service.awaitExit(Duration.ofSeconds(15))).isTrue();
+      assertThat(service.process.exitValue()).isEqualTo(1);
+    }
+    assertThat(inside).doesNotExist();
+  }
+
+  /** #418: the service never changes the access of a state directory it did not create; one others can reach exits 1. */
+  @Test
+  void anExistingStateDirectoryOthersCanReachExitsOneAndKeepsItsMode() throws Exception {
+    Path state = ServiceProcess.stateDirectory(root);
+    Files.createDirectory(state);
+    assumeTrue(state.getFileSystem().supportedFileAttributeViews().contains("posix"), "POSIX modes only");
+    java.util.Set<java.nio.file.attribute.PosixFilePermission> loose = java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x");
+    Files.setPosixFilePermissions(state, loose);
+    List<String> command = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
+    command.add("serve");
+    command.addAll(ServiceProcess.serveFlags(root));
+    try (ServiceProcess service = ServiceProcess.start(root, command)) {
+      assertThat(service.awaitExit(Duration.ofSeconds(15))).isTrue();
+      assertThat(service.process.exitValue()).isEqualTo(1);
+    }
+    assertThat(Files.getPosixFilePermissions(state)).isEqualTo(loose);
+    assertThat(state.resolve("endpoint.json")).doesNotExist();
+  }
+
   @Test
   void aSymbolicLinkInThePlaceOfTheStateDirectoryExitsNonZeroAndPublishesNothing() throws Exception {
     Path elsewhere = Files.createDirectory(root.resolve("elsewhere"));

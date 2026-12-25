@@ -10,9 +10,9 @@ import org.speckitty.missionstatus.adapter.out.ledger.LedgerLockTimeoutException
 import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
 
 /**
- * Runs byte-oriented status-log work under the ledger's own lock, {@code <missionDirectory>/status.events.jsonl.lock}
- * ({@link LedgerLockPath}, spec-kitty-events#404). It excludes every writer that takes the same lock, and only those: Core's own
- * {@code feature_status_lock} is a different file, so a Core writer that appends directly is not excluded.
+ * Runs byte-oriented status-log work under the ledger's own lock, {@code <missionFolder>/status.events.jsonl.lock}
+ * ({@link LedgerLockPath}, spec-kitty-events#404 and #418). It excludes every writer that takes the same lock, and only those: a writer
+ * that appends to the ledger without it is not excluded, which is why every status write goes through the write service.
  *
  * <p>The caller shares one deadline between its in-process turn and this lock. Calls are not reentrant: a callback must
  * not call {@code withLedgerLock} for the same ledger. A session closes when its callback returns or throws.
@@ -22,7 +22,7 @@ import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
  */
 public final class StatusLogAppender {
 
-  private static final Path LOG_NAME = Path.of("status.events.jsonl");
+  private static final Path LOG_NAME = Path.of(LedgerLayout.STATUS_LEDGER);
 
   private final LedgerLock lock;
   private final FileOps files;
@@ -54,11 +54,11 @@ public final class StatusLogAppender {
   }
 
   /**
-   * Takes {@code <missionDirectory>/status.events.jsonl.lock} with the time remaining to {@code deadlineNanos}, then yields one session
-   * for {@code <missionDirectory>/status.events.jsonl}.
+   * Takes {@code <missionFolder>/status.events.jsonl.lock} with the time remaining to {@code deadlineNanos}, then yields one session
+   * for {@code <missionFolder>/status.events.jsonl}.
    */
-  public <T> T withLedgerLock(Path missionDirectory, long deadlineNanos, SessionWork<T> work) throws IOException {
-    return withLedgerLock(missionDirectory, deadlineNanos, () -> false, work);
+  public <T> T withLedgerLock(Path missionFolder, long deadlineNanos, SessionWork<T> work) throws IOException {
+    return withLedgerLock(missionFolder, deadlineNanos, () -> false, work);
   }
 
   /**
@@ -66,9 +66,9 @@ public final class StatusLogAppender {
    * {@code abandon} is true. The signal is consulted only while waiting; a held lock is never given up, and {@code work} always runs to
    * its end.
    */
-  public <T> T withLedgerLock(Path missionDirectory, long deadlineNanos, BooleanSupplier abandon, SessionWork<T> work)
+  public <T> T withLedgerLock(Path missionFolder, long deadlineNanos, BooleanSupplier abandon, SessionWork<T> work)
       throws IOException {
-    Path ledger = missionDirectory.toAbsolutePath().resolve(LOG_NAME);
+    Path ledger = missionFolder.toAbsolutePath().resolve(LOG_NAME);
     Path lockPath = LedgerLockPath.of(ledger);
     long remaining = Math.max(0L, deadlineNanos - nanoClock.getAsLong());
     try (LedgerLock.Held held = acquire(lockPath, remaining, abandon)) {
@@ -79,6 +79,14 @@ public final class StatusLogAppender {
         session.close();
       }
     }
+  }
+
+  /**
+   * Makes the new entries of {@code directory} durable (a no-op on Windows, where NTFS journals them): the write service syncs the storage
+   * directory after it creates a Mission folder in it, so the folder survives a crash with the ledger it is about to hold.
+   */
+  public void syncDirectory(Path directory) throws IOException {
+    files.syncDirectory(directory);
   }
 
   private LedgerLock.Held acquire(Path lockPath, long remainingNanos, BooleanSupplier abandon) throws IOException {

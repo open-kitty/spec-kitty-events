@@ -27,16 +27,43 @@ class StateDirectoryTest {
     assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(directory.path()))).isEqualTo("rwx------");
   }
 
+  /** #418: the service never changes the access of a directory it did not create; a loose existing one is refused, unchanged. */
   @Test
-  void reusesAnExistingDirectoryAndTightensALooseMode() throws Exception {
+  void refusesAnExistingDirectoryOthersCanReachAndLeavesItsModeAndContent() throws Exception {
     assumeTrue(OwnerOnly.posix(gcd));
     Path existing = Files.createDirectory(gcd.resolve("spec-kitty-write-service"), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")));
+    Files.setPosixFilePermissions(existing, PosixFilePermissions.fromString("rwxr-xr-x"));
+    Files.writeString(existing.resolve("service.log"), "kept\n");
+
+    assertThatThrownBy(() -> StateDirectory.prepare(gcd.resolve("spec-kitty-write-service")))
+        .isInstanceOf(StateDirectoryRefused.class).hasMessageContaining("did not create").hasMessageNotContaining(gcd.toString());
+
+    assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(existing))).isEqualTo("rwxr-xr-x");
+    assertThat(existing.resolve("service.log")).hasContent("kept");
+  }
+
+  @Test
+  void reusesAnExistingOwnerOnlyDirectory() throws Exception {
+    assumeTrue(OwnerOnly.posix(gcd));
+    Path existing = Files.createDirectory(gcd.resolve("spec-kitty-write-service"), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
     Files.writeString(existing.resolve("service.log"), "kept\n");
 
     StateDirectory directory = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
 
-    assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(directory.path()))).isEqualTo("rwx------");
+    assertThat(directory.path()).isEqualTo(existing);
     assertThat(existing.resolve("service.log")).hasContent("kept");
+  }
+
+  /** #418: a state directory inside the storage directory, which ordinary commits carry, is refused before anything is created. */
+  @Test
+  void refusesAStateDirectoryInsideTheStorageDirectory() throws Exception {
+    Path storage = Files.createDirectory(gcd.resolve("kitty-events")).toRealPath();
+
+    assertThatThrownBy(() -> StateDirectory.prepare(storage.resolve("state"), storage))
+        .isInstanceOf(StateDirectoryRefused.class).hasMessageContaining("storage directory");
+    assertThatThrownBy(() -> StateDirectory.prepare(storage, storage)).isInstanceOf(StateDirectoryRefused.class);
+    assertThat(storage.resolve("state")).doesNotExist();
+    assertThat(StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"), storage).path()).isDirectory();
   }
 
   @Test

@@ -32,7 +32,7 @@ class BindAndConfigProcessTest {
 
   @Test
   void anEnvironmentAskingForAllInterfacesExitsOneAndPublishesNothing() throws Exception {
-    Files.createDirectory(ServiceProcess.stateDirectory(root));
+    ServiceProcess.createStateDirectory(root);
     try (ServiceProcess service = ServiceProcess.start(root, serve(), Map.of("SERVER_ADDRESS", "0.0.0.0"), null)) {
       assertThat(service.awaitExit(Duration.ofSeconds(30))).isTrue();
       assertThat(service.process.exitValue()).isEqualTo(1);
@@ -46,7 +46,7 @@ class BindAndConfigProcessTest {
     Files.writeString(workingDirectory.resolve("application.properties"), "server.address=0.0.0.0\nserver.port=1\n");
     Files.createDirectories(workingDirectory.resolve("config"));
     Files.writeString(workingDirectory.resolve("config").resolve("application.properties"), "server.address=0.0.0.0\n");
-    Files.createDirectory(ServiceProcess.stateDirectory(root));
+    ServiceProcess.createStateDirectory(root);
     try (ServiceProcess service = ServiceProcess.start(root, serve(), Map.of(), workingDirectory)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
       assertThat(endpoint.get("port").asInt()).isNotEqualTo(1);

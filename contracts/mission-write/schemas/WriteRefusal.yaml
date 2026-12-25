@@ -87,18 +87,6 @@ allOf:
         - code
       properties:
         code:
-          const: WRITE_LOCATION_UNVERIFIED
-    then:
-      required:
-        - status
-      properties:
-        status:
-          const: 422
-  - if:
-      required:
-        - code
-      properties:
-        code:
           const: REQUEST_MALFORMED
     then:
       required:

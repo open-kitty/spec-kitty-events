@@ -5,6 +5,48 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.2-SNAPSHOT
 
+### Ledgers addressed by `mission_id` in the service's own storage (#418)
+
+[spec-kitty-events#418](https://github.com/open-kitty/spec-kitty-events/issues/418), by the Operator's
+rulings of 25 December 2026, "Land #416, follow up" ("a PR in 13.0.0 makes both contracts address a ledger
+by `mission_id`, with storage the service configures") and "Repository folder for now. We will add options
+( and event service side git interaction if required ) later on.", and the Operator/Navigator direction of
+that day relayed on #418 (Events owns its storage arrangement; no compatibility layer for `missionDirectory`;
+the consumer-checkout location check goes). Still within the unreleased `1.0.2-SNAPSHOT`. **Every change
+below is an intentional break**, read against the #404 state of this SNAPSHOT:
+
+- **`RequestContext` is `actor` only.** `missionDirectory` is removed; the context stays closed, so a
+  client that still sends it is `REQUEST_MALFORMED`. The Mission is the request path's `missionId`, and the
+  service keeps its ledger at `<storage>/<missionId>/status.events.jsonl` in the storage directory it was
+  started with. No compatibility layer reads the former location.
+- **Every row must carry `mission_id`, equal to the path's `missionId`.** A row without it (absent, `null`
+  or not a string), or naming another Mission, is `400 REQUEST_MALFORMED`; in a batch, `instance` names the
+  unit. No write can land in another Mission's ledger. The path's `missionId` must be an upper-case ULID
+  (it names the ledger's folder); anything else is `400 REQUEST_MALFORMED`.
+- **The first write of a Mission creates its ledger.** There is no Mission-creation route: a write to a
+  Mission the storage does not hold yet is judged against the empty record and, when accepted, creates the
+  Mission's folder, ledger and lock; a refused first write creates nothing.
+- **`WRITE_LOCATION_UNVERIFIED` (422) is removed**, with its status binding and the response
+  `PlacementRefused`: no request names a location to verify. A Mission folder found replaced by a link
+  under the ledger lock fails the write with `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
+- **`MISSION_NOT_FOUND` changes meaning:** a status-log repair of a Mission with no ledger (nothing is
+  created), or a ledger holding a row of another Mission. A write never answers it for a Mission without a
+  ledger.
+- **`status-log-repairs`:** a Mission with no ledger is `404 MISSION_NOT_FOUND`, no longer a healthy
+  `200 none`.
+- **`STATUS_LOCK_HELD`** names `<storage>/<missionId>/status.events.jsonl.lock`.
+- **`TransitionBatch`:** the units no longer share a `missionDirectory`; every row names the path's Mission.
+- **`Handshake.repositoryId`** cites how it is derived (the root's digest) instead of Core's former
+  git-common-dir digest.
+- **The examples** carry `mission_id` on every row and no `missionDirectory`; the batch example's rows
+  carry the members a row needs to be read back (`force`, `execution_mode` and the nullable ones), which
+  the #404 state never reached because it refused the example's absent directory first.
+- **[`LAUNCHER.md`](./LAUNCHER.md):** `--storage-dir` (default `<root>/kitty-events`); the root and the state
+  directory every checkout of a repository names (the main working tree; `<git common dir>/spec-kitty-write-service`);
+  the state directory's binding and exit 3 `STATE_DIR_ROOT_MISMATCH`; a state directory others can reach, or
+  one inside the storage directory, is refused and never re-permissioned; every Core status write goes through
+  the service, and nothing enforces that order; the protocol major stays `1`, and older clients fail closed.
+
 ### The caller names the ledger; no Git commit or publication (#404)
 
 [spec-kitty-events#404](https://github.com/open-kitty/spec-kitty-events/issues/404), by the Operator's

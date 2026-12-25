@@ -28,7 +28,6 @@ import org.speckitty.commandcli.application.write.WriteOutcome;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.WriteService;
 import org.speckitty.commandcli.application.write.WriteTurn;
-import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.Authority;
@@ -77,10 +76,10 @@ class CatchAllLoggingTest {
   @Test
   void repairServiceLogsExactlyOneContentFreeWarning() {
     MarkerException failure = new MarkerException(markerText());
-    MissionDirectories missions = mock(MissionDirectories.class);
-    when(missions.resolve(org.mockito.ArgumentMatchers.eq(MISSION), org.mockito.ArgumentMatchers.anyString())).thenThrow(failure);
-    StatusLogRepairService repairs = new StatusLogRepairService(missions, mock(StatusLog.class), mock(RowCodec.class), new WriteTurn(),
-        Duration.ofSeconds(1), System::nanoTime);
+    StatusLog store = mock(StatusLog.class);
+    when(store.holdsLedger(any())).thenThrow(failure);
+    StatusLogRepairService repairs = new StatusLogRepairService(store, mock(RowCodec.class), new WriteTurn(), Duration.ofSeconds(1),
+        System::nanoTime);
     try (LogCapture capture = new LogCapture(repairServiceLogger)) {
       RepairOutcome outcome = repairs.repair(MISSION, markerContext());
 
@@ -141,10 +140,10 @@ class CatchAllLoggingTest {
   @Test
   void aRepairFailureCaughtByTheServiceIsNotLoggedAgainByTheController() {
     MarkerException failure = new MarkerException(markerText());
-    MissionDirectories missions = mock(MissionDirectories.class);
-    when(missions.resolve(org.mockito.ArgumentMatchers.eq(MISSION), org.mockito.ArgumentMatchers.anyString())).thenThrow(failure);
-    StatusLogRepairService repairs = new StatusLogRepairService(missions, mock(StatusLog.class), mock(RowCodec.class), new WriteTurn(),
-        Duration.ofSeconds(1), System::nanoTime);
+    StatusLog store = mock(StatusLog.class);
+    when(store.holdsLedger(any())).thenThrow(failure);
+    StatusLogRepairService repairs = new StatusLogRepairService(store, mock(RowCodec.class), new WriteTurn(), Duration.ofSeconds(1),
+        System::nanoTime);
     StatusLogRepairController controller = new StatusLogRepairController(lifecycle(), repairs, new WriteBodies(), JSON);
     try (LogCapture serviceCapture = new LogCapture(repairServiceLogger);
         LogCapture controllerCapture = new LogCapture(repairControllerLogger)) {
@@ -157,10 +156,9 @@ class CatchAllLoggingTest {
   }
 
   private static WriteService failingWriteService(RuntimeException failure) {
-    MissionDirectories missions = mock(MissionDirectories.class);
-    when(missions.resolve(org.mockito.ArgumentMatchers.eq(MISSION), org.mockito.ArgumentMatchers.anyString())).thenThrow(failure);
-    return new WriteService(missions, mock(StatusLog.class), mock(RowCodec.class), new WriteTurn(), new Authority(),
-        Duration.ofSeconds(1), System::nanoTime);
+    StatusLog store = mock(StatusLog.class);
+    when(store.holdsLedger(any())).thenThrow(failure);
+    return new WriteService(store, mock(RowCodec.class), new WriteTurn(), new Authority(), Duration.ofSeconds(1), System::nanoTime);
   }
 
   private static WriteRequest writeRequest(WriteRequest.Kind kind) {
@@ -173,7 +171,7 @@ class CatchAllLoggingTest {
   }
 
   private static WriteRequest.Context markerContext() {
-    return new WriteRequest.Context(markerText(), "kitty-specs/" + MARKER_ROW);
+    return new WriteRequest.Context(markerText());
   }
 
   private static String writeBody(String surface) {

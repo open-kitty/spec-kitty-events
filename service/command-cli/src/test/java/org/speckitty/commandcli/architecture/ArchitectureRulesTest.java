@@ -128,4 +128,22 @@ class ArchitectureRulesTest {
   void theServiceCreatesNoProcess() {
     NO_PROCESS_CREATION.check(main);
   }
+
+  /**
+   * The rule covers the modules that run in the service's process too: the event log (the ledger lock, the appender, the codec) and the
+   * domain model it reads with (#418 review of #416).
+   */
+  @Test
+  void theModulesItRunsInProcessCreateNoProcessEither() {
+    JavaClasses inProcess =
+        new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .withImportOption((Location location) -> !location.contains("testFixtures") && !location.contains("test-fixtures"))
+            .importPackages("org.speckitty.missionstatus");
+    assertThat(inProcess.stream().map(JavaClass::getName))
+        .as("the event log's appender and the domain model are imported")
+        .anyMatch(name -> name.endsWith(".StatusLogAppender"))
+        .anyMatch(name -> name.endsWith(".domain.model.LedgerLine"));
+    NO_PROCESS_CREATION.check(inProcess);
+  }
 }

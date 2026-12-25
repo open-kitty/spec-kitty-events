@@ -1,21 +1,17 @@
 title: RequestContext
 description: >-
-  Who asks, and where the ledger is: the Mission directory the caller names, relative to the root
-  the service was started on (spec-kitty-events#404, Operator rulings of 25 December 2026, "The
-  caller passes the ledger path" and "Configured root"). The service writes the status log
-  status.events.jsonl in that directory and nowhere else. It resolves nothing of the caller's
-  layout to find or check it (no meta.json, no directory scan, no git); it checks only that the
-  directory, after every link is followed, is a directory under its root (WRITE_LOCATION_UNVERIFIED
-  otherwise) and that it exists (MISSION_NOT_FOUND otherwise). Where the caller's checkout is, and
-  whether and where the appended log is committed or published, is the caller's: the service models
-  no checkout, write surface or destination branch (the members checkout, writeSurface and
-  destinationRef are removed). The path is relative, uses forward slashes and never contains a ..
-  segment, a backslash or a drive letter; no host path travels.
+  Who asks: the actor, and nothing else (spec-kitty-events#418, Operator rulings of 25 December 2026,
+  "Land #416, follow up" and "Repository folder for now"). The Mission is the missionId of the request
+  path, and every row of the request names it in mission_id. Where the Mission's ledger is stored is the
+  service's own arrangement: it keeps the ledger in the storage directory it was started with, at a
+  place it computes from the missionId, so no path, checkout or location travels. The members
+  missionDirectory (#404), checkout, writeSurface and destinationRef are removed, and the context is
+  closed, so a context that still sends any of them is REQUEST_MALFORMED. Whether and where the stored
+  ledger is committed is not the service's: it runs no git.
 type: object
 additionalProperties: false
 required:
   - actor
-  - missionDirectory
 properties:
   actor:
     type: string
@@ -24,17 +20,3 @@ properties:
     x-source:
       path: src/specify_cli/status/models.py
       symbol: StatusEvent.actor
-  missionDirectory:
-    type: string
-    minLength: 1
-    pattern: '^(\.|(?!/)(?![A-Za-z]:)(?!.*\\)(?!(.*/)?\.\.(/|$)).+)$'
-    description: >-
-      The Mission directory whose status log is written, relative to the service's root, for
-      example kitty-specs/042-research-inquiry-01JRSRCH, or a path into a checkout under the root
-      such as .worktrees/<name>/kitty-specs/<mission>. It must resolve, after every link is
-      followed, to an existing directory under the root's real path.
-    x-derived:
-      rule: The port's write location, made relative to the root the launcher started the service on.
-      inputs:
-        - path: src/runtime/next/event_bridge.py
-          symbol: WorkPackageTransition.write_location
