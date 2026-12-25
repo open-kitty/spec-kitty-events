@@ -1,0 +1,43 @@
+# The Operator's rulings for #402, 25 December 2026
+
+These are the questions and answers as this Mission's session (session_019C2Tk5MbVqgVHD9eqd4Mj6) put them to the Operator through AskUserQuestion, and as the tool returned them. The questions, headers and options are the session's own. Each block quotes the tool's question text and the answer exactly as returned.
+
+The options are summarised in brief.
+
+The earlier answers to Q1–Q4, given the same morning, are recorded in `kitty-ops/research/2026-12-25-402-mission-level-rows-grounding.md`, section "Operator rulings on Q1–Q4", on branch `issue-402-mission-level-rows-research`.
+
+## 1. Rows with no executable definition (about 21:10 UTC)
+
+```text
+Question: #402: what does `definition` carry on a Mission-level row for an undertaking with no executable definition? Disposition D1 says don't fabricate a reference; your ruling 2 says every row carries `definition`. You suggested standard values like 'user-defined' or 'ungoverned' (recorded only as a suggestion).
+Options offered: "Declared standard values" | "Defer; #402 covers defined" | "Marker plus free label" — A declared kind (`ungoverned` / `user-defined`) plus an optional caller-supplied label naming the undertaking's own convention; Events never interprets the label.
+Answer: Marker plus free label
+```
+
+## 2. Row shape and tail check (about 21:40 UTC)
+
+```text
+Question: #402 Mission-level progression row: disposition B2 asks rows to record source, destination and triggering event; your continuity ruling is 'state-valued from/to'. Core's existing mission_next rows (NextStepIssued, NextStepAutoCompleted, Decision*, MissionRun*) carry only `step_id`, no from/to, no event_id. Which shape should #402 record?
+Options offered: "Extend existing rows" — Recover the mission_next rows and add what's missing: event_id, mission_id, definition, and on the step-moving row a from_step/to_step/event. Mission continuity checks last to_step vs from_step. No new kinds. | "New transition row" | "Existing rows, tail only"
+Answer: Extend existing rows
+
+Question: S1b needs Events to refuse a Mission-level row whose previous-row id doesn't match the ledger's recorded tail (guards two performers advancing one Mission at once; Core re-reads and decides again). Disposition E2 allows this where a real consumer needs it. Which scope should #402 apply it to?
+Options offered: "Mission ledger, required" | "Mission ledger, optional" — A row may name the expected previous event_id; when present it is checked, when absent the row is appended without the guard. | "Not in 13.0.0"
+Answer (the Operator's own text): ledger, optional. validity of transition / ledger tail is done primarily by state , not by ID. IDs aren't minted by the client, but by the events service and are returned on accepting a PUT / POST call. Requiring each client to keep track of those IDs seems overly restrictive for our current purposes.
+```
+
+## 3. Id minting and retries (shortly after 21:40 UTC)
+
+```text
+Question: You said event IDs are minted by the Events service and returned on accepting a write, not by the client. Today the WP routes take a client-supplied ULID `event_id`, and duplicate detection (replay vs EVENT_ID_CONFLICT) is keyed on it. How far does service-minting reach in 13.0.0?
+Options offered: "Mission rows only (#402)" | "All routes, in #418" — Every write route mints ids server-side; tell the #418 implementer, since it reshapes their contract too. | "All routes, later"
+Answer: All routes, in #418
+
+Question: With service-minted ids, a client retry after a lost ack (timeout) can't be recognised by event_id and would append the row twice. How should the Mission route treat retries?
+Options offered: "State check suffices" | "Client idempotency key" — The client may send an optional idempotency key; a repeat with the same key and body returns the original ack and id, without appending. | "Decide in plan"
+Answer: Client idempotency key
+```
+
+## Later, in the Events implementer's session
+
+As that session reported, not seen here: "Yes, key on all routes", with the key recorded "In the row" (#418).
