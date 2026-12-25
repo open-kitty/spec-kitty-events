@@ -77,7 +77,6 @@ __version__ = "13.0.0"
 from spec_kitty_events.models import (
     Event,
     ErrorEntry,
-    ConflictResolution,
     SpecKittyEventsError,
     StorageError,
     ValidationError,
@@ -112,9 +111,6 @@ from spec_kitty_events.crdt import (
     merge_gset,
     merge_counter,
 )
-
-# State-machine merge
-from spec_kitty_events.merge import state_machine_merge
 
 # Error logging
 from spec_kitty_events.error_log import ErrorLog
@@ -336,10 +332,6 @@ from spec_kitty_events.collaboration import (
     CommentPostedPayload,
     DecisionCapturedPayload,
     SessionLinkedPayload,
-    ReducedCollaborationState,
-    CollaborationAnomaly,
-    UnknownParticipantError,
-    reduce_collaboration_events,
 )
 
 # Glossary semantic integrity contracts
@@ -646,7 +638,6 @@ __all__ = [
     # Models
     "Event",
     "ErrorEntry",
-    "ConflictResolution",
     "normalize_event_id",
     # Exceptions
     "SpecKittyEventsError",
@@ -669,7 +660,6 @@ __all__ = [
     # Merge functions
     "merge_gset",
     "merge_counter",
-    "state_machine_merge",
     # Error logging
     "ErrorLog",
     # Gate observability
@@ -842,10 +832,6 @@ __all__ = [
     "CommentPostedPayload",
     "DecisionCapturedPayload",
     "SessionLinkedPayload",
-    "ReducedCollaborationState",
-    "CollaborationAnomaly",
-    "UnknownParticipantError",
-    "reduce_collaboration_events",
     # Glossary semantic integrity contracts
     "GLOSSARY_SCOPE_ACTIVATED",
     "TERM_CANDIDATE_OBSERVED",

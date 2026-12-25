@@ -12,7 +12,6 @@ from spec_kitty_events import (
     ErrorStorage,
     ErrorEntry,
     is_concurrent,
-    state_machine_merge,
     merge_gset,
     merge_counter,
     ErrorLog,
@@ -181,12 +180,6 @@ class TestQuickstartExamples:
         # Detect conflict
         assert is_concurrent(alice_event, bob_event) is True
 
-        # Resolve using state-machine merge
-        priority_map = {"done": 4, "for_review": 3, "doing": 2, "planned": 1}
-        resolution = state_machine_merge([alice_event, bob_event], priority_map)
-
-        assert resolution.merged_event.payload["state"] == "for_review"  # Higher priority wins
-
     def test_quickstart_crdt_merges(self) -> None:
         """Test CRDT merge examples from quickstart.md (Step 6)."""
         # Merge concurrent tag additions
@@ -318,13 +311,6 @@ class TestQuickstartExamples:
 
         # Detect conflict
         assert is_concurrent(alice_event, bob_event) is True
-
-        # Resolve conflict
-        priority_map = {"done": 4, "for_review": 3, "doing": 2, "planned": 1}
-        resolution = state_machine_merge(all_events, priority_map)
-
-        # "for_review" has higher priority than "doing"
-        assert resolution.merged_event.payload["state"] == "for_review"
 
         # Sort all events for deterministic replay
         sorted_events = sorted(all_events, key=total_order_key)

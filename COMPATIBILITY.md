@@ -681,6 +681,22 @@ changes, not preserved compatibility.
   `TERMINAL_AUDIT_STATUSES`. With them go `event_after_terminal` after a completed or failed audit,
   `event_before_requested`, and clearing every pending decision on a terminal event. No consumer.
   The payload models and `AuditVerdict`, `AuditSeverity` and `AuditArtifactRef` are unchanged.
+- **`collaboration`: reducer retired.** Removed `reduce_collaboration_events`,
+  `ReducedCollaborationState`, `CollaborationAnomaly`, `WarningEntry`, `DecisionEntry`,
+  `CommentEntry` and `UnknownParticipantError` (module and top-level package). With them goes a
+  presence lifecycle: events from a departed or non-rostered participant dropped (or raised in
+  strict mode), a duplicate invite or join and a leave without a roster entry refused, and an
+  acknowledgement of an unknown warning or a completion without its start treated as an integrity
+  error. No consumer outside its own tests (core imports nothing from `collaboration`). The
+  constants, payload models and identity models (`ParticipantIdentity`, `FocusTarget`, ...) are
+  unchanged.
+- **`merge.state_machine_merge` removed, with `ConflictResolution`.** It picked the winner of
+  concurrent events by a caller-supplied state priority ("higher wins"): a supersession rule.
+  Nothing in the package called it, and core does not call it; `ConflictResolution` was only its
+  return type. The module `spec_kitty_events.merge` is gone. The factual helpers stay:
+  `is_concurrent` and `total_order_key` (`conflict`), and the CRDT set and counter merges
+  (`merge_gset`, `merge_counter`). `dossier`'s `superseded` flag stays too: it follows the
+  recorded `supersedes` field, not a rule.
 - **`mission_next`: kept as a factual view.** Core's
   `tests/next/test_next_replay_parity_integration.py` folds the canonical mission-next replay
   stream through `reduce_mission_next_events`, so it stays, with these changes:
@@ -703,7 +719,7 @@ changes, not preserved compatibility.
 **Unchanged:** every payload model, field and generated payload schema; the envelope and its
 `schema_version`; every replay stream in the conformance fixtures (the events stay as recorded
 events, so the upcast corpus is unchanged); the producer contract; the Java binding and the
-services (neither ported these reducers). `reduce_status_events` and `diary.reduce` are #394's and
+services (neither ported these reducers or the merge). `reduce_status_events` and `diary.reduce` are #394's and
 #396's.
 
 **Fixtures and scenarios:**
@@ -712,6 +728,8 @@ services (neither ported these reducers). `reduce_status_events` and `diary.redu
   files, plus nine unlisted DecisionPoint `*_output.json` copies. The `replay_stream` entries stay;
   the conformance tests now check that each line validates. The notes of the streams that
   described a fold say so.
+- No conformance fixture exercised the collaboration reducer or the merge; their own tests
+  (unit, property, the collaboration benchmark) are removed.
 - Retired the packaged runner `conformance/test_lifecycle_reducer_replay.py` and the BDD area
   `tests/scenarios/replay/` (`PR-EVENTS-REPLAY-001` to `-003`, python binding only), with
   `tests/fixtures/decisionpoint_golden/` and `scripts/generate_v1_golden_fixtures.py`.
@@ -731,6 +749,9 @@ services (neither ported these reducers). `reduce_status_events` and `diary.redu
   - `tests/next/test_next_replay_parity_integration.py:6` (`reduce_mission_next_events`,
     `MissionRunStatus`) keeps working: the canonical stream folds to the same `run_id`,
     `run_status == COMPLETED`, steps, decisions, `event_count` and no anomaly.
+  - `tests/contract/spec_kitty_events_consumer/test_consumer_contract.py:46` pins
+    `ConflictResolution` as a top-level symbol; no core source uses it. The entry goes when core
+    moves to 13.
   - Nothing else in core imports a removed name.
 - **Any other reader** that needs a mission's, a decision's, an audit's or a connector's state
   folds the recorded events under the rules of the definition that applies.

@@ -2,7 +2,7 @@
 title: Collaboration Events
 description: The in-mission collaboration family (presence, drive intent, focus, step execution, warnings, comments, decisions) plus the bounded cross-mission coordination message.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -47,15 +47,19 @@ The full list of constants is `PARTICIPANT_INVITED`, `PARTICIPANT_JOINED`,
 `WARNING_ACKNOWLEDGED`, `COMMENT_POSTED`, `DECISION_CAPTURED` and
 `SESSION_LINKED`.
 
-**Reducer.** `reduce_collaboration_events` filters to
-`COLLABORATION_EVENT_TYPES` and folds into a frozen
-`ReducedCollaborationState` scoped to one `mission_id`: the active
-`participants` roster and `departed_participants`, last-heartbeat `presence`
-per participant, the `active_drivers` set, `focus_by_participant` and the
-reverse `participants_by_focus` index, and ordered `warnings`, `decisions` and
-`comments` timelines.
+**No reducer (13.0.0).** Up to 12.x, `reduce_collaboration_events` folded these
+events into a `ReducedCollaborationState` (roster, presence, drivers, focus,
+warning, decision and comment timelines). It kept a presence lifecycle of its
+own: it dropped, or in strict mode raised `UnknownParticipantError` for, events
+from a departed or non-rostered participant, refused a duplicate invite or join
+and a leave without a roster entry, and treated an acknowledgement of an
+unknown warning or a completion without its start as an integrity error. Those
+are presence-lifecycle rules, not record facts. No consumer folded through it,
+so 13.0.0 retired it with `ReducedCollaborationState`, `CollaborationAnomaly`,
+`WarningEntry`, `DecisionEntry`, `CommentEntry` and `UnknownParticipantError`
+(#397). The payloads and identity models are unchanged.
 
-**Durability.** Journaled and reduced into durable collaboration state; the
+**Durability.** Journaled; the
 live view projects presence and focus onto the Zeitgeist relay as volatile
 moments.
 

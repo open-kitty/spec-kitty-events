@@ -11,8 +11,7 @@ import pytest
 from pydantic import ValidationError as PydanticValidationError
 
 from spec_kitty_events.conflict import is_concurrent, total_order_key
-from spec_kitty_events.merge import state_machine_merge
-from spec_kitty_events.models import Event, ValidationError
+from spec_kitty_events.models import Event
 from spec_kitty_events.ordering import canonical_order_key, is_clocked, node_order_key
 from spec_kitty_events.status import (
     WP_STATUS_CHANGED,
@@ -124,15 +123,6 @@ def test_unclocked_is_never_concurrent() -> None:
     assert not is_concurrent(a, b)
     assert not is_concurrent(a, c)
     assert is_concurrent(c, d)
-
-
-def test_merge_refuses_unclocked_input() -> None:
-    a = make_event("01ARZ3NDEKTSV4RRFFQ69G5FA1", None)
-    b = make_event("01ARZ3NDEKTSV4RRFFQ69G5FA2", 1)
-    with pytest.raises(ValidationError, match="unclocked"):
-        state_machine_merge([b, a], {"x": 1})
-    with pytest.raises(ValidationError, match="unclocked"):
-        state_machine_merge([a], {"x": 1})
 
 
 def _status_event(

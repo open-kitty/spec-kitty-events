@@ -5,8 +5,7 @@ import uuid
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from datetime import datetime
-from typing import Optional, Dict, Any, List
-from dataclasses import dataclass
+from typing import Optional, Dict, Any
 
 _UUID_HYPHEN_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -195,24 +194,6 @@ class ErrorEntry(BaseModel):
             f"ErrorEntry(timestamp={self.timestamp.isoformat()}, "
             f"action={self.action_attempted[:30]}..., "
             f"agent={self.agent})"
-        )
-
-
-@dataclass
-class ConflictResolution:
-    """Result of merging concurrent events."""
-
-    merged_event: Event
-    resolution_note: str
-    requires_manual_review: bool
-    conflicting_events: List[Event]
-
-    def __repr__(self) -> str:
-        """Human-readable representation."""
-        return (
-            f"ConflictResolution(merged={self.merged_event.event_id[:8]}..., "
-            f"conflicts={len(self.conflicting_events)}, "
-            f"manual_review={self.requires_manual_review})"
         )
 
 

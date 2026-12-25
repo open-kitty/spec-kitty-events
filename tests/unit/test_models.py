@@ -9,7 +9,6 @@ from ulid import ULID
 from spec_kitty_events.models import (
     Event,
     ErrorEntry,
-    ConflictResolution,
     SpecKittyEventsError,
     StorageError,
     ValidationError,
@@ -598,43 +597,6 @@ class TestErrorEntry:
                 action_attempted="",  # Invalid: empty string
                 error_message="Error",
             )
-
-
-class TestConflictResolution:
-    """Tests for ConflictResolution dataclass."""
-
-    def test_conflict_resolution_creation(self):
-        """Test creating a conflict resolution."""
-        event1 = Event(
-            event_id="01ARZ3NDEKTSV4RRFFQ69G5FAV",
-            event_type="TestEvent",
-            aggregate_id="AGG001",
-            timestamp=datetime.now(),
-            build_id=BUILD_ID,
-            node_id="node1",
-            lamport_clock=5,
-            project_uuid=TEST_PROJECT_UUID,
-            correlation_id=str(ULID()),
-        )
-        event2 = Event(
-            event_id="01ARZ3NDEKTSV4RRFFQ69G5FAW",
-            event_type="TestEvent",
-            aggregate_id="AGG001",
-            timestamp=datetime.now(),
-            build_id=BUILD_ID,
-            node_id="node2",
-            lamport_clock=5,
-            project_uuid=TEST_PROJECT_UUID,
-            correlation_id=str(ULID()),
-        )
-        resolution = ConflictResolution(
-            merged_event=event1,
-            resolution_note="Selected node1 via tiebreaker",
-            requires_manual_review=False,
-            conflicting_events=[event1, event2],
-        )
-        assert resolution.merged_event == event1
-        assert len(resolution.conflicting_events) == 2
 
 
 class TestExceptions:

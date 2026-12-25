@@ -113,13 +113,14 @@ lane = state.wp_states["WP01"].lane
 | `reduce_status_events` | `ReducedStatus` (per-WP `WPState`) | [work & status](/events/work-and-status/) |
 | `reduce_mission_next_events` | `ReducedMissionRunState` | [mission lifecycle](/events/mission-lifecycle/) |
 | `reduce_mission_dossier` | `MissionDossierState` | [review, audit & decisions](/events/review-audit-decisions/) |
-| `reduce_collaboration_events` | `ReducedCollaborationState` | [collaboration](/events/collaboration/) |
 | `reduce_glossary_events` | `ReducedGlossaryState` | [semantics & analytics](/events/semantics-and-analytics/) |
 
-13.0.0 (#397) retired the mission lifecycle, mission audit, DecisionPoint and connector
-reducers: each decided legality (allowed transitions, what a terminal state refuses, which
-of two recorded outcomes stands), which belongs to the applicable definition and its
-executor. Their events are still recorded, validated and read as written.
+13.0.0 (#397) retired the mission lifecycle, mission audit, DecisionPoint, connector and
+collaboration reducers, and `state_machine_merge` (with `ConflictResolution`). Each decided
+legality or supersession: allowed transitions, what a terminal state or a departed
+participant refuses, which of two recorded outcomes stands, or which of two concurrent
+events wins by a caller-supplied state priority. That belongs to the applicable definition
+and its executor. Their events are still recorded, validated and read as written.
 `reduce_mission_next_events` stays, reduced to a factual view of the run's record.
 
 The status-diary reducer that reads the CLI's on-disk `status.events.jsonl` is the standalone
