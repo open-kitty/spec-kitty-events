@@ -20,7 +20,6 @@ released section, regardless of when the gap it describes will close.
 This document is the public compatibility policy for consumers of:
 
 - `spec-kitty-events`
-- `spec-kitty-saas`
 - `spec-kitty`
 
 
@@ -618,14 +617,10 @@ Fixtures:
 
 - **Prerequisite: every reader on `13`** (Operator, 24 December 2026). No log that carries
   referenced rows may be read by a reader below `13.0.0`, or by the current Events read service.
-  Core writes referenced rows only once its readers, SaaS and the Events services included, read
-  with `13`. An old reader fails closed on an open state name or a `null` `from_lane`
+  Core writes referenced rows only once its readers, the Events services included, read with
+  `13`. An old reader fails closed on an open state name or a `null` `from_lane`
   (`DiaryError`), and on a `WPStatusChanged` with `definition` (`extra="forbid"`); on a referenced
   row that uses only `Lane` names it reduces differently without saying so (see "Why major").
-- **The CLI↔SaaS contract.** `WPStatusChanged` gains `definition` and open state names. This
-  repository cannot see whether that payload crosses the CLI↔SaaS boundary today. Before Core
-  sends referenced payloads to SaaS, the central contract
-  (`spec-kitty-saas/contracts/cli-saas-current-api.yaml`) must represent them.
 - **Consumers of `validate_transition`.** It is removed in this release (#394, below). No
   release carried `judged`.
 - **Core.**
@@ -2622,8 +2617,7 @@ There are no runtime compatibility bridges in live ingestion.
 1. `spec-kitty-events` package metadata matches the version declared at the top of this document.
 2. Committed JSON Schemas are regenerated and drift-free.
 3. Conformance fixtures and replay goldens pass with artifact-driven validation.
-4. `spec-kitty-saas` is updated to emit canonical envelopes (`schema_version="3.0.0"`) only.
-5. `spec-kitty` is updated to consume canonical mission/build terminology and fail-closed validation outcomes.
+4. `spec-kitty` is updated to consume canonical mission/build terminology and fail-closed validation outcomes.
 
 ## Consumer Guidance
 
