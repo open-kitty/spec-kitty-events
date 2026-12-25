@@ -1,0 +1,17 @@
+title: StateName
+description: >-
+  A state name as written on a row made under a definition: an open name, any non-empty text with no
+  whitespace and no control or other non-printable character. The vocabulary is the lifecycle
+  definition's, not this contract's: Events checks the form only and never a name against a
+  lifecycle (open-kitty/wayfinder ADR-0008 §3, §4). The pattern approximates the rule; the package's
+  open_state_name is authoritative.
+type: string
+minLength: 1
+pattern: '^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])'
+x-source:
+  path: src/spec_kitty_events/diary.py
+  symbol: open_state_name
+examples:
+  - proposed
+  - investigating
+  - in_review

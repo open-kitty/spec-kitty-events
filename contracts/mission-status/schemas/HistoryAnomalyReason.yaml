@@ -1,0 +1,30 @@
+title: HistoryAnomalyReason
+description: >-
+  Why the record could not keep a row consistent. Reported, never refused: Events records and does not
+  adjudicate (open-kitty/wayfinder ADR-0008 §3). discontinuous: a row folded by continuity whose
+  fromState is not the state held (null for none), so it was not applied. duplicate_event_id_disagrees:
+  rows share an eventId but not their content; the canonical-minimum row is kept and each other one
+  reported. lane_event_id_unknown: a fact's lane_event_id names no lane row of the log.
+  taken_without_lane_event_id: a taken progression names no lane row. refused_with_lane_event_id: a
+  refused progression names one, though a refused move writes none. event_id_shared_with_lane_row: a
+  fact's eventId is also a lane row's. fact_type_unknown: a fact row of a fact_type this reader does
+  not know (a later producer's); it is not recorded, and the anomaly carries the row as written.
+  value_unknown: a closed member of a recorded fact (decision, result, a guard's result) holds a text
+  this reader does not know; the fact is recorded with it as written. Both are what tolerant reading
+  reports (the Operator's decision of 24 December 2026).
+type: string
+enum:
+  - discontinuous
+  - duplicate_event_id_disagrees
+  - lane_event_id_unknown
+  - taken_without_lane_event_id
+  - refused_with_lane_event_id
+  - event_id_shared_with_lane_row
+  - fact_type_unknown
+  - value_unknown
+x-source:
+  path: src/spec_kitty_events/diary.py
+  symbol: reduce_parsed
+examples:
+  - discontinuous
+  - lane_event_id_unknown

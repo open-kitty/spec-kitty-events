@@ -1,0 +1,28 @@
+title: Events12Refusal
+description: >-
+  The problem details body of a read refused because the Mission's status log was written for Events 12:
+  a Problem whose code is EVENTS_12_LOG and whose status is 422. The detail is fixed text that names the
+  release that reads the log; the body carries no row content, no host path and no Mission directory.
+  Consumers branch on code, never on title or detail.
+type: object
+allOf:
+  - $ref: ../../_shared/schemas/Problem.yaml
+  - type: object
+    required:
+      - code
+      - status
+      - detail
+    properties:
+      code:
+        type: string
+        const: EVENTS_12_LOG
+        description: The reason of the refusal; EVENTS_12_LOG, the only code this body carries.
+        x-derived:
+          rule: The Mission's status log holds a lane row without a definition.
+          inputs:
+            - path: src/spec_kitty_events/diary.py
+              symbol: parse_diary
+      status:
+        const: 422
+examples:
+  - $ref: ../examples/Events12Refusal.events-12-log.yaml

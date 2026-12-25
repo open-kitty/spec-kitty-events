@@ -1,0 +1,116 @@
+title: HistoryTransitionRecord
+description: >-
+  One lane-transition row of the work package as the record keeps it (after deduplication), whether
+  the fold applied it or not; the anomalies of the history say which rows were not applied. Every row
+  carries a definition and open state names and folds by record-level continuity only (a log with a row
+  without a definition was written for Events 12 and is refused as a whole, EVENTS_12_LOG). The
+  record is the row's: Events records and does not adjudicate (open-kitty/wayfinder ADR-0008 §3).
+type: object
+additionalProperties: false
+required:
+  - kind
+  - eventId
+  - at
+  - fromState
+  - toState
+  - definition
+  - actor
+  - force
+  - reason
+  - reviewVerdict
+  - policyMetadata
+properties:
+  kind:
+    type: string
+    const: transition
+    description: The kind of record; transition for a lane-transition row.
+    x-derived:
+      rule: The constant transition for every lane-transition row of the status diary.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: StatusEvent
+  eventId:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The row's event_id, as written.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.event_id
+  at:
+    type: string
+    minLength: 1
+    description: >-
+      The row's at, as written. The records are ordered by it and then by eventId, each compared as text
+      by code point, never as a parsed instant.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.at
+  fromState:
+    oneOf:
+      - $ref: StateName.yaml
+      - type: 'null'
+    description: The state the row leaves, as written; null when a row with a definition starts from no state held.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.from_lane
+  toState:
+    $ref: StateName.yaml
+    description: The state the row enters, as written.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.to_lane
+  definition:
+    $ref: DefinitionReference.yaml
+    description: The definition the row was made under.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.definition
+  actor:
+    $ref: Actor.yaml
+    description: Who made the transition, as three handles.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: decode_actor
+  force:
+    type: boolean
+    description: The row's force flag, as written (its truth value). It exempts nothing from continuity on a row folded by continuity.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.force
+  reason:
+    type:
+      - string
+      - 'null'
+    description: >-
+      The human text recorded with the transition, or null when none was recorded, as written: a forced
+      row with a null or blank reason is served and folded like any other, never dropped or reported
+      (Operator ruling of 25 December 2026). Human text. A host
+      path inside it is replaced by `[path]` and an e-mail address by `[email]`; only the matching text
+      is replaced.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.reason
+  reviewVerdict:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    description: >-
+      The verdict of the row's review_result as written (Core writes approved or changes_requested), or
+      null when the row carries no review result. Events does not check it against a vocabulary.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: ReviewResult.verdict
+  policyMetadata:
+    type:
+      - object
+      - 'null'
+    description: >-
+      The row's policy_metadata when it is a JSON object, or null. Served as written, except that each
+      text value inside it is human text: a host path is replaced by `[path]` and an e-mail address by
+      `[email]`. Its member names are served as written, unredacted: an accepted risk (Operator
+      decision of 24 December 2026), so a name that holds a path or an address reaches the client.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.policy_metadata

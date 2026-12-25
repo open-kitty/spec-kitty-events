@@ -1,0 +1,72 @@
+title: LandingFactRecord
+description: >-
+  The content one consolidation incorporated for the work package, where, and how when Core names it.
+type: object
+allOf:
+  - $ref: OperationalFactRecordHead.yaml
+required:
+  - payload
+properties:
+  factType:
+    const: landing
+    description: The fact type, landing.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: LandingFact.fact_type
+  definition:
+    type: 'null'
+    description: Null; only a progression outcome carries a definition.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow
+  payload:
+    type: object
+    additionalProperties: false
+    description: >-
+      The landing payload. The payload as the package writes the row (an unset optional member is absent, never null); each text value is human text, so a host path inside it is replaced by `[path]` and an e-mail address by `[email]`.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: LandingFact.payload
+    required:
+      - consolidation_id
+      - content_revision
+      - target
+    properties:
+      consolidation_id:
+        type: string
+        minLength: 1
+        description: Groups the facts of one consolidation run.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: LandingPayload.consolidation_id
+      content_revision:
+        type: string
+        minLength: 1
+        description: The content incorporated (a commit, a document version, ...).
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: LandingPayload.content_revision
+      target:
+        type: string
+        minLength: 1
+        description: Where it was incorporated (a branch, a manuscript, ...).
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: LandingPayload.target
+      target_revision:
+        type: string
+        minLength: 1
+        description: The target's revision after the incorporation; absent when it has none.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: LandingPayload.target_revision
+      strategy:
+        type: string
+        minLength: 1
+        description: Core's name for how it was incorporated; absent when it names none.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: LandingPayload.strategy
+unevaluatedProperties: false
+examples:
+  - $ref: ../examples/OperationalFactRecord.landing.yaml

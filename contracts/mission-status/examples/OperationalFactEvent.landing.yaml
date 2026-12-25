@@ -1,0 +1,22 @@
+missionId: 01J38000000000000000000004
+wpId: WP01
+record:
+  kind: operational_fact
+  eventId: 01JQPFT0000000000000000F05
+  at: '2026-12-24T10:05:00+00:00'
+  factType: landing
+  actor:
+    tool: claude
+    role: null
+    profile: null
+  definition: null
+  payload:
+    consolidation_id: cons-1
+    content_revision: 4b825dc642cb6eb9a060e54bf8d69288fbee4904
+    strategy: squash
+    target: refs/heads/main
+    target_revision: 9fceb02d0ae598e95dc970b74767f19372d61af8
+readingReports: []
+streamCursor:
+  offset: 3311
+  invariant: 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0

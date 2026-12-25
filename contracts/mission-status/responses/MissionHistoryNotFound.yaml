@@ -1,0 +1,7 @@
+description: >-
+  No Mission has the missionId, or the identifier is ill-formed, refused with 404. The body is a problem
+  details object whose code is not_found. A known Mission with no Mission-level row is not refused.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/WorkPackageHistoryRefusal.yaml

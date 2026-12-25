@@ -1,0 +1,95 @@
+title: HistoryFactReadingAnomaly
+description: >-
+  What tolerant reading of an operational-fact row reported (the Operator's decision of 24 December
+  2026): a reader ignores members it does not know, and reports instead of refusing a fact_type or a
+  closed value it does not know, so a later producer's fact does not make the log unreadable.
+  fact_type_unknown: the row is not recorded; row is the row as written, path and value are null.
+  value_unknown: the fact is recorded, with the value as written; path names the member and value is
+  the text, row is null. Each report appears once.
+type: object
+additionalProperties: false
+required:
+  - subject
+  - reason
+  - eventId
+  - factType
+  - path
+  - value
+  - row
+properties:
+  subject:
+    type: string
+    const: operational_fact
+    description: What the anomaly is about; operational_fact for a fact row.
+    x-derived:
+      rule: The constant operational_fact for a report of reading an operational-fact row.
+      inputs:
+        - path: src/spec_kitty_events/operational_fact.py
+          symbol: read_fact
+  reason:
+    type: string
+    enum:
+      - fact_type_unknown
+      - value_unknown
+    description: What reading the row reported; one of the two HistoryAnomalyReason values of tolerant reading.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: ANOMALY_VALUE_UNKNOWN
+  eventId:
+    type: string
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    description: The event_id of the row.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _CommonRow.event_id
+  factType:
+    type: string
+    minLength: 1
+    description: >-
+      The row's fact_type as written: for fact_type_unknown one this reader does not know, for
+      value_unknown one of the four it knows. Human text: a host path inside it is replaced by `[path]`
+      and an e-mail address by `[email]`.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _CommonRow.fact_type
+  path:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    description: >-
+      For value_unknown, the dotted path of the member, such as payload.decision, payload.result or
+      payload.guard_outcomes.0.result; null for fact_type_unknown.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: read_fact
+  value:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    description: >-
+      For value_unknown, the text the member holds, as written and as the recorded fact keeps it; null
+      for fact_type_unknown. Human text, as factType.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: read_fact
+  row:
+    type:
+      - object
+      - 'null'
+    description: >-
+      For fact_type_unknown, the row as written, every member kept; each text value inside it is human
+      text, as factType; member names are never changed, so a member name is served as written, unredacted
+      (an accepted residual risk, Operator decision of 2026-12-24). Null for value_unknown.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: read_fact
+examples:
+  - subject: operational_fact
+    reason: value_unknown
+    eventId: 01JQPFT0000000000000000F0A
+    factType: admission
+    path: payload.decision
+    value: defer
+    row: null

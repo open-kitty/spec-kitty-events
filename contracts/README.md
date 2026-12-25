@@ -13,7 +13,7 @@ recording one application of a policy.
 
 | Contract | Governs |
 |---|---|
-| [`lane-vocabulary.md`](./lane-vocabulary.md) | The canonical `Lane` vocabulary, its authoritative location, and the major-bump rule for changing it |
+| [`lane-vocabulary.md`](./lane-vocabulary.md) | Open state names under a `definition`, the Events 12 refusal, and the removed `Lane` enum (13.0.0) |
 | [`versioning-and-compatibility.md`](./versioning-and-compatibility.md) | Package version vs on-wire envelope schema version; what requires a major bump; required artifacts on bump |
 | [`total-order.md`](./total-order.md) | The total order over event-log rows in CloudEvents form (Lamport clock, time, id, source), its error rows and dedupe rule (proposed; non-normative until the ADR 0001 cutover), and its agreement with the 11.0.0 envelope ordering key (clockless first) |
 | [`durable-work-observation.md`](./durable-work-observation.md) | The durable live-work observation contract and its Lamport-ordered replay (`work_replay`, LW-10: a clock is required) |
@@ -339,7 +339,7 @@ example `{path: .kittify/config.yaml, symbol: project.slug}`.
 **x-derived** is `{rule, inputs}`. `rule` is non-empty prose. `inputs` is a non-empty
 list whose items are either contract-field property paths (strings) or code inputs
 `{path, symbol}` resolved exactly like an `x-source`; a list may mix both. A bare
-property path (`statusLaneCounts.blocked`, `items`) is relative to the property's own
+property path (`stateCounts`, `items`) is relative to the property's own
 schema: its siblings first, then the schema root. A path segment that is not a property
 of the node it is on steps through that node's array items or its map value schema, up
 to three steps per segment, so `workPackages.wpId` resolves through the array's items.
@@ -372,11 +372,13 @@ operation path) appears there as a whole word.
 
 Three things are called a lane in conversation, and this tree keeps them apart.
 
-- The **status lane** is the display state of a work package (`planned`, `claimed`,
-  `in_progress`, `for_review`, `in_review`, `approved`, `done`, `blocked`,
-  `canceled`). It is the glossary term `lane`. The contract spells it `statusLane`
-  (`statusLaneCounts`, `fromStatusLane`, `toStatusLane`) and the enum is
-  `StatusLane`; the bare stem `lane` is not used.
+- The **status lane** was the closed 12.x display state of a work package (`planned`,
+  `claimed`, `in_progress`, `for_review`, `in_review`, `approved`, `done`, `blocked`,
+  `canceled`), the glossary term `lane`. `mission-status` `1.0.1-SNAPSHOT` no longer carries it
+  (Operator rulings of 25 December 2026): a work package's state is a `StateName`, an open name
+  its definition authors, and is served as written (`WorkPackageSummary.state`,
+  `HistoryTransitionRecord.fromState` and `toState`). A state spelt like a lane is not that lane.
+  The write contract keeps its own vocabulary.
 - A **code lane** is a lane that resolves to a `.worktrees/` lane worktree and a lane
   branch. The **repo-root lane** is the single-lane manifest of a `single_branch`
   Mission. Both come from the glossary page `docs/context/topology.md`.
@@ -385,7 +387,7 @@ Three things are called a lane in conversation, and this tree keeps them apart.
   term.
 
 Execution-lane data is not part of version 1 of any contract here. Example: a work
-package payload carries `"statusLane": "for_review"`, which says nothing about which
+package payload carries `"state": "for_review"`, which says nothing about which
 worktree the work happens in.
 
 ### Workflow phase and glossary phase
@@ -394,28 +396,31 @@ Three different things use the word phase, and none of them is the glossary term
 `phase` (`.kittify/glossaries/spec_kitty_core.yaml`, a grouping container for
 mission primitives).
 
-- The **workflow phase** of a Mission is a step of its workflow: `specify`, `plan`,
-  `tasks`, `implement`, `review`. The contract field is `phases` (the name is kept
-  because the issue that asked for it uses it); each entry has a `status` and a
-  `basis`.
+- The **workflow phase** of a Mission is a step of its workflow. Its steps are defined by
+  the Mission's Mission Type, not by these contracts, so no contract carries a fixed list
+  of them. `mission-status` `1.0.0-SNAPSHOT` carried one, `MissionDetail.phases` (specify,
+  plan, tasks, implement, review); it was retired in `1.0.1-SNAPSHOT` (Operator ruling of
+  25 December 2026). Where a progression is recorded, the authored state names and the
+  operational facts are served instead (`MissionHead.stateCounts`, the work package
+  history route).
 - The **phase label** is the optional free-text `phase` key in a work package's
   frontmatter. The contract field is `phaseLabel`.
 - The glossary `phase` is neither of these.
 
-Example: `MissionDetail.phases[0]` is `{name: specify, ...}` and describes a workflow
-step, while `WorkPackage.phaseLabel` is whatever grouping text the plan's author
-wrote, or null.
+Example: `WorkPackage.phaseLabel` is whatever grouping text the plan's author wrote,
+or null; it names no workflow step.
 
 ### Topology enum
 
-The `Topology` enum (`lanes`, `single_branch`, `coord`, `lanes_with_coord`,
-`unknown`) is the shape stored in a Mission's `meta.json`. It is unrelated to
-`MissionStatus.topology` in the status aggregate, which is a two-value legacy or
-coordination vocabulary outside this contract. A Mission with no stored topology, or
-a stored value outside the four known shapes, is reported as `unknown`.
+`mission-status` `1.0.1-SNAPSHOT` removed the `Topology` enum (`lanes`, `single_branch`,
+`coord`, `lanes_with_coord`, `unknown`), the shape Core stores in a Mission's `meta.json`. The
+read service neither serves it nor reads it: where a Mission's status log is, the caller names
+(`missionDirectory`, Operator ruling of 25 December 2026, "The caller passes the ledger path";
+ADR-0007 and ADR-0008, amended).
 
-Example: a Mission whose `meta.json` stamps `lanes_with_coord` reads
-`"topology": "lanes_with_coord"`; a Mission with no stamp reads `"unknown"`.
+Example: to read the history of a coordination Mission from its coordination directory, Core
+passes `missionDirectory=.worktrees/<slug>-<mid8>-coord/kitty-specs/<slug>-<mid8>`; the service
+does not look there by itself.
 
 ### The bundle is a build product
 

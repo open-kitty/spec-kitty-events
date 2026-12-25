@@ -1,0 +1,23 @@
+title: MissionDirectory
+description: >-
+  Where the Mission's status log is read, as the caller names it (Operator ruling of 25 December 2026,
+  "The caller passes the ledger path"): the Mission directory, relative to the project root the service
+  was started on, with / between segments, for example kitty-specs/042-research-inquiry-01JRSRCH. It
+  holds the Mission's meta.json, whose mission_id must be the missionId asked for, and its status log
+  status.events.jsonl. The service resolves nothing of Core's layout to find it: no stored topology,
+  coordination branch, lanes.json or coordination worktree. The caller decides which directory is the
+  Mission's ledger, as it does for a write's missionDirectory (mission-write RequestContext). No segment
+  is empty, . or ..; no backslash, control character or any of < > : " | ? * (so no drive letter and no
+  absolute path). A directory that is not of this form is refused with 400 invalid_mission_directory
+  before any file is read; one that holds no meta.json of the Mission is answered as an unknown Mission.
+type: string
+minLength: 1
+maxLength: 1024
+pattern: '^[^/\\<>:"|?*\x00-\x1f\x7f]+(?:/[^/\\<>:"|?*\x00-\x1f\x7f]+)*(?![\s\S])'
+x-derived:
+  rule: >-
+    The Mission directory the caller resolved for the Mission, made relative to the project root; the
+    form check (no . or .. segment) is the service's, beside the pattern.
+  inputs:
+    - path: src/specify_cli/status/write_service_protocol.py
+      symbol: RequestContext

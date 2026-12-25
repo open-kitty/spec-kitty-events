@@ -1,0 +1,31 @@
+title: MissionHistory
+description: >-
+  The Mission-level records of one Mission: every Mission-level row of its status log, as recorded and
+  in the order of the log. Events does not fold, deduplicate, rank or interpret them, and serves no
+  status derived from them. The dates Core keeps only in meta.json (accepted, merged, discarded) are not
+  records and are not here.
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - records
+properties:
+  missionId:
+    $ref: MissionId.yaml
+    description: The Mission, the one the request named.
+    x-derived:
+      rule: The missionId of the request, which selected the Mission.
+      inputs:
+        - MissionHead.missionId
+  records:
+    type: array
+    description: The Mission-level rows of the log in file order; empty when the log holds none or is absent.
+    items:
+      $ref: MissionEventRecord.yaml
+    x-derived:
+      rule: The rows of the status log that parse_diary skips as non-lane rows, in file order.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: _is_non_lane_row
+examples:
+  - $ref: ../examples/MissionHistory.lifecycle.yaml

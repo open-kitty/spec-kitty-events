@@ -1,0 +1,36 @@
+get:
+  operationId: getMissionHistory
+  summary: Get the Mission-level records of one Mission.
+  description: >-
+    Returns the Mission-level rows of the Mission's status log, as recorded and in the order of the log:
+    every row that is no work-package lane transition, annotation or operational fact (an envelope row
+    with an event_type, such as MissionCreated, SpecifyCompleted, WPCreated or DecisionPointOpened, and a
+    retrospective row). Events does not interpret them: no row is folded, deduplicated or ranked, and no
+    status is derived from them. A Mission whose log holds no such row, or has no log, is answered with
+    empty records. Core's meta.json is not read for these records: a date Core keeps only there (when a
+    Mission was accepted, merged or discarded) is not a record and is not served. The Mission is selected
+    by its missionId only, in the Mission directory the caller names (missionDirectory); the service
+    resolves no layout to find its log. A log that cannot be read whole is refused with 500, as the Mission overview is,
+    and a log written for Events 12 (a lane row without a definition) with 422 EVENTS_12_LOG.
+  tags:
+    - Missions
+  parameters:
+    - $ref: ../parameters/MissionId.yaml
+    - $ref: ../parameters/MissionDirectory.yaml
+  responses:
+    '200':
+      description: The Mission-level records of the Mission.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/MissionHistory.yaml
+    '400':
+      $ref: ../responses/MissionDirectoryRefused.yaml
+    '404':
+      $ref: ../responses/MissionHistoryNotFound.yaml
+    '422':
+      $ref: ../responses/Events12Ledger.yaml
+    '500':
+      $ref: ../responses/WorkPackageHistoryUnreadable.yaml
+    default:
+      $ref: ../../_shared/responses/Problem.yaml

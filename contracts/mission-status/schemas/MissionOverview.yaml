@@ -1,15 +1,37 @@
 title: MissionOverview
 description: >-
-  The overview of one Mission: its identity, branch shape, work package counts, progress,
-  lifecycle state and the position of its event log. The fields are defined in MissionHead;
-  this schema closes them, so a record with any other property is invalid. displayNumber is
-  display-only and is never an identifier.
+  The overview of one Mission: its identity as created, whether its status log was read, the latest
+  recorded state of each work package, a count of those states and the position of its event log. The
+  fields are defined in MissionHead; this schema closes them, so a record with any other property is
+  invalid. displayNumber is display-only and is never an identifier.
+  The record members are served only when ledger is read: the condition below holds each of them null
+  when the log was not read (unreadable, events_12).
 type: object
 allOf:
   - $ref: MissionHead.yaml
 unevaluatedProperties: false
+if:
+  required:
+    - ledger
+  properties:
+    ledger:
+      const: read
+else:
+  properties:
+    workPackages:
+      const: null
+    stateCounts:
+      const: null
+    wpTotal:
+      const: null
+    lastTransitionEventId:
+      const: null
+    transitionCount:
+      const: null
+    streamCursor:
+      const: null
 examples:
   - $ref: ../examples/MissionOverview.populated.yaml
   - $ref: ../examples/MissionOverview.sparse.yaml
-  - $ref: ../examples/MissionOverview.provisional.yaml
-  - $ref: ../examples/MissionOverview.discarded.yaml
+  - $ref: ../examples/MissionOverview.unreadable.yaml
+  - $ref: ../examples/MissionOverview.referenced.yaml

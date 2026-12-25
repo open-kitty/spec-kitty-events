@@ -1,0 +1,22 @@
+title: StateCounts
+description: >-
+  The number of work packages that hold each recorded state, keyed by the state's name as written (a
+  StateName), in code-point order
+  of the name. Only names that are held appear, so the object is empty when no work package holds a
+  state. A count of names, never a classification: the same name under two lifecycles is one key, and
+  the name says nothing about which lifecycle it belongs to.
+type: object
+additionalProperties:
+  type: integer
+  minimum: 1
+  description: The number of work packages whose latest recorded state is the key.
+  x-derived:
+    rule: The number of work packages of the reduced status diary whose last applied lane row entered this state.
+    inputs:
+      - path: src/spec_kitty_events/diary.py
+        symbol: reduce_parsed
+examples:
+  - {}
+  - accepted: 1
+    done: 2
+    investigating: 1

@@ -1,0 +1,185 @@
+title: ProgressionOutcomeFactRecord
+description: >-
+  A progression attempted after an occurrence or a request, taken or refused, with its guard outcomes and the definition it was evaluated under. Whether a fact keeps to the lane rows it names is record consistency, reported in the anomalies and never refused.
+type: object
+allOf:
+  - $ref: OperationalFactRecordHead.yaml
+required:
+  - payload
+properties:
+  factType:
+    const: progression_outcome
+    description: The fact type, progression_outcome.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: ProgressionOutcomeFact.fact_type
+  definition:
+    $ref: DefinitionReference.yaml
+    description: The definition the progression was evaluated under; always present on a progression outcome.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: ProgressionOutcomeFact.definition
+  payload:
+    type: object
+    additionalProperties: false
+    description: >-
+      The progression-outcome payload. The payload as the package writes the row (an unset optional member is absent, never null); each text value is human text, so a host path inside it is replaced by `[path]` and an e-mail address by `[email]`.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: ProgressionOutcomeFact.payload
+    required:
+      - occurrence
+      - transition
+      - result
+      - guard_outcomes
+    properties:
+      occurrence:
+        type: string
+        minLength: 1
+        description: What prompted the progression, for example landed or requested.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: ProgressionOutcomePayload.occurrence
+      from_state:
+        $ref: StateName.yaml
+        description: The state held when the progression was evaluated; absent for none.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: ProgressionOutcomePayload.from_state
+      transition:
+        type: object
+        additionalProperties: false
+        required:
+          - to
+          - event
+        description: The transition the progression attempted.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: ProgressionOutcomePayload.transition
+        properties:
+          to:
+            $ref: StateName.yaml
+            description: The state it would move to.
+            x-source:
+              path: src/spec_kitty_events/operational_fact.py
+              symbol: ProgressionTransition.to
+          event:
+            type: string
+            minLength: 1
+            description: The definition's event that names the move.
+            x-source:
+              path: src/spec_kitty_events/operational_fact.py
+              symbol: ProgressionTransition.event
+      result:
+        type: string
+        minLength: 1
+        description: >-
+          Whether the move was taken or refused: taken or refused. Any other text is a value a later
+          producer wrote, recorded as written and reported in the anomalies (value_unknown, path
+          payload.result).
+        examples:
+          - taken
+          - refused
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: ProgressionOutcomePayload.result
+      reason:
+        type: string
+        minLength: 1
+        description: Why, when Core recorded a reason; absent otherwise.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: ProgressionOutcomePayload.reason
+      guard_outcomes:
+        type: array
+        description: The guards Core evaluated, in the order it recorded them; empty when it recorded none.
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: ProgressionOutcomePayload.guard_outcomes
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - guard
+            - result
+          description: The outcome of one guard Core evaluated.
+          x-source:
+            path: src/spec_kitty_events/operational_fact.py
+            symbol: GuardOutcome
+          properties:
+            guard:
+              type: string
+              minLength: 1
+              description: The guard.
+              x-source:
+                path: src/spec_kitty_events/operational_fact.py
+                symbol: GuardOutcome.guard
+            result:
+              type: string
+              minLength: 1
+              description: >-
+                What the guard found: pass, fail or indeterminate. Any other text is a value a later
+                producer wrote, recorded as written and reported in the anomalies (value_unknown, path
+                payload.guard_outcomes.<i>.result).
+              examples:
+                - pass
+                - fail
+                - indeterminate
+              x-source:
+                path: src/spec_kitty_events/operational_fact.py
+                symbol: GuardOutcome.result
+            blocking:
+              type: boolean
+              description: Whether the guard was blocking; absent when not recorded.
+              x-source:
+                path: src/spec_kitty_events/operational_fact.py
+                symbol: GuardOutcome.blocking
+            findings:
+              type: array
+              description: The guard's findings; absent when not recorded.
+              x-source:
+                path: src/spec_kitty_events/operational_fact.py
+                symbol: GuardOutcome.findings
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - message
+                description: One finding of the guard evaluation.
+                x-source:
+                  path: src/spec_kitty_events/operational_fact.py
+                  symbol: GuardFinding
+                properties:
+                  message:
+                    type: string
+                    minLength: 1
+                    description: What the finding says.
+                    x-source:
+                      path: src/spec_kitty_events/operational_fact.py
+                      symbol: GuardFinding.message
+                  path:
+                    type: string
+                    minLength: 1
+                    description: Where it applies; absent when not recorded.
+                    x-source:
+                      path: src/spec_kitty_events/operational_fact.py
+                      symbol: GuardFinding.path
+                  severity:
+                    type: string
+                    minLength: 1
+                    description: Its severity, as Core named it; absent when not recorded.
+                    x-source:
+                      path: src/spec_kitty_events/operational_fact.py
+                      symbol: GuardFinding.severity
+      lane_event_id:
+        type: string
+        minLength: 1
+        pattern: '^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])'
+        description: The lane row that carried a taken move; absent when it names none (a refused move writes no lane row).
+        x-source:
+          path: src/spec_kitty_events/operational_fact.py
+          symbol: ProgressionOutcomePayload.lane_event_id
+unevaluatedProperties: false
+examples:
+  - $ref: ../examples/OperationalFactRecord.progression-taken.yaml
+  - $ref: ../examples/OperationalFactRecord.progression-refused.yaml

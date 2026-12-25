@@ -1,0 +1,68 @@
+title: HistoryFactAnomaly
+description: >-
+  An operational fact the record cannot keep consistent with the lane rows or with another fact of the
+  same eventId. The fact stays in the records (except a disagreeing duplicate, which is not kept and is
+  given in record).
+type: object
+additionalProperties: false
+required:
+  - subject
+  - reason
+  - eventId
+  - factType
+  - laneEventId
+  - record
+properties:
+  subject:
+    type: string
+    const: operational_fact
+    description: What the anomaly is about; operational_fact for a fact row.
+    x-derived:
+      rule: The constant operational_fact for an anomaly the package reports about an operational fact.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: _fact_anomaly
+  reason:
+    $ref: HistoryAnomalyReason.yaml
+    description: Why the fact is reported; any reason but discontinuous, fact_type_unknown and value_unknown (HistoryFactReadingAnomaly).
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _fact_anomaly
+  eventId:
+    type: string
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    description: The fact's event_id.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _fact_anomaly
+  factType:
+    type: string
+    enum:
+      - admission
+      - contribution_boundary
+      - landing
+      - progression_outcome
+    description: The type of the fact.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _fact_anomaly
+  laneEventId:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    description: The lane row the fact's payload names, or null when it names none.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _fact_anomaly
+  record:
+    oneOf:
+      - $ref: AdmissionFactRecord.yaml
+      - $ref: ContributionBoundaryFactRecord.yaml
+      - $ref: LandingFactRecord.yaml
+      - $ref: ProgressionOutcomeFactRecord.yaml
+      - type: 'null'
+    description: For duplicate_event_id_disagrees, the row that was not kept, as written, so that the reports of several are told apart; null otherwise.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _fact_anomaly

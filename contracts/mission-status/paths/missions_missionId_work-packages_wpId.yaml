@@ -1,16 +1,17 @@
 get:
   operationId: getWorkPackage
-  summary: Read one work package of a Mission in full.
+  summary: Read the latest recorded state of one work package of a Mission.
   description: >-
-    Returns the authored plan, the resolved state, the review evidence, the readiness and the
-    status history of one work package. The prompt body is included only when includePrompt is
-    true. An unknown Mission or an unknown work package is a 404.
+    Returns the latest recorded state of one work package, the same members as its entry in the Mission
+    overview's workPackages; its rows are read on the work package history route. An unknown Mission or
+    an unknown work package is a 404. Not served yet: the service answers 404 here like any unknown path
+    until the detail routes are built (spec-kitty-events#385).
   tags:
     - Missions
   parameters:
     - $ref: ../parameters/MissionId.yaml
+    - $ref: ../parameters/MissionDirectory.yaml
     - $ref: ../parameters/WpId.yaml
-    - $ref: ../parameters/IncludePrompt.yaml
   responses:
     '200':
       description: The work package.
@@ -18,6 +19,8 @@ get:
         application/json:
           schema:
             $ref: ../schemas/WorkPackage.yaml
+    '400':
+      $ref: ../responses/MissionDirectoryRefused.yaml
     '404':
       $ref: ../../_shared/responses/Problem.yaml
     default:

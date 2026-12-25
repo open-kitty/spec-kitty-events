@@ -1,0 +1,41 @@
+title: DefinitionReference
+description: >-
+  The lifecycle definition a row was made under: the lifecycle's id, the Mission Type definition Core
+  recorded at create, and that definition's fingerprint. Three opaque texts, each non-empty and
+  printable, with no surrounding whitespace; Events checks their form only and never consults Charter
+  (open-kitty/wayfinder ADR-0008 §3, §7). Every lane row this release reads carries one.
+type: object
+additionalProperties: false
+required:
+  - lifecycleId
+  - definitionRef
+  - revision
+properties:
+  lifecycleId:
+    type: string
+    minLength: 1
+    pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+    description: The lifecycle's id, the row's definition.lifecycle_id.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: DefinitionRef.lifecycle_id
+  definitionRef:
+    type: string
+    minLength: 1
+    pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+    description: The Mission Type definition the row was made under, the row's definition.definition_ref.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: DefinitionRef.definition_ref
+  revision:
+    type: string
+    minLength: 1
+    pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+    description: That definition's fingerprint (Core writes sha256 and a hex digest), the row's definition.revision.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: DefinitionRef.revision
+examples:
+  - lifecycleId: research-inquiry
+    definitionRef: kitty-specs/044-crossroads/mission-type/
+    revision: 'sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d'

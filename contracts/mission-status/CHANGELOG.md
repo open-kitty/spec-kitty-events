@@ -3,6 +3,177 @@
 All notable changes to the `mission-status` contract are recorded here, newest first. The
 module version is the `info.version` of `openapi.yaml`.
 
+## 1.0.1-SNAPSHOT
+
+Records and factual views
+([spec-kitty-events#380](https://github.com/open-kitty/spec-kitty-events/issues/380), part of the
+Events 13 mission; it consumes the package's #377 and #379 and ships with package `13.0.0`). Not yet
+released. `1.0.0-SNAPSHOT` shipped inside the `service-v0.1.0-rc.5` pre-release, so by the versioning
+rule in [`contracts/README.md`](../README.md) (pre-final-release line `1.0.Z`) this change opens
+`1.0.1-SNAPSHOT` instead of rewriting it. A consumer pinned to `rc.5` keeps the old bundle until it
+moves its pin. **Every change below is an intentional behaviour change, not a compatible extension.**
+
+Three Operator rulings of 25 December 2026 decide it. "Records + factual views": the read service serves
+what the status log records (per-work-package history, the latest recorded state of each work package
+with its definition, a count of those states, the Mission-level rows as recorded and a complete change
+feed) and derives nothing a lifecycle executor decides. "Require definition, we will not support 12.x
+versions anymore": a status log holding a lane row without a `definition` was written for Events 12 and
+is not read. "The caller passes the ledger path": the read service resolves nothing of Core's layout to
+find a Mission's status log; the caller names the Mission directory. Events records and does not adjudicate (open-kitty/wayfinder ADR-0008 §3); interpreting an
+undertaking's states, deciding its progress and its next action are Core's.
+
+### What breaks
+
+Read against `1.0.0-SNAPSHOT`:
+
+- **The caller names the ledger.** `GET /missions/{missionId}/history`,
+  `GET /missions/{missionId}/work-packages/{wpId}/history` (and the unserved `getMission` and
+  `getWorkPackage`) take a required query parameter `missionDirectory` (`MissionDirectory`): the
+  Mission directory whose `status.events.jsonl` is read, relative to the project root, as a write's
+  `RequestContext.missionDirectory` names it. The directory must hold a `meta.json` whose `mission_id`
+  is the `missionId` asked for; otherwise the Mission is unknown (404). Absent or not of the form (an
+  empty, `.` or `..` segment, a backslash, a control character or any of `< > : " | ? *`): **400
+  `invalid_mission_directory`** (`MissionDirectoryRefusal`, response `MissionDirectoryRefused`).
+  `GET /events` takes `missionDirectory` with `missionId` (the two go together; either without the
+  other, or a malformed one, is 400 with the new `StreamRefusal` code `invalid_mission_directory`). The
+  service no longer resolves the Mission's coordination topology: no stored `topology`, no
+  `coordination_branch`, no `lanes.json`, no `.worktrees/<slug>-<mid8>-coord` directory. The listing
+  reads the status log beside each `meta.json` under `kitty-specs/`, and so does an unscoped stream.
+  The per-Mission routes no longer scan every Mission for the id, so `mission_id_duplicate` is
+  written by the listing only.
+- **Events 12 logs are refused.** A Mission whose status log holds any lane row without a
+  `definition` (a mixed log included) is listed with `ledger: events_12` and every record member
+  null; its history routes and its scoped event stream answer **422 `EVENTS_12_LOG`**
+  (`Events12Refusal`, response `Events12Ledger`), whose detail says the log was written for Events 12
+  and must be read with an Events 12.x release. The log is neither served raw nor folded. The 12.x lane
+  fold, its seed and force rules and the approved-departure ordering are gone.
+- `MissionHead` (and so `MissionOverview` and `MissionDetail`) is rewritten to the record. It serves the
+  Mission's identity from `meta.json` (`missionId`, `mid8`, `slug`, `friendlyName`, `displayNumber`,
+  `missionType`, `targetBranch`, `createdAt`), the new `ledger` (`LedgerState`: `read`, `unreadable`,
+  `events_12`), `workPackages` (each a `WorkPackageSummary`: `wpId`, `state`, `definition`,
+  `lastEventId`, `lastTransitionAt`, as the last applied lane row wrote them), `stateCounts`, `wpTotal`,
+  `lastTransitionEventId`, `transitionCount` and `streamCursor`. `1.0.0`'s `lastEventId` and
+  `eventCount` are renamed `lastTransitionEventId` and `transitionCount`: they name and count
+  lane-transition rows only, so a Mission whose log holds Mission-level rows and no lane row reads
+  `transitionCount: 0` with a `streamCursor` past those rows, not "nothing recorded". The record members
+  (`workPackages`, `stateCounts`, `wpTotal`, `lastTransitionEventId`, `transitionCount`,
+  `streamCursor`) are served only when `ledger` is `read`; when it is `unreadable` or `events_12` each is
+  **null** (nothing was read, so no empty list, zero count or cursor at offset 0 with the empty-input
+  digest, which means "an empty log", stands in for it). `MissionOverview` and `MissionDetail` state
+  this as a condition on `ledger`. Removed members: `lifecycleStatus`, `progress`,
+  `nextAction`, `statusLaneCounts`, `blockedCount`, `topology`, `lastActivityAt`, `acceptedAt`,
+  `mergedAt`, `discardedAt`, and from `MissionDetail` `phases`, readiness and staleness. No log of this
+  repository records an acceptance, a merge or a discard as a row, so the `meta.json` dates are not
+  served (they are not part of the status record).
+- A row's `at` is served as written everywhere (`lastTransitionAt`, the history records, the stream):
+  the records are ordered by it as text. An offset-less `at` is no longer nulled or dropped.
+- The event stream (`GET /events`) is a complete feed of the rows, in log order, without
+  deduplication and without folding. Its events are `transition` (`TransitionEvent`, the record as the
+  history route serves it), `operational-fact` (`OperationalFactEvent`), `annotation`
+  (`AnnotationEvent`), `mission-event` (`MissionLevelEvent`), `log-truncated` and `mission-dropped`
+  (`MissionDroppedEvent`). `status-transition` (`StatusTransitionEvent`) and `mission-lifecycle`
+  (`MissionLifecycleEvent`) are removed. Annotations and Mission-level rows of any type, which were
+  dropped, are forwarded. A fact of a `fact_type` the reader does not know is forwarded with
+  `record: null` and its `readingReports` (`OperationalFactEvent.readingReports`, required, empty when
+  reading reported nothing). When the stream stops carrying a Mission it sends `mission-dropped` with the
+  code (`EVENTS_12_LOG`, `ledger_unparseable`, `ledger_unreadable`, `mission_vanished`,
+  `projection_refused`): on a Mission-scoped stream as its last event, on an unscoped one for that
+  Mission while the others go on. A row whose members cannot be served is no longer skipped while the
+  stream goes on past it: it ends the Mission on the stream with `projection_refused`. The values of a
+  Mission-level row are redacted one by one (a secret-shaped text is served as null), on the stream and
+  on the Mission history route alike, so one such value no longer refuses the whole Mission history.
+  Each log is read whole once when the stream starts watching it, and an unscoped stream does not
+  watch an Events 12 log. The cursor and its resume semantics are unchanged. This closes the stream gap of
+  [spec-kitty-events#385](https://github.com/open-kitty/spec-kitty-events/issues/385).
+- Removed paths: `/project` (`Project`, `ProjectHealth`), `/drift` (`DriftReport` and its
+  vocabularies), `/ops/invocations` (`OpsInvocation` and its vocabularies), `/missions/{missionId}/artifacts`
+  and `/artifacts/content` (`ArtifactListing`, `ArtifactContent` and their vocabularies), and
+  `/missions/{missionId}/work-packages/{wpId}/detail` (`WorkPackageDetail`, `DependencyRef`): none of
+  them serves a record of the status log. Removed vocabularies: `StatusLane`, `LifecycleStatus`,
+  `Topology`, `ChangeState`; removed schemas that carried the derived views: `MissionProgress`,
+  `StatusLaneCounts`, `MissionPhase`, `Readiness`, `Staleness`, `LaneComparison`, `HistoryEntry`,
+  `Subtask`, `SubtaskProgress`, `Review`, `ReviewCycle`, `ReviewOverride`, `ReviewResult`,
+  `ReviewVerdict`, `Assignment`, `Cancellation`, `Workspace`, `OwnedFile`, `Authored` and the artifact
+  references. Their enum pins are removed.
+- The unserved #385 schemas `WorkPackage` and `MissionDetail` are stripped to their recorded members:
+  `WorkPackage` is a `WorkPackageSummary`; `MissionDetail` is a `MissionHead`.
+- `getWorkPackage` (`GET /missions/{missionId}/work-packages/{wpId}`, still unserved) lost its
+  `includePrompt` query parameter (`IncludePrompt`, removed) and its `1.0.0` body members: `title`,
+  `phaseLabel`, `authored`, `ownedFiles`, `dependencies`, `requirementRefs`, `executionMode`,
+  `taskType`, `priority`, `mergeTargetBranch`, `trackerRefs`, `statusLane`, `assignment`, `subtasks`,
+  `subtaskProgress`, `implementerOfRecord`, `forceCount`, `actor`, `cancellation`, `readiness`,
+  `readyToStart`, `review`, `history` and `staleness`. Its body is now a `WorkPackageSummary`
+  (`wpId`, `state`, `definition`, `lastEventId`, `lastTransitionAt`); the rows of a work package are on
+  the work package history route. It takes the new `missionDirectory` like every per-Mission route.
+
+### Added
+
+- `GET /missions/{missionId}/history` (`getMissionHistory`): the Mission-level rows of the log as
+  recorded (an envelope row with an `event_type`, such as `MissionCreated`, `DecisionPointOpened` or
+  `WPCreated`, and a retrospective row), in log order (`MissionHistory` of `MissionEventRecord`:
+  `eventId`, `eventType`, `at`, `row`). Explicitly recorded Mission-level outcomes and decisions are
+  served here as records; nothing is inferred from them. 404 `not_found` (`MissionHistoryNotFound`);
+  422 `EVENTS_12_LOG`.
+- `GET /missions/{missionId}/work-packages/{wpId}/history` (`getWorkPackageHistory`): the lane rows the
+  record keeps for one work package, applied or not, and its operational facts, in `(at, eventId)`
+  order, with the anomalies the record reports for it (`WorkPackageHistory`). 404 `not_found`
+  (`WorkPackageHistoryRefusal`, response `WorkPackageHistoryNotFound`) for an unknown or ill-formed
+  Mission id, an ill-formed work package id or a work package with no lane row and no fact row; 422
+  `EVENTS_12_LOG`; 500 with the overview's codes (response `WorkPackageHistoryUnreadable`).
+- The schemas `MissionDirectory`, `MissionDirectoryRefusal` and `MissionDroppedEvent`, the parameters
+  `MissionDirectory` and `EventsMissionDirectory`, and the response `MissionDirectoryRefused`.
+- The schemas `LedgerState`, `StateName` (an open state name: non-empty, no whitespace, no control or
+  other non-printable character), `DefinitionReference` (`lifecycleId`, `definitionRef`, `revision`;
+  like `StateName` and the fact records' names, its patterns spell whitespace out and anchor the end
+  with `(?![\s\S])`, as the producer contract does, so Python and Java validators agree),
+  `StateCounts`, `HistoryTransitionRecord` (`kind: transition`, `fromState` null for no state held,
+  `definition` required, `reason` redacted as human text, `reviewVerdict`, `policyMetadata`),
+  `OperationalFactRecordHead` and the four fact records `AdmissionFactRecord`,
+  `ContributionBoundaryFactRecord`, `LandingFactRecord` and `ProgressionOutcomeFactRecord` (the payload
+  keeps the row's own member names), `HistoryTransitionAnomaly`, `HistoryFactAnomaly`,
+  `HistoryFactReadingAnomaly` and the closed `HistoryAnomalyReason` (`discontinuous`,
+  `duplicate_event_id_disagrees`, `lane_event_id_unknown`, `taken_without_lane_event_id`,
+  `refused_with_lane_event_id`, `event_id_shared_with_lane_row`, `fact_type_unknown`,
+  `value_unknown`), `MissionHistory`, `MissionEventRecord`, `Events12Refusal`, and the stream events
+  `TransitionEvent`, `OperationalFactEvent`, `AnnotationEvent` and `MissionLevelEvent`. Enum pin
+  `LedgerState`.
+- Fact rows are read tolerantly, as the package's reader reads them (`operational_fact.read_fact`, the
+  Operator's decision of 24 December 2026): a member the reader does not know is ignored; a row of an
+  unknown `fact_type` is not recorded and is reported (`fact_type_unknown`, with the row as written);
+  an unknown text in a closed member (`decision`, `result`, a guard's `result`) is reported
+  (`value_unknown`, with its `path` and `value`) and the fact is served with it as written. A
+  malformed member the reader knows still refuses the log with `ledger_unparseable`.
+- The service reads a log as the package does in two more places. An annotation's subtask statuses
+  are open names under the state-name form rule (`open_state_name`, #382), not the closed lane
+  vocabulary: a log with a subtask status such as `drafted` is read, not refused. A row with no `kind`,
+  no Mission-level marker and no `definition` is an Events 12 row whatever else it lacks (the package
+  sets it aside on `definition` alone), so its Mission is listed `events_12`, not refused as
+  unparseable. And a malformed row refuses the log as unparseable even when an Events 12 row comes
+  before it, because `parse_diary` raises on the malformed row before it refuses the Events 12 one.
+
+### Changed
+
+- `HistoryTransitionRecord.reason` states that a forced row with a null or blank `reason` is served
+  and folded like any other, never dropped or reported (Operator ruling of 25 December 2026: Events
+  records `force` and `reason` as written). The service already behaved so; this is description
+  only.
+
+### Provisional
+
+- `TransitionEvent.streamCursor`, `OperationalFactEvent.streamCursor`, `AnnotationEvent.streamCursor`
+  and `MissionLevelEvent.streamCursor` are provisional like `StreamCursor` itself (#5528), as
+  `streamCursor` was on the two events they replace.
+
+### How the state is reconstructed
+
+The latest recorded state is the package's `spec_kitty_events.diary.reduce` over referenced rows:
+duplicate `event_id`s keep their canonical-minimum row (disagreeing duplicates are reported), the rows
+are ordered by `(at, event_id)` as text, and a row applies when its `from_lane` names the state the
+record holds (null for none): record-level continuity only, with no lane-transition legality. A work
+package with annotations and no applied row is listed with no state. `stateCounts` counts the states
+held, by name as written, never classified. The service's goldens are checked against `diary.reduce`
+(`tests/test_read_service_goldens.py`).
+
 ## 1.0.0-SNAPSHOT
 
 Initial entry. This version is not yet released: an unreleased contract version carries the `-SNAPSHOT`

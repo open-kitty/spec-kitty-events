@@ -1,0 +1,4 @@
+code: EVENTS_12_LOG
+detail: "EVENTS_12_LOG: this log was written for Events 12: its status rows carry no definition. spec-kitty-events 13 reads only rows that carry definition; read this log with a spec-kitty-events 12.x release."
+status: 422
+title: The Mission's status log was written for Events 12.

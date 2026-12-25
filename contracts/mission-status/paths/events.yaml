@@ -6,17 +6,20 @@ get:
     stream of named events, so the stream is documented here as a convention; the schema of the
     200 response is the schema of the data field of each event, not of the whole body.
 
-    Event names and data schemas. There are exactly three event names, each with one data
-    schema, and no other event name is ever sent:
+    Event names and data schemas. There are exactly six event names, each with one data schema,
+    and no other event name is ever sent:
 
-    - `status-transition` -> StatusTransitionEvent: a work package changed status lane.
-    - `mission-lifecycle` -> MissionLifecycleEvent: the Mission was created, or a planning phase started or completed.
+    - `transition` -> TransitionEvent: a lane-transition row was appended.
+    - `operational-fact` -> OperationalFactEvent: an operational-fact row was appended.
+    - `annotation` -> AnnotationEvent: an annotation row was appended.
+    - `mission-event` -> MissionLevelEvent: a Mission-level row was appended (an envelope row with an event_type, or a retrospective row).
     - `log-truncated` -> LogTruncatedEvent: the Mission's event log shrank or changed; resynchronise.
+    - `mission-dropped` -> MissionDroppedEvent: the stream no longer carries the Mission, and code says why.
 
     Framing. Each event is sent as an `event:` line with the event name, an `id:` line with the
     StreamCursorString of the event, a `data:` line with the JSON of the data schema, and a blank
     line. The id is the same string the streamCursor parameter and the Last-Event-ID header
-    accept. Two kinds of event carry no `id:` line, so that a browser's automatic Last-Event-ID
+    accept. A mission-dropped event carries no `id:` line. Two other kinds of event carry no `id:` line, so that a browser's automatic Last-Event-ID
     never holds a position that cannot be resumed from. Every event of an unscoped stream (no
     missionId) is sent without an `id:` line, because a cursor is a position in one Mission's log
     and the unscoped stream interleaves Missions. A log-truncated event is sent without an `id:`
@@ -24,15 +27,39 @@ get:
     from it would replay the whole log; the cursor stays inside its data. A heartbeat is a comment
     line, `: heartbeat`, sent every 30 seconds; it carries no data and is not an event.
 
-    Projection. Raw rows of the Mission's event log never appear. Only a status transition and
-    seven lifecycle types (MissionCreated, SpecifyStarted, SpecifyCompleted, PlanStarted,
-    PlanCompleted, TasksStarted, TasksCompleted) are forwarded; annotation rows, decision-point
-    rows, retrospective rows, reviewer self-approval rows, work package creation rows and every
-    unknown row are dropped, never forwarded. The seven lifecycle types are owned by this
-    contract and are a subset of the runtime's twelve; a type added upstream later is dropped.
+    A complete feed of the rows. Every row appended to a Mission's status log is forwarded, in the
+    order of the log, as the record it is: a lane-transition row, an operational fact, an annotation,
+    or a Mission-level row. Nothing is folded, deduplicated, filtered by lane or interpreted: a row the
+    record's fold does not apply, and a row that repeats an earlier event_id, are forwarded as
+    appended. An operational-fact row of a fact_type this reader does not know is forwarded too, with
+    no record and with what reading it reported (readingReports). Which rows apply and which state a
+    work package holds is read from the overview (MissionHead.workPackages) and the work package
+    history route, which read the same rows the same way. The records carry the same shapes and the
+    same redaction as the history routes; the values of a Mission-level row are redacted one by one.
+    Only two kinds of line are not forwarded, and neither is passed over in silence: a JSON object
+    that is no usable row of any kind is skipped and the stream stays open (the history routes refuse
+    the log for it, LEDGER_UNPARSEABLE); a blank line, a line that is not a JSON object, or a row
+    without a definition ends the Mission on the stream. When the stream stops carrying a Mission it
+    says so with a mission-dropped event that names the code: EVENTS_12_LOG, ledger_unparseable,
+    ledger_unreadable or mission_vanished for what the feed found in the log, and projection_refused
+    for a row whose members cannot be served (a value shaped like a host path, an address or a secret
+    where the contract has no redaction for it). That row is not sent and the stream does not go on
+    past it: a Mission-scoped stream ends after the mission-dropped event, so the last id the client
+    holds is the one before the row, and an unscoped stream sends nothing more of that Mission.
 
-    Scope and ordering. With missionId the stream carries that Mission only; a missionId that
-    names no Mission is answered with 404 before any event is sent. Without it the
+    Events 12 logs. A Mission whose log holds a lane row without a definition was written for Events
+    12, which this release does not read: a Mission-scoped stream of it is refused before any event
+    with 422 and the code EVENTS_12_LOG. Each log is read whole once, when the stream starts watching
+    it, and an unscoped stream does not watch an Events 12 log at all (an EVENTS_12_LOG diagnostic is
+    written once), so it never forwards rows appended to one. A row without a definition appended
+    later ends a Mission-scoped stream and drops the Mission from an unscoped one, with a
+    mission-dropped event whose code is EVENTS_12_LOG.
+
+    Scope and ordering. With missionId the stream carries that Mission only, read from the
+    Mission directory the caller names in missionDirectory (the two go together; either without the
+    other is refused with 400 invalid_mission_directory); a missionId that names no Mission in that
+    directory is answered with 404 before any event is sent. An unscoped stream follows the Mission
+    directories the listing names. Without it the
     stream carries every Mission, live only: it never replays and no cursor can be used. A new
     connection without a cursor is live only from the moment it connects. Order is guaranteed
     per Mission, in the order of that Mission's log; there is no order across Missions, and a
@@ -54,16 +81,15 @@ get:
     then resynchronises as below.
 
     Consumer actions. On log-truncated, discard the stored cursor of that Mission, read the
-    Mission detail again, and resume from the streamCursor of that detail; the cursor inside the
+    Mission's overview again, and resume from the streamCursor of that overview; the cursor inside the
     event is only the reset one, offset 0 with the digest of the empty input. A value inside a
-    known kind that a consumer does not know, such as an unlisted eventType, is treated as
-    unknown and is not a failure; the schemas stay closed, so a producer must not send one.
+    known kind that a consumer does not know is treated as unknown and is not a failure; the
+    schemas stay closed, so a producer must not send one.
 
     Provisional. These parts are provisional: the framing of the stream and which events carry an id line, the text form of the cursor, the rule that
     streamCursor wins over Last-Event-ID, the HTTP status of each refusal and the heartbeat
     interval are conventions owned by this contract; the tail reader has no text form of a
-    cursor and no transport. They are open on #5528 and may change before release. No emitter,
-    server or transport exists yet: this describes a stream that a later change implements.
+    cursor and no transport. They are open on #5528 and may change before release.
   x-provisional:
     open_decision: >-
       The framing of the stream (the event:, id: and data: lines and the blank line), which events
@@ -75,6 +101,7 @@ get:
     - Events
   parameters:
     - $ref: ../parameters/EventsMissionId.yaml
+    - $ref: ../parameters/EventsMissionDirectory.yaml
     - $ref: ../parameters/EventsStreamCursor.yaml
     - $ref: ../parameters/LastEventId.yaml
   responses:
@@ -87,16 +114,21 @@ get:
           schema:
             description: >-
               The schema of the data field of one event. The event name selects which of the
-              three schemas applies, as listed in the description of the operation.
+              six schemas applies, as listed in the description of the operation.
             oneOf:
-              - $ref: ../schemas/StatusTransitionEvent.yaml
-              - $ref: ../schemas/MissionLifecycleEvent.yaml
+              - $ref: ../schemas/TransitionEvent.yaml
+              - $ref: ../schemas/OperationalFactEvent.yaml
+              - $ref: ../schemas/AnnotationEvent.yaml
+              - $ref: ../schemas/MissionLevelEvent.yaml
               - $ref: ../schemas/LogTruncatedEvent.yaml
+              - $ref: ../schemas/MissionDroppedEvent.yaml
     '400':
       $ref: ../responses/StreamRefused.yaml
     '404':
       $ref: ../../_shared/responses/Problem.yaml
     '409':
       $ref: ../responses/StreamRefused.yaml
+    '422':
+      $ref: ../responses/Events12Ledger.yaml
     default:
       $ref: ../../_shared/responses/Problem.yaml

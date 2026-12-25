@@ -1,0 +1,11 @@
+actor:
+  profile: null
+  role: null
+  tool: claude
+at: '2026-12-24T10:02:30+00:00'
+definition: null
+eventId: 01JQPFT0000000000000000F02
+factType: contribution_boundary
+kind: operational_fact
+payload:
+  contribution_id: WP01-c2

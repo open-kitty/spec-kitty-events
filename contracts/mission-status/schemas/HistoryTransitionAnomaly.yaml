@@ -1,0 +1,59 @@
+title: HistoryTransitionAnomaly
+description: >-
+  A lane-transition row the record did not apply (discontinuous) or did not keep
+  (duplicate_event_id_disagrees, with a null stateInForce). The names are as written.
+type: object
+additionalProperties: false
+required:
+  - subject
+  - reason
+  - eventId
+  - fromState
+  - toState
+  - stateInForce
+properties:
+  subject:
+    type: string
+    const: transition
+    description: What the anomaly is about; transition for a lane-transition row.
+    x-derived:
+      rule: The constant transition for an anomaly the package reports about a lane-transition row.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: _anomaly
+  reason:
+    $ref: HistoryAnomalyReason.yaml
+    description: Why the row was not applied or not kept; discontinuous or duplicate_event_id_disagrees.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _anomaly
+  eventId:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The row's event_id.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _anomaly
+  fromState:
+    oneOf:
+      - $ref: StateName.yaml
+      - type: 'null'
+    description: The state the row leaves, as written; null for no state held.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _anomaly
+  toState:
+    $ref: StateName.yaml
+    description: The state the row enters, as written.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _anomaly
+  stateInForce:
+    oneOf:
+      - $ref: StateName.yaml
+      - type: 'null'
+    description: The state the record held when it met a discontinuous row (null for none); null for a disagreeing duplicate.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: _anomaly
