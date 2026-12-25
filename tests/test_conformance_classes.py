@@ -1,5 +1,5 @@
 """Conformance class assertion: parametrized over every fixture in the
-eight-class taxonomy, asserts each fixture's expected outcome (and the
+class-taxonomy taxonomy, asserts each fixture's expected outcome (and the
 ``expected_error_code`` for invalid fixtures).
 
 The fixtures are listed by the shared test-only lister
@@ -39,21 +39,19 @@ from tests.support.class_taxonomy import (
 from tests.support.class_verdict import class_verdict
 
 
-# Eight named classes (canonical order matches the contract).
+# The taxonomy classes (six since 13.0.0, #396: the unknown-lane and legacy lane-mapping classes went with the closed lane vocabulary).
 EIGHT_CLASSES: tuple[str, ...] = (
     "envelope_valid_canonical",
     "envelope_valid_historical_synthesized",
-    "envelope_invalid_unknown_lane",
     "envelope_invalid_forbidden_key",
     "envelope_invalid_payload_schema",
     "envelope_invalid_shape",
     "historical_row_raw",
-    "lane_mapping_legacy",
 )
 
 
 def _load_class_entries() -> list[ClassFixtureEntry]:
-    """The manifest row of every fixture the shared lister finds in the eight classes."""
+    """The manifest row of every fixture the shared lister finds in the taxonomy classes."""
     entries: list[ClassFixtureEntry] = []
     for fixture in list_class_fixtures(*EIGHT_CLASSES):
         assert fixture.entry is not None, (
@@ -151,7 +149,7 @@ def test_fixture_outcome_matches_expected(entry: ClassFixtureEntry) -> None:
 
 
 def test_every_manifest_entry_is_a_listed_fixture() -> None:
-    """No ``classes.entries`` row of the eight classes points at a file the lister cannot see."""
+    """No ``classes.entries`` row of the taxonomy classes points at a file the lister cannot see."""
     listed = {entry.path for entry in _ALL_ENTRIES}
     unlisted = [
         entry.path
@@ -162,7 +160,7 @@ def test_every_manifest_entry_is_a_listed_fixture() -> None:
 
 
 def test_every_class_has_at_least_one_fixture() -> None:
-    """Coverage gate: every of the eight classes has >= 1 fixture."""
+    """Coverage gate: every of the taxonomy classes has >= 1 fixture."""
     by_class: dict[str, int] = {cls: 0 for cls in EIGHT_CLASSES}
     for entry in _ALL_ENTRIES:
         assert entry.fixture_class in by_class, (
@@ -174,7 +172,7 @@ def test_every_class_has_at_least_one_fixture() -> None:
     empty = [cls for cls, count in by_class.items() if count == 0]
     assert not empty, (
         f"Conformance fixture suite is missing fixtures for class(es) "
-        f"{empty}. Each of the eight classes must have at least one fixture."
+        f"{empty}. Each of the taxonomy classes must have at least one fixture."
     )
 
 

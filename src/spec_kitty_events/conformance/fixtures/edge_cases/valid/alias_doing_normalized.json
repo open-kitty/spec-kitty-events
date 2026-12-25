@@ -1,8 +1,0 @@
-{
-  "actor": "test-agent",
-  "execution_mode": "worktree",
-  "from_lane": "claimed",
-  "mission_slug": "mission-001",
-  "to_lane": "doing",
-  "wp_id": "WP01"
-}

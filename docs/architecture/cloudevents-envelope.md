@@ -2,7 +2,7 @@
 title: CloudEvents envelope design
 description: 'CloudEvents 1.0 envelope design: field mapping from the 3.0.0 envelope and status-diary row, the upcaster contract, and a phased rollout.'
 doc_status: active
-updated: 2026-12-15T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -377,14 +377,15 @@ ingress runs on the result. The corpus records such rows with `valid: false`.
 integers longer than 1000 digits (the Java parser refuses them), numbers that overflow a
 double (`1e400`), and strings with unpaired surrogates (neither has a canonical form).
 
-**Equal reduced state** is pinned for every status-diary replay fixture: decoding the upcast
+**Equal reduced state** is pinned for every referenced status-diary replay fixture: decoding the upcast
 lane and annotation rows (`diary_row`) gives the reducer the committed state.
 
 ## 10. Worked example
 
-A real shape-B row: line 2 of
-`src/spec_kitty_events/conformance/fixtures/status_diary/replay/status_diary_fresh_mission.jsonl`
-(a work package claim, `planned` to `claimed`):
+A real shape-B row, as Events 12 wrote it: line 2 of the former status-diary replay
+`status_diary_fresh_mission.jsonl` (a work package claim, `planned` to `claimed`; the fixture
+was removed in 13.0.0, #396, because the package's diary reader refuses a row without
+`definition`, but the upcaster still maps such a row, #382):
 
 ```json
 {"actor": "claude", "at": "2026-08-26T10:05:00+00:00", "event_id": "01JAAAA0000000000000000002", "evidence": null, "execution_mode": "worktree", "force": false, "from_lane": "planned", "mission_slug": "041-reducer-unification", "policy_metadata": {"agent": "claude", "shell_pid": 4242, "shell_pid_created_at": "2026-08-26T10:05:00+00:00"}, "reason": null, "review_ref": null, "to_lane": "claimed", "wp_id": "WP01"}

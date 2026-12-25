@@ -12,13 +12,8 @@ reducer. It was moved verbatim from the CLI
 (``specify_cli/status/models.py`` + ``specify_cli/status/reducer.py`` +
 the pure halves of ``specify_cli/status/store.py``, ``core/paths.py`` and
 ``mission_metadata.py``) so the CLI and Team Kitty share one implementation.
-Behaviour-preserving adaptations are limited to:
+Adaptations from the CLI are limited to:
 
-* ``Lane`` is declared as ``(str, Enum)`` with an explicit ``__str__``
-  instead of ``enum.StrEnum`` -- this package still supports Python 3.10,
-  where ``StrEnum`` does not exist. The explicit ``__str__`` reproduces
-  ``StrEnum``'s ``str(member) == member.value`` on every supported version,
-  which the reducer's ``str(event.to_lane)`` snapshot slot relies on.
 * The entry point takes raw wire rows (:func:`reduce`) rather than typed
   records; :func:`parse_diary` performs the row partition the CLI's
   ``store.read_event_stream`` performed, minus the filesystem I/O and the
@@ -52,40 +47,18 @@ Row partition rules (:func:`parse_diary`):
 * Everything else must decode as a lane :class:`StatusEvent`; a malformed
   lane row raises :class:`DiaryError`.
 
-Reconstruction-seed payload fold (spec-kitty#6058). A ``migration:`` seed is a
-best-effort restatement of historical state, never a decision. When it loses
-the lane contest on ``from_lane`` continuity (``_arbitrate_event``) it
-still folds its payload, per slot and only where no real event has written the
-slot: the claim slots ``agent``/``shell_pid``/``shell_pid_created_at`` (with the
-applied claim's acceptance rule, ``_claim_sidecar_writes``) and ``review_result``
-(a real verdict, or the explicit ``None`` of a verdict-less ``in_review`` exit,
-counts as written). A real write of ``shell_pid`` voids a seed-supplied
-``shell_pid_created_at``. No losing seed ever touches the lane-setter slots
-(``lane``/``actor``/``last_event_id``/``last_transition_at``/``force_count``).
-Rows sharing an ``event_id`` keep the first occurrence, except that rows which
-are all seeds keep the canonical-minimum one (file-order independent).
+Every lane row carries ``definition`` (13.0.0, spec-kitty-events#377, #396).
+A row carrying ``definition`` (:class:`DefinitionRef`) has open state names,
+form-checked only, and folds by record-level continuity only
+(:func:`_fold_continuity`): a row applies when its ``from_lane`` names the state
+the record holds (``None``: none), and is otherwise reported in
+:attr:`State.anomalies`, not applied. No rule keyed on a lane name runs.
 
-Continuity (spec-kitty#8177, 13.0.0). A transition applies when its ``from_lane``
-continues the lane in force; one that does not is dropped as inconsistent with
-the record, and a dropped real event is logged as a ``WARNING``. The rule does not
-depend on which lanes are involved or what kind of move an event is: up to 12.0.0
-the fold also ranked a review rejection above a forward move (#69,
-spec-kitty#4941, spec-kitty-events#81), and that lifecycle ranking is gone. A
-reconstruction seed never takes the lane from the recorded lifecycle, in any
-order, and a real event may break continuity against a seed-set lane
-(spec-kitty#5967, spec-kitty#6061). ``force=True`` rows are not dropped. Both
-exceptions wait on the semantics of exceptional records. This is an interim
-arrangement, not a ruling that Events holds the authority over Mission
-transitions: Events records, and keeps the record consistent.
-
-Referenced rows (spec-kitty-events#377, 13.0.0). A row carrying ``definition``
-(:class:`DefinitionRef`) has open state names, form-checked only. Per WP, rows
-before its first referenced row fold with the rules above; from that row on,
-every row folds by record-level continuity only (:func:`_fold_continuity`): a
-row applies when its ``from_lane`` names the state the record holds (``None``:
-none), and is otherwise reported in :attr:`State.anomalies`, not applied. No
-rule keyed on a lane name runs on those rows. A row without ``definition`` is
-read under :data:`IMPLICIT_DEFINITION`.
+A lane row without ``definition`` was written for Events 12. Package 13.0.0
+does not read it: :func:`parse_diary`, :func:`reduce` and :func:`reduce_parsed`
+refuse the whole log, mixed logs included, with :class:`Events12LogError`
+(code :data:`EVENTS_12_LOG`). The file is not changed; a 12.x release of this
+package still reads it.
 """
 
 from __future__ import annotations
@@ -105,16 +78,15 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "ANNOTATION_KIND",
     "OPERATIONAL_FACT_KIND",
-    "IMPLICIT_DEFINITION",
-    "NON_DISPLAY_LANES",
+    "EVENTS_12_LOG",
     "SNAPSHOT_FILENAME",
     "ActorField",
     "DefinitionRef",
     "DiaryError",
     "DoneEvidence",
     "EventStream",
+    "Events12LogError",
     "InnerStateChanged",
-    "Lane",
     "RepoEvidence",
     "ReviewApproval",
     "ReviewOverride",
@@ -137,6 +109,7 @@ __all__ = [
     "parse_diary",
     "reduce",
     "reduce_parsed",
+    "refuse_events_12_rows",
     "safe_mission_slug",
     "with_tracked_mission_slug_aliases",
 ]
@@ -149,6 +122,54 @@ class DiaryError(SpecKittyEventsError):
     structurally invalid lane/annotation row must never be silently skipped,
     because a silent skip loses runtime state while pretending to reduce.
     """
+
+
+#: Stable code of :class:`Events12LogError`: the log holds a lane row written
+#: for Events 12 (no ``definition``), which package 13.0.0 does not read (#396).
+EVENTS_12_LOG = "EVENTS_12_LOG"
+
+
+class Events12LogError(DiaryError):
+    """The log holds a status row without ``definition``: it was written for Events 12.
+
+    Package 13.0.0 reads only rows that carry ``definition`` and refuses a log
+    holding any row without one, mixed logs included (Operator ruling of
+    2026-12-25, #396). The log on disk is not changed; a 12.x release of this
+    package still reads it. Route on :attr:`code` (:data:`EVENTS_12_LOG`), not on
+    the message.
+    """
+
+    code: ClassVar[str] = EVENTS_12_LOG
+
+    def __init__(self, row_count: int, event_id: Any) -> None:
+        self.row_count = row_count
+        self.event_id = event_id
+        super().__init__(
+            f"{EVENTS_12_LOG}: this log was written for Events 12: {row_count} status "
+            f"row(s) carry no definition (event_id {event_id!r}). spec-kitty-events 13 "
+            "reads only rows that carry definition; read this log with a "
+            "spec-kitty-events 12.x release."
+        )
+
+
+def refuse_events_12_rows(rows: Iterable[Any]) -> None:
+    """Raise :class:`Events12LogError` if any status row carries no ``definition``.
+
+    ``rows`` are :class:`StatusEvent` records or raw row mappings; a mapping
+    whose ``definition`` is absent or ``null``, or a record whose ``definition``
+    is ``None``, is an Events 12 row. The error names the row count and the
+    smallest ``event_id`` among them, so it does not depend on row order.
+    """
+    found: list[str] = []
+    for row in rows:
+        if isinstance(row, Mapping):
+            definition, event_id = row.get("definition"), row.get("event_id")
+        else:
+            definition, event_id = getattr(row, "definition", None), getattr(row, "event_id", None)
+        if definition is None:
+            found.append(json.dumps(event_id, sort_keys=True, default=str))
+    if found:
+        raise Events12LogError(len(found), json.loads(min(found)))
 
 
 #: Wire discriminator for off-axis runtime-state annotation events
@@ -170,74 +191,17 @@ ULID_PATTERN = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 
 
 # ---------------------------------------------------------------------------
-# Lane vocabulary
+# Subtask vocabulary
 # ---------------------------------------------------------------------------
-
-
-class Lane(str, Enum):
-    """Canonical work package lifecycle states.
-
-    ``GENESIS`` is the pre-finalize state of a work package that has been
-    created (``WPCreated``) but not yet seeded into the lane lifecycle. It is
-    distinct from ``PLANNED`` so that ``finalize-tasks`` seeds a real
-    ``genesis -> planned`` transition instead of a no-op ``planned -> planned``
-    self-transition, and so the lane-state readers never silently default an
-    unfinalized WP to ``planned``.
-
-    ``GENESIS`` is a *non-display* lane: it is never the current lane of a
-    materialized WP (an unseeded WP has no lane events and so is absent from the
-    snapshot; once seeded it is ``planned``). It therefore does not appear on
-    the kanban board or in the board summary. The nine post-genesis states
-    (``PLANNED``..``CANCELED``) are the active, displayed lifecycle lanes.
-
-    ``UNINITIALIZED`` is a *non-display, non-transitionable read sentinel*
-    for a WP that is **absent from the reduced snapshot** (no events yet) or
-    whose only events are annotations. It is deliberately **distinct** from
-    ``GENESIS``: ``GENESIS`` means "seeded WP on an unseeded lane", while
-    ``UNINITIALIZED`` means "no lane events exist for this WP at all". It is
-    never persisted to the event log, never appears as a ``from_lane``/
-    ``to_lane`` in a transition, and never appears in a display summary --
-    see :data:`NON_DISPLAY_LANES`, the single canonical authority for "which
-    lanes never display."
-
-    Declared as ``(str, Enum)`` rather than ``enum.StrEnum`` because this
-    package supports Python 3.10; ``__str__`` reproduces ``StrEnum``'s
-    ``str(member) == member.value`` so the reducer's snapshot slots stay
-    plain strings on every supported interpreter.
-    """
-
-    GENESIS = "genesis"
-    UNINITIALIZED = "uninitialized"
-    PLANNED = "planned"
-    CLAIMED = "claimed"
-    IN_PROGRESS = "in_progress"
-    FOR_REVIEW = "for_review"
-    IN_REVIEW = "in_review"
-    APPROVED = "approved"
-    DONE = "done"
-    BLOCKED = "blocked"
-    CANCELED = "canceled"
-
-    def __str__(self) -> str:
-        return self.value
-
-
-# Single canonical authority for "which lanes never display". Every
-# display-filter site (reducer summaries, board roster builders, kanban
-# grouping) MUST consume this constant instead of inlining an
-# ``is not Lane.GENESIS``-style check, so a future non-display lane cannot
-# silently leak into a summary from a forgotten site.
-NON_DISPLAY_LANES: frozenset[Lane] = frozenset({Lane.GENESIS, Lane.UNINITIALIZED})
 
 
 class SubtaskStatus(str, Enum):
     """Status vocabulary of a work-package subtask.
 
-    The ten active :class:`Lane` values plus ``SKIPPED``, mirroring the
-    ``wp.innerstate.changed.v1`` producer-contract schema. ``UNINITIALIZED``
-    is deliberately excluded: it is a read sentinel for an absent WP, never a
-    subtask value, and is not in the schema enum. ``(str, Enum)`` for the same
-    Python 3.10 reason as :class:`Lane`.
+    Mirrors the ``wp.innerstate.changed.v1`` producer-contract schema enum.
+    Declared as ``(str, Enum)`` rather than ``enum.StrEnum`` because this
+    package supports Python 3.10; ``__str__`` reproduces ``StrEnum``'s
+    ``str(member) == member.value``.
     """
 
     GENESIS = "genesis"
@@ -259,8 +223,7 @@ class SubtaskStatus(str, Enum):
 #: Published forward-looking alias for a subtask's status value.
 SubtaskValue: TypeAlias = SubtaskStatus
 
-#: A subtask's status vocabulary (:class:`SubtaskStatus`): the lane vocabulary
-#: plus ``skipped``. A subtask is "done" when its status is ``DONE``.
+#: A subtask's status vocabulary (:class:`SubtaskStatus`). A subtask is "done" when its status is ``DONE``.
 Status: TypeAlias = SubtaskStatus
 
 #: Subtask statuses after which no further work is expected.
@@ -288,13 +251,13 @@ class DefinitionRef:
     fingerprint. Events checks the form only: it never checks a state name
     against a lifecycle and never consults Charter (wayfinder ADR-0008 §3, §7).
 
-    A row that carries ``definition`` is *referenced*: its state names are open
-    and it folds by record-level continuity only. A row without one is a 12.x
-    row, read under :data:`IMPLICIT_DEFINITION` with the frozen 12.x rules.
+    Every lane row carries one (13.0.0): its state names are open and it folds
+    by record-level continuity only. A row without one was written for Events 12
+    and is refused (:class:`Events12LogError`).
     """
 
     lifecycle_id: str
-    definition_ref: str | None
+    definition_ref: str
     revision: str
 
     _KEYS: ClassVar[tuple[str, ...]] = ("lifecycle_id", "definition_ref", "revision")
@@ -326,19 +289,6 @@ class DefinitionRef:
             if not value.isprintable():
                 raise ValueError(f"definition.{key} has a non-printable character: {value!r}")
         return cls(data["lifecycle_id"], data["definition_ref"], data["revision"])
-
-
-#: The fixed reference under which a 12.x row (one without ``definition``) is
-#: read and folded with the 12.x rules, until the Operator retires it. It cannot
-#: be written explicitly: an explicit ``definition_ref`` is never ``null``.
-IMPLICIT_DEFINITION = DefinitionRef(
-    lifecycle_id="spec-kitty-incumbent-lanes", definition_ref=None, revision="events-12"
-)
-
-
-def _state_name(value: Lane | str | None) -> str | None:
-    """A row's state as a plain name (``None`` stays ``None``: no state held)."""
-    return None if value is None else str(value)
 
 
 def open_state_name(value: Any, member: str = "state") -> str:
@@ -658,11 +608,10 @@ class StatusEvent:
     event_id: str  # ULID
     mission_slug: str  # e.g. "034-feature-name"
     wp_id: str  # e.g. "WP01"
-    # ``Lane`` on a 12.x row; the open state name as written (``str``) on a
-    # referenced row (``definition`` set, spec-kitty-events#377), whose
-    # ``from_lane`` may be ``None``: no state held.
-    from_lane: Lane | str | None
-    to_lane: Lane | str
+    # Open state names as written (spec-kitty-events#377); ``from_lane`` may be
+    # ``None``: no state held.
+    from_lane: str | None
+    to_lane: str
     at: str  # ISO 8601 UTC
     # ``str`` identity OR a ``{role, profile, tool, model}`` structured
     # resolved binding; see :data:`ActorField` / :func:`decode_actor`.
@@ -674,27 +623,22 @@ class StatusEvent:
     evidence: DoneEvidence | None = None
     review_result: ReviewResult | None = None
     policy_metadata: dict[str, Any] | None = None
-    # mission_id added later; None for legacy rows that pre-date it.
+    # mission_id added later; None for rows that pre-date it.
     mission_id: str | None = None
-    # The lifecycle definition the row was made under (13.0.0, #377). ``None``
-    # on a 12.x row, which is read under :data:`IMPLICIT_DEFINITION`.
-    definition: DefinitionRef | None = None
+    # The lifecycle definition the row was made under (13.0.0, #377); required
+    # since #396. Keyword-only, so it can follow the defaulted fields.
+    definition: DefinitionRef = field(kw_only=True)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "actor", decode_actor(self.actor))
-
-    @property
-    def referenced(self) -> bool:
-        """Whether the row carries its own ``definition`` (folds by continuity only)."""
-        return self.definition is not None
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
             "event_id": self.event_id,
             "mission_slug": self.mission_slug,
             "wp_id": self.wp_id,
-            "from_lane": _state_name(self.from_lane),
-            "to_lane": str(self.to_lane),
+            "from_lane": self.from_lane,
+            "to_lane": self.to_lane,
             "at": self.at,
             "actor": self.actor,
             "force": self.force,
@@ -708,49 +652,29 @@ class StatusEvent:
             d["review_result"] = self.review_result.to_dict()
         if self.mission_id is not None:
             d["mission_id"] = self.mission_id
-        if self.definition is not None:
-            d["definition"] = self.definition.to_dict()
+        d["definition"] = self.definition.to_dict()
         return d
-
-    # Legacy lane name aliases from older event log formats.
-    # Note: "in_review" was formerly aliased to "for_review" but is now a
-    # first-class Lane member.
-    _LANE_ALIASES: ClassVar[dict[str, str]] = {}
-
-    @classmethod
-    def _coerce_lane(cls, value: str) -> Lane:
-        return Lane(cls._LANE_ALIASES.get(value, value))
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> StatusEvent:
         _refuse_float(data, ("event_id", "wp_id", "at"), "StatusEvent")
         evidence_data = data.get("evidence")
         review_result_data = data.get("review_result")
-        # Members are read in 12.0.0's order, so a row missing several fails on the same one.
         event_id = data["event_id"]
         mission_slug = data.get("mission_slug") or data.get("feature_slug", "")
         wp_id = _wp_id(data, "StatusEvent")
-        definition: DefinitionRef | None = None
-        from_lane: Lane | str | None
-        to_lane: Lane | str
-        if data.get("definition") is not None:
-            # A referenced row (13.0.0, #377): open state names, form only. An
-            # absent or ``null`` ``definition`` is a 12.x row, as for
-            # ``StatusTransitionPayload``.
-            definition = DefinitionRef.from_dict(data["definition"])
-            from_lane = (
-                None
-                if data["from_lane"] is None
-                else open_state_name(data["from_lane"], "from_lane")
-            )
-            to_lane = open_state_name(data["to_lane"], "to_lane")
-            if not isinstance(event_id, str) or not event_id:
-                raise ValueError(f"event_id must be a non-empty string, got {event_id!r}")
-            if not isinstance(data["at"], str) or not data["at"]:
-                raise ValueError(f"at must be a non-empty string, got {data['at']!r}")
-        else:
-            from_lane = cls._coerce_lane(data["from_lane"])
-            to_lane = cls._coerce_lane(data["to_lane"])
+        if data.get("definition") is None:
+            # An Events 12 row: :func:`parse_diary` refuses its log before this.
+            raise Events12LogError(1, event_id)
+        definition = DefinitionRef.from_dict(data["definition"])
+        from_lane = (
+            None if data["from_lane"] is None else open_state_name(data["from_lane"], "from_lane")
+        )
+        to_lane = open_state_name(data["to_lane"], "to_lane")
+        if not isinstance(event_id, str) or not event_id:
+            raise ValueError(f"event_id must be a non-empty string, got {event_id!r}")
+        if not isinstance(data["at"], str) or not data["at"]:
+            raise ValueError(f"at must be a non-empty string, got {data['at']!r}")
         return cls(
             event_id=event_id,
             mission_slug=mission_slug,
@@ -770,7 +694,7 @@ class StatusEvent:
                 ReviewResult.from_dict(review_result_data) if review_result_data else None
             ),
             policy_metadata=data.get("policy_metadata"),
-            mission_id=data.get("mission_id"),  # None for legacy events
+            mission_id=data.get("mission_id"),
             definition=definition,
         )
 
@@ -1280,7 +1204,7 @@ def with_tracked_mission_slug_aliases(payload: dict[str, Any]) -> dict[str, Any]
 
 
 # ---------------------------------------------------------------------------
-# Reducer (moved verbatim from specify_cli.status.reducer)
+# Reducer
 # ---------------------------------------------------------------------------
 
 #: Per-WP runtime slots carried forward across lane transitions (per-field
@@ -1340,155 +1264,10 @@ _REPLACE_SLOTS: tuple[str, ...] = (
 _CLAIM_RELEASE_SLOTS: tuple[str, ...] = ("agent", "shell_pid", "shell_pid_created_at")
 
 
-#: Claim slots :func:`_claim_sidecar_writes` writes whenever the sidecar value
-#: is present (not ``None``). ``agent`` is the odd one out: it needs truthiness.
-_CLAIM_PRESENCE_SLOTS: tuple[str, ...] = ("shell_pid", "shell_pid_created_at")
-
 _VERDICT_SLOT = "review_result"
 
 
-#: Actor-identity prefix marking a *reconstruction seed* -- an event appended by
-#: a migration/backfill that reconstructs a WP's historical runtime state from a
-#: legacy source (frontmatter/checkboxes), rather than recording a live operator
-#: or agent decision. The ``migration:`` actor convention is the established
-#: cross-cutting marker for such events (the consolidation attribution reducer
-#: already treats ``migration:`` actors specially: they never open or close an
-#: authorship window). The diary reducer reads it the same way -- see
-#: :func:`_is_reconstruction_seed`.
-_RECONSTRUCTION_SEED_ACTOR_PREFIX = "migration:"
-
-
-def _is_reconstruction_seed(event: StatusEvent) -> bool:
-    """Whether *event* is a migration/backfill reconstruction seed, not a decision.
-
-    A reconstruction seed is a best-effort restatement of a WP's historical
-    state injected by a corpus migration (actor identity prefixed
-    ``migration:``, e.g. ``migration:backfill_runtime_state``). It is NOT an
-    authoritative operator/agent decision. The distinction matters in
-    :func:`_arbitrate_event` (see :func:`_continuity_exempt`) and in the payload
-    fold: a seed that happens to be the current setter must not *reject* a
-    later real transition the way a recorded decision does, and a seed never
-    takes the lane from the recorded lifecycle. The seed still sets its own lane
-    when nothing supersedes it; it simply yields to the recorded live lifecycle
-    when one exists (spec-kitty#5967 follow-up; spec-kitty#8177).
-    """
-    return actor_identity_str(event.actor).startswith(_RECONSTRUCTION_SEED_ACTOR_PREFIX)
-
-
-def _claim_sidecar_writes(event: StatusEvent) -> dict[str, Any]:
-    """The claim slots a ``planned -> claimed`` event writes from its sidecar.
-
-    The ONE acceptance rule for the claim triple, shared by the applied path
-    (:func:`_wp_state_from_event`) and the losing-seed payload fold
-    (:func:`_fold_losing_seed`), so the two can never drift apart: any
-    transition other than ``planned -> claimed`` writes nothing;
-    ``shell_pid`` and ``shell_pid_created_at`` are written when present (not
-    ``None``, whatever their type); ``agent`` only when truthy (an empty
-    ``agent`` is a no-op, never a blank written over a real slot).
-    ``policy_metadata`` may be ``None`` -- read defensively.
-    """
-    if event.from_lane != Lane.PLANNED or event.to_lane != Lane.CLAIMED:
-        return {}
-    meta = event.policy_metadata or {}
-    writes: dict[str, Any] = {}
-    for slot in _CLAIM_PRESENCE_SLOTS:
-        if meta.get(slot) is not None:
-            writes[slot] = meta[slot]
-    if meta.get("agent"):
-        writes["agent"] = meta["agent"]
-    return writes
-
-
-def _wp_state_from_event(
-    event: StatusEvent,
-    previous: dict[str, Any] | None,
-) -> dict[str, Any]:
-    """Build a WP state dict from a lane transition.
-
-    Carries forward ``force_count`` **and** every untouched runtime slot from
-    ``previous`` (per-field independence) so a later transition never
-    silently erases ``shell_pid``/``subtasks``/``notes``/``tracker_refs``/…
-    (the reducer replace-dict hazard).
-
-    The ``planned -> claimed`` transition is the only transition that writes a
-    runtime slot: it extracts ``shell_pid``/``shell_pid_created_at``/``agent``
-    from its ``policy_metadata`` sidecar into the snapshot slots.
-    ``policy_metadata`` may be ``None`` -- read defensively.
-
-    **``review_result``** is a second, analogous exception, but its trigger is
-    WIDER than "outbound from ``in_review``" alone. Emitters apply no
-    ``from_lane`` filter of their own: callers thread an operator-supplied
-    ``review_result`` onto the event verbatim, regardless of ``from_lane``.
-    ``in_progress -> approved`` is a legal edge gated on evidence, not on
-    ``from_lane`` -- so a single-hop transition carrying both ``evidence`` and
-    a populated ``ReviewResult`` is constructible and persistable without ever
-    passing through ``in_review``. A trigger keyed SOLELY on
-    ``from_lane == IN_REVIEW`` would silently drop that verdict (and, on a
-    later unrelated transition, resurrect whatever stale value a prior
-    ``in_review`` cycle had carried forward) -- exactly the multi-authority
-    bug this rule exists to close. The rule is therefore: **any event carrying
-    a populated ``ReviewResult`` populates the slot with it, full stop**; the
-    ``from_lane == IN_REVIEW`` leg exists ADDITIONALLY to capture the
-    forced-null case the guard bypass creates (a forced exit from
-    ``in_review`` supplying no ``ReviewResult`` still must land an explicit
-    ``None`` -- an event with no ``review_result`` and ``from_lane !=
-    IN_REVIEW`` has no such guarantee to make, so it only carries forward).
-    Deliberately NOT a ``_RUNTIME_SLOTS`` row. The slot being written to
-    ``None`` is distinct from the slot being entirely ABSENT for a WP that has
-    never carried a verdict or exited ``in_review`` (the un-migrated/
-    never-reviewed compatibility case).
-    """
-    prior_force_count = 0
-    if previous is not None:
-        prior_force_count = previous.get("force_count", 0)
-
-    state: dict[str, Any] = {
-        "lane": str(event.to_lane),
-        # Project a structured (dict) resolved-binding actor to its string
-        # identity for the SNAPSHOT slot: the reduced ``actor`` is a display
-        # identity consumed by ``str(actor).strip()`` sinks, so it stays
-        # ``str``-typed. The dict binding still rides the in-memory event to
-        # the SaaS fan-out and round-trips the event LOG uncorrupted.
-        "actor": actor_identity_str(event.actor),
-        "last_transition_at": event.at,
-        "last_event_id": event.event_id,
-        "force_count": prior_force_count + (1 if event.force else 0),
-    }
-
-    # Preserve untouched runtime slots across the transition.
-    if previous is not None:
-        for slot in _RUNTIME_SLOTS:
-            if slot in previous:
-                state[slot] = previous[slot]
-
-    # Claim exception: the only transition that writes a runtime slot.
-    state.update(_claim_sidecar_writes(event))
-
-    # review_result exception: see the docstring above. Trigger is "the event
-    # carries a verdict" OR "outbound-from-in_review" (NOT from_lane ==
-    # IN_REVIEW alone -- emit applies no from_lane filter, so a single-hop
-    # in_progress -> approved carrying evidence + review_result is a real,
-    # reachable event shape the narrower trigger would silently drop). Either
-    # way the slot is OVERRIDDEN (not carry-forward-merged): a populated
-    # ReviewResult always lands as itself, and a forced in_review exit with no
-    # ReviewResult still lands an explicit ``None``. Any other transition
-    # carries the slot forward verbatim (sticky) from ``previous`` so it is
-    # never silently erased.
-    if event.review_result is not None or event.from_lane == Lane.IN_REVIEW:
-        state["review_result"] = (
-            event.review_result.to_dict() if event.review_result is not None else None
-        )
-    elif previous is not None and "review_result" in previous:
-        state["review_result"] = previous["review_result"]
-
-    return state
-
-
-def _apply_annotation_delta(
-    state: dict[str, Any],
-    delta: WPInnerStateDelta,
-    later_claim: Mapping[str, Any] | None = None,
-) -> None:
+def _apply_annotation_delta(state: dict[str, Any], delta: WPInnerStateDelta) -> None:
     """Fold a typed :class:`WPInnerStateDelta` into a per-WP snapshot dict.
 
     **Claim release (``release_runtime_claim``) is applied FIRST, before the
@@ -1496,31 +1275,14 @@ def _apply_annotation_delta(
     real recorded value (blank scalars normalize away at the write boundary
     and the replace-slot loop no-ops on a stray blank), but that protection is
     correctly indiscriminate: it cannot tell a corruption-shaped blank from a
-    *legitimate* claim release (e.g. ``move-task --to planned`` releasing a
-    stale ``agent``/``shell_pid`` on rollback), because both look identical on
-    the wire (an absent/empty scalar). ``release_runtime_claim`` is the
-    explicit, unambiguous signal that disambiguates the two: when ``True`` it
-    clears :data:`_CLAIM_RELEASE_SLOTS` (``agent``/``shell_pid``/
-    ``shell_pid_created_at``) to falsy -- a REAL clear, not a no-op -- while a
-    bare ``agent=""`` with ``release_runtime_claim`` absent/``False`` remains
-    a no-op. Applying the release BEFORE the replace-slot loop lets a concrete
-    value carried in the SAME delta (e.g. an explicit ``--agent`` replant on
-    the same rollback move) win over the release: the loop below overwrites
-    whatever the release just cleared whenever the delta also carries a
-    present, non-empty value for that slot.
-
-    **No claim-triple write overrides a LATER claim** (spec-kitty/spec-kitty#7794,
-    #297). Annotations fold after every transition, so a release or a replant
-    stamped BEFORE a re-claim (``planned -> claimed``) would otherwise clear or
-    overwrite the slots that re-claim's sidecar wrote. ``later_claim`` carries,
-    per claim-triple slot, the value a real (non-seed) transition ordered after
-    this annotation wrote (see :func:`_later_claim_writes`). A release restores
-    those slots to that value instead of clearing them, and clears only the
-    rest. When ``later_claim`` is non-empty, the later claim owns the whole
-    triple: the delta's own replants of the claim triple are skipped, released
-    or not, so the triple never pairs this delta's agent, pid or pid baseline
-    with the later claim's (the mixed-claimant hazard). The delta's other slots
-    fold as usual.
+    *legitimate* claim release, because both look identical on the wire (an
+    absent/empty scalar). ``release_runtime_claim`` is the explicit signal that
+    disambiguates the two: when ``True`` it clears :data:`_CLAIM_RELEASE_SLOTS`
+    (``agent``/``shell_pid``/``shell_pid_created_at``) to ``None`` -- a REAL
+    clear, not a no-op -- while a bare ``agent=""`` with
+    ``release_runtime_claim`` absent/``False`` remains a no-op. Applying the
+    release BEFORE the replace-slot loop lets a concrete value carried in the
+    SAME delta win over the release.
 
     Per-field merge rules (only present delta fields are applied; absent
     fields leave the slot untouched):
@@ -1528,49 +1290,27 @@ def _apply_annotation_delta(
     - **Replace slots** (:data:`_REPLACE_SLOTS`, data-driven): ``shell_pid`` /
       ``shell_pid_created_at`` / ``agent`` / ``assignee`` and the resolved-
       binding actuals ``role`` / ``agent_profile`` / ``agent_profile_version``
-      / ``model`` / ``provider``. Each folds **latest-wins** -- a present
-      value replaces the same-named slot; the most-recent annotation's actual
-      wins across the lifecycle.
+      / ``model`` / ``provider``. Each folds **latest-wins**.
     - ``subtasks``: **per-subtask replace** (merge by subtask id).
-    - ``note``: **append** to the ``notes`` list (field/slot name mismatch:
-      delta ``note`` -> snapshot ``notes``, so it is NOT a replace slot).
+    - ``note``: **append** to the ``notes`` list (delta ``note`` -> snapshot
+      ``notes``, so it is NOT a replace slot).
     - ``tracker_refs`` (additive) **unions** into the ``tracker_refs`` slot;
       ``tracker_refs_replace`` (present) **wholesale-replaces** the slot
-      (dedup-preserving order) and takes precedence when both are present --
-      the replace channel is what lets a ``--replace`` drop stale refs rather
-      than resurrect them.
+      (dedup-preserving order) and takes precedence when both are present.
     - ``review``: **replace** with ``ReviewOverride.to_dict()``, UNLESS the
       delta is the all-empty **release sentinel**
-      (:attr:`ReviewOverride.is_release_sentinel` -- every field empty, the
-      shape a ``--to planned`` rollback emits), in which case the slot is a
-      deliberate **clear** instead: it drops back to ``None`` rather than
-      persisting an empty dict, so a stale "superseded by approval" record
-      left by an earlier review-artifact override does not survive onto a WP
-      that has since rolled back to ``planned`` with a fresh rejection. A
-      *partially*-filled override (some but not all fields present, e.g. a
-      blank ``reason``) is a DIFFERENT case from the release sentinel: it is
-      still persisted (so its presence remains visible), just not
-      :attr:`ReviewOverride.complete`.
+      (:attr:`ReviewOverride.is_release_sentinel`), in which case the slot is
+      cleared to ``None``. A *partially*-filled override is still persisted.
 
-    **Precedence vs. ``review_result``**: ``review`` (this slot, written here)
-    and ``review_result`` (written in :func:`_wp_state_from_event` on an
-    outbound-from-``in_review`` transition) are two DIFFERENT facts and are
-    never collapsed into one -- ``review`` is the arbiter's override decision,
-    ``review_result`` is the reviewer's own verdict. Both may be populated
-    simultaneously for the same WP (an override recorded after a standing
-    rejection, for instance). Precedence between them for GATE purposes is
-    applied by each consumer, never by overwriting either slot here.
+    ``review`` (this slot) and ``review_result`` (written by a transition row
+    that carries one) are two different recorded facts and are never collapsed.
 
     Never increments ``force_count``.
     """
     if delta.release_runtime_claim:
-        kept = later_claim or {}
         for name in _CLAIM_RELEASE_SLOTS:
-            state[name] = kept.get(name)
-    overtaken = bool(later_claim)
+            state[name] = None
     for name in _REPLACE_SLOTS:
-        if overtaken and name in _CLAIM_RELEASE_SLOTS:
-            continue
         value = getattr(delta, name)
         # Empty strings are a no-op for string replace-slots: ``""`` must
         # never clobber a real recorded value. ``value != ""`` keeps the
@@ -1610,530 +1350,53 @@ def _dedup_preserve_order(refs: list[str]) -> list[str]:
     return result
 
 
-def _find_event_by_id(event_id: str | None, all_events: list[StatusEvent]) -> StatusEvent | None:
-    """Look up an event by ``event_id`` in ``all_events``, or ``None`` if unset/absent."""
-    if event_id is None:
-        return None
-    return next((ev for ev in all_events if ev.event_id == event_id), None)
-
-
-class _Arbitration(Enum):
-    """Verdict of :func:`_arbitrate_event` on one candidate transition."""
-
-    APPLY = "apply"
-    #: Dropped: ``from_lane`` does not continue the lane in force.
-    LOST_ON_CONTINUITY = "lost_on_continuity"
-
-
-def _should_apply_event(
-    current_state: dict[str, Any] | None,
-    new_event: StatusEvent,
-    all_events: list[StatusEvent],
-) -> bool:
-    """Whether *new_event* applies as a lane transition (see :func:`_arbitrate_event`)."""
-    return _arbitrate_event(current_state, new_event, all_events) is _Arbitration.APPLY
-
-
-def _continuity_exempt(new_event: StatusEvent, current_setter: StatusEvent) -> bool:
-    """Whether *new_event* may break ``from_lane`` continuity: a record-provenance rule.
-
-    A real event is exempt when the lane in force was set by a reconstruction
-    seed: a best-effort restatement of history never holds the lane against the
-    recorded lifecycle (spec-kitty#5967, spec-kitty#6061). A seed is never
-    exempt, so it never takes the lane from a recorded event, in any order.
-    Nothing here depends on which lanes are involved or on what kind of move an
-    event is (spec-kitty#8177).
-    """
-    return not _is_reconstruction_seed(new_event) and _is_reconstruction_seed(current_setter)
-
-
-def _arbitrate_event(
-    current_state: dict[str, Any] | None,
-    new_event: StatusEvent,
-    all_events: list[StatusEvent],
-) -> _Arbitration:
-    """Determine whether *new_event* applies, given the lane in force.
-
-    Record-level continuity, independent of the lane vocabulary: a transition
-    applies when its ``from_lane`` continues the lane in force. One that does not
-    branched off an earlier state than the one in force, so it is inconsistent
-    with the record as folded and is dropped (:attr:`_Arbitration.LOST_ON_CONTINUITY`),
-    whatever its wall-clock ``at``. Events are folded in ``(at, event_id)`` order
-    (:func:`_order_transitions`), so of two transitions that leave the same lane
-    the one folded first applies and the other is dropped.
-
-    Two exceptions remain, both pending the semantics of exceptional records:
-
-    * ``force=True`` is never dropped. A forced row records an override, and
-      what continuity means for one is not yet established.
-    * Reconstruction seeds (``migration:`` actors) are best-effort restatements of
-      history: :func:`_continuity_exempt`.
-
-    Up to 12.0.0 the fold also ranked a review rejection above a forward move
-    (#69, spec-kitty#4941, spec-kitty-events#81): a rejection was exempt from
-    continuity and won equal-``at`` races. That ranking is lifecycle semantics,
-    not record integrity, and is gone (spec-kitty#8177).
-
-    A real, unforced event that is dropped is logged as a ``WARNING`` naming it;
-    ``State``'s shape is unchanged. A dropped seed is not logged: a seed losing to
-    the recorded lifecycle is its expected outcome.
-    """
-    if current_state is None:
-        return _Arbitration.APPLY
-
-    current_lane = current_state.get("lane")
-    current_setter = _find_event_by_id(current_state.get("last_event_id"), all_events)
-
-    if (
-        current_setter is not None
-        and not new_event.force
-        and str(new_event.from_lane) != current_lane
-        and not _continuity_exempt(new_event, current_setter)
-    ):
-        if not _is_reconstruction_seed(new_event):
-            logger.warning(
-                "status diary: dropped %s of %s (%s -> %s): its from_lane does not "
-                "continue the lane in force (%s)",
-                new_event.event_id,
-                new_event.wp_id,
-                new_event.from_lane,
-                new_event.to_lane,
-                current_lane,
-            )
-        return _Arbitration.LOST_ON_CONTINUITY
-
-    # Default: apply the event (later in sort order wins)
-    return _Arbitration.APPLY
-
-
-@dataclass
-class _SlotProvenance:
-    """Who wrote the payload slots of one WP, kept OUT of the snapshot.
-
-    ``real`` -- slots a recorded (non-seed) applied event has written. The
-    slots are a claim slot, or
-    ``review_result`` with a verdict or as the explicit ``None`` of a
-    verdict-less ``in_review`` exit. A losing reconstruction seed never folds
-    into one of these. ``seed`` -- slots whose value in force came from a seed
-    (applied or folded); a real write of the slot clears the mark. Never
-    serialized: the snapshot shape is unchanged. Valid ONLY during the
-    transition fold (:func:`_fold_transitions`); the later annotation pass
-    recomputes claim slots independently and must not consult it.
-    """
-
-    real: set[str] = field(default_factory=set)
-    seed: set[str] = field(default_factory=set)
-
-
-def _writes_verdict(event: StatusEvent) -> bool:
-    """Whether applying *event* writes ``review_result`` (see :func:`_wp_state_from_event`)."""
-    return event.review_result is not None or event.from_lane == Lane.IN_REVIEW
-
-
-def _record_applied_event(
-    event: StatusEvent, new_state: dict[str, Any], prov: _SlotProvenance
-) -> None:
-    """Update *prov* (and apply the I3 void to *new_state*) after *event* applied."""
-    writes = _claim_sidecar_writes(event)
-    wrote = set(writes)
-    if _writes_verdict(event):
-        wrote.add(_VERDICT_SLOT)
-    # A seed that applies writes seed-provenance slots: a real event overwrites
-    # them when it applies, and a losing seed may refill them
-    # (:func:`_fold_losing_seed`).
-    if _is_reconstruction_seed(event):
-        prov.seed |= wrote
-        return
-    # A real pid is never paired with a seed's process-start baseline: a real
-    # write of ``shell_pid`` that brings no baseline of its own voids a
-    # seed-supplied one.
-    if (
-        "shell_pid" in writes
-        and "shell_pid_created_at" not in writes
-        and "shell_pid_created_at" in prov.seed
-    ):
-        new_state.pop("shell_pid_created_at", None)
-        prov.seed.discard("shell_pid_created_at")
-    prov.real |= wrote
-    prov.seed -= wrote
-
-
-def _fold_losing_seed(
-    event: StatusEvent,
-    state: dict[str, Any],
-    prov: _SlotProvenance,
-    setter: StatusEvent | None,
-) -> list[str]:
-    """Fold the payload of a seed that lost on continuity into *state* (spec-kitty#6058).
-
-    A reconstruction seed is minted to preserve a WP's historical claim
-    attribution and verdict. When it loses the lane contest it still restates
-    that payload, per slot and only where no real event has written the slot
-    (fill-if-absent; a later seed overwrites an earlier one by sort order --
-    "earlier one" includes an earlier *applied* seed, since fill-if-absent
-    guards only against ``prov.real``, not a prior seed write).
-    Claim values use the applied path's acceptance (:func:`_claim_sidecar_writes`).
-    ``review_result`` is folded only when the seed carries a verdict, so a
-    verdict-less loser folds nothing for the slot -- deliberately unlike the
-    applied path, which writes an explicit ``None`` for a verdict-less
-    ``in_review`` exit (a best-effort loser must not manufacture a present
-    ``None`` over an absent slot). The seed's ``shell_pid_created_at`` is also
-    withheld while a real event owns ``shell_pid`` (I3, order-independent with
-    the void in :func:`_record_applied_event`). The lane-setter slots are never
-    touched. Returns the claim slots it wrote.
-
-    A losing seed never writes its verdict over the verdict of a *seed* that holds
-    the lane by a different move: the lane and the verdict in force must come from
-    the same recorded exit (an ``in_progress`` lane with an ``approved`` verdict
-    contradicts itself). A loser restating the setter's own move (same ``from_lane``
-    and ``to_lane``) is a later account of the same exit and may update it. This
-    compares lanes only for equality (spec-kitty#8177).
-    """
-    written: list[str] = []
-    for slot, value in _claim_sidecar_writes(event).items():
-        if slot in prov.real:
-            continue
-        if slot == "shell_pid_created_at" and "shell_pid" in prov.real:
-            continue
-        state[slot] = value
-        prov.seed.add(slot)
-        written.append(slot)
-    contradicts_setter = (
-        setter is not None
-        and _is_reconstruction_seed(setter)
-        and _writes_verdict(setter)
-        and (setter.from_lane, setter.to_lane) != (event.from_lane, event.to_lane)
-    )
-    if (
-        event.review_result is not None
-        and _VERDICT_SLOT not in prov.real
-        and not contradicts_setter
-    ):
-        state[_VERDICT_SLOT] = event.review_result.to_dict()
-        prov.seed.add(_VERDICT_SLOT)
-    return written
-
-
-#: Per WP, per claim-triple slot: the ``at`` and string ``event_id`` (``None``
-#: when the id is not a string) of the transition whose write holds the slot
-#: after the transition fold, and the value it wrote.
-_ClaimWriters: TypeAlias = dict[str, dict[str, tuple[str, str | None, Any]]]
-
-
-def _transition_after(at: str, event_id: str | None, annotation: InnerStateChanged) -> bool:
-    """Whether a transition at ``(at, event_id)`` orders after *annotation*.
-
-    The reducer's ``(at, event_id)`` key. On an equal ``at`` only a string
-    transition id is compared with the annotation's ULID; a hand-written id that
-    is not a string (``None``, a number) counts as ordering before it, so the
-    answer never depends on how a non-string id would spell (and never raises).
-    """
-    if at != annotation.at:
-        return at > annotation.at
-    return event_id is not None and event_id > annotation.event_id
-
-
-def _note_claim_writers(
-    event: StatusEvent, state: dict[str, Any], written: Iterable[str], writers: _ClaimWriters
-) -> None:
-    """Record *event* as the writer of each claim slot in *written*; forget slots *state* no longer holds.
-
-    A reconstruction seed's write is a best-effort restatement, not a claim, so
-    it records no writer, and once it rewrites any claim slot no real claim owns
-    the triple any more: the WP's whole record is dropped, so an earlier
-    annotation yields to either a real claim's whole triple or nothing (never
-    half of one).
-    """
-    marks = writers.setdefault(event.wp_id, {})
-    if _is_reconstruction_seed(event):
-        if any(slot in _CLAIM_RELEASE_SLOTS for slot in written):
-            marks.clear()
-        return
-    for slot in written:
-        if slot in _CLAIM_RELEASE_SLOTS and slot in state:
-            event_id = event.event_id if isinstance(event.event_id, str) else None
-            marks[slot] = (str(event.at), event_id, state[slot])
-    for slot in [name for name in marks if name not in state]:
-        del marks[slot]
-
-
-def _fold_transitions(
-    sorted_events: list[StatusEvent],
-) -> tuple[dict[str, dict[str, Any]], _ClaimWriters]:
-    """Fold sorted transitions into per-WP state by ``from_lane`` continuity.
-
-    A reconstruction seed dropped on continuity folds its unwritten payload
-    (:func:`_fold_losing_seed`).
-
-    Also returns, per WP, the transition that wrote each claim-triple slot in
-    force, so the annotation pass can keep an earlier annotation's claim-triple
-    writes from overriding a later claim (:func:`_later_claim_writes`,
-    spec-kitty/spec-kitty#7794, #297).
-    """
-    wp_states: dict[str, dict[str, Any]] = {}
-    provenance: dict[str, _SlotProvenance] = {}
-    writers: _ClaimWriters = {}
-    for event in sorted_events:
-        current = wp_states.get(event.wp_id)
-        prov = provenance.setdefault(event.wp_id, _SlotProvenance())
-        verdict = _arbitrate_event(current, event, sorted_events)
-        if verdict is _Arbitration.APPLY:
-            new_state = _wp_state_from_event(event, current)
-            _record_applied_event(event, new_state, prov)
-            wp_states[event.wp_id] = new_state
-            _note_claim_writers(event, new_state, _claim_sidecar_writes(event), writers)
-        elif (
-            verdict is _Arbitration.LOST_ON_CONTINUITY
-            and current is not None
-            and _is_reconstruction_seed(event)
-        ):
-            setter = _find_event_by_id(current.get("last_event_id"), sorted_events)
-            folded = _fold_losing_seed(event, current, prov, setter)
-            _note_claim_writers(event, current, folded, writers)
-    return wp_states, writers
-
-
-def _later_claim_writes(writers: _ClaimWriters, annotation: InnerStateChanged) -> dict[str, Any]:
-    """The claim slots a transition ordered after *annotation* wrote; its claim-triple writes yield to them.
-
-    Empty when no real transition after *annotation* wrote a claim slot, so the
-    annotation's claim-triple writes fold latest-wins. Transition and annotation
-    are compared by their stored ``(at, event_id)``, the key both folds sort by;
-    a transition's lifted sort ``at`` (:func:`_order_transitions`) is not used,
-    because the lift corrects a skewed approval's clock, not the clock the
-    claim and the annotation share.
-    """
-    marks = writers.get(annotation.wp_id, {})
-    return {
-        slot: value
-        for slot, (at, event_id, value) in marks.items()
-        if _transition_after(at, event_id, annotation)
-    }
-
-
-def _approved_departure_sort_at(events: list[StatusEvent]) -> dict[str, str]:
-    """Map a non-seed ``approved -> X`` departure's ``event_id`` to the approval ``at`` it must not sort before.
-
-    A departure from ``approved`` necessarily followed an arrival at ``approved``
-    -- you cannot leave a lane you never entered -- so it is causally *after* its
-    ``-> approved`` approval, never concurrent with it. When the approval carries
-    a LATER wall-clock ``at`` than the departure (a clock-ahead reviewer, or a
-    teammate's approval row arriving through ``git pull`` and the status-log union
-    merge driver, which also orders by ``at``), a naive ``(at, event_id)`` sort
-    puts the departure BEFORE its own approval. At that position the WP is still
-    ``in_review``, so ``from_lane`` continuity drops the departure as
-    causally stale and the stale-looking approval wins
-    (spec-kitty-events#101, spec-kitty/spec-kitty#4941).
-
-    Pair each WP's non-seed approved departures to its non-seed approvals in two
-    passes, both in ``(at, event_id)`` order, so a rework cycle never binds a
-    departure to another cycle's approval (index pairing would, once one cycle's
-    approval ran ahead). Pass 1 binds each departure to the latest still-unbound
-    approval whose ``at`` is not after the departure's: that is its un-skewed
-    approval, and the departure needs no lift. Pass 2 binds each remaining
-    departure, in order, to the earliest still-unbound approval LATER than it --
-    the clock-ahead approval it must follow -- and returns a lifted sort ``at`` of
-    that approval's ``at``. The stored ``at`` is never changed; only
-    :func:`_order_transitions`'s sort key is lifted, so a real-time departure sorts
-    immediately after the approval it followed and then applies. A departure left
-    unbound (no approval to follow) is absent from the map and unchanged, as is
-    every departure already at or after its approval, so this is a no-op whenever
-    no clock ran ahead. Reconstruction seeds are excluded: they are best-effort
-    restatements judged by the arms, not causal decisions.
-    """
-    arrivals: dict[str, list[StatusEvent]] = {}
-    departures: dict[str, list[StatusEvent]] = {}
-    for event in events:
-        if _is_reconstruction_seed(event):
-            continue
-        if event.to_lane == Lane.APPROVED and event.from_lane != Lane.APPROVED:
-            arrivals.setdefault(event.wp_id, []).append(event)
-        elif event.from_lane == Lane.APPROVED and event.to_lane != Lane.APPROVED:
-            departures.setdefault(event.wp_id, []).append(event)
-
-    lifted: dict[str, str] = {}
-    for wp_id, wp_departures in departures.items():
-        unbound = sorted(arrivals.get(wp_id, []), key=lambda e: (e.at, e.event_id))
-        ordered = sorted(wp_departures, key=lambda e: (e.at, e.event_id))
-        skewed: list[StatusEvent] = []
-        for departure in ordered:
-            earlier = [a for a in unbound if a.at <= departure.at]
-            if earlier:
-                unbound.remove(earlier[-1])
-            else:
-                skewed.append(departure)
-        for departure in skewed:
-            later = [a for a in unbound if a.at > departure.at]
-            if later:
-                unbound.remove(later[0])
-                lifted[departure.event_id] = later[0].at
-    return lifted
-
-
-def _order_transitions(events: list[StatusEvent]) -> list[StatusEvent]:
-    """Sort by ``(at, event_id)``, except that a real ``approved -> X`` follows its approval.
-
-    A non-seed event leaving ``approved`` causally follows the ``-> approved``
-    approval it departed, so it must never sort before that approval -- not when
-    they share an ``at`` (its ``event_id`` could be smaller), and not when the
-    approval carries a LATER ``at`` than the departure (a clock-ahead reviewer, or
-    a teammate's approval arriving through ``git pull`` + the union merge driver).
-    Otherwise continuity would drop the departure for arriving while the WP is still
-    ``in_review`` (spec-kitty-events#87 for the equal-``at`` case,
-    spec-kitty-events#101 / spec-kitty/spec-kitty#4941 for the later-``at`` case).
-    The later-``at`` case lifts only the departure's SORT ``at`` to its approval's
-    (:func:`_approved_departure_sort_at`) and carries it to the same-WP events stamped
-    below it (:func:`_carry_lifted_sort_at`); the stored ``at`` is untouched, and the
-    un-skewed case is a no-op, so the equal-``at`` behaviour is unchanged.
-    """
-    approvals = {
-        (ev.wp_id, ev.at)
-        for ev in events
-        if ev.to_lane == Lane.APPROVED
-        and ev.from_lane != Lane.APPROVED
-        and not _is_reconstruction_seed(ev)
-    }
-    effective, seq = _carry_lifted_sort_at(events, _approved_departure_sort_at(events))
-    return sorted(
-        events,
-        key=lambda e: (
-            effective.get(e.event_id, e.at),
-            e.event_id in seq
-            or (
-                e.from_lane == Lane.APPROVED
-                and not _is_reconstruction_seed(e)
-                and (e.wp_id, e.at) in approvals
-            ),
-            seq.get(e.event_id, 0),
-            e.event_id,
-        ),
-    )
-
-
-def _carry_lifted_sort_at(
-    events: list[StatusEvent], lifted: dict[str, str]
-) -> tuple[dict[str, str], dict[str, int]]:
-    """Carry each lifted departure's sort ``at`` forward to the same-WP events after it.
-
-    A lifted departure sorts at its approval's (later) ``at``; the rework that
-    followed it was stamped on the real clock, below that value, so it would sort
-    BEFORE the departure and be dropped as stale. Sweep each WP in ``(at,
-    event_id)`` order keeping a running floor: a lifted departure raises it, and a
-    later event whose ``at`` is below it is given the floor as its sort ``at``.
-    Returns the effective sort ``at`` per carried or lifted ``event_id`` and a
-    sequence number that keeps the swept events in their original relative order.
-    Stored ``at`` values are untouched; with nothing lifted both maps are empty.
-    Reconstruction seeds are carried too (unlike in the pairing): carrying only
-    moves an event's sort position, it does not apply it, so a seed keeps its
-    relative order behind the departure and the arms still judge it.
-    """
-    if not lifted:
-        return {}, {}
-    effective = dict(lifted)
-    seq: dict[str, int] = {}
-    floors: dict[str, str] = {}
-    for position, event in enumerate(sorted(events, key=lambda e: (e.at, e.event_id)), 1):
-        floor = floors.get(event.wp_id)
-        if event.event_id in lifted:
-            floors[event.wp_id] = max(floor or "", lifted[event.event_id])
-            seq[event.event_id] = position
-        elif floor is not None and event.at < floor:
-            effective[event.event_id] = floor
-            seq[event.event_id] = position
-    return effective, seq
-
-
-def _canonical_key(event: StatusEvent) -> str:
-    """Order-independent content key used to pick between same-id seeds."""
-    return json.dumps(event.to_dict(), sort_keys=True, default=str)
-
-
-def _dedup_transitions(transitions: list[StatusEvent]) -> list[StatusEvent]:
-    """Deduplicate by ``event_id``, in first-occurrence order.
-
-    Real events keep the first occurrence. Reconstruction seeds carry
-    content-free ids, so two backfills can mint the same id over different
-    payloads: when EVERY row sharing an id is a seed, the canonical-minimum
-    row (sorted JSON) is kept, so the result never depends on file order.
-    """
-    groups: dict[str, list[StatusEvent]] = {}
-    for event in transitions:
-        groups.setdefault(event.event_id, []).append(event)
-    unique: list[StatusEvent] = []
-    for rows in groups.values():
-        if len(rows) > 1 and all(_is_reconstruction_seed(row) for row in rows):
-            unique.append(min(rows, key=_canonical_key))
-        else:
-            unique.append(rows[0])
-    return unique
-
-
 # ---------------------------------------------------------------------------
-# Record-level continuity fold of referenced rows (spec-kitty-events#377)
+# Record-level continuity fold (spec-kitty-events#377, #396)
 # ---------------------------------------------------------------------------
 
-#: ``State.anomalies`` reasons. A referenced row whose ``from_lane`` is not the
-#: state the record holds is not applied.
+#: ``State.anomalies`` reasons. A row whose ``from_lane`` is not the state the
+#: record holds is not applied.
 ANOMALY_DISCONTINUOUS = "discontinuous"
-#: Two referenced rows share an ``event_id`` but not their content: the
-#: canonical-minimum row is kept (order-independent) and the others reported.
+#: Two rows share an ``event_id`` but not their content: the canonical-minimum
+#: row is kept (order-independent) and the others reported.
 ANOMALY_DUPLICATE_DISAGREES = "duplicate_event_id_disagrees"
 
 
-def _record_key(event: StatusEvent) -> tuple[str, int, str]:
-    """The record's ``(at, event_id)`` order, total over any row a referenced log can hold.
+def _record_key(event: StatusEvent) -> tuple[str, str]:
+    """The record's ``(at, event_id)`` order."""
+    return (event.at, event.event_id)
 
-    A string ``event_id`` sorts by itself; a hand-written non-string one (only
-    a 12.x row can carry one) after every string id at the same ``at``, by its
-    JSON spelling, so the order never falls back to input order.
-    """
-    if isinstance(event.event_id, str):
-        return (str(event.at), 0, event.event_id)
-    return (str(event.at), 1, json.dumps(event.event_id, sort_keys=True, default=str))
+
+def _canonical_key(event: StatusEvent) -> str:
+    """Order-independent content key used to pick between rows sharing an ``event_id``."""
+    return json.dumps(event.to_dict(), sort_keys=True, default=str)
 
 
 def _anomaly(event: StatusEvent, lane_in_force: str | None, reason: str) -> dict[str, Any]:
     return {
         "event_id": event.event_id,
         "wp_id": event.wp_id,
-        "from_lane": _state_name(event.from_lane),
-        "to_lane": str(event.to_lane),
+        "from_lane": event.from_lane,
+        "to_lane": event.to_lane,
         "lane_in_force": lane_in_force,
         "reason": reason,
     }
 
 
-def _dedup_referenced(
-    transitions: list[StatusEvent],
-) -> tuple[list[StatusEvent], list[dict[str, Any]]]:
-    """Deduplicate a log that holds referenced rows.
+def _dedup(transitions: list[StatusEvent]) -> tuple[list[StatusEvent], list[dict[str, Any]]]:
+    """Deduplicate rows by ``event_id``, independently of input order.
 
-    A group of rows sharing an ``event_id`` that holds a referenced row, or a row
-    of a WP at or after that WP's first referenced row (the continuity region),
-    keeps its canonical-minimum row whatever the input order; rows that agree
-    with it are the same event, and each other row is reported. Any other group
-    is deduplicated exactly as :func:`_dedup_transitions` does. The anomalies
-    are ordered by ``event_id`` and content, never by input order.
+    A group of rows sharing an ``event_id`` keeps its canonical-minimum row; rows
+    that agree with it are the same event, and each other row is reported
+    (:data:`ANOMALY_DUPLICATE_DISAGREES`). The anomalies are ordered by
+    ``event_id`` and content, never by input order.
     """
     groups: dict[str, list[StatusEvent]] = {}
     for event in transitions:
-        groups.setdefault(json.dumps(event.event_id, sort_keys=True, default=str), []).append(event)
-    # Each WP's first referenced row, over the referenced groups' kept rows.
-    referenced_kept = [
-        min(rows, key=_canonical_key) for rows in groups.values() if any(r.referenced for r in rows)
-    ]
-    boundaries = _first_reference(referenced_kept)
-
-    def in_continuity(row: StatusEvent) -> bool:
-        boundary = boundaries.get(row.wp_id)
-        return boundary is not None and _record_key(row) >= boundary
-
+        groups.setdefault(event.event_id, []).append(event)
     unique: list[StatusEvent] = []
     anomalies: list[tuple[str, str, dict[str, Any]]] = []
-    for group_key, rows in groups.items():
-        if not any(row.referenced or in_continuity(row) for row in rows):
-            unique.extend(_dedup_transitions(rows))
-            continue
+    for event_id, rows in groups.items():
         kept = min(rows, key=_canonical_key)
         unique.append(kept)
         seen = {_canonical_key(kept)}
@@ -2142,55 +1405,21 @@ def _dedup_referenced(
             if content not in seen:
                 seen.add(content)
                 anomalies.append(
-                    (group_key, content, _anomaly(row, None, ANOMALY_DUPLICATE_DISAGREES))
+                    (event_id, content, _anomaly(row, None, ANOMALY_DUPLICATE_DISAGREES))
                 )
     anomalies.sort(key=lambda item: (item[0], item[1]))
     return unique, [anomaly for _, _, anomaly in anomalies]
 
 
-def _first_reference(events: Iterable[StatusEvent]) -> dict[str, tuple[str, int, str]]:
-    """Each WP's first referenced row, by :func:`_record_key`."""
-    first: dict[str, tuple[str, int, str]] = {}
-    for event in events:
-        if event.referenced:
-            key = _record_key(event)
-            if event.wp_id not in first or key < first[event.wp_id]:
-                first[event.wp_id] = key
-    return first
-
-
-def _split_at_first_reference(
-    events: list[StatusEvent],
-) -> tuple[list[StatusEvent], list[StatusEvent]]:
-    """Partition rows per WP: before its first referenced row, and from it on.
-
-    The first part folds with the frozen 12.x rules; the second by continuity
-    only, including any later row without ``definition`` (read under
-    :data:`IMPLICIT_DEFINITION`). A WP with no referenced row is all first part.
-    """
-    first = _first_reference(events)
-    legacy: list[StatusEvent] = []
-    continuity: list[StatusEvent] = []
-    for event in events:
-        boundary = first.get(event.wp_id)
-        if boundary is not None and (event.referenced or _record_key(event) >= boundary):
-            continuity.append(event)
-        else:
-            legacy.append(event)
-    return legacy, continuity
-
-
 def _continuity_wp_state(event: StatusEvent, previous: dict[str, Any] | None) -> dict[str, Any]:
-    """The per-WP slot after a continuity-folded row: the state as written.
+    """The per-WP slot after an applied row: the state as written.
 
-    No slot rule keyed on a state name runs here: the ``planned -> claimed``
-    sidecar writes no claim slot and an exit from ``in_review`` writes no
-    verdict. A row that carries a ``review_result`` lands it; otherwise the
-    slot, and every runtime slot, carries forward. ``definition`` is the
-    reference the row was made under.
+    No slot rule keyed on a state name runs here. A row that carries a
+    ``review_result`` lands it; otherwise the slot, and every runtime slot,
+    carries forward. ``definition`` is the reference the row was made under.
     """
     state: dict[str, Any] = {
-        "lane": str(event.to_lane),
+        "lane": event.to_lane,
         "actor": actor_identity_str(event.actor),
         "last_transition_at": event.at,
         "last_event_id": event.event_id,
@@ -2204,30 +1433,29 @@ def _continuity_wp_state(event: StatusEvent, previous: dict[str, Any] | None) ->
         state[_VERDICT_SLOT] = event.review_result.to_dict()
     elif previous is not None and _VERDICT_SLOT in previous:
         state[_VERDICT_SLOT] = previous[_VERDICT_SLOT]
-    state["definition"] = (event.definition or IMPLICIT_DEFINITION).to_dict()
+    state["definition"] = event.definition.to_dict()
     return state
 
 
 def _fold_continuity(
-    events: list[StatusEvent],
+    ordered: list[StatusEvent],
     wp_states: dict[str, dict[str, Any]],
     anomalies: list[dict[str, Any]],
 ) -> None:
-    """Fold rows by record-level continuity only, in ``(at, event_id)`` order.
+    """Fold rows, already in ``(at, event_id)`` order, by record-level continuity only.
 
     A row applies when its ``from_lane`` names the state the record holds for
-    its WP, ``None`` standing for no state held (a WP's first referenced row).
-    Otherwise it is not applied and is reported (:data:`ANOMALY_DISCONTINUOUS`):
-    a ``None`` ``from_lane`` on a WP that holds a state, and a named one on a WP
-    that holds none, alike. Nothing else is judged: no
-    terminal set, rollback family, approval lift, seed authority or ``force``
-    exemption (wayfinder ADR-0008 §3). A change of ``definition`` is recorded
-    as it is.
+    its WP, ``None`` standing for no state held (a WP's first row). Otherwise it
+    is not applied and is reported (:data:`ANOMALY_DISCONTINUOUS`): a ``None``
+    ``from_lane`` on a WP that holds a state, and a named one on a WP that holds
+    none, alike. Nothing else is judged: no terminal set, rollback family,
+    approval lift, seed authority or ``force`` exemption (wayfinder ADR-0008
+    §3). A change of ``definition`` is recorded as it is.
     """
-    for event in sorted(events, key=_record_key):
+    for event in ordered:
         current = wp_states.get(event.wp_id)
         held = None if current is None else current.get("lane")
-        if held == _state_name(event.from_lane):
+        if held == event.from_lane:
             wp_states[event.wp_id] = _continuity_wp_state(event, current)
         else:
             anomalies.append(_anomaly(event, held, ANOMALY_DISCONTINUOUS))
@@ -2236,16 +1464,12 @@ def _fold_continuity(
 def _runtime_only_wp_state(actor: ActorField) -> dict[str, Any]:
     """Seed a per-WP snapshot entry for an annotation with no prior transition.
 
-    Such a WP never traversed the FSM, so it has no display lane -- it sits in
-    the non-display ``UNINITIALIZED`` lane and is therefore excluded from the
-    board summary. The annotation delta then folds its runtime slots on top.
-
-    The ``actor`` is projected to its string identity for the snapshot slot
-    (parity with :func:`_wp_state_from_event`), so a structured annotation
-    actor never lands as a raw dict in a display sink.
+    Such a WP holds no recorded state: its ``lane`` is ``None`` and it is not
+    counted in the summary. The annotation delta then folds its runtime slots on
+    top. The ``actor`` is projected to its string identity for the snapshot slot.
     """
     return {
-        "lane": str(Lane.UNINITIALIZED),
+        "lane": None,
         "actor": actor_identity_str(actor),
         "last_transition_at": None,
         "last_event_id": None,
@@ -2475,12 +1699,15 @@ def parse_diary(rows: Iterable[dict[str, Any]]) -> EventStream:
     Pure function over already-decoded rows (one JSON object per
     ``status.events.jsonl`` line). See the module docstring for the exact
     partition rules. Raises :class:`DiaryError` for a non-object row, a
-    malformed lane/annotation row, or an unknown ``kind`` discriminator.
+    malformed lane/annotation row, or an unknown ``kind`` discriminator, and
+    :class:`Events12LogError` (a :class:`DiaryError`) when any lane row carries
+    no ``definition``.
     """
     transitions: list[StatusEvent] = []
     annotations: list[InnerStateChanged] = []
     facts: list[dict[str, Any]] = []
     fact_anomalies: list[dict[str, Any]] = []
+    events_12_rows: list[dict[str, Any]] = []
     for row in rows:
         if not isinstance(row, dict):
             raise DiaryError(f"Invalid diary row: expected JSON object, got {type(row).__name__}")
@@ -2505,10 +1732,14 @@ def parse_diary(rows: Iterable[dict[str, Any]]) -> EventStream:
         if _is_non_lane_row(row):
             continue
 
+        if row.get("definition") is None:
+            events_12_rows.append(row)
+            continue
         try:
             transitions.append(StatusEvent.from_dict(row))
         except (KeyError, ValueError, TypeError) as exc:
             raise DiaryError(f"Invalid lane-transition row: {exc}") from exc
+    refuse_events_12_rows(events_12_rows)
     return EventStream(
         transitions=transitions, annotations=annotations, facts=facts, fact_anomalies=fact_anomalies
     )
@@ -2523,44 +1754,30 @@ def reduce_parsed(
     """Deterministically reduce parsed events (+ annotations) into a :class:`State`.
 
     The fold itself, for callers that already hold parsed
-    :class:`StatusEvent`/:class:`InnerStateChanged` records (e.g. a reader
-    that resolves legacy ``mission_id`` values against ``meta.json`` before
-    folding). Most consumers want :func:`reduce`.
+    :class:`StatusEvent`/:class:`InnerStateChanged` records. Most consumers want
+    :func:`reduce`.
 
     Event-kind partition fold (NOT a timestamp-interleaved single pass):
 
-    1. Deduplicate transitions by event_id (keep first occurrence; same-id
-       reconstruction seeds keep the canonical-minimum row)
-    2. Sort transitions by (at, event_id) ascending
-    3. Fold all transitions by ``from_lane`` continuity, preserving each
-       WP's untouched runtime slots (and folding the ``planned -> claimed``
-       ``policy_metadata`` sidecar into the snapshot slots). A reconstruction
-       seed dropped on ``from_lane`` continuity folds the payload no real event
-       has written (see the module docstring)
-    4. Fold **all annotations** in a dedicated post-transition pass, applying
-       the per-field ``WPInnerStateDelta`` merge. A same-``at`` transition can
-       never clobber an annotation slot, except the claim triple below;
-       annotations never bump ``force_count``. This pass is a single
-       O(annotations) walk keyed by ``wp_id`` -- it does NOT re-scan the
-       transition list. One exception to "after every transition": no
-       annotation's claim-triple write overrides a claim slot that a real
-       transition ordered after it by ``(at, event_id)`` wrote -- a release
-       stamped before a re-claim keeps the re-claim's slots, and that re-claim
-       owns the whole triple over the earlier annotation's own replants,
-       release or not (spec-kitty/spec-kitty#7794, #297)
-    5. Build summary counts for the active/display lanes (lanes in
-       ``NON_DISPLAY_LANES`` -- currently ``GENESIS`` and ``UNINITIALIZED`` --
-       are excluded; neither ever appears as the current lane of a
-       materialised WP)
+    1. Refuse the log with :class:`Events12LogError` if any transition carries
+       no ``definition`` (an Events 12 row)
+    2. Deduplicate transitions by ``event_id`` (canonical-minimum row kept;
+       disagreeing rows reported)
+    3. Sort transitions by ``(at, event_id)`` ascending
+    4. Fold them by record-level continuity (:func:`_fold_continuity`),
+       preserving each WP's untouched runtime slots
+    5. Fold **all annotations** in a dedicated post-transition pass, applying
+       the per-field ``WPInnerStateDelta`` merge, in ``(at, event_id)`` order;
+       annotations never bump ``force_count``
+    6. Count the WPs per state held (``summary``): only the states the record
+       holds appear; a WP that holds none (annotation-only) is not counted
 
-    ``annotations`` defaults to ``None`` (treated as empty). An
-    annotation-only stream materialises a runtime-only WP entry.
-
-    An empty stream (no transitions and no annotations) returns a state with
-    ``mission_slug=""``, all zero counts, and no work packages.
+    An empty stream returns a state with ``mission_slug=""``, zero counts, an
+    empty ``summary`` and no work packages.
     """
     annotations = annotations or []
     facts = facts or []
+    refuse_events_12_rows(transitions)
     if not transitions and not annotations and not facts and not fact_anomalies:
         return State(
             mission_slug="",
@@ -2568,88 +1785,43 @@ def reduce_parsed(
             event_count=0,
             last_event_id=None,
             work_packages={},
-            summary={lane.value: 0 for lane in Lane if lane not in NON_DISPLAY_LANES},
+            summary={},
         )
 
-    anomalies: list[dict[str, Any]] = []
-    referenced = any(event.referenced for event in transitions)
-    if referenced:
-        # A log with referenced rows (13.0.0, #377): per WP, the frozen 12.x
-        # fold up to its first referenced row, continuity only from it on.
-        unique_events, anomalies = _dedup_referenced(transitions)
-        legacy_events, continuity_events = _split_at_first_reference(unique_events)
-        # The 12.x rows keep their own order (the approved-departure lift); the
-        # mission-level markers come from it and the continuity rows by
-        # ``(at, event_id)``, so a 12.x-only WP's markers do not move.
-        ordered_legacy = _order_transitions(legacy_events)
-        ordered_continuity = sorted(continuity_events, key=_record_key)
-        first_transition: StatusEvent | None = min(
-            [*ordered_legacy[:1], *ordered_continuity[:1]], key=_record_key
-        )
-        last_transition: StatusEvent | None = max(
-            [*ordered_legacy[-1:], *ordered_continuity[-1:]], key=_record_key
-        )
-    else:
-        # Step 1: Deduplicate by event_id (keep first occurrence; same-id seeds by content)
-        unique_events = _dedup_transitions(transitions)
-        legacy_events, continuity_events = unique_events, []
+    unique_events, anomalies = _dedup(transitions)
+    ordered = sorted(unique_events, key=_record_key)
+    first_transition = ordered[0] if ordered else None
+    last_transition = ordered[-1] if ordered else None
 
-        # Step 2: Sort by (at, event_id) ascending
-        sorted_events = _order_transitions(unique_events)
-        first_transition = sorted_events[0] if sorted_events else None
-        last_transition = sorted_events[-1] if sorted_events else None
-
-    # Step 3 & 4: Iterate and apply events by from_lane continuity
     # The event's mission_slug is UNTRUSTED (verbatim from a status.events.jsonl
     # row). Sanitize it HERE -- the single seam where the snapshot's slug is set --
     # so a crafted traversal slug (e.g. "../../../../tmp/evil") is downgraded to
-    # "" at the source. Every derived-view writer already falls back to the
-    # trusted feature_dir.name when the slug is empty (`slug or feature_dir.name`),
-    # so this one chokepoint fail-closes all current and future path sinks.
-    # An annotation-only stream has no transition to source the slug from.
+    # "" at the source. An annotation-only stream has no transition to source the
+    # slug from.
     mission_slug = (
         safe_mission_slug(first_transition.mission_slug, "") if first_transition is not None else ""
     )
 
-    if referenced:
-        wp_states, claim_writers = _fold_transitions(ordered_legacy)
-        _fold_continuity(ordered_continuity, wp_states, anomalies)
-    else:
-        wp_states, claim_writers = _fold_transitions(sorted_events)
+    wp_states: dict[str, dict[str, Any]] = {}
+    _fold_continuity(ordered, wp_states, anomalies)
 
-    # Step 4: Annotation post-pass (event-kind partition -- folded AFTER every
-    # transition, never interleaved by timestamp). A single O(annotations) walk
-    # keyed by wp_id; it does NOT re-scan the transition list. An annotation for
-    # a wp_id with no prior transition materialises a runtime-only WP entry.
-    # The one ordered exception: an annotation's claim-triple writes yield to
-    # each claim slot a transition after it by ``(at, event_id)`` wrote, read
-    # from the writers the transition fold recorded (spec-kitty#7794, #297).
-    #
-    # Sort by ``(at, event_id)`` -- the SAME key as the transition pass (Step 2) --
-    # so two annotations touching the same field resolve by timestamp, not by
-    # merge/file order. Without this, a parallel-worktree merge that interleaves
-    # the rows non-deterministically would flip the winner (#2684 determinism).
-    sorted_annotations = sorted(annotations, key=lambda a: (a.at, a.event_id))
-    for annotation in sorted_annotations:
+    # Annotation post-pass (event-kind partition -- folded AFTER every
+    # transition, never interleaved by timestamp). An annotation for a wp_id
+    # with no prior transition materialises a runtime-only WP entry. Sorted by
+    # ``(at, event_id)`` so two annotations touching the same field resolve by
+    # timestamp, not by merge/file order (#2684 determinism).
+    for annotation in sorted(annotations, key=lambda a: (a.at, a.event_id)):
         wp_state = wp_states.get(annotation.wp_id)
         if wp_state is None:
             wp_state = _runtime_only_wp_state(annotation.actor)
             wp_states[annotation.wp_id] = wp_state
-        _apply_annotation_delta(
-            wp_state, annotation.delta, _later_claim_writes(claim_writers, annotation)
-        )
+        _apply_annotation_delta(wp_state, annotation.delta)
 
-    # Step 5: Build summary counts for the active/display lanes.
-    # Lanes in NON_DISPLAY_LANES (GENESIS, UNINITIALIZED) are excluded --
-    # neither is ever the current lane of a materialised WP (post-finalize
-    # there are none).
-    summary: dict[str, int] = {lane.value: 0 for lane in Lane if lane not in NON_DISPLAY_LANES}
+    # Summary: the WPs per state held, under the state's own name.
+    summary: dict[str, int] = {}
     for wp_state in wp_states.values():
         lane_val = wp_state["lane"]
-        if lane_val in summary:
-            summary[lane_val] += 1
-        elif "definition" in wp_state:
-            # A state written under a definition counts under its own name.
+        if lane_val is not None:
             summary[lane_val] = summary.get(lane_val, 0) + 1
 
     # Operational facts (13.0.0, #379): off-axis like annotations; they move no
@@ -2689,6 +1861,8 @@ def reduce(events: Iterable[dict[str, Any]]) -> State:
         permutation of the same row multiset.
 
     Raises:
+        Events12LogError: When any lane row carries no ``definition``: the log
+            was written for Events 12 (code :data:`EVENTS_12_LOG`).
         DiaryError: On a malformed lane/annotation row or an unknown ``kind``
             discriminator. Non-lane rows (unknown ``event_type`` writers,
             ``retrospective.*`` entries) are ignored, not fatal.

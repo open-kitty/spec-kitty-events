@@ -84,10 +84,18 @@ def _envelope(
     )
 
 
+_DEFINITION = {
+    "lifecycle_id": "software-dev",
+    "definition_ref": "kitty-specs/demo-mission/mission-type/",
+    "revision": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+}
+
+
 def _transition(**overrides) -> StatusTransitionPayload:
     fields = {
         "mission_slug": "demo-mission",
         "wp_id": "WP01",
+        "definition": _DEFINITION,
         "to_lane": "doing",
         "actor": "robert",
         "execution_mode": "worktree",
@@ -463,7 +471,12 @@ def test_mission_run_identity_keys_admitted_both_directions() -> None:
 
 def test_no_volatile_projection_emits_dotted_keys() -> None:
     """The flat key space must stay flat: dotted names are how producer-
-    asserted identity sneaks past a flat-key check."""
+    asserted identity sneaks past a flat-key check.
+
+    One nested value object rides by design: a ``WPStatusChanged``'s
+    ``definition`` reference (13.0.0, #377), as ``definition.<member>``; it
+    carries no identity, and every payload has one since #396.
+    """
     payloads = [
         (_transition(actor={"role": "implementer", "profile": "ox"}), "WPStatusChanged"),
         (
@@ -509,7 +522,10 @@ def test_no_volatile_projection_emits_dotted_keys() -> None:
     ]
     for payload, event_type in payloads:
         attrs = to_zeitgeist_attrs(payload, _envelope(event_type))
-        assert not any("." in key for key in attrs), (event_type, sorted(attrs))
+        dotted = {key for key in attrs if "." in key}
+        if event_type == "WPStatusChanged":
+            dotted -= {f"definition.{member}" for member in _DEFINITION}
+        assert not dotted, (event_type, sorted(attrs))
 
 
 def test_prose_never_reaches_the_broadcast() -> None:

@@ -112,13 +112,6 @@ def judged_against_strict_profile(fixtures: list[ClassFixture]) -> list[Verdict]
     return _judge(fixtures, _strict)
 
 
-@when("each fixture's input is resolved as a legacy lane mapping", target_fixture="verdicts")
-def resolved_as_lane_mapping(fixtures: list[ClassFixture]) -> list[Verdict]:
-    for fixture in fixtures:
-        assert fixture.fixture_class == "lane_mapping_legacy", fixture.rel_path
-    return _judge(fixtures, _eight_class)
-
-
 @then("every fixture is accepted")
 def every_fixture_accepted(verdicts: list[Verdict]) -> None:
     for verdict in verdicts:
@@ -142,12 +135,3 @@ def every_fixture_refused(verdicts: list[Verdict]) -> None:
             f"{verdict.fixture.rel_path}: refused with {list(verdict.codes)}, "
             f"pins {list(verdict.pinned_codes)}"
         )
-
-
-@then("every verdict is the one its fixture pins")
-def every_verdict_as_pinned(verdicts: list[Verdict]) -> None:
-    for verdict in verdicts:
-        if verdict.pinned["expected"] == "valid":
-            every_fixture_accepted([verdict])
-        else:
-            every_fixture_refused([verdict])

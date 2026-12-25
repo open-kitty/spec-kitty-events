@@ -113,8 +113,9 @@ def test_upcast_diary_reduces_to_the_same_state(origin: str) -> None:
     for case in cases:
         result = upcast_line(case["line"], UpcastContext(**case["context"]))
         upcast_rows.append(diary_row(result.row) if result.mapped else result.row)
-    # status_diary_<name>.jsonl pairs with the reducer_output id status-diary-replay-<name>-output
-    name = Path(origin).stem.removeprefix("status_diary_").replace("_", "-")
-    expected = load_reducer_output(f"status-diary-replay-{name}-output")
+    # status_diary_referenced_<name>.jsonl pairs with the reducer_output id
+    # status-diary-referenced-<name>-output
+    name = Path(origin).stem.removeprefix("status_diary_referenced_").replace("_", "-")
+    expected = load_reducer_output(f"status-diary-referenced-{name}-output")
     assert reduce(legacy).to_dict() == expected
     assert reduce(upcast_rows).to_dict() == expected

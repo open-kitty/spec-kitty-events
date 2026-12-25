@@ -1,5 +1,10 @@
 {
   "wp_id": "WP01",
+  "definition": {
+    "definition_ref": "kitty-specs/fixture-mission/mission-type/",
+    "lifecycle_id": "software-dev",
+    "revision": "sha256:5e1f0c3a7b9d2e4f6a8c0b1d3e5f7a9c2b4d6e8f0a1c3e5b7d9f1a2c4e6b8d0f"
+  },
   "from_lane": "in_progress",
   "to_lane": "blocked",
   "actor": "test-agent",

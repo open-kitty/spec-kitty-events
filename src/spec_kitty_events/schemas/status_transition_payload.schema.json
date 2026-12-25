@@ -35,7 +35,7 @@
       "type": "object"
     },
     "DoneEvidence": {
-      "description": "Evidence bundle required when a WP transitions to DONE.",
+      "description": "Evidence bundle a producer may record on a transition (no lane requires it).",
       "properties": {
         "repos": {
           "description": "At least one repo with changes",
@@ -73,23 +73,6 @@
         "direct_repo"
       ],
       "title": "ExecutionMode",
-      "type": "string"
-    },
-    "Lane": {
-      "description": "Work-package lifecycle lanes.\n\n``GENESIS`` is the non-display, pre-finalize origin lane: a work-package\nwith no recorded lane events derives as ``genesis`` until ``finalize-tasks``\nseeds it to ``planned``. It is a producer-side state only \u2014 it is never a\ndisplay/summary lane and the only legal edges out of it are\n``genesis -> planned`` (the seed) and ``genesis -> canceled``.",
-      "enum": [
-        "genesis",
-        "planned",
-        "claimed",
-        "in_progress",
-        "for_review",
-        "in_review",
-        "approved",
-        "done",
-        "blocked",
-        "canceled"
-      ],
-      "title": "Lane",
       "type": "string"
     },
     "RepoEvidence": {
@@ -214,49 +197,7 @@
   "$id": "spec-kitty-events/status_transition_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "allOf": [
-    {
-      "if": {
-        "anyOf": [
-          {
-            "not": {
-              "required": [
-                "definition"
-              ]
-            }
-          },
-          {
-            "properties": {
-              "definition": {
-                "type": "null"
-              }
-            },
-            "required": [
-              "definition"
-            ]
-          }
-        ]
-      },
-      "then": {
-        "properties": {
-          "from_lane": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/Lane"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "to_lane": {
-            "$ref": "#/$defs/Lane"
-          }
-        }
-      }
-    }
-  ],
-  "description": "Payload for a WPStatusChanged event describing a lane transition.\n\nWith ``definition`` (13.0.0, #377) the payload is *referenced*: ``from_lane``\nand ``to_lane`` are open state names, kept as written (``str``), and no rule\nkeyed on a lane name applies to it. Without it, the 12.x closed ``Lane``\nvocabulary and rules hold.",
+  "description": "Payload for a WPStatusChanged event describing a lane transition.\n\n``definition`` is required (13.0.0, #396): ``from_lane`` and ``to_lane`` are\nopen state names of that definition, kept as written, and no rule keyed on a\nlane name applies. A payload without ``definition`` was written for Events 12\nand is refused.",
   "properties": {
     "actor": {
       "anyOf": [
@@ -272,16 +213,8 @@
       "title": "Actor"
     },
     "definition": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/DefinitionReference"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "The lifecycle definition the transition was made under (13.0.0). Set: from_lane/to_lane are open state names and no lane-keyed rule applies. Absent: a 12.x payload, read with the closed Lane vocabulary."
+      "$ref": "#/$defs/DefinitionReference",
+      "description": "The lifecycle definition the transition was made under (required since 13.0.0). from_lane/to_lane are open state names of it; no lane-keyed rule applies."
     },
     "evidence": {
       "anyOf": [
@@ -293,7 +226,7 @@
         }
       ],
       "default": null,
-      "description": "Evidence bundle (required when to_lane=DONE)"
+      "description": "Evidence bundle, recorded as the producer supplied it"
     },
     "execution_mode": {
       "$ref": "#/$defs/ExecutionMode",
@@ -308,9 +241,6 @@
     "from_lane": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Lane"
-        },
-        {
           "minLength": 1,
           "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
           "type": "string"
@@ -320,7 +250,7 @@
         }
       ],
       "default": null,
-      "description": "Lane the WP is transitioning from (None for initial); an open state name when definition is set",
+      "description": "State the WP is transitioning from, an open state name (None: no state held)",
       "title": "From Lane"
     },
     "mission_id": {
@@ -383,18 +313,11 @@
       "title": "Summary"
     },
     "to_lane": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Lane"
-        },
-        {
-          "minLength": 1,
-          "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
-          "type": "string"
-        }
-      ],
-      "description": "Lane the WP is transitioning to; an open state name when definition is set",
-      "title": "To Lane"
+      "description": "State the WP is transitioning to, an open state name",
+      "minLength": 1,
+      "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
+      "title": "To Lane",
+      "type": "string"
     },
     "wp_id": {
       "description": "Work-package identifier",
@@ -406,6 +329,7 @@
   "required": [
     "mission_slug",
     "wp_id",
+    "definition",
     "to_lane",
     "actor",
     "execution_mode"

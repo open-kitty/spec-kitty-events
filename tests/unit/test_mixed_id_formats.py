@@ -18,6 +18,13 @@ from spec_kitty_events.status import (
 from spec_kitty_events.storage import InMemoryEventStore
 from spec_kitty_events.conformance.validators import validate_event
 
+
+_STATUS_DEFINITION = {
+    "lifecycle_id": "software-dev",
+    "definition_ref": "kitty-specs/test/mission-type/",
+    "revision": "sha256:00ff",
+}  # every WPStatusChanged payload carries definition since 13.0.0 (#396)
+
 TEST_PROJECT_UUID = uuid.UUID("12345678-1234-5678-1234-567812345678")
 ULID_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 UUID_HYPHEN = "550e8400-e29b-41d4-a716-446655440000"
@@ -55,6 +62,7 @@ def _status_payload(
     return StatusTransitionPayload(
         mission_slug="mission-001",
         wp_id="WP-001",
+        definition=_STATUS_DEFINITION,  # type: ignore[arg-type]
         from_lane=from_lane,
         to_lane=to_lane,
         actor="test-agent",

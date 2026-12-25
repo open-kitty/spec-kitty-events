@@ -264,7 +264,7 @@ def load_reducer_output(fixture_id: str) -> dict[str, Any]:
 
     Args:
         fixture_id: The manifest ``id`` of the ``reducer_output`` entry
-            (e.g. ``"status-diary-replay-fresh-mission-output"``).
+            (e.g. ``"status-diary-referenced-anomalies-output"``).
 
     Returns:
         The parsed golden output document.

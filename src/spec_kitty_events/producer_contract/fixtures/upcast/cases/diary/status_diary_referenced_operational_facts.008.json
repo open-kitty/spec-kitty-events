@@ -1,0 +1,19 @@
+{
+  "case": "status_diary_referenced_operational_facts.008",
+  "group": "diary",
+  "origin": "conformance/fixtures/status_diary/referenced/status_diary_referenced_operational_facts.jsonl:8",
+  "notes": "A status.events.jsonl line, read with the Mission id from context.",
+  "context": {
+    "missionid": "01J0000000000000000000RP02"
+  },
+  "line": "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:05:00+00:00\", \"event_id\": \"01JQPFT0000000000000000F05\", \"fact_type\": \"landing\", \"kind\": \"operational_fact\", \"mission_id\": \"01J0000000000000000000MSN4\", \"mission_slug\": \"044-operational-facts\", \"payload\": {\"consolidation_id\": \"cons-1\", \"content_revision\": \"4b825dc642cb6eb9a060e54bf8d69288fbee4904\", \"strategy\": \"squash\", \"target\": \"refs/heads/main\", \"target_revision\": \"9fceb02d0ae598e95dc970b74767f19372d61af8\"}, \"wp_id\": \"WP01\"}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "none",
+    "codes": [
+      "UNRECOGNISED_ROW"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

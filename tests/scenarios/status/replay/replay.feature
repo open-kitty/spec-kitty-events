@@ -1,5 +1,5 @@
 # Maintainer notes (not part of the behaviour description):
-# - Driven by the manifest's status_diary/replay entries: every replay_stream with its
+# - Driven by the manifest's status_diary/referenced entries: every replay_stream with its
 #   like-named "-output" reducer_output golden. An unpaired stream or golden fails the listing.
 # - Promises are indexed in tests/scenarios/status/PROMISES.md.
 

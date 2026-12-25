@@ -1,7 +1,7 @@
 {
   "$defs": {
     "Lane": {
-      "description": "Work-package lifecycle lanes.\n\n``GENESIS`` is the non-display, pre-finalize origin lane: a work-package\nwith no recorded lane events derives as ``genesis`` until ``finalize-tasks``\nseeds it to ``planned``. It is a producer-side state only \u2014 it is never a\ndisplay/summary lane and the only legal edges out of it are\n``genesis -> planned`` (the seed) and ``genesis -> canceled``.",
+      "description": "The incumbent Spec Kitty work-package lane names.\n\nNot a payload or state type since 13.0.0 (#396): a ``WPStatusChanged``\npayload carries open state names under its ``definition``. Kept as the\ndomain of the sync-lane mappings (``CANONICAL_TO_SYNC_V1``/``V2``) and of\n``harness_observation.HarnessObservationPayload.lane``.",
       "enum": [
         "genesis",
         "planned",

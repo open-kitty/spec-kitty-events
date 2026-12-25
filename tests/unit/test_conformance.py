@@ -30,6 +30,11 @@ def _make_valid_status_transition() -> Dict[str, Any]:
     return {
         "mission_slug": "test",
         "wp_id": "WP01",
+        "definition": {
+            "lifecycle_id": "software-dev",
+            "definition_ref": "kitty-specs/test/mission-type/",
+            "revision": "sha256:00ff",
+        },
         "from_lane": "planned",
         "to_lane": "claimed",
         "actor": "test-agent",
@@ -155,7 +160,7 @@ def test_validate_event_invalid_missing_field() -> None:
 def test_validate_event_invalid_enum_value() -> None:
     """Test validation fails for invalid enum value."""
     payload = _make_valid_status_transition()
-    payload["to_lane"] = "invalid_lane"  # Invalid lane value
+    payload["execution_mode"] = "invalid_mode"  # Invalid ExecutionMode value
 
     result = validate_event(payload, "WPStatusChanged")
 
@@ -368,3 +373,14 @@ class TestAssertLaneMapping:
 
         with pytest.raises(AssertionError, match="Expected"):
             assert_lane_mapping("planned", "done")
+
+
+def test_validate_event_refuses_a_status_row_without_definition() -> None:
+    """The conformance gate refuses an Events 12 payload (no definition), 13.0.0 (#396)."""
+    payload = _make_valid_status_transition()
+    del payload["definition"]
+    result = validate_event(payload, "WPStatusChanged")
+    assert not result.valid
+    assert {v.field for v in result.model_violations} == {"definition"}
+    if not result.schema_check_skipped:
+        assert any("definition" in v.message for v in result.schema_violations)

@@ -1,0 +1,30 @@
+{
+  "event_count": 2,
+  "last_event_id": "01JAAAA0000000000000000062",
+  "materialized_at": "2026-10-17T10:01:00+00:00",
+  "mission_number": "61",
+  "mission_slug": "061-subtask-skipped",
+  "mission_type": "software-dev",
+  "summary": {
+    "claimed": 1
+  },
+  "work_packages": {
+    "WP01": {
+      "actor": "claude",
+      "definition": {
+        "definition_ref": "kitty-specs/041-reducer-unification/mission-type/",
+        "lifecycle_id": "software-dev",
+        "revision": "sha256:0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d"
+      },
+      "force_count": 0,
+      "lane": "claimed",
+      "last_event_id": "01JAAAA0000000000000000062",
+      "last_transition_at": "2026-10-17T10:01:00+00:00",
+      "subtasks": {
+        "T001": "done",
+        "T002": "skipped",
+        "T003": "skipped"
+      }
+    }
+  }
+}

@@ -2,8 +2,9 @@
 
 Every valid fixture is accepted and every invalid one refused by
 ``validate_event``; the 18 lifecycle event types that had no invalid
-fixture are each pinned (FR-008); and every ``status.Lane`` member appears
-in some valid WPStatusChanged fixture (SC-004).
+fixture are each pinned (FR-008). The 12.x check that every ``status.Lane``
+member appears in a valid WPStatusChanged fixture (SC-004) went with the
+closed lane vocabulary on the payload (13.0.0, #396).
 """
 
 from __future__ import annotations
@@ -12,7 +13,6 @@ import pytest
 
 from spec_kitty_events.conformance import validate_event
 from spec_kitty_events.conformance.loader import FixtureCase, load_fixtures
-from spec_kitty_events.status import LANE_ALIASES, Lane
 
 _CASES = load_fixtures("lifecycle")
 _VALID = [c for c in _CASES if c.expected_valid]
@@ -60,22 +60,3 @@ def test_every_fr008_type_has_a_missing_field_and_an_extra_key_fixture() -> None
         by_type.setdefault(case.event_type, set()).add(kind)
     assert set(by_type) == _FR008_TYPES
     assert all(kinds == {"extra", "missing"} for kinds in by_type.values())
-
-
-def test_every_lane_appears_in_a_valid_wp_status_changed_fixture() -> None:
-    seen: set[str] = set()
-    for category in ("events", "edge_cases", "zeitgeist_attrs", "lifecycle"):
-        for case in load_fixtures(category):
-            if case.expected_valid and case.event_type == "WPStatusChanged":
-                payload = case.payload.get("payload", case.payload)
-                if payload.get("definition") is not None:
-                    continue  # open state names under a definition (13.0.0, #377)
-                for key in ("from_lane", "to_lane"):
-                    value = payload.get(key)
-                    if value:
-                        seen.add(
-                            LANE_ALIASES[value].value
-                            if value in LANE_ALIASES
-                            else Lane(value).value
-                        )
-    assert seen == {lane.value for lane in Lane}

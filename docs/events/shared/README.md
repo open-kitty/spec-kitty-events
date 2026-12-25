@@ -42,7 +42,7 @@ hand-edit them (C-001). The family hubs that consume them are listed on the
 - [Schema: factory_attempt_ref](/events/shared/factory_attempt_ref/) — The factory job/attempt an observation was produced under (planning #2270 binds these into continuous missions).
 - [Schema: file_action](/events/shared/file_action/) — A file operation, as metadata only (LW-04/LW-11): operation, path (and rename destination), size deltas.
 - [Schema: focus_target](/events/shared/focus_target/) — Structured focus reference.
-- [Schema: lane](/events/shared/lane/) — Work-package lifecycle lanes.
+- [Schema: lane](/events/shared/lane/) — The incumbent Spec Kitty work-package lane names.
 - [Schema: local_namespace_tuple](/events/shared/local_namespace_tuple/) — Minimum collision-safe key for parity baseline scoping.
 - [Schema: mission_identity](/events/shared/mission_identity/) — Canonical mission identity — stable before, through, and after rename.
 - [Schema: participant_external_refs](/events/shared/participant_external_refs/) — Optional cross-channel identity references for a ParticipantIdentity.

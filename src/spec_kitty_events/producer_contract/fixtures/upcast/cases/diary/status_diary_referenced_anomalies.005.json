@@ -1,0 +1,19 @@
+{
+  "case": "status_diary_referenced_anomalies.005",
+  "group": "diary",
+  "origin": "conformance/fixtures/status_diary/referenced/status_diary_referenced_anomalies.jsonl:5",
+  "notes": "A status.events.jsonl line, read with the Mission id from context.",
+  "context": {
+    "missionid": "01J0000000000000000000RP01"
+  },
+  "line": "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:04:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/044-crossroads/mission-type/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"}, \"event_id\": \"01JANOM0000000000000000004\", \"evidence\": null, \"execution_mode\": \"worktree\", \"force\": true, \"from_lane\": \"challenged\", \"mission_slug\": \"044-referenced-anomalies\", \"reason\": \"operator override\", \"review_ref\": null, \"to_lane\": \"investigating\", \"wp_id\": \"WP01\"}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "flat",
+    "codes": [
+      "INVALID_ID"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

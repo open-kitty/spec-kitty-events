@@ -239,7 +239,8 @@ Recommended `reason` shape for a forced member:
 backward rewind: <from_lane> -> <to_lane>[: <feedback-ref>]
 ```
 
-- `<from_lane>` / `<to_lane>` are the literal `Lane` enum values.
+- `<from_lane>` / `<to_lane>` are the state names as written (open names under the row's
+  `definition` since `13.0.0`).
 - `<feedback-ref>` is optional. When present, the recommended URI shape is
   `feedback://<mission-slug>/<wp-id>/<timestamp>-<hash>.md`.
 
@@ -248,12 +249,11 @@ The wire payload shape is otherwise unchanged from
 
 ### Why core does not require `force` for the edge members
 
-`force` is the break-glass override. Core uses it to bypass its edge check,
-and in the status diary (`spec_kitty_events.diary`) a forced transition also
-skips the `from_lane` continuity check. While every member needed `force`, an
-ordinary rejection carried the override: a stale `approved → planned`
-arriving after `approved → done` reopened the completed WP. Unforced, the
-diary drops the same stale event as discontinuous. Core's write authority has
+`force` is the break-glass override. Core uses it to bypass its edge check.
+Up to `13.0.0` a forced transition also skipped the status diary's `from_lane`
+continuity check, so a stale forced `approved → planned` arriving after
+`approved → done` reopened the completed WP. Since #396 no row is exempt: the
+diary reports any discontinuous row, forced or not. Core's write authority has
 always accepted the three edges unforced, and the status-transition parity
 corpus acknowledges them.
 
@@ -274,39 +274,26 @@ A projection that wants both views reduces both event streams. A log can
 hold only the per-WP `WPStatusChanged` events when no mission-level rollback
 occurred (e.g. a single reviewer rejecting a single WP).
 
-### Distinction from bootstrap-planned events
+### No bootstrap-planned rule
 
-A forced `* → planned` transition with `from_lane = None` is a
-**bootstrap-planned event**, not a review-rejection. The contract
-distinguishes them:
-
-- Bootstrap-planned: `from_lane is None`, `to_lane = planned`,
-  `force = True`, `reason` typically explains initial seeding. Identified
-  by `is_bootstrap_planned_event()`.
-- Review-rejection family member:
-  `from_lane in {in_progress, for_review, in_review, approved}`,
-  `to_lane = planned`; forced or, for the three core edges, unforced with
-  its evidence.
-
-`is_bootstrap_planned_event()` tells the two apart; the package never
-classifies one as the other.
+Up to `13.0.0`, `is_bootstrap_planned_event()` singled out a forced `* → planned` row with
+`from_lane = None` as an initialize-only seed. It is removed (#396): every row carries
+`definition`, a work package's first row has `from_lane = null`, and a later such row is
+discontinuous and reported like any other.
 
 ### Forward-transition guards unaffected
 
 Forward-transition guard semantics — including but not limited to
 `planned → claimed`, `in_progress → for_review`, `in_review → approved` —
 are unchanged by this contract section. They are core's to enforce; the
-package checks only the payload's form, including that `force = True`
-carries a `reason` and that a move into `approved` or `done` carries evidence.
+package checks only the payload's form, including that it carries `definition`
+and that `force = True` carries a `reason` (since #396 no state name requires evidence).
 
 ### Conformance fixtures
 
 | Manifest id | Path | Purpose |
 |---|---|---|
 | `wp-review-rejection-cycle-replay` | `src/spec_kitty_events/conformance/fixtures/edge_cases/replay/wp_review_rejection_cycle.jsonl` | Full lifecycle replay stream including one review-rejection round-trip (`planned → claimed → in_progress → for_review → in_review → planned → claimed → in_progress → for_review → in_review → approved`). |
-| `wp-status-changed-approved-rewind-valid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_approved_rewind.json` | Positive single-event `approved → planned` with `force=True` + reason and no `review_ref`; the forced family treats `review_ref` as optional/recommended. |
-| `wp-status-changed-unforced-in-review-to-planned-valid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json` | Positive single-event `in_review → planned` with `force=False` and a `review_ref`. Siblings exist for `in_progress` and `approved`. |
-| `wp-status-changed-unforced-for-review-to-planned-valid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_for_review_to_planned.json` | Single-event `for_review → planned` with `force=False`: off core's edge graph, and well formed, so the conformance gate accepts it (`-invalid` up to `12.0.0`). |
 
 Sibling missions cite these by manifest id when authoring regression
 tests.
@@ -316,7 +303,6 @@ tests.
 - Mirror section: `src/spec_kitty_events/status.py` module docstring —
   "Review-Rejection Transition Family".
 - Pydantic model: `StatusTransitionPayload`.
-- Bootstrap discriminator: `is_bootstrap_planned_event()`.
 - Mission-level rollback event: `ReviewRollbackPayload`
   (`src/spec_kitty_events/lifecycle.py`).
 - Planning issue: `Priivacy-ai/spec-kitty-planning#16`.

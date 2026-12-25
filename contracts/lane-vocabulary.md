@@ -13,28 +13,28 @@
 
 ## Rule
 
-There is exactly one canonical **wire/event** lane vocabulary. This contract
-package owns that vocabulary. Consumers may keep host-internal state enums or
-sentinels (for example, the CLI's non-persisted `uninitialized` read state), but
-they must translate those states before the event boundary and must never emit
-them as canonical lane values.
-
-### Open state names under a definition (`13.0.0`, #377)
-
-The rule above governs every row **without** `definition`: a 12.x row. A lane-transition row (a
-status-diary row or a `WPStatusChanged` payload) that carries
-`definition: {lifecycle_id, definition_ref, revision}` is *referenced*. Its `from_lane` and
-`to_lane` are open state names, owned by the authored lifecycle definition and not by this package
-(open-kitty/wayfinder ADR-0008 §4, proposed). For such a row:
+Since `13.0.0` (#377, #396) a lane-transition row (a status-diary row or a `WPStatusChanged`
+payload) **must** carry `definition: {lifecycle_id, definition_ref, revision}`. Its `from_lane`
+and `to_lane` are open state names, owned by the authored lifecycle definition and not by this
+package (open-kitty/wayfinder ADR-0008 §4, proposed):
 
 - this package checks the name's form only: a non-empty string without whitespace or control
-  characters (`diary.open_state_name`);
+  characters (`diary.open_state_name`); `from_lane: null` means no state held (a work package's
+  first row);
 - it never checks a name against a lifecycle, maps it to a `Lane`, or consults Charter;
-- `genesis` is 12.x vocabulary. On a referenced row it is a name like any other. A Work Package
-  without 12.x history starts its referenced rows at `from_lane: null`; one with 12.x history
-  continues from the 12.x lane it holds.
+- `genesis`, `doing` and the other incumbent names are names like any other.
 
-`Lane` stays the closed vocabulary of 12.x rows. A consumer displays a referenced state as written.
+A row without `definition` was written for Events 12. Package `13.0.0` refuses a log holding one,
+mixed logs included, with `diary.Events12LogError`, stable code `EVENTS_12_LOG` (Operator ruling,
+2026-12-25); a 12.x release of the package still reads it, and the log on disk is not changed. The
+read and write services follow the same rule (service-line work, not changed by this contract).
+
+### The `Lane` enum
+
+`Lane` is no longer the vocabulary of a status row. It stays as the incumbent Spec Kitty lane names
+for the consumers that still name them: the sync-lane mappings (`CANONICAL_TO_SYNC_V1`/`V2`),
+`HarnessObservationPayload.lane`, and the producer contract's `lane.transitioned.v1` (#382). The
+rules below apply to that enum.
 
 ## Authoritative location
 
@@ -51,7 +51,7 @@ pins the copies to `Lane`; changing a lane changes both, and is major as below.
 
 Ten canonical lanes, in enum order:
 
-| Lane | Value | Display |
+| Lane | Value | Display (up to 12.x) |
 |---|---|---|
 | `Lane.GENESIS` | `genesis` | **no** — pre-finalize origin state |
 | `Lane.PLANNED` | `planned` | yes |
@@ -64,16 +64,9 @@ Ten canonical lanes, in enum order:
 | `Lane.BLOCKED` | `blocked` | yes |
 | `Lane.CANCELED` | `canceled` | yes |
 
-`genesis` is producer-side only. A work package with no recorded lane events
-derives as `genesis` until `finalize-tasks` seeds it to `planned`. The only
-legal edges out of it are `genesis -> planned` (the seed, no `force` required)
-and `genesis -> canceled` via the generic non-terminal cancel rule.
-
-**Display consumers must not derive board columns, summary chips, progress rows,
-or lane filters from every `Lane` member.** Use `DISPLAY_LANES` for ordered
-display surfaces and `NON_DISPLAY_LANES` for explicit exclusions
-(`status.py:256-260`). `Lane.GENESIS` is canonical for validation and replay but
-is not displayable.
+`DISPLAY_LANES`, `NON_DISPLAY_LANES`, `TERMINAL_LANES`, `LANE_ALIASES` and `normalize_lane` were
+removed in `13.0.0` (#396): which names display, end a lifecycle or alias another is the
+lifecycle definition's, not this package's.
 
 ## Versioning
 
@@ -103,21 +96,18 @@ signal is the only reliable coordination mechanism here.
 
 ## Validation
 
-- An envelope whose payload references a lane outside the canonical vocabulary
-  is rejected with
-  `ValidationError(code="UNKNOWN_LANE", path=..., details={"lane": "<value>"})`.
-- Lane values are matched exactly. There is no case folding and no alias
-  resolution at the validation boundary.
+- A `WPStatusChanged` payload without `definition` is refused (`validate_event`: a missing
+  `definition`). Its state names are checked for form only; there is no `UNKNOWN_LANE` for them.
+- Where `Lane` is still the type (above), values are matched exactly, with no case folding and no
+  alias resolution.
 
 ## Forbidden patterns
 
 - Defining an independent wire/event lane vocabulary instead of importing this
   package or validating a consumer translation against it.
 - Emitting a host-internal state or sentinel as a canonical event lane.
-- Comparing lane values to string literals (`if lane == "in_review"`) at API
-  boundaries. Compare to `Lane.IN_REVIEW`.
-- Inferring a display surface from `Lane` membership rather than from
-  `DISPLAY_LANES`.
+- Reading a status row's state as a `Lane`, or inferring lifecycle meaning (display, terminal,
+  progress) from a state name in this package.
 
 ## Enforcement
 
@@ -145,4 +135,4 @@ canonical `Lane` value or is translated before the event boundary.
 |---|---|
 | `5.0.0` | `in_review` became canonical; contract first written, as a mission artifact |
 | `6.0.0` | `genesis` added; `NON_DISPLAY_LANES` / `DISPLAY_LANES` introduced |
-| `13.0.0` | Open state names on a row that carries `definition` (#377); `Lane` unchanged, and closed for rows without it |
+| `13.0.0` | Open state names on a row that carries `definition` (#377); `definition` required and Events 12 logs refused (`EVENTS_12_LOG`), `Lane` no longer a status-row type, the display/terminal/alias constants removed (#396) |

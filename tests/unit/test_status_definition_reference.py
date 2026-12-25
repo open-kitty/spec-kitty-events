@@ -1,7 +1,7 @@
 """Referenced ``WPStatusChanged`` payloads (spec-kitty-events#377, 13.0.0).
 
-A payload carrying ``definition`` has open state names and no lane-keyed rule; ``reduce_status_events``
-folds a WP by continuity only from its first referenced payload on.
+A payload carries ``definition`` (required since #396), has open state names and no lane-keyed
+rule; ``reduce_status_events`` folds by continuity only.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from pydantic import ValidationError
 from spec_kitty_events.models import Event
 from spec_kitty_events.status import (
     WP_STATUS_CHANGED,
-    Lane,
     StatusTransitionPayload,
     reduce_status_events,
 )
@@ -56,8 +55,8 @@ def _event(n: int, payload: dict[str, Any]) -> Event:
     )
 
 
-def test_open_states_need_a_definition() -> None:
-    with pytest.raises(ValidationError, match="Input should be 'genesis'"):
+def test_open_states_parse_as_written() -> None:
+    with pytest.raises(ValidationError, match="definition"):
         StatusTransitionPayload.model_validate(_payload("investigating", "accepted"))
     referenced = StatusTransitionPayload.model_validate(
         _payload("investigating", "accepted", definition=DEFINITION)
@@ -66,21 +65,12 @@ def test_open_states_need_a_definition() -> None:
     assert type(referenced.to_lane) is str
 
 
-def test_a_12x_payload_still_reads_lanes_and_aliases() -> None:
-    payload = StatusTransitionPayload.model_validate(_payload("doing", "for_review"))
-    assert (payload.from_lane, payload.to_lane) == (Lane.IN_PROGRESS, Lane.FOR_REVIEW)
-    again = StatusTransitionPayload.model_validate(payload.model_dump())
-    assert again == payload and again.definition is None
-
-
 def test_no_lane_keyed_rule_applies_to_a_referenced_payload() -> None:
     """``done`` without evidence, forced or not: well formed under a definition."""
     for extra in ({}, {"force": True, "reason": "override"}):
         StatusTransitionPayload.model_validate(
             _payload("planned", "done", definition=DEFINITION, **extra)
         )
-    with pytest.raises(ValidationError, match="requires evidence"):
-        StatusTransitionPayload.model_validate(_payload("planned", "done"))
 
 
 def test_force_still_needs_a_reason() -> None:
@@ -113,27 +103,6 @@ def test_referenced_payloads_fold_by_continuity_only() -> None:
     assert state.model_dump()["definition"] == DEFINITION
 
 
-def test_a_mixed_wp_switches_to_continuity_at_its_first_referenced_payload() -> None:
-    events = [
-        _event(1, _payload(None, "planned")),
-        _event(2, _payload("planned", "claimed")),
-        _event(3, _payload("claimed", "in_progress", definition=DEFINITION)),
-        # After the switch a 12.x payload folds by continuity only: canceled -> planned,
-        # terminal under the 12.x rules, is not refused.
-        _event(4, _payload("in_progress", "canceled")),
-        _event(5, _payload("canceled", "planned")),
-    ]
-    reduced = reduce_status_events(events)
-    assert reduced.anomalies == []
-    state = reduced.wp_states["WP01"]
-    assert state.current_lane == Lane.PLANNED and state.definition is None
-
-
-def test_a_12x_state_dumps_without_definition() -> None:
-    reduced = reduce_status_events([_event(1, _payload(None, "planned"))])
-    assert "definition" not in reduced.wp_states["WP01"].model_dump()
-
-
 def test_a_referenced_payload_crosses_the_zeitgeist_codec() -> None:
     payload = StatusTransitionPayload.model_validate(
         _payload("investigating", "accepted", definition=DEFINITION)
@@ -145,15 +114,12 @@ def test_a_referenced_payload_crosses_the_zeitgeist_codec() -> None:
     from_zeitgeist_attrs(WP_STATUS_CHANGED, attrs)
 
 
-def test_a_12x_payload_dumps_without_definition_and_keeps_its_lane_errors() -> None:
-    assert (
-        "definition"
-        not in StatusTransitionPayload.model_validate(_payload(None, "planned")).model_dump()
-    )
+def test_a_malformed_payload_reports_every_error() -> None:
     with pytest.raises(ValidationError) as caught:
-        StatusTransitionPayload.model_validate(_payload(None, "bogus", zzz=1))
+        StatusTransitionPayload.model_validate(_payload(None, "bogus state", zzz=1))
     assert {(e["type"], e["loc"]) for e in caught.value.errors()} == {
-        ("enum", ("to_lane",)),
+        ("missing", ("definition",)),
+        ("value_error", ("to_lane",)),
         ("extra_forbidden", ("zzz",)),
     }
 

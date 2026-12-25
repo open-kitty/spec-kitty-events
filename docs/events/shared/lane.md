@@ -1,8 +1,8 @@
 ---
 title: "Schema: lane"
-description: "Work-package lifecycle lanes."
+description: "The incumbent Spec Kitty work-package lane names."
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/lane.schema.json

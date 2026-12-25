@@ -4,7 +4,7 @@
 The corpus is the one fixture set every binding of the upcaster runs (spec-kitty-events
 #92): each case is one legacy log line, the caller context, and the expected outcome,
 form, issue codes and golden CloudEvent (canonical text). Inputs come from the
-committed fixtures (the 3.0.0 conformance envelopes, every status-diary replay line,
+committed fixtures (the 3.0.0 conformance envelopes, every referenced status-diary replay line,
 every producer fixture's legacy row) plus the edge cases stated below. Expected values
 are what the Python upcaster returns; a change to them is reviewed as a diff of this
 corpus, never regenerated blind.
@@ -38,7 +38,8 @@ CONFORMANCE = ROOT.parent / "conformance" / "fixtures"
 MSN = "01J0000000000000000000MSN1"
 PRJ = "5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11"
 # The caller context of each status-diary replay file: the Mission's meta.json would
-# supply its id. The replay files carry none, so the corpus assigns one per file.
+# supply its id. The replay files carry none, so the corpus assigns one per file. Since
+# 13.0.0 (#396) the replays are the referenced ones: an Events 12 log is refused.
 _DIARY_MISSION = "01J0000000000000000000RP{:02d}"
 _TRANSPORT_MARKERS = {"event_type", "aggregate_id", "payload", "node_id", "build_id"}
 
@@ -195,7 +196,7 @@ def _conformance_cases() -> Iterator[Dict[str, Any]]:
 
 
 def _diary_cases() -> Iterator[Dict[str, Any]]:
-    replay = CONFORMANCE / "status_diary" / "replay"
+    replay = CONFORMANCE / "status_diary" / "referenced"
     for number, path in enumerate(sorted(replay.glob("*.jsonl")), start=1):
         context = {"missionid": _DIARY_MISSION.format(number)}
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
@@ -206,7 +207,7 @@ def _diary_cases() -> Iterator[Dict[str, Any]]:
                 f"{path.stem}.{lineno:03d}",
                 line,
                 context,
-                f"conformance/fixtures/status_diary/replay/{path.name}:{lineno}",
+                f"conformance/fixtures/status_diary/referenced/{path.name}:{lineno}",
                 "A status.events.jsonl line, read with the Mission id from context.",
             )
 
