@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "mission_slug": "mission-level-rows-01MAQGRN",
+  "mission_id": "01MAQGRNX9AK49NXSR87HMGC2C",
+  "mission_branch": "issue-402-mission-level-rows",
+  "target_branch": "issue-402-mission-level-rows",
+  "lanes": [
+    {
+      "lane_id": "lane-planning",
+      "wp_ids": [
+        "WP01",
+        "WP02",
+        "WP03",
+        "WP04"
+      ],
+      "write_scope": [
+        "COMPATIBILITY.md",
+        "contracts/mission-status/**",
+        "contracts/mission-write/**",
+        "docs/changelog/unreleased-service/402-mission-level-rows.md",
+        "docs/changelog/unreleased/402-mission-level-rows.md",
+        "service/command-cli/**",
+        "service/event-log/**",
+        "service/src/**",
+        "src/spec_kitty_events/**",
+        "tests/fixtures/**",
+        "tests/integration/test_402_mission_level_demonstration*.py",
+        "tests/test_mission_level_rows*.py",
+        "tests/unit/**"
+      ],
+      "predicted_surfaces": [],
+      "depends_on_lanes": [],
+      "parallel_group": 0
+    }
+  ],
+  "computed_at": "2026-12-25T21:48:33.950388+00:00",
+  "computed_from": "dependency_graph+ownership",
+  "planning_artifact_wps": [],
+  "planning_commit_sha": "083894222bd77fe4edbe87f56d3b176da843ea91"
+}
