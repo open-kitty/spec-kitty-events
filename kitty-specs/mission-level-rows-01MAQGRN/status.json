@@ -27,6 +27,9 @@
       "last_event_id": "01MAQMRR3X10S5X85ZHMH1P5N4",
       "last_transition_at": "2026-12-25T22:22:27.965221+00:00",
       "model": "__resolved_model_absent__",
+      "notes": [
+        "Forced: WP01's commits (0f6876a..c19f4a5) were made before the lane claim was recorded, so the claim-base check sees none. Java unbuilt locally (Maven Central 429)."
+      ],
       "provider": "__resolved_provider_absent__",
       "role": "implementer",
       "subtasks": {
