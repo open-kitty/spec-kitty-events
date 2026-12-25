@@ -20,6 +20,7 @@
   "work_packages": {
     "WP01": {
       "actor": "review-squad",
+      "agent": "review-squad:reviewer-renata+debugger-debbie",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 1,
@@ -28,7 +29,8 @@
       "last_transition_at": "2026-12-25T22:40:11.460351+00:00",
       "model": "__resolved_model_absent__",
       "notes": [
-        "Forced: WP01's commits (0f6876a..c19f4a5) were made before the lane claim was recorded, so the claim-base check sees none. Java unbuilt locally (Maven Central 429)."
+        "Forced: WP01's commits (0f6876a..c19f4a5) were made before the lane claim was recorded, so the claim-base check sees none. Java unbuilt locally (Maven Central 429).",
+        "Two-lens review (compatibility, opposed), delegated subagents of this session sharing its model; 2 MAJOR + 5 findings fixed in ee6116f, b718574, 0bd9675, dca960d; conformance 1307 passed verified first-hand. Java unbuilt (Maven 429); CI Gradle is first compile."
       ],
       "provider": "__resolved_provider_absent__",
       "review_result": {
