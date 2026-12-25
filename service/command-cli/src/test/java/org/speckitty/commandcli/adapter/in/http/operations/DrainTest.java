@@ -345,12 +345,12 @@ class DrainTest {
       assertDraining(refused);
       assertThat(answered).isLessThan(ONE_SECOND);
       assertThat(holder.reply().isDone()).as("the holder is never interrupted").isFalse();
-      assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine());
+      assertThat(rig.logText()).isEqualTo(WriteRig.priorPlannedLine());
 
       hold.release.countDown();
       RawClient.Reply acknowledged = holder.reply().get(5, TimeUnit.SECONDS);
       assertThat(acknowledged.status()).as(acknowledged.text()).isEqualTo(201);
-      assertThat(Files.readString(rig.log()))
+      assertThat(rig.logText())
           .isEqualTo(WriteRig.priorPlannedLine() + WriteRig.expectedClaimLine("00000000000000000000000002"));
       awaitStopped(lifecycle, started);
     }
@@ -374,7 +374,7 @@ class DrainTest {
       RawClient.Reply reply = holder.reply().get(5, TimeUnit.SECONDS);
 
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-      assertThat(Files.readString(rig.log()))
+      assertThat(rig.logText())
           .isEqualTo(WriteRig.priorPlannedLine() + WriteRig.expectedClaimLine("00000000000000000000000002"));
       awaitStopped(lifecycle, started);
     }

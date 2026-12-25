@@ -4,11 +4,15 @@ post:
   description: >-
     Appends one annotation row of a work package that does not travel with a transition, under the
     same durability rule: one write of a full JSON line, synced before the 201.
+    The service mints every row's event_id and answers with them; an optional Idempotency-Key
+    makes a retry answer with the first write's acknowledgement instead of appending again
+    (spec-kitty-events#418, see the parameter).
   tags:
     - WorkPackages
   parameters:
     - $ref: ../parameters/MissionId.yaml
     - $ref: ../parameters/WriteProtocolVersion.yaml
+    - $ref: ../parameters/IdempotencyKey.yaml
   requestBody:
     required: true
     content:
@@ -34,6 +38,8 @@ post:
       $ref: ../responses/WriteConflict.yaml
     '413':
       $ref: ../responses/RequestTooLarge.yaml
+    '422':
+      $ref: ../responses/IdempotencyKeyReused.yaml
     '500':
       $ref: ../responses/WriteFailed.yaml
     '503':

@@ -72,7 +72,7 @@ class WriteServiceTest {
     Ports ports = new Ports();
     Map<String, Object> other = row("00000000000000000000000001", "WP01", null, "planned", "actor");
     other.put("mission_id", "01J6XW9KQT7M0YB3N4R5CQZ2Z9");
-    ports.log.log = encode(new WriteRequest.Row("00000000000000000000000001", other));
+    ports.log.log = encode(other);
     byte[] before = ports.log.log.clone();
     WriteOutcome outcome = ports.service().write(validRequest());
     assertRefusal(outcome, RefusalCode.MISSION_NOT_FOUND, null);
@@ -86,7 +86,7 @@ class WriteServiceTest {
     Ports ports = new Ports();
     Map<String, Object> own = row("00000000000000000000000001", "WP01", null, "planned", "actor");
     own.put("mission_id", MISSION);
-    ports.log.log = encode(new WriteRequest.Row("00000000000000000000000001", own));
+    ports.log.log = encode(own);
     assertThat(ports.service().write(validRequest())).isInstanceOf(WriteOutcome.Acked.class);
     assertThat(ports.log.appendCalls).isOne();
   }
@@ -99,16 +99,6 @@ class WriteServiceTest {
     WriteOutcome outcome = ports.service().write(request(List.of(unit(row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", null, "claimed", "actor")))));
     assertThat(outcome).isInstanceOf(WriteOutcome.Acked.class);
     assertThat(ports.log.appendCalls).isOne();
-  }
-
-  @Test
-  void duplicateRequestIdPrecedesTheTurnAndNamesTheBatchUnit() {
-    Ports ports = new Ports();
-    Map<String, Object> first = row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor");
-    WriteOutcome outcome = ports.service().write(new WriteRequest(MISSION, WriteRequest.Kind.BATCH,
-        List.of(unit(first), unit(first)), context()));
-    assertRefusal(outcome, RefusalCode.BOOKKEEPING_DOUBLE_EVENT_ID, 1);
-    assertThat(ports.log.calls).isZero();
   }
 
   @Test
@@ -134,21 +124,90 @@ class WriteServiceTest {
   }
 
   @Test
-  void aBatchUsesOneAppendAndAnAllReplayedBatchUsesNone() {
+  void aBatchUsesOneAppendAndItsRetryUnderTheSameKeyUsesNone() {
     Ports ports = new Ports();
     List<WriteRequest.UnitRequest> units = List.of(
         unit(row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor")),
         unit(row("01J6XW9KQT7M0YB3N4R5CQZ2EZ", "WP01", "claimed", "in_progress", "actor")));
-    WriteOutcome.Acked ack = (WriteOutcome.Acked) ports.service().write(new WriteRequest(MISSION,
-        WriteRequest.Kind.BATCH, units, context()));
+    WriteRequest batch = new WriteRequest(MISSION, WriteRequest.Kind.BATCH, units, context(), "batch-1");
+    WriteOutcome.Acked ack = (WriteOutcome.Acked) ports.service().write(batch);
     assertThat(ack.fsyncs()).isEqualTo(1);
     assertThat(ports.log.appendCalls).isOne();
-    Ports replay = new Ports();
-    replay.log.log = concat(replay.log.log, encode(units.get(0).rows().getFirst()), encode(units.get(1).rows().getFirst()));
-    WriteOutcome.Acked replayed = (WriteOutcome.Acked) replay.service().write(new WriteRequest(MISSION,
-        WriteRequest.Kind.BATCH, units, context()));
+
+    WriteOutcome.Acked replayed = (WriteOutcome.Acked) ports.service().write(batch);
+
     assertThat(replayed.fsyncs()).isZero();
-    assertThat(replay.log.appendCalls).isZero();
+    assertThat(ports.log.appendCalls).isOne();
+    assertThat(ports.log.syncCalls).as("the replay syncs the ledger before it answers fsynced").isOne();
+    assertThat(replayed.units()).extracting(WriteOutcome.UnitAck::eventIds).isEqualTo(ack.units().stream().map(WriteOutcome.UnitAck::eventIds).toList());
+    assertThat(replayed.units()).allSatisfy(unit -> {
+      assertThat(unit.replayed()).isTrue();
+      assertThat(unit.appendedLines()).isZero();
+    });
+  }
+
+  /**
+   * #419: a replay answers fsynced only once the ledger is synced, since the write that first appended its rows may have ended before its
+   * own sync; a failed sync answers no acknowledgement.
+   */
+  @Test
+  void aReplayIsAcknowledgedOnlyOnceTheLedgerIsSynced() {
+    Ports ports = new Ports();
+    WriteRequest keyed = validRequest().withIdempotencyKey("k-sync");
+    ports.service().write(keyed);
+    assertThat(ports.log.syncCalls).as("a fresh append syncs by its own append").isZero();
+
+    ports.log.syncFailure = new IllegalStateException("sync failed");
+    assertRefusal(ports.service().write(keyed), RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, null);
+
+    ports.log.syncFailure = null;
+    WriteOutcome.Acked replayed = (WriteOutcome.Acked) ports.service().write(keyed);
+    assertThat(replayed.units().getFirst().replayed()).isTrue();
+    assertThat(ports.log.syncCalls).isOne();
+    assertThat(ports.log.appendCalls).isOne();
+  }
+
+  /** #418: the service mints each row's event_id, greater than every id of the ledger and increasing in row order. */
+  @Test
+  void theServiceMintsEachRowsIdAfterTheLedgersLastInRowOrder() {
+    Ports ports = new Ports();
+    Map<String, Object> ahead = row("7ZZZZZZZZZZZZZZZZZZZZZZZZX", "WP02", null, "planned", "actor");
+    ports.log.log = concat(ports.log.log, encode(ahead));
+    List<WriteRequest.UnitRequest> units = List.of(
+        unit(row(null, "WP01", "planned", "claimed", "actor")),
+        unit(row(null, "WP01", "claimed", "in_progress", "actor")));
+
+    WriteOutcome.Acked ack = (WriteOutcome.Acked) ports.service().write(new WriteRequest(MISSION, WriteRequest.Kind.BATCH, units, context()));
+
+    String first = ack.units().get(0).eventIds().getFirst();
+    String second = ack.units().get(1).eventIds().getFirst();
+    assertThat(first).matches("[0-9A-HJKMNP-TV-Z]{26}").isGreaterThan("7ZZZZZZZZZZZZZZZZZZZZZZZZX");
+    assertThat(second).isGreaterThan(first);
+    String appended = new String(ports.log.log, StandardCharsets.UTF_8);
+    assertThat(appended).contains("\"event_id\": \"" + first + "\"").contains("\"event_id\": \"" + second + "\"").doesNotContain("idempotency_key");
+  }
+
+  /** #418: the key is stored in every row the write appended, and names that write: other rows under it are refused, nothing written. */
+  @Test
+  void aKeyStoredInTheRowsRefusesOtherRowsUnderItAndAWriteWithoutAKeyIsAlwaysNew() {
+    Ports ports = new Ports();
+    WriteRequest keyed = validRequest().withIdempotencyKey("k-1");
+    WriteOutcome.Acked first = (WriteOutcome.Acked) ports.service().write(keyed);
+    assertThat(new String(ports.log.log, StandardCharsets.UTF_8)).contains("\"idempotency_key\": \"k-1\"");
+    byte[] afterFirst = ports.log.log.clone();
+
+    WriteOutcome.Acked again = (WriteOutcome.Acked) ports.service().write(keyed);
+    assertThat(again.units().getFirst().eventIds()).isEqualTo(first.units().getFirst().eventIds());
+    assertThat(again.units().getFirst().replayed()).isTrue();
+    assertThat(ports.log.log).isEqualTo(afterFirst);
+
+    Map<String, Object> other = row(null, "WP01", "claimed", "in_progress", "actor");
+    assertRefusal(ports.service().write(request(List.of(unit(other))).withIdempotencyKey("k-1")), RefusalCode.IDEMPOTENCY_KEY_REUSED, null);
+    assertThat(ports.log.log).isEqualTo(afterFirst);
+
+    WriteOutcome withoutKey = ports.service().write(request(List.of(unit(other))));
+    assertThat(withoutKey).isInstanceOf(WriteOutcome.Acked.class);
+    assertThat(((WriteOutcome.Acked) withoutKey).units().getFirst().replayed()).isFalse();
   }
 
   @Test
@@ -203,8 +262,9 @@ class WriteServiceTest {
     Ports ports = new Ports();
     Map<String, Object> row = row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor");
     byte[] before = ports.log.log;
-    assertThat(ports.service().write(request(List.of(unit(row))))).isInstanceOf(WriteOutcome.Acked.class);
+    WriteOutcome.Acked ack = (WriteOutcome.Acked) ports.service().write(request(List.of(unit(row))));
     assertThat(ports.log.appendCalls).isOne();
+    row.put("event_id", ack.units().getFirst().eventIds().getFirst());
     assertThat(ports.log.log).isEqualTo(concat(before, StatusRowEncoder.encodeLine(row)));
   }
 
@@ -423,7 +483,10 @@ class WriteServiceTest {
   }
 
   private static WriteRequest.UnitRequest unit(Map<String, Object> row) {
-    return new WriteRequest.UnitRequest((String) row.get("wp_id"), List.of(new WriteRequest.Row((String) row.get("event_id"), row)));
+    // a request row carries no event_id: the service mints it (#418)
+    Map<String, Object> sent = new LinkedHashMap<>(row);
+    sent.remove("event_id");
+    return new WriteRequest.UnitRequest((String) row.get("wp_id"), List.of(new WriteRequest.Row(sent)));
   }
 
   static Map<String, Object> row(String id, String wp, String from, String to, String actor) {
@@ -451,10 +514,8 @@ class WriteServiceTest {
     assertThat(refused.unitIndex()).isEqualTo(index);
   }
 
-  private static byte[] encode(WriteRequest.Row row) {
-    @SuppressWarnings("unchecked")
-    Map<String, Object> value = (Map<String, Object>) row.value();
-    return StatusRowEncoder.encodeLine(value);
+  private static byte[] encode(Map<String, Object> row) {
+    return StatusRowEncoder.encodeLine(row);
   }
 
   private static byte[] concat(byte[]... arrays) {
@@ -473,8 +534,7 @@ class WriteServiceTest {
     final RowCodec codec = new EventLogRowCodec();
 
     Ports() {
-      log.log = encode(new WriteRequest.Row("00000000000000000000000001",
-          row("00000000000000000000000001", "WP01", null, "planned", "actor")));
+      log.log = encode(row("00000000000000000000000001", "WP01", null, "planned", "actor"));
     }
 
     WriteService service() {
@@ -492,6 +552,9 @@ class WriteServiceTest {
     RuntimeException readFailure;
     int calls;
     int appendCalls;
+    /** Ledger syncs that change nothing: what a replay does before it answers fsynced. */
+    int syncCalls;
+    RuntimeException syncFailure;
     boolean held;
     boolean abandoned;
     boolean persistenceFails;
@@ -540,6 +603,10 @@ class WriteServiceTest {
           @Override public void appendAndSync(byte[] bytes) {
             appendCalls++;
             log = concat(log, bytes);
+          }
+          @Override public void syncStored() {
+            if (syncFailure != null) throw syncFailure;
+            syncCalls++;
           }
         });
         return new LockResult.Completed<>(result);

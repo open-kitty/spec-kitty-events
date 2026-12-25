@@ -43,12 +43,12 @@ class StatusLogRepairHttpTest {
 
       JsonNode ack = assertAck(reply, "quarantined", FRAGMENT.length(), QUARANTINE, true);
       assertThat(ack.get("repaired").asBoolean()).isTrue();
-      assertThat(Files.readString(rig.log())).isEqualTo(PRIOR);
+      assertThat(rig.logText()).isEqualTo(PRIOR);
       assertThat(Files.readString(rig.quarantine())).isEqualTo(FRAGMENT + "\n");
       assertThat(reply.text()).doesNotContain(rig.repository.toString()).doesNotContain(rig.token.reveal());
       RawClient.Reply write = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
       assertThat(write.status()).as(write.text()).isEqualTo(201);
-      assertThat(Files.readString(rig.log())).isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
+      assertThat(rig.logText()).isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
     }
   }
 
@@ -60,7 +60,7 @@ class StatusLogRepairHttpTest {
 
       assertAck(rig.repair(), "completed", 0, null, true);
 
-      assertThat(Files.readString(rig.log())).isEqualTo(PRIOR + line);
+      assertThat(rig.logText()).isEqualTo(PRIOR + line);
       assertThat(Files.exists(rig.quarantine())).as("completing creates no quarantine file").isFalse();
     }
   }
@@ -74,7 +74,7 @@ class StatusLogRepairHttpTest {
 
       assertAck(rig.repair(), "quarantined", fragment.length(), QUARANTINE, true);
 
-      assertThat(Files.readString(rig.log())).isEqualTo(PRIOR);
+      assertThat(rig.logText()).isEqualTo(PRIOR);
       assertThat(Files.readString(rig.quarantine())).isEqualTo(fragment + "\n");
     }
   }
@@ -277,7 +277,7 @@ class StatusLogRepairHttpTest {
       }
 
       assertThat(expectedLines).as("the positive control: some writes landed after the repair").isNotEmpty();
-      String log = Files.readString(rig.log());
+      String log = rig.logText();
       assertThat(log).startsWith(PRIOR).endsWith("\n");
       List<String> lines = new ArrayList<>(List.of(log.substring(PRIOR.length()).split("(?<=\n)")));
       lines.removeIf(String::isEmpty);
@@ -311,7 +311,7 @@ class StatusLogRepairHttpTest {
   }
 
   @Test
-  void scenarioTwelveATornTwoRowUnitKeepsRowOneAndARetryOfTheUnitIsAConflict() throws Exception {
+  void scenarioTwelveATornTwoRowUnitKeepsRowOneAndARetryOfTheUnitIsRefused() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String rowTwo = WriteRig.annotationRow(ID2, "WP01", "second");
       String unit = WriteRig.unit("WP01", WriteRig.claimRow(ID1) + "," + rowTwo);
@@ -321,9 +321,10 @@ class StatusLogRepairHttpTest {
 
       assertAck(rig.repair(), "quarantined", torn.length(), QUARANTINE, true);
 
-      assertThat(Files.readString(rig.log())).isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
-      assertRefusal(rig.post("unit", unit), 409, "EVENT_ID_CONFLICT");
-      assertThat(Files.readString(rig.log())).as("the retry changed nothing").isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
+      assertThat(rig.logText()).isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
+      // the kept row one is the record's: a retry of the whole unit no longer continues it (#418: no replay by event_id)
+      assertRefusal(rig.post("unit", unit), 409, "TRANSITION_REJECTED");
+      assertThat(rig.logText()).as("the retry changed nothing").isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
       String reissued = WriteRig.unit("WP01", WriteRig.transitionRow(ID3, "WP01", "claimed", "in_progress", "java-jenny") + ","
           + WriteRig.annotationRow(ID4, "WP01", "second"));
       RawClient.Reply fresh = rig.post("unit", reissued);
@@ -340,14 +341,14 @@ class StatusLogRepairHttpTest {
       JsonNode ack = assertAck(rig.repair(), "quarantined", FRAGMENT.length(), QUARANTINE, false);
 
       assertThat(ack.get("readableAfterRepair").asBoolean()).isFalse();
-      assertThat(Files.readString(rig.log())).isEqualTo(PRIOR + unreducible);
+      assertThat(rig.logText()).isEqualTo(PRIOR + unreducible);
       assertThat(Files.readString(rig.quarantine())).isEqualTo(FRAGMENT + "\n");
 
       String line = WriteRig.expectedClaimLine(ID1);
       Files.delete(rig.quarantine());
       rig.seedLog(PRIOR + unreducible + line.substring(0, line.length() - 1));
       assertAck(rig.repair(), "quarantined", line.length() - 1, QUARANTINE, false);
-      assertThat(Files.readString(rig.log())).as("a whole row on an unreducible prefix is quarantined").isEqualTo(PRIOR + unreducible);
+      assertThat(rig.logText()).as("a whole row on an unreducible prefix is quarantined").isEqualTo(PRIOR + unreducible);
 
       rig.seedLog(PRIOR + unreducible);
       assertAck(rig.repair(), "none", 0, null, false);

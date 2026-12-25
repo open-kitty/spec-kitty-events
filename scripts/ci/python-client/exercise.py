@@ -5,35 +5,34 @@
 
 Each probe makes real calls through the installed wheel and decodes the answers into the generated models, so a
 client that cannot reach, authenticate to or decode the service it ships with fails here. The write probe negotiates
-the protocol, appends one transition row carrying its definition (whose answer, DurabilityAck, is the shape the
-template change in contracts/build.gradle fixes), reads a real refusal and stops the service; the read probe then
-lists the Mission with that row as its latest transition and finds the row in the work package's history, read from the
-Mission directory the probe names (missionDirectory), and reads the 400 invalid_mission_directory refusal of the same
-request without it. Each probe also
-decodes an answer carrying an enum value the client does not know (a WriteRefusal code, a Mission's ledger state):
-the client must keep it as written, not refuse it (the contract's tolerance, which the template change provides).
-Exit 0 when every probe answers as expected, 1 when one does not.
+the protocol and appends one transition row carrying its definition and no event_id, under an Idempotency-Key: the
+service mints the row's id and answers it in the DurabilityAck (the shape the template change in
+contracts/build.gradle fixes); the retry under the same key is answered with the same id and appends nothing, and
+the key reused for another row is refused IDEMPOTENCY_KEY_REUSED (#418). It then stops the service. The read probe
+lists the Mission with that row as its latest transition, reads the Mission and the work package by their ids alone
+(#418: no location parameter) and finds the row in the work package's history with the members #411 serves. Each
+probe also decodes an answer carrying an enum value the client does not know (a WriteRefusal code, a Mission's ledger
+state): the client must keep it as written, not refuse it (the contract's tolerance, which the template change
+provides). Exit 0 when every probe answers as expected, 1 when one does not.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 
-# The event_ids of the row check.sh seeds and of the transition the write probe appends.
+# The event_id of the row check.sh seeds; the service mints the id of the row the write probe appends.
 SEEDED = "00000000000000000000000001"
-WRITTEN = "01J6XW9KQT7M0YB3N4R5CQZ2EY"
+ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
+KEY = "python-client-check.claim-1"
 # The definition both rows are made under, as check.sh seeds it.
 DEFINITION = {
     "lifecycle_id": "python-client-check",
     "definition_ref": "kitty-specs/mission/mission-type/",
     "revision": "sha256:0",
 }
-# The Mission directory check.sh seeds, relative to the project root: the write context's missionDirectory and the
-# read routes' missionDirectory name the same ledger.
-MISSION_DIRECTORY = "kitty-specs/mission"
-# A Mission no repository of the check holds, and enum values no contract version defines.
-ABSENT_MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2F9"
+# Enum values no contract version defines.
 UNKNOWN_CODE = "A_CODE_FROM_A_LATER_CONTRACT"
 UNKNOWN_LEDGER = "a_ledger_state_from_a_later_contract"
 
@@ -42,6 +41,25 @@ def check(condition: bool, message: str) -> None:
     if not condition:
         print(f"probe failed: {message}", file=sys.stderr)
         sys.exit(1)
+
+
+def claim(mission_id: str, reason: str | None) -> dict[str, object]:
+    """The transition row the write probe sends: no event_id, which the service mints (#418)."""
+    return {
+        "mission_id": mission_id,
+        "wp_id": "WP01",
+        "from_lane": "planned",
+        "to_lane": "claimed",
+        "at": "2026-11-07T10:00:00+00:00",
+        "actor": "python-client-check",
+        "force": False,
+        "execution_mode": "direct_repo",
+        "reason": reason,
+        "review_ref": None,
+        "evidence": None,
+        "policy_metadata": None,
+        "definition": DEFINITION,
+    }
 
 
 def write(endpoint_file: str, mission_id: str) -> None:
@@ -54,6 +72,7 @@ def write(endpoint_file: str, mission_id: str) -> None:
     configuration = client.Configuration(
         host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
     )
+    context = {"actor": "python-client-check"}
     with client.ApiClient(configuration) as api_client:
         service = client.ServiceApi(api_client)
         handshake = service.handshake()
@@ -65,106 +84,84 @@ def write(endpoint_file: str, mission_id: str) -> None:
         check(service.get_health().status == "ready", "the service is not ready")
 
         unit = TransitionUnit.from_dict(
-            {
-                "wpId": "WP01",
-                "rows": [
-                    {
-                        "event_id": WRITTEN,
-                        "wp_id": "WP01",
-                        "from_lane": "planned",
-                        "to_lane": "claimed",
-                        "at": "2026-11-07T10:00:00+00:00",
-                        "actor": "python-client-check",
-                        "force": False,
-                        "execution_mode": "direct_repo",
-                        "reason": None,
-                        "review_ref": None,
-                        "evidence": None,
-                        "policy_metadata": None,
-                        "definition": DEFINITION,
-                    }
-                ],
-                "context": {
-                    "actor": "python-client-check",
-                    "missionDirectory": MISSION_DIRECTORY,
-                },
-            }
+            {"wpId": "WP01", "rows": [claim(mission_id, None)], "context": context}
         )
         work_packages = client.WorkPackagesApi(api_client)
-        ack = work_packages.record_work_package_transition(mission_id, 1, unit)
+        ack = work_packages.record_work_package_transition(mission_id, 1, unit, idempotency_key=KEY)
         check(
-            ack.fsynced is True and ack.appended_lines == 1,
+            ack.fsynced is True and ack.appended_lines == 1 and ack.replayed is False,
             f"the write was not acknowledged: {ack}",
         )
-        check(ack.event_ids == [WRITTEN], f"acknowledged {ack.event_ids}")
+        check(
+            len(ack.event_ids) == 1 and ULID.fullmatch(ack.event_ids[0]) is not None,
+            f"the service minted {ack.event_ids}",
+        )
+        check(
+            ack.event_ids[0] > SEEDED, f"the minted id {ack.event_ids[0]} is not after the ledger's"
+        )
 
-        # A real refusal decodes as a WriteRefusal; the same answer with a code the client does not know is kept. The
-        # ledger at MISSION_DIRECTORY holds rows of mission_id, so a write naming another Mission there is refused (#404:
-        # identity from the rows, never meta.json).
+        # The retry under the same key answers the first acknowledgement and appends nothing.
+        again = work_packages.record_work_package_transition(
+            mission_id, 1, unit, idempotency_key=KEY
+        )
+        check(
+            again.replayed is True
+            and again.appended_lines == 0
+            and again.event_ids == ack.event_ids,
+            f"the retry under the same key answered {again}",
+        )
+
+        # The key reused for another row is a real refusal, decoded as a WriteRefusal; the same answer with a code the
+        # client does not know is kept.
+        other = TransitionUnit.from_dict(
+            {"wpId": "WP01", "rows": [claim(mission_id, "another row")], "context": context}
+        )
         try:
-            work_packages.record_work_package_transition(ABSENT_MISSION, 1, unit)
-            check(False, f"a write to the absent Mission {ABSENT_MISSION} was acknowledged")
+            work_packages.record_work_package_transition(mission_id, 1, other, idempotency_key=KEY)
+            check(False, "a reused Idempotency-Key with another row was acknowledged")
         except client.ApiException as refused:
+            check(refused.status == 422, f"the reused key answered {refused.status}")
             refusal = WriteRefusal.from_json(refused.body)
-        check(refusal.code == "MISSION_NOT_FOUND", f"the refusal reads {refusal}")
+        check(refusal.code == "IDEMPOTENCY_KEY_REUSED", f"the refusal reads {refusal}")
         later = WriteRefusal.from_dict({**refusal.to_dict(), "code": UNKNOWN_CODE})
         check(later.code == UNKNOWN_CODE, f"an unknown refusal code reads {later.code!r}")
         service.shutdown(1)
     print(
-        f"write probe: handshake, health, one transition with its definition ({ack.event_ids[0]}), a refusal and"
-        " shutdown answered; an unknown refusal code is kept as written"
+        f"write probe: handshake, health, one transition with its definition, minted {ack.event_ids[0]}, its retry"
+        " under the same Idempotency-Key replayed, the key reused for another row refused 422 and shutdown answered;"
+        " an unknown refusal code is kept as written"
     )
 
 
 def status(base_url: str, mission_id: str) -> None:
     import openkitty_events_mission_status_client as client
-    import pydantic
-    from openkitty_events_mission_status_client.models.mission_directory_refusal import (
-        MissionDirectoryRefusal,
-    )
 
     configuration = client.Configuration(host=f"{base_url}/api/v1")
     with client.ApiClient(configuration) as api_client:
         missions = client.MissionsApi(api_client)
         page = missions.list_missions()
-        history = missions.get_work_package_history(mission_id, MISSION_DIRECTORY, "WP01")
+        one = missions.get_mission(mission_id)
+        work_package = missions.get_work_package(mission_id, "WP01")
+        history = missions.get_work_package_history(mission_id, "WP01")
 
-        # The client does not send the history request without its Mission directory: the parameter is required.
-        try:
-            missions.get_work_package_history(mission_id=mission_id, wp_id="WP01")  # type: ignore[call-arg]
-            check(False, "the client sent a work package history request without missionDirectory")
-        except pydantic.ValidationError:
-            pass
-        # Sent anyway, through the same client's transport, the service refuses it before reading any file, and the
-        # refusal decodes as a MissionDirectoryRefusal.
-        request = api_client.param_serialize(
-            method="GET",
-            resource_path="/missions/{missionId}/work-packages/{wpId}/history",
-            path_params={"missionId": mission_id, "wpId": "WP01"},
-            header_params={"Accept": "application/problem+json"},
-        )
-        answer = api_client.call_api(*request)
-        answer.read()
-    check(
-        answer.status == 400,
-        f"history without missionDirectory answered {answer.status}: {answer.data!r}",
-    )
-    refusal = MissionDirectoryRefusal.from_json(answer.data.decode("utf-8"))
-    check(
-        refusal.code == "invalid_mission_directory", f"the missionDirectory refusal reads {refusal}"
-    )
     listed = {mission.mission_id: mission for mission in page.items}
     check(mission_id in listed, f"the Mission {mission_id} is not listed: {sorted(listed)}")
     mission = listed[mission_id]
+    check(one == mission, f"the Mission read by its id differs from its item of the listing: {one}")
     check(mission.ledger == "read", f"the Mission's ledger reads {mission.ledger!r}")
-    # The row the write probe appended is the Mission's latest lane transition, as the read service sees it, and the
-    # log records two: the seeded row and the written one.
+    # The row the write probe appended (once: its retry appended nothing) is the Mission's latest lane transition, as
+    # the read service sees it, and the log records two: the seeded row and the written one.
+    written_id = mission.last_transition_event_id
     check(
-        mission.last_transition_event_id == WRITTEN,
-        f"latest transition {mission.last_transition_event_id}",
+        written_id is not None and ULID.fullmatch(written_id) is not None and written_id > SEEDED,
+        f"latest transition {written_id}",
     )
     check(
         mission.transition_count == 2, f"the Mission counts {mission.transition_count} transitions"
+    )
+    check(
+        work_package.state == "claimed" and work_package.last_event_id == written_id,
+        f"the work package reads {work_package}",
     )
     # LedgerState: "A consumer that meets another value treats it as unknown and does not fail."
     later = client.MissionOverview.from_dict({**mission.to_dict(), "ledger": UNKNOWN_LEDGER})
@@ -173,13 +170,21 @@ def status(base_url: str, mission_id: str) -> None:
     # The work package's history holds the seeded row and the written one, as recorded.
     records = [record.actual_instance for record in history.records]
     check(
-        [record.event_id for record in records] == [SEEDED, WRITTEN],
+        [record.event_id for record in records] == [SEEDED, written_id],
         f"the work package history holds {[record.event_id for record in records]}",
     )
     written = records[-1]
     check(
         (written.from_state, written.to_state) == ("planned", "claimed"),
         f"the written row reads {written.from_state} -> {written.to_state}",
+    )
+    # #411: the history serves what the row records, as written.
+    check(
+        written.execution_mode == "direct_repo"
+        and written.evidence is None
+        and written.review_ref is None
+        and written.review_result is None,
+        f"the written row's recorded members read {written}",
     )
     served = written.definition
     check(
@@ -189,9 +194,9 @@ def status(base_url: str, mission_id: str) -> None:
     )
     check(history.anomalies == [], f"the history reports anomalies: {history.anomalies}")
     print(
-        f"status probe: Mission {mission_id} listed with {WRITTEN} as latest transition, and WP01's history read from"
-        f" {MISSION_DIRECTORY} holds it with its definition; without missionDirectory the history is refused 400"
-        " invalid_mission_directory; an unknown ledger state is kept as written"
+        f"status probe: Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
+        " read by its id, and WP01's history holds the row with its definition and executionMode; an unknown ledger"
+        " state is kept as written"
     )
 
 

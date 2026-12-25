@@ -176,6 +176,12 @@
           "title": "Fact Type",
           "type": "string"
         },
+        "idempotency_key": {
+          "description": "The idempotency key the client sent with the write that produced the row, stored by the Events write service (#418); absent when it sent none, never null",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
         "kind": {
           "const": "operational_fact",
           "title": "Kind",
@@ -403,6 +409,12 @@
         "fact_type": {
           "const": "contribution_boundary",
           "title": "Fact Type",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "description": "The idempotency key the client sent with the write that produced the row, stored by the Events write service (#418); absent when it sent none, never null",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+          "title": "Idempotency Key",
           "type": "string"
         },
         "kind": {
@@ -734,6 +746,12 @@
           "title": "Fact Type",
           "type": "string"
         },
+        "idempotency_key": {
+          "description": "The idempotency key the client sent with the write that produced the row, stored by the Events write service (#418); absent when it sent none, never null",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
         "kind": {
           "const": "operational_fact",
           "title": "Kind",
@@ -979,6 +997,12 @@
         "fact_type": {
           "const": "progression_outcome",
           "title": "Fact Type",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "description": "The idempotency key the client sent with the write that produced the row, stored by the Events write service (#418); absent when it sent none, never null",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+          "title": "Idempotency Key",
           "type": "string"
         },
         "kind": {

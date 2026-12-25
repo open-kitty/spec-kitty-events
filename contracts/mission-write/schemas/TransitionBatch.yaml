@@ -1,6 +1,9 @@
 title: TransitionBatch
 description: >-
-  Several transition units persisted in one write and one fsync, all or nothing. Every row of every unit names the Mission of the request path in mission_id, or the batch is malformed (REQUEST_MALFORMED, its instance naming the unit), so a batch is one append to one Mission's ledger. A refusal of any
+  Several transition units persisted in one write and one fsync. A refusal, or a failed write the service
+  rolls back, writes nothing; but a crash during the write can leave the batch's leading complete rows in the
+  ledger, once the torn tail is repaired, and a retry under the same Idempotency-Key is then refused with a
+  detail that says only the first rows are recorded (IDEMPOTENCY_KEY_REUSED). Every row of every unit names the Mission of the request path in mission_id, or the batch is malformed (REQUEST_MALFORMED, its instance naming the unit), so a batch is one append to one Mission's ledger. A refusal of any
   unit refuses the batch and writes nothing.
 type: object
 additionalProperties: false

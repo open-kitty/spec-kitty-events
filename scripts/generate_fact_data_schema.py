@@ -65,6 +65,13 @@ def _fact_types(model: Dict[str, Any]) -> List[str]:
     return list(model["discriminator"]["mapping"])
 
 
+def _key(variant: Dict[str, Any]) -> Dict[str, Any]:
+    """The row's optional ``idempotency_key`` (#418), as data: its text form (a written key is never null)."""
+    field = variant["properties"]["idempotency_key"]
+    text = {name: value for name, value in field.items() if name not in ("title", "description")}
+    return {**_inline(text, {}), "description": field["description"]}
+
+
 def build() -> Dict[str, Any]:
     """The ``data`` schema of ``wp.fact.recorded.v1``, derived from the fact models."""
     model = OperationalFactRow.model_json_schema()
@@ -75,7 +82,12 @@ def build() -> Dict[str, Any]:
     }
     for variant in variants.values():
         assert set(_LIFTED) <= set(variant["properties"]), "a lifted member left the fact row"
-        assert set(variant["properties"]) - set(_LIFTED) <= {"fact_type", "payload", "definition"}
+        assert set(variant["properties"]) - set(_LIFTED) <= {
+            "fact_type",
+            "payload",
+            "definition",
+            "idempotency_key",
+        }
     actor = _inline(next(iter(variants.values()))["properties"]["actor"], defs)
     structured = [option for option in actor["anyOf"] if option.get("type") == "object"]
     progression = variants["progression_outcome"]
@@ -119,6 +131,7 @@ def build() -> Dict[str, Any]:
                     "(progression_outcome only, and required there)."
                 ),
             },
+            "idempotency_key": _key(progression),
             "actorbinding": {
                 "anyOf": structured,
                 "description": "Structured actor, kept whole when the row's actor is an object.",

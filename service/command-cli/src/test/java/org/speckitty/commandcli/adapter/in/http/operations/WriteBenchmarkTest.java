@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
 import tools.jackson.databind.json.JsonMapper;
 
-/** NFR-001: fifty real acknowledged claims against a Mission log holding exactly 10,000 rows. */
+/** NFR-001: fifty real acknowledged claims, each under its own Idempotency-Key, against a Mission log holding exactly 10,000 rows. */
 @Tag("benchmark")
 class WriteBenchmarkTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -31,7 +31,8 @@ class WriteBenchmarkTest {
         String wp = wp(index);
         String row = WriteRig.transitionRow(eventId(INITIAL_ROWS + index), wp, "planned", "claimed", "java-jenny");
         long started = System.nanoTime();
-        RawClient.Reply reply = rig.post("unit", WriteRig.unit(wp, row));
+        // every write carries a key (#418), so each pays for minting its id and for looking its key up in the 10,000-row ledger
+        RawClient.Reply reply = rig.postKeyed("unit", WriteRig.unit(wp, row), "bench-" + index);
         nanos.add(System.nanoTime() - started);
         assertThat(reply.status()).as(reply.text()).isEqualTo(201);
         assertThat(JSON.readTree(reply.body()).required("appendedLines").asInt()).isOne();
@@ -61,7 +62,7 @@ class WriteBenchmarkTest {
       log.append(WriteRig.encodedRow(WriteRig.annotationRow(eventId(index), "WP01", "history")));
     }
     Files.writeString(rig.log(), log.toString());
-    assertThat(Files.readString(rig.log()).lines().count()).isEqualTo(INITIAL_ROWS);
+    assertThat(rig.logText().lines().count()).isEqualTo(INITIAL_ROWS);
   }
 
   private static String wp(int index) {

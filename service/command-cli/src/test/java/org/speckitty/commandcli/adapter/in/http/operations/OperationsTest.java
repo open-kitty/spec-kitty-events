@@ -146,7 +146,7 @@ class OperationsTest {
   static Stream<Arguments> malformedWrites() {
     String base = "/api/v1/missions/" + MISSION;
     String context = "{\"actor\":\"claude\"}";
-    String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
+    String row = "{\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
         + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
         + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
     String unit = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + context + "}";
@@ -164,7 +164,9 @@ class OperationsTest {
     cases.add(Arguments.of("row of another Mission", transitions, unit.replace(MISSION, "01J6XW9KQT7M0YB3N4R5CQZ2EZ"), null));
     cases.add(Arguments.of("row without mission_id", transitions, unit.replace("\"mission_id\":\"" + MISSION + "\",", ""), null));
     cases.add(Arguments.of("row with a null mission_id", transitions, unit.replace("\"mission_id\":\"" + MISSION + "\"", "\"mission_id\":null"), null));
-    cases.add(Arguments.of("row without event_id", transitions, unit.replace("\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",", ""), null));
+    // #418: the service mints the id and stores the key; a row carrying either is malformed
+    cases.add(Arguments.of("row with an event_id", transitions, unit.replace("{\"mission_id\"", "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"mission_id\""), null));
+    cases.add(Arguments.of("row with an idempotency_key", transitions, unit.replace("{\"mission_id\"", "{\"idempotency_key\":\"k\",\"mission_id\""), null));
     // #418: the context is the actor only; the #404 missionDirectory and every retired member (checkout, writeSurface, destinationRef)
     // is unknown, so a body carrying one is malformed
     String closing = "\"actor\":\"claude\"}";
@@ -277,7 +279,7 @@ class OperationsTest {
         new WriteBodies(), JSON);
 
     ResponseEntity<byte[]> response = controller.recordWorkPackageTransition(
-        MISSION, WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY")).getBytes());
+        MISSION, null, WriteRig.sent(WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY"))).getBytes());
 
     assertThat(response.getStatusCode().value()).isEqualTo(503);
     assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
@@ -291,7 +293,7 @@ class OperationsTest {
         new WriteBodies(), JSON);
 
     ResponseEntity<byte[]> response = controller.recordWorkPackageTransition(
-        MISSION, WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY")).getBytes());
+        MISSION, null, WriteRig.sent(WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY"))).getBytes());
 
     assertThat(response.getStatusCode().value()).isEqualTo(500);
     assertThat(JSON.readTree(response.getBody()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");

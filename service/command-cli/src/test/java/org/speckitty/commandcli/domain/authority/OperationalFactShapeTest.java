@@ -67,6 +67,12 @@ class OperationalFactShapeTest {
   }
 
   @Test
+  void theIdempotencyKeyTheServiceStoresIsAMemberOfTheRow() {
+    // the package's _FactRow has it (#418): a row the service wrote under a key keeps the producer's shape
+    assertThat(OperationalFactShape.check(edit(BOUNDARY, row -> row.put("idempotency_key", "retry-7f3a.2026-12-25")))).isEmpty();
+  }
+
+  @Test
   void recordConsistencyIsNotJudged() {
     // a refused move naming a lane row, and a taken move naming none: the reader reports both, the shape refuses neither
     assertThat(OperationalFactShape.check(edit(PROGRESSION, row -> payload(row).put("lane_event_id", "01JQPFT0000000000000000W99")))).isEmpty();
@@ -82,6 +88,8 @@ class OperationalFactShapeTest {
         Arguments.of("no fact type", edit(BOUNDARY, row -> row.remove("fact_type")), "fact_type"),
         Arguments.of("an event_id that is no ULID", edit(BOUNDARY, row -> row.put("event_id", "01JQPFT0000000000000000F0\n")), "event_id"),
         Arguments.of("an empty mission_slug", edit(BOUNDARY, row -> row.put("mission_slug", "")), "mission_slug"),
+        Arguments.of("an idempotency_key not of its form", edit(BOUNDARY, row -> row.put("idempotency_key", "two words")), "idempotency_key"),
+        Arguments.of("an idempotency_key that is not text", edit(BOUNDARY, row -> row.put("idempotency_key", 7)), "idempotency_key"),
         Arguments.of("a numeric wp_id", edit(BOUNDARY, row -> row.put("wp_id", 1)), "wp_id"),
         Arguments.of("a wp_id with a space", edit(BOUNDARY, row -> row.put("wp_id", "WP 01")), "wp_id"),
         Arguments.of("a zero-width wp_id", edit(BOUNDARY, row -> row.put("wp_id", "\u200b")), "wp_id"),

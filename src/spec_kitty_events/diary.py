@@ -78,6 +78,7 @@ __all__ = [
     "ANNOTATION_KIND",
     "OPERATIONAL_FACT_KIND",
     "EVENTS_12_LOG",
+    "IDEMPOTENCY_KEY_PATTERN",
     "SNAPSHOT_FILENAME",
     "ActorField",
     "DefinitionRef",
@@ -182,6 +183,32 @@ OPERATIONAL_FACT_KIND = "operational_fact"
 SNAPSHOT_FILENAME = "status.json"
 
 ULID_PATTERN = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
+
+#: The form of a row's optional ``idempotency_key`` (spec-kitty-events#418): the key a client sent with
+#: the write that produced the row, which the Events write service stores in every row of that write so
+#: that a retry with the same key is recognised from the ledger alone, after a restart or in a clone.
+#: Match it with ``fullmatch``: under ``match`` or ``search`` Python's ``$`` also matches before a final
+#: newline. The text keeps ``$`` because it is the ``pattern`` of the operational-fact model, and
+#: pydantic's regex engine, which has no look-around, reads ``$`` as the end of the text. The published
+#: schemas spell the end ``(?![\s\S])`` instead (the producer contract, and the operational-fact row
+#: schema through ``operational_fact._fact_row_schema``), since a JSON Schema validator on Python's ``re``
+#: would match ``$`` before a final newline.
+IDEMPOTENCY_KEY_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+
+
+def _idempotency_key_value(value: Any) -> str | None:
+    """A row's ``idempotency_key`` as a tolerant reader takes it: text of the published form, else no key.
+
+    A key that is not text, or text not of ``IDEMPOTENCY_KEY_PATTERN``'s form (empty, with a space,
+    longer than 128 characters), is read as no key and the rest of the row reads: the key never changes
+    what the record holds.
+    """
+    return value if isinstance(value, str) and IDEMPOTENCY_KEY_PATTERN.fullmatch(value) else None
+
+
+def _idempotency_key(data: Mapping[str, Any]) -> str | None:
+    """A row's ``idempotency_key`` as read (:func:`_idempotency_key_value`)."""
+    return _idempotency_key_value(data.get("idempotency_key"))
 
 
 # ---------------------------------------------------------------------------
@@ -572,6 +599,8 @@ class StatusEvent:
     policy_metadata: dict[str, Any] | None = None
     # mission_id added later; None for rows that pre-date it.
     mission_id: str | None = None
+    # The client's idempotency key of the write that produced the row (#418); None when it sent none.
+    idempotency_key: str | None = None
     # The lifecycle definition the row was made under (13.0.0, #377); required
     # since #396. Keyword-only, so it can follow the defaulted fields.
     definition: DefinitionRef = field(kw_only=True)
@@ -599,6 +628,8 @@ class StatusEvent:
             d["review_result"] = self.review_result.to_dict()
         if self.mission_id is not None:
             d["mission_id"] = self.mission_id
+        if self.idempotency_key is not None:
+            d["idempotency_key"] = self.idempotency_key
         d["definition"] = self.definition.to_dict()
         return d
 
@@ -642,6 +673,7 @@ class StatusEvent:
             ),
             policy_metadata=data.get("policy_metadata"),
             mission_id=data.get("mission_id"),
+            idempotency_key=_idempotency_key(data),
             definition=definition,
         )
 
@@ -907,12 +939,14 @@ class InnerStateChanged:
     actor: ActorField
     delta: WPInnerStateDelta
     kind: str = ANNOTATION_KIND
+    # The client's idempotency key of the write that produced the row (#418); None when it sent none.
+    idempotency_key: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "actor", decode_actor(self.actor))
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        d: dict[str, Any] = {
             "event_id": self.event_id,
             "kind": self.kind,
             "wp_id": self.wp_id,
@@ -920,6 +954,9 @@ class InnerStateChanged:
             "actor": self.actor,
             "delta": self.delta.to_dict(),
         }
+        if self.idempotency_key is not None:
+            d["idempotency_key"] = self.idempotency_key
+        return d
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> InnerStateChanged:
@@ -948,6 +985,7 @@ class InnerStateChanged:
             # uncorrupted; a scalar is ``str``-coerced.
             actor=decode_actor(data["actor"]),
             delta=WPInnerStateDelta.from_dict(delta_raw),
+            idempotency_key=_idempotency_key(data),
         )
 
 

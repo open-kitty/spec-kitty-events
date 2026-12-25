@@ -33,7 +33,7 @@ class RecorderWriteIntegrationTest {
         assertThat(reply.status()).as(reply.text()).isEqualTo(201);
         assertThat(ContractSchemas.violations("DurabilityAck", reply.body())).isEmpty();
       }
-      assertThat(Files.readString(rig.log())).endsWith(WriteRig.encodedRow(referenced(4, "investigating", "accepted", false)));
+      assertThat(rig.logText()).endsWith(WriteRig.encodedRow(referenced(4, "investigating", "accepted", false)));
       assertThat(WriteFold.fold(lines(rig)).of("WP02").heldState()).isEqualTo("accepted");
 
       byte[] before = Files.readAllBytes(rig.log());
@@ -51,7 +51,7 @@ class RecorderWriteIntegrationTest {
       RawClient.Reply malformed = rig.post("unit", WriteRig.unit(events12));
       assertThat(malformed.status()).as(malformed.text()).isEqualTo(400);
       assertThat(JSON.readTree(malformed.body()).path("detail").asString()).contains("definition").contains("Events 12");
-      assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine());
+      assertThat(rig.logText()).isEqualTo(WriteRig.priorPlannedLine());
 
       String log = WriteRig.priorPlannedLine().replace(WriteRig.ENCODED_DEFINITION, "");
       rig.seedLog(log);
@@ -63,7 +63,7 @@ class RecorderWriteIntegrationTest {
         assertThat(body.path("code").asString()).isEqualTo("EVENTS_12_LOG");
         assertThat(body.path("detail").asString()).contains("Events 12").contains("service-v0.1.0-rc.5");
       }
-      assertThat(Files.readString(rig.log())).as("nothing written, nothing repaired").isEqualTo(log);
+      assertThat(rig.logText()).as("nothing written, nothing repaired").isEqualTo(log);
     }
   }
 
@@ -74,7 +74,7 @@ class RecorderWriteIntegrationTest {
       assertMalformed(rig.post("unit", WriteRig.unit("WP02",
           referenced(0, null, "proposed", false).replace("\"revision\":\"sha256:1f0c6e0d\"", "\"revision\":\"\""))));
       assertMalformed(rig.post("unit", WriteRig.unit("WP02", referenced(0, null, "proposed", false).replace("\"from_lane\":null", "\"from_lane\":3"))));
-      assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine());
+      assertThat(rig.logText()).isEqualTo(WriteRig.priorPlannedLine());
     }
   }
 
@@ -87,7 +87,7 @@ class RecorderWriteIntegrationTest {
       for (String row : List.of(farFuture, zulu)) {
         assertMalformed(rig.post("unit", WriteRig.unit("WP02", row)));
       }
-      assertThat(Files.readString(rig.log())).as("nothing written").isEqualTo(WriteRig.priorPlannedLine());
+      assertThat(rig.logText()).as("nothing written").isEqualTo(WriteRig.priorPlannedLine());
     }
   }
 
@@ -103,15 +103,17 @@ class RecorderWriteIntegrationTest {
           WriteRig.factRow(id(13), "WP01", "progression_outcome", "{\"occurrence\":\"requested\",\"from_state\":\"investigating\","
               + "\"transition\":{\"to\":\"accepted\",\"event\":\"accept\"},\"result\":\"refused\",\"reason\":\"blocking guard failed\","
               + "\"guard_outcomes\":[{\"guard\":\"evidence-cited\",\"result\":\"fail\",\"blocking\":true}]}", WriteRig.DEFINITION));
+      int n = 0;
       for (String fact : facts) {
-        RawClient.Reply reply = rig.post("fact", WriteRig.fact("WP01", fact));
+        String key = "fact-" + n++;
+        RawClient.Reply reply = rig.postKeyed("fact", WriteRig.fact("WP01", fact), key);
         assertThat(reply.status()).as(reply.text()).isEqualTo(201);
         assertThat(JSON.readTree(reply.body()).get("appendedLines").asInt()).isOne();
         assertThat(ContractSchemas.violations("DurabilityAck", reply.body())).isEmpty();
-        assertThat(Files.readString(rig.log())).endsWith(WriteRig.encodedRow(fact));
+        assertThat(rig.logText()).endsWith(WriteRig.keyed(WriteRig.encodedRow(fact), key));
       }
       byte[] before = Files.readAllBytes(rig.log());
-      JsonNode replay = JSON.readTree(rig.post("fact", WriteRig.fact("WP01", facts.getFirst())).body());
+      JsonNode replay = JSON.readTree(rig.postKeyed("fact", WriteRig.fact("WP01", facts.getFirst()), "fact-0").body());
       assertThat(replay.get("replayed").asBoolean()).isTrue();
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
     }
@@ -132,7 +134,7 @@ class RecorderWriteIntegrationTest {
       assertMalformed(rig.post("annotation", WriteRig.annotation("WP01", boundary)));
       assertMalformed(rig.post("unit", "{\"wpId\":\"WP01\",\"rows\":[" + WriteRig.claimRow(id(12)) + "," + boundary + "],\"context\":"
           + WriteRig.context() + "}"));
-      assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine());
+      assertThat(rig.logText()).isEqualTo(WriteRig.priorPlannedLine());
     }
   }
 
@@ -165,7 +167,7 @@ class RecorderWriteIntegrationTest {
       for (String row : List.of(first, second)) {
         RawClient.Reply reply = rig.post("unit", WriteRig.unit("WP02", row));
         assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-        assertThat(Files.readString(rig.log())).endsWith(WriteRig.encodedRow(row));
+        assertThat(rig.logText()).endsWith(WriteRig.encodedRow(row));
       }
     }
   }
@@ -181,7 +183,7 @@ class RecorderWriteIntegrationTest {
 
   private static List<LogLine> lines(WriteRig rig) throws Exception {
     List<LogLine> lines = new ArrayList<>();
-    new EventLogRowCodec().decode(Files.readString(rig.log()).getBytes(StandardCharsets.UTF_8)).values().forEach(lines::add);
+    new EventLogRowCodec().decode(rig.logText().getBytes(StandardCharsets.UTF_8)).values().forEach(lines::add);
     return lines;
   }
 

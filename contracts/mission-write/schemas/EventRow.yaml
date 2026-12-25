@@ -2,8 +2,10 @@ title: EventRow
 description: >-
   One event row as the CLI built it, written by the service as one full JSON line. Its shape is
   owned by the spec-kitty-events envelope (spec-kitty/spec-kitty-events#92) and today matches the
-  CLI's status rows (StatusEvent, InnerStateChanged); this contract does not redefine it and
-  requires only the event_id the acknowledgement and idempotency rules refer to. The service
+  CLI's status rows (StatusEvent, InnerStateChanged); this contract does not redefine it. The
+  row carries no event_id and no idempotency_key: the service mints each row's event_id (a ULID,
+  returned in the acknowledgement) and stores the request's Idempotency-Key as the row's
+  idempotency_key (spec-kitty-events#418); a row that carries either is REQUEST_MALFORMED. The service
   validates the row against the envelope's form, and refuses what it cannot accept. A transition
   row must carry a non-null definition (spec-kitty-events 13.0.0, #377): its from_lane and to_lane
   are open state names (non-empty, no whitespace or control characters, kept as written), its
@@ -12,16 +14,12 @@ description: >-
   TransitionUnit). A transition row without definition, or with definition null, is an Events 12
   row: the service does not write it (REQUEST_MALFORMED).
 type: object
-required:
-  - event_id
+propertyNames:
+  not:
+    enum:
+      - event_id
+      - idempotency_key
 properties:
-  event_id:
-    type: string
-    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
-    description: The ULID of the event; unique in the Mission's event log.
-    x-source:
-      path: src/specify_cli/status/models.py
-      symbol: StatusEvent.event_id
   definition:
     description: >-
       On a transition row, the lifecycle definition it was made under (a DefinitionReference), or

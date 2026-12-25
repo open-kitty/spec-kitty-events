@@ -16,7 +16,7 @@ final class AppendVerifier {
   private AppendVerifier() {}
 
   /** The position, among {@code newUnits}, of the first unit the service could not read back, or -1 when all of them can be read. */
-  static int firstUnreadable(RowCodec codec, RowCodec.DecodedLog log, List<ReplayClassifier.Unit> newUnits) {
+  static int firstUnreadable(RowCodec codec, RowCodec.DecodedLog log, List<LedgerAppend.Unit> newUnits) {
     List<List<LogLine>> decoded = new ArrayList<>(newUnits.size());
     for (int position = 0; position < newUnits.size(); position++) {
       List<LogLine> rows = decodeRows(codec, newUnits.get(position));
@@ -30,7 +30,7 @@ final class AppendVerifier {
   }
 
   /** The rows one unit would append, as the reader decodes them, or null when a row does not decode to exactly one row. */
-  private static List<LogLine> decodeRows(RowCodec codec, ReplayClassifier.Unit unit) {
+  private static List<LogLine> decodeRows(RowCodec codec, LedgerAppend.Unit unit) {
     List<LogLine> rows = new ArrayList<>(unit.encodedRows().size());
     for (byte[] encoded : unit.encodedRows()) {
       List<RowCodec.Line> lines = codec.decode(encoded).lines().stream()

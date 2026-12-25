@@ -23,8 +23,9 @@ import org.speckitty.missionstatus.adapter.out.statuslog.TailRepair;
  * safe segment. It translates the event-log lock and persistence failures into the port's outcomes.
  *
  * <p>Safe resolution. The storage directory's real path is taken once, at startup. The Mission folder is created by the first write (no
- * folder is created for a write refused before it); a folder this store creates has its entry made durable by syncing the storage
- * directory. The folder is then checked, without following a link, before its lock file is opened, and checked again once the ledger
+ * folder is created for a write refused before it). The append that creates a Mission's ledger first syncs the storage directory, so the
+ * folder's entry is durable before the ledger's rows are acknowledged, also when an earlier write created the folder and failed before
+ * syncing it. The folder is checked, without following a link, before its lock file is opened, and checked again once the ledger
  * lock is held: it must be a directory whose real path is {@code <storage real path>/<missionId>}. A folder that is a link, or a storage
  * directory moved or replaced by a link since startup, fails the write ({@code PersistenceFailed}) before anything is created, read or
  * written through it. The ledger, its lock and its quarantine file are each opened without following a final link. What is left is the
@@ -56,6 +57,10 @@ public final class EventLogStatusLog implements StatusLog {
 
   @Override
   public boolean holdsLedger(MissionRef mission) {
+    return ledgerPresent(mission);
+  }
+
+  private boolean ledgerPresent(MissionRef mission) {
     try {
       BasicFileAttributes ledger =
           Files.readAttributes(LedgerLayout.statusLedger(storage, mission.missionId()), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
@@ -101,7 +106,22 @@ public final class EventLogStatusLog implements StatusLog {
           @Override
           public void appendAndSync(byte[] bytes) {
             try {
+              if (!ledgerPresent(mission)) {
+                // this append creates the ledger: the Mission folder's entry in the storage directory is made durable first, whether this
+                // write created the folder or an earlier one did and failed before its sync, so a retry repairs what that one left
+                directorySync.sync(storage);
+              }
               locked.appendAndSync(bytes);
+            } catch (IOException exception) {
+              throw new LogIOException(exception);
+            }
+          }
+
+          @Override
+          public void syncStored() {
+            try {
+              locked.syncStored();
+              directorySync.sync(storage);
             } catch (IOException exception) {
               throw new LogIOException(exception);
             }
@@ -128,18 +148,18 @@ public final class EventLogStatusLog implements StatusLog {
   }
 
   /**
-   * The Mission's folder, created when absent, and the storage directory synced when it was, so the new folder's entry survives a crash
-   * with the ledger it is about to hold; the storage directory itself must still be there (it is not created again).
+   * The Mission's folder, created when absent; the storage directory itself must still be there (it is not created again). The folder's
+   * entry is made durable by the append that creates the ledger in it, not here: a write refused under the lock leaves an empty folder,
+   * and a write whose sync failed leaves the folder to the retry, which syncs it.
    */
-  private void createFolder(Path folder) throws IOException {
+  private static void createFolder(Path folder) throws IOException {
     try {
       Files.createDirectory(folder);
     } catch (FileAlreadyExistsException exists) {
-      return; // checked next, without following a link
+      // checked next, without following a link
     } catch (NoSuchFileException storageGone) {
       throw new IOException("the storage directory is gone", storageGone);
     }
-    directorySync.sync(storage);
   }
 
   /** Before the lock file is opened, and again under the lock: the folder is a directory, no link, and its real path is still the one the storage directory gives it. */

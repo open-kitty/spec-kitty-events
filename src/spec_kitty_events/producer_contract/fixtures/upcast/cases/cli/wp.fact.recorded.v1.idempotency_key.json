@@ -1,0 +1,18 @@
+{
+  "case": "wp.fact.recorded.v1.idempotency_key",
+  "group": "cli",
+  "origin": "producer_contract/fixtures/rows/valid/wp.fact.recorded.v1.idempotency_key.json",
+  "notes": "The persisted legacy line of a producer fixture.",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification"
+  },
+  "line": "{\"kind\": \"operational_fact\", \"event_id\": \"01J0000000000000000000K003\", \"mission_id\": \"01J0000000000000000000MSN1\", \"mission_slug\": \"041-reducer-unification\", \"wp_id\": \"WP01\", \"at\": \"2026-01-01T00:06:00+00:00\", \"actor\": \"claude\", \"fact_type\": \"admission\", \"payload\": {\"decision\": \"admit\", \"content_revision\": \"3f2a9c1\", \"basis\": {\"kind\": \"review\", \"ref\": \"review:WP01:1\"}, \"lane_event_id\": \"01J0000000000000000000F001\"}, \"idempotency_key\": \"retry-7f3a.2026-12-25\"}",
+  "expected": {
+    "outcome": "mapped",
+    "form": "flat",
+    "codes": [],
+    "golden": "{\"actor\":\"claude\",\"data\":{\"fact_type\":\"admission\",\"idempotency_key\":\"retry-7f3a.2026-12-25\",\"payload\":{\"basis\":{\"kind\":\"review\",\"ref\":\"review:WP01:1\"},\"content_revision\":\"3f2a9c1\",\"decision\":\"admit\",\"lane_event_id\":\"01J0000000000000000000F001\"}},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:wp.fact.recorded.v1\",\"id\":\"01J0000000000000000000K003\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-01-01T00:06:00+00:00\",\"type\":\"org.open-kitty.wp.fact.recorded.v1\"}",
+    "valid": true
+  }
+}

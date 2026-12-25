@@ -10,12 +10,17 @@ activities, progression, operational facts and outcome are recorded and recovere
 understanding its methodology. Events is a ledger (Operator ruling of 25 December 2026): it checks the
 form and continuity of the record and decides nothing.
 
-1. A git repository with one research-inquiry Mission (WP01, WP02) and one Mission whose log was
-   written for Events 12. There is no `tasks/` folder and no `.kittify/`: Events reads neither (a
+1. A git repository whose Events storage (`kitty-events/`, spec-kitty-events#418) holds one
+   research-inquiry Mission (WP01, WP02) and one Mission whose log was written for Events 12, each in
+   `kitty-events/<mission_id>/status.events.jsonl`. There is no `kitty-specs/`, no `meta.json`, no
+   `tasks/` folder and no `.kittify/`: Events reads none of them (a Mission is its `mission_id`, a
    well-formed `wpId` is the work package's identity). The research Mission's log starts with the
    Mission-level `MissionCreated` row Core writes itself; the write service has no Mission-level route.
 2. The write service (`command-cli serve --root <project> --state-dir <dir>`) records, over HTTP, in the
-   Mission directory each request names:
+   ledger of the Mission each request's path names. Every row is sent without an `event_id`: the
+   service mints it and answers it (#418); a fact's `lane_event_id` is the id the service answered for
+   that lane row. Every write carries an `Idempotency-Key`; one write is retried under its key and
+   answered as a replay, and the key is then reused for another row and refused 422:
    - WP01 null -> proposed -> investigating -> challenged -> investigating -> accepted (referenced rows);
    - WP02 null -> proposed -> investigating;
    - a stale referenced write and a forced stale one (both refused 409, nothing written);
@@ -25,11 +30,11 @@ form and continuity of the record and decides nothing.
    - one fact of each type: progression_outcome (taken and refused), contribution_boundary, admission,
      landing;
    - a referenced row for the Events 12 Mission (refused 409 `EVENTS_12_LOG`, nothing written).
-3. The log is committed; the read service (`mission-status-api`) serves /missions, the Mission history,
-   the history of each work package and the complete change feed of the Mission, each read naming the
-   Mission directory (`missionDirectory`, the caller names the ledger), and refuses the Events 12
-   Mission's history with 422 `EVENTS_12_LOG` while listing it with `ledger: events_12` and its record
-   members null; a read without the Mission directory is refused with 400.
+3. The log is committed; the read service (`mission-status-api`) serves /missions, the Mission and each
+   work package by its id alone, the Mission history, the history of each work package (#411: with
+   the row's evidence, review and execution mode as written) and the complete change feed of the
+   Mission, and refuses the Events 12 Mission's history with 422 `EVENTS_12_LOG` while listing it with
+   `ledger: events_12` and its record members null.
 4. A fresh `git clone` is read by the package (`diary.reduce`) and by a second read service; both agree
    with what the first one served.
 
@@ -62,15 +67,14 @@ DEFINITION = {
     "definition_ref": "architectural-research",
     "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d",
 }
-# The caller names the ledger, relative to the root the write service was started on (#404).
-CONTEXT = {
-    "actor": "claude",
-    "missionDirectory": f"kitty-specs/{SLUG}",
-}
+# The request context is the actor only: the Mission is the path's, its ledger the service's (#418).
+CONTEXT = {"actor": "claude"}
+# The id the write service minted for the row the script numbers n (#418: a client sends no event_id).
+MINTED: dict[int, str] = {}
 
 
 def ulid(n: int) -> str:
-    return f"01J38000000000000000DEM{n:03d}"
+    return MINTED[n]
 
 
 def at(minute: int) -> str:
@@ -121,28 +125,19 @@ def wait_until(probe: Any, what: str, seconds: float = 90) -> Any:
     raise SystemExit(f"timed out waiting for {what}")
 
 
+def ledger(root: Path, mission_id: str) -> Path:
+    """Where the write service keeps a Mission's ledger: its storage, one folder per mission_id (#418)."""
+    return root / "kitty-events" / mission_id / "status.events.jsonl"
+
+
 def make_project(root: Path) -> None:
-    mission = root / "kitty-specs" / SLUG
-    mission.mkdir(parents=True)
-    meta = {
-        "created_at": "2026-12-24T09:00:00+00:00",
-        "friendly_name": "Research inquiry demonstration",
-        "mission_id": MISSION_ID,
-        "mission_number": None,
-        "mission_slug": SLUG,
-        "mission_type": "research",
-        "slug": SLUG,
-        "target_branch": "main",
-    }
-    (mission / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
-    (mission / "status.events.jsonl").write_text(json.dumps(MISSION_CREATED, sort_keys=True) + "\n")
-    old = root / "kitty-specs" / EVENTS_12_SLUG
-    old.mkdir(parents=True)
-    old_meta = dict(meta, mission_id=EVENTS_12_ID, mission_slug=EVENTS_12_SLUG, slug=EVENTS_12_SLUG)
-    old_meta["friendly_name"] = "A Mission written for Events 12"
-    (old / "meta.json").write_text(json.dumps(old_meta, indent=2) + "\n")
+    mission = ledger(root, MISSION_ID)
+    mission.parent.mkdir(parents=True)
+    mission.write_text(json.dumps(MISSION_CREATED, sort_keys=True) + "\n")
+    old = ledger(root, EVENTS_12_ID)
+    old.parent.mkdir(parents=True)
     # a lane row without a definition: written for Events 12, which Events 13 neither reads nor appends to
-    (old / "status.events.jsonl").write_text(
+    old.write_text(
         json.dumps(
             {
                 "actor": "claude",
@@ -206,11 +201,8 @@ def read_feed(url: str, count: int, seconds: float = 30) -> list[dict[str, Any]]
     return events
 
 
-def lane_row(
-    n: int, wp: str, frm: str | None, to: str, minute: int, **extra: Any
-) -> dict[str, Any]:
+def lane_row(wp: str, frm: str | None, to: str, minute: int, **extra: Any) -> dict[str, Any]:
     row = {
-        "event_id": ulid(n),
         "mission_slug": SLUG,
         "mission_id": MISSION_ID,
         "wp_id": wp,
@@ -230,11 +222,10 @@ def lane_row(
 
 
 def fact(
-    n: int, wp: str, minute: int, fact_type: str, payload: dict[str, Any], **extra: Any
+    wp: str, minute: int, fact_type: str, payload: dict[str, Any], **extra: Any
 ) -> dict[str, Any]:
     row = {
         "kind": "operational_fact",
-        "event_id": ulid(n),
         "mission_id": MISSION_ID,
         "mission_slug": SLUG,
         "wp_id": wp,
@@ -284,12 +275,22 @@ def main() -> int:
         base = f"http://127.0.0.1:{endpoint['port']}/api/v1"
         auth = {"Authorization": f"Bearer {endpoint['token']}", "Spec-Kitty-Write-Protocol": "1"}
 
-        def write(label: str, path: str, body: dict[str, Any], expect: int) -> None:
-            status, answer = request("POST", f"{base}/missions/{MISSION_ID}/{path}", body, auth)
+        def write(
+            label: str, n: int, path: str, body: dict[str, Any], expect: int, key: str | None = None
+        ) -> Any:
+            # every write names itself with an Idempotency-Key, so a retry of it is a replay (#418)
+            key = key or f"demo-{n}"
+            status, answer = request(
+                "POST",
+                f"{base}/missions/{MISSION_ID}/{path}",
+                body,
+                dict(auth, **{"Idempotency-Key": key}),
+            )
             transcript.append(
                 {
                     "step": label,
                     "path": path,
+                    "idempotency_key": key,
                     "status": status,
                     "expected": expect,
                     "answer": answer,
@@ -297,13 +298,20 @@ def main() -> int:
             )
             if status != expect:
                 raise SystemExit(f"{label}: expected {expect}, got {status}: {answer}")
+            if status == 201:
+                MINTED.setdefault(n, answer["eventIds"][0])
+            return answer
 
-        def unit(label: str, row: dict[str, Any], expect: int = 201) -> None:
-            write(
+        def unit(
+            label: str, n: int, row: dict[str, Any], expect: int = 201, key: str | None = None
+        ) -> Any:
+            return write(
                 label,
+                n,
                 "work-package-transitions",
                 {"wpId": row["wp_id"], "rows": [row], "context": CONTEXT},
                 expect,
+                key,
             )
 
         journey = [
@@ -314,31 +322,49 @@ def main() -> int:
             ("investigating", "accepted"),
         ]
         for i, (frm, to) in enumerate(journey, start=1):
-            unit(f"WP01 {frm} -> {to}", lane_row(i, "WP01", frm, to, i))
+            unit(f"WP01 {frm} -> {to}", i, lane_row("WP01", frm, to, i))
         for i, (frm, to) in enumerate(journey[:2], start=11):
-            unit(f"WP02 {frm} -> {to}", lane_row(i, "WP02", frm, to, i - 10))
+            unit(f"WP02 {frm} -> {to}", i, lane_row("WP02", frm, to, i - 10))
+        # a retry of WP01's first write under its key: the first acknowledgement, nothing appended (#418)
+        replayed = unit(
+            "WP01 retry of its first write under the same Idempotency-Key",
+            1,
+            lane_row("WP01", None, "proposed", 1),
+        )
+        # the key reused for another row: refused, nothing written
+        unit(
+            "WP01 Idempotency-Key reused for another row",
+            99,
+            lane_row("WP01", "accepted", "challenged", 50),
+            422,
+            key="demo-1",
+        )
         unit(
             "WP01 stale referenced write",
-            lane_row(20, "WP01", "investigating", "rejected", 20),
+            20,
+            lane_row("WP01", "investigating", "rejected", 20),
             409,
         )
         unit(
             "WP01 forced stale write (no exemption)",
-            lane_row(21, "WP01", "challenged", "rejected", 21, force=True, reason="override"),
+            21,
+            lane_row("WP01", "challenged", "rejected", 21, force=True, reason="override"),
             409,
         )
-        unreferenced = lane_row(22, "WP02", "investigating", "accepted", 22)
+        unreferenced = lane_row("WP02", "investigating", "accepted", 22)
         unreferenced.pop("definition")
-        unit("WP02 unreferenced row (a transition row needs a definition)", unreferenced, 400)
+        unit("WP02 unreferenced row (a transition row needs a definition)", 22, unreferenced, 400)
         unit(
             "WP02 far-future at (would block the record order)",
-            lane_row(23, "WP02", "investigating", "challenged", 23, at="9999-12-31T23:59:59+00:00"),
+            23,
+            lane_row("WP02", "investigating", "challenged", 23, at="9999-12-31T23:59:59+00:00"),
             400,
         )
 
-        def record(label: str, row: dict[str, Any]) -> None:
+        def record(label: str, n: int, row: dict[str, Any]) -> None:
             write(
                 label,
+                n,
                 "operational-facts",
                 {"wpId": row["wp_id"], "row": row, "context": CONTEXT},
                 201,
@@ -346,8 +372,8 @@ def main() -> int:
 
         record(
             "progression_outcome taken",
+            30,
             fact(
-                30,
                 "WP01",
                 30,
                 "progression_outcome",
@@ -366,12 +392,13 @@ def main() -> int:
         )
         record(
             "contribution_boundary",
-            fact(31, "WP01", 31, "contribution_boundary", {"contribution_id": "WP01-c2"}),
+            31,
+            fact("WP01", 31, "contribution_boundary", {"contribution_id": "WP01-c2"}),
         )
         record(
             "admission",
+            32,
             fact(
-                32,
                 "WP01",
                 32,
                 "admission",
@@ -386,8 +413,8 @@ def main() -> int:
         )
         record(
             "landing",
+            33,
             fact(
-                33,
                 "WP01",
                 33,
                 "landing",
@@ -402,8 +429,8 @@ def main() -> int:
         )
         record(
             "progression_outcome refused",
+            34,
             fact(
-                34,
                 "WP02",
                 34,
                 "progression_outcome",
@@ -432,12 +459,12 @@ def main() -> int:
                 "wpId": "WP01",
                 "rows": [
                     dict(
-                        lane_row(40, "WP01", "claimed", "in_progress", 40),
+                        lane_row("WP01", "claimed", "in_progress", 40),
                         mission_id=EVENTS_12_ID,
                         mission_slug=EVENTS_12_SLUG,
                     )
                 ],
-                "context": dict(CONTEXT, missionDirectory=f"kitty-specs/{EVENTS_12_SLUG}"),
+                "context": CONTEXT,
             },
             auth,
         )
@@ -456,7 +483,7 @@ def main() -> int:
         request("POST", f"{base}/shutdown", {}, auth)
         writer.wait(timeout=60)
 
-        log = project / "kitty-specs" / SLUG / "status.events.jsonl"
+        log = ledger(project, MISSION_ID)
         git(project, "-c", "user.name=demo", "-c", "user.email=demo@example.invalid", "add", "-A")
         git(
             project,
@@ -491,30 +518,23 @@ def main() -> int:
                 f"{name} read service",
             )
             served = {"missions": request("GET", f"{rbase}/missions")}
-            # the caller names the ledger (Operator ruling of 25 December 2026): each per-Mission read
-            # passes the Mission directory, as each write does; the service resolves no layout
-            here = f"missionDirectory=kitty-specs/{SLUG}"
-            old_dir = f"missionDirectory=kitty-specs/{EVENTS_12_SLUG}"
-            served["mission_history"] = request(
-                "GET", f"{rbase}/missions/{MISSION_ID}/history?{here}"
-            )
+            # every per-Mission read names the Mission by its id alone: the service reads the ledger
+            # its storage keeps for that id (#418); no location travels
+            served["mission"] = request("GET", f"{rbase}/missions/{MISSION_ID}")
+            served["mission_history"] = request("GET", f"{rbase}/missions/{MISSION_ID}/history")
             for wp in ("WP01", "WP02"):
-                served[wp] = request(
-                    "GET", f"{rbase}/missions/{MISSION_ID}/work-packages/{wp}/history?{here}"
+                served[f"{wp} summary"] = request(
+                    "GET", f"{rbase}/missions/{MISSION_ID}/work-packages/{wp}"
                 )
-            served["events_12_history"] = request(
-                "GET", f"{rbase}/missions/{EVENTS_12_ID}/history?{old_dir}"
-            )
-            served["events_12_stream"] = request(
-                "GET", f"{rbase}/events?missionId={EVENTS_12_ID}&{old_dir}"
-            )
-            served["history_without_directory"] = request(
-                "GET", f"{rbase}/missions/{MISSION_ID}/history"
-            )
+                served[wp] = request(
+                    "GET", f"{rbase}/missions/{MISSION_ID}/work-packages/{wp}/history"
+                )
+            served["events_12_history"] = request("GET", f"{rbase}/missions/{EVENTS_12_ID}/history")
+            served["events_12_stream"] = request("GET", f"{rbase}/events?missionId={EVENTS_12_ID}")
             # the complete change feed of the Mission: resumed from the start of its log (the reset
             # cursor, offset 0 with the digest of the empty input), so every recorded row is replayed
             served["feed"] = read_feed(
-                f"{rbase}/events?missionId={MISSION_ID}&{here}&streamCursor=0:{EMPTY_DIGEST}",
+                f"{rbase}/events?missionId={MISSION_ID}&streamCursor=0:{EMPTY_DIGEST}",
                 count=len(log.read_text().splitlines()),
             )
             proc.terminate()
@@ -526,9 +546,7 @@ def main() -> int:
         again = serve(clone, "read-service-clone")
         rows = [
             json.loads(line)
-            for line in (clone / "kitty-specs" / SLUG / "status.events.jsonl")
-            .read_text()
-            .splitlines()
+            for line in ledger(clone, MISSION_ID).read_text().splitlines()
             if line.strip()
         ]
         package = reduce(rows).to_dict()
@@ -538,9 +556,33 @@ def main() -> int:
         feed = first["feed"]
         checks = {
             "clone serves what the original served": first == again,
-            "no task file and no .kittify in the project": not (
-                (project / "kitty-specs" / SLUG / "tasks").exists()
+            "no kitty-specs, no meta.json and no .kittify in the project": not (
+                (project / "kitty-specs").exists()
+                or any(project.rglob("meta.json"))
                 or (project / ".kittify").exists()
+            ),
+            "the service minted every id, increasing in append order": [
+                json.loads(line)["event_id"] for line in log.read_text().splitlines()[1:]
+            ]
+            == sorted(MINTED[n] for n in (1, 2, 3, 4, 5, 11, 12, 30, 31, 32, 33, 34)),
+            "a retry under its Idempotency-Key is a replay with the first id": replayed["replayed"]
+            is True
+            and replayed["eventIds"] == [MINTED[1]],
+            "every appended row carries its write's Idempotency-Key": all(
+                json.loads(line).get("idempotency_key", "").startswith("demo-")
+                for line in log.read_text().splitlines()[1:]
+            ),
+            "the Mission read by its id is its item of the listing": first["mission"][1]
+            == research,
+            "each work package read by its id is its entry of the overview": all(
+                first[f"{wp} summary"][1] in research["workPackages"] for wp in ("WP01", "WP02")
+            ),
+            "the history serves the recorded execution mode, evidence and review members (#411)": all(
+                {"executionMode", "evidence", "reviewRef", "reviewResult"} <= set(r)
+                and r["executionMode"] == "worktree"
+                for wp in ("WP01", "WP02")
+                for r in first[wp][1]["records"]
+                if r["kind"] == "transition"
             ),
             "WP01 accepted (read service)": research["stateCounts"].get("accepted") == 1,
             "WP02 investigating (read service)": research["stateCounts"].get("investigating") == 1,
@@ -586,17 +628,11 @@ def main() -> int:
             "no anomaly (read service)": all(
                 first[wp][1]["anomalies"] == [] for wp in ("WP01", "WP02")
             ),
-            "refused writes left no row": not any(
-                r["event_id"] in {ulid(20), ulid(21), ulid(22), ulid(23)} for r in rows
-            ),
+            "refused writes and the replay left no row": len(rows) == 1 + 7 + 5
+            and not any(n in MINTED for n in (20, 21, 22, 23, 99)),
             "Events 12 log refused on write (409 EVENTS_12_LOG), nothing written": (
                 events_12_write_refused
-                and len(
-                    (project / "kitty-specs" / EVENTS_12_SLUG / "status.events.jsonl")
-                    .read_text()
-                    .splitlines()
-                )
-                == 1
+                and len(ledger(project, EVENTS_12_ID).read_text().splitlines()) == 1
             ),
             "Events 12 log refused on read (422 EVENTS_12_LOG)": first["events_12_history"][0]
             == 422
@@ -615,11 +651,6 @@ def main() -> int:
                     "streamCursor",
                 )
             ),
-            "a read without the Mission directory is refused (400 invalid_mission_directory)": first[
-                "history_without_directory"
-            ][0]
-            == 400
-            and first["history_without_directory"][1]["code"] == "invalid_mission_directory",
         }
         (out / "transcript.json").write_text(
             json.dumps(

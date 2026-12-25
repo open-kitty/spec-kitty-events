@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.speckitty.commandcli.domain.service.IdempotencyKey;
 import org.speckitty.missionstatus.domain.model.FactForm;
 import org.speckitty.missionstatus.domain.model.OperationalFactReader;
 import org.speckitty.missionstatus.domain.model.PyText;
@@ -28,7 +29,7 @@ public final class OperationalFactShape {
   public static final String KIND = "operational_fact";
 
   private static final Set<String> COMMON = Set.of("kind", "event_id", "mission_id", "mission_slug", "wp_id", "at", "actor", "fact_type",
-      "payload");
+      "payload", "idempotency_key");
   private static final List<String> OPAQUE_COMMON = List.of("mission_id", "mission_slug");
 
   private OperationalFactShape() {}
@@ -80,6 +81,8 @@ public final class OperationalFactShape {
     }
     if (!FactForm.identifier(row.get("wp_id"))) return Optional.of("wp_id");
     if (!FactForm.instant(row.get("at"))) return Optional.of("at");
+    // optional: the key the Events write service stores in the rows of a write sent with one (spec-kitty-events#418)
+    if (row.containsKey("idempotency_key") && !IdempotencyKey.valid(row.get("idempotency_key"))) return Optional.of("idempotency_key");
     return actor(row.get("actor")) ? Optional.empty() : Optional.of("actor");
   }
 

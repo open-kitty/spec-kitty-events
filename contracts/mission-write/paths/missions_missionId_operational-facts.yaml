@@ -6,17 +6,20 @@ post:
     same durability rule as an annotation: one write of a full JSON line, synced before the 201. The
     service records the fact and does not judge it (Operator ruling "Operational facts in Events
     13", 24 December 2026): it checks the row's structure exactly as the package's
-    OperationalFactRow does (400 REQUEST_MALFORMED otherwise), the Mission, the work package and the
-    event ids as for every write, and nothing else. No lane machine, guard, claim or dependency rule
+    OperationalFactRow does (400 REQUEST_MALFORMED otherwise), the Mission and the work package as
+    for every write, and nothing else. No lane machine, guard, claim or dependency rule
     runs, and record consistency (a lane_event_id that names no lane row, a progression outcome that
     does not keep to its taken/refused rule) is not refused: the reader reports it. A fact moves no
-    lane. A retry with the same bytes replays; an event_id already in the log with other content is
-    EVENT_ID_CONFLICT.
+    lane.
+    The service mints every row's event_id and answers with them; an optional Idempotency-Key
+    makes a retry answer with the first write's acknowledgement instead of appending again
+    (spec-kitty-events#418, see the parameter).
   tags:
     - WorkPackages
   parameters:
     - $ref: ../parameters/MissionId.yaml
     - $ref: ../parameters/WriteProtocolVersion.yaml
+    - $ref: ../parameters/IdempotencyKey.yaml
   requestBody:
     required: true
     content:
@@ -42,6 +45,8 @@ post:
       $ref: ../responses/WriteConflict.yaml
     '413':
       $ref: ../responses/RequestTooLarge.yaml
+    '422':
+      $ref: ../responses/IdempotencyKeyReused.yaml
     '500':
       $ref: ../responses/WriteFailed.yaml
     '503':

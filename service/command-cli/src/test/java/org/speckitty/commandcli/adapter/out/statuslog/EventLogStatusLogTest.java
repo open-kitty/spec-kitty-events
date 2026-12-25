@@ -90,11 +90,11 @@ class EventLogStatusLogTest {
   }
 
   /**
-   * The first write of a Mission makes the new folder's entry durable: the storage directory is synced once the folder is created, and
-   * not again for a folder that is already there.
+   * The append that creates a Mission's ledger makes the folder's entry durable: the storage directory is synced before the ledger is
+   * written, and not again by an append to a ledger that is already there.
    */
   @Test
-  void aNewMissionFolderIsMadeDurableBySyncingTheStorageDirectory() throws Exception {
+  void theAppendThatCreatesTheLedgerSyncsTheStorageDirectory() throws Exception {
     Path storage = Files.createTempDirectory("event-log-folder-sync").toRealPath();
     java.util.List<Path> synced = new java.util.ArrayList<>();
     EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), storage, synced::add);
@@ -108,7 +108,59 @@ class EventLogStatusLogTest {
     assertThat(synced).containsExactly(storage);
 
     log.withLock(ref, System.nanoTime() + Duration.ofSeconds(2).toNanos(), append);
-    assertThat(synced).as("an existing folder needs no sync").containsExactly(storage);
+    assertThat(synced).as("an append to an existing ledger syncs no storage directory").containsExactly(storage);
+  }
+
+  /**
+   * #419: a write that created the Mission folder and failed before its sync leaves the folder: the retry, which finds the folder but no
+   * ledger, syncs the storage directory before it creates the ledger.
+   */
+  @Test
+  void theRetryOfAWriteWhoseSyncFailedSyncsTheStorageDirectory() throws Exception {
+    Path storage = Files.createTempDirectory("event-log-folder-sync-retry").toRealPath();
+    java.util.List<Path> synced = new java.util.ArrayList<>();
+    boolean[] failNext = {true};
+    EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), storage, directory -> {
+      if (failNext[0]) {
+        failNext[0] = false;
+        throw new java.io.IOException("sync failed");
+      }
+      synced.add(directory);
+    });
+    MissionRef ref = new MissionRef(ID);
+    StatusLog.SessionWork<Object> append = session -> {
+      session.appendAndSync("row\n".getBytes(StandardCharsets.UTF_8));
+      return "written";
+    };
+
+    assertThat(log.withLock(ref, System.nanoTime() + Duration.ofSeconds(2).toNanos(), append))
+        .isInstanceOf(StatusLog.LockResult.PersistenceFailed.class);
+    assertThat(storage.resolve(ID)).isDirectory();
+    assertThat(storage.resolve(ID).resolve("status.events.jsonl")).doesNotExist();
+
+    assertThat(log.withLock(ref, System.nanoTime() + Duration.ofSeconds(2).toNanos(), append))
+        .isInstanceOf(StatusLog.LockResult.Completed.class);
+    assertThat(synced).as("the folder already existed, and its entry is synced all the same").containsExactly(storage);
+    assertThat(storage.resolve(ID).resolve("status.events.jsonl")).hasContent("row");
+  }
+
+  /** #419: syncing the stored ledger (a replay) forces it and syncs the storage directory too, so every entry on its path is durable. */
+  @Test
+  void syncingTheStoredLedgerAlsoSyncsTheStorageDirectory() throws Exception {
+    Path storage = Files.createTempDirectory("event-log-stored-sync").toRealPath();
+    Files.createDirectories(storage.resolve(ID));
+    Files.writeString(storage.resolve(ID).resolve("status.events.jsonl"), "row\n");
+    java.util.List<Path> synced = new java.util.ArrayList<>();
+    EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), storage, synced::add);
+
+    var result = log.withLock(new MissionRef(ID), System.nanoTime() + Duration.ofSeconds(2).toNanos(), session -> {
+      session.syncStored();
+      return "synced";
+    });
+
+    assertThat(result).isInstanceOf(StatusLog.LockResult.Completed.class);
+    assertThat(synced).containsExactly(storage);
+    assertThat(storage.resolve(ID).resolve("status.events.jsonl")).hasContent("row");
   }
 
   /** A failed sync of the storage directory fails the write before the ledger is written. */

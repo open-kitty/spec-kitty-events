@@ -98,6 +98,11 @@
       "additionalProperties": false,
       "description": "Partial runtime-state delta; an absent member leaves its slot untouched."
     },
+    "idempotency_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+      "description": "The idempotency key the client sent with the write that produced the row, stored in the row by the Events write service (spec-kitty-events#418); absent when it sent none."
+    },
     "event_id": {
       "type": "string",
       "minLength": 1
