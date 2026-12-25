@@ -19,7 +19,7 @@ status snapshot (`status.json`), the mission dashboard, and the lifecycle
 reducer.
 
 Two modules cover this concern. `status.py` defines the single
-`WPStatusChanged` event, the sync-lane mappings and a reference reducer. `diary.py` is the deterministic reducer over the
+`WPStatusChanged` event and a reference reducer. `diary.py` is the deterministic reducer over the
 append-only `status.events.jsonl` diary — the on-disk log the CLI actually
 writes and merges.
 
@@ -36,10 +36,9 @@ Every payload carries `definition` (`lifecycle_id`, `definition_ref`,
 checked for form only (13.0.0, #377, #396). A payload without `definition` was
 written for Events 12 and is refused. The incumbent `Lane` enum (`genesis`,
 `planned`, `claimed`, `in_progress`, `for_review`, `in_review`, `approved`,
-`done`, `blocked`, `canceled`) is not a payload type; it remains the domain of
-two narrower sync projections — `SyncLaneV1` (`planned`, `doing`, `for_review`,
-`done`) and `SyncLaneV2` (adds `approved`), reached through
-`canonical_to_sync_v1` / `canonical_to_sync_v2`. `ExecutionMode` records
+`done`, `blocked`, `canceled`) is not a payload type, and since #382 no recordable
+payload names it: the sync-lane projections (`SyncLaneV1`/`SyncLaneV2`,
+`canonical_to_sync_v1`/`_v2`) are removed. `ExecutionMode` records
 whether the transition happened in a `worktree` or `direct_repo`.
 `StatusTransitionPayload`'s `actor` may be a plain string or a structured
 `{role, profile, tool, model}` dict, optionally with a fifth key `profile_source`

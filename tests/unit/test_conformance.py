@@ -354,20 +354,14 @@ class TestAssertPayloadFails:
             assert_payload_fails(payload, "WPStatusChanged")
 
 
-class TestAssertLaneMapping:
-    """Tests for assert_lane_mapping helper."""
+def test_the_retired_lane_mapping_helper_is_gone() -> None:
+    """13.0.0 (#382): the sync-lane mappings and assert_lane_mapping are removed."""
+    import spec_kitty_events
+    from spec_kitty_events.conformance import pytest_helpers
 
-    def test_valid_mapping(self) -> None:
-        from spec_kitty_events.conformance.pytest_helpers import assert_lane_mapping
-
-        # planned maps to planned in SyncLaneV1
-        assert_lane_mapping("planned", "planned")
-
-    def test_invalid_mapping_raises_assertion(self) -> None:
-        from spec_kitty_events.conformance.pytest_helpers import assert_lane_mapping
-
-        with pytest.raises(AssertionError, match="Expected"):
-            assert_lane_mapping("planned", "done")
+    assert not hasattr(pytest_helpers, "assert_lane_mapping")
+    for name in ("SyncLaneV1", "SyncLaneV2", "CANONICAL_TO_SYNC_V1", "canonical_to_sync_v1"):
+        assert not hasattr(spec_kitty_events, name), name
 
 
 def test_validate_event_refuses_a_status_row_without_definition() -> None:

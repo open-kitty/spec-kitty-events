@@ -1,0 +1,30 @@
+{
+  "class": "producer_row_legacy_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.wp.fact.recorded.v1",
+  "base": "wp.fact.recorded.v1",
+  "violation": "unknown_member",
+  "expected_error_path": "",
+  "expected_keyword": "additionalProperties",
+  "input": {
+    "kind": "operational_fact",
+    "event_id": "01J0000000000000000000FA01",
+    "mission_id": "01J0000000000000000000MSN1",
+    "mission_slug": "041-reducer-unification",
+    "wp_id": "WP01",
+    "at": "2026-01-01T00:06:00+00:00",
+    "actor": "claude",
+    "fact_type": "admission",
+    "payload": {
+      "decision": "admit",
+      "content_revision": "3f2a9c1",
+      "basis": {
+        "kind": "review",
+        "ref": "review:WP01:1"
+      },
+      "lane_event_id": "01J0000000000000000000F001"
+    },
+    "zz_unknown": 1
+  },
+  "notes": "A persisted fact row with a member the schema does not know."
+}

@@ -1,0 +1,318 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:org.open-kitty:schema:lane.transitioned.v2",
+  "title": "org.open-kitty.lane.transitioned.v2 data",
+  "type": "object",
+  "properties": {
+    "definition": {
+      "type": "object",
+      "properties": {
+        "lifecycle_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s(?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+          "description": "The lifecycle's id"
+        },
+        "definition_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s(?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+          "description": "The Mission Type definition the row was made under"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s(?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+          "description": "That definition's fingerprint"
+        }
+      },
+      "required": [
+        "lifecycle_id",
+        "definition_ref",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "description": "The lifecycle definition the transition was made under. Events checks the form only: three opaque, non-empty strings."
+    },
+    "from_lane": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The state held before, an open state name of the definition; null: no state held."
+    },
+    "to_lane": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])",
+      "description": "The state moved to, an open state name of the definition."
+    },
+    "force": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reason_source": {
+      "type": "string",
+      "enum": [
+        "operator",
+        "synthetic"
+      ]
+    },
+    "review_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Free-text summary carried by the 3.0.0 WPStatusChanged payload only (diary rows have none)."
+    },
+    "evidence": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "review": {
+              "type": "object",
+              "properties": {
+                "reviewer": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "changes_requested"
+                  ]
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "reviewer",
+                "verdict",
+                "reference"
+              ],
+              "additionalProperties": false
+            },
+            "repos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "repo": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{7,40}(?![\\s\\S])"
+                  },
+                  "files_touched": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "repo",
+                  "branch",
+                  "commit"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "verification": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "pass",
+                      "fail",
+                      "skip"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "command",
+                  "result",
+                  "summary"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "review"
+          ],
+          "additionalProperties": false,
+          "description": "Evidence required for done transitions."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "review_result": {
+      "type": "object",
+      "properties": {
+        "reviewer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "changes_requested"
+          ]
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "feedback_path": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "reviewer",
+        "verdict",
+        "reference"
+      ],
+      "additionalProperties": false,
+      "description": "Structured review outcome of an outbound in_review transition."
+    },
+    "policy_metadata": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "actorbinding": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "invocation",
+            "flag",
+            "agent_string",
+            "wp_frontmatter",
+            null
+          ]
+        }
+      },
+      "required": [
+        "role",
+        "profile",
+        "tool",
+        "model"
+      ],
+      "additionalProperties": false,
+      "description": "Structured resolved-binding actor, kept whole when the row's actor is an object. profile_source (where profile came from) is optional and null exactly when profile is null (#263).",
+      "dependentSchemas": {
+        "profile_source": {
+          "anyOf": [
+            {
+              "properties": {
+                "role": {},
+                "profile": {
+                  "type": "null"
+                },
+                "tool": {},
+                "model": {},
+                "profile_source": {
+                  "type": "null"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "properties": {
+                "role": {},
+                "profile": {
+                  "type": "string"
+                },
+                "tool": {},
+                "model": {},
+                "profile_source": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "definition",
+    "from_lane",
+    "to_lane"
+  ],
+  "additionalProperties": false,
+  "description": "Lane transition of a work package, recorded under the lifecycle definition it was made under (13.0.0, #382). from_lane and to_lane are open state names of that definition, checked for form only, and copied as written: no alias is resolved. The lifted members (event_id, at, mission_slug, mission_id, wp_id, actor, execution_mode) are context attributes, not data."
+}

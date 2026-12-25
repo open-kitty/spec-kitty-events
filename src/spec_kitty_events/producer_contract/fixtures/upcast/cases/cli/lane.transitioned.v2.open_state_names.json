@@ -1,0 +1,18 @@
+{
+  "case": "lane.transitioned.v2.open_state_names",
+  "group": "cli",
+  "origin": "producer_contract/fixtures/rows/valid/lane.transitioned.v2.open_state_names.json",
+  "notes": "The persisted legacy line of a producer fixture.",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000F051\", \"mission_slug\": \"041-reducer-unification\", \"mission_id\": \"01J0000000000000000000MSN1\", \"wp_id\": \"WP01\", \"definition\": {\"lifecycle_id\": \"research-inquiry\", \"definition_ref\": \"kitty-specs/044-crossroads/mission-type/\", \"revision\": \"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"}, \"from_lane\": null, \"to_lane\": \"proposed\", \"at\": \"2026-01-01T00:05:00+00:00\", \"actor\": \"claude\", \"force\": false, \"execution_mode\": \"worktree\", \"reason\": null, \"review_ref\": null, \"evidence\": null}",
+  "expected": {
+    "outcome": "mapped",
+    "form": "flat",
+    "codes": [],
+    "golden": "{\"actor\":\"claude\",\"data\":{\"definition\":{\"definition_ref\":\"kitty-specs/044-crossroads/mission-type/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"},\"evidence\":null,\"force\":false,\"from_lane\":null,\"reason\":null,\"review_ref\":null,\"to_lane\":\"proposed\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:lane.transitioned.v2\",\"executionmode\":\"worktree\",\"id\":\"01J0000000000000000000F051\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-01-01T00:05:00+00:00\",\"type\":\"org.open-kitty.lane.transitioned.v2\"}",
+    "valid": true
+  }
+}

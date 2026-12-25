@@ -17,7 +17,6 @@ _MANIFEST_PATH = _FIXTURES_DIR / "manifest.json"
 _VALID_CATEGORIES = frozenset(
     {
         "events",
-        "lane_mapping",
         "edge_cases",
         "collaboration",
         "glossary",
@@ -74,7 +73,7 @@ def load_fixtures(category: str) -> List[FixtureCase]:
     """Load canonical fixture cases for a category.
 
     Args:
-        category: One of ``"events"``, ``"lane_mapping"``, ``"edge_cases"``,
+        category: One of ``"events"``, ``"edge_cases"``,
             ``"collaboration"``, ``"glossary"``, ``"mission_next"``, ``"dossier"``,
             ``"analytics"``, ``"mission_audit"``, ``"decisionpoint"``, ``"connector"``,
             ``"profile_invocation"``, or ``"retrospective"``.

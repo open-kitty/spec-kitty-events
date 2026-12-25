@@ -24,7 +24,6 @@ from spec_kitty_events import producer_contract as pc
 from spec_kitty_events import project_lifecycle as pl
 from spec_kitty_events import work_observation as wo
 from spec_kitty_events.strict import STRICT_EVENT_TYPES
-from spec_kitty_events.status import Lane
 
 _ROOT = Path(pc.__file__).resolve().parent
 _ROWS = _ROOT / "fixtures" / "rows"
@@ -33,8 +32,9 @@ _CE_NAME = re.compile(r"^[a-z0-9]{1,20}$")
 # The census: data-model section 3 of spec-kitty#6185, stated here independently of the
 # registry so a type added or dropped there without a decision fails this test.
 EXPECTED_NAMES = {
-    "lane.transitioned.v1",
+    "lane.transitioned.v2",
     "wp.innerstate.changed.v1",
+    "wp.fact.recorded.v1",
     "project.initialized.v1",
     "mission.created.v1",
     "mission.specify.started.v1",
@@ -104,7 +104,7 @@ def _valid_fixtures() -> List[Dict[str, Any]]:
 def test_registry_holds_exactly_the_producer_types() -> None:
     registry = pc.load_registry()
     assert {t["name"] for t in registry["types"]} == EXPECTED_NAMES
-    assert len(registry["types"]) == len(EXPECTED_NAMES) == 36
+    assert len(registry["types"]) == len(EXPECTED_NAMES) == 37
     assert pc.registered_types() == tuple(t["type"] for t in registry["types"])
 
 
@@ -140,7 +140,7 @@ def test_entry_is_well_formed(name: str) -> None:
         assert entry["legacy"]["shape"] in registry["legacy_shapes"]
     transport = entry["transport"]
     if transport is not None:
-        assert set(transport) == {"event_type", "lifted", "lane_aliases"}
+        assert set(transport) == {"event_type", "lifted"}
         for lifted in transport["lifted"]:
             assert _CE_NAME.fullmatch(lifted["attribute"]), lifted
     attributes = [lifted["attribute"] for lifted in entry["lifted"]]
@@ -162,13 +162,13 @@ def test_every_strict_type_has_exactly_one_transport_entry() -> None:
             by_event_type.setdefault(entry["transport"]["event_type"], []).append(entry["name"])
     assert set(by_event_type) == set(STRICT_EVENT_TYPES)
     assert all(len(names) == 1 for names in by_event_type.values()), by_event_type
-    assert by_event_type["WPStatusChanged"] == ["lane.transitioned.v1"]
+    assert by_event_type["WPStatusChanged"] == ["lane.transitioned.v2"]
     for name in TRANSPORT_ONLY:
         assert pc.get_entry(name)["transport"] is not None, name
 
 
-def test_lane_transport_lifts_the_repeated_members_and_resolves_the_alias() -> None:
-    transport = pc.get_entry("lane.transitioned.v1")["transport"]
+def test_lane_transport_lifts_the_repeated_members_and_rewrites_no_state_name() -> None:
+    transport = pc.get_entry("lane.transitioned.v2")["transport"]
     assert [(item["member"], item["attribute"]) for item in transport["lifted"]] == [
         ("mission_slug", "missionslug"),
         ("mission_id", "missionid"),
@@ -179,13 +179,12 @@ def test_lane_transport_lifts_the_repeated_members_and_resolves_the_alias() -> N
     actor = transport["lifted"][3]
     assert actor["projection"] == "actor_identity"
     assert actor["binding_member"] == "actorbinding"
-    assert transport["lane_aliases"] == {
-        "from_lane": {"doing": "in_progress"},
-        "to_lane": {"doing": "in_progress"},
-    }
+    # 13.0.0 (#382): the doing -> in_progress transport alias is retired; no entry has one
     for entry in pc.load_registry()["types"]:
-        if entry["transport"] is not None and entry["name"] != "lane.transitioned.v1":
-            assert entry["transport"]["lifted"] == [] and entry["transport"]["lane_aliases"] == {}
+        if entry["transport"] is not None:
+            assert "lane_aliases" not in entry["transport"]
+            if entry["name"] != "lane.transitioned.v2":
+                assert entry["transport"]["lifted"] == []
 
 
 def test_every_dataschema_is_a_urn_and_equals_the_schema_id() -> None:
@@ -197,13 +196,15 @@ def test_every_dataschema_is_a_urn_and_equals_the_schema_id() -> None:
 
 
 def test_lookup_by_name_and_by_type_and_unknown() -> None:
-    assert pc.get_entry("lane.transitioned.v1") == pc.get_entry(
-        "org.open-kitty.lane.transitioned.v1"
+    assert pc.get_entry("lane.transitioned.v2") == pc.get_entry(
+        "org.open-kitty.lane.transitioned.v2"
     )
     with pytest.raises(pc.RegistryError):
-        pc.get_entry("lane.transitioned.v2")
+        pc.get_entry("lane.transitioned.v1")  # retired in 13.0.0 (#382)
     with pytest.raises(pc.RegistryError):
-        pc.get_entry("dev.spec-kitty.lane.transitioned.v1")
+        pc.get_entry("lane.transitioned.v3")
+    with pytest.raises(pc.RegistryError):
+        pc.get_entry("dev.spec-kitty.lane.transitioned.v2")
     with pytest.raises(pc.RegistryError):
         pc.row_schema("nope")
     with pytest.raises(pc.RegistryError):
@@ -214,12 +215,12 @@ def test_lookup_by_name_and_by_type_and_unknown() -> None:
 
 def test_loaders_return_copies() -> None:
     pc.load_registry()["types"].clear()
-    pc.get_entry("lane.transitioned.v1")["lifted"].clear()
-    pc.data_schema("lane.transitioned.v1")["properties"].clear()
+    pc.get_entry("lane.transitioned.v2")["lifted"].clear()
+    pc.data_schema("lane.transitioned.v2")["properties"].clear()
     pc.envelope_schema()["properties"].clear()
-    assert len(pc.registered_types()) == 36
-    assert pc.get_entry("lane.transitioned.v1")["lifted"]
-    assert pc.data_schema("lane.transitioned.v1")["properties"]
+    assert len(pc.registered_types()) == 37
+    assert pc.get_entry("lane.transitioned.v2")["lifted"]
+    assert pc.data_schema("lane.transitioned.v2")["properties"]
     assert pc.envelope_schema()["properties"]
 
 
@@ -294,31 +295,39 @@ def test_envelope_identifier_patterns_follow_the_registry(profile: str) -> None:
         entry = pc.get_entry(event_type)
         assert type_pattern.search(entry["type"]), entry["type"]
         assert urn_pattern.search(entry["dataschema"]), entry["dataschema"]
-    assert not type_pattern.search("ai.spec-kitty.lane.transitioned.v1")
-    assert not urn_pattern.search("urn:ai.spec-kitty:schema:lane.transitioned.v1")
+    assert not type_pattern.search("ai.spec-kitty.lane.transitioned.v2")
+    assert not urn_pattern.search("urn:ai.spec-kitty:schema:lane.transitioned.v2")
 
 
 _CLOCKLESS_UUID_ROW: Dict[str, Any] = {
     "specversion": "1.0",
     "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
     "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
-    "type": "org.open-kitty.lane.transitioned.v1",
+    "type": "org.open-kitty.lane.transitioned.v2",
     "time": "2026-01-01T00:00:00+00:00",
     "datacontenttype": "application/json",
-    "dataschema": URN_BASE + "lane.transitioned.v1",
+    "dataschema": URN_BASE + "lane.transitioned.v2",
     "schemaversion": "4.0.0",
     "subject": "WP01",
     "missionid": "01J0000000000000000000MSN1",
     "missionslug": "041-demo",
     "actor": "claude",
     "executionmode": "worktree",
-    "data": {"from_lane": "planned", "to_lane": "claimed"},
+    "data": {
+        "definition": {
+            "lifecycle_id": "software-dev",
+            "definition_ref": "kitty-specs/041-demo/mission-type/",
+            "revision": "sha256:00",
+        },
+        "from_lane": "planned",
+        "to_lane": "claimed",
+    },
 }
 
 
 def test_read_profile_accepts_what_a_legacy_row_can_carry_and_write_does_not() -> None:
-    read = _validator(pc.row_schema("lane.transitioned.v1", profile="read"))
-    write = _validator(pc.row_schema("lane.transitioned.v1"))
+    read = _validator(pc.row_schema("lane.transitioned.v2", profile="read"))
+    write = _validator(pc.row_schema("lane.transitioned.v2"))
     assert read.is_valid(_CLOCKLESS_UUID_ROW)
     assert not write.is_valid(_CLOCKLESS_UUID_ROW)
     transport = dict(
@@ -337,9 +346,9 @@ def test_read_profile_accepts_what_a_legacy_row_can_carry_and_write_does_not() -
     assert not write.is_valid(transport)
     assert not read.is_valid(dict(transport, datatier=5))
     assert not read.is_valid(dict(transport, id="0F8FAD5B-D9CB-469F-A165-70867728950E"))
-    assert not read.is_valid(dict(transport, dataschema="https://x/lane.transitioned.v1"))
+    assert not read.is_valid(dict(transport, dataschema="https://x/lane.transitioned.v2"))
     with pytest.raises(ValueError):
-        pc.row_schema("lane.transitioned.v1", profile="other")
+        pc.row_schema("lane.transitioned.v2", profile="other")
 
 
 def test_read_and_write_profiles_differ_only_where_the_data_model_says() -> None:
@@ -358,25 +367,38 @@ def test_read_and_write_profiles_differ_only_where_the_data_model_says() -> None
         assert read["properties"][attribute] == write["properties"][attribute], attribute
 
 
-def test_lane_schema_matches_the_canonical_enum() -> None:
-    lanes = [lane.value for lane in Lane]
-    assert len(lanes) == 10
-    data = pc.data_schema("lane.transitioned.v1")["properties"]
-    assert data["to_lane"]["enum"] == lanes
-    assert data["from_lane"]["anyOf"][0]["enum"] == lanes
-    subtask_values = pc.data_schema("wp.innerstate.changed.v1")["properties"]["delta"][
-        "properties"
-    ]["subtasks"]["additionalProperties"]["enum"]
-    assert subtask_values == lanes + ["skipped"]  # SubtaskValue = Lane | SubtaskStatus.skipped
-    assert "uninitialized" not in lanes and "doing" not in lanes
+_DEFINITION = _CLOCKLESS_UUID_ROW["data"]["definition"]
 
 
-def test_lane_schema_refuses_the_alias_and_the_read_state() -> None:
-    validator = _validator(pc.data_schema("lane.transitioned.v1"))
-    assert validator.is_valid({"from_lane": None, "to_lane": "planned"})
-    assert not validator.is_valid({"from_lane": "planned", "to_lane": "doing"})
-    assert not validator.is_valid({"from_lane": "uninitialized", "to_lane": "planned"})
-    assert not validator.is_valid({"from_lane": "planned"})
+def test_state_names_are_open_and_have_a_form() -> None:
+    # 13.0.0 (#382): no closed lane vocabulary anywhere in the producer contract.
+    validator = _validator(pc.data_schema("lane.transitioned.v2"))
+    row = {"definition": _DEFINITION, "from_lane": None, "to_lane": "planned"}
+    assert validator.is_valid(row)
+    for name in ("doing", "uninitialized", "proposed", "in_progress"):
+        assert validator.is_valid(dict(row, from_lane=name, to_lane=name)), name
+    for bad in ("", "in progress", "done\n", "x\u200b", 1):
+        assert not validator.is_valid(dict(row, to_lane=bad)), repr(bad)
+        assert not validator.is_valid(dict(row, from_lane=bad)), repr(bad)
+    assert not validator.is_valid({"definition": _DEFINITION, "from_lane": "planned"})
+    subtasks = pc.data_schema("wp.innerstate.changed.v1")["properties"]["delta"]["properties"][
+        "subtasks"
+    ]["additionalProperties"]
+    harness = pc.data_schema("harness.observed.v1")["properties"]["lane"]["anyOf"][0]
+    lane = pc.data_schema("lane.transitioned.v2")["properties"]["to_lane"]
+    for member in (subtasks, harness):
+        assert "enum" not in member and member["pattern"] == lane["pattern"]
+
+
+def test_a_lane_row_without_definition_is_not_a_lane_row() -> None:
+    validator = _validator(pc.data_schema("lane.transitioned.v2"))
+    assert not validator.is_valid({"from_lane": "planned", "to_lane": "claimed"})
+    assert not validator.is_valid({"definition": None, "from_lane": "planned", "to_lane": "x"})
+    for member in ("lifecycle_id", "definition_ref", "revision"):
+        partial = {k: v for k, v in _DEFINITION.items() if k != member}
+        assert not validator.is_valid({"definition": partial, "from_lane": None, "to_lane": "x"})
+        blank = dict(_DEFINITION, **{member: " padded"})
+        assert not validator.is_valid({"definition": blank, "from_lane": None, "to_lane": "x"})
 
 
 # Types that already have a typed payload model in this package. The schema must name the
@@ -540,8 +562,8 @@ def _fixture(name: str) -> Dict[str, Any]:
 
 
 def test_row_schema_subject_and_missionid_rules() -> None:
-    lane = _validator(pc.row_schema("lane.transitioned.v1"))
-    row = _fixture("lane.transitioned.v1")["input"]
+    lane = _validator(pc.row_schema("lane.transitioned.v2"))
+    row = _fixture("lane.transitioned.v2")["input"]
     assert lane.is_valid(row)
     without_subject = {k: v for k, v in row.items() if k != "subject"}
     assert not lane.is_valid(without_subject)
@@ -573,7 +595,7 @@ def test_row_schema_pins_type_and_dataschema() -> None:
 
 # ----------------------------------------------------------- legacy-row-form generation
 def test_legacy_form_of_a_flat_row_puts_the_lifted_members_back() -> None:
-    schema = pc.legacy_row_form_schema("lane.transitioned.v1")
+    schema = pc.legacy_row_form_schema("lane.transitioned.v2")
     props = schema["properties"]
     assert "actorbinding" not in props and "actorbinding" not in schema["required"]
     for member in (
@@ -627,9 +649,9 @@ def test_every_payload_envelope_type_distinguishes_its_event_type() -> None:
     ],
 )
 def test_envelope_time_pattern(stamp: str, ok: bool) -> None:
-    row = copy.deepcopy(_fixture("lane.transitioned.v1")["input"])
+    row = copy.deepcopy(_fixture("lane.transitioned.v2")["input"])
     row["time"] = stamp
-    assert _validator(pc.row_schema("lane.transitioned.v1")).is_valid(row) is ok
+    assert _validator(pc.row_schema("lane.transitioned.v2")).is_valid(row) is ok
 
 
 @pytest.mark.parametrize(
@@ -645,9 +667,9 @@ def test_envelope_time_pattern(stamp: str, ok: bool) -> None:
     ],
 )
 def test_envelope_clock_bounds(clock: Any, ok: bool) -> None:
-    row = copy.deepcopy(_fixture("lane.transitioned.v1")["input"])
+    row = copy.deepcopy(_fixture("lane.transitioned.v2")["input"])
     row["lamportclock"] = clock
-    assert _validator(pc.row_schema("lane.transitioned.v1")).is_valid(row) is ok
+    assert _validator(pc.row_schema("lane.transitioned.v2")).is_valid(row) is ok
 
 
 @pytest.mark.parametrize(
@@ -661,9 +683,9 @@ def test_envelope_clock_bounds(clock: Any, ok: bool) -> None:
     ],
 )
 def test_envelope_id_is_an_upper_case_ulid(ident: str, ok: bool) -> None:
-    row = copy.deepcopy(_fixture("lane.transitioned.v1")["input"])
+    row = copy.deepcopy(_fixture("lane.transitioned.v2")["input"])
     row["id"] = ident
-    assert _validator(pc.row_schema("lane.transitioned.v1")).is_valid(row) is ok
+    assert _validator(pc.row_schema("lane.transitioned.v2")).is_valid(row) is ok
 
 
 def test_load_does_not_need_jsonschema() -> None:
@@ -676,8 +698,9 @@ def test_load_does_not_need_jsonschema() -> None:
 _COMMON_RETRO = ["schema_version", "lamport", "wp_id", "force", "execution_mode", "actorbinding"]
 # Hand-listed from the real writers, for the types that have no typed model to compare with.
 EXPECTED_REQUIRED: Dict[str, List[str]] = {
-    "lane.transitioned.v1": ["from_lane", "to_lane"],
+    "lane.transitioned.v2": ["definition", "from_lane", "to_lane"],
     "wp.innerstate.changed.v1": ["delta"],
+    "wp.fact.recorded.v1": ["fact_type", "payload"],
     "wp.reviewer.selfapproved.v1": [
         "mission_slug",
         "wp_id",
@@ -741,7 +764,7 @@ def test_required_members_of_the_types_without_a_model(name: str) -> None:
 
 _LIFE = ["id", "time", "type"]
 EXPECTED_LIFTED: Dict[str, List[str]] = {
-    "lane.transitioned.v1": [
+    "lane.transitioned.v2": [
         "id",
         "time",
         "missionslug",
@@ -751,6 +774,7 @@ EXPECTED_LIFTED: Dict[str, List[str]] = {
         "executionmode",
     ],
     "wp.innerstate.changed.v1": ["id", "subject", "time", "actor"],
+    "wp.fact.recorded.v1": ["id", "time", "missionslug", "missionid", "subject", "actor"],
     "retrospective.captured.v1": ["id", "time", "actor", "missionid", "missionslug"],
     "retrospective.capturefailed.v1": ["id", "time", "actor", "missionid", "missionslug"],
     "retrospective.skipped.v1": ["id", "time", "actor", "missionid", "missionslug"],
@@ -768,7 +792,13 @@ def test_lifted_attributes_match_the_type_table(name: str) -> None:
 
 def _open_objects(node: Any, path: str = "") -> Iterator[str]:
     if isinstance(node, dict):
-        if "properties" in node and node.get("additionalProperties") is not False:
+        # an if/then condition constrains members of a closed object; it declares none
+        conditional = path.endswith(("/if", "/then"))
+        if (
+            "properties" in node
+            and node.get("additionalProperties") is not False
+            and not conditional
+        ):
             yield path
         for key, value in node.items():
             yield from _open_objects(value, f"{path}/{key}")
@@ -786,24 +816,87 @@ def test_every_nested_object_is_closed_except_the_one_taken_from_a_model_that_is
 
 
 def test_nested_stray_members_are_rejected() -> None:
-    lane = _validator(pc.data_schema("lane.transitioned.v1"))
+    lane = _validator(pc.data_schema("lane.transitioned.v2"))
     review = {"reviewer": "r", "verdict": "approved", "reference": "x"}
-    assert lane.is_valid(
-        {"from_lane": "approved", "to_lane": "done", "evidence": {"review": review}}
-    )
-    assert not lane.is_valid(
-        {"from_lane": "approved", "to_lane": "done", "evidence": {"review": dict(review, zz=1)}}
-    )
-    assert not lane.is_valid(
-        {"from_lane": "approved", "to_lane": "done", "evidence": {"review": review, "zz": 1}}
-    )
+    base = {"definition": _DEFINITION, "from_lane": "approved", "to_lane": "done"}
+    assert lane.is_valid(dict(base, evidence={"review": review}))
+    assert not lane.is_valid(dict(base, evidence={"review": dict(review, zz=1)}))
+    assert not lane.is_valid(dict(base, evidence={"review": review, "zz": 1}))
+    assert not lane.is_valid(dict(base, definition=dict(_DEFINITION, zz="1")))
     assert not lane.is_valid(
         {
+            "definition": _DEFINITION,
             "from_lane": "a",
             "to_lane": "done",
             "actorbinding": {"role": None, "profile": None, "tool": None, "model": None, "zz": 1},
         }
     )
+
+
+def _fact_rows() -> List[Dict[str, Any]]:
+    path = (
+        _ROOT.parent
+        / "conformance"
+        / "fixtures"
+        / "status_diary"
+        / "referenced"
+        / "status_diary_referenced_operational_facts.jsonl"
+    )
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return [row for row in rows if row.get("kind") == "operational_fact"]
+
+
+def test_the_fact_data_schema_is_the_one_the_fact_models_give() -> None:
+    # One authoritative representation: the models (operational_fact.py, #379).
+    import importlib.util
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "generate_fact_data_schema.py"
+    spec = importlib.util.spec_from_file_location("generate_fact_data_schema", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert pc.data_schema("wp.fact.recorded.v1") == module.build()
+
+
+def test_the_legacy_fact_form_agrees_with_the_strict_fact_model() -> None:
+    # A fact row the strict model accepts is a valid legacy line, and one it refuses is not
+    # (the replay also holds rows only the tolerant reader takes: unknown members, values
+    # and fact types).
+    from pydantic import ValidationError
+
+    from spec_kitty_events.operational_fact import OperationalFactRow
+
+    legacy = _validator(pc.legacy_row_form_schema("wp.fact.recorded.v1"))
+    accepted = refused = 0
+    for row in _fact_rows():
+        try:
+            OperationalFactRow.model_validate(row)
+        except ValidationError:
+            refused += 1
+            assert not legacy.is_valid(row), row["event_id"]
+        else:
+            accepted += 1
+            assert legacy.is_valid(row), row["event_id"]
+    assert accepted >= 4 and refused >= 2
+
+
+def test_only_a_progression_outcome_carries_definition() -> None:
+    validator = _validator(pc.data_schema("wp.fact.recorded.v1"))
+    boundary = {"fact_type": "contribution_boundary", "payload": {"contribution_id": "c1"}}
+    assert validator.is_valid(boundary)
+    assert not validator.is_valid(dict(boundary, definition=_DEFINITION))
+    assert not validator.is_valid(dict(boundary, payload={"contribution_id": "c1", "zz": 1}))
+    assert not validator.is_valid(dict(boundary, payload={"decision": "admit"}))
+    progression = {
+        "fact_type": "progression_outcome",
+        "payload": {
+            "occurrence": "landed",
+            "transition": {"to": "done", "event": "land"},
+            "result": "taken",
+        },
+    }
+    assert not validator.is_valid(progression)
+    assert validator.is_valid(dict(progression, definition=_DEFINITION))
 
 
 def test_skipped_subtask_is_accepted() -> None:
@@ -853,15 +946,15 @@ def test_every_date_time_has_a_pattern_that_rejects_non_timestamps() -> None:
 
 @pytest.mark.parametrize("attribute", ["id", "nodeid", "missionid", "source", "time"])
 def test_a_trailing_newline_is_not_accepted(attribute: str) -> None:
-    row = copy.deepcopy(_fixture("lane.transitioned.v1")["input"])
-    assert _validator(pc.row_schema("lane.transitioned.v1")).is_valid(row)
+    row = copy.deepcopy(_fixture("lane.transitioned.v2")["input"])
+    assert _validator(pc.row_schema("lane.transitioned.v2")).is_valid(row)
     row[attribute] = row[attribute] + "\n"
-    assert not _validator(pc.row_schema("lane.transitioned.v1")).is_valid(row)
+    assert not _validator(pc.row_schema("lane.transitioned.v2")).is_valid(row)
 
 
 def test_time_fraction_is_bounded_to_nine_digits() -> None:
-    row = copy.deepcopy(_fixture("lane.transitioned.v1")["input"])
-    validator = _validator(pc.row_schema("lane.transitioned.v1"))
+    row = copy.deepcopy(_fixture("lane.transitioned.v2")["input"])
+    validator = _validator(pc.row_schema("lane.transitioned.v2"))
     row["time"] = "2026-01-01T00:00:00.123456789Z"
     assert validator.is_valid(row)
     row["time"] = "2026-01-01T00:00:00.1234567890Z"
@@ -895,7 +988,7 @@ def test_composed_schemas_on_disk_equal_what_the_functions_return() -> None:
         assert on_disk("legacy", f"{name}.legacy.schema.json") == pc.legacy_row_form_schema(name), (
             name
         )
-    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 36 + 28
+    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 37 + 29
 
 
 def test_the_packaged_total_order_contract_is_a_copy_of_the_contract() -> None:

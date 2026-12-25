@@ -177,8 +177,9 @@ def legacy_row_form_schema(type_or_name: str) -> Dict[str, Any]:
 
     Generated from the type's data schema and the registry's lifted members, so there is
     no second authored schema (spec-kitty#6185 FR-032). For a ``flat`` shape (lane,
-    annotation and retrospective rows) the lifted members and the shape's constants go
-    back into the one object, and a data member the lifted actor replaces is removed.
+    annotation, operational-fact and retrospective rows) the lifted members and the
+    shape's constants go back into the one object, a data member the lifted actor replaces
+    is removed, and the data schema's ``allOf`` conditions are kept.
     For a ``payload_envelope`` shape (lifecycle, decision and run-journal rows) the data
     schema becomes the ``payload`` member of the shape's envelope.
 
@@ -213,13 +214,18 @@ def legacy_row_form_schema(type_or_name: str) -> Dict[str, Any]:
         for key, value in legacy["constants"].items():
             properties[key] = {"const": value}
             required.append(key)
-        return {
+        flat: Dict[str, Any] = {
             **meta,
             "type": "object",
             "properties": properties,
             "required": required,
             "additionalProperties": False,
         }
+        if "allOf" in data:
+            # conditions between data members (wp.fact.recorded.v1: fact_type selects the
+            # payload); every member they name stays a member of the flat line
+            flat["allOf"] = copy.deepcopy(data["allOf"])
+        return flat
 
     members: Dict[str, Any] = copy.deepcopy(shape["members"])
     members[shape["discriminator_member"]] = {

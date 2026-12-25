@@ -1,6 +1,6 @@
 ---
 title: Lane vocabulary
-description: Open state names under a definition on every status row since 13.0.0, the refusal of Events 12 logs, and the incumbent Lane enum kept for sync mappings.
+description: Open state names under a definition on every status row since 13.0.0, the refusal of Events 12 logs, and the incumbent Lane enum that no payload names.
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: API
@@ -23,9 +23,11 @@ mixed logs included, with `Events12LogError`, stable code `EVENTS_12_LOG`; read 
 a spec-kitty-events 12.x release. The log on disk is not changed.
 
 The `Lane` enum in [`status.py`](https://github.com/open-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/status.py)
-stays as the incumbent Spec Kitty lane names for the sync-lane mappings, the harness
-observation's `lane` and the producer contract's `lane.transitioned.v1`. It is no longer the type
-of a status row's state.
+stays as the incumbent Spec Kitty lane names, used only as the coverage target of the
+status-transition parity corpus. It is no longer the type of a status row's state, and since #382
+no recordable payload or producer-contract schema names it: the sync-lane mappings are removed,
+and the harness observation's `lane`, the subtask statuses and the producer contract's
+`lane.transitioned.v2` carry open state names.
 
 > **This page summarises. The governing contract is**
 > [`contracts/lane-vocabulary.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/lane-vocabulary.md),

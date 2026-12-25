@@ -29,7 +29,6 @@ from spec_kitty_events.diary import (
     InnerStateChanged,
     State,
     StatusEvent,
-    SubtaskStatus,
     WPInnerStateDelta,
     parse_diary,
     reduce,
@@ -441,30 +440,27 @@ class TestAnnotationFolding:
         assert wp["notes"] == ["one", "two"]
         assert wp["subtasks"] == {"T1": "done", "T2": "done"}
 
-    def test_skipped_subtask_parses_folds_and_not_applicable_normalizes(self) -> None:
-        skipped = WPInnerStateDelta.from_dict({"subtasks": {"T001": "skipped"}})
-        assert skipped.subtasks == {"T001": SubtaskStatus.SKIPPED}
-        assert skipped.to_dict()["subtasks"] == {"T001": "skipped"}
-
-        alias = WPInnerStateDelta.from_dict({"subtasks": {"T002": "not_applicable"}})
-        assert alias.subtasks == {"T002": SubtaskStatus.SKIPPED}
-        assert alias.to_dict()["subtasks"] == {"T002": "skipped"}
+    def test_subtask_statuses_are_open_names_recorded_as_written(self) -> None:
+        # 13.0.0 (#382): no vocabulary and no alias; ``not_applicable`` stays itself.
+        delta = WPInnerStateDelta.from_dict(
+            {"subtasks": {"T001": "skipped", "T002": "not_applicable", "T003": "drafted"}}
+        )
+        assert delta.subtasks == {"T001": "skipped", "T002": "not_applicable", "T003": "drafted"}
+        assert delta.to_dict()["subtasks"] == delta.subtasks
 
         state = reduce([_annotation(_ulid(1), delta={"subtasks": {"T002": "not_applicable"}})])
-        assert state.work_packages["WP01"]["subtasks"] == {"T002": "skipped"}
+        assert state.work_packages["WP01"]["subtasks"] == {"T002": "not_applicable"}
 
+    @pytest.mark.parametrize("bad", ["", "in progress", "done\n", 1, None])
+    def test_a_subtask_status_has_the_form_of_a_state_name(self, bad: object) -> None:
         with pytest.raises(ValueError):
-            WPInnerStateDelta.from_dict({"subtasks": {"T003": "bogus"}})
+            WPInnerStateDelta.from_dict({"subtasks": {"T003": bad}})
 
-    def test_subtask_status_matches_schema_enum(self) -> None:
-        # Authority guard: SubtaskStatus must equal the wire contract's enum.
-        # The schema (not Lane) is the authority the docstring/CHANGELOG cite, so
-        # pin to it directly — this goes red if the binding drifts from the schema.
+    def test_subtask_status_form_matches_the_producer_contract(self) -> None:
+        # The wire contract states the same form rule: an open name, no enum.
         schema = data_schema("wp.innerstate.changed.v1")
-        schema_enum = set(
-            schema["properties"]["delta"]["properties"]["subtasks"]["additionalProperties"]["enum"]
-        )
-        assert {m.value for m in SubtaskStatus} == schema_enum
+        status = schema["properties"]["delta"]["properties"]["subtasks"]["additionalProperties"]
+        assert "enum" not in status and status["minLength"] == 1 and "pattern" in status
 
     def test_tracker_refs_union_vs_replace(self) -> None:
         events = [

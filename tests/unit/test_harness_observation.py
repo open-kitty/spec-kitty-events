@@ -12,7 +12,6 @@ import pytest
 from pydantic import ValidationError as PydanticValidationError
 
 from spec_kitty_events.forbidden_keys import find_forbidden_keys
-from spec_kitty_events.status import Lane
 
 
 # ---------------------------------------------------------------------------
@@ -202,7 +201,7 @@ _MATRIX: dict[str, dict[str, str]] = {
 _LEGAL_VALUE = {
     "mission_slug": "mission-contract-cutover",
     "wp_id": "WP01",
-    "lane": Lane.IN_PROGRESS,
+    "lane": "in_progress",
     "activity": "file_edit",
     "path": "src/foo.py",
     "pause_reason": "user",
@@ -468,23 +467,25 @@ def test_observation_payload_carries_ts_field_rejected_as_extra() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Lane exact match (reuse of spec_kitty_events.status.Lane)
+# Lane: an open state name, checked for form only (13.0.0, #382)
 # ---------------------------------------------------------------------------
 
 
-def test_lane_field_accepts_exact_lane_member() -> None:
+@pytest.mark.parametrize("name", ["for_review", "doing", "investigating"])
+def test_lane_field_carries_an_open_state_name_as_written(name: str) -> None:
     from spec_kitty_events.harness_observation import HarnessObservationPayload
 
     kwargs = _minimal_kwargs("lane_signal")
-    kwargs["lane"] = Lane.FOR_REVIEW
+    kwargs["lane"] = name
     payload = HarnessObservationPayload(**kwargs)
-    assert payload.lane is Lane.FOR_REVIEW
+    assert payload.lane == name
 
 
-def test_lane_field_rejects_unknown_value() -> None:
+@pytest.mark.parametrize("bad", ["", "in progress", "done\n", "x\u200b"])
+def test_lane_field_refuses_a_malformed_state_name(bad: str) -> None:
     from spec_kitty_events.harness_observation import HarnessObservationPayload
 
     kwargs = _minimal_kwargs("lane_signal")
-    kwargs["lane"] = "not-a-lane"
+    kwargs["lane"] = bad
     with pytest.raises(PydanticValidationError):
         HarnessObservationPayload(**kwargs)

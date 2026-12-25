@@ -330,22 +330,6 @@
       "min_version": "2.0.0"
     },
     {
-      "id": "lane-mapping-all-canonical",
-      "path": "lane_mapping/valid/all_canonical_to_sync_v1.json",
-      "expected_result": "valid",
-      "event_type": "LaneMapping",
-      "notes": "All 8 canonical lanes mapped to SyncLaneV1",
-      "min_version": "2.0.0"
-    },
-    {
-      "id": "lane-mapping-unknown-lanes",
-      "path": "lane_mapping/invalid/unknown_lanes.json",
-      "expected_result": "invalid",
-      "event_type": "LaneMapping",
-      "notes": "Unknown lane values that should fail Lane enum construction",
-      "min_version": "2.0.0"
-    },
-    {
       "id": "edge-optional-fields-omitted",
       "path": "edge_cases/valid/optional_fields_omitted.json",
       "expected_result": "valid",
@@ -2721,7 +2705,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "A WPInnerStateDelta annotation carries a skipped subtask and a not_applicable input alias; both reduce to the canonical skipped value. Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
+      "notes": "A WPInnerStateDelta annotation carries a skipped subtask and a not_applicable one; subtask statuses are open names, recorded as written (13.0.0, #382: the not_applicable -> skipped alias is retired). Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
       "min_version": "13.0.0"
     },
     {
@@ -2730,7 +2714,7 @@
       "fixture_type": "reducer_output",
       "event_type": "State",
       "expected_result": "valid",
-      "notes": "Golden reduce() output for status_diary_referenced_skipped_subtask.jsonl: T002 skipped, T003 not_applicable normalized to skipped. Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
+      "notes": "Golden reduce() output for status_diary_referenced_skipped_subtask.jsonl: T002 skipped, T003 not_applicable as written (13.0.0, #382). Converted from the 12.x replay of the same name: every lane row carries definition (13.0.0, #396)",
       "min_version": "13.0.0"
     },
     {

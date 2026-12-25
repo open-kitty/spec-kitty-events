@@ -10,7 +10,7 @@ nothing has to be re-derived from Python code.
 | `registry.json` | One entry per emitted type, plus `legacy_shapes`, plus `deferred`. |
 | `envelope.schema.json` | The write profile: attribute rules for a CloudEvents row a producer writes. |
 | `envelope.read.schema.json` | The read profile: rows a reader meets, including upcast legacy rows (clock optional, legacy UUID ids, the 3.0.0 extensions). |
-| `data/<name>.schema.json` | The `data` schema of one type. Closed, self-contained. |
+| `data/<name>.schema.json` | The `data` schema of one type. Closed, self-contained. `wp.fact.recorded.v1`'s is derived from `spec_kitty_events.operational_fact` by `scripts/generate_fact_data_schema.py`. |
 | `composed/rows/<name>.row.schema.json` | The whole CloudEvents line of one type: envelope, pinned `type` and `dataschema`, `data`, and the scope, `subject` and `missionid` rules. Use these; there is nothing to compose. |
 | `composed/read/<name>.row.schema.json` | The same, in the read profile. Validate upcast rows against these. |
 | `composed/legacy/<name>.legacy.schema.json` | The persisted legacy line of one type (data schema plus lifted members, or the legacy envelope around it). |
@@ -56,6 +56,10 @@ Projection `actor_identity` (lane and annotation rows): a string actor is copied
 structured actor becomes its `tool`, else its `role`; an empty result omits the attribute.
 Projection `retrospective_actor_id`: the actor's `id`. In both, `data.actorbinding` is
 present only for an object actor and equals the row's actor unchanged.
+
+Since 13.0.0 (#382) a lane row is `lane.transitioned.v2`: its `data` requires `definition`, and
+`from_lane`/`to_lane` are open state names copied as written (no alias). A lane row without
+`definition` was written for Events 12: the upcaster does not map it (`EVENTS_12_LOG`).
 
 Rules JSON Schema cannot state, which the producer enforces: `missionid` equals the id in
 `source`; `subject` equals the work package id in `data` where it has one.

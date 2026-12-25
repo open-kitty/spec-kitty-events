@@ -1,4 +1,7 @@
-"""Decode a lane or annotation CloudEvent back to the status-diary row the reducer reads.
+"""Decode a status-diary CloudEvent back to the status-diary row the reducer reads.
+
+Lane, annotation and operational-fact rows (``lane.transitioned.v2``,
+``wp.innerstate.changed.v1``, ``wp.fact.recorded.v1``; 13.0.0, #382).
 
 The inverse of the shape-B mapping (design section 4): ``id`` to ``event_id``, ``time``
 to ``at``, ``subject`` to ``wp_id``, the Mission attributes to ``mission_id`` and
@@ -15,14 +18,15 @@ from typing import Any, Dict
 
 __all__ = ["DIARY_TYPES", "diary_row"]
 
-_LANE = "org.open-kitty.lane.transitioned.v1"
+_LANE = "org.open-kitty.lane.transitioned.v2"
 _ANNOTATION = "org.open-kitty.wp.innerstate.changed.v1"
+_FACT = "org.open-kitty.wp.fact.recorded.v1"
 #: The CloudEvent types that are status-diary rows.
-DIARY_TYPES = (_LANE, _ANNOTATION)
+DIARY_TYPES = (_LANE, _ANNOTATION, _FACT)
 
 
 def diary_row(event: Dict[str, Any]) -> Dict[str, Any]:
-    """Return the status-diary row of a lane or annotation CloudEvent.
+    """Return the status-diary row of a lane, annotation or operational-fact CloudEvent.
 
     Raises:
         ValueError: If the event is not of a status-diary type.
@@ -39,6 +43,8 @@ def diary_row(event: Dict[str, Any]) -> Dict[str, Any]:
     if kind == _ANNOTATION:
         row["kind"] = "annotation"
     else:
+        if kind == _FACT:
+            row["kind"] = "operational_fact"
         if "missionslug" in event:
             row["mission_slug"] = event["missionslug"]
         if "missionid" in event:

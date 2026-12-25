@@ -1,0 +1,18 @@
+{
+  "case": "wp.fact.recorded.v1.progression_outcome",
+  "group": "cli",
+  "origin": "producer_contract/fixtures/rows/valid/wp.fact.recorded.v1.progression_outcome.json",
+  "notes": "The persisted legacy line of a producer fixture.",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification"
+  },
+  "line": "{\"kind\": \"operational_fact\", \"event_id\": \"01J0000000000000000000FA02\", \"mission_id\": \"01J0000000000000000000MSN1\", \"mission_slug\": \"041-reducer-unification\", \"wp_id\": \"WP01\", \"at\": \"2026-01-01T00:07:00+00:00\", \"actor\": {\"role\": \"reviewer\", \"profile\": \"reviewer-renata\", \"tool\": \"claude\", \"model\": \"claude-opus\", \"profile_source\": \"invocation\"}, \"fact_type\": \"progression_outcome\", \"definition\": {\"lifecycle_id\": \"research-inquiry\", \"definition_ref\": \"kitty-specs/044-crossroads/mission-type/\", \"revision\": \"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"}, \"payload\": {\"occurrence\": \"requested\", \"from_state\": \"investigating\", \"transition\": {\"to\": \"accepted\", \"event\": \"accept\"}, \"result\": \"refused\", \"reason\": \"blocking guard failed\", \"guard_outcomes\": [{\"guard\": \"evidence-cited\", \"result\": \"fail\", \"blocking\": true, \"findings\": [{\"message\": \"no source cited\", \"path\": \"research.md\", \"severity\": \"error\"}]}]}}",
+  "expected": {
+    "outcome": "mapped",
+    "form": "flat",
+    "codes": [],
+    "golden": "{\"actor\":\"claude\",\"data\":{\"actorbinding\":{\"model\":\"claude-opus\",\"profile\":\"reviewer-renata\",\"profile_source\":\"invocation\",\"role\":\"reviewer\",\"tool\":\"claude\"},\"definition\":{\"definition_ref\":\"kitty-specs/044-crossroads/mission-type/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"},\"fact_type\":\"progression_outcome\",\"payload\":{\"from_state\":\"investigating\",\"guard_outcomes\":[{\"blocking\":true,\"findings\":[{\"message\":\"no source cited\",\"path\":\"research.md\",\"severity\":\"error\"}],\"guard\":\"evidence-cited\",\"result\":\"fail\"}],\"occurrence\":\"requested\",\"reason\":\"blocking guard failed\",\"result\":\"refused\",\"transition\":{\"event\":\"accept\",\"to\":\"accepted\"}}},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:wp.fact.recorded.v1\",\"id\":\"01J0000000000000000000FA02\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-01-01T00:07:00+00:00\",\"type\":\"org.open-kitty.wp.fact.recorded.v1\"}",
+    "valid": true
+  }
+}

@@ -10,11 +10,13 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from spec_kitty_events.cloudevents import UpcastContext, canonical_bytes, upcast
-from spec_kitty_events.status import Lane
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 _ulids = st.text(alphabet=_CROCKFORD, min_size=26, max_size=26)
-_lanes = st.sampled_from([lane.value for lane in Lane] + ["doing"])
+# Open state names (13.0.0): the incumbent names, the retired doing alias and others.
+_lanes = st.sampled_from(
+    ["genesis", "planned", "in_progress", "done", "doing", "proposed", "investigating"]
+)
 _names = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789-", min_size=1, max_size=12)
 _stamps = st.builds(
     "2026-{:02d}-{:02d}T{:02d}:{:02d}:{:02d}{}".format,
@@ -31,6 +33,9 @@ _actors = st.one_of(
 )
 _json_leaf = st.one_of(st.none(), st.booleans(), st.integers(-(2**40), 2**40), _names)
 _extra = st.dictionaries(_names, _json_leaf, max_size=3)
+_definitions = st.fixed_dictionaries(
+    {"lifecycle_id": _names, "definition_ref": _names, "revision": _names}
+)
 
 
 @st.composite
@@ -39,6 +44,7 @@ def _diary_rows(draw: Any) -> Dict[str, Any]:
         "event_id": draw(_ulids),
         "mission_slug": draw(_names),
         "wp_id": "WP" + draw(st.text(alphabet="0123456789", min_size=2, max_size=2)),
+        "definition": draw(_definitions),
         "from_lane": draw(st.one_of(st.none(), _lanes)),
         "to_lane": draw(_lanes),
         "at": draw(_stamps),
@@ -66,6 +72,7 @@ def _transport_rows(draw: Any) -> Dict[str, Any]:
             "mission_slug": draw(_names),
             "mission_id": draw(st.sampled_from([mission, None])),
             "wp_id": wp,
+            "definition": draw(_definitions),
             "from_lane": draw(st.one_of(st.none(), _lanes)),
             "to_lane": draw(_lanes),
             "actor": draw(_actors),
@@ -119,16 +126,18 @@ def test_a_diary_row_with_a_mission_in_context_always_maps(
 ) -> None:
     result = upcast(row, UpcastContext(missionid=mission))
     assert result.mapped, result.issues
-    assert result.row["data"]["to_lane"] == row["to_lane"]  # diary rows carry no alias mapping
+    assert result.row["data"]["to_lane"] == row["to_lane"]  # a state name is copied as written
 
 
 def test_ten_thousand_diary_rows_upcast_within_the_bound() -> None:
-    lanes = [lane.value for lane in Lane]
+    lanes = ["planned", "claimed", "in_progress", "for_review", "done"]
+    definition = {"lifecycle_id": "software-dev", "definition_ref": "d", "revision": "r"}
     rows = [
         {
             "event_id": f"01J00000000000000000{i:06d}",
             "mission_slug": "041-demo",
             "wp_id": f"WP{i % 40:02d}",
+            "definition": definition,
             "from_lane": lanes[i % len(lanes)],
             "to_lane": lanes[(i + 1) % len(lanes)],
             "at": "2026-01-01T00:00:00+00:00",

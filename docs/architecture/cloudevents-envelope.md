@@ -138,20 +138,31 @@ Phase 1 mapping exit criterion.
 the registry entry (section 7). For the lane-transition type (`WPStatusChanged`) the 3.0.0
 payload repeats `mission_slug`, `mission_id`, `wp_id`, `actor` and `execution_mode`; these
 become `missionslug`, `missionid`, `subject`, `actor` and `executionmode` and leave `data`.
-For every other type nothing is lifted. The `doing` lane alias that `StatusTransitionPayload`
-accepts is resolved to `in_progress` in `data`; this is the one place a payload is not moved
-verbatim, and it is a published mapping, not a silent alias.
+For every other type nothing is lifted. Every other payload member, `from_lane` and `to_lane`
+included, is moved into `data` verbatim. Up to 12.x the transport mapping resolved the `doing`
+lane alias to `in_progress` in `data`; 13.0.0 removed that alias (#382), so `doing` is an open
+state name like any other and is copied as written. A `WPStatusChanged` payload without
+`definition` was written for Events 12 and is not mapped (`EVENTS_12_LOG`, section 9).
 
 **`data` for the annotation type.** `delta` (`WPInnerStateDelta`) and an optional
 `actorbinding` (structured actor), as for the lane type; no other member.
 
-**`data` for `lane.transitioned.v1`.** The post-lift `data` cannot validate against
+**`data` for `lane.transitioned.v2`.** The post-lift `data` cannot validate against
 `StatusTransitionPayload` (`extra="forbid"`, requires the lifted members), so it is a new
 model and committed schema with its own `dataschema`; the old model keeps validating legacy
-payloads. Members: `from_lane` (Lane or null), `to_lane`, optional `force`, `reason`,
-`review_ref`, `evidence`, `summary` (A only), `review_result` and `policy_metadata` (B
-only), and `actorbinding` (structured actor, A or B). Members present in only one shape
-are optional in the union; none is defaulted.
+payloads. Members: `definition` (required: `lifecycle_id`, `definition_ref`, `revision`),
+`from_lane` (an open state name, or null: no state held), `to_lane` (an open state name),
+optional `force`, `reason`, `review_ref`, `evidence`, `summary` (A only), `review_result`
+and `policy_metadata` (B only), and `actorbinding` (structured actor, A or B). Members
+present in only one shape are optional in the union; none is defaulted. A state name is
+checked for form only: non-empty, no whitespace or control characters.
+
+`lane.transitioned.v2` replaced `lane.transitioned.v1` in 13.0.0 (#382). `v1` carried the
+closed incumbent `Lane` vocabulary and no `definition`, so it described only rows written
+for Events 12. Requiring `definition` makes every `v1` `data` invalid, which section 7 makes
+a new type; and because 13.0.0 reads no Events 12 row (#396), `v1` was removed from the
+registry in the same release rather than kept beside `v2` (ADR 0001, amendment of 2026-12-25;
+rows of `v1` are read with a 12.x release).
 
 ## 4. Attribute mapping: diary row `StatusEvent` (shape B)
 
@@ -162,7 +173,7 @@ fields, so several attributes are constants or supplied by context (the Mission'
 | `StatusEvent` field | Target | Type | Note | Name check |
 |---|---|---|---|---|
 | `event_id` | `id` | String | Normalized id. | ok |
-| (none) | `type` | String | Constant `org.open-kitty.lane.transitioned.v1`. | ok |
+| (none) | `type` | String | Constant `org.open-kitty.lane.transitioned.v2`. | ok |
 | (none) | `specversion`, `datacontenttype`, `dataschema`, `schemaversion` | constants | `1.0`; `application/json`; registry URI; `4.0.0`. | ok |
 | (none) | `source` | URI-ref | `/spec-kitty/missions/<missionid>`. | ok |
 | `mission_slug` (legacy name `feature_slug`, accepted by `StatusEvent.from_dict` today) | `missionslug` | String | Copied. `feature_slug` is a marked legacy name, read as `mission_slug`. | 11: ok |
@@ -172,10 +183,13 @@ fields, so several attributes are constants or supplied by context (the Mission'
 | `actor` (string) | `actor` | String | Copied; an empty string is omitted. | 5: ok |
 | `actor` (structured `{role, profile, tool, model}`, optionally with `profile_source`, #263) | `actor` + `data.actorbinding` | String + object | `actor` = `actor_identity_str` projection (`tool`, else `role`); the dict is kept whole in `data.actorbinding`. An object cannot be a context attribute. | ok |
 | `execution_mode` | `executionmode` | String | Copied. | 13: ok |
-| `from_lane`, `to_lane` | `data.from_lane`, `data.to_lane` | Lane | Copied (`from_lane` may be null). | n/a (`data`) |
+| `definition` | `data.definition` | object | Copied; required. A row without it was written for Events 12 and is not mapped (`EVENTS_12_LOG`). | n/a (`data`) |
+| `from_lane`, `to_lane` | `data.from_lane`, `data.to_lane` | open state name | Copied as written (`from_lane` may be null). | n/a (`data`) |
 | `force`, `reason`, `review_ref`, `evidence`, `review_result`, `policy_metadata` | `data.<same name>` | Boolean; String or null; `DoneEvidence`; object | Copied; null kept inside `data`; `review_result` only when present. | n/a |
 | annotation row (`kind: annotation`): `event_id`, `at`, `wp_id`, `actor` | `id`, `time`, `subject`, `actor` | as above | Same mapping as the lane row. The row has six fields (these four plus `kind` and `delta`) and carries no mission identity, so `source` and `missionid` (and `missionslug`, if supplied) come only from caller context (the Mission's `meta.json`); `executionmode` is omitted. A structured `actor` (`InnerStateChanged.actor` may be one) follows the same rule as the lane row: `actor` projection plus an optional `data.actorbinding` beside `delta`. | ok |
-| annotation row: `delta`, `kind` | `data.delta`, `type` | `WPInnerStateDelta`; String | `delta` copied whole; the `kind` discriminator is replaced by the registered annotation `type` (name fixed in Phase 1). | ok |
+| annotation row: `delta`, `kind` | `data.delta`, `type` | `WPInnerStateDelta`; String | `delta` copied whole; the `kind` discriminator is replaced by the registered annotation `type` (name fixed in Phase 1). Subtask statuses in `delta.subtasks` are open names, copied as written (13.0.0, #382). | ok |
+| operational-fact row (`kind: operational_fact`, #379): `event_id`, `at`, `wp_id`, `mission_id`, `mission_slug`, `actor` | `id`, `time`, `subject`, `missionid`, `missionslug`, `actor` (+ `data.actorbinding`) | as above | Type `org.open-kitty.wp.fact.recorded.v1` (13.0.0, #382). `mission_id` and `mission_slug` are required on the row; `executionmode` is not an attribute of a fact. | ok |
+| operational-fact row: `fact_type`, `payload`, `definition`, `kind` | `data.fact_type`, `data.payload`, `data.definition`, `type` | String; object; object; String | Copied whole; `fact_type` selects the payload's schema and `definition` is present exactly on a `progression_outcome`. The data schema is derived from `spec_kitty_events.operational_fact` (`scripts/generate_fact_data_schema.py`). | ok |
 
 Decisions embedded here (confirmed in ADR 0001, 2026-10-27):
 
@@ -187,7 +201,9 @@ Decisions embedded here (confirmed in ADR 0001, 2026-10-27):
   be filtered without parsing `data`.
 
 Shape D rows are not mapped: they pass through unchanged, which matches the reducer's
-"ignore in place" rule and keeps working for event types that do not exist yet.
+"ignore in place" rule and keeps working for event types that do not exist yet. Up to 12.x the
+operational-fact rows of #379 were among them (`UNRECOGNISED_ROW`); since 13.0.0 they map to
+`wp.fact.recorded.v1` (#382).
 
 ## 5. Ordering
 
@@ -231,7 +247,7 @@ question 1 (option C):
 
 ## 7. Type registry and naming
 
-`type` is `<prefix>.<noun>.<verb>.v<N>`, for example `org.open-kitty.lane.transitioned.v1`
+`type` is `<prefix>.<noun>.<verb>.v<N>`, for example `org.open-kitty.lane.transitioned.v2`
 (the noun/verb names and the lifted members of section 3 are confirmed in ADR 0001, 2026-10-27).
 `<prefix>` is the reverse-DNS name `org.open-kitty` (ADR question 4, decided).
 
@@ -242,7 +258,8 @@ question 1 (option C):
   an entry later is additive and moves that type from pass-through to mapped.
 - `.vN` is the payload major. A payload change that would make a previously valid `data`
   invalid is a new type with `.v(N+1)`; the old type is kept and still validates its
-  rows. Confirmed in ADR 0001 ("Further choices", 2026-10-27); it deliberately replaces the versioning contract's rule that changing or
+  rows (except where the package no longer reads the old type's rows: `lane.transitioned.v1`
+  was removed in 13.0.0, ADR 0001 amendment of 2026-12-25). Confirmed in ADR 0001 ("Further choices", 2026-10-27); it deliberately replaces the versioning contract's rule that changing or
   renaming a typed payload field is major (there it makes the previous shape invalid) with
   new-type versioning: adding the new `.v(N+1)` type is additive (minor), the contract
   text is amended at cutover (section 14, Phase 4b), and emission of any new `.vN` type is
@@ -256,7 +273,7 @@ question 1 (option C):
 ## 8. `dataschema` and schema versioning
 
 `dataschema` is a URI naming the committed JSON Schema for `data`, one per registered
-type, for example `urn:org.open-kitty:schema:lane.transitioned.v1`
+type, for example `urn:org.open-kitty:schema:lane.transitioned.v2`
 (an absolute https URI; the spec only requires a non-empty URI, and a `.vN` suffix changes
 the URI on an incompatible schema change). The base is `urn:org.open-kitty:schema:` (decided
 2026-10-27): an identifier with no hosting assumption that bindings resolve to the packaged files.
@@ -339,8 +356,8 @@ before it is written). Context fills a gap a row leaves; it never overrides a ro
 both modes. Has `event_type`, `aggregate_id`, `payload`, `node_id` and `build_id`: shape A.
 Has `event_type` and `payload` and `row_version`, `aggregate_type` or `at`: the CLI journal,
 lifecycle or decision envelope. Equals a registered flat constant (`kind: annotation`, a
-retrospective `type`): that flat type. Has `to_lane` and `wp_id` and no `event_type`: the
-lane row. Anything else: `UNRECOGNISED_ROW` (shapes C and D).
+retrospective `type`, `kind: operational_fact`): that flat type. Has `to_lane` and `wp_id`
+and no `event_type`: the lane row. Anything else: `UNRECOGNISED_ROW` (shapes C and D).
 
 **Outcomes.** `mapped` (a new CloudEvent) or `passthrough` (the input, unchanged, with the
 named issue). Strict use raises the issue instead, except `ALREADY_CLOUDEVENT`. The input is
@@ -351,7 +368,15 @@ never mutated; a writer that keeps a legacy row writes its original bytes.
 `UNEXPECTED_MEMBER` (a member the form does not map; nothing is dropped silently),
 `MISSING_MEMBER`, `INVALID_MEMBER`, `INVALID_ID`, `INVALID_TIME`, `CLOCK_OUT_OF_RANGE`,
 `MISSION_ID_CONFLICT`, `MISSION_SLUG_CONFLICT`, `SUBJECT_CONFLICT`, `AGGREGATE_UNMAPPABLE`
-(an aggregate the event's attributes cannot reproduce) and `MISSION_ID_MISSING`.
+(an aggregate the event's attributes cannot reproduce), `MISSION_ID_MISSING` and
+`EVENTS_12_LOG` (13.0.0, #382: a lane row, or a `WPStatusChanged` payload, whose
+`definition` is absent or null; it was written for Events 12, which 13.0.0 does not read,
+#396). `EVENTS_12_LOG` is decided before any other member check of the row, so a 12.x row
+is named as one whatever else it carries. Like every code it is a `passthrough` in
+permissive use (the row is kept as written; the package's own diary reader then refuses the
+log with `diary.Events12LogError`, the same code) and an `UpcastError` in strict use. The
+upcaster maps what it can and refuses, in both modes, what it cannot; it never maps a row
+into a type whose schema the row cannot meet for want of a member it would have to invent.
 
 **Mission id and aggregate (the precedence this section left open).** The candidates are a
 ULID aggregate segment (shape A `mission/<ULID>[/wp/<WP>]`, or a bare ULID aggregate of a CLI
@@ -378,17 +403,17 @@ integers longer than 1000 digits (the Java parser refuses them), numbers that ov
 double (`1e400`), and strings with unpaired surrogates (neither has a canonical form).
 
 **Equal reduced state** is pinned for every referenced status-diary replay fixture: decoding the upcast
-lane and annotation rows (`diary_row`) gives the reducer the committed state.
+lane, annotation and operational-fact rows (`diary_row`) gives the reducer the committed state.
 
 ## 10. Worked example
 
-A real shape-B row, as Events 12 wrote it: line 2 of the former status-diary replay
-`status_diary_fresh_mission.jsonl` (a work package claim, `planned` to `claimed`; the fixture
-was removed in 13.0.0, #396, because the package's diary reader refuses a row without
-`definition`, but the upcaster still maps such a row, #382):
+A shape-B row as Events 13 writes it: a work package claim, `planned` to `claimed`, under the
+`software-dev` lifecycle definition. It is the former 12.x replay row
+`status_diary_fresh_mission.jsonl:2` with the `definition` every 13.0.0 lane row carries; the
+12.x row itself, which has none, is not mapped (`EVENTS_12_LOG`, #382):
 
 ```json
-{"actor": "claude", "at": "2026-08-26T10:05:00+00:00", "event_id": "01JAAAA0000000000000000002", "evidence": null, "execution_mode": "worktree", "force": false, "from_lane": "planned", "mission_slug": "041-reducer-unification", "policy_metadata": {"agent": "claude", "shell_pid": 4242, "shell_pid_created_at": "2026-08-26T10:05:00+00:00"}, "reason": null, "review_ref": null, "to_lane": "claimed", "wp_id": "WP01"}
+{"actor": "claude", "at": "2026-08-26T10:05:00+00:00", "definition": {"definition_ref": "kitty-specs/041-reducer-unification/mission-type/", "lifecycle_id": "software-dev", "revision": "sha256:0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d"}, "event_id": "01JAAAA0000000000000000002", "evidence": null, "execution_mode": "worktree", "force": false, "from_lane": "planned", "mission_slug": "041-reducer-unification", "policy_metadata": {"agent": "claude", "shell_pid": 4242, "shell_pid_created_at": "2026-08-26T10:05:00+00:00"}, "reason": null, "review_ref": null, "to_lane": "claimed", "wp_id": "WP01"}
 ```
 
 The row has no `mission_id`, so the caller supplies one from `meta.json`; the value
@@ -400,28 +425,33 @@ shown pretty-printed (the log line would be one line):
   "specversion": "1.0",
   "id": "01JAAAA0000000000000000002",
   "source": "/spec-kitty/missions/01JAAAA00000000000000MSN01",
-  "type": "org.open-kitty.lane.transitioned.v1",
+  "type": "org.open-kitty.lane.transitioned.v2",
   "subject": "WP01",
   "time": "2026-08-26T10:05:00+00:00",
   "datacontenttype": "application/json",
-  "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v1",
+  "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v2",
   "schemaversion": "4.0.0",
   "missionid": "01JAAAA00000000000000MSN01",
   "missionslug": "041-reducer-unification",
   "actor": "claude",
   "executionmode": "worktree",
   "data": {
-    "from_lane": "planned",
-    "to_lane": "claimed",
-    "force": false,
-    "reason": null,
-    "review_ref": null,
+    "definition": {
+      "definition_ref": "kitty-specs/041-reducer-unification/mission-type/",
+      "lifecycle_id": "software-dev",
+      "revision": "sha256:0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d"
+    },
     "evidence": null,
+    "force": false,
+    "from_lane": "planned",
     "policy_metadata": {
       "agent": "claude",
       "shell_pid": 4242,
       "shell_pid_created_at": "2026-08-26T10:05:00+00:00"
-    }
+    },
+    "reason": null,
+    "review_ref": null,
+    "to_lane": "claimed"
   }
 }
 ```
@@ -440,7 +470,7 @@ Attribute trace:
 | `missionid` | caller context | row lacks `mission_id` |
 | `missionslug` | `mission_slug` | copied |
 | `actor`, `executionmode` | `actor`, `execution_mode` | copied (string actor) |
-| `data.*` | `from_lane` ... `policy_metadata` | moved verbatim; `review_result` absent in the row, so absent here |
+| `data.*` | `definition`, `from_lane` ... `policy_metadata` | moved verbatim; `review_result` absent in the row, so absent here |
 
 ## 11. JSONL framing
 

@@ -4,16 +4,14 @@
   "origin": "conformance/fixtures/status_diary/referenced/status_diary_referenced_operational_facts.jsonl:1",
   "notes": "A status.events.jsonl line, read with the Mission id from context.",
   "context": {
-    "missionid": "01J0000000000000000000RP02"
+    "missionid": "01J0000000000000000000MSN4"
   },
   "line": "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:01:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/044-crossroads/mission-type/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"}, \"event_id\": \"01JQPFT0000000000000000W01\", \"evidence\": null, \"execution_mode\": \"worktree\", \"force\": false, \"from_lane\": null, \"mission_id\": \"01J0000000000000000000MSN4\", \"mission_slug\": \"044-operational-facts\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"proposed\", \"wp_id\": \"WP01\"}",
   "expected": {
-    "outcome": "passthrough",
+    "outcome": "mapped",
     "form": "flat",
-    "codes": [
-      "MISSION_ID_CONFLICT"
-    ],
-    "golden": null,
-    "valid": null
+    "codes": [],
+    "golden": "{\"actor\":\"claude\",\"data\":{\"definition\":{\"definition_ref\":\"kitty-specs/044-crossroads/mission-type/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"},\"evidence\":null,\"force\":false,\"from_lane\":null,\"reason\":null,\"review_ref\":null,\"to_lane\":\"proposed\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:lane.transitioned.v2\",\"executionmode\":\"worktree\",\"id\":\"01JQPFT0000000000000000W01\",\"missionid\":\"01J0000000000000000000MSN4\",\"missionslug\":\"044-operational-facts\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN4\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-12-24T10:01:00+00:00\",\"type\":\"org.open-kitty.lane.transitioned.v2\"}",
+    "valid": true
   }
 }

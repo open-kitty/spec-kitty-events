@@ -38,10 +38,16 @@ CONFORMANCE = ROOT.parent / "conformance" / "fixtures"
 MSN = "01J0000000000000000000MSN1"
 PRJ = "5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11"
 # The caller context of each status-diary replay file: the Mission's meta.json would
-# supply its id. The replay files carry none, so the corpus assigns one per file. Since
+# supply its id. A replay file whose rows carry none gets one assigned per file. Since
 # 13.0.0 (#396) the replays are the referenced ones: an Events 12 log is refused.
 _DIARY_MISSION = "01J0000000000000000000RP{:02d}"
 _TRANSPORT_MARKERS = {"event_type", "aggregate_id", "payload", "node_id", "build_id"}
+# The definition every lane row and WPStatusChanged payload carries since 13.0.0 (#396).
+_DEFINITION = {
+    "lifecycle_id": "software-dev",
+    "definition_ref": "kitty-specs/041-demo/mission-type/",
+    "revision": "sha256:0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d",
+}
 
 
 def _json_line(row: Any) -> str:
@@ -198,8 +204,17 @@ def _conformance_cases() -> Iterator[Dict[str, Any]]:
 def _diary_cases() -> Iterator[Dict[str, Any]]:
     replay = CONFORMANCE / "status_diary" / "referenced"
     for number, path in enumerate(sorted(replay.glob("*.jsonl")), start=1):
-        context = {"missionid": _DIARY_MISSION.format(number)}
-        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        # The Mission's own id when its rows carry one (the operational-fact replay), so
+        # the context agrees with the rows; otherwise one assigned per file.
+        written = {
+            row["mission_id"]
+            for row in (json.loads(line) for line in lines if line.strip())
+            if isinstance(row, dict) and isinstance(row.get("mission_id"), str)
+        }
+        mission = written.pop() if len(written) == 1 else _DIARY_MISSION.format(number)
+        context = {"missionid": mission}
+        for lineno, line in enumerate(lines, start=1):
             if not line.strip():
                 continue
             yield _case(
@@ -232,6 +247,7 @@ def _lane(**overrides: Any) -> Dict[str, Any]:
         "event_id": "01J0000000000000000000E001",
         "mission_slug": "041-demo",
         "wp_id": "WP01",
+        "definition": dict(_DEFINITION),
         "from_lane": "planned",
         "to_lane": "claimed",
         "at": "2026-01-01T00:00:00+00:00",
@@ -255,6 +271,7 @@ def _envelope(**overrides: Any) -> Dict[str, Any]:
             "mission_slug": "041-demo",
             "mission_id": MSN,
             "wp_id": "WP01",
+            "definition": dict(_DEFINITION),
             "from_lane": "claimed",
             "to_lane": "in_progress",
             "actor": "claude",
@@ -464,10 +481,34 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "An annotation row with a structured actor.",
     ),
     (
-        "transport-doing-alias",
+        "transport-doing-is-a-state-name",
         _json_line(_envelope(payload=_payload(to_lane="doing"))),
         None,
-        "The doing alias resolves to in_progress (a published mapping).",
+        "doing is an open state name, copied as written: no alias is resolved (13.0.0, #382).",
+    ),
+    (
+        "transport-events-12-payload",
+        _json_line(_envelope(payload={k: v for k, v in _payload().items() if k != "definition"})),
+        None,
+        "A WPStatusChanged payload without definition was written for Events 12: not mapped (EVENTS_12_LOG).",
+    ),
+    (
+        "lane-events-12-row",
+        _json_line({k: v for k, v in _lane().items() if k != "definition"}),
+        CTX,
+        "A lane row without definition was written for Events 12: not mapped (EVENTS_12_LOG).",
+    ),
+    (
+        "lane-events-12-null-definition",
+        _json_line(_lane(definition=None)),
+        CTX,
+        "definition null is the same as absent: an Events 12 row (EVENTS_12_LOG).",
+    ),
+    (
+        "lane-open-state-names",
+        _json_line(_lane(from_lane=None, to_lane="proposed")),
+        CTX,
+        "A first row (from_lane null) with a state name the incumbent lanes do not have.",
     ),
     (
         "transport-summary",

@@ -1,5 +1,5 @@
 # Maintainer notes (not part of the behaviour description):
-# - Driven by the producer-row fixtures of the status event types (lane.transitioned.v1,
+# - Driven by the producer-row fixtures of the status event types (lane.transitioned.v2,
 #   wp.innerstate.changed.v1) under producer_contract/fixtures/rows/: every structured actor of
 #   a valid fixture, and every structured actor an invalid fixture refuses (its pinned error
 #   path is the actor). The violation names are the fixtures' own "violation" values.

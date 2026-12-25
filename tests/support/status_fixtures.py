@@ -25,7 +25,7 @@ _OUTPUT_SUFFIX = "-output"
 # Where a producer-row fixture pins its error when the structured actor is what is wrong.
 _ACTOR_ERROR_PATHS = ("/actor", "/data/actorbinding")
 # The status event types whose rows carry the structured status actor (#263).
-STATUS_ACTOR_TYPES = ("lane.transitioned.v1", "wp.innerstate.changed.v1")
+STATUS_ACTOR_TYPES = ("lane.transitioned.v2", "wp.innerstate.changed.v1")
 
 
 def status_append_cases(expected_result: str | None = None) -> list[dict[str, Any]]:

@@ -7,7 +7,7 @@
     "missionid": "01J0000000000000000000MSN1",
     "missionslug": "041-demo"
   },
-  "line": "{\"event_id\": \"01J0000000000000000000K101\", \"mission_slug\": \"041-demo\", \"wp_id\": \"WP01\", \"from_lane\": \"planned\", \"to_lane\": \"claimed\", \"at\": \"2026-01-01T00:00:00+00:00\", \"actor\": \"claude\", \"force\": false, \"execution_mode\": \"worktree\", \"reason\": null, \"review_ref\": null, \"evidence\": null}",
+  "line": "{\"event_id\": \"01J0000000000000000000K101\", \"mission_slug\": \"041-demo\", \"wp_id\": \"WP01\", \"definition\": {\"lifecycle_id\": \"software-dev\", \"definition_ref\": \"kitty-specs/041-demo/mission-type/\", \"revision\": \"sha256:0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d\"}, \"from_lane\": \"planned\", \"to_lane\": \"claimed\", \"at\": \"2026-01-01T00:00:00+00:00\", \"actor\": \"claude\", \"force\": false, \"execution_mode\": \"worktree\", \"reason\": null, \"review_ref\": null, \"evidence\": null}",
   "expected": {
     "outcome": "passthrough",
     "form": "flat",

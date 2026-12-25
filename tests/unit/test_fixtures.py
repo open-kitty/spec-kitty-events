@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from typing import Dict, List
 
 import pytest
 from pydantic import ValidationError as PydanticValidationError
@@ -14,7 +13,6 @@ from spec_kitty_events.conformance.validators import (
     _EVENT_TYPE_TO_MODEL,
     validate_event,
 )
-from spec_kitty_events.status import Lane, canonical_to_sync_v1
 
 # ---------------------------------------------------------------------------
 # T021: Directory structure
@@ -27,8 +25,6 @@ class TestFixtureDirectoryStructure:
     EXPECTED_DIRS = [
         "events/valid",
         "events/invalid",
-        "lane_mapping/valid",
-        "lane_mapping/invalid",
         "edge_cases/valid",
         "edge_cases/invalid",
     ]
@@ -179,71 +175,6 @@ class TestInvalidEventFixtures:
 
 
 # ---------------------------------------------------------------------------
-# T024: Lane mapping fixtures
-# ---------------------------------------------------------------------------
-
-
-class TestLaneMappingFixtures:
-    """Verify lane mapping fixtures cover all 8 canonical lanes."""
-
-    def test_valid_mapping_has_expected_entry_count(self) -> None:
-        full = _FIXTURES_DIR / "lane_mapping/valid/all_canonical_to_sync_v1.json"
-        with open(full, encoding="utf-8") as f:
-            entries: List[Dict[str, str]] = json.load(f)
-        # The fixture currently covers the 8 lanes that existed before
-        # `in_review` was promoted to canonical (WP01 of mission
-        # teamspace-event-contract-foundation-01KQHDE4). Updating the
-        # fixture itself to cover all 9 canonical lanes is owned by WP05.
-        assert len(entries) >= 8
-
-    def test_valid_mapping_covers_pre_in_review_lanes(self) -> None:
-        full = _FIXTURES_DIR / "lane_mapping/valid/all_canonical_to_sync_v1.json"
-        with open(full, encoding="utf-8") as f:
-            entries: List[Dict[str, str]] = json.load(f)
-        canonical_values = {e["canonical"] for e in entries}
-        # Until WP05 widens this fixture to include `in_review`, the fixture
-        # is expected to cover the canonical Lane set MINUS `in_review`.
-        expected = {lane.value for lane in Lane} - {"in_review"}
-        assert canonical_values >= expected, (
-            f"Lane-mapping fixture missing canonical lanes: {sorted(expected - canonical_values)}"
-        )
-
-    def test_valid_mapping_expected_sync_values(self) -> None:
-        full = _FIXTURES_DIR / "lane_mapping/valid/all_canonical_to_sync_v1.json"
-        with open(full, encoding="utf-8") as f:
-            entries: List[Dict[str, str]] = json.load(f)
-        for entry in entries:
-            lane = Lane(entry["canonical"])
-            expected_sync = canonical_to_sync_v1(lane)
-            assert expected_sync.value == entry["expected_sync"], (
-                f"Mismatch for {entry['canonical']}: "
-                f"expected {entry['expected_sync']}, got {expected_sync.value}"
-            )
-
-    def test_invalid_lanes_fail_construction(self) -> None:
-        full = _FIXTURES_DIR / "lane_mapping/invalid/unknown_lanes.json"
-        with open(full, encoding="utf-8") as f:
-            entries: List[Dict[str, str]] = json.load(f)
-        # NOTE: One of the entries in this fixture (``"canonical": "in_review"``)
-        # is no longer truly invalid: WP01 of mission
-        # teamspace-event-contract-foundation-01KQHDE4 promoted `in_review`
-        # to the canonical Lane vocabulary. Until WP05 cleans up this fixture
-        # we skip the now-canonical entry rather than asserting it fails
-        # construction. Fixture ownership belongs to WP05; this test file
-        # adapts so the rest of the entries continue to be exercised.
-        canonical_values = {lane.value for lane in Lane}
-        for entry in entries:
-            value = entry["canonical"]
-            if value in canonical_values:
-                # Now-canonical: should construct cleanly. WP05 will remove
-                # this entry from the invalid-lanes fixture.
-                assert Lane(value).value == value
-                continue
-            with pytest.raises(ValueError):
-                Lane(value)
-
-
-# ---------------------------------------------------------------------------
 # T025: Edge case fixtures
 # ---------------------------------------------------------------------------
 
@@ -354,9 +285,10 @@ class TestLoadFixtures:
         assert len(cases) > 0
         assert all(isinstance(c, FixtureCase) for c in cases)
 
-    def test_load_lane_mapping_returns_cases(self) -> None:
-        cases = load_fixtures("lane_mapping")
-        assert len(cases) == 2
+    def test_the_retired_lane_mapping_category_is_refused(self) -> None:
+        # 13.0.0 (#382): the sync-lane mappings and their fixtures are removed.
+        with pytest.raises(ValueError, match="Unknown fixture category"):
+            load_fixtures("lane_mapping")
 
     def test_load_edge_cases_returns_cases(self) -> None:
         cases = load_fixtures("edge_cases")

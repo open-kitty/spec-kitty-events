@@ -26,7 +26,7 @@ jsonschema = pytest.importorskip(
 )
 
 _ROWS = Path(pc.__file__).resolve().parent / "fixtures" / "rows"
-_BINDING_TYPES = ("lane.transitioned.v1", "wp.innerstate.changed.v1")
+_BINDING_TYPES = ("lane.transitioned.v2", "wp.innerstate.changed.v1")
 
 _P = {"role": "implementer", "profile": "implementer-ivan", "tool": "claude", "model": None}
 _N = {**_P, "profile": None}

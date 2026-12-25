@@ -11,15 +11,11 @@ from typing import Any, Dict, List
 
 import pytest
 
-from spec_kitty_events.conformance.pytest_helpers import (
-    assert_lane_mapping,
-)
 from spec_kitty_events.conformance.validators import (
     _EVENT_TYPE_TO_MODEL,
     validate_event,
 )
 from spec_kitty_events.schemas import list_schemas, load_schema
-from spec_kitty_events.status import Lane, SyncLaneV1, CANONICAL_TO_SYNC_V1
 from spec_kitty_events.validation_errors import ValidationErrorCode
 
 
@@ -67,7 +63,6 @@ def _event_fixture_entries() -> List[Dict[str, Any]]:
     """Return manifest entries that are event-type fixtures.
 
     Excludes:
-    - LaneMapping fixtures (handled by lane-mapping parametrized tests).
     - Special fixture_type kinds (replay_stream, reducer_output,
       timestamp_semantics) that are not raw envelope payloads to validate.
     - Forbidden-key class fixtures: they assert rejection with code
@@ -94,8 +89,6 @@ def _event_fixture_entries() -> List[Dict[str, Any]]:
     """
 
     def _included(f: dict[str, Any]) -> bool:
-        if f["event_type"] == "LaneMapping":
-            return False
         if f["path"].startswith("zeitgeist_attrs/"):
             return False
         if f.get("fixture_type") in (
@@ -184,24 +177,6 @@ def _event_fixture_params() -> List[Dict[str, Any]]:
     return params
 
 
-def _lane_mapping_fixture_entries() -> List[Dict[str, Any]]:
-    """Return manifest entries for lane mapping fixtures."""
-    return [f for f in _MANIFEST["fixtures"] if f["event_type"] == "LaneMapping"]
-
-
-def _lane_mapping_fixture_ids() -> List[str]:
-    return [f["id"] for f in _lane_mapping_fixture_entries()]
-
-
-def _lane_mapping_fixture_params() -> List[Dict[str, Any]]:
-    params: List[Dict[str, Any]] = []
-    for entry in _lane_mapping_fixture_entries():
-        fixture_path = _FIXTURES_DIR / entry["path"]
-        payload: Any = json.loads(fixture_path.read_text(encoding="utf-8"))
-        params.append({**entry, "payload": payload})
-    return params
-
-
 # --- Event fixture conformance tests ---
 
 
@@ -230,52 +205,6 @@ def test_fixture_conformance(case: Dict[str, Any]) -> None:
                 f"Payload for {case['event_type']!r} (fixture {case['id']}) "
                 f"was expected to fail but passed conformance."
             )
-
-
-# --- Lane mapping fixture conformance tests ---
-
-
-@pytest.mark.parametrize("case", _lane_mapping_fixture_params(), ids=_lane_mapping_fixture_ids())
-def test_lane_mapping_fixture_conformance(case: Dict[str, Any]) -> None:
-    """Validate lane mapping fixtures against expected results."""
-    mappings: Any = case["payload"]
-    assert isinstance(mappings, list), f"Lane mapping fixture {case['id']} payload must be a list"
-    if case["expected_result"] == "valid":
-        for mapping in mappings:
-            assert_lane_mapping(mapping["canonical"], mapping["expected_sync"])
-    else:
-        # Invalid lane mapping: at least one entry should fail
-        failures = 0
-        for mapping in mappings:
-            try:
-                Lane(mapping["canonical"])
-            except ValueError:
-                failures += 1
-        assert failures > 0, (
-            f"Lane mapping fixture {case['id']} expected invalid entries "
-            f"but all passed Lane construction"
-        )
-
-
-# --- Lane mapping completeness tests ---
-
-
-def test_lane_mapping_v1_completeness() -> None:
-    """All canonical lanes have a sync mapping."""
-    assert set(CANONICAL_TO_SYNC_V1.keys()) == set(Lane)
-
-
-def test_lane_mapping_v1_output_type() -> None:
-    """All mapping outputs are SyncLaneV1 members."""
-    for sync_lane in CANONICAL_TO_SYNC_V1.values():
-        assert isinstance(sync_lane, SyncLaneV1)
-
-
-@pytest.mark.parametrize("lane", list(Lane), ids=[each.value for each in Lane])
-def test_lane_mapping_v1_each_lane(lane: Lane) -> None:
-    """Each canonical lane maps to a SyncLaneV1."""
-    result = CANONICAL_TO_SYNC_V1[lane]
-    assert isinstance(result, SyncLaneV1)
 
 
 # --- Schema integrity tests ---

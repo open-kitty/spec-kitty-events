@@ -23,7 +23,7 @@
       "subtasks": {
         "T001": "done",
         "T002": "skipped",
-        "T003": "skipped"
+        "T003": "not_applicable"
       }
     }
   }

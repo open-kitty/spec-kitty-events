@@ -32,10 +32,12 @@ without `definition`.
 
 ### The `Lane` enum
 
-`Lane` is no longer the vocabulary of a status row. It stays as the incumbent Spec Kitty lane names
-for the consumers that still name them: the sync-lane mappings (`CANONICAL_TO_SYNC_V1`/`V2`),
-`HarnessObservationPayload.lane`, and the producer contract's `lane.transitioned.v1` (#382). The
-rules below apply to that enum.
+`Lane` is no longer the vocabulary of a status row, and since `13.0.0` (#382) no recordable
+payload names it: the sync-lane mappings (`SyncLaneV1`/`V2`, `CANONICAL_TO_SYNC_V1`/`V2`) are
+removed, and `HarnessObservationPayload.lane`, the subtask statuses of `WPInnerStateDelta` and the
+producer contract's `lane.transitioned.v2` carry open state names with the form rule above. It
+stays as the incumbent Spec Kitty lane names for its one remaining user, the coverage target of the
+status-transition parity corpus (`conformance.parity_corpus`). The rules below apply to that enum.
 
 ## Authoritative location
 
@@ -43,10 +45,9 @@ rules below apply to that enum.
 `Lane` enum is the single source of truth. Consumers import from
 `spec_kitty_events`.
 
-The producer contract (`src/spec_kitty_events/producer_contract/`) mirrors this enum in the
-`lane.transitioned.v1` data schema and in the `wp.innerstate.changed.v1` subtask values (plus
-`skipped`). `tests/test_producer_contract.py::test_lane_schema_matches_the_canonical_enum`
-pins the copies to `Lane`; changing a lane changes both, and is major as below.
+The producer contract (`src/spec_kitty_events/producer_contract/`) no longer mirrors this enum
+(13.0.0, #382): its state names are open and share the form rule above
+(`tests/test_producer_contract.py::test_state_names_are_open_and_have_a_form`).
 
 ## Vocabulary
 
@@ -136,4 +137,4 @@ canonical `Lane` value or is translated before the event boundary.
 |---|---|
 | `5.0.0` | `in_review` became canonical; contract first written, as a mission artifact |
 | `6.0.0` | `genesis` added; `NON_DISPLAY_LANES` / `DISPLAY_LANES` introduced |
-| `13.0.0` | Open state names on a row that carries `definition` (#377); `definition` required and Events 12 logs refused (`EVENTS_12_LOG`), `Lane` no longer a status-row type, the display/terminal/alias constants removed (#396) |
+| `13.0.0` | Open state names on a row that carries `definition` (#377); `definition` required and Events 12 logs refused (`EVENTS_12_LOG`), `Lane` no longer a status-row type, the display/terminal/alias constants removed (#396); the sync-lane mappings removed, and the harness `lane`, the subtask statuses and the producer contract's `lane.transitioned.v2` open (#382) |

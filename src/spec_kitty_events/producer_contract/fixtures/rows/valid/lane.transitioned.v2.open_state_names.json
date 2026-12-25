@@ -1,0 +1,56 @@
+{
+  "class": "producer_row_valid",
+  "expected": "valid",
+  "type": "org.open-kitty.lane.transitioned.v2",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000F051",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.lane.transitioned.v2",
+    "time": "2026-01-01T00:05:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 51,
+    "nodeid": "0123456789ab",
+    "subject": "WP01",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "actor": "claude",
+    "executionmode": "worktree",
+    "data": {
+      "definition": {
+        "lifecycle_id": "research-inquiry",
+        "definition_ref": "kitty-specs/044-crossroads/mission-type/",
+        "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+      },
+      "from_lane": null,
+      "to_lane": "proposed",
+      "force": false,
+      "reason": null,
+      "review_ref": null,
+      "evidence": null
+    }
+  },
+  "legacy_row": {
+    "event_id": "01J0000000000000000000F051",
+    "mission_slug": "041-reducer-unification",
+    "mission_id": "01J0000000000000000000MSN1",
+    "wp_id": "WP01",
+    "definition": {
+      "lifecycle_id": "research-inquiry",
+      "definition_ref": "kitty-specs/044-crossroads/mission-type/",
+      "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+    },
+    "from_lane": null,
+    "to_lane": "proposed",
+    "at": "2026-01-01T00:05:00+00:00",
+    "actor": "claude",
+    "force": false,
+    "execution_mode": "worktree",
+    "reason": null,
+    "review_ref": null,
+    "evidence": null
+  },
+  "notes": "A work package's first row under another lifecycle: from_lane null (no state held) and an open state name the incumbent lanes do not have (13.0.0, #382)."
+}
