@@ -2,7 +2,7 @@
 title: The read-write split
 description: 'The CQRS split of the events domain: the read-only Mission Status Read API, the Java write service as the one canonical writer, and the writers and readers today versus the target.'
 doc_status: active
-updated: 2026-11-11T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -31,24 +31,30 @@ Core
 replaced the CLI-bundled dashboard with this API. What it decides, and what ships
 ([`service/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md)):
 
-- **Two granularities** (D-2): an overview of many Missions and the detail of one. The
-  service serves `GET /api/v1/project`, `GET /api/v1/missions` (the overview page),
-  `GET /api/v1/events` (a server-sent change stream), the two artifact reads of one Mission
-  and `GET /api/v1/openapi.yaml`. The single-Mission and work package detail routes answer
-  `404` by design until #957 is finished, held there by `OutOfScopeRoutesTest`.
+- **Records and factual views** (Operator ruling of 25 December 2026): the service serves
+  `GET /api/v1/missions` (the overview page: identity, the latest recorded state of each
+  work package with its definition, `stateCounts` and the cursor),
+  `GET /api/v1/missions/{missionId}/history` (the Mission-level rows as recorded),
+  `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history`, `GET /api/v1/events` (a
+  complete server-sent feed of the recorded rows) and `GET /api/v1/openapi.yaml`. It derives
+  no progress, lifecycle status, next action, readiness, lane legality or phases; `/project`,
+  the artifact routes, drift and Ops were removed (#380). The single-Mission and work package
+  routes answer `404` until #385, held there by `OutOfScopeRoutesTest`.
+- **Events 13 only** (Operator ruling of 25 December 2026): a log holding a lane row without
+  a `definition` was written for Events 12 and is refused with `EVENTS_12_LOG`, the package's
+  code.
 - **Read-only and independent of drain** (D-6): it never writes to the project, takes no
-  lock, starts no process and reads no git state beyond the one `HEAD` file.
+  lock, starts no process and reads no git state.
 - **Loopback only:** it binds `127.0.0.1` (BindGuard) and refuses a foreign `Host`, a
   foreign `Origin` and `Sec-Fetch-Site: cross-site` with `403 request_refused`.
 - **Fail-loud reads:** a fault is never answered as a healthy success. The README's table
   gives each condition (L1 to L11) an observable and a diagnostic code. For example, an
   unterminated last line is a `500` with `ledger_torn_tail`, and the partial line is never
   served.
-- **Allowlists:** the status reads open exactly the paths of the "Read allowlist" and the
-  artifact reads exactly those of the "Artifact read allowlist". A test compares each list
-  with its constant in the code (`Allowlist`, `ArtifactAllowlist`), entry for entry.
-- **Conformance:** the Java reducer is checked against the Python reducer on a golden set
-  and, nightly, on the whole corpus; the known divergences are listed in the README
+- **Allowlist:** the reads open exactly the paths of the "Read allowlist". A test compares
+  the list with its constant in the code (`Allowlist`), entry for entry.
+- **Conformance:** the served goldens are checked against the package's `diary.reduce`
+  (`tests/test_read_service_goldens.py`); the known divergences are listed in the README
   ("Recorded divergences from the Python reference").
 
 No spec-kitty command starts the service. Core pins its release for CI only
@@ -81,7 +87,8 @@ domain calls (D-1, D-2). Core ADR 2026-10-22-1 makes that module a Java service:
   (#6675, PR #6729; see [write-service protocol](./write-service-protocol.md)).
   - A write that passes every check is appended and synced, or replayed, and answered `201`;
     `coordination_ref_commit` is refused until migration step 4.
-  - The canonical writer (#160) and the lane authority (#161) are the write core.
+  - The canonical writer (#160) and the ledger checks (form, the `at` gate and record continuity,
+    #380) are the write core; Core decides legality.
 - **The library parts.** The write-side parts of the `event-log` library from #6193 exist:
   the ledger lock, the torn-tail repair and the status-log appender
   ([event-log lock and append](./event-log-lock-and-append.md)). The production append is

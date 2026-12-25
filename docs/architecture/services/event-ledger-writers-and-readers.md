@@ -129,12 +129,15 @@ core's Python writers during the strangler. Its code is in
 - **The same bytes.** The service writes what core's one encoder writes
   (`serialize_event_line`: `sanitize_event_for_log`, then `json.dumps(..., sort_keys=True)`), and
   the shared `status_append` fixtures hold Python and Java to the same bytes.
-- **A separate write fold.** The authority's fold (`domain.authority.WriteFold`) ports the
-  checks it needs at the pinned core commit; it does not reuse the read service's
-  `StatusReducer` (C-010), and the read side is unchanged.
+- **A separate write fold.** The write fold (`domain.authority.WriteFold`) computes only what
+  record continuity needs, the state the record holds per work package as the package's reader
+  folds an Events 13 log; it does not reuse the read service's `StatusReducer` (C-010). The service
+  judges no legality: it checks form, the `at` and continuity, and Core decides which move is
+  allowed (#380, Operator ruling "Ledger checks only"). It reads and writes Events 13 logs only: a
+  log with a transition row without a `definition` is refused (`EVENTS_12_LOG`).
 - **Not yet the only writer.** Core's client (`#6195`) binds to a release that carries this write
   core; until then core's Python writers remain the production path, and the service is
-  exercised by its own tests and the parity corpus.
+  exercised by its own tests.
 
 ## Current state: readers
 
@@ -168,9 +171,10 @@ standalone `contract-mission-status-v1.0.0` tag line is retired
 ([ADR-0003](../../adr/0003-gradle-build-and-service-release-line.md)). The Java service —
 the `:mission-status-api` Gradle module rooted at
 [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service) in this
-repository — serves the project, Mission list, SSE events and both artifact routes (#957,
-PRs #6401 and #6427). `getMission`, `getWorkPackage` and
-`getWorkPackageDetail` still return 404 by design, pinned by `OutOfScopeRoutesTest` (#6409).
+repository — serves the Mission list, the Mission and work package histories and SSE events
+(#957, PRs #6401 and #6427; since #380 records and factual views only, and Events 13 logs
+only). `getMission` and `getWorkPackage` still return 404 by design, pinned by
+`OutOfScopeRoutesTest` (#6409).
 No CLI command starts the service and it is not in the wheel.
 
 ## Current state at a glance
@@ -293,13 +297,11 @@ somewhere unexpected:
   and `ManifestCouplingTest` holds it equal to the version the conformance goldens were
   generated with, but a behaviour change no golden exercises passes that check: the 10.5.1
   approved-departure lift did until #170 ported it with a golden that covers it (G-4, closed).
-  The write service holds its own copy of that ordering (#249). **Interim state, until #387
-  lands:** package `13.0.0` refuses every row without `definition` (`EVENTS_12_LOG`, #396), but
-  the released services still accept and write exactly those rows, and do not see `definition`:
-  the read service folds a referenced row that uses only `Lane` names with the 12.x rules and on
-  its stream path skips a row it cannot use (an open state name, a `null` `from_lane`) silently
-  (`RowClassifier`). `PORTED_EVENTS_VERSION` `13.0.0` therefore attests no parity with the
-  package. #387 brings the services onto the 13.0.0 rule (`COMPATIBILITY.md`, 13.0.0).
+  Since `13.0.0` (#380, #396) both read only rows that carry a `definition`: the read
+  service ports `diary.reduce`'s continuity fold of referenced rows, and a log holding a
+  lane row without one is refused on both sides with the package's code `EVENTS_12_LOG`.
+  `tests/test_read_service_goldens.py` checks the read service's goldens against
+  `diary.reduce`.
 
 The history of the recent bumps shows one recurring class: the library ships reducer
 behaviour changes as **patch** releases (its `COMPATIBILITY.md` records each), and the

@@ -15,6 +15,15 @@ kind: Reference
 > [2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/824fdca1cd9d6f7d8e714942f6dae259afe0c6f9/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md).
 > The findings and follow-ups are the state at spike time, and some follow-ups have since been done.
 > See [event-log lock and append](./event-log-lock-and-append.md) for the design it supports.
+>
+> **Since #380 (2026-12-25) the harness tests the lock only.** It no longer compares row bytes with the pinned
+> core peer and no longer runs the Python status reader or `LedgerLineDecoder` over the appended log: byte parity
+> with core is retired ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md), amended 2026-12-24), and
+> the Java rows now carry a `definition` that core's peer rows at the pin do not. The appended log is checked for
+> what the lock and the append guarantee (`AppendedLog`): whole lines, every acknowledged append present exactly
+> once, each writer's rows in its append order, and the Java rows byte for byte as the Java writer wrote them.
+> `AppendedLogTest` shows each of those checks catching its failure, without a peer. The evidence below was
+> recorded before that change, with the old checks.
 
 **Verdict: GO for the design of ADR 2026-10-22-1 D-4**, on all three operating systems:
 
@@ -43,16 +52,17 @@ The harness drives the production code on the Python side, never a copy: `kernel
 
 `LockInteropSpikeTest` runs once per Java lock. `java-filechannel` is `FileChannel.tryLock()` over the whole file, on every OS. `java-ffm-flock` is `flock(fd, LOCK_EX | LOCK_NB)` through FFM, on Linux and macOS. Each run uses a fresh git repository, so the lock file is the real `<git-common-dir>/spec-kitty-locks/event-logs/<digest>.lock`. The harness checks four things:
 
-1. **Controls.** Each side acquires the free lock, so a "contended" result is never vacuous. Both sides render a row with the same bytes.
+1. **Controls.** Each side acquires the free lock, so a "contended" result is never vacuous. (Until #380, both sides also rendered a row with the same bytes.)
 2. **Cross-holding.** Python holds the lock and Java tries it; Java holds it and Python tries it.
 3. **Overlap under load.** Three Python processes and the Java writer start together on a barrier. Each repeatedly takes the lock and creates a sentinel file with `O_EXCL` inside it. A create that finds the sentinel present is an overlap: two holders inside the critical section at once. Before each round, each side probes the lock without waiting and counts the probes that find it held ("contended"), which proves the writers really met. The count is a lower bound: an overlap outside a holder's 2 ms stay inside the critical section is not seen.
-4. **Appends under load.** Three Python processes (`append_event_log_lines`, one row per call) and the Java writer append at once. The Java writer appends under its lock: it refuses a torn tail, writes the whole line and its LF in one write on an `APPEND` channel, then forces it to disk. The rows are lane transitions in today's `status.events.jsonl` shape, serialised as `json.dumps(row, sort_keys=True)`. Then:
-   - every line must be one of the submitted rows, byte for byte, and each must appear exactly once;
-   - the file must end with LF and hold no CR (the Windows byte rules of #4182);
-   - the Python reader (`specify_cli.status.store.read_events`) must return every row (it reads the file after every writer has finished, as the Java decoder does);
-   - `LedgerLineDecoder.decode` must classify every line as a status line, with no tail.
-
+4. **Appends under load.** Three Python processes (`append_event_log_lines`, one row per call) and the Java writer append at once. The Java writer appends under its lock: it refuses a torn tail, writes the whole line and its LF in one write on an `APPEND` channel, then forces it to disk. Each side writes rows of its own shape; a row is named by its `event_id`, which both sides derive alike from the writer and the index. Then (since #380):
+   - the file must end with LF and hold no CR (the Windows byte rules of #4182), and every line must be one complete JSON object with an `event_id`: no torn, merged or interleaved line;
+   - every acknowledged append must appear exactly once, and nothing else;
+   - each writer's rows must appear in the order it appended them;
+   - every Java row must be byte for byte what the Java writer wrote;
    - the lines must switch between the Java writer and a Python writer at least once ("cross-language switches"), so the appends really interleaved.
+
+   Until #380 the check also required every line to equal a Java rendering of the submitted row, byte for byte, the Python reader (`specify_cli.status.store.read_events`) to return every row, and `LedgerLineDecoder.decode` to classify every line as a status line.
 
 A run is **GO** when both cross-holding checks exclude, the Java writer found the lock held by a Python writer at least once, there are zero overlaps, no append is refused, and the appends pass every check above. The job fails when a run records no result (a skipped test or a filter that matches nothing).
 
@@ -67,6 +77,8 @@ CI run [40557031791](https://github.com/open-kitty/spec-kitty/actions/runs/40557
 | macos | java-ffm-flock vs fcntl.flock | true | true | 0 / 792 | 110 / 109 | 0 / 1950 | true / true / true | 474 / 492 | **GO** |
 | macos | java-filechannel vs fcntl.flock | true | true | 0 / 667 | 99 / 103 | 0 / 1214 | true / true / true | 444 / 453 | **GO** |
 | windows | java-filechannel vs msvcrt.locking | true | true | 0 / 1779 | 187 / 120 | 0 / 3382 | true / true / true | 560 / 567 | **GO** |
+
+Since #380 the eighth column of the recorded row is `whole lines / every append once / writer order kept / Java rows intact`. A local Linux run on 2026-12-25, against the peer at the pinned core SHA, kept both Linux verdicts: GO for `java-ffm-flock` (0 overlaps in 1858 rounds, 1252 rows, every check true) and NO-GO for `java-filechannel` (no exclusion, 158 overlaps). The macOS and Windows legs run in CI only.
 
 Each row is the `lock-interop result:` record the test writes to `service/event-log/build/lock-interop/` (artefact `lock-interop-<os>`) and to the job's step summary. The assertions in `LockInteropSpikeTest` pin these outcomes, so a JDK or OS change that moves one turns the job red:
 

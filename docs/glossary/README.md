@@ -47,8 +47,9 @@ Distinct from the package version — see [versioning & compatibility](/api/vers
 `data_tier` (0–4): the progressive data-sharing tier, from local (0) to telemetry (4).
 
 ### Lane
-A canonical work-package state (`planned`, `claimed`, `in_progress`, …). One vocabulary, owned
-by the `Lane` enum. See [lane vocabulary](/api/lane-vocabulary/).
+A work package's recorded state (`from_lane`/`to_lane`): since 13.0.0 an open state name of the
+lifecycle definition the row carries, checked for form only; the package has no `Lane` enum. See
+[lane vocabulary](/api/lane-vocabulary/).
 
 ### Reducer
 A pure function that folds an ordered event stream into a frozen state snapshot. All reducers

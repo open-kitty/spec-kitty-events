@@ -98,7 +98,7 @@ run in a fixed order, so the status tells you which one failed:
 | 413 | size cap | `REQUEST_TOO_LARGE` |
 | 503 | the service drains before it exits (after `/shutdown` or its idle timeout); a write or repair still waiting for the turn or the Mission lock stops waiting and writes nothing | `SERVICE_DRAINING` |
 | 400 | body shape (a batch over 64 units included) | `REQUEST_MALFORMED` |
-| 404, 409, 422, 500 | the domain | the CLI's codes and the protocol-only domain codes, such as `TRANSITION_REJECTED`, `WP_ALREADY_CLAIMED` or `EVENT_ID_CONFLICT` |
+| 404, 409, 422, 500 | the domain | the CLI's codes and the protocol-only domain codes, such as `TRANSITION_REJECTED`, `EVENTS_12_LOG` or `EVENT_ID_CONFLICT` |
 
 There are two `503` codes:
 - `SERVICE_DRAINING`, settled with `command-cli` (#156): re-read the endpoint file and retry

@@ -2,7 +2,7 @@
 title: 'ADR-0002: spec-kitty-events is canonical for the events domain and its services'
 description: 'Accepted: this repo owns the events domain, the Mission Status Read API, the Mission Write API write core and their OpenAPI contracts; core consumes released artifacts.'
 doc_status: active
-updated: 2026-12-24T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -152,6 +152,27 @@ and the existing code moves here with its history.
    issue table lives in the cutover runbook, not in this record. At cutover core issue
    [#6692](https://github.com/spec-kitty/spec-kitty/issues/6692) closes as done, with a link
    to this record (D8).
+
+**Amended 2026-12-25 (#380): the services are a ledger, not lifecycle logic.** Ownership
+(Decision Outcome 1) covers recording and retrieval, not the meaning of what is recorded. By
+the Operator's rulings of 24 December 2026 ("Recorder only") and 25 December 2026 ("Events is
+a simple ledger", "Ledger checks only", "Records plus factual views"), and as wayfinder
+ADR-0008 sets the boundary:
+
+- **The write service** (`command-cli`, contract `mission-write`) checks only a row's form, its
+  identity (a well-formed work package id, the Mission found by its `meta.json`), its timestamp
+  (the `at` gate), its continuity with the record (`from_lane` names the state held) and its
+  durability (lock, append, fsync, read-back). It runs no lane state machine, guard, claim
+  rule or dependency gate, and reads no task file.
+- **The read service** (`mission-status-api`, contract `mission-status`) serves the records as
+  written and factual views of them (the state each work package's record holds, counts, the
+  history and the change feed). It derives no lifecycle status, progress, next action or
+  readiness.
+- **Core owns legality and interpretation:** which move is allowed, who may make it, and what a
+  recorded state means. A client that relied on a service to refuse an illegal move judges the
+  move itself.
+
+The rest of this record is unchanged.
 
 ## Consequences
 

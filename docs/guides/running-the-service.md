@@ -88,7 +88,7 @@ Pick one:
    java -jar mission-status-api-${ver}.jar --mission-status.project-root=/path/to/project
    ```
 
-4. **Check** it answers: `curl -s http://127.0.0.1:8787/api/v1/project`.
+4. **Check** it answers: `curl -s http://127.0.0.1:8787/api/v1/missions?pageSize=1`.
 
 ## Run from source
 
@@ -139,7 +139,7 @@ change:
   not read, so a project cannot reconfigure a service started inside it.
 - **Static serving.** `spring.web.resources.add-mappings` is `false`.
 
-Reads are capped: `meta.json`, `lanes.json` and the two `.kittify` YAML files at 1 MiB, an
+Reads are capped: `meta.json` at 1 MiB, an
 event log at 64 MiB. Size the heap (`-Xmx`) for the number of concurrent ledger reads you
 allow, since the cap is per read.
 
@@ -153,18 +153,26 @@ a running service serves it at `/api/v1/openapi.yaml`, and the
 
 | Route | What it returns |
 |---|---|
-| `GET /api/v1/project` | The project header. |
-| `GET /api/v1/missions` | A page of Mission overviews. `pageSize` defaults to 50 and is clamped to 1–200; a `pageCursor` the service did not issue is `400 invalid_page_cursor`. |
-| `GET /api/v1/events` | The change stream (`text/event-stream`): `status-transition`, `mission-lifecycle` and `log-truncated`, with a `: heartbeat` comment while idle. Scope it with `missionId`; resume with `streamCursor` or `Last-Event-ID`. |
-| `GET /api/v1/missions/{missionId}/artifacts` | The eligible files of one Mission's primary directory, at most 1000, with `truncated`. |
-| `GET /api/v1/missions/{missionId}/artifacts/content?path=` | The decoded and redacted text of one artifact, or one of seven refusals (400, 404, 413, 415, 422, 500). |
+| `GET /api/v1/missions` | A page of Mission overviews: identity, `ledger`, the latest recorded state of each work package with its definition, `stateCounts`, `transitionCount`, `lastTransitionEventId` and the stream cursor (null when the log was not read). `pageSize` defaults to 50 and is clamped to 1–200; a `pageCursor` the service did not issue is `400 invalid_page_cursor`. |
+| `GET /api/v1/missions/{missionId}/history?missionDirectory=<dir>` | The Mission-level rows of the log as recorded (envelope and retrospective rows), in log order. |
+| `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history?missionDirectory=<dir>` | The lane rows and operational facts of one work package in record order, with the anomalies the record reports; `404 not_found` when the Mission or the work package has none. |
+| `GET /api/v1/events` | The change stream (`text/event-stream`): every row in log order as `transition`, `operational-fact`, `annotation` and `mission-event`, plus `log-truncated` and `mission-dropped`, with a `: heartbeat` comment while idle. Scope it with `missionId` and `missionDirectory`; resume with `streamCursor` or `Last-Event-ID`. |
 | `GET /api/v1/openapi.yaml` | The contract document the service was built with. |
+
+The caller names where a Mission's status log is: `missionDirectory` is the Mission directory,
+relative to the project root, that holds its `meta.json` and `status.events.jsonl` (for example
+`kitty-specs/042-research-01JRSRCH`). The service resolves nothing of Core's layout (no coordination
+topology, `lanes.json` or coordination worktree); the listing reads the log beside each `meta.json`
+under `kitty-specs/`. An absent or malformed `missionDirectory` is `400 invalid_mission_directory`.
 
 Every request passes the Host and Origin guard first: `Host` must be `127.0.0.1:<port>` or
 `localhost:<port>`, an `Origin` must name the same, and `Sec-Fetch-Site: cross-site` is
 refused, all with `403 request_refused`. The service never answers a fault as a healthy
-success; core's README lists each fault (L1 to L11) with its status and diagnostic code, and
-the exact paths each read opens (the read allowlist and the artifact read allowlist).
+success; the service README lists each fault (L1 to L11) with its status and diagnostic code, and
+the exact paths each read opens (the read allowlist). The service reads Events 13 logs only: a
+log holding a lane row without a `definition` was written for Events 12 and is refused with
+`422 EVENTS_12_LOG` on the history routes and the scoped stream (the overview lists the Mission
+with `ledger: events_12`); read such a log with a spec-kitty-events 12.x release.
 
 ## Who runs it
 

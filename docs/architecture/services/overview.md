@@ -2,7 +2,7 @@
 title: Services overview
 description: The Mission Status Read API and the write service at C4 levels 1 and 2, the onion layering the ArchUnit tests enforce, and where the code lived in core and lives here.
 doc_status: active
-updated: 2026-12-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -33,9 +33,10 @@ The events domain has two services, one per side of a CQRS split
   - It implements the launcher contract and the protocol surface of
     [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
     (#6675).
-  - The canonical writer (#160) and the lane authority (#161) are built: a durable,
-    byte-exact status append under the same per-Mission lock core's Python writer takes, and
-    the lane machine with its guards, dependency gating and claim rules. `coordination_ref_commit`
+  - The canonical writer (#160) is built: a durable, byte-exact status append under the same
+    per-Mission lock core's Python writer takes. The service checks the record only (form,
+    identity, the `at` gate and record continuity) and runs no lane machine, guard, claim rule or
+    dependency gate: Core decides legality (#380, Operator ruling "Ledger checks only"). `coordination_ref_commit`
     waits for migration step 4. See
     [event-log lock and append](./event-log-lock-and-append.md) and the
     [write-service protocol](./write-service-protocol.md), and core's binding (#6195) lands

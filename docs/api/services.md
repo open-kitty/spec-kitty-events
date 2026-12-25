@@ -54,8 +54,8 @@ pages always match the resolver output.
 
 - [mission-status API reference](/reference/api/mission-status/) — the read contract, from
   the bundle, with the raw `openapi.yaml` and its sha256 available for download.
-  **The contract is wider than the service today:** a single Mission, a Work Package, its
-  detail, `/drift` and `/ops/invocations` are in the contract but answer `404`. The routes
+  **The contract is wider than the service today:** a single Mission and a Work Package are
+  in the contract but answer `404` (#385). The routes
   the service serves are listed in [Routes](/guides/running-the-service/#routes).
 - [mission-write API reference](/reference/api/mission-write/) — the same for the write service.
 

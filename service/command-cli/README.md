@@ -11,8 +11,9 @@ Mac runs it, [ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), on
 
 - the durable status writer: one `O_APPEND` write of encoded JSON lines plus `fsync`, under the
   Mission lock core's Python writer takes, with rollback and a torn-tail refusal;
-- the lane authority: the fold, the lane machine and its guards, dependency gating, the claim
-  and start rules, in `domain.authority`;
+- the ledger checks, in `domain.authority`: the form of every row, the `at` gate and record
+  continuity of every transition row, against the state the record holds as the package's reader
+  folds the log (#380, Operator ruling "Ledger checks only", 25 December 2026);
 - the protocol edge and its typed body checks (`adapter.in.http.operations`), the write service
   (`application.write.WriteService`) and the durability acknowledgements.
 
@@ -22,9 +23,13 @@ acknowledgement this release sends. The process contract and the protocol surfac
 the launcher contract, the handshake, the health check, the request guard, the bearer token, the
 protocol version and the size cap, shutdown, idle exit and signal exit.
 
-The lane authority is deliberately separate from the read service's `StatusReducer`: the write
-fold in `domain.authority.WriteFold` ports the checks it needs at the pinned core commit, and the
-read side is untouched (spec constraint C-010).
+The service is a ledger: it records, and does not adjudicate (wayfinder ADR-0008 §3). Which state
+may follow which, who may move a work package, and its dependencies and evidence are Core's to
+decide; the service runs no lane state machine, guard, claim rule or dependency gate, and reads no
+task file: a well-formed `wpId` is the work package's identity (Operator ruling, 25 December 2026),
+and the Mission is located by its `meta.json` alone. The write fold in `domain.authority.WriteFold` computes
+only what record continuity needs (the state held per work package and its last row), and it is
+separate from the read service's `StatusReducer` (spec constraint C-010).
 
 ## How to run
 
@@ -72,7 +77,31 @@ Every path is under `/api/v1`, the contract's server prefix
 | `POST /api/v1/missions/{missionId}/work-package-transitions` | `201` `DurabilityAck` after one synced append, or a refusal |
 | `POST /api/v1/missions/{missionId}/work-package-transitions/batch` | `201` `BatchDurabilityAck` after one synced append (1 to 64 units; a bad unit is named as `#/units/<i>`), or a refusal |
 | `POST /api/v1/missions/{missionId}/inner-state-annotations` | `201` `DurabilityAck` after one synced append, or a refusal |
+| `POST /api/v1/missions/{missionId}/operational-facts` | `201` `DurabilityAck` after one synced append of one operational fact, checked for structure only (#380), or a refusal |
 | `POST /api/v1/missions/{missionId}/status-log-repairs` | `200` `StatusLogRepairAck` (`action` `none`, `completed` or `quarantined`), or a refusal; explicit and operator-invoked, never part of a write (#222) |
+
+The service reads and writes Events 13 logs only (Operator ruling of 25 December 2026: "Require
+definition, we will not support 12.x versions anymore"). Every transition row gets the same ledger
+checks and nothing else (#380):
+
+- **Form.** The row carries a non-null `definition` (package `13.0.0`); a row without one is an
+  Events 12 row, `400 REQUEST_MALFORMED`. Its state names are open, kept as written, and its
+  `from_lane` is `null` when no state is held.
+- **An Events 12 log is refused whole.** A Mission whose log holds any transition row without a
+  `definition` answers `409 EVENTS_12_LOG` to every write and to the status-log repair,
+  and nothing is written; the detail says to use `service-v0.1.0-rc.5`, the last release of the
+  write service that served Events 12.
+- **The `at` gate.** An RFC 3339 UTC date-time with an upper-case `T` and `+00:00`, range-checked,
+  no more than five minutes ahead of the service's clock (`REQUEST_MALFORMED` otherwise), because
+  the record orders a work package's rows by `at` as text. A row already in the log is read as
+  before; the service has no route that removes one.
+- **Record continuity.** The row's `from_lane` names the state the record holds for the work package,
+  exactly as written, as the package's reader folds the log (rows sharing an `event_id` keep the
+  canonical minimum; the rest apply in `(at, event_id)` order when their `from_lane` names the state
+  held), and the row comes after the work package's last transition row in that order. Otherwise it
+  is `TRANSITION_REJECTED` with `stale_from_lane`. Neither `force` nor any actor is exempt. `force` and
+  `reason` are recorded as written: no row is refused because of them, so a forced row with a null or
+  blank `reason` is recorded (Operator ruling of 25 December 2026; Core's write policy owns that rule).
 
 A request meets the checks in the contract's order. The first one that fails answers:
 
@@ -87,8 +116,9 @@ A request meets the checks in the contract's order. The first one that fails ans
 | 7 | Body shape | `400 REQUEST_MALFORMED` |
 
 Every refusal is the contract's `WriteRefusal`, as `application/problem+json`. It never echoes
-the token, a host path, a header or row content. A guard refusal also carries `type`, the
-`urn:spec-kitty:write-refusal:<reason>` of `RefusalReason`; every other refusal omits it.
+the token, a host path, a header or row content. A `TRANSITION_REJECTED` refusal also carries `type`,
+the `urn:spec-kitty:write-refusal:<reason>` of `RefusalReason` (`stale_from_lane`);
+every other refusal omits it.
 
 ## The write path
 
@@ -100,8 +130,7 @@ Three operations reach the status log `<missionDirectory>/status.events.jsonl`:
 | a batch | `TransitionBatch`, 1 to 64 units | the same, for several work packages, in one write |
 | a standalone annotation | `AnnotationRequest` | one `kind: annotation` row |
 
-A unit's optional `operation` is `transition` (the default), `start_implementation` or
-`start_review`; see [the operation field](#the-operation-field). The body checks in
+A unit has exactly the members `wpId`, `rows` and `context`. The body checks in
 `adapter.in.http.operations.WriteBodies` are written against the contract's schemas and add the
 cross-field and row rules: the members are exactly the schema's, a unit's `wpId` must match every
 row's `wp_id`, a transition row carries only persisted lane spellings and no `kind`, an
@@ -129,26 +158,25 @@ them in this order:
    null, `missionDirectory` resolves to the Mission's own directory under the verified root, and
    the Mission is not coordination-routed. A separate-git-dir or submodule repository has no
    verifiable root, so it answers here too.
-5. **Work packages.** `404 WP_NOT_FOUND` for a `wpId` with no `tasks/<wpId>.md` or
-   `tasks/<wpId>-<slug>.md`.
-6. **Duplicate ids.** An `event_id` twice in one request answers `409
+5. **Duplicate ids.** An `event_id` twice in one request answers `409
    BOOKKEEPING_DOUBLE_EVENT_ID`, before the lock.
-7. **The turn, then the Mission lock.** One fair in-process turn per service instance, then the
+6. **The turn, then the Mission lock.** One fair in-process turn per service instance, then the
    Mission status lock, both bounded by the same deadline.
-8. **Read the log.** A torn tail, a log the fold cannot reduce, and a read fault answer
-   `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
-9. **Per unit: replay, conflict or new.** Byte equality of the encoded, sanitized rows decides.
-10. **The authority over the new units, in order** (`domain.authority.BatchJudge`): unknown lane,
-    the lifecycle claim rules, a stale `from_lane`, the force-note and done-evidence checks,
-    dependency readiness, then the lane machine and its guards. A later unit sees the earlier
-    units of the same request as if they had landed.
-11. **Read-back** (`application.write.AppendVerifier`). Before anything is appended, the encoded
+7. **Read the log.** A log that holds a transition row without a `definition` (an Events 12 log)
+   answers `409 EVENTS_12_LOG`; a torn tail, a log the fold cannot reduce, and a read
+   fault answer `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
+8. **Per unit: replay, conflict or new.** Byte equality of the encoded, sanitized rows decides.
+9. **The ledger checks over the new units, in order** (`domain.authority.BatchJudge`): the row's
+    `at`, then the log folded with the unit appended (a row the fold cannot read is `400
+    REQUEST_MALFORMED`), then record continuity (`stale_from_lane`). A later unit sees the earlier units of the same request as
+    if they had landed.
+10. **Read-back** (`application.write.AppendVerifier`). Before anything is appended, the encoded
     bytes of every new row are decoded with the log reader's codec, each to exactly one row, and
     the log followed by those rows is folded with the fold the next write uses. A row that fails
     either is `400 REQUEST_MALFORMED`, with `instance: #/units/<i>` for a batch unit, and nothing
     is written. The read-back refuses JSON nesting beyond 256, an integer beyond 4300 digits, an
     actor object the fold cannot decode, and a unit the fold rejects.
-12. **One append and one sync** of every new unit, then `201`. The append is the last step.
+11. **One append and one sync** of every new unit, then `201`. The append is the last step.
 
 ### Durability
 
@@ -172,7 +200,7 @@ them in this order:
   U+2028, U+2029, VT, FF, FS, GS or RS is unreducible (`500`), because core's row splitter
   would break on it. JSON nesting is capped at 256 and integers at 4300 digits; floats are
   unbounded, as in Python. The request parser takes the same limits, set on its own token factory
-  (not a JVM-wide default), so the edge and the log reader agree. The read-back check (step 11)
+  (not a JVM-wide default), so the edge and the log reader agree. The read-back check (step 10)
   decides whether an encoded row can be read back before anything is appended.
 
 ### The status-log repair
@@ -182,6 +210,8 @@ status log. It is never part of a write:
 
 - It verifies the write location the same way a write does, and takes the same in-process turn
   and the same Mission status lock under the same 10 s budget.
+- An Events 12 log (one that holds a transition row without a `definition`) is not repaired: the
+  answer is `409 EVENTS_12_LOG` and no byte changes.
 - It answers one of three actions. A missing, empty or LF-terminated log is `none`, and nothing is
   touched or created. A tail that is exactly one status row, with an `event_id` no earlier row has, which folds after the log's prefix, is
   `completed`: one LF is appended. Any other tail is `quarantined`: the fragment is moved to
@@ -212,18 +242,7 @@ constructs `WriteService` with `Duration.ofSeconds(10)`). Waiting out the turn a
 SERVICE_BUSY` with `Retry-After: 1`; waiting out the Mission lock answers `409 STATUS_LOCK_HELD`. The repair operation shares this
 budget, the turn and the lock. The service never waits unbounded.
 
-### The operation field
-
-`TransitionUnit.operation` tells the service which core door produced the unit:
-
-- `transition` (or absent) is core's emit pipeline, as `move-task`, `mark-status` and `status
-  emit` use it. No claim rules apply.
-- `start_implementation` and `start_review` are core's lifecycle starts; they run the claim and
-  start rules in `domain.authority.claim.ClaimRules` before the lane machine. A start from
-  `planned` is a batch of two units — `planned -> claimed`, then `claimed -> in_progress` —
-  both with `operation: start_implementation`. A review re-claim is one `start_review` unit
-  whose row is `for_review -> in_review`; a different reviewer already holding `in_review`
-  answers `WP_ALREADY_CLAIMED`.
+### The acknowledgement
 
 The acknowledgement is a `DurabilityAck` per unit (`eventIds`, `appendedLines`, `fsynced`
 always true, `statusCommit` null, `replayed`), and a `BatchDurabilityAck` for a batch
@@ -231,7 +250,7 @@ always true, `statusCommit` null, `replayed`), and a `BatchDurabilityAck` for a 
 
 ### The refusal codes this release answers
 
-It answers 17 of the contract's 27 codes. The ten it does not answer are the coordination,
+It answers 16 of the contract's 26 codes. The ten it does not answer are the coordination,
 placement and commit codes that belong to ADR-0007's surface (served from migration step 4):
 `COORDINATION_REF_MOVED`, `COORDINATION_REF_CHECKED_OUT`, `COORDINATION_LEDGER_UNREADABLE`,
 `PROTECTED_BRANCH_REFUSED`, `DESTINATION_REF_NOT_FOUND`, `DESTINATION_REF_INVALID_SHAPE`,
@@ -246,10 +265,8 @@ placement and commit codes that belong to ADR-0007's surface (served from migrat
 | `REQUEST_TOO_LARGE` | 413 | a body over 1 MiB |
 | `REQUEST_MALFORMED` | 400 | the body's shape, a row rule, or a row the read-back cannot read |
 | `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
-| `TRANSITION_REJECTED` | 409 | the lane machine or a guard, with a reason URN |
-| `WP_ALREADY_CLAIMED` | 409 | a lifecycle claim held by another actor |
-| `DEPENDENCIES_NOT_SATISFIED` | 409 | a gated dependency is not approved, done or operator-canceled |
-| `WP_NOT_FOUND` | 404 | no task file for the id |
+| `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`) |
+| `EVENTS_12_LOG` | 409 | the Mission's log holds a transition row without a `definition`: it was written for Events 12 |
 | `MISSION_NOT_FOUND` | 404 | no `kitty-specs/*/meta.json` with this `mission_id` |
 | `STATUS_LOCK_HELD` | 409 | the Mission lock was not free within the 10 s budget |
 | `BOOKKEEPING_DOUBLE_EVENT_ID` | 409 | an `event_id` twice in the request |
@@ -260,29 +277,23 @@ placement and commit codes that belong to ADR-0007's surface (served from migrat
 
 ## Binding notes for core's client
 
-The client is core's `transition_port` (#6195). Five rules keep it on the supported path:
+The client is core's `transition_port` (#6195). These rules keep it on the supported path:
 
 - **Do not call the service while holding the Mission's status lock.** The service takes the
   same lock, so every write would wait out the budget and answer `STATUS_LOCK_HELD`.
-- **Set `operation` for the lifecycle starts.** `start_implementation` and `start_review` are
-  the only way the claim and start rules run; a `transition` unit does not get them.
-- **Send a start from `planned` as a batch of two units**, `planned -> claimed` then `claimed ->
-  in_progress`, each with `operation: start_implementation`.
+- **Decide legality before you write.** The service records any move that continues the record;
+  the lane machine, the guards, the claim rules and dependency gating are Core's. Send no
+  `operation` and no `implementationEvidencePresent`: `TransitionUnit` is closed, and either
+  answers `400 REQUEST_MALFORMED` (#380).
 - **Send `checkout_append` with `checkout: "."`, `destinationRef: null` and `missionDirectory`
   the Mission's directory relative to the root.** `coordination_ref_commit` is refused until
   migration step 4, and `statusCommit` stays null.
-- **Send `implementationEvidencePresent` when the caller knows the answer.** It is an optional
-  boolean or null on a unit, and it is request-only: it is never persisted. For an unforced
-  `in_progress` to `for_review`, a boolean is used as given; absent or null keeps the inference from
-  the subtask roster (#224). `TransitionUnit` is closed, so a service that predates the field answers
-  `400 REQUEST_MALFORMED` to it; a client sends the field only once the service it talks to serves
-  it (rolling upgrade, D3).
 - **Repair a torn status log only through the repair operation.** Send `context` as a write does:
   `checkout` `.`, `writeSurface` `checkout_append`, `destinationRef` null and `missionDirectory` the
   Mission's directory. Core's CLI verb that calls it is a core follow-up (spec-kitty/spec-kitty#7482).
-- **Keep the checks that stay client-side** (C-004): `move-task`'s agent-mismatch guard and the
-  lane-specific for-review commit gate. They run above core's emit pipeline, have no protocol
-  URN, and stay advisory; the service remains authoritative.
+- **Name the state you move from, and stamp `at` in `+00:00`.** Continuity is checked against the
+  state the record holds, so a writer that decided on a stale read gets `stale_from_lane` and
+  nothing is written.
 
 A `201` means the rows are durable. A lost answer is retried with the same `event_id`s and the
 same rows: a replay answers `replayed: true` and writes nothing.
@@ -290,39 +301,25 @@ same rows: a replay answers `replayed: true` and writes nothing.
 ## Deliberate divergences from core
 
 Every one is a recorded ruling, and each is enforced in the service. The wire-visible half is
-described above; this table is the compact list (R15–R31).
+described above; this table is the compact list.
 
 | Where | Behaviour | Ruling |
 |---|---|---|
 | Log | torn tail refused by every write, repaired only by the explicit repair operation; LF-only writes, a CR before the LF tolerated on read | C-006, decision 10, [#222](https://github.com/open-kitty/spec-kitty-events/issues/222) |
 | Log | a raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreducible (`500`) | R24, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
 | Log | JSON nesting capped at 256, integers at 4300 digits, floats unbounded | decision 16, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
-| Request | a row either of core's read paths (`read_events`, `materialize`) or the fold cannot read back (nesting over 256, a structured actor core's `decode_actor` refuses, the five-key `profile_source` actor no writer may emit, a subtask `uninitialized`, a `shell_pid` outside R28's ASCII form, a transition core would skip as non-lane) is `REQUEST_MALFORMED`; an unexpected failure is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`, never a Problem without a code | PR #230 squad, decision 22 |
+| Request | a row either of core's read paths (`read_events`, `materialize`) or the fold cannot read back (nesting over 256, a structured actor core's `decode_actor` refuses, the five-key `profile_source` actor no writer may emit, a subtask `uninitialized`, a `shell_pid` that is not absent, null, empty, an integer, or 1–4300 ASCII digits with an optional sign (R28), a transition core would skip as non-lane) is `REQUEST_MALFORMED`; an unexpected failure is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`, never a Problem without a code | PR #230 squad, decision 22 |
 | Request | a non-finite number, or a mixed naive/aware session pair, is `REQUEST_MALFORMED` | decision 9, [core #7440](https://github.com/open-kitty/spec-kitty/issues/7440), [#7441](https://github.com/open-kitty/spec-kitty/issues/7441) |
-| Request | a stale `from_lane` is `TRANSITION_REJECTED` + `stale_from_lane` | decision 17 |
+| Request | a stale `from_lane` is `TRANSITION_REJECTED` + `stale_from_lane`, for every transition row, without a force or actor exemption | decision 17; #380 |
+| Request | a transition row without a `definition` is `REQUEST_MALFORMED`, and a log holding one is `409 EVENTS_12_LOG`: Events 12 is not supported | #380, Operator ruling of 25 December 2026 |
+| Request | no lane machine, guard, claim rule or dependency gate runs; the WP task-file frontmatter is not read (R15, R18–R23, R25–R30 retired with it) | #380, Operator ruling "Ledger checks only" |
+| Request | no task file is read: a write for a well-formed `wpId` with no `tasks/` file is recorded, where core's CLI answers `WP_NOT_FOUND` | #380, Operator ruling "Drop it" (25 December 2026) |
 | Location | a coordination-routed Mission answers `422` | R16 |
 | Location | `--separate-git-dir` and submodule repositories answer `422` | R17 |
 | Location | the root checkout is verified by asking git once at startup; any git failure is `422` | R31 |
-| WP facts | an unresolvable subtask roster answers `implementation_evidence_required` | R15 |
-| WP facts | a WP file over 16 MiB is unresolvable | R18 |
-| WP facts | frontmatter is a plain YAML 1.2 subset: no tags, directives, anchors, aliases, tabs, NEL/LS/PS or `...`; no flow-context `:` without a space; string keys only; no bare `=` | R19–R23, R27, [core #7444](https://github.com/open-kitty/spec-kitty/issues/7444) |
-| WP facts | a block scalar whose first line is spaces-only is unresolvable | R23 |
-| WP facts | subtask entries must be strings or integers | R25, [core #7442](https://github.com/open-kitty/spec-kitty/issues/7442) |
-| WP facts | the dependency and roster task-file locators match the id case-insensitively | R26, [core #7443](https://github.com/open-kitty/spec-kitty/issues/7443) |
-| WP facts | `shell_pid` is absent, null, empty, an integer, or 1–4300 ASCII digits with an optional sign | R28 |
-| WP facts | no integer may exceed 4300 decimal digits | R29 |
-| WP facts | no timestamp may have more than 6 fractional digits | R30 |
 
-Plain scalars resolve by the YAML 1.2.2 core schema (`Yaml12Schema`), not SnakeYAML's YAML 1.1
-resolver, so numeric spellings only ruamel reads as numbers are refused rather than copied. The
-own `meta.json` BOM behaviour is core's (a BOM means the Mission is not found), tracked as
-[core #7445](https://github.com/open-kitty/spec-kitty/issues/7445). One guard reason is not reachable over the wire:
-`workspace_context_required`. The service passes its verified root as the guard's workspace context
-(the real root, [events #223](https://github.com/open-kitty/spec-kitty-events/issues/223);
-`UnitJudge` and `ServiceWiring`), so the guard never sees a blank one. Core keeps the guard as a
-fail-closed batch-API check (operator decision 2026-09-07, #946, DRIFT-3). The evidence half of
-`implementation_evidence_required` is reachable now through `implementationEvidencePresent: false`
-([events #224](https://github.com/open-kitty/spec-kitty-events/issues/224)).
+The own `meta.json` BOM behaviour is core's (a BOM means the Mission is not found), tracked as
+[core #7445](https://github.com/open-kitty/spec-kitty/issues/7445).
 
 ## Lifecycle
 
