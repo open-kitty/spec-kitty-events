@@ -31,7 +31,6 @@ from spec_kitty_events.diary import (
     StatusEvent,
     SubtaskStatus,
     WPInnerStateDelta,
-    is_terminal_subtask,
     parse_diary,
     reduce,
     reduce_parsed,
@@ -456,11 +455,6 @@ class TestAnnotationFolding:
 
         with pytest.raises(ValueError):
             WPInnerStateDelta.from_dict({"subtasks": {"T003": "bogus"}})
-
-    def test_terminal_subtask_predicate(self) -> None:
-        assert is_terminal_subtask(SubtaskStatus.DONE)
-        assert is_terminal_subtask(SubtaskStatus.SKIPPED)
-        assert not is_terminal_subtask(SubtaskStatus.IN_PROGRESS)
 
     def test_subtask_status_matches_schema_enum(self) -> None:
         # Authority guard: SubtaskStatus must equal the wire contract's enum.

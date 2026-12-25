@@ -24,7 +24,7 @@ This document is the public compatibility policy for consumers of:
 - `spec-kitty`
 
 
-## `13.0.0` — Events records, Core decides: every status row carries `definition`, Events 12 logs are refused, and no lane rule is left (breaking)
+## `13.0.0` — Events records, Core decides: every status row carries `definition`, and Events 12 logs are refused (breaking)
 
 `13.0.0` is a SemVer major under `contracts/versioning-and-compatibility.md`. The envelope
 `schema_version` is unchanged (`3.0.0`). Read the first section first: it sets the boundary every
@@ -60,6 +60,8 @@ touched, and a `12.x` release of this package still reads them.
   - message: `EVENTS_12_LOG: this log was written for Events 12: <n> status row(s) carry no
     definition (event_id '<id>'). spec-kitty-events 13 reads only rows that carry definition;
     read this log with a spec-kitty-events 12.x release.`
+  - `diary.refuse_events_12_rows(rows)` (new, in `diary.__all__`) raises it for any raw row or
+    `StatusEvent` whose `definition` is absent or `null`; the readers above call it.
 
   Raised by `diary.parse_diary`, `reduce` and `reduce_parsed` (and `StatusEvent.from_dict` for a
   single row), by `status.reduce_status_events` for a `WPStatusChanged` event (other event types
@@ -72,10 +74,16 @@ touched, and a `12.x` release of this package still reads them.
   order (`reduce_status_events`: canonical order, Lamport clock first), a row applies when its
   `from_lane` names the state the record holds and is otherwise reported (`discontinuous`), rows
   sharing an `event_id` keep the canonical-minimum row and report each disagreeing one. No
-  `force`, seed, rollback or lane-name rule exists. `force=True` still needs a non-empty
-  `reason`: a form rule of the record, not of any lifecycle.
+  `force`, seed, rollback or lane-name rule exists.
+- **`force` and `reason` are recorded as written** (Operator ruling, 25 December 2026). No reader,
+  model, schema or gate refuses or drops a row because it is forced without a `reason`: that rule
+  is Core's write policy. `StatusTransitionPayload` no longer requires a `reason` with
+  `force=True`, so `reduce_status_events` (which used to report such a payload as a validation
+  anomaly) and `diary.reduce` (which applied it) now agree; `validate_event` and
+  `strict.validate_strict_envelope` accept it.
 - **Removed from `spec_kitty_events.diary`:** `IMPLICIT_DEFINITION`; `Lane` and
-  `NON_DISPLAY_LANES`; `StatusEvent.referenced`; and the 12.x fold with every rule in it: the
+  `NON_DISPLAY_LANES`; `TERMINAL_SUBTASK_STATUSES` and `is_terminal_subtask` (state logic with no
+  user: which subtask status ends work is the methodology's); `StatusEvent.referenced`; and the 12.x fold with every rule in it: the
   split at a work package's first referenced row (the mixed-log bridge) and the continuity-region
   dedup; the `force` exemption from continuity; the reconstruction-seed (`migration:`) lane and
   payload rules; the `planned -> claimed` `policy_metadata` claim slots; the explicit `None`
@@ -100,6 +108,19 @@ touched, and a `12.x` release of this package still reads them.
   carries its three `definition.*` attrs, as #377 already did for a referenced payload.
 - **The conformance class taxonomy** loses `envelope_invalid_unknown_lane` and
   `lane_mapping_legacy` (test-only classes): a state name is no longer judged against `Lane`.
+- **This repository's own logs.** 39 of the 40 `kitty-specs/*/status.events.jsonl` files (this
+  mission's own included) now raise `Events12LogError`; nothing in the repository reduces them.
+
+**Not yet aligned (owned by #387).**
+- **The Events services.** Until #387 lands, the released read and write services accept and write
+  status rows without `definition`, which this package refuses, and the read service does not see
+  `definition`. `StatusReducer.PORTED_EVENTS_VERSION` `13.0.0` therefore attests no parity with
+  the `13.0.0` package. #387 brings both services onto this rule, with `EVENTS_12_LOG`.
+- **A lane-rule leftover in the package.** The status-transition parity corpus
+  (`conformance/status_transition_parity/`, `conformance/parity_corpus.py` with its `LEGAL_EDGES`
+  edge set, and `conformance/test_status_transition_parity.py`) still ships in the packaged gate
+  and the wheel. It describes the 12.x write authority's lane rules, which this package no longer
+  applies; the services' tests still read it. #387 removes it.
 
 **Fixtures** (conformance manifest):
 - Removed: the 12.x status-diary replays (`status-diary-replay-*`: fresh-mission, every-lane,
@@ -113,6 +134,8 @@ touched, and a `12.x` release of this package still reads them.
   `lifecycle-replay-mission-lifecycle-output` (each `wp_states` entry carries `definition`).
 - New: `status-diary-refused-events-12-mixed-log` (`status_diary/refused/`, `expected_result`
   `invalid`, no output): the former mixed log, which `reduce` refuses with `EVENTS_12_LOG`.
+- `wp-status-changed-force-no-reason` (`events/invalid/`) becomes
+  `wp-status-changed-forced-without-reason-valid` (`edge_cases/valid/`, `min_version` `13.0.0`).
 - Every remaining `WPStatusChanged` fixture carries `definition`. Removed, because they pinned only
   12.x rules: `wp-status-changed-invalid-lane`, `edge-alias-doing-normalized`, the twelve
   `wp-status-changed-{unforced,forced}-*` and `-approved-rewind-valid` ids that #331 and #394
@@ -125,7 +148,7 @@ touched, and a `12.x` release of this package still reads them.
 - The package's write-fold differential (`scripts/conformance/generate_fold_differential.py`,
   `tests/test_fold_differential.py`) is removed with the 12.x fold it compared. Its committed
   cases under `service/command-cli/src/test/resources/fold-differential/` and the Java
-  `FoldDifferentialTest` stay until the write service is reworked.
+  `FoldDifferentialTest` are frozen until #387 removes them.
 
 **Migration**
 
@@ -133,8 +156,8 @@ touched, and a `12.x` release of this package still reads them.
   conversion is provided; the package does not rewrite history.
 - **Core** writes `definition` on every row from `13` on (Core's rebuild, S1b), and must not write
   a row without it: the whole log becomes unreadable to `13`.
-- **The Events services** follow the same ruling and should refuse with the same code,
-  `EVENTS_12_LOG`; that is service-line work.
+- **The Events services** will follow the same ruling and refuse with the same code,
+  `EVENTS_12_LOG` (#387; see "Not yet aligned" above).
 - **Readers of `State`, `WPState`, `ReducedStatus`, `TransitionAnomaly`:** states are open names
   (`str`), `definition` is always present, `summary` holds only the states held, and an
   annotation-only work package has `lane: null`.
@@ -414,7 +437,8 @@ only served 12.x are removed. The bullets below describe referenced rows, which 
 - **`WPStatusChanged`** (`status`):
   - `StatusTransitionPayload.definition` (`DefinitionReference`) is added;
   - no transition rule applies to a referenced payload; the model checks its form only. The
-    `approved`/`done` evidence rule does not run. `force=True` still needs a `reason`. (#377 first
+    `approved`/`done` evidence rule does not run. `force=True` still needed a `reason` (#396
+    removes that rule too). (#377 first
     added `TransitionValidationResult.judged` to say so; #394, in this release, removed
     `validate_transition` and the result type before any release carried them);
   - `reduce_status_events` folds by continuity only, in its own order (Lamport clock first), and
@@ -512,9 +536,9 @@ Fixtures:
     seed authority, force exemption), so on such a log it can reduce differently from
     `diary.reduce`, without saying so.
 
-  `StatusReducer.PORTED_EVENTS_VERSION` stays `13.0.0`, but the pin attests parity with the
-  package for rows without `definition` only. Making the read service refuse any row that carries
-  `definition` is a prerequisite for Core integrating through the services on `13`. The
+  `StatusReducer.PORTED_EVENTS_VERSION` stays `13.0.0`. As #377 shipped it attested parity for
+  rows without `definition`; since #396 the package refuses those rows, so until #387 lands the
+  pin attests no parity with the package (see the #396 section, "Not yet aligned"). The
   services' contracts (`contracts/mission-status`, `contracts/mission-write`) keep the closed
   nine-lane vocabulary. How the services carry referenced rows is service-line work on their own
   contracts, and is not decided here.
@@ -659,7 +683,8 @@ record.
   `requires reason` or `is not allowed`. The registry of such steps (`_SEMANTIC_VALIDATORS`,
   private) had no other entry and is gone. What the gate still checks, unchanged:
   - the model: `extra="forbid"`; the closed `Lane` vocabulary (aliases included) on a payload
-    without `definition`, open state names with one; `force=True` needs a non-empty `reason`; a
+    without `definition`, open state names with one; `force=True` needs a non-empty `reason`
+    (#396: no longer); a
     payload without `definition` into `approved` or `done` needs `evidence`. (#396: `definition`
     is required, so only open state names and the `reason` rule remain);
   - the JSON Schema (`status_transition_payload.schema.json`, unchanged by #394; #396 requires

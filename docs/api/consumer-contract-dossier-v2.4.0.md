@@ -227,8 +227,8 @@ Core treats three members as edges of its lane machine, valid without
 
 `for_review → planned` is not a core edge. Core refuses it unforced; its
 valid form there is `force = True` with a non-empty `reason`. The package
-still checks only the form: `StatusTransitionPayload` requires a non-empty
-`reason` whenever `force = True`.
+records `force` and `reason` as written and requires neither (Operator ruling,
+2026-12-25): the `reason` rule is core's write policy.
 
 Core accepts a forced member with a `reason` and no `review_ref`, so logs
 written while every member needed `force` replay unchanged.
@@ -287,7 +287,7 @@ Forward-transition guard semantics — including but not limited to
 `planned → claimed`, `in_progress → for_review`, `in_review → approved` —
 are unchanged by this contract section. They are core's to enforce; the
 package checks only the payload's form, including that it carries `definition`
-and that `force = True` carries a `reason` (since #396 no state name requires evidence).
+(#396); `force` and `reason` are recorded as written, and no state name requires evidence.
 
 ### Conformance fixtures
 

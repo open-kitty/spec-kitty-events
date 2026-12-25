@@ -227,7 +227,7 @@ class TasksStartedPayload(_ArtifactPhasePayloadBase):
 class TasksCompletedPayload(_ArtifactPhasePayloadBase):
     """Tasks phase completed for a mission.
 
-    The terminal event for the planning trio. Consumers MAY treat the next
+    The last event of the planning trio. Consumers MAY treat the next
     ``WPCreated`` events for this mission as part of the same lamport window.
     """
 

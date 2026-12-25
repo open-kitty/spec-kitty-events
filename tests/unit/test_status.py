@@ -400,10 +400,11 @@ class TestStatusTransitionPayload:
         p = StatusTransitionPayload(**data)
         assert p.from_lane is None
 
-    def test_force_requires_reason(self) -> None:
-        data = {**VALID_TRANSITION_DATA, "force": True}
-        with pytest.raises(pydantic.ValidationError, match="force=True requires"):
-            StatusTransitionPayload(**data)
+    @pytest.mark.parametrize("reason", [None, "", "  "])
+    def test_force_needs_no_reason(self, reason: object) -> None:
+        """Events records force and reason as written (Operator ruling, 2026-12-25)."""
+        p = StatusTransitionPayload(**{**VALID_TRANSITION_DATA, "force": True, "reason": reason})
+        assert p.force is True and p.reason == reason
 
     def test_force_with_reason_valid(self) -> None:
         data = {
@@ -414,15 +415,6 @@ class TestStatusTransitionPayload:
         p = StatusTransitionPayload(**data)
         assert p.force is True
         assert p.reason == "emergency rollback"
-
-    def test_force_with_empty_reason_rejected(self) -> None:
-        data = {
-            **VALID_TRANSITION_DATA,
-            "force": True,
-            "reason": "  ",
-        }
-        with pytest.raises(pydantic.ValidationError, match="force=True requires"):
-            StatusTransitionPayload(**data)
 
     @pytest.mark.parametrize("to_lane", ["approved", "done"])
     def test_no_state_name_requires_evidence(self, to_lane: str) -> None:
@@ -1145,44 +1137,31 @@ class TestStatusTransitionPayloadActor:
 
 
 # ---------------------------------------------------------------------------
-# A forced record carries a reason (a form rule the model keeps)
+# force and reason are recorded as written (Operator ruling, 2026-12-25)
 # ---------------------------------------------------------------------------
 
 
-_REVIEW_REJECTION_FAMILY_LANES = ["in_progress", "for_review", "in_review", "approved"]
+@pytest.mark.parametrize("reason", [None, ""])
+def test_a_forced_row_without_reason_folds_in_both_readers(reason: object) -> None:
+    """``reduce_status_events`` and ``diary.reduce`` agree: neither drops it."""
+    from spec_kitty_events.diary import reduce as diary_reduce
 
-
-@pytest.mark.parametrize("from_lane", _REVIEW_REJECTION_FAMILY_LANES)
-class TestReviewRejectionFamily:
-    """Form rules the model keeps for a forced review-rejection family member.
-
-    See: src/spec_kitty_events/status.py module docstring
-         docs/consumer-contract-dossier-v2.4.0.md § "Backward Transitions: The Review-Rejection Family"
-         kitty-specs/backward-transition-contract-01KRV52C/contracts/backward-transition-family.md
-    """
-
-    def test_forced_backward_without_reason_rejected(self, from_lane: str) -> None:
-        """force=True + reason=None MUST raise Pydantic ValidationError at model time."""
-        with pytest.raises(pydantic.ValidationError, match="force=True requires"):
-            StatusTransitionPayload.model_validate(
-                {
-                    **VALID_TRANSITION_DATA,
-                    "from_lane": from_lane,
-                    "to_lane": "planned",
-                    "force": True,
-                    "reason": None,
-                }
-            )
-
-    def test_forced_backward_with_empty_reason_rejected(self, from_lane: str) -> None:
-        """force=True + reason="" MUST raise Pydantic ValidationError at model time."""
-        with pytest.raises(pydantic.ValidationError, match="force=True requires"):
-            StatusTransitionPayload.model_validate(
-                {
-                    **VALID_TRANSITION_DATA,
-                    "from_lane": from_lane,
-                    "to_lane": "planned",
-                    "force": True,
-                    "reason": "",
-                }
-            )
+    event = _make_event("01HV0000000000000000000R01", "WP01", None, "planned", 1)
+    payload = {**event.payload, "force": True, "reason": reason}
+    result = reduce_status_events([event.model_copy(update={"payload": payload})])
+    assert result.anomalies == [] and result.wp_states["WP01"].current_lane == "planned"
+    row = {
+        "event_id": "01HV0000000000000000000R01",
+        "mission_slug": "test-feature",
+        "wp_id": "WP01",
+        "from_lane": None,
+        "to_lane": "planned",
+        "at": "2026-01-01T00:00:00+00:00",
+        "actor": "a",
+        "force": True,
+        "reason": reason,
+        "execution_mode": "worktree",
+        "definition": DEFINITION,
+    }
+    state = diary_reduce([row])
+    assert state.work_packages["WP01"]["lane"] == "planned" and state.anomalies == []

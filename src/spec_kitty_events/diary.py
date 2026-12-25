@@ -96,13 +96,11 @@ __all__ = [
     "StatusEvent",
     "SubtaskStatus",
     "SubtaskValue",
-    "TERMINAL_SUBTASK_STATUSES",
     "VerificationResult",
     "WPInnerStateDelta",
     "actor_identity_str",
     "assert_safe_path_segment",
     "decode_actor",
-    "is_terminal_subtask",
     "mission_identity_fields",
     "mission_number_from_slug",
     "open_state_name",
@@ -223,18 +221,8 @@ class SubtaskStatus(str, Enum):
 #: Published forward-looking alias for a subtask's status value.
 SubtaskValue: TypeAlias = SubtaskStatus
 
-#: A subtask's status vocabulary (:class:`SubtaskStatus`). A subtask is "done" when its status is ``DONE``.
+#: A subtask's status vocabulary (:class:`SubtaskStatus`).
 Status: TypeAlias = SubtaskStatus
-
-#: Subtask statuses after which no further work is expected.
-TERMINAL_SUBTASK_STATUSES: frozenset[SubtaskStatus] = frozenset(
-    {SubtaskStatus.DONE, SubtaskStatus.SKIPPED}
-)
-
-
-def is_terminal_subtask(value: SubtaskStatus) -> bool:
-    """Return ``True`` iff ``value`` is ``done`` or ``skipped``."""
-    return value in TERMINAL_SUBTASK_STATUSES
 
 
 # ---------------------------------------------------------------------------

@@ -73,11 +73,12 @@ def test_no_lane_keyed_rule_applies_to_a_referenced_payload() -> None:
         )
 
 
-def test_force_still_needs_a_reason() -> None:
-    with pytest.raises(ValidationError, match="reason"):
-        StatusTransitionPayload.model_validate(
-            _payload("open", "investigating", definition=DEFINITION, force=True)
-        )
+def test_force_needs_no_reason() -> None:
+    """Events records force and reason as written (Operator ruling, 2026-12-25)."""
+    payload = StatusTransitionPayload.model_validate(
+        _payload("open", "investigating", definition=DEFINITION, force=True)
+    )
+    assert payload.force is True and payload.reason is None
 
 
 def test_referenced_payloads_fold_by_continuity_only() -> None:

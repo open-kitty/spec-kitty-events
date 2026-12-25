@@ -6,17 +6,16 @@ section: Breaking
   - **Status diary** (`diary.reduce`/`reduce_parsed`): referenced rows fold by record-level continuity only.
     - A row whose `from_lane` is not the state the record holds (`null` standing for none) is not applied. It is reported in the new `State.anomalies`, which appears only when non-empty and is ordered independently of the input.
     - Referenced rows get no terminal set, rollback family, approval lift, seed authority, `force` exemption or lane-keyed slot rule.
-    - A disagreeing duplicate id among referenced rows, or in a Work Package's continuity region, keeps the canonical-minimum row and reports the others.
+    - A disagreeing duplicate id keeps the canonical-minimum row and reports the others.
     - The per-WP slot carries the state as written and its `definition`.
     - These record semantics are interim, pending Wayfinder's open item on missing predecessors, duplicates and competing writes.
-  - **12.x rows**: a row without `definition` (absent or `null`) is read under the fixed implicit reference `{spec-kitty-incumbent-lanes, null, events-12}` (`diary.IMPLICIT_DEFINITION`). It keeps the closed `Lane` and folds with this release's rules, unchanged. A Work Package switches to continuity only at its first referenced row. `definition` is optional on the wire only so that existing logs stay readable; Core writes it on every new row. Every golden, fold-differential case, upcast case and fixture committed before this change is byte-identical.
+  - **12.x rows**: #396, in this release, makes `definition` required and refuses a log holding a row without it (`EVENTS_12_LOG`); the implicit reference, the mixed-log bridge and the 12.x goldens that #377 first kept are gone.
   - **`WPStatusChanged`**:
     - `StatusTransitionPayload.definition` (`DefinitionReference`) is added.
     - No transition rule applies to a referenced payload, and the `approved`/`done` evidence rule does not run on it. (`validate_transition`, which first reported this as `judged=False`, is removed in this release by #394.)
-    - `reduce_status_events` folds by continuity only from a WP's first referenced payload, against the state held as it folds. A competing write at one clock is reported, as is a disagreeing referenced duplicate.
-    - The payload and `WPState` serialize `definition` only when set, so 12.x dumps and validation errors are unchanged. One exception: `strict=True` validation no longer refuses a 12.x lane given as a string.
-    - The regenerated `status_transition_payload.schema.json` keeps the closed enum unless `definition` is set.
-  - Fixtures: replay goldens `status-diary-referenced-{research-inquiry,anomalies,mixed-log}` (in `status_diary/referenced/`), and `wp-status-changed-referenced-{open-states,first-row}-valid` and `wp-status-changed-{unreferenced-open-state,referenced-malformed-definition}-invalid`.
+    - `reduce_status_events` folds by continuity only, against the state held as it folds. A competing write at one clock is reported, as is a disagreeing duplicate.
+    - `definition` is required by #396 in this release, and the schema has no closed-enum branch.
+  - Fixtures: replay goldens `status-diary-referenced-{research-inquiry,anomalies}` (in `status_diary/referenced/`), and `wp-status-changed-referenced-{open-states,first-row}-valid` and `wp-status-changed-referenced-malformed-definition-invalid` (#396 removes `-mixed-log` and renames `-unreferenced-open-state-invalid` to `-without-definition-invalid`).
   - **Known gaps**:
     - The CloudEvents `lane.transitioned.v1` contract is unchanged, so the published persisted diary-row schema refuses a referenced row. The upcaster maps such a row without an issue, and only `validate_cloudevent` refuses the result.
-    - The Events services are unchanged. The read service treats a referenced row that uses an open name or a `null` `from_lane` as unusable (a request refuses the ledger, a stream skips the row silently), and folds one that uses only `Lane` names with the 12.x rules. `PORTED_EVENTS_VERSION` attests parity for rows without `definition` only.
+    - The Events services are unchanged. The read service treats a referenced row that uses an open name or a `null` `from_lane` as unusable (a request refuses the ledger, a stream skips the row silently), and folds one that uses only `Lane` names with the 12.x rules. Until #387 lands, `PORTED_EVENTS_VERSION` attests no parity with the 13.0.0 package (see #396).

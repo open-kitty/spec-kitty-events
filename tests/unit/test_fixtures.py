@@ -127,7 +127,6 @@ INVALID_EVENT_FILES = [
     # teamspace-event-contract-foundation-01KQHDE4 promoted `in_review` to
     # the canonical Lane vocabulary, so this fixture no longer represents
     # an invalid case. Fixture cleanup is owned by WP05.
-    ("events/invalid/wp_status_changed_force_no_reason.json", "WPStatusChanged"),
     ("events/invalid/gate_failed_invalid_conclusion.json", "GateFailed"),
     ("events/invalid/wp_created_missing_title.json", "WPCreated"),
     ("events/invalid/project_initialized_missing_actor.json", "ProjectInitialized"),
@@ -171,13 +170,12 @@ class TestInvalidEventFixtures:
         fields = [v.field for v in result.model_violations]
         assert "lamport_clock" in fields
 
-    def test_force_no_reason_error_message(self) -> None:
-        full = _FIXTURES_DIR / "events/invalid/wp_status_changed_force_no_reason.json"
+    def test_a_forced_payload_without_reason_is_recorded(self) -> None:
+        """Events never refuses a row because of force or reason (Operator, 2026-12-25)."""
+        full = _FIXTURES_DIR / "edge_cases/valid/wp_status_changed_forced_without_reason.json"
         with open(full, encoding="utf-8") as f:
             data = json.load(f)
-        result = validate_event(data, "WPStatusChanged")
-        messages = [v.message for v in result.model_violations]
-        assert any("reason" in m.lower() for m in messages)
+        assert validate_event(data, "WPStatusChanged").valid
 
 
 # ---------------------------------------------------------------------------
@@ -400,7 +398,9 @@ class TestLoadFixtures:
         # BuildHeartbeat) closing the fixture-breadth gap of #132.
         # - 1 in 13.0.0 (#396): the closed-lane-vocabulary fixture
         # (wp_status_changed_invalid_lane) went with the closed vocabulary.
-        assert len(invalid_cases) == 20
+        # - 1 in 13.0.0 (#396): wp_status_changed_force_no_reason became a valid
+        # edge case (Events records force and reason as written).
+        assert len(invalid_cases) == 19
 
     def test_fixture_case_has_payload(self) -> None:
         cases = load_fixtures("events")
