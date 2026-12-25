@@ -104,16 +104,11 @@ class ValidationError(BaseModel):
 def transition_error_to_validation_error(err: "TransitionError") -> ValidationError:
     """Convert a :class:`TransitionError` into a structured ``ValidationError``.
 
-    A ``TransitionError`` carries a tuple of human-readable violation strings.
-    Every violation produced by ``validate_transition`` in ``status.py`` is a
-    statement about either:
-
-    * an illegal lane move (e.g. "Transition X -> Y is not allowed"), or
-    * a guard condition tied to lane semantics (terminal lane exit without
-      ``force``, missing ``review_ref``, missing ``reason``).
-
-    All of these are lane-vocabulary violations; the closed-enum mapping is
-    therefore :data:`ValidationErrorCode.UNKNOWN_LANE`.
+    A ``TransitionError`` carries a tuple of human-readable violation strings,
+    each a statement about a lane move or a guard tied to lane semantics. The
+    package itself raises none since 13.0.0 (#394, no lane rules here); the
+    producer that refused the move supplies them. The closed-enum mapping is
+    :data:`ValidationErrorCode.UNKNOWN_LANE`.
 
     Raises:
         ValueError: if ``err`` carries no violations to summarize. The closed

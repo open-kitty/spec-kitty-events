@@ -17,13 +17,11 @@ from spec_kitty_events import (
     ReviewVerdict,
     StatusTransitionPayload,
     TransitionError,
-    TransitionValidationResult,
     VerificationEntry,
     dedup_events,
     normalize_lane,
     reduce_status_events,
     status_event_sort_key,
-    validate_transition,
     DISPLAY_LANES,
     LANE_ALIASES,
     NON_DISPLAY_LANES,
@@ -31,11 +29,6 @@ from spec_kitty_events import (
     WP_STATUS_CHANGED,
     SpecKittyEventsError,
     ValidationError,
-)
-from spec_kitty_events.status import (
-    _ALLOWED_TRANSITIONS,
-    _REVIEW_REJECTION_FAMILY,
-    _is_review_rejection_pair,
 )
 
 
@@ -625,9 +618,7 @@ class TestGenesisLane:
     """The genesis non-display origin lane (added in 6.0.0).
 
     An unseeded work-package derives as ``genesis`` until ``finalize-tasks``
-    seeds it to ``planned``. ``genesis`` is producer-side only; the only legal
-    edges out of it are ``genesis -> planned`` (the seed) and
-    ``genesis -> canceled``.
+    seeds it to ``planned``. ``genesis`` is producer-side only.
     """
 
     def test_genesis_is_an_enum_member(self) -> None:
@@ -642,26 +633,6 @@ class TestGenesisLane:
         assert Lane.GENESIS not in DISPLAY_LANES
         assert DISPLAY_LANES == tuple(lane for lane in Lane if lane is not Lane.GENESIS)
 
-    def test_genesis_to_planned_is_valid(self) -> None:
-        """The finalize-tasks seed is a first-class allowed transition."""
-        result = validate_transition(_make_payload(from_lane=Lane.GENESIS, to_lane=Lane.PLANNED))
-        assert result.valid is True, result.violations
-        assert (Lane.GENESIS, Lane.PLANNED) in _ALLOWED_TRANSITIONS
-
-    def test_genesis_to_canceled_is_valid(self) -> None:
-        result = validate_transition(_make_payload(from_lane=Lane.GENESIS, to_lane=Lane.CANCELED))
-        assert result.valid is True, result.violations
-
-    def test_genesis_to_claimed_is_rejected(self) -> None:
-        """Genesis may only be seeded to planned, never claimed directly."""
-        result = validate_transition(_make_payload(from_lane=Lane.GENESIS, to_lane=Lane.CLAIMED))
-        assert result.valid is False
-
-    def test_transition_into_genesis_is_rejected(self) -> None:
-        """No lane transitions *into* genesis; it is an origin-only state."""
-        result = validate_transition(_make_payload(from_lane=Lane.PLANNED, to_lane=Lane.GENESIS))
-        assert result.valid is False
-
     def test_genesis_maps_to_planned_in_sync_v1_and_v2(self) -> None:
         from spec_kitty_events.status import (
             SyncLaneV1,
@@ -672,360 +643,6 @@ class TestGenesisLane:
 
         assert canonical_to_sync_v1(Lane.GENESIS) is SyncLaneV1.PLANNED
         assert canonical_to_sync_v2(Lane.GENESIS) is SyncLaneV2.PLANNED
-
-
-# ---------------------------------------------------------------------------
-# TransitionValidationResult
-# ---------------------------------------------------------------------------
-
-
-class TestTransitionValidationResult:
-    """Test TransitionValidationResult dataclass."""
-
-    def test_valid_result(self) -> None:
-        r = TransitionValidationResult(valid=True)
-        assert r.valid is True
-        assert r.violations == ()
-
-    def test_invalid_result_with_violations(self) -> None:
-        r = TransitionValidationResult(valid=False, violations=("bad",))
-        assert r.valid is False
-        assert r.violations == ("bad",)
-
-    def test_frozen(self) -> None:
-        r = TransitionValidationResult(valid=True)
-        with pytest.raises(AttributeError):
-            r.valid = False  # type: ignore[misc]
-
-
-# ---------------------------------------------------------------------------
-# Transition matrix — legal transitions
-# ---------------------------------------------------------------------------
-
-
-class TestTransitionMatrix:
-    """Every legal transition should be accepted."""
-
-    @pytest.mark.parametrize(
-        "from_lane,to_lane,kwargs",
-        [
-            (None, Lane.PLANNED, {}),
-            (Lane.PLANNED, Lane.CLAIMED, {}),
-            (Lane.CLAIMED, Lane.IN_PROGRESS, {}),
-            (Lane.IN_PROGRESS, Lane.FOR_REVIEW, {}),
-            (
-                Lane.IN_PROGRESS,
-                Lane.APPROVED,
-                {"evidence": None},
-            ),
-            (Lane.FOR_REVIEW, Lane.IN_REVIEW, {}),
-            (
-                Lane.IN_REVIEW,
-                Lane.APPROVED,
-                {"evidence": None},
-            ),
-            (
-                Lane.IN_REVIEW,
-                Lane.DONE,
-                {"evidence": None},  # placeholder, replaced below
-            ),
-            (
-                Lane.APPROVED,
-                Lane.DONE,
-                {"evidence": None},
-            ),
-            (
-                Lane.IN_REVIEW,
-                Lane.IN_PROGRESS,
-                {"review_ref": "PR#42"},
-            ),
-            # for_review -> in_progress is not an unforced core edge (D4); forced it is valid.
-            (
-                Lane.FOR_REVIEW,
-                Lane.IN_PROGRESS,
-                {"review_ref": "PR#42", "force": True, "reason": "rework needed"},
-            ),
-            (
-                Lane.FOR_REVIEW,
-                Lane.PLANNED,
-                {
-                    "review_ref": "feedback://WP01",
-                    "force": True,
-                    "reason": "backward rewind: for_review -> planned",
-                },
-            ),
-            (
-                Lane.APPROVED,
-                Lane.IN_PROGRESS,
-                {"review_ref": "feedback://WP01"},
-            ),
-            (
-                Lane.APPROVED,
-                Lane.PLANNED,
-                {
-                    "review_ref": "feedback://WP01",
-                    "force": True,
-                    "reason": "backward rewind: approved -> planned",
-                },
-            ),
-            (
-                Lane.IN_PROGRESS,
-                Lane.PLANNED,
-                {"force": True, "reason": "Reassigning"},
-            ),
-            (Lane.BLOCKED, Lane.IN_PROGRESS, {}),
-            (Lane.PLANNED, Lane.BLOCKED, {}),
-            (Lane.IN_PROGRESS, Lane.CANCELED, {}),
-        ],
-        ids=[
-            "initial",
-            "claim",
-            "start",
-            "submit",
-            "approve-direct",
-            "claim-review",
-            "approve-from-review",
-            "done-from-review",
-            "merge-approved",
-            "rollback",
-            "rollback-forced-from-for-review",
-            "reject-from-review",
-            "reopen-approved",
-            "reject-approved",
-            "abandon",
-            "unblock",
-            "block",
-            "cancel",
-        ],
-    )
-    def test_legal_transition(
-        self,
-        from_lane: Lane | None,
-        to_lane: Lane,
-        kwargs: dict,  # type: ignore[type-arg]
-    ) -> None:
-        # Special handling for DONE which needs real evidence
-        if to_lane in {Lane.APPROVED, Lane.DONE}:
-            kwargs["evidence"] = _make_evidence()
-        payload = _make_payload(from_lane=from_lane, to_lane=to_lane, **kwargs)
-        result = validate_transition(payload)
-        assert result.valid is True, f"Expected valid, got violations: {result.violations}"
-
-
-# ---------------------------------------------------------------------------
-# All illegal transitions
-# ---------------------------------------------------------------------------
-
-
-def _build_legal_set() -> set[tuple[Lane | None, Lane]]:
-    """Build the full set of legal (from, to) pairs including dynamic ones."""
-    legal: set[tuple[Lane | None, Lane]] = set(_ALLOWED_TRANSITIONS)
-    non_terminal = [lane for lane in Lane if lane not in TERMINAL_LANES]
-    for src in non_terminal:
-        legal.add((src, Lane.BLOCKED))
-        legal.add((src, Lane.CANCELED))
-    return legal
-
-
-class TestIllegalTransitions:
-    """Every transition NOT in the legal set should be rejected."""
-
-    def test_all_illegal_transitions(self) -> None:
-        legal = _build_legal_set()
-        all_sources: list[Lane | None] = [None] + list(Lane)
-        illegal_count = 0
-        for src in all_sources:
-            for dst in Lane:
-                if (src, dst) in legal:
-                    continue
-                # Build payload — some combos need special handling
-                # Skip combos that would fail Pydantic validation
-                # (e.g. force without reason, done without evidence)
-                kwargs: dict[str, object] = {
-                    "from_lane": src,
-                    "to_lane": dst,
-                }
-                if dst in {Lane.APPROVED, Lane.DONE}:
-                    kwargs["evidence"] = _make_evidence()
-                payload = _make_payload(**kwargs)  # type: ignore[arg-type]
-                result = validate_transition(payload)
-                assert result.valid is False, (
-                    f"Expected ({src} -> {dst}) to be rejected but it was accepted"
-                )
-                illegal_count += 1
-        # Sanity: we tested at least some illegal combos
-        assert illegal_count > 0
-
-
-# ---------------------------------------------------------------------------
-# Guard conditions
-# ---------------------------------------------------------------------------
-
-
-class TestGuardConditions:
-    """Test guard conditions on transitions."""
-
-    def test_for_review_to_in_progress_without_review_ref(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.FOR_REVIEW,
-            to_lane=Lane.IN_PROGRESS,
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert any("review_ref" in v for v in result.violations)
-
-    def test_for_review_to_in_progress_with_review_ref(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.FOR_REVIEW,
-            to_lane=Lane.IN_PROGRESS,
-            review_ref="PR#42",
-            force=True,
-            reason="rework needed",
-        )
-        result = validate_transition(payload)
-        assert result.valid is True
-
-    def test_unforced_for_review_to_in_progress_reports_edge_violation(self) -> None:
-        """D4: for_review -> in_progress is not a core edge; review_ref alone is not enough."""
-        payload = _make_payload(
-            from_lane=Lane.FOR_REVIEW,
-            to_lane=Lane.IN_PROGRESS,
-            review_ref="PR#42",
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert result.violations == (
-            f"Transition {Lane.FOR_REVIEW} -> {Lane.IN_PROGRESS} is not allowed",
-        )
-
-    def test_unforced_for_review_to_planned_reports_edge_rejection_and_review_ref(self) -> None:
-        """D4: unforced for_review -> planned reports the edge, the family and review_ref."""
-        payload = _make_payload(
-            from_lane=Lane.FOR_REVIEW,
-            to_lane=Lane.PLANNED,
-            reason="not ready",
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert result.violations == (
-            "review-rejection rollback for_review -> planned requires force=True",
-            f"Transition {Lane.FOR_REVIEW} -> {Lane.PLANNED} is not allowed",
-            "for_review -> planned requires review_ref",
-        )
-
-    def test_for_review_to_in_progress_with_blank_review_ref(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.FOR_REVIEW,
-            to_lane=Lane.IN_PROGRESS,
-            review_ref="   ",
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert any("review_ref" in v for v in result.violations)
-
-    def test_in_progress_to_planned_without_reason(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.IN_PROGRESS,
-            to_lane=Lane.PLANNED,
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert any("reason" in v for v in result.violations)
-
-    def test_approved_to_planned_without_review_ref(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.APPROVED,
-            to_lane=Lane.PLANNED,
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert any("review_ref" in v for v in result.violations)
-
-    def test_approved_to_in_progress_with_review_ref(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.APPROVED,
-            to_lane=Lane.IN_PROGRESS,
-            review_ref="feedback://WP01",
-        )
-        result = validate_transition(payload)
-        assert result.valid is True
-
-    def test_in_progress_to_planned_with_reason(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.IN_PROGRESS,
-            to_lane=Lane.PLANNED,
-            force=True,
-            reason="Reassigning to another agent",
-        )
-        result = validate_transition(payload)
-        assert result.valid is True
-
-    def test_in_progress_to_planned_with_blank_reason(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.IN_PROGRESS,
-            to_lane=Lane.PLANNED,
-            reason="  ",
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert any("reason" in v for v in result.violations)
-
-    def test_force_exit_from_done(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.DONE,
-            to_lane=Lane.IN_PROGRESS,
-            force=True,
-            reason="Reopening",
-        )
-        result = validate_transition(payload)
-        assert result.valid is True
-
-    def test_force_exit_from_canceled(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.CANCELED,
-            to_lane=Lane.PLANNED,
-            force=True,
-            reason="Un-canceling",
-        )
-        result = validate_transition(payload)
-        assert result.valid is True
-
-    def test_no_force_exit_from_done(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.DONE,
-            to_lane=Lane.IN_PROGRESS,
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert any("terminal" in v for v in result.violations)
-
-    def test_force_allows_nonstandard_transition(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.PLANNED,
-            to_lane=Lane.FOR_REVIEW,
-            force=True,
-            reason="Skip",
-        )
-        result = validate_transition(payload)
-        assert result.valid is True
-
-    def test_multiple_violations_collected(self) -> None:
-        # DONE -> IN_PROGRESS without force: terminal violation + matrix violation
-        payload = _make_payload(
-            from_lane=Lane.DONE,
-            to_lane=Lane.IN_PROGRESS,
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert len(result.violations) > 1
-
-    def test_self_transition_rejected(self) -> None:
-        payload = _make_payload(
-            from_lane=Lane.PLANNED,
-            to_lane=Lane.PLANNED,
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
 
 
 # ---------------------------------------------------------------------------
@@ -1209,8 +826,12 @@ class TestReduceStatusEvents:
         assert result.anomalies == []
         assert result.event_count == 7
 
-    def test_unforced_for_review_to_done_in_log_becomes_anomaly(self) -> None:
-        """D4: reduce_status_events follows core's edge graph; for_review -> done is not an edge."""
+    def test_a_continuing_record_folds_whatever_the_move(self) -> None:
+        """13.0.0 (#394): the reducer folds the record and judges no move.
+
+        ``for_review -> done`` is off core's 12.x edge graph; it continues the
+        lane held, so it applies.
+        """
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
         evidence = _make_evidence()
         steps = [
@@ -1242,9 +863,9 @@ class TestReduceStatusEvents:
             )
         )
         result = reduce_status_events(events)
-        assert [a.event_id for a in result.anomalies] == ["01HV00000000000000000D0009"]
-        assert "is not allowed" in result.anomalies[0].reason
-        assert result.wp_states["WP01"].current_lane == Lane.FOR_REVIEW
+        assert result.anomalies == []
+        assert result.wp_states["WP01"].current_lane == Lane.DONE
+        assert result.wp_states["WP01"].evidence == evidence
 
     def test_reducer_preserves_approved_without_done(self) -> None:
         base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -1343,27 +964,6 @@ class TestReduceStatusEvents:
         result = reduce_status_events([event])
         assert result.wp_states == {}
         assert result.event_count == 0
-
-    def test_invalid_transition_flagged(self) -> None:
-        """Jump planned -> done without force/evidence -> anomaly."""
-        base_t = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        # First set up WP01 at PLANNED
-        e1 = _make_event(
-            "01HV0000000000000000000001", "WP01", None, Lane.PLANNED, 1, timestamp=base_t
-        )
-        # Try illegal jump: planned -> for_review (skipping claimed/in_progress)
-        e2 = _make_event(
-            "01HV0000000000000000000002",
-            "WP01",
-            Lane.PLANNED,
-            Lane.FOR_REVIEW,
-            2,
-            timestamp=base_t + timedelta(seconds=1),
-        )
-        result = reduce_status_events([e1, e2])
-        assert len(result.anomalies) == 1
-        assert result.anomalies[0].wp_id == "WP01"
-        assert result.wp_states["WP01"].current_lane == Lane.PLANNED
 
     def test_malformed_payload_records_anomaly(self) -> None:
         event = Event(
@@ -2003,51 +1603,12 @@ _REVIEW_REJECTION_FAMILY_LANES = ["in_progress", "for_review", "in_review", "app
 
 @pytest.mark.parametrize("from_lane", _REVIEW_REJECTION_FAMILY_LANES)
 class TestReviewRejectionFamily:
-    """Contract behavior for the review-rejection transition family.
+    """Form rules the model keeps for a forced review-rejection family member.
 
     See: src/spec_kitty_events/status.py module docstring
          docs/consumer-contract-dossier-v2.4.0.md § "Backward Transitions: The Review-Rejection Family"
          kitty-specs/backward-transition-contract-01KRV52C/contracts/backward-transition-family.md
     """
-
-    def test_forced_backward_with_reason_accepted(self, from_lane: str) -> None:
-        """force=True + non-empty reason MUST yield a valid transition result.
-
-        ``review_ref`` is optional for the force-required review-rejection
-        family when ``force=True`` and ``reason`` is populated.
-        """
-        payload = StatusTransitionPayload(
-            **{
-                **VALID_TRANSITION_DATA,
-                "from_lane": from_lane,
-                "to_lane": "planned",
-                "force": True,
-                "reason": f"backward rewind: {from_lane} -> planned",
-            }
-        )
-        result = validate_transition(payload)
-        assert result.valid is True, (
-            f"Expected forced {from_lane} -> planned to be valid; violations: {result.violations}"
-        )
-        assert result.violations == ()
-
-    def test_unforced_backward_rejected(self, from_lane: str) -> None:
-        """force=False backward into planned MUST be rejected by validate_transition()."""
-        payload = StatusTransitionPayload(
-            **{
-                **VALID_TRANSITION_DATA,
-                "from_lane": from_lane,
-                "to_lane": "planned",
-                "force": False,
-                "reason": None,
-            }
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        assert len(result.violations) >= 1
-        assert any("force" in v or from_lane in v for v in result.violations), (
-            f"Expected violation to mention 'force' or '{from_lane}'; got: {result.violations}"
-        )
 
     def test_forced_backward_without_reason_rejected(self, from_lane: str) -> None:
         """force=True + reason=None MUST raise Pydantic ValidationError at model time."""
@@ -2074,169 +1635,3 @@ class TestReviewRejectionFamily:
                     "reason": "",
                 }
             )
-
-    def test_unforced_rollback_with_evidence_needs_force_only_off_the_core_edges(
-        self, from_lane: str
-    ) -> None:
-        """With ``reason`` and ``review_ref`` populated, the three members that are
-        core edges are valid unforced. ``for_review -> planned`` is not a core edge:
-        it is rejected, and its violation names ``force=True`` AND the family name
-        ``review-rejection`` so consumers can route on either substring.
-        """
-        payload = StatusTransitionPayload(
-            **{
-                **VALID_TRANSITION_DATA,
-                "from_lane": from_lane,
-                "to_lane": "planned",
-                "force": False,
-                "reason": f"backward rewind: {from_lane} -> planned",
-                "review_ref": (
-                    f"feedback://mission-review-rejection-family/WP01/"
-                    f"20260518T120000Z-{from_lane}.md"
-                ),
-            }
-        )
-        result = validate_transition(payload)
-        if from_lane == "for_review":
-            assert result.valid is False
-            assert any("force=True" in v and "review-rejection" in v for v in result.violations), (
-                f"Expected a violation containing both 'force=True' and "
-                f"'review-rejection'; got: {result.violations}"
-            )
-        else:
-            assert result.valid is True, (
-                f"Expected unforced {from_lane} -> planned with evidence to be valid; "
-                f"violations: {result.violations}"
-            )
-
-    def test_unforced_rollback_without_its_evidence_is_rejected(self, from_lane: str) -> None:
-        """Dropping ``force`` did not drop the evidence: an unforced rejection out of
-        a review lane needs ``review_ref``, and out of ``in_progress`` a ``reason``.
-        """
-        payload = StatusTransitionPayload(
-            **{
-                **VALID_TRANSITION_DATA,
-                "from_lane": from_lane,
-                "to_lane": "planned",
-                "force": False,
-                "reason": None,
-                "review_ref": None,
-            }
-        )
-        result = validate_transition(payload)
-        assert result.valid is False
-        needed = "requires reason" if from_lane == "in_progress" else "requires review_ref"
-        assert any(needed in v for v in result.violations), result.violations
-
-    def test_forced_rollback_with_reason_is_accepted(self, from_lane: str) -> None:
-        """force=True + reason + review_ref is valid for every family member."""
-        payload = StatusTransitionPayload(
-            **{
-                **VALID_TRANSITION_DATA,
-                "from_lane": from_lane,
-                "to_lane": "planned",
-                "force": True,
-                "reason": f"backward rewind: {from_lane} -> planned",
-                "review_ref": (
-                    f"feedback://mission-review-rejection-family/WP01/"
-                    f"20260518T120000Z-{from_lane}.md"
-                ),
-            }
-        )
-        result = validate_transition(payload)
-        assert result.valid is True, (
-            f"Expected forced {from_lane} -> planned to be valid; violations: {result.violations}"
-        )
-
-
-def test_bootstrap_planned_is_not_review_rejection() -> None:
-    """Bootstrap-planned (from_lane=None, to_lane=planned, force=True) MUST
-    remain valid and MUST NOT surface a ``force=True`` family-guard violation.
-    """
-    payload = StatusTransitionPayload(
-        **{
-            **VALID_TRANSITION_DATA,
-            "from_lane": None,
-            "to_lane": "planned",
-            "force": True,
-            "reason": "bootstrap-planned: initial seeding",
-        }
-    )
-    result = validate_transition(payload)
-    assert result.valid is True, f"Bootstrap-planned must validate; violations: {result.violations}"
-    assert not any("force=True" in v for v in result.violations), (
-        f"Bootstrap-planned must not surface a force=True family violation; "
-        f"got: {result.violations}"
-    )
-
-
-def test_is_review_rejection_pair_helper() -> None:
-    """Predicate sanity: family members True, bootstrap and forward pairs False."""
-    assert _is_review_rejection_pair(None, Lane.PLANNED) is False
-    assert _is_review_rejection_pair(Lane.PLANNED, Lane.CLAIMED) is False
-    assert _is_review_rejection_pair(Lane.IN_PROGRESS, Lane.PLANNED) is True
-    assert _is_review_rejection_pair(Lane.FOR_REVIEW, Lane.PLANNED) is True
-    assert _is_review_rejection_pair(Lane.IN_REVIEW, Lane.PLANNED) is True
-    assert _is_review_rejection_pair(Lane.APPROVED, Lane.PLANNED) is True
-
-
-def test_review_rejection_family_has_exactly_four_pairs() -> None:
-    """FR-004: the family is exactly these four ordered pairs, no more, no fewer.
-
-    A new pair being added without explicit spec amendment widens the
-    contract silently; this assertion makes that drift visible at test time.
-    """
-    assert len(_REVIEW_REJECTION_FAMILY) == 4, (
-        f"FR-004 says exactly 4 pairs; got {len(_REVIEW_REJECTION_FAMILY)}: "
-        f"{sorted(_REVIEW_REJECTION_FAMILY)}"
-    )
-    assert _REVIEW_REJECTION_FAMILY == frozenset(
-        {
-            (Lane.IN_PROGRESS, Lane.PLANNED),
-            (Lane.FOR_REVIEW, Lane.PLANNED),
-            (Lane.IN_REVIEW, Lane.PLANNED),
-            (Lane.APPROVED, Lane.PLANNED),
-        }
-    )
-
-
-class TestReviewRefGatedRewindFamily:
-    """Pin validate_transition() outcomes against the pre-#48 guard expression."""
-
-    @pytest.mark.parametrize("force", [False, True])
-    @pytest.mark.parametrize("review_ref", [None, "ref://x"])
-    @pytest.mark.parametrize("to_lane", list(Lane))
-    @pytest.mark.parametrize("from_lane", [None, *Lane])
-    def test_review_ref_guard_matches_frozen_rule(
-        self, from_lane: Lane | None, to_lane: Lane, review_ref: str | None, force: bool
-    ) -> None:
-        data = {
-            **VALID_TRANSITION_DATA,
-            "from_lane": from_lane.value if from_lane else None,
-            "to_lane": to_lane.value,
-            "force": force,
-            "reason": "r",
-            "review_ref": review_ref,
-        }
-        try:
-            payload = StatusTransitionPayload(**data)
-        except pydantic.ValidationError:
-            pytest.skip("payload rejected by model")
-
-        # Frozen copy of the pre-#48 review_ref guard.
-        rejection = {
-            (Lane.IN_PROGRESS, Lane.PLANNED),
-            (Lane.FOR_REVIEW, Lane.PLANNED),
-            (Lane.IN_REVIEW, Lane.PLANNED),
-            (Lane.APPROVED, Lane.PLANNED),
-        }
-        frozen_required = (
-            from_lane in {Lane.FOR_REVIEW, Lane.IN_REVIEW, Lane.APPROVED}
-            and to_lane in {Lane.IN_PROGRESS, Lane.PLANNED}
-            and not (force and (from_lane, to_lane) in rejection)
-        )
-        expected = (
-            f"{from_lane.value if from_lane else 'None'} -> {to_lane.value} requires review_ref"
-        )
-        has_violation = expected in validate_transition(payload).violations
-        assert has_violation == (frozen_required and review_ref is None)

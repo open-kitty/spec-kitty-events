@@ -2,7 +2,7 @@
 title: Work and Status Events
 description: The work-package lane-transition family and the append-only status diary reducer that together track where every work package sits on the kanban board.
 doc_status: active
-updated: 2026-12-17T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -46,33 +46,19 @@ whether the transition happened in a `worktree` or `direct_repo`.
 `profile` is null; #263). Use `actor_label` for the canonical string form. See the [lane vocabulary](/api/lane-vocabulary/) for the full
 transition semantics.
 
-**Validation.** `validate_transition(payload)` returns a
-`TransitionValidationResult` describing whether a `from_lane` → `to_lane` move
-is permitted. Since 11.5.0 it checks core's lane machine (the unforced edges of
-`wp_state.py` in spec-kitty, plus the package's initial `None` → `planned`
-edge) and then the package's guard checks (`review_ref`, `reason` and evidence).
-A move back to `planned` out of `in_progress`, `in_review` or `approved` (the
-review-rejection family) needs no force; `for_review` → `planned` is not a core
-edge and does. The write service is the write authority; the
-package mirrors it. `force=True` bypasses the edge check, never the guards.
-
-| from | unforced targets |
-|---|---|
-| `genesis` | `planned`, `canceled` |
-| `planned` | `claimed`, `blocked`, `canceled` |
-| `claimed` | `in_progress`, `blocked`, `canceled` |
-| `in_progress` | `for_review`, `approved`, `planned`, `blocked`, `canceled` |
-| `for_review` | `in_review`, `blocked`, `canceled` |
-| `in_review` | `approved`, `done`, `in_progress`, `planned`, `blocked`, `canceled` |
-| `approved` | `done`, `in_progress`, `planned`, `blocked`, `canceled` |
-| `blocked` | `in_progress`, `canceled` |
-| `done`, `canceled` | none (terminal) |
-
-Moves off this graph, such as `for_review` → `done` or `for_review` →
-`in_progress`, need `force=True` with a reason.
+**No lane legality.** The package does not judge whether a move is
+permitted: since 13.0.0 `validate_transition` and the 12.x lane rules (core's
+edge graph, the terminal-lane, review-rejection, `review_ref` and `reason`
+guards) are removed, and `conformance.validate_event` checks a `WPStatusChanged`
+payload's form only (spec-kitty-events#394). Lifecycle legality belongs to core
+and the Charter-defined lifecycles. The form rules stay: a forced payload needs a
+non-empty `reason`, and one without `definition` moving into `approved` or `done`
+needs `evidence`.
 
 **Reducer.** `reduce_status_events` filters to `WPStatusChanged`, deduplicates,
-applies rollback-aware ordering, and folds into a frozen `ReducedStatus` — a
+applies rollback-aware ordering, and folds into a frozen `ReducedStatus`. A
+record applies when its `from_lane` continues the lane held (a forced 12.x
+record may skip that check); no move is judged. The result is a
 `wp_states` map of `wp_id` → `WPState` (current lane, last event id, last
 transition time, optional `DoneEvidence`), a list of `TransitionAnomaly`, an
 `event_count` and `last_processed_event_id`. This is the reducer the mission

@@ -2,7 +2,7 @@
 title: Lane vocabulary
 description: The canonical work-package Lane enum, the display subset, the producer-only genesis lane, and why changing the vocabulary is always a major version bump.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: API
 kind: Reference
 related:
@@ -38,8 +38,9 @@ boundary and never emit a non-canonical value.
 | `Lane.CANCELED` | `canceled` | yes |
 
 `genesis` is producer-side only: a work package with no recorded lane events derives as
-`genesis` until `finalize-tasks` seeds it to `planned`. Its only legal edges are
-`genesis -> planned` (the seed, no `force`) and `genesis -> canceled`.
+`genesis` until `finalize-tasks` seeds it to `planned`. In core's lane machine its only legal
+edges are `genesis -> planned` (the seed, no `force`) and `genesis -> canceled`; since 13.0.0
+the package enforces no edge (spec-kitty-events#394).
 
 ## Display versus validation
 

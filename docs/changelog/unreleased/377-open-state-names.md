@@ -12,7 +12,7 @@ section: Breaking
   - **12.x rows**: a row without `definition` (absent or `null`) is read under the fixed implicit reference `{spec-kitty-incumbent-lanes, null, events-12}` (`diary.IMPLICIT_DEFINITION`). It keeps the closed `Lane` and folds with this release's rules, unchanged. A Work Package switches to continuity only at its first referenced row. `definition` is optional on the wire only so that existing logs stay readable; Core writes it on every new row. Every golden, fold-differential case, upcast case and fixture committed before this change is byte-identical.
   - **`WPStatusChanged`**:
     - `StatusTransitionPayload.definition` (`DefinitionReference`) is added.
-    - On a referenced payload, `validate_transition` returns `valid=True` with the new `judged=False`: no transition rule was applied, and the move is not thereby permitted. A consumer that gates writes on `.valid` must read `judged`. The `approved`/`done` evidence rule does not run on it.
+    - No transition rule applies to a referenced payload, and the `approved`/`done` evidence rule does not run on it. (`validate_transition`, which first reported this as `judged=False`, is removed in this release by #394.)
     - `reduce_status_events` folds by continuity only from a WP's first referenced payload, against the state held as it folds. A competing write at one clock is reported, as is a disagreeing referenced duplicate.
     - The payload and `WPState` serialize `definition` only when set, so 12.x dumps and validation errors are unchanged. One exception: `strict=True` validation no longer refuses a 12.x lane given as a string.
     - The regenerated `status_transition_payload.schema.json` keeps the closed enum unless `definition` is set.

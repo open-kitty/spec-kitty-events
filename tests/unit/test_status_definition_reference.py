@@ -19,7 +19,6 @@ from spec_kitty_events.status import (
     Lane,
     StatusTransitionPayload,
     reduce_status_events,
-    validate_transition,
 )
 from spec_kitty_events.zeitgeist_attrs import from_zeitgeist_attrs, to_zeitgeist_attrs
 
@@ -75,14 +74,13 @@ def test_a_12x_payload_still_reads_lanes_and_aliases() -> None:
 
 
 def test_no_lane_keyed_rule_applies_to_a_referenced_payload() -> None:
-    """``done`` without evidence, out of a terminal lane, forced or not: valid under a definition."""
+    """``done`` without evidence, forced or not: well formed under a definition."""
     for extra in ({}, {"force": True, "reason": "override"}):
-        payload = StatusTransitionPayload.model_validate(
-            _payload("done", "planned", definition=DEFINITION, **extra)
+        StatusTransitionPayload.model_validate(
+            _payload("planned", "done", definition=DEFINITION, **extra)
         )
-        assert validate_transition(payload).valid
-    unreferenced = StatusTransitionPayload.model_validate(_payload("done", "planned"))
-    assert not validate_transition(unreferenced).valid
+    with pytest.raises(ValidationError, match="requires evidence"):
+        StatusTransitionPayload.model_validate(_payload("planned", "done"))
 
 
 def test_force_still_needs_a_reason() -> None:
@@ -145,17 +143,6 @@ def test_a_referenced_payload_crosses_the_zeitgeist_codec() -> None:
     assert attrs["to_lane"] == "accepted"
     assert attrs["definition.revision"] == DEFINITION["revision"]
     from_zeitgeist_attrs(WP_STATUS_CHANGED, attrs)
-
-
-def test_validate_transition_does_not_judge_a_referenced_payload() -> None:
-    payload = StatusTransitionPayload.model_validate(
-        _payload("investigating", "accepted", definition=DEFINITION)
-    )
-    result = validate_transition(payload)
-    assert (result.valid, result.judged) == (True, False)
-    assert validate_transition(
-        StatusTransitionPayload.model_validate(_payload(None, "planned"))
-    ).judged
 
 
 def test_a_12x_payload_dumps_without_definition_and_keeps_its_lane_errors() -> None:

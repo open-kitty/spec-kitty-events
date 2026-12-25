@@ -45,13 +45,15 @@ projections interpret without re-adjudicating. Until ADR-0008 is accepted, wayfi
 transition-legality role: it removes the fold's ranking of a rejection above an approval and adds
 no rule about which moves may happen. The rules it leaves or adds in the fold are stated below:
 the force exemption, the seed rules, the lane-named `approved -> X` ordering, and a
-verdict-consistency rule that compares lanes only for equality. The transition validation still
-held here is a remnant due for retirement, which a separate undertaking addresses.
+verdict-consistency rule that compares lanes only for equality. The transition validation that
+was still held here is removed in this release (#394, its own section below).
 
 ### What changed
 
 Breaking, accept boundary widened (`validate_transition`, and through it
-`conformance.validate_event("WPStatusChanged", ...)` and `reduce_status_events`):
+`conformance.validate_event("WPStatusChanged", ...)` and `reduce_status_events`; #394, in this
+release, then removes `validate_transition` and every lane rule, see
+[its section](#also-in-1300-validate_transition-and-the-12x-lane-rules-removed-breaking-api-and-accept-boundary-spec-kitty-events394)):
 
 - `in_progress -> planned` (with a `reason`), `in_review -> planned` and `approved -> planned`
   (each with a `review_ref`) are valid **without** `force`. They are edges of core's lane
@@ -149,9 +151,9 @@ ledgers of the services (12 more are malformed by design), one reduces different
   needs:
   - **Core keeps forcing rejections for now** (the Captain, 2026-12-18): "Retain Core's current
     forcing behaviour for now. This is an interim implementation arrangement, not a ratification
-    of the long-term semantics of force." Core's forcing currently follows `validate_transition`
-    (`_wire_contract_allows_force_free`), which accepts the three edges unforced on `13.0.0`, so
-    keeping it is part of core's move;
+    of the long-term semantics of force." Core's forcing currently follows the package's
+    `validate_transition` (`_wire_contract_allows_force_free`), which `13.0.0` removes (#394), so
+    core decides its forcing from its own lane machine as part of its move;
   - a pin across the second major (`>=13.0.0,<14`);
   - when the interim arrangement ends, a decision to write the three rejection edges unforced.
     Until then, the tests that assert `emit_force is True` on these edges keep holding only if
@@ -222,9 +224,9 @@ every log in which no transition breaks `from_lane` continuity.
   does not continue the lane with no log at all, as they did before `13.0.0`.
 - Rows that build on a dropped event fail continuity in turn, each with its own warning in the
   Python fold.
-- `validate_transition` still decides transition legality (edges, guards, the review-rejection
-  family), and the fold still orders a real `approved -> X` after its approval by lane name. Both
-  are part of the retirement undertaking.
+- The fold still orders a real `approved -> X` after its approval by lane name; that is part of
+  the retirement undertaking. `validate_transition`, which decided transition legality (edges,
+  guards, the review-rejection family), is removed in this release (#394).
 
 
 ### Also in `13.0.0`: open state names with a definition reference (breaking accept boundary; spec-kitty-events#377)
@@ -298,11 +300,10 @@ byte-identical.
     referenced slot, so a 12.x log's snapshot is unchanged.
 - **`WPStatusChanged`** (`status`):
   - `StatusTransitionPayload.definition` (`DefinitionReference`) is added;
-  - on a referenced payload, `validate_transition` returns `valid=True, judged=False`:
-    `TransitionValidationResult.judged` (new, `True` for every 12.x payload) says no transition
-    rule was applied, so `valid` means only that the model checked the form, never that the move
-    is permitted (ADR-0008 §3). The `approved`/`done` evidence rule does not run. `force=True`
-    still needs a `reason`;
+  - no transition rule applies to a referenced payload; the model checks its form only. The
+    `approved`/`done` evidence rule does not run. `force=True` still needs a `reason`. (#377 first
+    added `TransitionValidationResult.judged` to say so; #394, in this release, removed
+    `validate_transition` and the result type before any release carried them);
   - `reduce_status_events` folds a WP by continuity only from its first referenced payload, in
     its own order (Lamport clock first), and checks each such payload against the state the
     record holds as it folds, not against the concurrent group's snapshot. A mismatch is reported
@@ -376,9 +377,8 @@ Fixtures:
   repository cannot see whether that payload crosses the CLI↔SaaS boundary today. Before Core
   sends referenced payloads to SaaS, the central contract
   (`spec-kitty-saas/contracts/cli-saas-current-api.yaml`) must represent them.
-- **Consumers of `validate_transition`.** When `judged` is `False`, `valid` means that no rule
-  was applied, not that the move is permitted (Operator, 24 December 2026). A consumer that gates
-  writes on `.valid` must read `judged`.
+- **Consumers of `validate_transition`.** It is removed in this release (#394, below). No
+  release carried `judged`.
 - **Core.**
   - Core writes `definition` on every new transition and stops reading Events' terminal, rollback
     and approval semantics for referenced rows. It moves legality, guards and review/approval
@@ -525,6 +525,102 @@ said it will write no fact before both are released.
 - **No `override` fact type.** It waits on the Operator's ruling.
 
 Fixtures: the replay golden `status-diary-referenced-operational-facts` (and its `-output`).
+
+### Also in `13.0.0`: `validate_transition` and the 12.x lane rules removed (breaking API and accept boundary; spec-kitty-events#394)
+
+Ruled by the Operator on 25 December 2026: Events is a ledger and keeps no state logic; lifecycle
+legality belongs to Core and the Charter-defined lifecycles (open-kitty/wayfinder ADR-0008,
+proposed). On this function: "The SaaS system is gone and will not be maintained any longer. We
+will not provide backwards compatibility for an endeavour that has been shut down." There is
+therefore no deprecation period and no alias. `diary.reduce` stays, as the reconstruction of the
+record.
+
+**What changed**
+
+- **Removed from the Python package** (`spec_kitty_events.status`, and the top-level re-exports):
+  - `validate_transition` (also `spec_kitty_events.validate_transition`);
+  - `TransitionValidationResult` (also `spec_kitty_events.TransitionValidationResult`), with its
+    `judged` member, which #377 added earlier in this release;
+  - the private rule tables and helpers behind them: `_ALLOWED_TRANSITIONS` (the unforced edge
+    graph, mirroring core's lane machine at `512567ee` plus `None -> planned`),
+    `_REVIEW_REJECTION_FAMILY`, `_REVIEW_REF_GATED_REWINDS` and `_is_review_rejection_pair`.
+    They were never public, but core imports `_ALLOWED_TRANSITIONS` (below).
+
+  With them go every rule they applied to a 12.x payload: the unforced edge check, the
+  terminal-lane exit check, the review-rejection family guard (`for_review -> planned` needs
+  `force`), the `review_ref` guard on rewinds, and the `reason` guard on `in_progress -> planned`.
+- **The conformance gate checks form only.** `conformance.validate_event(payload,
+  "WPStatusChanged")` no longer runs a transition step after the model. It produces no
+  `ModelViolation(field="transition", violation_type="transition_rule")` any more, and no
+  message carrying the routing substrings `force=True`, `review-rejection`, `requires review_ref`,
+  `requires reason` or `is not allowed`. The registry of such steps (`_SEMANTIC_VALIDATORS`,
+  private) had no other entry and is gone. What the gate still checks, unchanged:
+  - the model: `extra="forbid"`; the closed `Lane` vocabulary (aliases included) on a payload
+    without `definition`, open state names with one; `force=True` needs a non-empty `reason`; a
+    payload without `definition` into `approved` or `done` needs `evidence`;
+  - the JSON Schema (`status_transition_payload.schema.json`, unchanged).
+
+  Every other event type validates exactly as before; core's strict check of a `MissionCreated`
+  payload (`validate_event(payload, "MissionCreated", strict=True)`) is among them.
+- **Accept boundary widened.** Every well-formed `WPStatusChanged` payload is valid, whatever the
+  move: for example an unforced `for_review -> planned`, `for_review -> done` or
+  `done -> in_progress`, and a rewind to `in_progress` without a `review_ref`, forced or not.
+- **`reduce_status_events` folds without judging.** It keeps what folds the record: the
+  canonical ordering, dedup, the `from_lane` continuity check (a forced 12.x record may skip it,
+  as before), the bootstrap-planned rule (a seed only initializes), the rollback-last ordering of
+  a concurrent group, and the referenced-payload continuity of #377. It no longer calls the
+  removed rules, so a record whose `from_lane` continues the state held applies even where 12.x
+  refused the move; 12.x kept the previous lane and recorded a `TransitionAnomaly` naming the
+  violation. `reduce_lifecycle_events`, which delegates its work-package events to it, changes
+  the same way.
+- **Kept:** `TransitionError` and `validation_errors.transition_error_to_validation_error`. The
+  package raises `TransitionError` nowhere; it stays for a producer that reports its own refusal
+  in that shape. `TERMINAL_LANES` and the other lane constants stay as vocabulary.
+
+**Unchanged:** `diary.reduce`/`reduce_parsed` and every status-diary replay golden (byte-identical);
+the envelope and its `schema_version` (`3.0.0`); every payload field and every generated schema;
+the producer contract; the `Lane` values; the Java binding (it never ported the rules). The
+services' write authority (`service/command-cli` `LaneMachine` and guards) is service-line work
+and is not changed by this package change.
+
+**Fixtures** (conformance manifest):
+- Renamed `-invalid` to `-valid` and moved to `edge_cases/valid/` (payload unchanged,
+  `min_version` `13.0.0`): `wp-status-changed-unforced-for-review-to-planned-valid` and
+  `wp-status-changed-forced-approved-to-in-progress-missing-review-ref-valid`. They pin that the
+  gate passes a well-formed record the 12.x rules refused.
+- Removed, because only the removed rules refused them:
+  `wp-status-changed-unforced-for-review-to-in-progress-with-review-ref-invalid`,
+  `wp-status-changed-unforced-for-review-to-done-invalid`, and
+  `wp-status-changed-{unforced,forced}-{for-review,in-review}-to-in-progress-missing-review-ref-invalid`
+  and `wp-status-changed-unforced-approved-to-in-progress-missing-review-ref-invalid`.
+- The executable scenarios `PR-EVENTS-STATUS-TRANSITION-004` to `-006`, which pinned
+  `validate_transition`'s edge graph against the status-transition parity corpus, are retired.
+  The corpus itself, and `-001` to `-003` and `-007`, are unchanged.
+
+**Why major, without deprecation.** Public names are removed, and the conformance gate accepts
+payloads `12.0.0` refused. The one consumer that relied on the package judging legality was the
+SaaS ingestion path, which is shut down (Operator ruling above).
+
+**Migration**
+
+- **spec-kitty (core).** Core already enforces its own lane machine
+  (`specify_cli.status.transitions.validate_transition`, which is core's, not this package's).
+  At core `8ac64c4e` the package's names are imported at:
+  - `src/specify_cli/cli/commands/agent/tasks_transition_core.py:273`:
+    `from spec_kitty_events import validate_transition as _wire_validate` (the
+    `_wire_contract_allows_force_free` check);
+  - tests: `tests/specify_cli/cli/commands/agent/test_issue_3307_cli_emits_contract_invalid_unforced_rollback.py:37`,
+    `tests/integration/test_owned_reopen_feedback.py:19`,
+    `tests/status/test_forced_rewind_requires_review_ref.py:655` and `:808`.
+
+  Core reports a further import of `_ALLOWED_TRANSITIONS` in `lifecycle_definition.py` on a later
+  revision. Core drops these when it moves to `13`. Its use of `conformance.validate_event` for
+  `MissionCreated` keeps working.
+- **Conformance consumers:** drop the seven removed fixture ids and re-register the two renamed
+  ones. A consumer that routed on `transition_rule` violations, or on their message substrings,
+  must judge legality itself.
+- **Readers of `ReducedStatus`:** a continuous record the 12.x rules refused now sets the lane;
+  no `TransitionAnomaly` reports it.
 
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 

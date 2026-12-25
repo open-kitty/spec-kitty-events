@@ -16,7 +16,6 @@ from importlib import resources
 from typing import Any
 
 import jsonschema
-from pydantic import ValidationError
 from pytest_bdd import given, parsers, then, when
 
 from spec_kitty_events import producer_contract, status_log
@@ -24,21 +23,11 @@ from spec_kitty_events.conformance.loader import load_reducer_output, load_repla
 from spec_kitty_events.conformance.parity_corpus import (
     REASON_URNS,
     WRITE_REFUSAL_CODES,
-    coverage,
     load_parity_cases,
     load_partial_unreachable,
     load_unreachable,
 )
 from spec_kitty_events.diary import decode_actor, reduce
-from spec_kitty_events.status import (
-    DoneEvidence,
-    ExecutionMode,
-    Lane,
-    RepoEvidence,
-    ReviewVerdict,
-    StatusTransitionPayload,
-    validate_transition,
-)
 from tests.support.status_fixtures import (
     ActorFixture,
     Replay,
@@ -48,8 +37,6 @@ from tests.support.status_fixtures import (
     status_diary_replays,
 )
 
-_ILLEGAL_TRANSITION = "urn:spec-kitty:write-refusal:illegal_transition"
-_EDGE_VIOLATION = "is not allowed"
 
 # --- status/append --------------------------------------------------------------------------
 
@@ -196,22 +183,6 @@ def every_refused_parity_case() -> list[dict[str, Any]]:
     return cases
 
 
-@given(
-    "every parity case refused as an illegal transition from one unforced request",
-    target_fixture="parity_cases",
-)
-def every_illegal_single_request() -> list[dict[str, Any]]:
-    cases = [
-        c
-        for c in every_refused_parity_case()
-        if c["expected"].get("reason") == _ILLEGAL_TRANSITION
-        and len(c["request"]["units"]) == 1
-        and c["request"]["units"][0]["rows"][0].get("force", False) is False
-    ]
-    assert cases, "no parity case refuses one unforced request as an illegal transition"
-    return cases
-
-
 @then("every case conforms to the corpus case schema")
 def every_case_conforms(parity_cases: list[dict[str, Any]]) -> None:
     schema = json.loads(_corpus_resource("case.schema.json").read_text(encoding="utf-8"))
@@ -242,151 +213,6 @@ def every_reason_reached_or_explained(parity_cases: list[dict[str, Any]]) -> Non
     assert reached | set(unreachable) == REASON_URNS, sorted(
         REASON_URNS - reached - set(unreachable)
     )
-
-
-# --- status/transition: validate_transition's edge graph ------------------------------------
-
-
-@dataclass(frozen=True)
-class EdgeVerdicts:
-    corpus_edges: frozenset[tuple[str, str]]
-    unforced: dict[tuple[str, str], list[str]]  # lane pair -> its edge violations
-    forced: dict[tuple[str, str], list[str]]
-    unforced_all: dict[tuple[str, str], list[str]]  # lane pair -> every violation
-
-
-def _evidence() -> DoneEvidence:
-    return DoneEvidence(
-        repos=[RepoEvidence(repo="r", branch="main", commit="abc123")],
-        verification=[],
-        review=ReviewVerdict(reviewer="alice", verdict="approved"),
-    )
-
-
-def _payload(from_lane: str, to_lane: str, *, force: bool) -> StatusTransitionPayload:
-    """A payload carrying every field a guard asks for (reason, review_ref, done evidence).
-
-    Guards that depend on the lane pair alone -- the terminal-lane exit and the one
-    review-rejection family member off the core edges, both lifted only by force -- can still object; the edge steps judge the edge check
-    (``... is not allowed``) on its own, and one step pins which guards remain.
-    """
-    return StatusTransitionPayload(
-        mission_slug="m",
-        wp_id="WP01",
-        from_lane=from_lane,
-        to_lane=to_lane,
-        actor="a",
-        force=force,
-        reason="because",
-        execution_mode=ExecutionMode.WORKTREE,
-        review_ref="feedback://WP01",
-        evidence=_evidence(),
-    )
-
-
-def _violations(from_lane: str, to_lane: str, *, force: bool) -> list[str]:
-    return list(validate_transition(_payload(from_lane, to_lane, force=force)).violations)
-
-
-def _edge_violations(from_lane: str, to_lane: str, *, force: bool) -> list[str]:
-    return [v for v in _violations(from_lane, to_lane, force=force) if _EDGE_VIOLATION in v]
-
-
-@given(
-    "the lane edges the parity corpus accepts from an unforced request",
-    target_fixture="corpus_edges",
-)
-def corpus_accepted_edges() -> frozenset[tuple[str, str]]:
-    edges = coverage(load_parity_cases()).accepted_unforced_edges
-    assert edges, "the parity corpus accepts no unforced edge"
-    return frozenset((str(Lane(f).value), str(Lane(t).value)) for f, t in edges)
-
-
-@when(
-    "every pair of lanes is validated as a transition carrying every guarded field",
-    target_fixture="edge_verdicts",
-)
-def every_lane_pair_validated(corpus_edges: frozenset[tuple[str, str]]) -> EdgeVerdicts:
-    pairs = [(f.value, t.value) for f in Lane for t in Lane]
-    return EdgeVerdicts(
-        corpus_edges,
-        {p: _edge_violations(*p, force=False) for p in pairs},
-        {p: _edge_violations(*p, force=True) for p in pairs},
-        {p: _violations(*p, force=False) for p in pairs},
-    )
-
-
-@then("exactly the edges the corpus accepts pass the unforced edge check")
-def legal_edges_are_the_corpus_edges(edge_verdicts: EdgeVerdicts) -> None:
-    legal = {pair for pair, violations in edge_verdicts.unforced.items() if not violations}
-    assert legal == edge_verdicts.corpus_edges, (
-        f"validate_transition admits {sorted(legal - edge_verdicts.corpus_edges)} beyond the "
-        f"corpus and refuses {sorted(edge_verdicts.corpus_edges - legal)} the corpus accepts"
-    )
-
-
-@then("every one of those edges is valid unforced once its guarded fields are present")
-def corpus_edges_need_no_force(edge_verdicts: EdgeVerdicts) -> None:
-    """No edge core's write service acknowledges unforced needs force in the package. That
-    includes the review-rejection family's three core edges (``in_progress``, ``in_review`` and
-    ``approved`` ``-> planned``; docs/events/work-and-status.md)."""
-    refused = {
-        p: v for p in sorted(edge_verdicts.corpus_edges) if (v := edge_verdicts.unforced_all[p])
-    }
-    assert not refused, f"corpus edges refused unforced: {refused}"
-    rejections = {
-        p
-        for p in edge_verdicts.corpus_edges
-        if p[1] == Lane.PLANNED.value and p[0] != Lane.GENESIS.value
-    }
-    assert rejections, "the corpus accepts no unforced move back to planned"
-
-
-@then("every other pair is refused unforced with an edge violation")
-def illegal_twins_are_refused(edge_verdicts: EdgeVerdicts) -> None:
-    for pair, violations in edge_verdicts.unforced.items():
-        if pair not in edge_verdicts.corpus_edges:
-            assert violations == [
-                f"Transition {Lane(pair[0])} -> {Lane(pair[1])} is not allowed"
-            ], f"{pair}: {violations}"
-
-
-@then("forcing any pair lifts the edge check")
-def force_lifts_the_edge_check(edge_verdicts: EdgeVerdicts) -> None:
-    assert {pair: v for pair, v in edge_verdicts.forced.items() if v} == {}
-
-
-@dataclass(frozen=True)
-class RequestVerdict:
-    case: dict[str, Any]
-    pair: tuple[str, str]
-    refusals: list[str]
-
-
-@when("each case's requested lane pair is validated unforced", target_fixture="request_verdicts")
-def each_request_validated(parity_cases: list[dict[str, Any]]) -> list[RequestVerdict]:
-    verdicts = []
-    for case in parity_cases:
-        row = case["request"]["units"][0]["rows"][0]
-        pair = (row["from_lane"], row["to_lane"])
-        try:
-            refusals = _edge_violations(*pair, force=False)
-        except ValidationError as refusal:
-            # A lane outside the vocabulary never reaches the edge check: the payload refuses it.
-            known = {lane.value for lane in Lane}
-            assert set(pair) - known, f"{case['id']}: {pair} refused as a payload: {refusal}"
-            refusals = [f"payload refused: lane outside the vocabulary {sorted(set(pair) - known)}"]
-        verdicts.append(RequestVerdict(case, pair, refusals))
-    return verdicts
-
-
-@then("validate_transition refuses every requested pair")
-def every_request_refused(request_verdicts: list[RequestVerdict]) -> None:
-    for verdict in request_verdicts:
-        assert verdict.refusals, (
-            f"{verdict.case['id']}: {verdict.pair} passes validate_transition's edge check, "
-            "but the corpus refuses it as an illegal transition"
-        )
 
 
 # --- status/transition: the services (JVM; the Python package has no write service) ---------
