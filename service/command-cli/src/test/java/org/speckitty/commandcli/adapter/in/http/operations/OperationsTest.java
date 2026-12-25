@@ -96,7 +96,12 @@ class OperationsTest {
         Arguments.of("TransitionUnit.claim", base + "/work-package-transitions", examples.resolve("TransitionUnit.claim.yaml")),
         Arguments.of("TransitionUnit.claim-wp-window", base + "/work-package-transitions", examples.resolve("TransitionUnit.claim-wp-window.yaml")),
         Arguments.of("TransitionBatch.two-units", base + "/work-package-transitions/batch", examples.resolve("TransitionBatch.two-units.yaml")),
-        Arguments.of("AnnotationRequest.note", base + "/inner-state-annotations", examples.resolve("AnnotationRequest.note.yaml")));
+        Arguments.of("AnnotationRequest.note", base + "/inner-state-annotations", examples.resolve("AnnotationRequest.note.yaml")),
+        Arguments.of("TransitionUnit.referenced-first-row", base + "/work-package-transitions",
+            examples.resolve("TransitionUnit.referenced-first-row.yaml")),
+        Arguments.of("OperationalFactRequest.landing", base + "/operational-facts", examples.resolve("OperationalFactRequest.landing.yaml")),
+        Arguments.of("OperationalFactRequest.progression-outcome", base + "/operational-facts",
+            examples.resolve("OperationalFactRequest.progression-outcome.yaml")));
   }
 
   /** The example's value, with each row's mission_id (when it names one) set to the Mission of the path. */
@@ -130,7 +135,7 @@ class OperationsTest {
     String context = "{\"actor\":\"claude\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
     String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
         + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
-        + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
+        + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
     String unit = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + context + "}";
     List<Arguments> cases = new ArrayList<>();
     String transitions = base + "/work-package-transitions";
@@ -194,7 +199,7 @@ class OperationsTest {
     String unit =
         "{\"wpId\":\"WP01\",\"rows\":[{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"mission_id\":null,"
             + "\"from_lane\":\"planned\",\"to_lane\":\"claimed\",\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\","
-            + "\"force\":false,\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}],\"context\":" + context + "}";
+            + "\"force\":false,\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}],\"context\":" + context + "}";
 
     RawClient.Reply reply = post("/api/v1/missions/" + MISSION + "/work-package-transitions", unit);
 
@@ -206,7 +211,7 @@ class OperationsTest {
     String context = "{\"actor\":\"claude\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"coordination_ref_commit\",\"destinationRef\":\"kitty/mission-m\"}";
     String unit = "{\"wpId\":\"WP01\",\"rows\":[{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\","
         + "\"from_lane\":\"planned\",\"to_lane\":\"claimed\",\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\","
-        + "\"force\":false,\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}],\"context\":" + context + "}";
+        + "\"force\":false,\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}],\"context\":" + context + "}";
     List<String> before = server.tree();
 
     RawClient.Reply reply = post("/api/v1/missions/" + MISSION + "/work-package-transitions", unit);

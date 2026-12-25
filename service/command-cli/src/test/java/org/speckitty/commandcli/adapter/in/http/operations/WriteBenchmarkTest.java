@@ -31,7 +31,7 @@ class WriteBenchmarkTest {
         String wp = wp(index);
         String row = WriteRig.transitionRow(eventId(INITIAL_ROWS + index), wp, "planned", "claimed", "java-jenny");
         long started = System.nanoTime();
-        RawClient.Reply reply = rig.post("unit", WriteRig.unit(wp, null, row));
+        RawClient.Reply reply = rig.post("unit", WriteRig.unit(wp, row));
         nanos.add(System.nanoTime() - started);
         assertThat(reply.status()).as(reply.text()).isEqualTo(201);
         assertThat(JSON.readTree(reply.body()).required("appendedLines").asInt()).isOne();
@@ -55,11 +55,7 @@ class WriteBenchmarkTest {
   private static void seedLog(WriteRig rig) throws Exception {
     StringBuilder log = new StringBuilder(INITIAL_ROWS * 300);
     for (int index = 0; index < UNITS; index++) {
-      log.append(WriteRig.encodedRow(WriteRig.transitionRow(eventId(index), wp(index), "genesis", "planned", "java-jenny")));
-      if (index > 1) {
-        Files.writeString(rig.missionDirectory.resolve("tasks/" + wp(index) + ".md"),
-            "---\nwork_package_id: " + wp(index) + "\ndependencies: []\nsubtasks: []\n---\n");
-      }
+      log.append(WriteRig.encodedRow(WriteRig.transitionRow(eventId(index), wp(index), null, "planned", "java-jenny")));
     }
     for (int index = UNITS; index < INITIAL_ROWS; index++) {
       log.append(WriteRig.encodedRow(WriteRig.annotationRow(eventId(index), "WP01", "history")));

@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.speckitty.commandcli.application.write.WriteRequest;
-import org.speckitty.missionstatus.domain.model.Lane;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,7 +27,7 @@ class WriteBodiesTest {
   private static final String ROW =
       "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
           + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
-          + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
+          + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
 
   private final WriteBodies bodies = new WriteBodies();
 
@@ -41,7 +40,6 @@ class WriteBodiesTest {
     assertThat(request.units()).hasSize(1);
     WriteRequest.UnitRequest unit = request.units().get(0);
     assertThat(unit.wpId()).isEqualTo("WP01");
-    assertThat(unit.operation()).isEqualTo(WriteRequest.Operation.TRANSITION);
     assertThat(unit.rows()).hasSize(1);
     WriteRequest.Row row = unit.rows().get(0);
     assertThat(row.eventId()).isEqualTo("01M5Z7A1B2C3D4E5F6G7H8J9KM");
@@ -56,49 +54,13 @@ class WriteBodiesTest {
     assertThat(request.context().destinationRef()).isNull();
   }
 
-  @Test
-  void theLifecycleOperationIsTypedAndAbsentMeansTransition() {
-    WriteRequest request = success(bodies.parseUnit(MISSION, example("TransitionUnit.start-implementation.yaml")));
-    assertThat(request.units().get(0).operation()).isEqualTo(WriteRequest.Operation.START_IMPLEMENTATION);
-    assertThat(WriteRequest.Operation.START_IMPLEMENTATION.wireValue()).isEqualTo("start_implementation");
-    assertThat(WriteRequest.Operation.START_REVIEW.wireValue()).isEqualTo("start_review");
-
-    WriteRequest refused = requestWithRow(ROW);
-    assertThat(refused.units().get(0).operation()).isEqualTo(WriteRequest.Operation.TRANSITION);
-    WriteBodies.Malformed malformed = failure(bodies.parseUnit(MISSION, bytes(unit(ROW).replace("\"rows\"", "\"operation\":\"sideways\",\"rows\""))));
-    assertThat(malformed.detail()).isEqualTo("The unit's operation is not a WriteOperation value.");
-  }
-
-  @Test
-  void implementationEvidencePresentIsATypedBooleanOrNullAndAbsentIsNull() {
-    assertThat(requestWithRow(ROW).units().get(0).implementationEvidencePresent()).isNull();
-    assertThat(evidence("true")).isEqualTo(Boolean.TRUE);
-    assertThat(evidence("false")).isEqualTo(Boolean.FALSE);
-    assertThat(evidence("null")).isNull();
-    WriteRequest batch = success(bodies.parseBatch(MISSION, bytes("{\"units\":["
-        + withEvidence("false") + "," + unit(ROW.replace("WP01", "WP02")).replace("\"wpId\":\"WP01\"", "\"wpId\":\"WP02\"") + "]}")));
-    assertThat(batch.units().get(0).implementationEvidencePresent()).isEqualTo(Boolean.FALSE);
-    assertThat(batch.units().get(1).implementationEvidencePresent()).isNull();
-  }
-
+  /** The methodology members of 1.0.1 are gone (#380, "Ledger checks only"): a unit carrying one is malformed, as any unknown member is. */
   @ParameterizedTest
-  @ValueSource(strings = {"\"false\"", "0", "1", "{}", "[]", "\"\"", "1.5"})
-  void anyOtherTypeOfImplementationEvidencePresentIsMalformed(String value) {
-    WriteBodies.Malformed malformed = failure(bodies.parseUnit(MISSION, bytes(withEvidence(value))));
-    assertThat(malformed.detail()).contains("implementationEvidencePresent");
-    assertThat(malformed.detail()).doesNotContain("\"" + value + "\"");
-    assertThat(failure(bodies.parseBatch(MISSION, bytes("{\"units\":[" + withEvidence(value) + "]}"))).instance())
-        .isEqualTo("#/units/0");
-  }
-
-  @Test
-  void aMisspeltEvidenceKeyIsStillMalformed() {
-    WriteBodies.Malformed malformed = failure(bodies.parseUnit(MISSION,
-        bytes(unit(ROW).replace("\"rows\"", "\"implementationEvidence\":true,\"rows\""))));
-    assertThat(malformed.detail()).startsWith("A unit must have exactly the members");
-    assertThat(failure(bodies.parseUnit(MISSION,
-        bytes(unit(ROW).replace("\"rows\"", "\"implementation_evidence_present\":true,\"rows\"")))).detail())
-        .startsWith("A unit must have exactly the members");
+  @ValueSource(strings = {"\"operation\":\"transition\"", "\"operation\":\"start_implementation\"", "\"implementationEvidencePresent\":true",
+      "\"implementationEvidencePresent\":null"})
+  void aUnitCarryingAFormerMethodologyMemberIsMalformed(String member) {
+    WriteBodies.Malformed malformed = failure(bodies.parseUnit(MISSION, bytes(unit(ROW).replace("\"rows\"", member + ",\"rows\""))));
+    assertThat(malformed.detail()).isEqualTo("A unit must have exactly the members wpId, rows and context.");
   }
 
   @Test
@@ -111,7 +73,6 @@ class WriteBodiesTest {
     WriteRequest annotation = success(bodies.parseAnnotation(MISSION, example("AnnotationRequest.note.yaml")));
     assertThat(annotation.kind()).isEqualTo(WriteRequest.Kind.ANNOTATION);
     assertThat(annotation.units()).hasSize(1);
-    assertThat(annotation.units().get(0).operation()).isNull();
     assertThat(annotation.units().get(0).rows()).hasSize(1);
     assertThat(value(annotation.units().get(0).rows().get(0)).get("kind")).isEqualTo("annotation");
   }
@@ -192,13 +153,25 @@ class WriteBodiesTest {
     success(bodies.parseUnit(MISSION, bytes(unit(ROW.replace("\"policy_metadata\":null", "\"policy_metadata\":" + floating)))));
   }
 
+  /** Events 13 records referenced rows only (Operator ruling of 25 December 2026): a transition row without a definition is malformed. */
+  @Test
+  void aTransitionRowWithoutADefinitionIsAnEvents12RowAndMalformed() {
+    String events12 = ROW.substring(0, ROW.indexOf(",\"definition\"")) + "}";
+    assertThat(events12).doesNotContain("definition");
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(events12)))).detail()).isEqualTo(RowRules.EVENTS_12_ROW);
+    String nullDefinition = events12.replace("\"policy_metadata\":null", "\"policy_metadata\":null,\"definition\":null");
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(nullDefinition)))).detail()).isEqualTo(RowRules.EVENTS_12_ROW);
+  }
+
   @Test
   void rowZeroMustBeATransitionEvenIfKindIsNull() {
     WriteBodies.Malformed malformed = failure(bodies.parseUnit(MISSION, bytes(unit(ROW.replace("\"force\":false", "\"kind\":null,\"force\":false")))));
-    assertThat(malformed.detail()).contains("first row").contains("transition");
+    assertThat(malformed.detail()).contains("no kind").contains("transition");
     assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(ROW.replace("\"actor\":\"claude\"", "\"actor\":\"\""))))).detail()).contains("actor");
-    assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(ROW.replace("\"from_lane\":\"planned\"", "\"from_lane\":null"))))).detail())
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(ROW.replace("\"from_lane\":\"planned\"", "\"from_lane\":3"))))).detail())
         .contains("from_lane");
+    // a null from_lane is the state "none held", never malformed
+    assertThat(requestWithRow(ROW.replace("\"from_lane\":\"planned\"", "\"from_lane\":null")).units()).hasSize(1);
   }
 
   @Test
@@ -214,22 +187,6 @@ class WriteBodiesTest {
     assertThat(failure(bodies.parseAnnotation(MISSION, bytes(body.replace("{\"note\":\"ok\"}", "{}")))).detail()).contains("delta");
     assertThat(failure(bodies.parseAnnotation(MISSION, bytes(body.replace("{\"note\":\"ok\"}", "{\"note\":\"\"}")))).detail())
         .contains("delta");
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"doing", "Planned", " planned", "IN_PROGRESS"})
-  void laneAliasesAndNonCanonicalSpellingsAreMalformed(String lane) {
-    WriteBodies.Malformed malformed = failure(bodies.parseUnit(MISSION, bytes(unit(ROW.replace("\"from_lane\":\"planned\"", "\"from_lane\":\"" + lane + "\"")))));
-    assertThat(malformed.detail()).contains("canonical");
-  }
-
-  @Test
-  void unknownLaneStringsPassToTheAuthorityAndEveryPersistedLaneIsCanonical() {
-    assertThat(requestWithRow(ROW.replace("planned", "in-review")).units()).hasSize(1);
-    for (Lane lane : Lane.values()) {
-      String row = ROW.replace("planned", lane.wire()).replace("claimed", lane.wire());
-      assertThat(requestWithRow(row).units()).as(lane.wire()).hasSize(1);
-    }
   }
 
   @Test
@@ -262,12 +219,13 @@ class WriteBodiesTest {
   void everyContractExampleWithRowsPassesTheNewRules() throws Exception {
     try (Stream<Path> files = Files.list(ContractSchemas.root().resolve("examples"))) {
       List<Path> examples = files.filter(path -> path.toString().endsWith(".yaml")).filter(WriteBodiesTest::carriesRows).sorted().toList();
-      assertThat(examples).hasSize(5);
+      assertThat(examples).hasSize(7);
       for (Path example : examples) {
         JsonNode root = ContractSchemas.yaml(example);
         byte[] body = OperationsTest.body(example).getBytes(StandardCharsets.UTF_8);
-        WriteBodies.Parsed parsed =
-            root.has("units") ? bodies.parseBatch(MISSION, body) : root.has("row") ? bodies.parseAnnotation(MISSION, body) : bodies.parseUnit(MISSION, body);
+        boolean fact = root.has("row") && "operational_fact".equals(root.get("row").path("kind").asString());
+        WriteBodies.Parsed parsed = root.has("units") ? bodies.parseBatch(MISSION, body)
+            : fact ? bodies.parseFact(MISSION, body) : root.has("row") ? bodies.parseAnnotation(MISSION, body) : bodies.parseUnit(MISSION, body);
         assertThat(parsed).as(example.getFileName().toString()).isInstanceOf(WriteBodies.Parsed.Success.class);
       }
     }
@@ -284,14 +242,6 @@ class WriteBodiesTest {
 
   private static byte[] example(String name) {
     return OperationsTest.body(ContractSchemas.root().resolve("examples").resolve(name)).getBytes(StandardCharsets.UTF_8);
-  }
-
-  private Boolean evidence(String value) {
-    return success(bodies.parseUnit(MISSION, bytes(withEvidence(value)))).units().get(0).implementationEvidencePresent();
-  }
-
-  private static String withEvidence(String value) {
-    return unit(ROW).replace("\"rows\"", "\"implementationEvidencePresent\":" + value + ",\"rows\"");
   }
 
   private static String unit(String rows) {

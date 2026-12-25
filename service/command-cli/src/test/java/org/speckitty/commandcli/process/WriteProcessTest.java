@@ -32,18 +32,17 @@ class WriteProcessTest {
   void bootJarWritesALegalUnitWithoutRestrictedMethodWarnings() throws Exception {
     gitInit();
     Path mission = repository.resolve("kitty-specs/mission");
-    Files.createDirectories(mission.resolve("tasks"));
+    Files.createDirectories(mission);
     Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
-    Files.writeString(mission.resolve("tasks/WP01.md"), "---\nwork_package_id: WP01\ndependencies: []\nsubtasks: []\n---\n");
     Files.writeString(mission.resolve("status.events.jsonl"),
-        "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"event_id\": \"00000000000000000000000001\", "
-            + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"genesis\", "
+        "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"00000000000000000000000001\", "
+            + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, "
             + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n");
     try (ServiceProcess service = ServiceProcess.launch(repository.resolve(".git"))) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
       String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
           + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
-          + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
+          + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
       String context = "{\"actor\":\"java-jenny\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/mission\","
           + "\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
       String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + context + "}";
@@ -68,11 +67,8 @@ class WriteProcessTest {
   void aStopDuringAStalledWriteKeepsTheLedgerConsistentForTheNextInstance() throws Exception {
     gitInit();
     Path mission = repository.resolve("kitty-specs/mission");
-    Files.createDirectories(mission.resolve("tasks"));
+    Files.createDirectories(mission);
     Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
-    for (String wp : List.of("WP01", "WP02")) {
-      Files.writeString(mission.resolve("tasks/" + wp + ".md"), "---\nwork_package_id: " + wp + "\ndependencies: []\nsubtasks: []\n---\n");
-    }
     Path log = mission.resolve("status.events.jsonl");
     Files.writeString(log, genesis("WP01", "00000000000000000000000001") + genesis("WP02", "00000000000000000000000002"));
 
@@ -130,9 +126,8 @@ class WriteProcessTest {
     Assumptions.assumeTrue(caseInsensitive, "the volume is case-sensitive: two spellings name two directories");
     gitInit();
     Path mission = repository.resolve("kitty-specs/Mission");
-    Files.createDirectories(mission.resolve("tasks"));
+    Files.createDirectories(mission);
     Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
-    Files.writeString(mission.resolve("tasks/WP01.md"), "---\nwork_package_id: WP01\ndependencies: []\nsubtasks: []\n---\n");
     Path log = mission.resolve("status.events.jsonl");
     Files.writeString(log, genesis("WP01", "00000000000000000000000001"));
     Path otherSpelling = MissionLockPath.of(repository.resolve(".git").toAbsolutePath(), "mission");
@@ -173,8 +168,8 @@ class WriteProcessTest {
   }
 
   private static String genesis(String wp, String eventId) {
-    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"event_id\": \"" + eventId + "\", "
-        + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"genesis\", "
+    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"" + eventId + "\", "
+        + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, "
         + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"" + wp + "\"}\n";
   }
 
@@ -185,7 +180,7 @@ class WriteProcessTest {
   private static RawClient.Reply claimIn(JsonNode endpoint, String missionDirectory, String wp, String eventId) {
     String row = "{\"event_id\":\"" + eventId + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":\"planned\","
         + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
-        + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
+        + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
     String context = "{\"actor\":\"java-jenny\",\"checkout\":\".\",\"missionDirectory\":\"" + missionDirectory + "\","
         + "\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
     String body = "{\"wpId\":\"" + wp + "\",\"rows\":[" + row + "],\"context\":" + context + "}";

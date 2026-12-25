@@ -1,6 +1,7 @@
 package org.speckitty.commandcli.application.write;
 
 import java.time.Duration;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -14,9 +15,8 @@ import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.Authority;
+import org.speckitty.commandcli.domain.authority.Events12Log;
 import org.speckitty.commandcli.domain.authority.Judgement;
-import org.speckitty.commandcli.domain.authority.MissionFacts;
-import org.speckitty.commandcli.domain.authority.Operation;
 import org.speckitty.commandcli.domain.authority.Refusal;
 import org.speckitty.commandcli.domain.authority.UnitInput;
 import org.speckitty.commandcli.domain.authority.UnreducibleLog;
@@ -38,6 +38,7 @@ public final class WriteService {
   private final Duration budget;
   private final LongSupplier nanoClock;
   private final BooleanSupplier draining;
+  private final InstantSource clock;
 
   /** A service that never abandons a wait: the signal is constant false. */
   public WriteService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
@@ -48,6 +49,16 @@ public final class WriteService {
   /** {@code draining} is the service's drain signal (D10): a request still waiting for the turn or the Mission lock stops waiting. */
   public WriteService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
       Duration budget, LongSupplier nanoClock, BooleanSupplier draining) {
+    this(missions, statusLog, codec, turn, authority, budget, nanoClock, draining, InstantSource.system());
+  }
+
+  /**
+   * {@code clock} gives the write's instant, against which the authority bounds the {@code at} of a row on a work package held by
+   * continuity (spec-kitty-events#380); the authority itself reads no clock.
+   */
+  public WriteService(MissionCatalog missions, StatusLog statusLog, RowCodec codec, WriteTurn turn, Authority authority,
+      Duration budget, LongSupplier nanoClock, BooleanSupplier draining, InstantSource clock) {
+    this.clock = clock;
     this.missions = missions;
     this.statusLog = statusLog;
     this.codec = codec;
@@ -75,6 +86,7 @@ public final class WriteService {
         case UNIT -> "recordWorkPackageTransition";
         case BATCH -> "recordWorkPackageTransitionBatch";
         case ANNOTATION -> "recordInnerStateAnnotation";
+        case FACT -> "recordOperationalFact";
       }, RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED.name(), unexpected));
       return refused(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, PERSISTENCE_DETAIL, null);
     }
@@ -86,8 +98,6 @@ public final class WriteService {
     WriteLocation.Result location = WriteLocation.verify(missions, request.missionId(), request.context());
     if (location instanceof WriteLocation.Refused denied) return refused(denied.code(), denied.detail(), null);
     MissionRef mission = ((WriteLocation.Verified) location).mission();
-    refusal = checkWorkPackages(request, mission);
-    if (refusal != null) return refusal;
     refusal = checkDuplicateIds(request);
     if (refusal != null) return refusal;
     return lockedWrite(request, mission);
@@ -98,17 +108,6 @@ public final class WriteService {
       for (WriteRequest.Row row : request.units().get(index).rows()) {
         String detail = codec.refusal(cast(row.value()));
         if (detail != null) return refused(RefusalCode.REQUEST_MALFORMED, detail, batchIndex(request, index));
-      }
-    }
-    return null;
-  }
-
-  private WriteOutcome checkWorkPackages(WriteRequest request, MissionRef mission) {
-    Set<String> checked = new HashSet<>();
-    for (int index = 0; index < request.units().size(); index++) {
-      String wpId = request.units().get(index).wpId();
-      if (checked.add(wpId) && !missions.wpExists(mission, wpId)) {
-        return refused(RefusalCode.WP_NOT_FOUND, "The work package was not found.", batchIndex(request, index));
       }
     }
     return null;
@@ -136,7 +135,7 @@ public final class WriteService {
     }
     try (WriteTurn.Turn ignored = acquired.turn()) {
       StatusLog.LockResult<WriteOutcome> result = statusLog.withLock(mission, deadline, draining,
-          session -> insideLock(request, mission, session));
+          session -> insideLock(request, session));
       return switch (result) {
         case StatusLog.LockResult.Completed<WriteOutcome> completed -> completed.value();
         case StatusLog.LockResult.LockHeld<WriteOutcome> held -> refused(RefusalCode.STATUS_LOCK_HELD,
@@ -152,12 +151,12 @@ public final class WriteService {
     return refused(RefusalCode.SERVICE_DRAINING, null, null);
   }
 
-  private WriteOutcome insideLock(WriteRequest request, MissionRef mission, StatusLog.Session session) {
+  private WriteOutcome insideLock(WriteRequest request, StatusLog.Session session) {
     RowCodec.DecodedLog log = codec.decode(session.currentBytes());
-    MissionFacts facts;
     try {
       WriteFold.fold(log.values());
-      facts = missions.facts(mission);
+    } catch (Events12Log exception) {
+      return refused(RefusalCode.EVENTS_12_LOG, Events12Log.DETAIL, null);
     } catch (UnreducibleLog exception) {
       return refused(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, PERSISTENCE_DETAIL, null);
     }
@@ -171,7 +170,7 @@ public final class WriteService {
     Judgement judgement;
     try {
       judgement = authority.judge(log.values(), newUnits.stream().map(unit -> input(unit.request())).toList(),
-          request.kind() == WriteRequest.Kind.BATCH, facts);
+          request.kind() == WriteRequest.Kind.BATCH, clock.instant());
     } catch (UnreducibleLog exception) {
       return unjudgeable(request, log, newUnits);
     }
@@ -230,8 +229,7 @@ public final class WriteService {
   }
 
   private static UnitInput input(WriteRequest.UnitRequest unit) {
-    return new UnitInput(unit.wpId(), Operation.fromWire(unit.operation() == null ? "annotation" : unit.operation().wireValue()),
-        unit.rows().stream().map(row -> cast(row.value())).toList(), unit.implementationEvidencePresent());
+    return new UnitInput(unit.wpId(), unit.rows().stream().map(row -> cast(row.value())).toList());
   }
 
   private static WriteOutcome refused(RefusalCode code, String detail, Integer index) {

@@ -44,10 +44,8 @@ final class WriteRig implements AutoCloseable {
     run(repository, "git", "init", "--quiet");
     gitCommonDir = repository.resolve(".git");
     missionDirectory = repository.resolve(DIRECTORY);
-    Files.createDirectories(missionDirectory.resolve("tasks"));
+    Files.createDirectories(missionDirectory);
     Files.writeString(missionDirectory.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
-    Files.writeString(missionDirectory.resolve("tasks/WP01.md"), "---\nwork_package_id: WP01\ndependencies: []\nsubtasks: []\n---\n");
-    Files.writeString(missionDirectory.resolve("tasks/WP02-write.md"), "---\nwork_package_id: WP02\ndependencies: []\nsubtasks: []\n---\n");
     Files.writeString(missionDirectory.resolve("status.events.jsonl"), priorPlannedLine());
     StateDirectory directory = StateDirectory.prepare(gitCommonDir);
     serviceLock = ServiceLock.tryAcquire(directory).orElseThrow();
@@ -108,6 +106,7 @@ final class WriteRig implements AutoCloseable {
       case "unit" -> "/work-package-transitions";
       case "batch" -> "/work-package-transitions/batch";
       case "annotation" -> "/inner-state-annotations";
+      case "fact" -> "/operational-facts";
       default -> throw new IllegalArgumentException(operation);
     };
     return RawClient.request(port(), "POST /api/v1/missions/" + targetMission + path + " HTTP/1.1", body,
@@ -190,17 +189,14 @@ final class WriteRig implements AutoCloseable {
     seedLog(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
   }
 
-  void replaceMission(String id, String directory, java.util.Map<String, String> tasks, byte[] initialLog) throws IOException {
+  void replaceMission(String id, String directory, byte[] initialLog) throws IOException {
     try (Stream<Path> paths = Files.walk(missionDirectory)) {
       paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
     }
     missionId = id;
     missionDirectory = repository.resolve("kitty-specs").resolve(directory);
-    Files.createDirectories(missionDirectory.resolve("tasks"));
+    Files.createDirectories(missionDirectory);
     Files.writeString(missionDirectory.resolve("meta.json"), "{\"mission_id\":\"" + id + "\"}\n");
-    for (var task : tasks.entrySet()) {
-      Files.writeString(missionDirectory.resolve("tasks").resolve(task.getKey()), task.getValue());
-    }
     if (initialLog == null) {
       Files.deleteIfExists(log());
     } else {
@@ -216,16 +212,16 @@ final class WriteRig implements AutoCloseable {
   static String claimRow(String eventId) {
     return "{\"event_id\":\"" + eventId + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
         + "\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
-        + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
+        + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,"
+        + "\"definition\":" + DEFINITION + "}";
   }
 
   static String unit(String row) {
-    return unit("WP01", null, row);
+    return unit("WP01", row);
   }
 
-  static String unit(String wp, String operation, String row) {
-    return "{\"wpId\":\"" + wp + "\"," + (operation == null ? "" : "\"operation\":\"" + operation + "\",")
-        + "\"rows\":[" + row + "],\"context\":" + context() + "}";
+  static String unit(String wp, String row) {
+    return "{\"wpId\":\"" + wp + "\",\"rows\":[" + row + "],\"context\":" + context() + "}";
   }
 
   static String batch(String... units) {
@@ -233,9 +229,11 @@ final class WriteRig implements AutoCloseable {
   }
 
   static String transitionRow(String id, String wp, String from, String to, String actor) {
-    return "{\"event_id\":\"" + id + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":\"" + from + "\",\"to_lane\":\"" + to
+    return "{\"event_id\":\"" + id + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":" + (from == null ? "null" : "\"" + from + "\"")
+        + ",\"to_lane\":\"" + to
         + "\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"" + actor + "\",\"force\":false,"
-        + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
+        + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,"
+        + "\"definition\":" + DEFINITION + "}";
   }
 
   static String encodedRow(String raw) {
@@ -255,15 +253,42 @@ final class WriteRig implements AutoCloseable {
     return "{\"wpId\":\"" + wp + "\",\"row\":" + row + ",\"context\":" + context() + "}";
   }
 
+  /** The definition reference of the referenced rows and progression facts of these tests (a research-inquiry lifecycle). */
+  static final String DEFINITION = "{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/044-crossroads/mission-type/\","
+      + "\"revision\":\"sha256:1f0c6e0d\"}";
+
+  /** {@link #DEFINITION} as the service encodes it in a log line, with the separator that follows it. */
+  static final String ENCODED_DEFINITION = "\"definition\": {\"definition_ref\": \"kitty-specs/044-crossroads/mission-type/\", "
+      + "\"lifecycle_id\": \"research-inquiry\", \"revision\": \"sha256:1f0c6e0d\"}, ";
+
+  /** A referenced transition row (spec-kitty-events#377): open state names, {@code from} null for no state held. */
+  static String referencedRow(String id, String wp, String from, String to, String at, boolean force) {
+    return "{\"event_id\":\"" + id + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":" + (from == null ? "null" : "\"" + from + "\"")
+        + ",\"to_lane\":\"" + to + "\",\"at\":\"" + at + "\",\"actor\":\"java-jenny\",\"force\":" + force
+        + ",\"execution_mode\":\"worktree\",\"reason\":" + (force ? "\"operator override\"" : "null")
+        + ",\"review_ref\":null,\"evidence\":null,\"definition\":" + DEFINITION + "}";
+  }
+
+  /** One operational-fact row (spec-kitty-events#379) of the rig's Mission, with the given type and payload (and definition when given). */
+  static String factRow(String id, String wp, String type, String payload, String definition) {
+    return "{\"kind\":\"operational_fact\",\"event_id\":\"" + id + "\",\"mission_id\":\"" + MISSION
+        + "\",\"mission_slug\":\"mission\",\"wp_id\":\"" + wp + "\",\"at\":\"2026-12-24T10:00:00+00:00\",\"actor\":\"java-jenny\","
+        + "\"fact_type\":\"" + type + "\",\"payload\":" + payload + (definition == null ? "" : ",\"definition\":" + definition) + "}";
+  }
+
+  static String fact(String wp, String row) {
+    return "{\"wpId\":\"" + wp + "\",\"row\":" + row + ",\"context\":" + context() + "}";
+  }
+
   static String expectedClaimLine(String eventId) {
-    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T10:00:00+00:00\", \"event_id\": \"" + eventId
+    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T10:00:00+00:00\", " + ENCODED_DEFINITION + "\"event_id\": \"" + eventId
         + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"planned\", "
         + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}\n";
   }
 
   static String priorPlannedLine() {
-    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"event_id\": \"" + PRIOR_ID
-        + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"genesis\", "
+    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", " + ENCODED_DEFINITION + "\"event_id\": \"" + PRIOR_ID
+        + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, "
         + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n";
   }
 

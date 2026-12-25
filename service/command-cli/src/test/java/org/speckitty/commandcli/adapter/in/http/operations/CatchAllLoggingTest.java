@@ -57,7 +57,8 @@ class CatchAllLoggingTest {
     return List.of(
         Arguments.of(WriteRequest.Kind.UNIT, "recordWorkPackageTransition"),
         Arguments.of(WriteRequest.Kind.BATCH, "recordWorkPackageTransitionBatch"),
-        Arguments.of(WriteRequest.Kind.ANNOTATION, "recordInnerStateAnnotation"));
+        Arguments.of(WriteRequest.Kind.ANNOTATION, "recordInnerStateAnnotation"),
+        Arguments.of(WriteRequest.Kind.FACT, "recordOperationalFact"));
   }
 
   @ParameterizedTest(name = "{1}")
@@ -101,6 +102,7 @@ class CatchAllLoggingTest {
         case UNIT -> controller.recordWorkPackageTransition(MISSION, bytes(writeBody("unit")));
         case BATCH -> controller.recordWorkPackageTransitionBatch(MISSION, bytes(writeBody("batch")));
         case ANNOTATION -> controller.recordInnerStateAnnotation(MISSION, bytes(writeBody("annotation")));
+        case FACT -> controller.recordOperationalFact(MISSION, bytes(writeBody("fact")));
       };
 
       assertCoded500(response);
@@ -157,7 +159,7 @@ class CatchAllLoggingTest {
   private static WriteService failingWriteService(RuntimeException failure) {
     MissionCatalog missions = mock(MissionCatalog.class);
     when(missions.find(MISSION)).thenThrow(failure);
-    return new WriteService(missions, mock(StatusLog.class), mock(RowCodec.class), new WriteTurn(), Authority.standard(),
+    return new WriteService(missions, mock(StatusLog.class), mock(RowCodec.class), new WriteTurn(), new Authority(),
         Duration.ofSeconds(1), System::nanoTime);
   }
 
@@ -166,9 +168,7 @@ class CatchAllLoggingTest {
     value.put("event_id", EVENT_ID);
     value.put("wp_id", "WP01");
     value.put("actor", markerText());
-    WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest("WP01",
-        kind == WriteRequest.Kind.ANNOTATION ? null : WriteRequest.Operation.TRANSITION,
-        List.of(new WriteRequest.Row(EVENT_ID, value)));
+    WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest("WP01", List.of(new WriteRequest.Row(EVENT_ID, value)));
     return new WriteRequest(MISSION, kind, List.of(unit), markerContext());
   }
 
@@ -182,6 +182,8 @@ class CatchAllLoggingTest {
       case "unit" -> WriteRig.unit(transition);
       case "batch" -> WriteRig.batch(WriteRig.unit(transition));
       case "annotation" -> WriteRig.annotation("WP01", WriteRig.annotationRow(EVENT_ID, "WP01", markerText()));
+      case "fact" -> WriteRig.fact("WP01", WriteRig.factRow(EVENT_ID, "WP01", "contribution_boundary",
+          "{\"contribution_id\":\"" + markerText() + "\"}", null));
       default -> throw new IllegalArgumentException(surface);
     };
   }

@@ -99,13 +99,11 @@ class FilesystemMissionCatalogTest {
   }
 
   @Test
-  void locationUsesRealPathsAndTaskLookupAcceptsOnlyCoreShapes() throws Exception {
+  void locationUsesRealPaths() throws Exception {
     Path root = repo("location");
     Path outside = Files.createTempDirectory("outside-mission");
     try {
-      Path mission = mission(root, "mission", ID);
-      Files.writeString(mission.resolve("tasks/WP01.md"), "---\nsubtasks: []\n---\n");
-      Files.writeString(mission.resolve("tasks/WP02-slice.md"), "---\nsubtasks: []\n---\n");
+      mission(root, "mission", ID);
       Files.createSymbolicLink(root.resolve("kitty-specs/escape"), outside);
       FilesystemMissionCatalog catalog = new FilesystemMissionCatalog(root.resolve(".git"));
       String escapedId = "01J6XW9KQT7M0YB3N4R5CQZ2EZ";
@@ -117,9 +115,6 @@ class FilesystemMissionCatalogTest {
       assertThat(catalog.locationMatches(ref, "lane", "kitty-specs/mission", null)).isFalse();
       assertThat(catalog.locationMatches(ref, ".", "kitty-specs/mission", "refs/heads/x")).isFalse();
       assertThat(catalog.locationMatches(ref, ".", "kitty-specs/escape", null)).isFalse();
-      assertThat(catalog.wpExists(ref, "WP01")).isTrue();
-      assertThat(catalog.wpExists(ref, "WP02")).isTrue();
-      assertThat(catalog.wpExists(ref, "WP03")).isFalse();
     } finally {
       delete(root);
       delete(outside);
@@ -134,7 +129,7 @@ class FilesystemMissionCatalogTest {
 
   private static Path mission(Path root, String directory, String id) throws Exception {
     Path mission = root.resolve("kitty-specs").resolve(directory);
-    Files.createDirectories(mission.resolve("tasks"));
+    Files.createDirectories(mission);
     Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + id + "\"}");
     return mission;
   }

@@ -27,18 +27,12 @@ class RefusalVocabularyTest {
   }
 
   @Test
-  void everyReasonIsOneOfTheSixteenContractUrnsWithItsBoundCode() {
+  void everyReasonIsOneOfTheContractsLedgerUrnsBoundToTransitionRejected() {
     List<String> contractReasons = ContractSchemas.constants("WriteRefusalReason");
-    assertThat(contractReasons).hasSize(16);
     assertThat(Arrays.stream(RefusalReason.values()).map(RefusalReason::urn))
         .containsExactlyInAnyOrderElementsOf(contractReasons);
     for (RefusalReason reason : RefusalReason.values()) {
-      RefusalCode expectedCode =
-          switch (reason) {
-            case DEPENDENCIES_UNSATISFIED -> RefusalCode.DEPENDENCIES_NOT_SATISFIED;
-            case CLAIM_HELD_BY_OTHER_ACTOR -> RefusalCode.WP_ALREADY_CLAIMED;
-            default -> RefusalCode.TRANSITION_REJECTED;
-          };
+      RefusalCode expectedCode = RefusalCode.TRANSITION_REJECTED;
       assertThat(reason.code()).as(reason.urn()).isEqualTo(expectedCode);
       RefusalBody refusal = RefusalBody.of(expectedCode, "A fixed detail.").withType(reason.urn());
       assertThat(ContractSchemas.violations("WriteRefusal", body(refusal.bytes(JSON)))).as(reason.urn()).isEmpty();

@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.speckitty.commandcli.application.write.port.MissionCatalog;
 import org.speckitty.commandcli.application.write.port.MissionRef;
-import org.speckitty.commandcli.domain.authority.MissionFacts;
 import org.speckitty.missionstatus.domain.model.PyText;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -67,16 +66,6 @@ public final class FilesystemMissionCatalog implements MissionCatalog {
     }
   }
 
-  @Override
-  public boolean wpExists(MissionRef mission, String wpId) {
-    return path(mission).map(path -> TasksFiles.exists(path, wpId)).orElse(false);
-  }
-
-  @Override
-  public MissionFacts facts(MissionRef mission) {
-    return new DiskMissionFacts(checkout.root().orElseThrow().resolve(mission.directory()));
-  }
-
   private MissionRef readMission(Path directory, String missionId) throws IOException {
     Path metadata = directory.resolve("meta.json");
     if (!Files.isRegularFile(metadata)) return null;
@@ -88,10 +77,6 @@ public final class FilesystemMissionCatalog implements MissionCatalog {
     Path real = directory.toRealPath();
     String relative = checkout.root().orElseThrow().relativize(real).toString().replace(pathSeparator(), "/");
     return new MissionRef(missionId, relative, coordinationRouted);
-  }
-
-  private java.util.Optional<Path> path(MissionRef mission) {
-    return checkout.root().map(root -> root.resolve(mission.directory()));
   }
 
   private static String pathSeparator() {

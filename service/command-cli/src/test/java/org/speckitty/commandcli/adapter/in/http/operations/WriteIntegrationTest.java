@@ -122,46 +122,27 @@ class WriteIntegrationTest {
   }
 
   @Test
-  void us2ScenarioOneAnIllegalTransitionCarriesItsReasonUrn() throws Exception {
+  void us2ScenarioOneAStaleUnitCarriesItsReasonUrnAndAnyEdgeThatContinuesTheRecordIsWritten() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", "planned", "done", "java-jenny")));
-      assertRefusal(reply, 409, "TRANSITION_REJECTED", "urn:spec-kitty:write-refusal:illegal_transition");
+      RawClient.Reply stale = rig.post("unit", WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", "claimed", "done", "java-jenny")));
+      assertRefusal(stale, 409, "TRANSITION_REJECTED", "urn:spec-kitty:write-refusal:stale_from_lane");
       assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine());
+      // Core decides legality (#380): planned -> done continues the record, so it is written
+      RawClient.Reply recorded = rig.post("unit", WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", "planned", "done", "java-jenny")));
+      assertThat(recorded.status()).as(recorded.text()).isEqualTo(201);
     }
   }
 
   @Test
-  void us2ScenarioTwoUnsatisfiedDependenciesAreRefused() throws Exception {
-    try (WriteRig rig = WriteRig.start()) {
-      Files.writeString(rig.missionDirectory.resolve("tasks/WP02-write.md"),
-          "---\nwork_package_id: WP02\ndependencies: [WP01]\nsubtasks: []\n---\n");
-      Files.writeString(rig.log(), WriteRig.encodedRow(WriteRig.transitionRow(ID4, "WP02", "genesis", "planned", "java-jenny")),
-          StandardOpenOptionsAppend());
-      RawClient.Reply reply = rig.post("unit", WriteRig.unit("WP02", null,
-          WriteRig.transitionRow(ID1, "WP02", "planned", "claimed", "java-jenny")));
-      assertRefusal(reply, 409, "DEPENDENCIES_NOT_SATISFIED", "urn:spec-kitty:write-refusal:dependencies_unsatisfied");
-    }
-  }
-
-  @Test
-  void us2ScenarioThreeAnotherActorsImplementationClaimConflicts() throws Exception {
-    try (WriteRig rig = WriteRig.start()) {
-      Files.writeString(rig.log(), WriteRig.encodedRow(WriteRig.transitionRow(ID4, "WP01", "planned", "claimed", "other")),
-          StandardOpenOptionsAppend());
-      RawClient.Reply reply = rig.post("unit", WriteRig.unit("WP01", "start_implementation",
-          WriteRig.transitionRow(ID1, "WP01", "claimed", "in_progress", "java-jenny")));
-      assertRefusal(reply, 409, "WP_ALREADY_CLAIMED", "urn:spec-kitty:write-refusal:claim_held_by_other_actor");
-    }
-  }
-
-  @Test
-  void us2ScenarioFiveUnknownMissionAndWorkPackageAre404() throws Exception {
+  void us2ScenarioFiveAnUnknownMissionIs404AndAWorkPackageIsKnownByItsIdAlone() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       RawClient.Reply mission = rig.postMission("00000000000000000000000000", "unit", WriteRig.unit(WriteRig.claimRow(ID1)));
       assertRefusal(mission, 404, "MISSION_NOT_FOUND", null);
-      RawClient.Reply wp = rig.post("unit", WriteRig.unit("WP99", null,
-          WriteRig.transitionRow(ID1, "WP99", "planned", "claimed", "java-jenny")));
-      assertRefusal(wp, 404, "WP_NOT_FOUND", null);
+      // #380: Events reads no tasks/ folder; a well-formed wp_id is the work package's identity
+      assertThat(rig.missionDirectory.resolve("tasks")).doesNotExist();
+      RawClient.Reply wp = rig.post("unit", WriteRig.unit("WP99",
+          WriteRig.transitionRow(ID1, "WP99", null, "planned", "java-jenny")));
+      assertThat(wp.status()).as(wp.text()).isEqualTo(201);
     }
   }
 
@@ -187,16 +168,16 @@ class WriteIntegrationTest {
   }
 
   @Test
-  void us3ScenarioTwoAnIllegalFourthUnitNamesUnitsThreeAndWritesNothing() throws Exception {
+  void us3ScenarioTwoAStaleFourthUnitNamesUnitsThreeAndWritesNothing() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String batch = WriteRig.batch(
           WriteRig.unit(WriteRig.claimRow(ID1)),
           WriteRig.unit(WriteRig.transitionRow(ID2, "WP01", "claimed", "in_progress", "java-jenny")),
           WriteRig.unit(WriteRig.transitionRow(ID3, "WP01", "in_progress", "blocked", "java-jenny")),
-          WriteRig.unit(WriteRig.transitionRow(ID4, "WP01", "blocked", "done", "java-jenny")));
+          WriteRig.unit(WriteRig.transitionRow(ID4, "WP01", "in_progress", "done", "java-jenny")));
       byte[] before = Files.readAllBytes(rig.log());
       RawClient.Reply reply = rig.post("batch", batch);
-      assertRefusal(reply, 409, "TRANSITION_REJECTED", "urn:spec-kitty:write-refusal:illegal_transition");
+      assertRefusal(reply, 409, "TRANSITION_REJECTED", "urn:spec-kitty:write-refusal:stale_from_lane");
       assertThat(JSON.readTree(reply.body()).get("instance").asString()).isEqualTo("#/units/3");
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
     }
@@ -220,13 +201,9 @@ class WriteIntegrationTest {
       for (int index = 0; index < 65; index++) {
         String wp = String.format("WP%02d", index + 1);
         String id = String.format("%026d", index + 100);
-        if (index != 1) {
-          Files.writeString(rig.missionDirectory.resolve("tasks/" + wp + ".md"),
-              "---\nwork_package_id: " + wp + "\ndependencies: []\nsubtasks: []\n---\n");
-        }
-        String previousId = String.format("%026d", index + 1000);
-        if (index >= 1) prior.append(WriteRig.encodedRow(WriteRig.transitionRow(previousId, wp, "genesis", "planned", "java-jenny")));
-        units.add(WriteRig.unit(wp, null, WriteRig.transitionRow(id, wp, "planned", "claimed", "java-jenny")));
+        String previousId = String.format("%026d", index + 20);
+        if (index >= 1) prior.append(WriteRig.encodedRow(WriteRig.transitionRow(previousId, wp, null, "planned", "java-jenny")));
+        units.add(WriteRig.unit(wp, WriteRig.transitionRow(id, wp, "planned", "claimed", "java-jenny")));
       }
       Files.writeString(rig.log(), prior.toString());
       RawClient.Reply accepted = rig.post("batch", WriteRig.batch(units.subList(0, 64).toArray(String[]::new)));
@@ -277,7 +254,7 @@ class WriteIntegrationTest {
   }
 
   @Test
-  void us5AnnotationsAreByteExactReplayAndUnknownWpIs404() throws Exception {
+  void us5AnnotationsAreByteExactReplayAndNeedNoTaskFile() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String body = WriteRig.annotation("WP01", WriteRig.annotationRow(ID1, "WP01", "note"));
       RawClient.Reply reply = rig.post("annotation", body);
@@ -287,8 +264,8 @@ class WriteIntegrationTest {
       byte[] before = Files.readAllBytes(rig.log());
       assertThat(JSON.readTree(rig.post("annotation", body).body()).get("replayed").asBoolean()).isTrue();
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
-      assertRefusal(rig.post("annotation", WriteRig.annotation("WP99", WriteRig.annotationRow(ID2, "WP99", "note"))),
-          404, "WP_NOT_FOUND", null);
+      RawClient.Reply unknownToCore = rig.post("annotation", WriteRig.annotation("WP99", WriteRig.annotationRow(ID2, "WP99", "note")));
+      assertThat(unknownToCore.status()).as(unknownToCore.text()).isEqualTo(201);
     }
   }
 
@@ -410,16 +387,12 @@ class WriteIntegrationTest {
       try (WriteRig rig = WriteRig.start()) {
         if (empty) Files.writeString(rig.log(), "");
         else Files.delete(rig.log());
-        String row = WriteRig.transitionRow(ID1, "WP01", "genesis", "planned", "java-jenny");
+        String row = WriteRig.transitionRow(ID1, "WP01", null, "planned", "java-jenny");
         RawClient.Reply reply = rig.post("unit", WriteRig.unit(row));
         assertThat(reply.status()).as(reply.text()).isEqualTo(201);
         assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.encodedRow(row));
       }
     }
-  }
-
-  private static java.nio.file.StandardOpenOption StandardOpenOptionsAppend() {
-    return java.nio.file.StandardOpenOption.APPEND;
   }
 
   private static void awaitInFlight(WriteRig rig, int count) throws InterruptedException {

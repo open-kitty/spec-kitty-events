@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** Core's actor projection, deliberately not a parser for compact actor strings. */
+/** The status actor as the package's reader decodes it ({@code decode_actor}), and the shapes a writer may emit. */
 public final class Actors {
   private static final Set<String> ACTOR_FIELDS = Set.of("role", "profile", "tool", "model");
   private static final Set<String> STATUS_ACTOR_FIELDS = Set.of("role", "profile", "tool", "model", "profile_source");
@@ -67,23 +67,5 @@ public final class Actors {
     if ((source == null) != (actor.get("profile") == null)) {
       throw new IllegalArgumentException("profile_source must be null exactly when profile is null");
     }
-  }
-
-  public static String project(Object actor) {
-    if (actor instanceof Map<?, ?> structured) {
-      Object tool = structured.get("tool");
-      Object role = structured.get("role");
-      Object identity = truthy(tool) ? tool : truthy(role) ? role : "";
-      return String.valueOf(identity);
-    }
-    return actor == null ? "" : String.valueOf(actor);
-  }
-
-  public static boolean isMigration(Object actor) {
-    return actor != null && project(actor).startsWith("migration:");
-  }
-
-  private static boolean truthy(Object value) {
-    return value != null && !String.valueOf(value).isEmpty();
   }
 }

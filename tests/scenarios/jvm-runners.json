@@ -12,12 +12,6 @@
       "testSources": "service/event-log/src/test/java",
       "glue": "org.speckitty.missionstatus.adapter.out.filesystem.codec",
       "areas": ["status/append"]
-    },
-    {
-      "project": ":command-cli",
-      "testSources": "service/command-cli/src/test/java",
-      "glue": "org.speckitty.commandcli.domain.authority.scenarios",
-      "areas": ["status/transition"]
     }
   ]
 }

@@ -26,11 +26,11 @@ import org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowDecoder
 class StatusRowShapeTest {
   private static final String ID = "01J6XW9KQT7M0YB3N4R5CQZ2E1";
   private static final String REVIEW = "{\"reviewer\":\"r\",\"verdict\":\"approved\",\"reference\":\"x\"}";
-  private static final String PRIOR = "{\"event_id\":\"00000000000000000000000001\",\"wp_id\":\"WP01\",\"from_lane\":\"genesis\",\"to_lane\":\"planned\","
-      + "\"at\":\"2026-11-07T09:00:00+00:00\",\"actor\":\"a\",\"force\":false,\"execution_mode\":\"direct_repo\"}";
+  private static final String PRIOR = "{\"event_id\":\"00000000000000000000000001\",\"wp_id\":\"WP01\",\"from_lane\":null,\"to_lane\":\"planned\","
+      + "\"at\":\"2026-11-07T09:00:00+00:00\",\"actor\":\"a\",\"force\":false,\"execution_mode\":\"direct_repo\",\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
   private static final String CLAIM = "{\"event_id\":\"" + ID + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
       + "\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"a\",\"force\":false,\"execution_mode\":\"direct_repo\","
-      + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null}";
+      + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
   /** JSON floats: Python's {@code str} spells them {@code 1.5}, {@code 1e+16}, {@code 1e-05}, {@code 10000000.0}, {@code -0.0}, {@code 1.0}. */
   private static final List<String> FLOATS = List.of("1.5", "1e16", "1e-5", "1e7", "-0.0", "1.0");
   /** Non-string {@code wp_id}s: the contract types it as a string (#298 case 2, operator re-ruling 2026-12-01). */
@@ -62,7 +62,6 @@ class StatusRowShapeTest {
     }
     // #298 case 2: the contract types wp_id as a string (operator re-ruling 2026-12-01)
     for (String wp : NON_STRING_WP_IDS) shapes.add(transition("wp_id", wp, "wp_id"));
-    for (String metadata : List.of("\"x\"", "5", "1.5", "true", "[1]", "[[1]]")) shapes.add(transition("policy_metadata", metadata, "policy_metadata"));
     for (String slug : List.of("5", "1.5", "true", "[1]", "{\"a\":1}")) shapes.add(transition("mission_slug", slug, "mission_slug"));
     shapes.add(row("feature_slug 5 next to an empty mission_slug", CLAIM, "\"mission_slug\":\"\",\"feature_slug\":5", "mission_slug"));
     for (String result : List.of("\"x\"", "5", "[1]", "{\"reviewer\":\"r\"}", "{\"verdict\":\"v\",\"reference\":\"x\"}")) {
@@ -78,7 +77,9 @@ class StatusRowShapeTest {
 
   static Stream<Shape> accepted() {
     List<Shape> shapes = new ArrayList<>();
-    for (String metadata : List.of("null", "{}", "{\"a\":[[1]]}", "{\"agent\":5}", "\"\"", "0", "false", "[]")) {
+    // the reader indexes no transition row's policy_metadata: no slot rule keyed on a state name runs on a referenced row
+    for (String metadata : List.of("null", "{}", "{\"a\":[[1]]}", "{\"agent\":5}", "\"\"", "0", "false", "[]", "\"x\"", "5", "1.5", "true",
+        "[1]", "[[1]]")) {
       shapes.add(transition("policy_metadata", metadata, null));
     }
     shapes.add(row("a non-object policy_metadata on a row the reader never indexes it on",
@@ -95,7 +96,6 @@ class StatusRowShapeTest {
     for (String actor : List.of("5", "null", "[1]", "{\"role\":\"r\",\"profile\":null,\"tool\":\"t\",\"model\":null}")) {
       shapes.add(transition("actor", actor, null));
     }
-    for (String at : List.of("\"\"", "\"zzz\"", "\"2026-11-07\"")) shapes.add(transition("at", at, null));
     return shapes.stream();
   }
 
@@ -132,7 +132,8 @@ class StatusRowShapeTest {
   }
 
   static Stream<String> missingFields() {
-    return Stream.of("event_id", "wp_id", "from_lane", "to_lane", "at", "actor", "force", "execution_mode");
+    // a missing at is refused at the edge too: it orders the record (RecordedAt), see ReferencedRowAuthorityTest
+    return Stream.of("event_id", "wp_id", "from_lane", "to_lane", "actor", "force", "execution_mode");
   }
 
   // ---- done evidence: the authority's guard owns it at the edge, the read-back owns its shape ---------------------------------
@@ -200,9 +201,12 @@ class StatusRowShapeTest {
         "\"+\"", "\" \"", "\"\\u00b2\"", "[1]", "[]", "{}", "\"" + "9".repeat(4301) + "\"",
         // R28: ASCII only. Python's int() reads these too, but its digit table is Unicode 14 and the JVM's is newer.
         "\"5_0\"", "\"\\u0665\"", "\"\\uff15\"", "\"\\u00a05\"", "\"5\\u00a0\"", "\"\\u001c5\"", "\"\\u20285\"", "\"\\u30005\""));
-    shapes.addAll(delta("subtasks", "delta.subtasks", "\"x\"", "\"\"", "5", "true", "[1]", "[]", "{\"T1\":\"bogus\"}", "{\"T1\":5}",
-        "{\"T1\":null}", "{\"T1\":true}", "{\"T1\":[\"done\"]}", "{\"T1\":{\"a\":1}}", "{\"T1\":\"Done\"}", "{\"T1\":\"SKIPPED\"}",
-        "{\"T1\":\" done\"}", "{\"T1\":\"\"}", "{\"T1\":\"uninitialized\"}", "{\"T1\":\"done\",\"T2\":\"uninitialized\"}"));
+    // #382: a subtask status is an open name (diary.open_state_name): only a non-string, an empty name, whitespace (str.isspace, the
+    // package's WHITESPACE class, wider than Java's \s) or a non-printable character is refused
+    shapes.addAll(delta("subtasks", "delta.subtasks", "\"x\"", "\"\"", "5", "true", "[1]", "[]", "{\"T1\":5}",
+        "{\"T1\":null}", "{\"T1\":true}", "{\"T1\":[\"done\"]}", "{\"T1\":{\"a\":1}}", "{\"T1\":\" done\"}", "{\"T1\":\"\"}",
+        "{\"T1\":\"in review\"}", "{\"T1\":\"a\\u00a0b\"}", "{\"T1\":\"a\\u0085b\"}", "{\"T1\":\"a\\u001cb\"}", "{\"T1\":\"a\\u3000b\"}",
+        "{\"T1\":\"a\\u200bb\"}", "{\"T1\":\"a\\u00adb\"}", "{\"T1\":\"done\",\"T2\":\"two words\"}"));
     shapes.addAll(delta("tracker_refs", "delta.tracker_refs", "5", "0", "1.5", "true", "false"));
     shapes.addAll(delta("tracker_refs_replace", "delta.tracker_refs_replace", "5", "0", "1.5", "true", "false", "[[1]]", "[{\"a\":1}]",
         "[\"a\",[1]]"));
@@ -222,7 +226,8 @@ class StatusRowShapeTest {
         "\"-5\"", "\"007\"", "\"5\\n\"", "\"\\t 5\\f\\r\\u000b\"", "\"" + "9".repeat(4300) + "\"",
         "99999999999999999999999999"));
     shapes.addAll(delta("subtasks", null, "null", "{}", "{\"T1\":\"done\"}", "{\"T1\":\"skipped\"}", "{\"T1\":\"not_applicable\"}",
-        "{\"T1\":\"genesis\"}", "{\"T1\":\"planned\",\"T2\":\"canceled\"}"));
+        "{\"T1\":\"genesis\"}", "{\"T1\":\"planned\",\"T2\":\"canceled\"}", "{\"T1\":\"drafted\"}", "{\"T1\":\"bogus\"}",
+        "{\"T1\":\"Done\"}", "{\"T1\":\"SKIPPED\"}", "{\"T1\":\"uninitialized\"}", "{\"T1\":\"\\u00e9\"}"));
     shapes.addAll(delta("tracker_refs", null, "null", "\"abc\"", "\"\"", "[]", "[\"a\",1,null,true,[1],{\"a\":1}]", "{\"a\":1}", "{}"));
     shapes.addAll(delta("tracker_refs_replace", null, "null", "\"abc\"", "[]", "[\"a\",1,null,true,1.5]", "{\"a\":1}"));
     shapes.addAll(delta("review", null, "null", "{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"WP01\",\"reason\":\"r\"}",
@@ -330,7 +335,7 @@ class StatusRowShapeTest {
     Shape shape = row(member, CLAIM, member, member.substring(1, member.indexOf('"', 1)));
     assertThat(refusal(shape, Scope.EDGE)).as(member).contains(shape.field());
     assertThat(StatusRowShape.nonLaneMarker(shape.row())).as(member).contains(shape.field());
-    assertThat(WriteFold.fold(List.of(map(PRIOR), shape.row())).of("WP01").lane().wire()).as("the row is not applied").isEqualTo("planned");
+    assertThat(WriteFold.fold(List.of(map(PRIOR), shape.row())).of("WP01").heldState()).as("the row is not applied").isEqualTo("planned");
   }
 
   @ParameterizedTest
@@ -339,7 +344,7 @@ class StatusRowShapeTest {
     Shape shape = row(member, CLAIM, member, null);
     assertThat(refusal(shape, Scope.EDGE)).as(member).isEmpty();
     assertThat(StatusRowShape.nonLaneMarker(shape.row())).isEmpty();
-    assertThat(WriteFold.fold(List.of(map(PRIOR), shape.row())).of("WP01").lane().wire()).isEqualTo("claimed");
+    assertThat(WriteFold.fold(List.of(map(PRIOR), shape.row())).of("WP01").heldState()).isEqualTo("claimed");
   }
 
   @ParameterizedTest

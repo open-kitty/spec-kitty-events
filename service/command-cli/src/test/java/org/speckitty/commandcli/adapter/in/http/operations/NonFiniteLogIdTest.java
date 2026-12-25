@@ -37,13 +37,14 @@ class NonFiniteLogIdTest {
   }
 
   @Test
-  void aFiniteNumericLogEventIdOnTheSameRowIsAcknowledged() throws Exception {
+  void aFiniteNumericLogEventIdIsUnreadableInAnEvents13Log() throws Exception {
+    // a transition row carries a string event_id (StatusEvent.from_dict for a row with a definition); 12.x numeric ids are not read
     try (WriteRig rig = WriteRig.start()) {
       String seeded = planned("5");
       rig.seedLog(seeded);
       RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(NEW_ID)));
-      assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-      assertThat(Files.readString(rig.log())).isEqualTo(seeded + WriteRig.expectedClaimLine(NEW_ID));
+      assertThat(reply.status()).as(reply.text()).isEqualTo(500);
+      assertThat(Files.readString(rig.log())).isEqualTo(seeded);
     }
   }
 }

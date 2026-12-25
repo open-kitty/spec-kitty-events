@@ -113,10 +113,10 @@ class ServiceWiring {
   }
 
   @Bean
-  WriteService writeService(RepositoryRoot root, MissionCatalog missions, StatusLog statusLog, RowCodec codec,
-      WriteTurn turn, Duration writeBudget, LongSupplier nanoClock, ServiceLifecycle lifecycle) {
-    return new WriteService(missions, statusLog, codec, turn, Authority.standard(root.path().toString()), writeBudget,
-        nanoClock, lifecycle::draining);
+  WriteService writeService(MissionCatalog missions, StatusLog statusLog, RowCodec codec,
+      WriteTurn turn, Duration writeBudget, LongSupplier nanoClock, ServiceLifecycle lifecycle, Clock clock) {
+    return new WriteService(missions, statusLog, codec, turn, new Authority(), writeBudget,
+        nanoClock, lifecycle::draining, clock);
   }
 
   @Bean

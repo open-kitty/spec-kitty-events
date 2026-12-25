@@ -18,9 +18,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The shape check of the three write bodies, fifth in the contract's order (400 {@code REQUEST_MALFORMED}), written against
- * contracts/mission-write schemas TransitionUnit, TransitionBatch, AnnotationRequest, RequestContext, WriteSurface, EventRow, WpId and
- * MissionId. Beyond the schemas it applies the contract's cross-field and row rules. A refused batch unit is named by its JSON pointer.
+ * The shape check of the four write bodies, fifth in the contract's order (400 {@code REQUEST_MALFORMED}), written against
+ * contracts/mission-write schemas TransitionUnit, TransitionBatch, AnnotationRequest, OperationalFactRequest, RequestContext, WriteSurface,
+ * EventRow, WpId and MissionId. Beyond the schemas it applies the contract's cross-field and row rules. A refused batch unit is named by its JSON pointer.
  * The check never echoes a value it was given.
  */
 public final class WriteBodies {
@@ -49,10 +49,11 @@ public final class WriteBodies {
   static final int MAX_BATCH_UNITS = 64;
 
   private static final Set<String> UNIT_REQUIRED = Set.of("wpId", "rows", "context");
-  private static final Set<String> UNIT_FIELDS = Set.of("wpId", "operation", "implementationEvidencePresent", "rows", "context");
+  private static final Set<String> UNIT_FIELDS = Set.of("wpId", "rows", "context");
   private static final Set<String> BATCH_FIELDS = Set.of("units");
   private static final Set<String> REPAIR_FIELDS = Set.of("context");
-  private static final Set<String> ANNOTATION_FIELDS = Set.of("wpId", "row", "context");
+  /** The members of a single-row body: a standalone annotation or one operational fact. */
+  private static final Set<String> SINGLE_ROW_FIELDS = Set.of("wpId", "row", "context");
   private static final Set<String> CONTEXT_FIELDS = Set.of("actor", "checkout", "missionDirectory", "writeSurface", "destinationRef");
   /** One batch is one write (one commit for coordination_ref_commit), so its units name one location (ADR-0007). */
   private static final List<String> SHARED_BATCH_FIELDS = List.of("missionDirectory", "writeSurface", "destinationRef");
@@ -131,13 +132,23 @@ public final class WriteBodies {
   }
 
   public Parsed parseAnnotation(String missionId, byte[] body) {
+    return parseSingleRow(missionId, body, WriteRequest.Kind.ANNOTATION, "The annotation must have exactly the members wpId, row and context.");
+  }
+
+  /** The body of one operational fact (spec-kitty-events#379): exactly wpId, row and context, the row an {@code OperationalFactRow}. */
+  public Parsed parseFact(String missionId, byte[] body) {
+    return parseSingleRow(missionId, body, WriteRequest.Kind.FACT, "The operational fact must have exactly the members wpId, row and context.");
+  }
+
+  /** A body of exactly one row of the work package, checked by the row rule of its kind: an annotation or an operational fact. */
+  private Parsed parseSingleRow(String missionId, byte[] body, WriteRequest.Kind kind, String membersDetail) {
     Optional<JsonNode> parsed = parse(body);
     if (parsed.isEmpty()) {
       return failure("The body is not one JSON object.");
     }
     JsonNode root = parsed.get();
-    if (!onlyFields(root, ANNOTATION_FIELDS, ANNOTATION_FIELDS)) {
-      return failure("The annotation must have exactly the members wpId, row and context.");
+    if (!onlyFields(root, SINGLE_ROW_FIELDS, SINGLE_ROW_FIELDS)) {
+      return failure(membersDetail);
     }
     Optional<String> wpId = wpId(root.get("wpId"));
     if (wpId.isEmpty()) {
@@ -146,7 +157,7 @@ public final class WriteBodies {
     JsonNode row = root.get("row");
     Optional<Malformed> invalid = row(row, wpId.get(), missionId);
     if (invalid.isEmpty()) {
-      invalid = RowRules.annotation(row);
+      invalid = kind == WriteRequest.Kind.FACT ? RowRules.fact(row) : RowRules.annotation(row);
     }
     if (invalid.isPresent()) {
       return new Parsed.Failure(invalid.get());
@@ -156,24 +167,17 @@ public final class WriteBodies {
       return new Parsed.Failure(context.get());
     }
     WriteRequest.Row typedRow = typedRow(row);
-    WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest(wpId.get(), null, List.of(typedRow));
-    return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.ANNOTATION, List.of(unit), typedContext(root.get("context"))));
+    WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest(wpId.get(), List.of(typedRow));
+    return new Parsed.Success(new WriteRequest(missionId, kind, List.of(unit), typedContext(root.get("context"))));
   }
 
   private static Parsed parseTypedUnit(String missionId, JsonNode unit) {
     if (!onlyFields(unit, UNIT_REQUIRED, UNIT_FIELDS)) {
-      return failure("A unit must have exactly the members wpId, rows and context, and optionally operation and implementationEvidencePresent.");
-    }
-    if (!evidenceWellTyped(unit.get("implementationEvidencePresent"))) {
-      return failure("The unit's implementationEvidencePresent must be a boolean or null.");
+      return failure("A unit must have exactly the members wpId, rows and context.");
     }
     Optional<String> wpId = wpId(unit.get("wpId"));
     if (wpId.isEmpty()) {
       return failure("The wpId is not a work package identifier.");
-    }
-    WriteRequest.Operation operation = operation(unit.get("operation"));
-    if (operation == null) {
-      return failure("The unit's operation is not a WriteOperation value.");
     }
     JsonNode rows = unit.get("rows");
     if (!rows.isArray() || rows.isEmpty()) {
@@ -195,34 +199,8 @@ public final class WriteBodies {
     if (context.isPresent()) {
       return new Parsed.Failure(context.get());
     }
-    WriteRequest.UnitRequest typedUnit = new WriteRequest.UnitRequest(wpId.get(), operation, typedRows,
-        evidenceFlag(unit.get("implementationEvidencePresent")));
+    WriteRequest.UnitRequest typedUnit = new WriteRequest.UnitRequest(wpId.get(), typedRows);
     return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.UNIT, List.of(typedUnit), typedContext(unit.get("context"))));
-  }
-
-  /** The request-only evidence flag is a boolean or null when present. */
-  private static boolean evidenceWellTyped(JsonNode evidence) {
-    return evidence == null || evidence.isBoolean() || evidence.isNull();
-  }
-
-  /** Absent and null both mean "no explicit value": the authority infers the evidence as core's pipeline does. */
-  private static Boolean evidenceFlag(JsonNode evidence) {
-    return evidence == null || evidence.isNull() ? null : evidence.booleanValue();
-  }
-
-  private static WriteRequest.Operation operation(JsonNode operation) {
-    if (operation == null) {
-      return WriteRequest.Operation.TRANSITION;
-    }
-    if (!operation.isString()) {
-      return null;
-    }
-    return switch (operation.asString()) {
-      case "transition" -> WriteRequest.Operation.TRANSITION;
-      case "start_implementation" -> WriteRequest.Operation.START_IMPLEMENTATION;
-      case "start_review" -> WriteRequest.Operation.START_REVIEW;
-      default -> null;
-    };
   }
 
   private static Optional<Malformed> row(JsonNode row, String wpId, String missionId) {

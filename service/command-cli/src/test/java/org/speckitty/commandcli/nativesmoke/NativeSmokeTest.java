@@ -23,11 +23,11 @@ import tools.jackson.databind.JsonNode;
 class NativeSmokeTest {
   private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
   private static final String EVENT = "01J6XW9KQT7M0YB3N4R5CQZ2EY";
-  private static final String PRIOR = "{\"actor\": \"a\", \"at\": \"2026-11-07T09:00:00+00:00\", "
+  private static final String PRIOR = "{\"actor\": \"a\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, "
       + "\"event_id\": \"00000000000000000000000001\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
-      + "\"force\": false, \"from_lane\": \"genesis\", \"policy_metadata\": null, \"reason\": null, "
+      + "\"force\": false, \"from_lane\": null, \"policy_metadata\": null, \"reason\": null, "
       + "\"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n";
-  private static final String CLAIM = "{\"actor\": \"a\", \"at\": \"2026-11-07T10:00:00+00:00\", "
+  private static final String CLAIM = "{\"actor\": \"a\", \"at\": \"2026-11-07T10:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, "
       + "\"event_id\": \"" + EVENT + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
       + "\"force\": false, \"from_lane\": \"planned\", \"policy_metadata\": null, \"reason\": null, "
       + "\"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}\n";
@@ -41,9 +41,8 @@ class NativeSmokeTest {
     assertThat(git.waitFor(30, TimeUnit.SECONDS)).isTrue();
     assertThat(git.exitValue()).isZero();
     Path mission = repository.resolve("kitty-specs/m");
-    Files.createDirectories(mission.resolve("tasks"));
+    Files.createDirectories(mission);
     Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
-    Files.writeString(mission.resolve("tasks/WP01.md"), "---\nwork_package_id: WP01\ndependencies: []\nsubtasks: []\n---\n");
     Path eventLog = mission.resolve("status.events.jsonl");
     Files.writeString(eventLog, PRIOR);
 
@@ -58,7 +57,7 @@ class NativeSmokeTest {
       String row = "{\"event_id\":\"" + EVENT + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
           + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"a\",\"force\":false,"
           + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,"
-          + "\"policy_metadata\":null}";
+          + "\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
       String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":{\"actor\":\"a\",\"checkout\":\".\","
           + "\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"checkout_append\",\"destinationRef\":null}}";
       RawClient.Reply write = RawClient.request(port,

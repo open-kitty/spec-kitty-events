@@ -31,6 +31,12 @@ public interface StatusLog {
 
   interface Session {
     byte[] currentBytes();
+
+    /** The log's bytes as stored, a torn tail included, without the tail check of {@link #currentBytes()}; read under the lock. */
+    default byte[] storedBytes() {
+      return currentBytes();
+    }
+
     void appendAndSync(byte[] bytes);
 
     /** The explicit, locked tail repair; never part of a write. A store without one keeps this refusal. */
