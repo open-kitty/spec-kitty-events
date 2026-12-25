@@ -1,0 +1,648 @@
+#!/usr/bin/env python3
+"""Events 13 demonstration: write and read referenced rows and operational facts through the services.
+
+The Operator's ruling "Operational facts in Events 13" asks to "demonstrate writing and retrieving the
+records through the actual service boundary". This script does that against the built jars, with the
+request shapes of the write contract (`contracts/mission-write`, the shapes core's
+`specify_cli/status/write_service_protocol.py` sends), then reconstructs the record from a fresh clone.
+The undertaking is deliberately unfamiliar to Events (a research inquiry, not software delivery): its
+activities, progression, operational facts and outcome are recorded and recovered without Events
+understanding its methodology. Events is a ledger (Operator ruling of 25 December 2026): it checks the
+form and continuity of the record and decides nothing.
+
+1. A git repository with one research-inquiry Mission (WP01, WP02) and one Mission whose log was
+   written for Events 12. There is no `tasks/` folder and no `.kittify/`: Events reads neither (a
+   well-formed `wpId` is the work package's identity). The research Mission's log starts with the
+   Mission-level `MissionCreated` row Core writes itself; the write service has no Mission-level route.
+2. The write service (`command-cli serve`) records, over HTTP:
+   - WP01 null -> proposed -> investigating -> challenged -> investigating -> accepted (referenced rows);
+   - WP02 null -> proposed -> investigating;
+   - a stale referenced write and a forced stale one (both refused 409, nothing written);
+   - an unreferenced row (refused 400 at the write edge: a transition row needs a definition);
+   - a referenced row dated far in the future (refused 400: it would sort after every later row
+     and block the work package, as the record orders a work package's rows by `at` as text);
+   - one fact of each type: progression_outcome (taken and refused), contribution_boundary, admission,
+     landing;
+   - a referenced row for the Events 12 Mission (refused 409 `EVENTS_12_LOG`, nothing written).
+3. The log is committed; the read service (`mission-status-api`) serves /missions, the Mission history,
+   the history of each work package and the complete change feed of the Mission, each read naming the
+   Mission directory (`missionDirectory`, the caller names the ledger), and refuses the Events 12
+   Mission's history with 422 `EVENTS_12_LOG` while listing it with `ledger: events_12` and its record
+   members null; a read without the Mission directory is refused with 400.
+4. A fresh `git clone` is read by the package (`diary.reduce`) and by a second read service; both agree
+   with what the first one served.
+
+Usage: run_demonstration.py <repo root> <out dir>. Needs the jars built (`:command-cli:bootJar`,
+`:mission-status-api:bootJar`), JDK 25 on PATH, and the package importable (`uv run`).
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from spec_kitty_events.diary import reduce
+
+MISSION_ID = "01J38000000000000000000D01"
+SLUG = "research-inquiry-demo"
+EVENTS_12_ID = "01J38000000000000000000D12"
+EVENTS_12_SLUG = "events-12-mission"
+EMPTY_DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+DEFINITION = {
+    "lifecycle_id": "research-inquiry",
+    "definition_ref": "architectural-research",
+    "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d",
+}
+CONTEXT = {
+    "actor": "claude",
+    "checkout": ".",
+    "missionDirectory": f"kitty-specs/{SLUG}",
+    "writeSurface": "checkout_append",
+    "destinationRef": None,
+}
+
+
+def ulid(n: int) -> str:
+    return f"01J38000000000000000DEM{n:03d}"
+
+
+def at(minute: int) -> str:
+    return f"2026-12-24T10:{minute:02d}:00+00:00"
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+    ).stdout
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def request(
+    method: str, url: str, body: Any = None, headers: dict[str, str] | None = None
+) -> tuple[int, Any]:
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={"Content-Type": "application/json", **(headers or {})},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            raw = resp.read()
+            return resp.status, json.loads(raw) if raw else None
+    except urllib.error.HTTPError as err:
+        raw = err.read()
+        return err.code, json.loads(raw) if raw else None
+
+
+def wait_until(probe: Any, what: str, seconds: float = 90) -> Any:
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        try:
+            value = probe()
+            if value:
+                return value
+        except (OSError, ValueError, urllib.error.URLError):
+            pass
+        time.sleep(0.5)
+    raise SystemExit(f"timed out waiting for {what}")
+
+
+def make_project(root: Path) -> None:
+    mission = root / "kitty-specs" / SLUG
+    mission.mkdir(parents=True)
+    meta = {
+        "created_at": "2026-12-24T09:00:00+00:00",
+        "friendly_name": "Research inquiry demonstration",
+        "mission_id": MISSION_ID,
+        "mission_number": None,
+        "mission_slug": SLUG,
+        "mission_type": "research",
+        "slug": SLUG,
+        "target_branch": "main",
+    }
+    (mission / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    (mission / "status.events.jsonl").write_text(json.dumps(MISSION_CREATED, sort_keys=True) + "\n")
+    old = root / "kitty-specs" / EVENTS_12_SLUG
+    old.mkdir(parents=True)
+    old_meta = dict(meta, mission_id=EVENTS_12_ID, mission_slug=EVENTS_12_SLUG, slug=EVENTS_12_SLUG)
+    old_meta["friendly_name"] = "A Mission written for Events 12"
+    (old / "meta.json").write_text(json.dumps(old_meta, indent=2) + "\n")
+    # a lane row without a definition: written for Events 12, which Events 13 neither reads nor appends to
+    (old / "status.events.jsonl").write_text(
+        json.dumps(
+            {
+                "actor": "claude",
+                "at": "2026-11-01T09:00:00+00:00",
+                "event_id": "01J38000000000000000OLD001",
+                "evidence": None,
+                "execution_mode": "worktree",
+                "force": False,
+                "from_lane": "planned",
+                "reason": None,
+                "review_ref": None,
+                "to_lane": "claimed",
+                "wp_id": "WP01",
+            },
+            sort_keys=True,
+        )
+        + "\n"
+    )
+    git(root, "init", "--quiet", "-b", "main")
+    git(root, "-c", "user.name=demo", "-c", "user.email=demo@example.invalid", "add", "-A")
+    git(
+        root,
+        "-c",
+        "user.name=demo",
+        "-c",
+        "user.email=demo@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        "Mission",
+    )
+
+
+MISSION_CREATED = {
+    "aggregate_id": SLUG,
+    "aggregate_type": "Mission",
+    "event_id": "01J38000000000000000DEM000",
+    "event_type": "MissionCreated",
+    "payload": {},
+    "project_slug": None,
+    "project_uuid": None,
+    "schema_version": "5.0.0",
+    "timestamp": "2026-12-24T09:00:00+00:00",
+}
+
+
+def read_feed(url: str, count: int, seconds: float = 30) -> list[dict[str, Any]]:
+    """The first ``count`` events of a server-sent event stream, each as its name and data."""
+    events: list[dict[str, Any]] = []
+    name: str | None = None
+    req = urllib.request.Request(url, headers={"Accept": "text/event-stream"})
+    deadline = time.time() + seconds
+    with urllib.request.urlopen(req, timeout=seconds) as resp:
+        while len(events) < count and time.time() < deadline:
+            line = resp.readline().decode("utf-8").rstrip("\n")
+            if line.startswith("event:"):
+                name = line.split(":", 1)[1].strip()
+            elif line.startswith("data:") and name is not None:
+                events.append({"event": name, "data": json.loads(line.split(":", 1)[1])})
+                name = None
+    return events
+
+
+def lane_row(
+    n: int, wp: str, frm: str | None, to: str, minute: int, **extra: Any
+) -> dict[str, Any]:
+    row = {
+        "event_id": ulid(n),
+        "mission_slug": SLUG,
+        "mission_id": MISSION_ID,
+        "wp_id": wp,
+        "from_lane": frm,
+        "to_lane": to,
+        "at": at(minute),
+        "actor": "claude",
+        "force": False,
+        "execution_mode": "worktree",
+        "reason": None,
+        "review_ref": None,
+        "evidence": None,
+        "definition": DEFINITION,
+    }
+    row.update(extra)
+    return row
+
+
+def fact(
+    n: int, wp: str, minute: int, fact_type: str, payload: dict[str, Any], **extra: Any
+) -> dict[str, Any]:
+    row = {
+        "kind": "operational_fact",
+        "event_id": ulid(n),
+        "mission_id": MISSION_ID,
+        "mission_slug": SLUG,
+        "wp_id": wp,
+        "at": at(minute),
+        "actor": "claude",
+        "fact_type": fact_type,
+        "payload": payload,
+    }
+    row.update(extra)
+    return row
+
+
+def main() -> int:
+    repo_root, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    project, clone = out / "project", out / "clone"
+    project.mkdir()
+    make_project(project)
+    transcript: list[dict[str, Any]] = []
+
+    writer = subprocess.Popen(
+        [
+            "java",
+            "-jar",
+            str(repo_root / "service/command-cli/build/libs/command-cli.jar"),
+            "serve",
+            "--git-common-dir",
+            str(project / ".git"),
+            "--idle-timeout",
+            "600",
+        ],
+        stdout=(out / "write-service.log").open("w"),
+        stderr=subprocess.STDOUT,
+    )
+    readers: list[subprocess.Popen[bytes]] = []
+    try:
+        endpoint_file = project / ".git" / "spec-kitty-write-service" / "endpoint.json"
+        endpoint = wait_until(
+            lambda: endpoint_file.exists() and json.loads(endpoint_file.read_text()),
+            "endpoint.json",
+        )
+        base = f"http://127.0.0.1:{endpoint['port']}/api/v1"
+        auth = {"Authorization": f"Bearer {endpoint['token']}", "Spec-Kitty-Write-Protocol": "1"}
+
+        def write(label: str, path: str, body: dict[str, Any], expect: int) -> None:
+            status, answer = request("POST", f"{base}/missions/{MISSION_ID}/{path}", body, auth)
+            transcript.append(
+                {
+                    "step": label,
+                    "path": path,
+                    "status": status,
+                    "expected": expect,
+                    "answer": answer,
+                }
+            )
+            if status != expect:
+                raise SystemExit(f"{label}: expected {expect}, got {status}: {answer}")
+
+        def unit(label: str, row: dict[str, Any], expect: int = 201) -> None:
+            write(
+                label,
+                "work-package-transitions",
+                {"wpId": row["wp_id"], "rows": [row], "context": CONTEXT},
+                expect,
+            )
+
+        journey = [
+            (None, "proposed"),
+            ("proposed", "investigating"),
+            ("investigating", "challenged"),
+            ("challenged", "investigating"),
+            ("investigating", "accepted"),
+        ]
+        for i, (frm, to) in enumerate(journey, start=1):
+            unit(f"WP01 {frm} -> {to}", lane_row(i, "WP01", frm, to, i))
+        for i, (frm, to) in enumerate(journey[:2], start=11):
+            unit(f"WP02 {frm} -> {to}", lane_row(i, "WP02", frm, to, i - 10))
+        unit(
+            "WP01 stale referenced write",
+            lane_row(20, "WP01", "investigating", "rejected", 20),
+            409,
+        )
+        unit(
+            "WP01 forced stale write (no exemption)",
+            lane_row(21, "WP01", "challenged", "rejected", 21, force=True, reason="override"),
+            409,
+        )
+        unreferenced = lane_row(22, "WP02", "investigating", "accepted", 22)
+        unreferenced.pop("definition")
+        unit("WP02 unreferenced row (a transition row needs a definition)", unreferenced, 400)
+        unit(
+            "WP02 far-future at (would block the record order)",
+            lane_row(23, "WP02", "investigating", "challenged", 23, at="9999-12-31T23:59:59+00:00"),
+            400,
+        )
+
+        def record(label: str, row: dict[str, Any]) -> None:
+            write(
+                label,
+                "operational-facts",
+                {"wpId": row["wp_id"], "row": row, "context": CONTEXT},
+                201,
+            )
+
+        record(
+            "progression_outcome taken",
+            fact(
+                30,
+                "WP01",
+                30,
+                "progression_outcome",
+                {
+                    "occurrence": "requested",
+                    "from_state": "investigating",
+                    "transition": {"to": "accepted", "event": "accept"},
+                    "result": "taken",
+                    "guard_outcomes": [
+                        {"guard": "evidence-cited", "result": "pass", "blocking": True}
+                    ],
+                    "lane_event_id": ulid(5),
+                },
+                definition=DEFINITION,
+            ),
+        )
+        record(
+            "contribution_boundary",
+            fact(31, "WP01", 31, "contribution_boundary", {"contribution_id": "WP01-c2"}),
+        )
+        record(
+            "admission",
+            fact(
+                32,
+                "WP01",
+                32,
+                "admission",
+                {
+                    "decision": "admit",
+                    "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+                    "basis": {"kind": "review", "ref": "review-cycle://WP01/1"},
+                    "lane_event_id": ulid(5),
+                },
+                actor="reviewer-renata",
+            ),
+        )
+        record(
+            "landing",
+            fact(
+                33,
+                "WP01",
+                33,
+                "landing",
+                {
+                    "consolidation_id": "cons-1",
+                    "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+                    "target": "refs/heads/main",
+                    "target_revision": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+                    "strategy": "squash",
+                },
+            ),
+        )
+        record(
+            "progression_outcome refused",
+            fact(
+                34,
+                "WP02",
+                34,
+                "progression_outcome",
+                {
+                    "occurrence": "requested",
+                    "from_state": "investigating",
+                    "transition": {"to": "accepted", "event": "accept"},
+                    "result": "refused",
+                    "reason": "blocking guard failed",
+                    "guard_outcomes": [
+                        {
+                            "guard": "evidence-cited",
+                            "result": "fail",
+                            "blocking": True,
+                            "findings": [{"message": "no source cited", "path": "research.md"}],
+                        }
+                    ],
+                },
+                definition=DEFINITION,
+            ),
+        )
+        status, answer = request(
+            "POST",
+            f"{base}/missions/{EVENTS_12_ID}/work-package-transitions",
+            {
+                "wpId": "WP01",
+                "rows": [
+                    dict(
+                        lane_row(40, "WP01", "claimed", "in_progress", 40),
+                        mission_id=EVENTS_12_ID,
+                        mission_slug=EVENTS_12_SLUG,
+                    )
+                ],
+                "context": dict(CONTEXT, missionDirectory=f"kitty-specs/{EVENTS_12_SLUG}"),
+            },
+            auth,
+        )
+        transcript.append(
+            {
+                "step": "Events 12 Mission: a referenced row is refused (the log is Events 12)",
+                "path": "work-package-transitions",
+                "status": status,
+                "expected": 409,
+                "answer": answer,
+            }
+        )
+        events_12_write_refused = (
+            status == 409 and isinstance(answer, dict) and answer.get("code") == "EVENTS_12_LOG"
+        )
+        request("POST", f"{base}/shutdown", {}, auth)
+        writer.wait(timeout=60)
+
+        log = project / "kitty-specs" / SLUG / "status.events.jsonl"
+        git(project, "-c", "user.name=demo", "-c", "user.email=demo@example.invalid", "add", "-A")
+        git(
+            project,
+            "-c",
+            "user.name=demo",
+            "-c",
+            "user.email=demo@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "Status",
+        )
+        shutil.copy(log, out / "status.events.jsonl")
+
+        def serve(root: Path, name: str) -> dict[str, Any]:
+            port = free_port()
+            proc = subprocess.Popen(
+                [
+                    "java",
+                    "-jar",
+                    str(repo_root / "service/build/libs/mission-status-api.jar"),
+                    f"--mission-status.project-root={root}",
+                    f"--mission-status.port={port}",
+                ],
+                stdout=(out / f"{name}.log").open("w"),
+                stderr=subprocess.STDOUT,
+            )
+            readers.append(proc)
+            rbase = f"http://127.0.0.1:{port}/api/v1"
+            wait_until(
+                lambda: request("GET", f"{rbase}/missions?pageSize=1")[0] == 200,
+                f"{name} read service",
+            )
+            served = {"missions": request("GET", f"{rbase}/missions")}
+            # the caller names the ledger (Operator ruling of 25 December 2026): each per-Mission read
+            # passes the Mission directory, as each write does; the service resolves no layout
+            here = f"missionDirectory=kitty-specs/{SLUG}"
+            old_dir = f"missionDirectory=kitty-specs/{EVENTS_12_SLUG}"
+            served["mission_history"] = request(
+                "GET", f"{rbase}/missions/{MISSION_ID}/history?{here}"
+            )
+            for wp in ("WP01", "WP02"):
+                served[wp] = request(
+                    "GET", f"{rbase}/missions/{MISSION_ID}/work-packages/{wp}/history?{here}"
+                )
+            served["events_12_history"] = request(
+                "GET", f"{rbase}/missions/{EVENTS_12_ID}/history?{old_dir}"
+            )
+            served["events_12_stream"] = request(
+                "GET", f"{rbase}/events?missionId={EVENTS_12_ID}&{old_dir}"
+            )
+            served["history_without_directory"] = request(
+                "GET", f"{rbase}/missions/{MISSION_ID}/history"
+            )
+            # the complete change feed of the Mission: resumed from the start of its log (the reset
+            # cursor, offset 0 with the digest of the empty input), so every recorded row is replayed
+            served["feed"] = read_feed(
+                f"{rbase}/events?missionId={MISSION_ID}&{here}&streamCursor=0:{EMPTY_DIGEST}",
+                count=len(log.read_text().splitlines()),
+            )
+            proc.terminate()
+            proc.wait(timeout=30)
+            return served
+
+        first = serve(project, "read-service")
+        subprocess.run(["git", "clone", "--quiet", str(project), str(clone)], check=True)
+        again = serve(clone, "read-service-clone")
+        rows = [
+            json.loads(line)
+            for line in (clone / "kitty-specs" / SLUG / "status.events.jsonl")
+            .read_text()
+            .splitlines()
+            if line.strip()
+        ]
+        package = reduce(rows).to_dict()
+
+        items = {item["missionId"]: item for item in first["missions"][1]["items"]}
+        research, old = items[MISSION_ID], items[EVENTS_12_ID]
+        feed = first["feed"]
+        checks = {
+            "clone serves what the original served": first == again,
+            "no task file and no .kittify in the project": not (
+                (project / "kitty-specs" / SLUG / "tasks").exists()
+                or (project / ".kittify").exists()
+            ),
+            "WP01 accepted (read service)": research["stateCounts"].get("accepted") == 1,
+            "WP02 investigating (read service)": research["stateCounts"].get("investigating") == 1,
+            # Events records, Core executes (Operator ruling of 25 December 2026): the overview
+            # serves the record and derives nothing a lifecycle executor decides
+            "overview serves no derived status (read service)": not any(
+                member in research
+                for member in (
+                    "statusLaneCounts",
+                    "blockedCount",
+                    "progress",
+                    "lifecycleStatus",
+                    "nextAction",
+                )
+            ),
+            "Mission history serves the MissionCreated record": [
+                (r["eventId"], r["eventType"]) for r in first["mission_history"][1]["records"]
+            ]
+            == [(MISSION_CREATED["event_id"], "MissionCreated")],
+            "change feed carries every row in log order": [
+                e["data"]["record"]["eventId"] for e in feed
+            ]
+            == [json.loads(line)["event_id"] for line in log.read_text().splitlines()],
+            "change feed names each kind": [e["event"] for e in feed].count("transition") == 7
+            and [e["event"] for e in feed].count("operational-fact") == 5
+            and [e["event"] for e in feed].count("mission-event") == 1,
+            "WP01 accepted (package, from the clone)": package["work_packages"]["WP01"]["lane"]
+            == "accepted",
+            "WP02 investigating (package)": package["work_packages"]["WP02"]["lane"]
+            == "investigating",
+            "five facts recorded (package)": sum(
+                len(v) for v in package["operational_facts"].values()
+            )
+            == 5,
+            "history carries the five facts": sum(
+                1
+                for wp in ("WP01", "WP02")
+                for r in first[wp][1]["records"]
+                if r["kind"] == "operational_fact"
+            )
+            == 5,
+            "no anomaly (package)": "anomalies" not in package,
+            "no anomaly (read service)": all(
+                first[wp][1]["anomalies"] == [] for wp in ("WP01", "WP02")
+            ),
+            "refused writes left no row": not any(
+                r["event_id"] in {ulid(20), ulid(21), ulid(22), ulid(23)} for r in rows
+            ),
+            "Events 12 log refused on write (409 EVENTS_12_LOG), nothing written": (
+                events_12_write_refused
+                and len(
+                    (project / "kitty-specs" / EVENTS_12_SLUG / "status.events.jsonl")
+                    .read_text()
+                    .splitlines()
+                )
+                == 1
+            ),
+            "Events 12 log refused on read (422 EVENTS_12_LOG)": first["events_12_history"][0]
+            == 422
+            and first["events_12_history"][1]["code"] == "EVENTS_12_LOG"
+            and first["events_12_stream"][0] == 422,
+            "Events 12 Mission listed with ledger events_12, its record members null": old["ledger"]
+            == "events_12"
+            and all(
+                old[member] is None
+                for member in (
+                    "workPackages",
+                    "stateCounts",
+                    "wpTotal",
+                    "lastTransitionEventId",
+                    "transitionCount",
+                    "streamCursor",
+                )
+            ),
+            "a read without the Mission directory is refused (400 invalid_mission_directory)": first[
+                "history_without_directory"
+            ][0]
+            == 400
+            and first["history_without_directory"][1]["code"] == "invalid_mission_directory",
+        }
+        (out / "transcript.json").write_text(
+            json.dumps(
+                {
+                    "writes": transcript,
+                    "read_service": first,
+                    "read_service_clone": again,
+                    "package_reduce_of_clone": package,
+                    "checks": checks,
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n"
+        )
+        for name, ok in checks.items():
+            print(("PASS " if ok else "FAIL ") + name)
+        return 0 if all(checks.values()) else 1
+    finally:
+        if writer.poll() is None:
+            writer.terminate()
+        for proc in readers:
+            if proc.poll() is None:
+                proc.terminate()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
