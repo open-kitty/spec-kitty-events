@@ -109,7 +109,7 @@ Two performers advance the same Mission concurrently.
 ### Edge Cases
 
 - **First step move:** the Mission holds no position. The row's from-step must be `null`, and a named from-step is refused as stale. A `null` from-step on a Mission that holds a position is refused too.
-- **Rows that don't move the position** (`MissionRunStarted`, `DecisionInput*`, `NextStepAutoCompleted`, `MissionRunCompleted`, `MissionNextInvoked`, `MissionCreated`): form, identity, `definition` and the timestamp gate apply. Continuity does not.
+- **Rows that don't move the position** (`MissionRunStarted`, `DecisionInput*`, `NextStepAutoCompleted`, `MissionRunCompleted`, `MissionCreated`): form, identity, `definition` and the timestamp gate apply. Continuity does not.
 - **`mission_id`:** missing, `null`, or different from the path → refused. Core's current null `mission_id` on progression rows is not mirrored.
 - **Kinds:** a work-package row on the Mission route, or a Mission row on a WP route → refused.
 - **12.x logs:** an `EVENTS_12_LOG` Mission is refused for writes and reads alike, as today.
@@ -121,7 +121,7 @@ Two performers advance the same Mission concurrently.
 
 | ID | Requirement | Status | Delivery | No-op passable? |
 |---|---|---|---|---|
-| FR-001 | The package recovers the existing Mission-level row shapes (`MissionCreated`, and the `mission_next` rows `MissionRunStarted`, `NextStepIssued`, `NextStepAutoCompleted`, `DecisionInputRequested`, `DecisionInputAnswered`, `MissionRunCompleted` and `MissionNextInvoked`). It extends them with a required `mission_id`, a required `definition` (FR-002), and, on rows that move the Mission's position, from-step, to-step and the triggering event. No new row kind is added. | Proposed | [build] | no |
+| FR-001 | The package recovers the existing Mission-level row shapes (`MissionCreated`, and the `mission_next` rows `MissionRunStarted`, `NextStepIssued`, `NextStepAutoCompleted`, `DecisionInputRequested`, `DecisionInputAnswered`, and `MissionRunCompleted`). It extends them with a required `mission_id`, a required `definition` (FR-002), and, on rows that move the Mission's position, from-step, to-step and the triggering event. No new row kind is added. | Proposed | [build] | no |
 | FR-002 | Mission-level `definition` is exactly one of two forms: a reference (`definition_ref`, `revision`, optional `lifecycle_id`), or a declared marker (`ungoverned` or `user-defined`) with an optional free label. Events checks the form only. | Proposed | [build] | no |
 | FR-003 | The write service offers one Mission-level route under `/missions/{missionId}/`, addressed as #418 addresses ledgers. It accepts the FR-001 rows and appends them to the Mission's own ledger. | Proposed | [build] | no |
 | FR-004 | Mission continuity: the service holds the Mission's last recorded to-step, and refuses a position-moving row whose from-step differs, with `409 stale_from_step`. The Mission is one more subject in the single place that holds per-subject continuity; the work-package logic is not duplicated. | Proposed | [build] | no |
@@ -155,6 +155,8 @@ Two performers advance the same Mission concurrently.
 - **SC-003** — The packaged conformance gate passes, and Python and Java agree on every new fixture.
 
 ## Open items (not blocking the spec)
+
+- **`MissionNextInvoked`.** Core writes this invocation record, but the Events package defines no such type (found in WP01 review). Whether it belongs in the Events ledger is asked of Core S1b. Until answered, it is not among the route's accepted types.
 
 - **Field names:** the exact names for from-step, to-step and the event on `NextStepIssued`, and how `MissionRunCompleted` records the final move (C-003). These go to the plan, agreed with Core S1b.
 - **Request and ack shape:** these depend on #418, which has no branch on origin yet.

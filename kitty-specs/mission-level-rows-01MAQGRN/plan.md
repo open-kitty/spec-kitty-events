@@ -37,7 +37,7 @@ Each input below is agreed first-hand with its source. The S1b messages are cros
 |---|---|---|
 | The step-moving row | `NextStepIssued`: `from_step` (null only on the Mission's first move ever), `step_id` as the to-step, and `event` (never null; Core writes `next` as given) | S1b, 21:45 |
 | The final move | `MissionRunCompleted`: `from_step`, `event`, no to-step | S1b |
-| Rows outside continuity | `MissionCreated`, `MissionRunStarted`, `DecisionInputRequested`, `DecisionInputAnswered`, `NextStepAutoCompleted`, `MissionNextInvoked` | S1b |
+| Rows outside continuity | `MissionCreated`, `MissionRunStarted`, `DecisionInputRequested`, `DecisionInputAnswered`, `NextStepAutoCompleted` (Core's `MissionNextInvoked` is not an Events type; open item) | S1b |
 | Subject | The Mission, not the run. A second run does not reset the position: Core sends the recorded position as `from_step` (disposition C3) | S1b, 21:46 |
 | After the end | The position is "ended, from X". Continuity treats it as still at X, with no reserved values. The read side distinguishes "ended" from "at" | S1b, option (a) |
 | Mission `definition` | `{definition_ref, revision: "sha256:<digest>", lifecycle_id?}`, or `{marker: "ungoverned"\|"user-defined", label?}` | Operator R3 and R4; S1b |
@@ -90,7 +90,7 @@ The review is proportionate to that risk: a profile-loaded squad, including an o
 ### Write service (`command-cli`, contract `mission-write`)
 
 - **Route.** `POST /missions/{missionId}/mission-rows`, which takes `{rows: [row…], context: {actor}, expectedPreviousEventId?, idempotencyKey?}`. The final key names follow #418's request shape.
-  - `rows` is a batch, as the WP batch route is: Core writes one advance as an ordered group (`DecisionInputAnswered`, `NextStepAutoCompleted`, `NextStepIssued`, `MissionNextInvoked`).
+  - `rows` is a batch, as the WP batch route is: Core writes one advance as an ordered group (`DecisionInputAnswered`, `NextStepAutoCompleted`, `NextStepIssued`).
   - The batch is all-or-nothing.
   - The ack returns the minted ids in order.
 - **Edge.**
