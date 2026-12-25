@@ -90,7 +90,9 @@ touched, and a `12.x` release of this package still reads them.
   verdict on an `in_review` exit; the `approved -> X` ordering lift; first-occurrence dedup; and
   the rule that kept an earlier annotation's claim writes from overriding a later claim (only a
   12.x claim sidecar ever wrote one). `DefinitionRef.definition_ref` is now a `str`.
-- **Removed from `spec_kitty_events.status`** (and the top-level package): `TERMINAL_LANES`,
+- **Removed from `spec_kitty_events.status`** (and the top-level package): `ForceMetadata` (an
+  unused model that required a `reason` with `force`; removed under the force/reason ruling),
+  `TERMINAL_LANES`,
   `NON_DISPLAY_LANES`, `DISPLAY_LANES`, `LANE_ALIASES` (the `doing` alias), `normalize_lane`,
   `is_bootstrap_planned_event`, `StatusTransitionPayload.referenced`, the `approved`/`done`
   evidence rule, and in `reduce_status_events` the `force` exemption, the bootstrap-planned rule

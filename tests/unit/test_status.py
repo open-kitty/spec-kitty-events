@@ -11,7 +11,6 @@ from spec_kitty_events import (
     DoneEvidence,
     Event,
     ExecutionMode,
-    ForceMetadata,
     Lane,
     RepoEvidence,
     ReviewVerdict,
@@ -322,38 +321,6 @@ class TestDoneEvidence:
         dumped = d.model_dump()
         reconstructed = DoneEvidence.model_validate(dumped)
         assert reconstructed == d
-
-
-# ---------------------------------------------------------------------------
-# ForceMetadata
-# ---------------------------------------------------------------------------
-
-
-class TestForceMetadata:
-    """Test ForceMetadata model."""
-
-    def test_construction(self) -> None:
-        f = ForceMetadata(actor="admin", reason="emergency fix")
-        assert f.force is True
-        assert f.actor == "admin"
-        assert f.reason == "emergency fix"
-
-    def test_actor_required_nonempty(self) -> None:
-        with pytest.raises(pydantic.ValidationError):
-            ForceMetadata(actor="", reason="reason")
-
-    def test_reason_required_nonempty(self) -> None:
-        with pytest.raises(pydantic.ValidationError):
-            ForceMetadata(actor="admin", reason="")
-
-    def test_frozen(self) -> None:
-        f = ForceMetadata(actor="admin", reason="reason")
-        with pytest.raises(pydantic.ValidationError):
-            f.actor = "changed"  # type: ignore[misc]
-
-    def test_force_must_be_true(self) -> None:
-        with pytest.raises(pydantic.ValidationError):
-            ForceMetadata(force=False, actor="admin", reason="reason")
 
 
 # ---------------------------------------------------------------------------

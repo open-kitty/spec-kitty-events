@@ -45,7 +45,6 @@ from typing import (
     Any,
     Dict,
     List,
-    Literal,
     Mapping,
     Optional,
     Sequence,
@@ -246,16 +245,6 @@ class DoneEvidence(BaseModel):
 # ---------------------------------------------------------------------------
 # Transition models
 # ---------------------------------------------------------------------------
-
-
-class ForceMetadata(BaseModel):
-    """Metadata attached when a transition is forced."""
-
-    model_config = ConfigDict(frozen=True)
-
-    force: Literal[True] = Field(True, description="Always True for forced transitions")
-    actor: str = Field(..., min_length=1, description="Who forced the transition")
-    reason: str = Field(..., min_length=1, description="Why the transition was forced")
 
 
 #: A payload's ``from_lane``/``to_lane`` (open state name) JSON Schema form;
