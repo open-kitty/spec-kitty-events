@@ -58,7 +58,8 @@ public final class LedgerLineDecoder {
     long number = firstLineNumber;
     for (int index = 0; index < bytes.length; index++) {
       if (bytes[index] == NEWLINE) {
-        lines.add(line(number, bytes, start, index + 1));
+        LedgerLine line = line(number, bytes, start, index + 1);
+        lines.add(line);
         number++;
         start = index + 1;
       }

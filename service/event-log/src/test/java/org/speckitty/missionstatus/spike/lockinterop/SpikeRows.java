@@ -9,9 +9,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 /**
- * The spike's rows and the Java append. A row is one lane transition in today's {@code status.events.jsonl} shape (no envelope),
- * serialised exactly as {@code lock_interop_peer.render_row} serialises it ({@code json.dumps(row, sort_keys=True)}); the harness
- * compares the two renderings before it trusts either.
+ * The spike's rows and the Java append. A Java row is one Events 13 lane transition (it carries a {@code definition}), serialised as
+ * {@code json.dumps(row, sort_keys=True)} would. The pinned Core peer writes rows of its own shape ({@code lock_interop_peer.render_row}):
+ * the spike tests the lock, not the rows, so the two shapes are never compared (#380). Only {@link #eventId} must agree with the peer's
+ * {@code event_id}, by which the harness names every row ({@link AppendedLog}).
  */
 final class SpikeRows {
 
@@ -42,7 +43,7 @@ final class SpikeRows {
 
   /** Writer {@code writer}'s {@code index}-th row, without the line terminator. */
   static String render(int writer, int index) {
-    return "{\"actor\": \"lock-interop-%d\", \"at\": \"2026-10-27T12:00:00.%06d+00:00\", \"event_id\": \"%s\", \"evidence\": null, "
+    return "{\"actor\": \"lock-interop-%d\", \"at\": \"2026-10-27T12:00:00.%06d+00:00\", \"definition\": {\"definition_ref\": \"d\", \"lifecycle_id\": \"l\", \"revision\": \"r\"}, \"event_id\": \"%s\", \"evidence\": null, "
             .formatted(writer, index, eventId(writer, index))
         + "\"execution_mode\": \"worktree\", \"force\": false, \"from_lane\": \"planned\", \"mission_id\": \"%s\", \"mission_slug\": \"%s\", "
             .formatted(MISSION_ID, MISSION_SLUG)

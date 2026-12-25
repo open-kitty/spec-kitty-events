@@ -55,11 +55,11 @@ import org.speckitty.missionstatus.architecture.fixture.unowned.FilesWriteOutsid
  */
 class EventLogBoundaryTest {
 
-  /** The 8 top-level types this module held when it was extracted (#6192); each must still be imported and checked. */
+  /** The top-level types this module held when it was extracted (#6192), less the inlined {@code SeedKey} (#380); each must still be imported and checked. */
   static final List<String> EXTRACTED_TYPES =
       List.of(
           "adapter.out.filesystem.codec.LedgerLineDecoder", "adapter.out.filesystem.codec.PythonJson", "adapter.out.filesystem.codec.RowClassifier",
-          "adapter.out.filesystem.codec.SeedKey", "domain.readmodel.reducer.AtThenEventId", "domain.readmodel.reducer.EventOrdering",
+          "domain.readmodel.reducer.AtThenEventId", "domain.readmodel.reducer.EventOrdering",
           "domain.readmodel.reducer.StatusReducer", "domain.readmodel.reducer.UnreducibleLedgerException");
 
   static final List<String> STATUSLOG_TYPES =

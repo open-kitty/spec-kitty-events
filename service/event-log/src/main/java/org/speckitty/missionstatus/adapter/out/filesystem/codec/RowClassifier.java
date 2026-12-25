@@ -1,17 +1,21 @@
 package org.speckitty.missionstatus.adapter.out.filesystem.codec;
 
 import java.math.BigInteger;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.speckitty.missionstatus.domain.model.Actor;
-import org.speckitty.missionstatus.domain.model.Lane;
-import org.speckitty.missionstatus.domain.model.LifecycleEvent;
+import org.speckitty.missionstatus.domain.model.CanonicalKey;
+import org.speckitty.missionstatus.domain.model.DefinitionRef;
+import org.speckitty.missionstatus.domain.model.FactForm;
 import org.speckitty.missionstatus.domain.model.LineKind;
 import org.speckitty.missionstatus.domain.model.MalformedReason;
+import org.speckitty.missionstatus.domain.model.MissionEvent;
 import org.speckitty.missionstatus.domain.model.PyText;
-import org.speckitty.missionstatus.domain.model.StatusEvent;
+import org.speckitty.missionstatus.domain.model.ReferencedEvent;
+import org.speckitty.missionstatus.domain.model.TransitionDetail;
 
 /**
  * Which kind of row a parsed JSON object is, in the order the Python readers decide it
@@ -20,12 +24,16 @@ import org.speckitty.missionstatus.domain.model.StatusEvent;
  *
  * <ol>
  *   <li>a {@code kind} that is not null: {@code "annotation"} is an annotation row (validated like {@code InnerStateChanged.from_dict});
- *       any other value, of any type, is an unknown kind and malformed;
- *   <li>a non-lane row is skipped in place: an {@code event_name} starting {@code retrospective.}, a {@code type} of one of the three
- *       retrospective lifecycle events, or any row that has an {@code event_type} key. Of those, a row whose {@code event_type} is one of
- *       the seven forwarded types, with a text {@code event_id} and {@code timestamp}, is a lifecycle row; the rest are ignored;
- *   <li>everything else must decode as a lane transition ({@code StatusEvent.from_dict}); a missing key, an unknown lane or a bad
- *       nested value makes the row malformed. An object that is no row at all (for example {@code {}}) is therefore malformed, not ignored.
+ *       {@code "operational_fact"} is an operational fact (validated like {@code OperationalFactRow}, spec-kitty-events#379, by
+ *       {@link OperationalFactRows}); any other value, of any type, is an unknown kind and malformed;
+ *   <li>a non-lane row is a Mission-level row, recorded as it stands and never interpreted: an {@code event_name} starting
+ *       {@code retrospective.}, a {@code type} of one of the three retrospective lifecycle events, or any row that has an {@code event_type}
+ *       key (the package skips them in place; they move no work package);
+ *   <li>a row without a {@code definition} (absent or null) was written for Events 12 and is {@link MalformedReason#EVENTS_12} (13.0.0 reads
+ *       none), whatever else it holds: {@code parse_diary} decides on the {@code definition} alone, so an empty object is one too;
+ *   <li>everything else must decode as a lane transition ({@code StatusEvent.from_dict}) carrying a non-null {@code definition}
+ *       (spec-kitty-events#377): its state names are open and its {@code from_lane} may be null; a missing key or a bad nested value makes
+ *       the row malformed.
  * </ol>
  *
  * A JSON value that is not an object is {@link MalformedReason#NOT_OBJECT}. An object that is no usable row (the third case above, and an
@@ -41,16 +49,13 @@ import org.speckitty.missionstatus.domain.model.StatusEvent;
 final class RowClassifier {
 
   private static final LineKind.Malformed UNUSABLE_ROW = new LineKind.Malformed(MalformedReason.UNUSABLE_ROW);
+  private static final LineKind.Malformed EVENTS_12 = new LineKind.Malformed(MalformedReason.EVENTS_12);
   private static final String ANNOTATION_KIND = "annotation";
+  private static final String FACT_KIND = "operational_fact";
   private static final Pattern ULID = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$", Pattern.UNIX_LINES);
   private static final Pattern PYTHON_INT = Pattern.compile("^[+-]?\\d+(?:_\\d+)*$", Pattern.UNICODE_CHARACTER_CLASS);
   private static final Set<String> RETROSPECTIVE_TYPES = Set.of("RetrospectiveCaptured", "RetrospectiveCaptureFailed", "RetrospectiveSkipped");
   private static final List<String> STATUS_REQUIRED = List.of("event_id", "wp_id", "from_lane", "to_lane", "at", "actor", "force", "execution_mode");
-  private static final Set<String> ACTOR_FIELDS = Set.of("role", "profile", "tool", "model");
-  private static final String PROFILE_SOURCE = "profile_source";
-  private static final Set<String> PROVENANCE_ACTOR_FIELDS = Set.of("role", "profile", "tool", "model", PROFILE_SOURCE);
-  /** The closed {@code profile_source} vocabulary of {@code decode_actor} (spec-kitty-events 11.5.0, #263); null is also accepted. */
-  private static final Set<String> PROFILE_SOURCES = Set.of("invocation", "flag", "agent_string", "wp_frontmatter");
 
   private RowClassifier() {}
 
@@ -63,12 +68,17 @@ final class RowClassifier {
     Map<String, Object> row = (Map<String, Object>) map;
     Object kind = row.get("kind");
     if (kind != null) {
-      return ANNOTATION_KIND.equals(kind) ? annotation(row) : UNUSABLE_ROW;
+      if (ANNOTATION_KIND.equals(kind)) {
+        return annotation(row);
+      }
+      return FACT_KIND.equals(kind) ? OperationalFactRows.classify(row) : UNUSABLE_ROW;
     }
     if (isNonLane(row)) {
-      return lifecycleOrIgnored(row);
+      return mission(row);
     }
-    return status(row);
+    // A non-null definition makes a referenced row (spec-kitty-events#377). A row without one was written for Events 12, whatever else it
+    // holds or lacks: parse_diary sets it aside on row.get("definition") is None alone, before StatusEvent.from_dict looks at the rest.
+    return row.get("definition") != null ? referenced(row) : EVENTS_12;
   }
 
   // ---- non-lane rows --------------------------------------------------------------------------------------------------------
@@ -79,47 +89,64 @@ final class RowClassifier {
         || row.containsKey("event_type");
   }
 
-  private static LineKind lifecycleOrIgnored(Map<String, Object> row) {
-    if (row.get("event_type") instanceof String type
-        && LifecycleEvent.isForwarded(type)
-        && row.get("event_id") instanceof String eventId
-        && row.get("timestamp") instanceof String timestamp) {
-      return new LineKind.Lifecycle(new LifecycleEvent(eventId, type, timestamp));
+  /** A Mission-level row: its id, type and time as text where it has them ({@link MissionEvent}), and the row itself. */
+  private static LineKind mission(Map<String, Object> row) {
+    String type = firstText(row, "event_type", "type", "event_name");
+    return new LineKind.Mission(new MissionEvent(text(row.get("event_id")), type, firstText(row, "timestamp", "at"), row));
+  }
+
+  private static String firstText(Map<String, Object> row, String... keys) {
+    for (String key : keys) {
+      if (row.get(key) instanceof String value) {
+        return value;
+      }
     }
-    return new LineKind.Ignored();
+    return null;
   }
 
   // ---- lane transitions -----------------------------------------------------------------------------------------------------
 
-  private static LineKind status(Map<String, Object> row) {
+
+  /**
+   * A referenced row ({@code StatusEvent.from_dict} with a {@code definition}, spec-kitty-events#377): the required lane-row members, a non-empty text {@code event_id} and {@code at}, a text {@code wp_id}, a definition of exactly three well-formed text members, and
+   * open state names ({@code from_lane} may be null: no state held). Any other refusal is the 12.x row's (actor, evidence, review result).
+   */
+  private static LineKind referenced(Map<String, Object> row) {
     for (String key : STATUS_REQUIRED) {
       if (!row.containsKey(key)) {
         return UNUSABLE_ROW;
       }
     }
-    if (!(row.get("event_id") instanceof String eventId) || !(row.get("at") instanceof String at) || !(row.get("wp_id") instanceof String wpId)) {
+    if (!(row.get("event_id") instanceof String eventId)
+        || eventId.isEmpty()
+        || !(row.get("at") instanceof String at)
+        || at.isEmpty()
+        || !(row.get("wp_id") instanceof String wpId)) {
       return UNUSABLE_ROW;
     }
-    Lane from = lane(row.get("from_lane"));
-    Lane to = lane(row.get("to_lane"));
-    if (from == null || to == null || !validActor(row.get("actor")) || !validEvidence(row.get("evidence")) || !validReviewResult(row.get("review_result"))) {
+    DefinitionRef definition = OperationalFactRows.definition(row.get("definition"));
+    Object from = row.get("from_lane");
+    boolean fromValid = from == null || (from instanceof String name && PyText.isOpenStateName(name));
+    if (definition == null
+        || !fromValid
+        || !(row.get("to_lane") instanceof String to)
+        || !PyText.isOpenStateName(to)
+        || !validActor(row.get("actor"))
+        || !validEvidence(row.get("evidence"))
+        || !validReviewResult(row.get("review_result"))) {
       return UNUSABLE_ROW;
     }
-    String seedKey = SeedKey.isSeed(row.get("actor")) ? SeedKey.key(row) : null;
-    return new LineKind.Status(
-        new StatusEvent(
-            eventId,
-            at,
-            wpId,
-            from,
-            to,
-            truthy(row.get("force")),
-            presence(row.get("review_ref")),
-            text(row.get("reason")),
-            text(row.get("reason_source")),
-            claimAgent(row.get("policy_metadata")),
-            actor(row.get("actor")),
-            seedKey));
+    String canonicalKey = CanonicalKey.of(row);
+    return new LineKind.Referenced(
+        new ReferencedEvent(eventId, at, wpId, (String) from, to, definition, truthy(row.get("force")), text(row.get("reason")), actor(row.get("actor")), detail(row, canonicalKey)));
+  }
+
+  /** What the row records beyond the fold's members: the verdict of a truthy {@code review_result}, an object {@code policy_metadata}, the key. */
+  private static TransitionDetail detail(Map<String, Object> row, String canonicalKey) {
+    String verdict = truthy(row.get("review_result")) && row.get("review_result") instanceof Map<?, ?> result ? text(result.get("verdict")) : null;
+    @SuppressWarnings("unchecked")
+    Map<String, Object> metadata = row.get("policy_metadata") instanceof Map<?, ?> map ? Collections.unmodifiableMap((Map<String, Object>) map) : null;
+    return new TransitionDetail(verdict, metadata, canonicalKey);
   }
 
   /**
@@ -127,7 +154,7 @@ final class RowClassifier {
    * is dropped), anything else is no actor. Python {@code str()}-coerces a number, a boolean or a null into text; the contract reads
    * such a value as no actor, and so does this (a null actor must not become a tool called "None").
    */
-  private static Actor actor(Object value) {
+  static Actor actor(Object value) {
     return switch (value) {
       case String text -> Actor.ofText(text);
       case Map<?, ?> record -> new Actor(text(record.get("tool")), text(record.get("role")), text(record.get("profile")));
@@ -135,32 +162,12 @@ final class RowClassifier {
     };
   }
 
-  private static Lane lane(Object value) {
-    if (!(value instanceof String wire)) {
-      return null;
-    }
-    try {
-      return Lane.fromWire(wire);
-    } catch (IllegalArgumentException unknown) {
-      return null;
-    }
-  }
 
   private static String text(Object value) {
     return value instanceof String string ? string : null;
   }
 
-  /** Python only asks {@code review_ref is not None}: a non-text value keeps its presence. */
-  private static String presence(Object value) {
-    if (value == null) {
-      return null;
-    }
-    return value instanceof String string ? string : "";
-  }
 
-  private static String claimAgent(Object policyMetadata) {
-    return policyMetadata instanceof Map<?, ?> metadata && metadata.get("agent") instanceof String agent ? agent : null;
-  }
 
   // ---- annotations ----------------------------------------------------------------------------------------------------------
 
@@ -181,7 +188,9 @@ final class RowClassifier {
     if (!validActor(row.get("actor")) || !validDelta(row.get("delta"))) {
       return UNUSABLE_ROW;
     }
-    return new LineKind.Annotation(wpId);
+    @SuppressWarnings("unchecked")
+    Map<String, Object> delta = (Map<String, Object>) row.get("delta");
+    return new LineKind.Annotation(eventId, wpId, text(row.get("at")), actor(row.get("actor")), delta);
   }
 
   private static boolean validDelta(Object delta) {
@@ -201,6 +210,14 @@ final class RowClassifier {
     return value == null || value instanceof Boolean;
   }
 
+  /**
+   * A subtask's status as {@code WPInnerStateDelta.from_dict} reads it (13.0.0, #382): an open name, recorded as written, under the form rule
+   * of a state name ({@code open_state_name}: a non-empty string with no whitespace and no non-printable character). There is no vocabulary.
+   */
+  private static boolean subtaskStatus(Object value) {
+    return value instanceof String name && PyText.isOpenStateName(name);
+  }
+
   private static boolean validSubtasks(Object subtasks) {
     if (subtasks == null) {
       return true;
@@ -208,7 +225,7 @@ final class RowClassifier {
     if (!(subtasks instanceof Map<?, ?> map)) {
       return false;
     }
-    return map.values().stream().allMatch(value -> lane(value) != null);
+    return map.values().stream().allMatch(RowClassifier::subtaskStatus);
   }
 
   private static boolean validOverride(Object review) {
@@ -242,21 +259,8 @@ final class RowClassifier {
    * {@code tool}, {@code model}, or those four plus {@code profile_source} (#263), each with a text or null value. A {@code profile_source}
    * is one of the closed vocabulary or null, and null exactly when {@code profile} is null. Any other value is str()-coerced.
    */
-  private static boolean validActor(Object actor) {
-    if (!(actor instanceof Map<?, ?> map)) {
-      return true;
-    }
-    if (!map.keySet().equals(ACTOR_FIELDS) && !map.keySet().equals(PROVENANCE_ACTOR_FIELDS)) {
-      return false;
-    }
-    if (!map.values().stream().allMatch(value -> value == null || value instanceof String)) {
-      return false;
-    }
-    if (!map.containsKey(PROFILE_SOURCE)) {
-      return true;
-    }
-    Object source = map.get(PROFILE_SOURCE);
-    return (source == null || PROFILE_SOURCES.contains(source)) && (source == null) == (map.get("profile") == null);
+  static boolean validActor(Object actor) {
+    return !(actor instanceof Map<?, ?>) || FactForm.structuredActor(actor);
   }
 
   /** {@code DoneEvidence.from_dict}, applied only to a truthy value. */

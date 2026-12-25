@@ -27,40 +27,26 @@ class LedgerLineOracleParityTest {
 
   private static Map<String, String> divergences() {
     java.util.HashMap<String, String> map = new java.util.HashMap<>();
-    // D1. A transition's event_id and at must be text: the reducer orders by (at, event_id) as text and the domain records are typed, while
-    // Python accepts any JSON value but a float and only fails later, if two different types are ever compared. The codec refuses the
-    // line. (A transition's wp_id is no longer a divergence: since #298 and #328 Python refuses a non-string wp_id too.)
-    for (String name : List.of("status-event-id-int", "status-event-id-null", "status-at-int", "status-at-null")) {
-      map.put(name, "malformed:unusable_row");
+    // D1 and D6 are retired (#380, Operator ruling of 25 December 2026): they were lane rows without a definition, which 13.0.0 reads
+    // as written for Events 12 whatever their members ({@link #lane12}).
+    // D7. materialize_snapshot reads the ledger with two readers that frame lines differently (str.splitlines() splits at a lone CR, at
+    // U+0085 and at U+2028 and U+2029; a text-mode reader does not), so one of those characters inside an otherwise valid row makes it fail
+    // there. A physical line here ends at the newline byte only, so the line is read whole and, having no definition, was written for
+    // Events 12. Live count: 0.
+    for (String name : List.of("status-lone-cr-between-tokens", "status-nel-in-string", "status-line-separator-in-string")) {
+      map.put(name, "malformed:events_12");
     }
     // D2 is retired (#328): Python no longer str()-coerces an annotation's wp_id, so the codec and the oracle both refuse a non-string one.
-    // D3. A lifecycle row the contract could not forward (no text event_id or no text timestamp) is ignored; Python's partition
-    // accepts it and the oracle would forward a null id.
-    for (String name :
-        List.of("lifecycle-no-event-id", "lifecycle-no-timestamp", "lifecycle-timestamp-int", "lifecycle-event-id-null", "lifecycle-with-at-not-timestamp")) {
-      map.put(name, "ignored");
-    }
+    // D3 is retired (#380): a Mission-level row without a text event_id or timestamp is recorded like any other, with those members null.
     // D4 is not listed: Python CRASHES (AttributeError, not a StoreError) on an annotation delta or subtasks value that is not an object;
     // the oracle verdict "crash:*" is read as a refused line, which is what the codec answers.
     // D5. Python's str.splitlines() also splits at U+2028 and similar separators, so a ledger holding one inside a string reads as
-    // two lines there; a physical line here ends at the newline byte only (the stream cursor's definition). The line is valid JSON.
-    map.put("not-json-raw-newline-in-string", "malformed:unusable_row");
-    // D6. A truthy slug that is not text (an int, a float, true, a list, an object) or a slug over 255 characters makes Python's partition
-    // path raise (an AttributeError, a StoreError or an OSError from the path it builds), so materialize_snapshot fails on the ledger.
-    // The codec serves the line: the slug is not part of a status event's identity here, and the domain does not read it. Live count: 0.
-    for (String tag : List.of("feature", "mission")) {
-      for (String shape : List.of("int", "float", "true", "list", "object", "256-chars")) {
-        map.put("status-" + tag + "-" + shape, "status");
-      }
-    }
-    // D7. materialize_snapshot reads the ledger with two readers that frame lines differently (str.splitlines() splits at a lone CR, at
-    // U+0085 and at U+2028 and U+2029; a text-mode reader does not), so one of those characters inside an otherwise valid row makes it fail
-    // there. A physical line here ends at the newline byte only, so the line is read whole: a CR between tokens is JSON whitespace, and
-    // U+0085 or U+2028 inside a string is an ordinary string character (D5 is the same shape on a row that is not valid JSON). A raw CR
-    // inside a string, and U+0085 or U+2028 between tokens, are not JSON, so both sides refuse them (pinned as agreeing cases). Live count: 0.
-    for (String name : List.of("status-lone-cr-between-tokens", "status-nel-in-string", "status-line-separator-in-string")) {
-      map.put(name, "status");
-    }
+    // two lines there; a physical line here ends at the newline byte only (the stream cursor's definition). The line is valid JSON, an
+    // object with no kind and no definition, so 13.0.0 sets it aside as an Events 12 row.
+    map.put("not-json-raw-newline-in-string", "malformed:events_12");
+    // D8. An annotation's subtask statuses are open names in 13.0.0 (#382, open_state_name): the 12.x oracle refused a status outside the
+    // closed lane vocabulary; the package now reads it, and so does the codec.
+    map.put("annotation-delta-subtasks-bad-status", "annotation:WP09");
     return Map.copyOf(map);
   }
 
@@ -72,7 +58,7 @@ class LedgerLineOracleParityTest {
                 DynamicTest.dynamicTest(
                     testCase.name(),
                     () -> {
-                      String expected = DIVERGENCES.getOrDefault(testCase.name(), normalised(testCase.oracle()));
+                      String expected = DIVERGENCES.getOrDefault(testCase.name(), expected(testCase));
                       assertThat(verdict(testCase.line())).as(testCase.name()).isEqualTo(expected);
                     }))
         .toList();
@@ -83,7 +69,7 @@ class LedgerLineOracleParityTest {
     for (OracleCases.Case testCase : OracleCases.all()) {
       String decision = DIVERGENCES.get(testCase.name());
       if (decision != null) {
-        assertThat(decision).as(testCase.name()).isNotEqualTo(normalised(testCase.oracle()));
+        assertThat(decision).as(testCase.name()).isNotEqualTo(expected(testCase));
       }
     }
   }
@@ -102,7 +88,59 @@ class LedgerLineOracleParityTest {
     assertThat(verdicts).anyMatch(v -> v.startsWith("annotation:"));
   }
 
+  /**
+   * The verdict a lane row without a definition gets in 13.0.0 (Operator ruling of 25 December 2026, "Require definition, we will not
+   * support 12.x versions anymore"): the 12.x oracle's verdict on such a row no longer applies. A row the JSON parser refuses stays as the
+   * oracle says; any object without a definition was written for Events 12, whatever members it lacks ({@code parse_diary} decides on the
+   * definition alone).
+   */
+  private static String lane12(OracleCases.Case testCase) {
+    String oracle = testCase.oracle();
+    if (oracle.equals("malformed:not_json") || oracle.equals("malformed:not_object")) {
+      return oracle;
+    }
+    return "malformed:events_12";
+  }
+
+  private static String expected(OracleCases.Case testCase) {
+    if (testCase.name().startsWith("status-")) {
+      return lane12(testCase);
+    }
+    return withoutDefinition(testCase) ? "malformed:events_12" : normalised(testCase.oracle());
+  }
+
+  /**
+   * Whether 13.0.0's {@code parse_diary} sets the line aside as an Events 12 row: an object with no {@code kind}, that is no Mission-level
+   * row, and whose {@code definition} is absent or null, whatever else it holds or lacks (the 12.x oracle called the ones that lack a lane
+   * row's members an invalid row). A line the oracle could not read as an object keeps the oracle's verdict.
+   */
+  private static boolean withoutDefinition(OracleCases.Case testCase) {
+    String oracle = testCase.oracle();
+    if (!oracle.equals("malformed:invalid_row")) {
+      return false;
+    }
+    Object parsed;
+    try {
+      parsed = PythonJson.parse(testCase.line());
+    } catch (RuntimeException notJson) {
+      return false;
+    }
+    if (!(parsed instanceof Map<?, ?> row) || row.get("kind") != null || row.get("definition") != null || row.containsKey("event_type")) {
+      return false;
+    }
+    boolean retrospective = (row.get("event_name") instanceof String name && name.startsWith("retrospective."))
+        || (row.get("type") instanceof String type && List.of("RetrospectiveCaptured", "RetrospectiveCaptureFailed", "RetrospectiveSkipped").contains(type));
+    return !retrospective;
+  }
+
+  /**
+   * The oracle's verdict in the decoder's vocabulary. The oracle tells a lifecycle row of the seven forwarded types from any other non-lane
+   * row; the decoder records both as one Mission-level row (#380, "Records + factual views"), and the package skips both alike.
+   */
   private static String normalised(String oracle) {
+    if (oracle.equals("lifecycle") || oracle.equals("ignored")) {
+      return "mission";
+    }
     return oracle.equals("malformed:invalid_row") || oracle.startsWith("crash:") ? "malformed:unusable_row" : oracle;
   }
 
@@ -110,10 +148,10 @@ class LedgerLineOracleParityTest {
   static String verdict(String line) {
     LedgerLine decoded = LedgerLineDecoder.decodeLine(1, (line + "\n").getBytes(StandardCharsets.UTF_8));
     return switch (decoded.kind()) {
-      case LineKind.Status status -> "status";
-      case LineKind.Lifecycle lifecycle -> "lifecycle";
+      case LineKind.Referenced referenced -> "referenced";
+      case LineKind.Fact fact -> "fact";
+      case LineKind.Mission mission -> "mission";
       case LineKind.Annotation annotation -> "annotation:" + annotation.wpId();
-      case LineKind.Ignored ignored -> "ignored";
       case LineKind.Blank blank -> "blank";
       case LineKind.Malformed malformed -> "malformed:" + malformed.reason().name().toLowerCase(java.util.Locale.ROOT);
     };

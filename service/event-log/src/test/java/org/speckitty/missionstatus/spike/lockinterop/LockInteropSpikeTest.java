@@ -8,17 +8,15 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
@@ -28,17 +26,16 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.speckitty.missionstatus.adapter.out.filesystem.codec.LedgerLineDecoder;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
-import org.speckitty.missionstatus.domain.model.LineKind;
-import org.speckitty.missionstatus.domain.model.TailClassification;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The lock-interop spike of #6193 (Mission Write API step 3): does a Java writer exclude, and is it excluded by, the Python writer that
  * takes the interim event-log lock of {@code kernel.event_log_append} ({@code fcntl.flock} on Linux and macOS, {@code msvcrt.locking}
- * on Windows), and do appends from both sides land as whole lines that the Python reader and this module's {@link LedgerLineDecoder}
- * accept?
+ * on Windows), and do appends from both sides land whole, each once, in each writer's order ({@link AppendedLog})?
+ *
+ * <p>It tests the locking protocol, not the rows: since #380 it compares no row bytes with the pinned Core peer and runs neither reader
+ * (byte parity with Core is retired, ADR-0002 as amended 2026-12-24). Each side writes rows of its own shape; only their
+ * {@code event_id}s, which both sides derive alike, name them.
  *
  * <p>It runs only when {@value PythonPeer#PYTHON_ENV} names the interpreter of a synced checkout (the {@code lock-interop} job of
  * {@code service.yml}); an ordinary {@code ./gradlew check} skips it. Each Java lock of {@link #locks()} gets its own
@@ -78,9 +75,7 @@ class LockInteropSpikeTest {
     result.put("java_lock", lock.name());
     result.put("python_lock", OS.equals("windows") ? "msvcrt.locking" : "fcntl.flock");
 
-    // Harness sanity: both sides render a row with the same bytes, and each side acquires a free lock (no vacuous "contended").
-    String pythonRow = peer.runRaw("render-row", "--writer", "1", "--index", "7").stripTrailing();
-    assertThat(pythonRow).isEqualTo(SpikeRows.render(1, 7));
+    // Harness sanity: each side acquires a free lock (no vacuous "contended").
     assertThat(peer.run("try", log.toString()).get("acquired").asBoolean()).as("python acquires the free lock").isTrue();
     try (JavaLock.Held held = lock.tryAcquire(lockFile)) {
       assertThat(held).as("java acquires the free lock").isNotNull();
@@ -110,9 +105,10 @@ class LockInteropSpikeTest {
     boolean appendsAccepted =
         (long) result.get("refused_appends") == 0
             && (long) result.get("cross_language_switches") > 0
-            && (boolean) result.get("appends_intact")
-            && (boolean) result.get("python_reader_accepts")
-            && (boolean) result.get("java_reader_accepts");
+            && (boolean) result.get("whole_lines")
+            && (boolean) result.get("every_append_once")
+            && (boolean) result.get("writer_order_kept")
+            && (boolean) result.get("java_rows_intact");
     result.put("mutual_exclusion", excludes);
     result.put("verdict", excludes && appendsAccepted ? "GO" : "NO-GO");
     record(result);
@@ -202,23 +198,25 @@ class LockInteropSpikeTest {
     return true;
   }
 
-  /** Every writer appends rows at once; then the bytes, the Python reader and the Java decoder are checked against what was written. */
+  /** Every writer appends rows at once; then the log is checked for what the lock and the append guarantee ({@link AppendedLog}). */
   private static Map<String, Object> appends(PythonPeer peer, Path log, JavaLock lock, Path lockFile) throws Exception {
     Path dir = Files.createTempDirectory("append");
     List<Process> pythons =
         startAll(peer, dir, i -> List.of("append", log.toString(), "--writer", String.valueOf(i + 1), "--count", String.valueOf(APPENDS)));
-    Set<String> expected = new HashSet<>();
+    Map<Integer, List<String>> appended = new TreeMap<>();
+    List<String> javaRows = new ArrayList<>();
     long refused = 0;
-    int javaRows = 0;
-    while (javaRows < APPENDS || pythons.stream().anyMatch(Process::isAlive)) {
-      String row = SpikeRows.render(JAVA_WRITER, javaRows);
+    int javaIndex = 0;
+    while (javaIndex < APPENDS || pythons.stream().anyMatch(Process::isAlive)) {
+      String row = SpikeRows.render(JAVA_WRITER, javaIndex);
       try (JavaLock.Held held = lock.acquire(lockFile, WAIT)) {
         SpikeRows.appendUnderLock(log, row);
-        expected.add(row);
+        javaRows.add(row);
+        appended.computeIfAbsent(JAVA_WRITER, w -> new ArrayList<>()).add(SpikeRows.eventId(JAVA_WRITER, javaIndex));
       } catch (SpikeRows.TornTailException e) {
         refused++;
       }
-      javaRows++;
+      javaIndex++;
       jitter();
     }
     for (int i = 0; i < pythons.size(); i++) {
@@ -226,33 +224,27 @@ class LockInteropSpikeTest {
       Set<Integer> refusedIndexes = new HashSet<>();
       report.get("refused").forEach(index -> refusedIndexes.add(index.asInt()));
       refused += refusedIndexes.size();
+      int writer = i + 1;
+      List<String> ids = appended.computeIfAbsent(writer, w -> new ArrayList<>());
       for (int index = 0; index < APPENDS; index++) {
         if (!refusedIndexes.contains(index)) {
-          expected.add(SpikeRows.render(i + 1, index));
+          ids.add(SpikeRows.eventId(writer, index));
         }
       }
     }
     byte[] bytes = Files.readAllBytes(log);
-    String text = new String(bytes, StandardCharsets.UTF_8);
-    List<String> lines = new ArrayList<>(List.of(text.split("\n", -1)));
-    boolean endsWithLf = lines.removeLast().isEmpty();
-    boolean intact = endsWithLf && text.indexOf('\r') < 0 && lines.size() == expected.size() && new HashSet<>(lines).equals(expected);
-
-    LedgerLineDecoder.Decoded decoded = LedgerLineDecoder.decode(bytes);
-    long statusLines = decoded.lines().stream().map(LedgerLine::kind).filter(LineKind.Status.class::isInstance).count();
-    boolean javaAccepts = decoded.tail() == TailClassification.NONE && statusLines == expected.size() && decoded.lines().size() == expected.size();
-
-    var python = peer.run("read", log.toString());
-    boolean pythonAccepts = python.get("events").asLong() == expected.size() && python.get("sha256").asString().equals(sha256(bytes));
+    AppendedLog.Check check = AppendedLog.check(bytes, appended, JAVA_WRITER, javaRows);
+    List<String> lines = List.of(new String(bytes, StandardCharsets.UTF_8).split("\n"));
 
     Map<String, Object> out = new LinkedHashMap<>();
-    out.put("rows", (long) expected.size());
+    out.put("rows", check.lines());
     out.put("refused_appends", refused);
     out.put("writer_switches", writerSwitches(lines, false));
     out.put("cross_language_switches", writerSwitches(lines, true));
-    out.put("appends_intact", intact);
-    out.put("python_reader_accepts", pythonAccepts);
-    out.put("java_reader_accepts", javaAccepts);
+    out.put("whole_lines", check.wholeLines());
+    out.put("every_append_once", check.everyAppendOnce());
+    out.put("writer_order_kept", check.writerOrderKept());
+    out.put("java_rows_intact", check.javaRowsIntact());
     return out;
   }
 
@@ -315,7 +307,7 @@ class LockInteropSpikeTest {
     String stem = result.get("os") + "-" + result.get("java_lock");
     Files.writeString(OUT.resolve(stem + ".json"), JSON.writeValueAsString(result) + "\n");
     String row =
-        "| %s | %s vs %s | %s | %s | %s / %s | %s / %s | %s / %s | %s / %s / %s | %s / %s | **%s** |%n"
+        "| %s | %s vs %s | %s | %s | %s / %s | %s / %s | %s / %s | %s / %s / %s / %s | %s / %s | **%s** |%n"
             .formatted(
                 result.get("os"),
                 result.get("java_lock"),
@@ -328,18 +320,15 @@ class LockInteropSpikeTest {
                 result.get("python_contended"),
                 result.get("refused_appends"),
                 result.get("rows"),
-                result.get("appends_intact"),
-                result.get("python_reader_accepts"),
-                result.get("java_reader_accepts"),
+                result.get("whole_lines"),
+                result.get("every_append_once"),
+                result.get("writer_order_kept"),
+                result.get("java_rows_intact"),
                 result.get("cross_language_switches"),
                 result.get("writer_switches"),
                 result.get("verdict"));
     Files.writeString(OUT.resolve(stem + ".md"), row);
     System.out.println("lock-interop result: " + JSON.writeValueAsString(result));
-  }
-
-  private static String sha256(byte[] bytes) throws NoSuchAlgorithmException {
-    return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
   }
 
   private static void run(Path dir, String... command) throws IOException, InterruptedException {
