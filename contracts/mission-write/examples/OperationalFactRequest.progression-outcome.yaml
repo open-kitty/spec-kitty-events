@@ -1,7 +1,6 @@
 wpId: WP01
 row:
   kind: operational_fact
-  event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KT
   mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
   mission_slug: research-inquiry-demo-01M5Z6N5
   wp_id: WP01

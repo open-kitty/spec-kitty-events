@@ -23,14 +23,29 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Union, get_args, get_origin
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, StrictBool, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    SerializerFunctionWrapHandler,
+    StrictBool,
+    field_validator,
+    model_serializer,
+)
 
 from spec_kitty_events.definition_reference import (
     NO_SPACE_OR_CONTROL_PATTERN,
     WHITESPACE,
     DefinitionReference,
 )
-from spec_kitty_events.diary import OPERATIONAL_FACT_KIND, decode_actor, open_state_name
+from spec_kitty_events.diary import (
+    IDEMPOTENCY_KEY_PATTERN,
+    OPERATIONAL_FACT_KIND,
+    decode_actor,
+    _idempotency_key_value,
+    open_state_name,
+)
 
 __all__ = [
     "OPERATIONAL_FACT_KIND",
@@ -205,6 +220,17 @@ def _fact_row_schema(schema: Dict[str, Any]) -> None:
             "additionalProperties": False,
         },
     ]
+    # The key may be absent but is never null: no default and no null are published for it. The
+    # model's pattern ends in ``$``, which pydantic's regex engine (no look-around) reads as the end of
+    # the text; the published pattern spells the end ``(?![\s\S])``, as the producer contract does,
+    # because a JSON Schema validator on Python's ``re`` matches ``$`` before a final newline too.
+    key = schema["properties"]["idempotency_key"]
+    schema["properties"]["idempotency_key"] = {
+        "description": key["description"],
+        "pattern": IDEMPOTENCY_KEY_PATTERN.pattern[: -len("$")] + "(?![\\s\\S])",
+        "title": key["title"],
+        "type": "string",
+    }
     schema["properties"]["actor"]["anyOf"] = [
         {"type": "string", "pattern": f"[^{WHITESPACE}]"},
         *structured,
@@ -237,11 +263,38 @@ class _FactRow(BaseModel):
         ...,
         description="Who produced it: a non-blank string, or a structured actor (diary.decode_actor)",
     )
+    # Absent or text: a written key is never null (the producer contract, the write service). The
+    # default is not validated, so an absent key reads as None; an explicit null is refused, and an
+    # absent key is left out when the row is dumped, so a dump validates again.
+    idempotency_key: Optional[str] = Field(
+        None,
+        pattern=IDEMPOTENCY_KEY_PATTERN.pattern,
+        description=(
+            "The idempotency key the client sent with the write that produced the row, stored by the "
+            "Events write service (#418); absent when it sent none, never null"
+        ),
+    )
 
     @field_validator("actor", mode="before")
     @classmethod
     def _actor(cls, value: Any) -> Any:
         return _actor_as_written(value)
+
+    @field_validator("idempotency_key", mode="before")
+    @classmethod
+    def _key_never_null(cls, value: Any) -> Any:
+        if value is None:
+            raise ValueError("idempotency_key is absent or text, never null")
+        return value
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_key(self, handler: SerializerFunctionWrapHandler) -> Any:
+        # pydantic 2.0 has no per-field exclusion by value; the published schema is generated in
+        # validation mode (schemas/generate.py), which this serializer does not change.
+        data = handler(self)
+        if self.idempotency_key is None and isinstance(data, dict):
+            data.pop("idempotency_key", None)
+        return data
 
 
 class AdmissionFact(_FactRow):
@@ -390,13 +443,18 @@ def read_fact(row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[Dict[
 
     Members the reader does not know are ignored, at the top level and in the
     payload. An unknown ``fact_type`` is reported (``fact_type_unknown``) and
-    the row is not recorded; an unknown value of a closed member (``decision``,
+    the row is not recorded; an ``idempotency_key`` that is not text of the
+    published form is read as no key; an unknown value of a closed member (``decision``,
     a guard's ``result``, ...) is reported (``value_unknown``) and the fact is
     recorded with the value as written. Anything else malformed, a common
     member or a ``definition`` included, raises ``ValueError`` (pydantic's
     ``ValidationError``): the row cannot be read. Producers are held to the
     strict models and the published schema.
     """
+    if "idempotency_key" in row and _idempotency_key_value(row["idempotency_key"]) is None:
+        # A malformed key (not text, or not of the published form) is read as no key, as the lane
+        # and annotation readers read it; the rest of the row reads (#418).
+        row = {name: value for name, value in row.items() if name != "idempotency_key"}
     common = _CommonRow.model_validate(row)
     model = _FACT_MODELS.get(common.fact_type)
     base = {"event_id": common.event_id, "wp_id": common.wp_id, "fact_type": common.fact_type}

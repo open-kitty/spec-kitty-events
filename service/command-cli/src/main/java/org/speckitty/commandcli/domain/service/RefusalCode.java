@@ -17,8 +17,10 @@ public enum RefusalCode {
   EVENTS_12_LOG(409, "Events 12 log"),
   MISSION_NOT_FOUND(404, "Mission not found"),
   STATUS_LOCK_HELD(409, "Status lock held"),
-  BOOKKEEPING_DOUBLE_EVENT_ID(409, "Bookkeeping double event ID"),
-  EVENT_ID_CONFLICT(409, "Event ID conflict"),
+  /**
+   * The request's {@code Idempotency-Key} names an earlier write of the Mission whose rows are not this request's rows (spec-kitty-events#418).
+   */
+  IDEMPOTENCY_KEY_REUSED(422, "Idempotency key reused"),
   SERVICE_BUSY(503, "Service busy");
 
   private final int status;

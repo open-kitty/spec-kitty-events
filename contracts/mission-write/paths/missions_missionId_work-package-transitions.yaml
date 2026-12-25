@@ -15,11 +15,15 @@ post:
     TRANSITION_REJECTED refusal (409, stale_from_lane) means the record moved on since the caller read
     it: the caller re-reads the record and decides again, and never retries the same row. Writes are
     serialized by the service.
+    The service mints every row's event_id and answers with them; an optional Idempotency-Key
+    makes a retry answer with the first write's acknowledgement instead of appending again
+    (spec-kitty-events#418, see the parameter).
   tags:
     - WorkPackages
   parameters:
     - $ref: ../parameters/MissionId.yaml
     - $ref: ../parameters/WriteProtocolVersion.yaml
+    - $ref: ../parameters/IdempotencyKey.yaml
   requestBody:
     required: true
     content:
@@ -45,6 +49,8 @@ post:
       $ref: ../responses/WriteConflict.yaml
     '413':
       $ref: ../responses/RequestTooLarge.yaml
+    '422':
+      $ref: ../responses/IdempotencyKeyReused.yaml
     '500':
       $ref: ../responses/WriteFailed.yaml
     '503':

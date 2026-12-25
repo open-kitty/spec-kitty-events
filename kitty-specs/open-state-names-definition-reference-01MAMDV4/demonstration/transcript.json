@@ -8,21 +8,26 @@
     "WP01 accepted (read service)": true,
     "WP02 investigating (package)": true,
     "WP02 investigating (read service)": true,
-    "a read without the Mission directory is refused (400 invalid_mission_directory)": true,
+    "a retry under its Idempotency-Key is a replay with the first id": true,
     "change feed carries every row in log order": true,
     "change feed names each kind": true,
     "clone serves what the original served": true,
+    "each work package read by its id is its entry of the overview": true,
+    "every appended row carries its write's Idempotency-Key": true,
     "five facts recorded (package)": true,
     "history carries the five facts": true,
     "no anomaly (package)": true,
     "no anomaly (read service)": true,
-    "no task file and no .kittify in the project": true,
+    "no kitty-specs, no meta.json and no .kittify in the project": true,
     "overview serves no derived status (read service)": true,
-    "refused writes left no row": true
+    "refused writes and the replay left no row": true,
+    "the Mission read by its id is its item of the listing": true,
+    "the history serves the recorded execution mode, evidence and review members (#411)": true,
+    "the service minted every id, increasing in append order": true
   },
   "package_reduce_of_clone": {
     "event_count": 7,
-    "last_event_id": "01J38000000000000000DEM005",
+    "last_event_id": "01MAQPPZGG11XX5R4EBR5GJYST",
     "materialized_at": "2026-12-24T10:05:00+00:00",
     "mission_number": "",
     "mission_slug": "research-inquiry-demo",
@@ -37,8 +42,9 @@
             "lifecycle_id": "research-inquiry",
             "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
           },
-          "event_id": "01J38000000000000000DEM030",
+          "event_id": "01MAQPPZJ755NSTB16P7WXE3EX",
           "fact_type": "progression_outcome",
+          "idempotency_key": "demo-30",
           "kind": "operational_fact",
           "mission_id": "01J38000000000000000000D01",
           "mission_slug": "research-inquiry-demo",
@@ -51,7 +57,7 @@
                 "result": "pass"
               }
             ],
-            "lane_event_id": "01J38000000000000000DEM005",
+            "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST",
             "occurrence": "requested",
             "result": "taken",
             "transition": {
@@ -64,8 +70,9 @@
         {
           "actor": "claude",
           "at": "2026-12-24T10:31:00+00:00",
-          "event_id": "01J38000000000000000DEM031",
+          "event_id": "01MAQPPZJH8J76GCJXS32JXZBP",
           "fact_type": "contribution_boundary",
+          "idempotency_key": "demo-31",
           "kind": "operational_fact",
           "mission_id": "01J38000000000000000000D01",
           "mission_slug": "research-inquiry-demo",
@@ -77,8 +84,9 @@
         {
           "actor": "reviewer-renata",
           "at": "2026-12-24T10:32:00+00:00",
-          "event_id": "01J38000000000000000DEM032",
+          "event_id": "01MAQPPZJQJP13T6VKGH6F029J",
           "fact_type": "admission",
+          "idempotency_key": "demo-32",
           "kind": "operational_fact",
           "mission_id": "01J38000000000000000000D01",
           "mission_slug": "research-inquiry-demo",
@@ -89,15 +97,16 @@
             },
             "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
             "decision": "admit",
-            "lane_event_id": "01J38000000000000000DEM005"
+            "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST"
           },
           "wp_id": "WP01"
         },
         {
           "actor": "claude",
           "at": "2026-12-24T10:33:00+00:00",
-          "event_id": "01J38000000000000000DEM033",
+          "event_id": "01MAQPPZJXT2411VTXMJVR0DPB",
           "fact_type": "landing",
+          "idempotency_key": "demo-33",
           "kind": "operational_fact",
           "mission_id": "01J38000000000000000000D01",
           "mission_slug": "research-inquiry-demo",
@@ -120,8 +129,9 @@
             "lifecycle_id": "research-inquiry",
             "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
           },
-          "event_id": "01J38000000000000000DEM034",
+          "event_id": "01MAQPPZK8ME8EN890M443DN5R",
           "fact_type": "progression_outcome",
+          "idempotency_key": "demo-34",
           "kind": "operational_fact",
           "mission_id": "01J38000000000000000000D01",
           "mission_slug": "research-inquiry-demo",
@@ -166,7 +176,7 @@
         },
         "force_count": 0,
         "lane": "accepted",
-        "last_event_id": "01J38000000000000000DEM005",
+        "last_event_id": "01MAQPPZGG11XX5R4EBR5GJYST",
         "last_transition_at": "2026-12-24T10:05:00+00:00"
       },
       "WP02": {
@@ -178,7 +188,7 @@
         },
         "force_count": 0,
         "lane": "investigating",
-        "last_event_id": "01J38000000000000000DEM012",
+        "last_event_id": "01MAQPPZGYV0FJHZ9PQG9T04CY",
         "last_transition_at": "2026-12-24T10:02:00+00:00"
       }
     }
@@ -202,12 +212,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM001",
+            "eventId": "01MAQPPZETNWNZ9R1G7ZYZ3FX9",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": null,
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "proposed"
           },
@@ -223,12 +237,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM002",
+            "eventId": "01MAQPPZFRF954A2ASV85F1S9W",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "proposed",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
@@ -244,12 +262,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM003",
+            "eventId": "01MAQPPZG0DKFZHYP1KHWGFD28",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "investigating",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "challenged"
           },
@@ -265,12 +287,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM004",
+            "eventId": "01MAQPPZG81T77S4TYAJDPTK7J",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "challenged",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
@@ -286,12 +312,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM005",
+            "eventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "investigating",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "accepted"
           },
@@ -307,7 +337,7 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM030",
+            "eventId": "01MAQPPZJ755NSTB16P7WXE3EX",
             "factType": "progression_outcome",
             "kind": "operational_fact",
             "payload": {
@@ -319,7 +349,7 @@
                   "result": "pass"
                 }
               ],
-              "lane_event_id": "01J38000000000000000DEM005",
+              "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST",
               "occurrence": "requested",
               "result": "taken",
               "transition": {
@@ -336,7 +366,7 @@
             },
             "at": "2026-12-24T10:31:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM031",
+            "eventId": "01MAQPPZJH8J76GCJXS32JXZBP",
             "factType": "contribution_boundary",
             "kind": "operational_fact",
             "payload": {
@@ -351,7 +381,7 @@
             },
             "at": "2026-12-24T10:32:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM032",
+            "eventId": "01MAQPPZJQJP13T6VKGH6F029J",
             "factType": "admission",
             "kind": "operational_fact",
             "payload": {
@@ -361,7 +391,7 @@
               },
               "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
               "decision": "admit",
-              "lane_event_id": "01J38000000000000000DEM005"
+              "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST"
             }
           },
           {
@@ -372,7 +402,7 @@
             },
             "at": "2026-12-24T10:33:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM033",
+            "eventId": "01MAQPPZJXT2411VTXMJVR0DPB",
             "factType": "landing",
             "kind": "operational_fact",
             "payload": {
@@ -384,6 +414,20 @@
             }
           }
         ],
+        "wpId": "WP01"
+      }
+    ],
+    "WP01 summary": [
+      200,
+      {
+        "definition": {
+          "definitionRef": "architectural-research",
+          "lifecycleId": "research-inquiry",
+          "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+        },
+        "lastEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+        "lastTransitionAt": "2026-12-24T10:05:00+00:00",
+        "state": "accepted",
         "wpId": "WP01"
       }
     ],
@@ -405,12 +449,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM011",
+            "eventId": "01MAQPPZGQYEAFH2DP3SH74HEK",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": null,
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "proposed"
           },
@@ -426,12 +474,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM012",
+            "eventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "proposed",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
@@ -447,7 +499,7 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM034",
+            "eventId": "01MAQPPZK8ME8EN890M443DN5R",
             "factType": "progression_outcome",
             "kind": "operational_fact",
             "payload": {
@@ -475,6 +527,20 @@
             }
           }
         ],
+        "wpId": "WP02"
+      }
+    ],
+    "WP02 summary": [
+      200,
+      {
+        "definition": {
+          "definitionRef": "architectural-research",
+          "lifecycleId": "research-inquiry",
+          "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+        },
+        "lastEventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
+        "lastTransitionAt": "2026-12-24T10:02:00+00:00",
+        "state": "investigating",
         "wpId": "WP02"
       }
     ],
@@ -538,18 +604,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM001",
+            "eventId": "01MAQPPZETNWNZ9R1G7ZYZ3FX9",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": null,
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "proposed"
           },
           "streamCursor": {
-            "invariant": "1ae6400b44f2f1c83e041bcdbc0bba52adf78820ec4487cf98b4cf7356d95a20",
-            "offset": 797
+            "invariant": "9c2cb6f71340e9041fd03ec66ee951edd3803c3370db4b4ecb1dd711208a9384",
+            "offset": 826
           },
           "wpId": "WP01"
         },
@@ -570,18 +640,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM002",
+            "eventId": "01MAQPPZFRF954A2ASV85F1S9W",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "proposed",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
           "streamCursor": {
-            "invariant": "3d889ed04107d33fcdacc901f0e73b07323fd8bf543202e0c0eef01040cbcbbe",
-            "offset": 1332
+            "invariant": "822cc5bc5182af2112428461c9440bb116f581c8160e7aa69cc385facf861635",
+            "offset": 1390
           },
           "wpId": "WP01"
         },
@@ -602,18 +676,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM003",
+            "eventId": "01MAQPPZG0DKFZHYP1KHWGFD28",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "investigating",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "challenged"
           },
           "streamCursor": {
-            "invariant": "8fbdd381eb66bbf81a1913201b152c7f9a92d9aca987f5463f86fb0ec2cfc3bb",
-            "offset": 1869
+            "invariant": "52185fd9f8ff36f83ba6226ce440954f0a31e709131e26da5c7a0253f6861c26",
+            "offset": 1956
           },
           "wpId": "WP01"
         },
@@ -634,18 +712,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM004",
+            "eventId": "01MAQPPZG81T77S4TYAJDPTK7J",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "challenged",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
           "streamCursor": {
-            "invariant": "09bf4de564de335a7b2b366a1a7822252dc6d0ebc6302d99f3ab4887e5093ec9",
-            "offset": 2406
+            "invariant": "a0be52d8cb4b0c6fd407ef3bfd460c4e548bfdef009e8fee53473af0b68cbdfa",
+            "offset": 2522
           },
           "wpId": "WP01"
         },
@@ -666,18 +748,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM005",
+            "eventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "investigating",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "accepted"
           },
           "streamCursor": {
-            "invariant": "cde94fcd26f356ad3adc4ac0a96c712a42fabf9859a7a47509ad9f796d2dd398",
-            "offset": 2941
+            "invariant": "a98fa55f7084ac1bdc66ff8f7913bc6679ef50f9758035e78cd6cf87eed16489",
+            "offset": 3086
           },
           "wpId": "WP01"
         },
@@ -698,18 +784,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM011",
+            "eventId": "01MAQPPZGQYEAFH2DP3SH74HEK",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": null,
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "proposed"
           },
           "streamCursor": {
-            "invariant": "019bd1dae0f6aed3495f41b18727b74d110a217c9d7154fa2e57f9f4710e123e",
-            "offset": 3465
+            "invariant": "4a955b36287f5821e0ca2ea1fe3b7f51d5aec313a94483b92ced9a3d7a885a86",
+            "offset": 3640
           },
           "wpId": "WP02"
         },
@@ -730,18 +820,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM012",
+            "eventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "proposed",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
           "streamCursor": {
-            "invariant": "fc2664113b3346a506ea6a8d3c1c322a8fe86d8f6edc5d8b20ef5d3eee78ea8c",
-            "offset": 4000
+            "invariant": "73fc0e2724457c6cf65c2d1b668bc51f4075729e1f35335179bff3f4f91bdba1",
+            "offset": 4205
           },
           "wpId": "WP02"
         },
@@ -763,7 +857,7 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM030",
+            "eventId": "01MAQPPZJ755NSTB16P7WXE3EX",
             "factType": "progression_outcome",
             "kind": "operational_fact",
             "payload": {
@@ -775,7 +869,7 @@
                   "result": "pass"
                 }
               ],
-              "lane_event_id": "01J38000000000000000DEM005",
+              "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST",
               "occurrence": "requested",
               "result": "taken",
               "transition": {
@@ -785,8 +879,8 @@
             }
           },
           "streamCursor": {
-            "invariant": "94c14a220f75bcb0d98c2340e754cf807ea591c0c537ccafcd1e6a66ea233d1d",
-            "offset": 4721
+            "invariant": "f3f08295fefad7899aba6bb5fd589f404a5229e3c9b9a96c7bd1459c951803ef",
+            "offset": 4956
           },
           "wpId": "WP01"
         },
@@ -804,7 +898,7 @@
             },
             "at": "2026-12-24T10:31:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM031",
+            "eventId": "01MAQPPZJH8J76GCJXS32JXZBP",
             "factType": "contribution_boundary",
             "kind": "operational_fact",
             "payload": {
@@ -812,8 +906,8 @@
             }
           },
           "streamCursor": {
-            "invariant": "9a7f639d600822c17baa79eb95f30fc35a627d35f1895e5203ec5206671d23ba",
-            "offset": 5029
+            "invariant": "860e1b0b6c12c0615c5e964b108c5b9d908b70342a9df0adabf6f3a45676dfc6",
+            "offset": 5294
           },
           "wpId": "WP01"
         },
@@ -831,7 +925,7 @@
             },
             "at": "2026-12-24T10:32:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM032",
+            "eventId": "01MAQPPZJQJP13T6VKGH6F029J",
             "factType": "admission",
             "kind": "operational_fact",
             "payload": {
@@ -841,12 +935,12 @@
               },
               "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
               "decision": "admit",
-              "lane_event_id": "01J38000000000000000DEM005"
+              "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST"
             }
           },
           "streamCursor": {
-            "invariant": "0a3cfed87c10d3a3f7f8e6d1a7a62959dc8d2ba3007036f76c0324a9229e735a",
-            "offset": 5497
+            "invariant": "be277e7d4503a02fed017f318a86355725f94ed0a223ab7e6bc0f8b3d85aa3dc",
+            "offset": 5792
           },
           "wpId": "WP01"
         },
@@ -864,7 +958,7 @@
             },
             "at": "2026-12-24T10:33:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM033",
+            "eventId": "01MAQPPZJXT2411VTXMJVR0DPB",
             "factType": "landing",
             "kind": "operational_fact",
             "payload": {
@@ -876,8 +970,8 @@
             }
           },
           "streamCursor": {
-            "invariant": "c69a05eb7e6d9ef9828d5495902c34b6843bec2d1a02f19bdfccb9499f276e64",
-            "offset": 5969
+            "invariant": "e9216a2e10312514a8e372f478a0f4db0a39749613848d9aeceb662771669a67",
+            "offset": 6294
           },
           "wpId": "WP01"
         },
@@ -899,7 +993,7 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM034",
+            "eventId": "01MAQPPZK8ME8EN890M443DN5R",
             "factType": "progression_outcome",
             "kind": "operational_fact",
             "payload": {
@@ -927,21 +1021,55 @@
             }
           },
           "streamCursor": {
-            "invariant": "7324c218995d0eb3ab87e3bce1078c2462f3046a1cc23c7d97e6fd632d4d6339",
-            "offset": 6749
+            "invariant": "92b5e60b8041bfaa7d7dbf9321c6b549d6b9e0ee3b2c543113fc4818409e35b9",
+            "offset": 7104
           },
           "wpId": "WP02"
         },
         "event": "operational-fact"
       }
     ],
-    "history_without_directory": [
-      400,
+    "mission": [
+      200,
       {
-        "code": "invalid_mission_directory",
-        "detail": "Name the Mission directory that holds the Mission's status log: a path relative to the project root, segments separated by '/', with no '.' or '..' segment, no backslash and no control character. On the event stream it goes with missionId.",
-        "status": 400,
-        "title": "The Mission directory was refused."
+        "lastTransitionEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+        "ledger": "read",
+        "mid8": "01J38000",
+        "missionId": "01J38000000000000000000D01",
+        "stateCounts": {
+          "accepted": 1,
+          "investigating": 1
+        },
+        "streamCursor": {
+          "invariant": "92b5e60b8041bfaa7d7dbf9321c6b549d6b9e0ee3b2c543113fc4818409e35b9",
+          "offset": 7104
+        },
+        "transitionCount": 7,
+        "workPackages": [
+          {
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "lastEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+            "lastTransitionAt": "2026-12-24T10:05:00+00:00",
+            "state": "accepted",
+            "wpId": "WP01"
+          },
+          {
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "lastEventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
+            "lastTransitionAt": "2026-12-24T10:02:00+00:00",
+            "state": "investigating",
+            "wpId": "WP02"
+          }
+        ],
+        "wpTotal": 2
       }
     ],
     "mission_history": [
@@ -973,24 +1101,29 @@
       {
         "items": [
           {
-            "createdAt": "2026-12-24T09:00:00+00:00",
-            "displayNumber": null,
-            "friendlyName": "Research inquiry demonstration",
-            "lastTransitionEventId": "01J38000000000000000DEM005",
+            "lastTransitionEventId": null,
+            "ledger": "events_12",
+            "mid8": "01J38000",
+            "missionId": "01J38000000000000000000D12",
+            "stateCounts": null,
+            "streamCursor": null,
+            "transitionCount": null,
+            "workPackages": null,
+            "wpTotal": null
+          },
+          {
+            "lastTransitionEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
             "ledger": "read",
             "mid8": "01J38000",
             "missionId": "01J38000000000000000000D01",
-            "missionType": "research",
-            "slug": "research-inquiry-demo",
             "stateCounts": {
               "accepted": 1,
               "investigating": 1
             },
             "streamCursor": {
-              "invariant": "7324c218995d0eb3ab87e3bce1078c2462f3046a1cc23c7d97e6fd632d4d6339",
-              "offset": 6749
+              "invariant": "92b5e60b8041bfaa7d7dbf9321c6b549d6b9e0ee3b2c543113fc4818409e35b9",
+              "offset": 7104
             },
-            "targetBranch": "main",
             "transitionCount": 7,
             "workPackages": [
               {
@@ -999,7 +1132,7 @@
                   "lifecycleId": "research-inquiry",
                   "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
                 },
-                "lastEventId": "01J38000000000000000DEM005",
+                "lastEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
                 "lastTransitionAt": "2026-12-24T10:05:00+00:00",
                 "state": "accepted",
                 "wpId": "WP01"
@@ -1010,30 +1143,13 @@
                   "lifecycleId": "research-inquiry",
                   "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
                 },
-                "lastEventId": "01J38000000000000000DEM012",
+                "lastEventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
                 "lastTransitionAt": "2026-12-24T10:02:00+00:00",
                 "state": "investigating",
                 "wpId": "WP02"
               }
             ],
             "wpTotal": 2
-          },
-          {
-            "createdAt": "2026-12-24T09:00:00+00:00",
-            "displayNumber": null,
-            "friendlyName": "A Mission written for Events 12",
-            "lastTransitionEventId": null,
-            "ledger": "events_12",
-            "mid8": "01J38000",
-            "missionId": "01J38000000000000000000D12",
-            "missionType": "research",
-            "slug": "events-12-mission",
-            "stateCounts": null,
-            "streamCursor": null,
-            "targetBranch": "main",
-            "transitionCount": null,
-            "workPackages": null,
-            "wpTotal": null
           }
         ],
         "pageInfo": {
@@ -1063,12 +1179,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM001",
+            "eventId": "01MAQPPZETNWNZ9R1G7ZYZ3FX9",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": null,
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "proposed"
           },
@@ -1084,12 +1204,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM002",
+            "eventId": "01MAQPPZFRF954A2ASV85F1S9W",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "proposed",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
@@ -1105,12 +1229,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM003",
+            "eventId": "01MAQPPZG0DKFZHYP1KHWGFD28",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "investigating",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "challenged"
           },
@@ -1126,12 +1254,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM004",
+            "eventId": "01MAQPPZG81T77S4TYAJDPTK7J",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "challenged",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
@@ -1147,12 +1279,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM005",
+            "eventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "investigating",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "accepted"
           },
@@ -1168,7 +1304,7 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM030",
+            "eventId": "01MAQPPZJ755NSTB16P7WXE3EX",
             "factType": "progression_outcome",
             "kind": "operational_fact",
             "payload": {
@@ -1180,7 +1316,7 @@
                   "result": "pass"
                 }
               ],
-              "lane_event_id": "01J38000000000000000DEM005",
+              "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST",
               "occurrence": "requested",
               "result": "taken",
               "transition": {
@@ -1197,7 +1333,7 @@
             },
             "at": "2026-12-24T10:31:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM031",
+            "eventId": "01MAQPPZJH8J76GCJXS32JXZBP",
             "factType": "contribution_boundary",
             "kind": "operational_fact",
             "payload": {
@@ -1212,7 +1348,7 @@
             },
             "at": "2026-12-24T10:32:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM032",
+            "eventId": "01MAQPPZJQJP13T6VKGH6F029J",
             "factType": "admission",
             "kind": "operational_fact",
             "payload": {
@@ -1222,7 +1358,7 @@
               },
               "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
               "decision": "admit",
-              "lane_event_id": "01J38000000000000000DEM005"
+              "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST"
             }
           },
           {
@@ -1233,7 +1369,7 @@
             },
             "at": "2026-12-24T10:33:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM033",
+            "eventId": "01MAQPPZJXT2411VTXMJVR0DPB",
             "factType": "landing",
             "kind": "operational_fact",
             "payload": {
@@ -1245,6 +1381,20 @@
             }
           }
         ],
+        "wpId": "WP01"
+      }
+    ],
+    "WP01 summary": [
+      200,
+      {
+        "definition": {
+          "definitionRef": "architectural-research",
+          "lifecycleId": "research-inquiry",
+          "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+        },
+        "lastEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+        "lastTransitionAt": "2026-12-24T10:05:00+00:00",
+        "state": "accepted",
         "wpId": "WP01"
       }
     ],
@@ -1266,12 +1416,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM011",
+            "eventId": "01MAQPPZGQYEAFH2DP3SH74HEK",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": null,
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "proposed"
           },
@@ -1287,12 +1441,16 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM012",
+            "eventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "proposed",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
@@ -1308,7 +1466,7 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM034",
+            "eventId": "01MAQPPZK8ME8EN890M443DN5R",
             "factType": "progression_outcome",
             "kind": "operational_fact",
             "payload": {
@@ -1336,6 +1494,20 @@
             }
           }
         ],
+        "wpId": "WP02"
+      }
+    ],
+    "WP02 summary": [
+      200,
+      {
+        "definition": {
+          "definitionRef": "architectural-research",
+          "lifecycleId": "research-inquiry",
+          "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+        },
+        "lastEventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
+        "lastTransitionAt": "2026-12-24T10:02:00+00:00",
+        "state": "investigating",
         "wpId": "WP02"
       }
     ],
@@ -1399,18 +1571,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM001",
+            "eventId": "01MAQPPZETNWNZ9R1G7ZYZ3FX9",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": null,
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "proposed"
           },
           "streamCursor": {
-            "invariant": "1ae6400b44f2f1c83e041bcdbc0bba52adf78820ec4487cf98b4cf7356d95a20",
-            "offset": 797
+            "invariant": "9c2cb6f71340e9041fd03ec66ee951edd3803c3370db4b4ecb1dd711208a9384",
+            "offset": 826
           },
           "wpId": "WP01"
         },
@@ -1431,18 +1607,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM002",
+            "eventId": "01MAQPPZFRF954A2ASV85F1S9W",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "proposed",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
           "streamCursor": {
-            "invariant": "3d889ed04107d33fcdacc901f0e73b07323fd8bf543202e0c0eef01040cbcbbe",
-            "offset": 1332
+            "invariant": "822cc5bc5182af2112428461c9440bb116f581c8160e7aa69cc385facf861635",
+            "offset": 1390
           },
           "wpId": "WP01"
         },
@@ -1463,18 +1643,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM003",
+            "eventId": "01MAQPPZG0DKFZHYP1KHWGFD28",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "investigating",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "challenged"
           },
           "streamCursor": {
-            "invariant": "8fbdd381eb66bbf81a1913201b152c7f9a92d9aca987f5463f86fb0ec2cfc3bb",
-            "offset": 1869
+            "invariant": "52185fd9f8ff36f83ba6226ce440954f0a31e709131e26da5c7a0253f6861c26",
+            "offset": 1956
           },
           "wpId": "WP01"
         },
@@ -1495,18 +1679,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM004",
+            "eventId": "01MAQPPZG81T77S4TYAJDPTK7J",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "challenged",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
           "streamCursor": {
-            "invariant": "09bf4de564de335a7b2b366a1a7822252dc6d0ebc6302d99f3ab4887e5093ec9",
-            "offset": 2406
+            "invariant": "a0be52d8cb4b0c6fd407ef3bfd460c4e548bfdef009e8fee53473af0b68cbdfa",
+            "offset": 2522
           },
           "wpId": "WP01"
         },
@@ -1527,18 +1715,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM005",
+            "eventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "investigating",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "accepted"
           },
           "streamCursor": {
-            "invariant": "cde94fcd26f356ad3adc4ac0a96c712a42fabf9859a7a47509ad9f796d2dd398",
-            "offset": 2941
+            "invariant": "a98fa55f7084ac1bdc66ff8f7913bc6679ef50f9758035e78cd6cf87eed16489",
+            "offset": 3086
           },
           "wpId": "WP01"
         },
@@ -1559,18 +1751,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM011",
+            "eventId": "01MAQPPZGQYEAFH2DP3SH74HEK",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": null,
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "proposed"
           },
           "streamCursor": {
-            "invariant": "019bd1dae0f6aed3495f41b18727b74d110a217c9d7154fa2e57f9f4710e123e",
-            "offset": 3465
+            "invariant": "4a955b36287f5821e0ca2ea1fe3b7f51d5aec313a94483b92ced9a3d7a885a86",
+            "offset": 3640
           },
           "wpId": "WP02"
         },
@@ -1591,18 +1787,22 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM012",
+            "eventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
+            "evidence": null,
+            "executionMode": "worktree",
             "force": false,
             "fromState": "proposed",
             "kind": "transition",
             "policyMetadata": null,
             "reason": null,
+            "reviewRef": null,
+            "reviewResult": null,
             "reviewVerdict": null,
             "toState": "investigating"
           },
           "streamCursor": {
-            "invariant": "fc2664113b3346a506ea6a8d3c1c322a8fe86d8f6edc5d8b20ef5d3eee78ea8c",
-            "offset": 4000
+            "invariant": "73fc0e2724457c6cf65c2d1b668bc51f4075729e1f35335179bff3f4f91bdba1",
+            "offset": 4205
           },
           "wpId": "WP02"
         },
@@ -1624,7 +1824,7 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM030",
+            "eventId": "01MAQPPZJ755NSTB16P7WXE3EX",
             "factType": "progression_outcome",
             "kind": "operational_fact",
             "payload": {
@@ -1636,7 +1836,7 @@
                   "result": "pass"
                 }
               ],
-              "lane_event_id": "01J38000000000000000DEM005",
+              "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST",
               "occurrence": "requested",
               "result": "taken",
               "transition": {
@@ -1646,8 +1846,8 @@
             }
           },
           "streamCursor": {
-            "invariant": "94c14a220f75bcb0d98c2340e754cf807ea591c0c537ccafcd1e6a66ea233d1d",
-            "offset": 4721
+            "invariant": "f3f08295fefad7899aba6bb5fd589f404a5229e3c9b9a96c7bd1459c951803ef",
+            "offset": 4956
           },
           "wpId": "WP01"
         },
@@ -1665,7 +1865,7 @@
             },
             "at": "2026-12-24T10:31:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM031",
+            "eventId": "01MAQPPZJH8J76GCJXS32JXZBP",
             "factType": "contribution_boundary",
             "kind": "operational_fact",
             "payload": {
@@ -1673,8 +1873,8 @@
             }
           },
           "streamCursor": {
-            "invariant": "9a7f639d600822c17baa79eb95f30fc35a627d35f1895e5203ec5206671d23ba",
-            "offset": 5029
+            "invariant": "860e1b0b6c12c0615c5e964b108c5b9d908b70342a9df0adabf6f3a45676dfc6",
+            "offset": 5294
           },
           "wpId": "WP01"
         },
@@ -1692,7 +1892,7 @@
             },
             "at": "2026-12-24T10:32:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM032",
+            "eventId": "01MAQPPZJQJP13T6VKGH6F029J",
             "factType": "admission",
             "kind": "operational_fact",
             "payload": {
@@ -1702,12 +1902,12 @@
               },
               "content_revision": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
               "decision": "admit",
-              "lane_event_id": "01J38000000000000000DEM005"
+              "lane_event_id": "01MAQPPZGG11XX5R4EBR5GJYST"
             }
           },
           "streamCursor": {
-            "invariant": "0a3cfed87c10d3a3f7f8e6d1a7a62959dc8d2ba3007036f76c0324a9229e735a",
-            "offset": 5497
+            "invariant": "be277e7d4503a02fed017f318a86355725f94ed0a223ab7e6bc0f8b3d85aa3dc",
+            "offset": 5792
           },
           "wpId": "WP01"
         },
@@ -1725,7 +1925,7 @@
             },
             "at": "2026-12-24T10:33:00+00:00",
             "definition": null,
-            "eventId": "01J38000000000000000DEM033",
+            "eventId": "01MAQPPZJXT2411VTXMJVR0DPB",
             "factType": "landing",
             "kind": "operational_fact",
             "payload": {
@@ -1737,8 +1937,8 @@
             }
           },
           "streamCursor": {
-            "invariant": "c69a05eb7e6d9ef9828d5495902c34b6843bec2d1a02f19bdfccb9499f276e64",
-            "offset": 5969
+            "invariant": "e9216a2e10312514a8e372f478a0f4db0a39749613848d9aeceb662771669a67",
+            "offset": 6294
           },
           "wpId": "WP01"
         },
@@ -1760,7 +1960,7 @@
               "lifecycleId": "research-inquiry",
               "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
             },
-            "eventId": "01J38000000000000000DEM034",
+            "eventId": "01MAQPPZK8ME8EN890M443DN5R",
             "factType": "progression_outcome",
             "kind": "operational_fact",
             "payload": {
@@ -1788,21 +1988,55 @@
             }
           },
           "streamCursor": {
-            "invariant": "7324c218995d0eb3ab87e3bce1078c2462f3046a1cc23c7d97e6fd632d4d6339",
-            "offset": 6749
+            "invariant": "92b5e60b8041bfaa7d7dbf9321c6b549d6b9e0ee3b2c543113fc4818409e35b9",
+            "offset": 7104
           },
           "wpId": "WP02"
         },
         "event": "operational-fact"
       }
     ],
-    "history_without_directory": [
-      400,
+    "mission": [
+      200,
       {
-        "code": "invalid_mission_directory",
-        "detail": "Name the Mission directory that holds the Mission's status log: a path relative to the project root, segments separated by '/', with no '.' or '..' segment, no backslash and no control character. On the event stream it goes with missionId.",
-        "status": 400,
-        "title": "The Mission directory was refused."
+        "lastTransitionEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+        "ledger": "read",
+        "mid8": "01J38000",
+        "missionId": "01J38000000000000000000D01",
+        "stateCounts": {
+          "accepted": 1,
+          "investigating": 1
+        },
+        "streamCursor": {
+          "invariant": "92b5e60b8041bfaa7d7dbf9321c6b549d6b9e0ee3b2c543113fc4818409e35b9",
+          "offset": 7104
+        },
+        "transitionCount": 7,
+        "workPackages": [
+          {
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "lastEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
+            "lastTransitionAt": "2026-12-24T10:05:00+00:00",
+            "state": "accepted",
+            "wpId": "WP01"
+          },
+          {
+            "definition": {
+              "definitionRef": "architectural-research",
+              "lifecycleId": "research-inquiry",
+              "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
+            },
+            "lastEventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
+            "lastTransitionAt": "2026-12-24T10:02:00+00:00",
+            "state": "investigating",
+            "wpId": "WP02"
+          }
+        ],
+        "wpTotal": 2
       }
     ],
     "mission_history": [
@@ -1834,24 +2068,29 @@
       {
         "items": [
           {
-            "createdAt": "2026-12-24T09:00:00+00:00",
-            "displayNumber": null,
-            "friendlyName": "Research inquiry demonstration",
-            "lastTransitionEventId": "01J38000000000000000DEM005",
+            "lastTransitionEventId": null,
+            "ledger": "events_12",
+            "mid8": "01J38000",
+            "missionId": "01J38000000000000000000D12",
+            "stateCounts": null,
+            "streamCursor": null,
+            "transitionCount": null,
+            "workPackages": null,
+            "wpTotal": null
+          },
+          {
+            "lastTransitionEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
             "ledger": "read",
             "mid8": "01J38000",
             "missionId": "01J38000000000000000000D01",
-            "missionType": "research",
-            "slug": "research-inquiry-demo",
             "stateCounts": {
               "accepted": 1,
               "investigating": 1
             },
             "streamCursor": {
-              "invariant": "7324c218995d0eb3ab87e3bce1078c2462f3046a1cc23c7d97e6fd632d4d6339",
-              "offset": 6749
+              "invariant": "92b5e60b8041bfaa7d7dbf9321c6b549d6b9e0ee3b2c543113fc4818409e35b9",
+              "offset": 7104
             },
-            "targetBranch": "main",
             "transitionCount": 7,
             "workPackages": [
               {
@@ -1860,7 +2099,7 @@
                   "lifecycleId": "research-inquiry",
                   "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
                 },
-                "lastEventId": "01J38000000000000000DEM005",
+                "lastEventId": "01MAQPPZGG11XX5R4EBR5GJYST",
                 "lastTransitionAt": "2026-12-24T10:05:00+00:00",
                 "state": "accepted",
                 "wpId": "WP01"
@@ -1871,30 +2110,13 @@
                   "lifecycleId": "research-inquiry",
                   "revision": "sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"
                 },
-                "lastEventId": "01J38000000000000000DEM012",
+                "lastEventId": "01MAQPPZGYV0FJHZ9PQG9T04CY",
                 "lastTransitionAt": "2026-12-24T10:02:00+00:00",
                 "state": "investigating",
                 "wpId": "WP02"
               }
             ],
             "wpTotal": 2
-          },
-          {
-            "createdAt": "2026-12-24T09:00:00+00:00",
-            "displayNumber": null,
-            "friendlyName": "A Mission written for Events 12",
-            "lastTransitionEventId": null,
-            "ledger": "events_12",
-            "mid8": "01J38000",
-            "missionId": "01J38000000000000000000D12",
-            "missionType": "research",
-            "slug": "events-12-mission",
-            "stateCounts": null,
-            "streamCursor": null,
-            "targetBranch": "main",
-            "transitionCount": null,
-            "workPackages": null,
-            "wpTotal": null
           }
         ],
         "pageInfo": {
@@ -1910,12 +2132,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM001"
+          "01MAQPPZETNWNZ9R1G7ZYZ3FX9"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-1",
       "path": "work-package-transitions",
       "status": 201,
       "step": "WP01 None -> proposed"
@@ -1924,12 +2147,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM002"
+          "01MAQPPZFRF954A2ASV85F1S9W"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-2",
       "path": "work-package-transitions",
       "status": 201,
       "step": "WP01 proposed -> investigating"
@@ -1938,12 +2162,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM003"
+          "01MAQPPZG0DKFZHYP1KHWGFD28"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-3",
       "path": "work-package-transitions",
       "status": 201,
       "step": "WP01 investigating -> challenged"
@@ -1952,12 +2177,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM004"
+          "01MAQPPZG81T77S4TYAJDPTK7J"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-4",
       "path": "work-package-transitions",
       "status": 201,
       "step": "WP01 challenged -> investigating"
@@ -1966,12 +2192,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM005"
+          "01MAQPPZGG11XX5R4EBR5GJYST"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-5",
       "path": "work-package-transitions",
       "status": 201,
       "step": "WP01 investigating -> accepted"
@@ -1980,12 +2207,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM011"
+          "01MAQPPZGQYEAFH2DP3SH74HEK"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-11",
       "path": "work-package-transitions",
       "status": 201,
       "step": "WP02 None -> proposed"
@@ -1994,15 +2222,44 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM012"
+          "01MAQPPZGYV0FJHZ9PQG9T04CY"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-12",
       "path": "work-package-transitions",
       "status": 201,
       "step": "WP02 proposed -> investigating"
+    },
+    {
+      "answer": {
+        "appendedLines": 0,
+        "eventIds": [
+          "01MAQPPZETNWNZ9R1G7ZYZ3FX9"
+        ],
+        "fsynced": true,
+        "replayed": true
+      },
+      "expected": 201,
+      "idempotency_key": "demo-1",
+      "path": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 retry of its first write under the same Idempotency-Key"
+    },
+    {
+      "answer": {
+        "code": "IDEMPOTENCY_KEY_REUSED",
+        "detail": "The Idempotency-Key names an earlier write with other rows in this Mission's status event log; nothing was written.",
+        "status": 422,
+        "title": "Idempotency key reused"
+      },
+      "expected": 422,
+      "idempotency_key": "demo-1",
+      "path": "work-package-transitions",
+      "status": 422,
+      "step": "WP01 Idempotency-Key reused for another row"
     },
     {
       "answer": {
@@ -2013,6 +2270,7 @@
         "type": "urn:spec-kitty:write-refusal:stale_from_lane"
       },
       "expected": 409,
+      "idempotency_key": "demo-20",
       "path": "work-package-transitions",
       "status": 409,
       "step": "WP01 stale referenced write"
@@ -2026,6 +2284,7 @@
         "type": "urn:spec-kitty:write-refusal:stale_from_lane"
       },
       "expected": 409,
+      "idempotency_key": "demo-21",
       "path": "work-package-transitions",
       "status": 409,
       "step": "WP01 forced stale write (no exemption)"
@@ -2038,6 +2297,7 @@
         "title": "Request malformed"
       },
       "expected": 400,
+      "idempotency_key": "demo-22",
       "path": "work-package-transitions",
       "status": 400,
       "step": "WP02 unreferenced row (a transition row needs a definition)"
@@ -2050,6 +2310,7 @@
         "title": "Request malformed"
       },
       "expected": 400,
+      "idempotency_key": "demo-23",
       "path": "work-package-transitions",
       "status": 400,
       "step": "WP02 far-future at (would block the record order)"
@@ -2058,12 +2319,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM030"
+          "01MAQPPZJ755NSTB16P7WXE3EX"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-30",
       "path": "operational-facts",
       "status": 201,
       "step": "progression_outcome taken"
@@ -2072,12 +2334,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM031"
+          "01MAQPPZJH8J76GCJXS32JXZBP"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-31",
       "path": "operational-facts",
       "status": 201,
       "step": "contribution_boundary"
@@ -2086,12 +2349,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM032"
+          "01MAQPPZJQJP13T6VKGH6F029J"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-32",
       "path": "operational-facts",
       "status": 201,
       "step": "admission"
@@ -2100,12 +2364,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM033"
+          "01MAQPPZJXT2411VTXMJVR0DPB"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-33",
       "path": "operational-facts",
       "status": 201,
       "step": "landing"
@@ -2114,12 +2379,13 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01J38000000000000000DEM034"
+          "01MAQPPZK8ME8EN890M443DN5R"
         ],
         "fsynced": true,
         "replayed": false
       },
       "expected": 201,
+      "idempotency_key": "demo-34",
       "path": "operational-facts",
       "status": 201,
       "step": "progression_outcome refused"

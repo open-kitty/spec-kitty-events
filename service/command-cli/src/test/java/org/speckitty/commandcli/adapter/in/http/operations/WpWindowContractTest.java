@@ -18,7 +18,7 @@ class WpWindowContractTest {
   private static final String SHA256 = "9b2e4c6a8d0f1e3c5a7b9d1f3e5c7a9b2d4f6e8a0c1b3d5f7e9a2c4b6d8f0e1a";
 
   private static String row(String wpWindow) {
-    return "{\"event_id\":\"01M5Z7A1B2C3D4E5F6G7H8J9KM\",\"policy_metadata\":{\"lane_head\":\"" + SHA1 + "\",\"wp_window\":" + wpWindow + "}}";
+    return "{\"policy_metadata\":{\"lane_head\":\"" + SHA1 + "\",\"wp_window\":" + wpWindow + "}}";
   }
 
   @ParameterizedTest
@@ -63,7 +63,7 @@ class WpWindowContractTest {
   @Test
   void theRestOfPolicyMetadataStaysUntyped() {
     for (String metadata : List.of("null", "{}", "{\"agent\":\"claude\",\"shell_pid\":12}", "{\"future_key\":[1,2]}")) {
-      assertThat(ContractSchemas.violations("EventRow", "{\"event_id\":\"01M5Z7A1B2C3D4E5F6G7H8J9KM\",\"policy_metadata\":" + metadata + "}"))
+      assertThat(ContractSchemas.violations("EventRow", "{\"policy_metadata\":" + metadata + "}"))
           .as(metadata).isEmpty();
     }
   }

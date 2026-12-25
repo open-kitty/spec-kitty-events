@@ -1,8 +1,7 @@
 units:
   - wpId: WP01
     rows:
-      - event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KM
-        mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+      - mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
         wp_id: WP01
         from_lane: planned
         to_lane: claimed
@@ -22,8 +21,7 @@ units:
       actor: claude
   - wpId: WP02
     rows:
-      - event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KN
-        mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+      - mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
         wp_id: WP02
         from_lane: planned
         to_lane: claimed

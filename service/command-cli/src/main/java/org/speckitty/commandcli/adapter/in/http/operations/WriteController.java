@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,6 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
 class WriteController {
   private static final System.Logger LOG = System.getLogger(WriteController.class.getName());
   /** Fixed, and never the message of the failure: no write answers a Problem without a contract code, or with a value of the request. */
+  /** The optional request header naming a write for its retries (spec-kitty-events#418). */
+  static final String IDEMPOTENCY_KEY = "Idempotency-Key";
   private static final String UNEXPECTED_DETAIL = "The write failed unexpectedly; nothing was acknowledged.";
 
   private final ServiceLifecycle lifecycle;
@@ -38,31 +41,31 @@ class WriteController {
 
   @PostMapping(path = "/api/v1/missions/{missionId}/work-package-transitions")
   ResponseEntity<byte[]> recordWorkPackageTransition(@PathVariable("missionId") String missionId,
-      @RequestBody(required = false) byte[] body) {
-    return write("recordWorkPackageTransition", missionId, () -> bodies.parseUnit(missionId, body));
+      @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey, @RequestBody(required = false) byte[] body) {
+    return write("recordWorkPackageTransition", missionId, idempotencyKey, () -> bodies.parseUnit(missionId, body));
   }
 
   @PostMapping(path = "/api/v1/missions/{missionId}/work-package-transitions/batch")
   ResponseEntity<byte[]> recordWorkPackageTransitionBatch(@PathVariable("missionId") String missionId,
-      @RequestBody(required = false) byte[] body) {
-    return write("recordWorkPackageTransitionBatch", missionId, () -> bodies.parseBatch(missionId, body));
+      @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey, @RequestBody(required = false) byte[] body) {
+    return write("recordWorkPackageTransitionBatch", missionId, idempotencyKey, () -> bodies.parseBatch(missionId, body));
   }
 
   @PostMapping(path = "/api/v1/missions/{missionId}/inner-state-annotations")
   ResponseEntity<byte[]> recordInnerStateAnnotation(@PathVariable("missionId") String missionId,
-      @RequestBody(required = false) byte[] body) {
-    return write("recordInnerStateAnnotation", missionId, () -> bodies.parseAnnotation(missionId, body));
+      @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey, @RequestBody(required = false) byte[] body) {
+    return write("recordInnerStateAnnotation", missionId, idempotencyKey, () -> bodies.parseAnnotation(missionId, body));
   }
 
   @PostMapping(path = "/api/v1/missions/{missionId}/operational-facts")
   ResponseEntity<byte[]> recordOperationalFact(@PathVariable("missionId") String missionId,
-      @RequestBody(required = false) byte[] body) {
-    return write("recordOperationalFact", missionId, () -> bodies.parseFact(missionId, body));
+      @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey, @RequestBody(required = false) byte[] body) {
+    return write("recordOperationalFact", missionId, idempotencyKey, () -> bodies.parseFact(missionId, body));
   }
 
-  private ResponseEntity<byte[]> write(String operation, String missionId, Supplier<WriteBodies.Parsed> shape) {
+  private ResponseEntity<byte[]> write(String operation, String missionId, String idempotencyKey, Supplier<WriteBodies.Parsed> shape) {
     try {
-      return checkedWrite(missionId, shape);
+      return checkedWrite(missionId, idempotencyKey, shape);
     } catch (RuntimeException unexpected) {
       // Errors deliberately remain uncaught and propagate to Spring's default handling.
       LOG.log(System.Logger.Level.WARNING,
@@ -71,13 +74,15 @@ class WriteController {
     }
   }
 
-  private ResponseEntity<byte[]> checkedWrite(String missionId, Supplier<WriteBodies.Parsed> shape) {
+  private ResponseEntity<byte[]> checkedWrite(String missionId, String idempotencyKey, Supplier<WriteBodies.Parsed> shape) {
     if (lifecycle.draining()) return refuse(RefusalBody.of(RefusalCode.SERVICE_DRAINING));
     var invalidMission = bodies.missionId(missionId);
     if (invalidMission.isPresent()) return malformed(invalidMission.orElseThrow());
+    var invalidKey = bodies.idempotencyKey(idempotencyKey);
+    if (invalidKey.isPresent()) return malformed(invalidKey.orElseThrow());
     WriteBodies.Parsed parsed = shape.get();
     if (parsed instanceof WriteBodies.Parsed.Failure failure) return malformed(failure.malformed());
-    WriteRequest request = ((WriteBodies.Parsed.Success) parsed).request();
+    WriteRequest request = ((WriteBodies.Parsed.Success) parsed).request().withIdempotencyKey(idempotencyKey);
     WriteOutcome outcome = writes.write(request);
     if (outcome instanceof WriteOutcome.Acked ack) {
       return ResponseEntity.status(201).contentType(MediaType.APPLICATION_JSON).body(AckBody.bytes(ack, mapper));

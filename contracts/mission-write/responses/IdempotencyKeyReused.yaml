@@ -1,0 +1,10 @@
+description: >-
+  The Idempotency-Key names an earlier write of this Mission whose rows are not this request's
+  rows (IDEMPOTENCY_KEY_REUSED, 422): other rows, or the same rows with another `at`, since a
+  replay must repeat the rows byte for byte. When the ledger holds only the first rows of the
+  request under the key (a keyed write cut short, or the key reused for a longer request), the
+  detail says so; the client sends the rest under a new key. Nothing was written.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/WriteRefusal.yaml

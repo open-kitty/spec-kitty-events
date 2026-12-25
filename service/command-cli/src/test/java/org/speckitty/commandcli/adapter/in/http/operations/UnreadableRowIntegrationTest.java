@@ -298,7 +298,7 @@ class UnreadableRowIntegrationTest {
       String drafted = annotationRow(id(900), "\"java-jenny\"", "{\"subtasks\":{\"T1\":\"drafted\",\"T2\":\"uninitialized\"}}", "\"" + TIED_AT + "\"");
       RawClient.Reply recorded = rig.post("annotation", WriteRig.annotation("WP01", drafted));
       assertThat(recorded.status()).as(recorded.text()).isEqualTo(201);
-      assertThat(Files.readString(rig.log())).contains("\"T1\": \"drafted\"").contains("\"T2\": \"uninitialized\"");
+      assertThat(rig.logText()).contains("\"T1\": \"drafted\"").contains("\"T2\": \"uninitialized\"");
     }
     try (WriteRig rig = WriteRig.start()) {
       String held = WriteRig.priorPlannedLine()
@@ -306,7 +306,7 @@ class UnreadableRowIntegrationTest {
       Files.writeString(rig.log(), held);
       RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-      assertThat(Files.readString(rig.log())).startsWith(held);
+      assertThat(rig.logText()).startsWith(held);
     }
   }
 
@@ -340,7 +340,7 @@ class UnreadableRowIntegrationTest {
       RawClient.Reply reply = rig.post("annotation", WriteRig.annotation("WP01", WriteRig.annotationRow(id(950), "WP01", "n")));
       assertThat(reply.status()).as(reply.text()).isEqualTo(500);
       assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
-      assertThat(Files.readString(rig.log())).isEqualTo(log);
+      assertThat(rig.logText()).isEqualTo(log);
     }
   }
 
@@ -354,7 +354,7 @@ class UnreadableRowIntegrationTest {
         RawClient.Reply reply = rig.post("annotation", WriteRig.annotation("WP01", WriteRig.annotationRow(id(960), "WP01", "n")));
         assertThat(reply.status()).as(prior + ": " + reply.text()).isEqualTo(500);
         assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
-        assertThat(Files.readString(rig.log())).as(prior).isEqualTo(log);
+        assertThat(rig.logText()).as(prior).isEqualTo(log);
       }
     }
   }

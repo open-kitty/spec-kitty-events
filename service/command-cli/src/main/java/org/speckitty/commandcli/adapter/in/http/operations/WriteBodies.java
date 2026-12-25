@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.speckitty.commandcli.application.write.LedgerAppend;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowDecoder;
 import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
@@ -17,6 +18,7 @@ import tools.jackson.core.json.JsonFactory;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The shape check of the four write bodies, fifth in the contract's order (400 {@code REQUEST_MALFORMED}), written against
@@ -43,7 +45,6 @@ public final class WriteBodies {
     record Failure(Malformed malformed) implements ParsedRepair {}
   }
 
-  static final Pattern ULID = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$");
   static final Pattern WP_ID = Pattern.compile("^WP[0-9]{2,}$");
   static final int MAX_BATCH_UNITS = 64;
 
@@ -154,7 +155,7 @@ public final class WriteBodies {
     JsonNode row = root.get("row");
     Optional<Malformed> invalid = row(row, wpId.get(), missionId);
     if (invalid.isEmpty()) {
-      invalid = kind == WriteRequest.Kind.FACT ? RowRules.fact(row) : RowRules.annotation(row);
+      invalid = kind == WriteRequest.Kind.FACT ? RowRules.fact(checkedForm(row)) : RowRules.annotation(checkedForm(row));
     }
     if (invalid.isPresent()) {
       return new Parsed.Failure(invalid.get());
@@ -185,7 +186,7 @@ public final class WriteBodies {
       JsonNode row = rows.get(i);
       Optional<Malformed> refused = row(row, wpId.get(), missionId);
       if (refused.isEmpty()) {
-        refused = i == 0 ? RowRules.transition(row) : RowRules.annotation(row);
+        refused = i == 0 ? RowRules.transition(checkedForm(row)) : RowRules.annotation(checkedForm(row));
       }
       if (refused.isPresent()) {
         return new Parsed.Failure(refused.get());
@@ -204,11 +205,31 @@ public final class WriteBodies {
     if (row == null || !row.isObject()) {
       return bad("A row must be a JSON object.");
     }
-    JsonNode eventId = row.get("event_id");
-    if (eventId == null || !eventId.isString() || !ULID.matcher(eventId.asString()).matches()) {
-      return bad("A row's event_id is missing or not a ULID.");
+    // the service mints every row's event_id and stores the request's key itself (spec-kitty-events#418)
+    if (row.has(LedgerAppend.EVENT_ID)) {
+      return bad("A row must not carry an event_id: the service mints it and returns it in the acknowledgement.");
+    }
+    if (row.has(LedgerAppend.IDEMPOTENCY_KEY)) {
+      return bad("A row must not carry an idempotency_key: send the key in the Idempotency-Key header.");
     }
     return RowSubject.workPackage(row, missionId, wpId);
+  }
+
+  /** The row as the shape rules check it: with the placeholder {@code event_id} its minted id will replace. */
+  private static JsonNode checkedForm(JsonNode row) {
+    ObjectNode checked = ((ObjectNode) row).deepCopy();
+    checked.put(LedgerAppend.EVENT_ID, LedgerAppend.PLACEHOLDER_ID);
+    return checked;
+  }
+
+  /**
+   * The {@code Idempotency-Key} header (spec-kitty-events#418): absent, or 1 to 128 of the characters {@code A-Z a-z 0-9 . _ : -}. Sent more
+   * than once it arrives joined by commas, which the form refuses.
+   */
+  public Optional<Malformed> idempotencyKey(String key) {
+    return key == null || LedgerAppend.KEY.matcher(key).matches()
+        ? Optional.empty()
+        : bad("The Idempotency-Key header must be 1 to 128 of the characters A-Z a-z 0-9 . _ : - (sent once).");
   }
 
   private static Optional<Malformed> context(JsonNode context) {
@@ -227,7 +248,7 @@ public final class WriteBodies {
   }
 
   private static WriteRequest.Row typedRow(JsonNode row) {
-    return new WriteRequest.Row(row.get("event_id").asString(), jsonValue(row));
+    return new WriteRequest.Row(jsonValue(row));
   }
 
   /** The row as decoded values: the form the shared row rule and the fold take. */

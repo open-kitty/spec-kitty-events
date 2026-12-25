@@ -51,19 +51,19 @@ allOf:
         - code
       properties:
         code:
-          const: STATUS_LOCK_HELD
+          const: IDEMPOTENCY_KEY_REUSED
     then:
       required:
         - status
       properties:
         status:
-          const: 409
+          const: 422
   - if:
       required:
         - code
       properties:
         code:
-          const: BOOKKEEPING_DOUBLE_EVENT_ID
+          const: STATUS_LOCK_HELD
     then:
       required:
         - status
@@ -130,18 +130,6 @@ allOf:
       properties:
         status:
           const: 403
-  - if:
-      required:
-        - code
-      properties:
-        code:
-          const: EVENT_ID_CONFLICT
-    then:
-      required:
-        - status
-      properties:
-        status:
-          const: 409
   - if:
       required:
         - code

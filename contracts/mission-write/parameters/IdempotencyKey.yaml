@@ -1,0 +1,22 @@
+name: Idempotency-Key
+in: header
+required: false
+description: >-
+  Optional. A key the client chooses for this write, so that a retry of it is recognised
+  (spec-kitty-events#418): 1 to 128 of the characters A-Z a-z 0-9 . _ : -, sent once (the name
+  and meaning of draft-ietf-httpapi-idempotency-key-header; the value is the key itself, not a
+  quoted structured-field string). A key names one write in the Mission's ledger: the service
+  stores it as the idempotency_key of every row the write appends, so the ledger alone recognises a
+  retry, after a restart and in a clone of the storage. A request whose key the ledger already
+  holds is answered with the first write's acknowledgement (201, replayed true, the same eventIds)
+  and appends nothing, when its rows are that write's rows (compared as the service encodes them);
+  otherwise it is IDEMPOTENCY_KEY_REUSED (422) and nothing is written. A key not of the form is
+  REQUEST_MALFORMED. A request without a key is always a new write: retrying it appends its rows
+  again, with new ids. A key is the client's to make unique; the service compares nothing across
+  Missions.
+schema:
+  type: string
+  pattern: '^[A-Za-z0-9._:-]{1,128}$'
+x-source:
+  path: src/spec_kitty_events/diary.py
+  symbol: IDEMPOTENCY_KEY_PATTERN

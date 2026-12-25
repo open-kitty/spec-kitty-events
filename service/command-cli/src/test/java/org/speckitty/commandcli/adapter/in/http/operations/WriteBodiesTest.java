@@ -25,7 +25,7 @@ class WriteBodiesTest {
   private static final String CONTEXT =
       "{\"actor\":\"claude\"}";
   private static final String ROW =
-      "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
+      "{\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
           + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
           + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
 
@@ -42,8 +42,8 @@ class WriteBodiesTest {
     assertThat(unit.wpId()).isEqualTo("WP01");
     assertThat(unit.rows()).hasSize(1);
     WriteRequest.Row row = unit.rows().get(0);
-    assertThat(row.eventId()).isEqualTo("01M5Z7A1B2C3D4E5F6G7H8J9KM");
     assertThat(row.value()).isInstanceOf(Map.class);
+    assertThat(value(row)).as("the service mints the id (#418)").doesNotContainKey("event_id");
     assertThat(value(row).get("from_lane")).isEqualTo("planned");
     assertThat(value(row).get("force")).isEqualTo(false);
     assertThat(value(row)).containsEntry("reason", null);
@@ -93,8 +93,26 @@ class WriteBodiesTest {
 
   @Test
   void aRowRequiresAnObjectValue() {
-    assertThatThrownBy(() -> new WriteRequest.Row("event", null)).isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> new WriteRequest.Row("event", List.of())).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new WriteRequest.Row(null)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new WriteRequest.Row(List.of())).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  /** #418: the service mints every row's event_id and stores the request's key itself, so a row carrying either is malformed. */
+  @ParameterizedTest
+  @ValueSource(strings = {"\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",", "\"idempotency_key\":\"k\","})
+  void aRowCarryingAnEventIdOrAnIdempotencyKeyIsMalformed(String member) {
+    WriteBodies.Malformed malformed = failure(bodies.parseUnit(MISSION, bytes(unit(ROW.replace("{\"mission_id\"", "{" + member + "\"mission_id\"")))));
+    assertThat(malformed.detail()).contains(member.substring(1, member.indexOf('"', 1)));
+  }
+
+  @Test
+  void theIdempotencyKeyHeaderTakesOneKeyOfThePublishedForm() {
+    for (String accepted : new String[] {null, "a", "retry-7f3a.2026-12-25:WP01_x", "k".repeat(128)}) {
+      assertThat(bodies.idempotencyKey(accepted)).as(String.valueOf(accepted)).isEmpty();
+    }
+    for (String refused : new String[] {"", "k".repeat(129), "two words", "a,b", "\"quoted\"", "é"}) {
+      assertThat(bodies.idempotencyKey(refused)).as(refused).isPresent();
+    }
   }
 
   @Test
@@ -173,7 +191,7 @@ class WriteBodiesTest {
   @Test
   void laterAndStandaloneRowsMustBeUsefulAnnotations() {
     String annotation =
-        "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\",\"mission_id\":\"" + MISSION + "\",\"kind\":\"annotation\",\"wp_id\":\"WP01\","
+        "{\"mission_id\":\"" + MISSION + "\",\"kind\":\"annotation\",\"wp_id\":\"WP01\","
             + "\"actor\":\"claude\",\"delta\":{\"note\":\"ok\"}}";
     assertThat(requestWithRows(ROW + "," + annotation).units().get(0).rows()).hasSize(2);
     assertThat(failure(bodies.parseUnit(MISSION, bytes(unit(ROW + "," + annotation.replace("\"kind\":\"annotation\"", "\"kind\":null"))))).detail())

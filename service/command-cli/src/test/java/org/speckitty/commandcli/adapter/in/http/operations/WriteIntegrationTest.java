@@ -33,60 +33,76 @@ class WriteIntegrationTest {
   private static final String ID4 = "01J6XW9KQT7M0YB3N4R5CQZ2F1";
 
   @Test
-  void us1ScenarioOneALegalClaimIsDurablyWrittenByteExact() throws Exception {
+  void us1ScenarioOneALegalClaimIsDurablyWrittenByteExactWithTheIdTheServiceMinted() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
       JsonNode ack = JSON.readTree(reply.body());
       assertThat(ack.get("appendedLines").asInt()).isEqualTo(1);
-      assertThat(ack.get("eventIds").get(0).asString()).isEqualTo(ID1);
+      String minted = ack.get("eventIds").get(0).asString();
+      assertThat(minted).matches("[0-9A-HJKMNP-TV-Z]{26}").isGreaterThan(WriteRig.PRIOR_ID);
       assertThat(ack.get("fsynced").asBoolean()).isTrue();
       assertThat(ack.get("replayed").asBoolean()).isFalse();
       assertThat(ack.has("statusCommit")).isFalse();
-      assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine() + WriteRig.expectedClaimLine(ID1));
+      assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine() + WriteRig.expectedClaimLine(minted));
       assertThat(ContractSchemas.violations("DurabilityAck", reply.body())).isEmpty();
     }
   }
 
+  /** #418: a retry under the same Idempotency-Key answers the first acknowledgement and appends nothing; without a key it is new. */
   @Test
-  void us1ScenarioTwoAnIdenticalRetryReplaysWithoutChangingBytes() throws Exception {
+  void us1ScenarioTwoARetryUnderTheSameKeyReplaysWithoutChangingBytes() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String body = WriteRig.unit(WriteRig.claimRow(ID1));
-      assertThat(rig.post("unit", body).status()).isEqualTo(201);
+      RawClient.Reply first = rig.postKeyed("unit", body, "claim-1");
+      assertThat(first.status()).as(first.text()).isEqualTo(201);
+      assertThat(Files.readString(rig.log())).contains("\"idempotency_key\": \"claim-1\"");
       byte[] before = Files.readAllBytes(rig.log());
-      RawClient.Reply replay = rig.post("unit", body);
+      RawClient.Reply replay = rig.postKeyed("unit", body, "claim-1");
       assertThat(replay.status()).isEqualTo(201);
       JsonNode ack = JSON.readTree(replay.body());
       assertThat(ack.get("replayed").asBoolean()).isTrue();
       assertThat(ack.get("appendedLines").asInt()).isZero();
       assertThat(ack.get("fsynced").asBoolean()).isTrue();
+      assertThat(WriteRig.ackedIds(replay)).isEqualTo(WriteRig.ackedIds(first));
+      assertThat(ContractSchemas.violations("DurabilityAck", replay.body())).isEmpty();
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
+      // a retry without a key is a new write: the record moved on, so the same claim no longer continues it
+      assertRefusal(rig.post("unit", body), 409, "TRANSITION_REJECTED", "urn:spec-kitty:write-refusal:stale_from_lane");
     }
   }
 
+  /** #418: a key names one write; a request with other rows under it is refused 422 and writes nothing. */
   @Test
-  void us1ScenarioThreeChangedAndPartiallyLoggedUnitsConflict() throws Exception {
+  void us1ScenarioThreeOtherRowsUnderAKeyAreRefusedAndWriteNothing() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String row = WriteRig.claimRow(ID1);
-      assertThat(rig.post("unit", WriteRig.unit(row)).status()).isEqualTo(201);
+      assertThat(rig.postKeyed("unit", WriteRig.unit(row), "claim-1").status()).isEqualTo(201);
       byte[] before = Files.readAllBytes(rig.log());
       String changed = row.replace("\"reason\":null", "\"reason\":\"changed\"");
-      RawClient.Reply changedReply = rig.post("unit", WriteRig.unit(changed));
-      assertRefusal(changedReply, 409, "EVENT_ID_CONFLICT", null);
-      String partialUnit = "{\"wpId\":\"WP01\",\"rows\":[" + row + "," + WriteRig.annotationRow(ID2, "WP01", "new")
+      RawClient.Reply changedReply = rig.postKeyed("unit", WriteRig.unit(changed), "claim-1");
+      assertRefusal(changedReply, 422, "IDEMPOTENCY_KEY_REUSED", null);
+      assertThat(ContractSchemas.violations("WriteRefusal", changedReply.body())).isEmpty();
+      String longerUnit = "{\"wpId\":\"WP01\",\"rows\":[" + row + "," + WriteRig.annotationRow(ID2, "WP01", "new")
           + "],\"context\":" + WriteRig.context() + "}";
-      assertRefusal(rig.post("unit", partialUnit), 409, "EVENT_ID_CONFLICT", null);
+      assertRefusal(rig.postKeyed("unit", longerUnit, "claim-1"), 422, "IDEMPOTENCY_KEY_REUSED", null);
+      assertRefusal(rig.postKeyed("annotation", WriteRig.annotation("WP01", WriteRig.annotationRow(ID2, "WP01", "n")), "claim-1"), 422,
+          "IDEMPOTENCY_KEY_REUSED", null);
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
     }
   }
 
+  /** #418: the service mints the ids and stores the key, so a row carrying either, or a key not of its form, is malformed. */
   @Test
-  void us1ScenarioFourARepeatedRequestIdIsRejected() throws Exception {
+  void us1ScenarioFourARowCarryingAnIdOrAKeyAndAMalformedKeyAreRefused() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      String unit = "{\"wpId\":\"WP01\",\"rows\":[" + WriteRig.claimRow(ID1) + ","
-          + WriteRig.annotationRow(ID1, "WP01", "duplicate") + "],\"context\":" + WriteRig.context() + "}";
       byte[] before = Files.readAllBytes(rig.log());
-      assertRefusal(rig.post("unit", unit), 409, "BOOKKEEPING_DOUBLE_EVENT_ID", null);
+      assertRefusal(rig.send(WriteRig.MISSION, "unit", WriteRig.unit(WriteRig.claimRow(ID1))), 400, "REQUEST_MALFORMED", null);
+      String keyed = WriteRig.unit(WriteRig.claimRow(ID1).replace("\"wp_id\"", "\"idempotency_key\":\"k\",\"wp_id\""));
+      assertRefusal(rig.post("unit", keyed), 400, "REQUEST_MALFORMED", null);
+      for (String key : List.of("two words", "k".repeat(129), "a,b")) {
+        assertRefusal(rig.postKeyed("unit", WriteRig.unit(WriteRig.claimRow(ID1)), key), 400, "REQUEST_MALFORMED", null);
+      }
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
     }
   }
@@ -128,7 +144,7 @@ class WriteIntegrationTest {
     try (WriteRig rig = WriteRig.start()) {
       RawClient.Reply stale = rig.post("unit", WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", "claimed", "done", "java-jenny")));
       assertRefusal(stale, 409, "TRANSITION_REJECTED", "urn:spec-kitty:write-refusal:stale_from_lane");
-      assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine());
+      assertThat(rig.logText()).isEqualTo(WriteRig.priorPlannedLine());
       // Core decides legality (#380): planned -> done continues the record, so it is written
       RawClient.Reply recorded = rig.post("unit", WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", "planned", "done", "java-jenny")));
       assertThat(recorded.status()).as(recorded.text()).isEqualTo(201);
@@ -151,23 +167,60 @@ class WriteIntegrationTest {
     }
   }
 
+  /**
+   * #418 continuity (Operator decision of 25 December 2026, "No migration, Core seeds"): a work package with no row in the storage takes a
+   * seed row from {@code null} to the state it is in, and the next transition continues from it; a seed for a work package that already
+   * has rows is stale.
+   */
+  @Test
+  void us2ScenarioSixASeedRowFromNullStartsTheRecordOfAWorkPackageWithNoRows() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      RawClient.Reply seed = rig.post("unit", WriteRig.unit("WP02", WriteRig.transitionRow(ID1, "WP02", null, "in_review", "java-jenny")));
+      assertThat(seed.status()).as(seed.text()).isEqualTo(201);
+      RawClient.Reply next = rig.post("unit", WriteRig.unit("WP02", WriteRig.transitionRow(ID2, "WP02", "in_review", "done", "java-jenny")));
+      assertThat(next.status()).as(next.text()).isEqualTo(201);
+      RawClient.Reply reseeded = rig.post("unit", WriteRig.unit(WriteRig.transitionRow(ID3, "WP01", null, "in_progress", "java-jenny")));
+      assertRefusal(reseeded, 409, "TRANSITION_REJECTED", "urn:spec-kitty:write-refusal:stale_from_lane");
+    }
+  }
+
+  /** A keyed batch cut short by a crash (its last row lost with the torn tail) is refused on retry, and the refusal says so. */
+  @Test
+  void us3ScenarioOneBARetryOfAKeyedBatchCutShortIsRefusedAsPartlyWritten() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      String batch = WriteRig.batch(WriteRig.unit(WriteRig.claimRow(ID1)),
+          WriteRig.unit(WriteRig.transitionRow(ID2, "WP01", "claimed", "in_progress", "java-jenny")));
+      assertThat(rig.postKeyed("batch", batch, "batch-1").status()).isEqualTo(201);
+      String written = rig.logText();
+      String cutShort = written.substring(0, written.lastIndexOf('\n', written.length() - 2) + 1);
+      Files.writeString(rig.log(), cutShort);
+
+      RawClient.Reply retry = rig.postKeyed("batch", batch, "batch-1");
+
+      assertRefusal(retry, 422, "IDEMPOTENCY_KEY_REUSED", null);
+      assertThat(JSON.readTree(retry.body()).get("detail").asString()).contains("Only the first rows of this request");
+      assertThat(rig.logText()).isEqualTo(cutShort);
+    }
+  }
+
   @Test
   void us3ScenarioOneASequentialBatchHasOneFsyncAndItsReplayHasZero() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String first = WriteRig.unit(WriteRig.claimRow(ID1));
       String second = WriteRig.unit(WriteRig.transitionRow(ID2, "WP01", "claimed", "in_progress", "java-jenny"));
       String batch = WriteRig.batch(first, second);
-      RawClient.Reply reply = rig.post("batch", batch);
+      RawClient.Reply reply = rig.postKeyed("batch", batch, "batch-1");
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
       JsonNode ack = JSON.readTree(reply.body());
       assertThat(ack.get("fsyncs").asInt()).isOne();
       assertThat(ack.get("units")).hasSize(2);
       assertThat(ContractSchemas.violations("BatchDurabilityAck", reply.body())).isEmpty();
-      assertThat(Files.readString(rig.log())).endsWith(WriteRig.expectedClaimLine(ID1)
-          + WriteRig.encodedRow(WriteRig.transitionRow(ID2, "WP01", "claimed", "in_progress", "java-jenny")));
+      assertThat(rig.logText()).endsWith(WriteRig.keyed(WriteRig.expectedClaimLine(ID1), "batch-1")
+          + WriteRig.keyed(WriteRig.encodedRow(WriteRig.transitionRow(ID2, "WP01", "claimed", "in_progress", "java-jenny")), "batch-1"));
       byte[] before = Files.readAllBytes(rig.log());
-      RawClient.Reply replay = rig.post("batch", batch);
+      RawClient.Reply replay = rig.postKeyed("batch", batch, "batch-1");
       assertThat(JSON.readTree(replay.body()).get("fsyncs").asInt()).isZero();
+      assertThat(WriteRig.ackedIds(replay)).isEqualTo(WriteRig.ackedIds(reply));
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
     }
   }
@@ -236,7 +289,7 @@ class WriteIntegrationTest {
       String genesis = WriteRig.transitionRow(ID1, "WP01", null, "planned", "java-jenny").replace(WriteRig.MISSION, OTHER);
       RawClient.Reply reply = rig.postMission(OTHER, "unit", WriteRig.unit(genesis));
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-      assertThat(Files.readString(rig.storage.resolve(OTHER).resolve("status.events.jsonl"))).isEqualTo(WriteRig.encodedRow(genesis));
+      assertThat(rig.asWritten(Files.readString(rig.storage.resolve(OTHER).resolve("status.events.jsonl")))).isEqualTo(WriteRig.encodedRow(genesis));
       assertThat(rig.storage.resolve(OTHER).resolve("status.events.jsonl.lock")).exists();
       try (Stream<Path> files = Files.list(rig.storage.resolve(OTHER))) {
         assertThat(files.map(path -> path.getFileName().toString()).sorted().toList())
@@ -264,12 +317,12 @@ class WriteIntegrationTest {
   void us5AnnotationsAreByteExactReplayAndNeedNoTaskFile() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String body = WriteRig.annotation("WP01", WriteRig.annotationRow(ID1, "WP01", "note"));
-      RawClient.Reply reply = rig.post("annotation", body);
+      RawClient.Reply reply = rig.postKeyed("annotation", body, "note-1");
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
       assertThat(JSON.readTree(reply.body()).get("appendedLines").asInt()).isOne();
-      assertThat(Files.readString(rig.log())).endsWith(WriteRig.encodedRow(WriteRig.annotationRow(ID1, "WP01", "note")));
+      assertThat(rig.logText()).endsWith(WriteRig.keyed(WriteRig.encodedRow(WriteRig.annotationRow(ID1, "WP01", "note")), "note-1"));
       byte[] before = Files.readAllBytes(rig.log());
-      assertThat(JSON.readTree(rig.post("annotation", body).body()).get("replayed").asBoolean()).isTrue();
+      assertThat(JSON.readTree(rig.postKeyed("annotation", body, "note-1").body()).get("replayed").asBoolean()).isTrue();
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
       RawClient.Reply unknownToCore = rig.post("annotation", WriteRig.annotation("WP99", WriteRig.annotationRow(ID2, "WP99", "note")));
       assertThat(unknownToCore.status()).as(unknownToCore.text()).isEqualTo(201);
@@ -291,7 +344,7 @@ class WriteIntegrationTest {
 
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
       String encoded = WriteRig.encodedRow(row);
-      assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine() + encoded);
+      assertThat(rig.logText()).isEqualTo(WriteRig.priorPlannedLine() + encoded);
       assertThat(encoded).contains("\"session_duration_s\": 2").contains("\\ud83d\\ude00")
           .doesNotContain("/secret").doesNotContain("developer_email").doesNotContain("session_started_at");
     }
@@ -301,11 +354,11 @@ class WriteIntegrationTest {
   void aCrLfLogReplaysWithoutChangingItsBytes() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String body = WriteRig.unit(WriteRig.claimRow(ID1));
-      String crlf = (WriteRig.priorPlannedLine() + WriteRig.expectedClaimLine(ID1)).replace("\n", "\r\n");
+      String crlf = (WriteRig.priorPlannedLine() + WriteRig.keyed(WriteRig.expectedClaimLine(ID1), "claim-1")).replace("\n", "\r\n");
       Files.writeString(rig.log(), crlf);
       byte[] before = Files.readAllBytes(rig.log());
 
-      RawClient.Reply reply = rig.post("unit", body);
+      RawClient.Reply reply = rig.postKeyed("unit", body, "claim-1");
 
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
       assertThat(JSON.readTree(reply.body()).get("replayed").asBoolean()).isTrue();
@@ -321,7 +374,7 @@ class WriteIntegrationTest {
       Files.writeString(rig.log(), skippable);
       RawClient.Reply accepted = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
       assertThat(accepted.status()).as(accepted.text()).isEqualTo(201);
-      assertThat(Files.readString(rig.log())).isEqualTo(skippable + WriteRig.expectedClaimLine(ID1));
+      assertThat(rig.logText()).isEqualTo(skippable + WriteRig.expectedClaimLine(ID1));
 
       for (String malformed : List.of("{bad\n", "{\"event_id\":\"00000000000000000000000002\",\"kind\":\"unknown\"}\n")) {
         Files.writeString(rig.log(), WriteRig.priorPlannedLine() + malformed);
@@ -353,7 +406,7 @@ class WriteIntegrationTest {
         RawClient.Reply waiting = started.get(5, TimeUnit.SECONDS);
         assertRefusal(waiting, 503, "SERVICE_DRAINING", null);
         peer.close();
-        assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine());
+        assertThat(rig.logText()).isEqualTo(WriteRig.priorPlannedLine());
       } finally {
         peer.close();
         executor.shutdownNow();
@@ -379,7 +432,7 @@ class WriteIntegrationTest {
 
         assertThat(first.get(5, TimeUnit.SECONDS).status()).isEqualTo(201);
         assertThat(second.get(5, TimeUnit.SECONDS).status()).isEqualTo(201);
-        assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine()
+        assertThat(rig.logText()).isEqualTo(WriteRig.priorPlannedLine()
             + WriteRig.expectedClaimLine(ID1) + WriteRig.encodedRow(secondRow));
       } finally {
         peer.close();
@@ -397,7 +450,7 @@ class WriteIntegrationTest {
         String row = WriteRig.transitionRow(ID1, "WP01", null, "planned", "java-jenny");
         RawClient.Reply reply = rig.post("unit", WriteRig.unit(row));
         assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-        assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.encodedRow(row));
+        assertThat(rig.logText()).isEqualTo(WriteRig.encodedRow(row));
       }
     }
   }

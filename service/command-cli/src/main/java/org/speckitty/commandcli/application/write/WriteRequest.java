@@ -7,14 +7,28 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** One validated write request, with JSON values in the shape Python's {@code json.loads} produces. All containers are deeply immutable. */
-public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context) {
+/**
+ * One validated write request, with JSON values in the shape Python's {@code json.loads} produces. All containers are deeply immutable.
+ * Its rows carry no {@code event_id}: the service mints them ({@link LedgerAppend}, spec-kitty-events#418). {@code idempotencyKey} is the
+ * client's {@code Idempotency-Key}, or null when it sent none.
+ */
+public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey) {
 
   public WriteRequest {
     Objects.requireNonNull(missionId, "missionId");
     Objects.requireNonNull(kind, "kind");
     Objects.requireNonNull(context, "context");
     units = List.copyOf(Objects.requireNonNull(units, "units"));
+  }
+
+  /** A request without an idempotency key. */
+  public WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context) {
+    this(missionId, kind, units, context, null);
+  }
+
+  /** The same request under the client's idempotency key (null: none). */
+  public WriteRequest withIdempotencyKey(String key) {
+    return new WriteRequest(missionId, kind, units, context, key);
   }
 
   public enum Kind {
@@ -33,10 +47,9 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
     }
   }
 
-  /** One event id and its insertion-ordered tree of String, BigInteger, Double, Boolean, null, List and Map values. */
-  public record Row(String eventId, Object value) {
+  /** One row as the client sent it, without an {@code event_id}: an insertion-ordered tree of String, BigInteger, Double, Boolean, null, List and Map values. */
+  public record Row(Object value) {
     public Row {
-      Objects.requireNonNull(eventId, "eventId");
       Objects.requireNonNull(value, "value");
       if (!(value instanceof Map<?, ?>)) {
         throw new IllegalArgumentException("A row value must be a JSON object");

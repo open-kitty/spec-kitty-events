@@ -21,11 +21,13 @@ description: >-
   The vocabulary is not tied to software (content_revision: a commit, a document version; target: a
   branch, a manuscript). wp_id and lane_event_id are identifiers (no whitespace, control or
   zero-width character). This is the producer's form; a reader of the log reads fact rows tolerantly.
+  The row carries no event_id and no idempotency_key: the service mints the event_id, returned in
+  the acknowledgement, and stores the request's Idempotency-Key as the row's idempotency_key
+  (spec-kitty-events#418); the package's row has both members, the request's row has neither.
 type: object
 additionalProperties: false
 required:
   - kind
-  - event_id
   - mission_id
   - mission_slug
   - wp_id
@@ -41,13 +43,6 @@ properties:
     x-source:
       path: src/spec_kitty_events/diary.py
       symbol: OPERATIONAL_FACT_KIND
-  event_id:
-    type: string
-    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
-    description: The ULID of the fact; unique in the Mission's event log.
-    x-source:
-      path: src/spec_kitty_events/operational_fact.py
-      symbol: _FactRow.event_id
   mission_id:
     type: string
     minLength: 1

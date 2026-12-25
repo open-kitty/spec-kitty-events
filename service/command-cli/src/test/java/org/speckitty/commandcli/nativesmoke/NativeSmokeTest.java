@@ -21,14 +21,13 @@ import tools.jackson.databind.JsonNode;
 @Tag("native-binary")
 class NativeSmokeTest {
   private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
-  private static final String EVENT = "01J6XW9KQT7M0YB3N4R5CQZ2EY";
   private static final String PRIOR = "{\"actor\": \"a\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, "
       + "\"event_id\": \"00000000000000000000000001\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
       + "\"force\": false, \"from_lane\": null, \"mission_id\": \"" + MISSION + "\", \"policy_metadata\": null, \"reason\": null, "
       + "\"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n";
   private static final String CLAIM = "{\"actor\": \"a\", \"at\": \"2026-11-07T10:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, "
-      + "\"event_id\": \"" + EVENT + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
-      + "\"force\": false, \"from_lane\": \"planned\", \"mission_id\": \"" + MISSION + "\", \"policy_metadata\": null, \"reason\": null, "
+      + "\"event_id\": \"%s\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
+      + "\"force\": false, \"from_lane\": \"planned\", \"idempotency_key\": \"native-1\", \"mission_id\": \"" + MISSION + "\", \"policy_metadata\": null, \"reason\": null, "
       + "\"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}\n";
 
   @TempDir Path repository;
@@ -49,7 +48,7 @@ class NativeSmokeTest {
       assertHandshakeAndHealthLatency(endpoint);
 
       int port = endpoint.get("port").asInt();
-      String row = "{\"event_id\":\"" + EVENT + "\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
+      String row = "{\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
           + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"a\",\"force\":false,"
           + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,"
           + "\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
@@ -57,10 +56,12 @@ class NativeSmokeTest {
       RawClient.Reply write = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
-          "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json");
+          "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json", "Idempotency-Key: native-1");
       assertThat(write.status()).as(write.text()).isEqualTo(201);
       assertThat(ContractSchemas.violations("DurabilityAck", write.body())).isEmpty();
-      assertThat(Files.readString(eventLog)).isEqualTo(PRIOR + CLAIM);
+      // the service minted the row's id (a SecureRandom in the native image) and stored the key (#418)
+      String minted = tools.jackson.databind.json.JsonMapper.builder().build().readTree(write.body()).get("eventIds").get(0).asString();
+      assertThat(Files.readString(eventLog)).isEqualTo(PRIOR + CLAIM.formatted(minted));
       assertThat(mission.resolve("status.events.jsonl.lock")).as("the ledger lock beside the ledger (#404, #418)").exists();
 
       assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);

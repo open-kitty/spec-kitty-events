@@ -270,6 +270,7 @@ class StatusLogRepairServiceTest {
       @Override
       public <T> LockResult<T> withLock(MissionRef mission, long deadline, SessionWork<T> work) {
         return new LockResult.Completed<>(work.run(new Session() {
+          @Override public void syncStored() {}
           @Override public byte[] currentBytes() { return new byte[0]; }
           @Override public void appendAndSync(byte[] bytes) { }
         }));
@@ -364,6 +365,7 @@ class StatusLogRepairServiceTest {
       if (failure != null) throw failure;
       if (outcome != null) return (LockResult<T>) outcome;
       return new LockResult.Completed<>(work.run(new Session() {
+        @Override public void syncStored() {}
         @Override public byte[] currentBytes() { return new byte[0]; }
         @Override public byte[] storedBytes() { return stored; }
         @Override public void appendAndSync(byte[] bytes) { throw new AssertionError("a repair never appends"); }

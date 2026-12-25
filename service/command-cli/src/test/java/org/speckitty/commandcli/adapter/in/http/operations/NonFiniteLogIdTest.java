@@ -31,7 +31,7 @@ class NonFiniteLogIdTest {
         assertThat(reply.status()).as(id + ": " + reply.text()).isEqualTo(500);
         assertThat(JSON.readTree(reply.body()).get("code").asString()).as(id)
             .isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
-        assertThat(Files.readString(rig.log())).as(id).isEqualTo(seeded);
+        assertThat(rig.logText()).as(id).isEqualTo(seeded);
       }
     }
   }
@@ -44,7 +44,7 @@ class NonFiniteLogIdTest {
       rig.seedLog(seeded);
       RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(NEW_ID)));
       assertThat(reply.status()).as(reply.text()).isEqualTo(500);
-      assertThat(Files.readString(rig.log())).isEqualTo(seeded);
+      assertThat(rig.logText()).isEqualTo(seeded);
     }
   }
 }

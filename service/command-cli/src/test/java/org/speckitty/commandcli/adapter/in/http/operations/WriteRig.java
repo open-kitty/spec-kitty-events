@@ -102,7 +102,50 @@ final class WriteRig implements AutoCloseable {
     return postMission(missionId, operation, body);
   }
 
-  RawClient.Reply postMission(String targetMission, String operation, String body) {
+  /** {@link #post} with an {@code Idempotency-Key} header. */
+  RawClient.Reply postKeyed(String operation, String body, String key) {
+    return postMission(missionId, operation, body, "Idempotency-Key: " + key);
+  }
+
+  /** The id a test gave each row, by the id the service minted for it. */
+  private final java.util.Map<String, String> testIdOf = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** {@code text} with every id the service minted for a row posted through {@link #post} replaced by the id the test gave that row. */
+  String asWritten(String text) {
+    String out = text;
+    for (var minted : testIdOf.entrySet()) out = out.replace(minted.getKey(), minted.getValue());
+    return out;
+  }
+
+  /** The ledger's text, with the minted ids replaced by the test's ({@link #asWritten}). */
+  String logText() throws IOException {
+    return asWritten(Files.readString(log()));
+  }
+
+  /** The ids an acknowledgement names, every unit's in order. */
+  static List<String> ackedIds(RawClient.Reply reply) {
+    tools.jackson.databind.JsonNode ack = tools.jackson.databind.json.JsonMapper.builder().build().readTree(reply.body());
+    List<String> ids = new java.util.ArrayList<>();
+    for (tools.jackson.databind.JsonNode unit : ack.has("units") ? ack.get("units") : List.of(ack)) {
+      unit.get("eventIds").forEach(id -> ids.add(id.asString()));
+    }
+    return ids;
+  }
+
+  RawClient.Reply postMission(String targetMission, String operation, String body, String... extraHeaders) {
+    List<String> testIds = new java.util.ArrayList<>();
+    java.util.regex.Matcher ids = java.util.regex.Pattern.compile("\"event_id\":\"([^\"]*)\"").matcher(body);
+    while (ids.find()) testIds.add(ids.group(1));
+    RawClient.Reply reply = send(targetMission, operation, sent(body), extraHeaders);
+    if (reply.status() == 201) {
+      List<String> minted = ackedIds(reply);
+      for (int i = 0; i < Math.min(minted.size(), testIds.size()); i++) testIdOf.putIfAbsent(minted.get(i), testIds.get(i));
+    }
+    return reply;
+  }
+
+  /** POSTs {@code body} exactly as given (a row carrying an {@code event_id} included). */
+  RawClient.Reply send(String targetMission, String operation, String body, String... extraHeaders) {
     String path = switch (operation) {
       case "unit" -> "/work-package-transitions";
       case "batch" -> "/work-package-transitions/batch";
@@ -110,8 +153,9 @@ final class WriteRig implements AutoCloseable {
       case "fact" -> "/operational-facts";
       default -> throw new IllegalArgumentException(operation);
     };
-    return RawClient.request(port(), "POST /api/v1/missions/" + targetMission + path + " HTTP/1.1", body,
-        host(), bearer(), "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json");
+    List<String> headers = new java.util.ArrayList<>(List.of(host(), bearer(), "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json"));
+    headers.addAll(List.of(extraHeaders));
+    return RawClient.request(port(), "POST /api/v1/missions/" + targetMission + path + " HTTP/1.1", body, headers.toArray(String[]::new));
   }
 
   /** POST /missions/{id}/status-log-repairs with the standard guards. */
@@ -236,6 +280,15 @@ final class WriteRig implements AutoCloseable {
     return "{\"wpId\":\"" + wp + "\",\"rows\":[" + row + "],\"context\":" + context() + "}";
   }
 
+  /**
+   * A body as a client sends it (spec-kitty-events#418): its rows without their {@code event_id}, which the service mints. The row helpers
+   * give every row an id, so that a test can seed a log with the same rows and state the bytes it expects; {@link #post} sends the body
+   * through this and maps the ids the service minted to those ids ({@link #asWritten}).
+   */
+  static String sent(String rows) {
+    return rows.replaceAll("\"event_id\":\"[^\"]*\",?", "");
+  }
+
   static String batch(String... units) {
     return "{\"units\":[" + String.join(",", units) + "]}";
   }
@@ -296,6 +349,14 @@ final class WriteRig implements AutoCloseable {
     return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T10:00:00+00:00\", " + ENCODED_DEFINITION + "\"event_id\": \"" + eventId
         + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"planned\", " + ENCODED_MISSION
         + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}\n";
+  }
+
+  /** An encoded line (keys sorted) with the {@code idempotency_key} the service stores in the rows of a keyed write (#418). */
+  static String keyed(String encodedLine, String key) {
+    String member = "\"idempotency_key\": \"" + key + "\", ";
+    int at = encodedLine.indexOf("\"kind\": ");
+    if (at < 0) at = encodedLine.indexOf("\"mission_id\": ");
+    return encodedLine.substring(0, at) + member + encodedLine.substring(at);
   }
 
   static String priorPlannedLine() {

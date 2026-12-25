@@ -10,10 +10,10 @@
 # requirements.txt is installed with --require-hashes, wheels only; each client wheel is then installed with
 # --no-index, so pip refuses it unless the pinned set meets its Requires-Dist, and nothing is fetched unpinned.
 # exercise.py then makes real calls through each installed package: against the write service, started as core's
-# launcher starts it (on a root, with its own state directory, #404) on a throwaway Events 13 project holding one
-# Mission, one transition row with its definition is written; against the read service, started on that root, the Mission is listed and the row is read back
-# from the work package's history in the Mission directory the probe names (missionDirectory), and the same request
-# without missionDirectory is refused 400 invalid_mission_directory.
+# launcher starts it (on a root, with its own state directory, #404) on a throwaway Events 13 project whose storage
+# (kitty-events/, #418) holds one Mission, one transition row with its definition is written under an Idempotency-Key,
+# its retry is replayed and a reuse of the key for other rows is refused; against the read service, started on that
+# root, the Mission is listed and read by its id alone, and the row is read back from the work package's history.
 # Exit 0 when every probe answers as expected; 1 when one does not; 2 when the check could not run.
 set -euo pipefail
 
@@ -60,20 +60,17 @@ pip=("$work/venv/bin/python" -m pip --quiet --disable-pip-version-check)
 "${pip[@]}" install --no-index "${wheels[@]}" \
   || could_not_run "a wheel does not install over requirements.txt (its Requires-Dist not met?)"
 
-# The throwaway repository: a project with one Mission and one planned work package, seeded as the write service's
-# process tests seed theirs. The seeded row carries a definition: a log with a lane row without one was written for
-# Events 12, which both services refuse (EVENTS_12_LOG). exercise.py writes under the same definition.
+# The throwaway repository: a project whose storage holds one Mission with one planned work package, kept where the
+# write service keeps it, <root>/kitty-events/<mission_id>/status.events.jsonl (#418). The seeded row carries a
+# definition: a log with a lane row without one was written for Events 12, which both services refuse (EVENTS_12_LOG),
+# and it names its Mission: both services take a ledger's identity from its rows. exercise.py writes under the same
+# definition.
 mission_id=01J6XW9KQT7M0YB3N4R5CQZ2EX
 repo="$work/repo"
-mission="$repo/kitty-specs/mission"
-mkdir -p "$mission/tasks" "$repo/.kittify"
+mission="$repo/kitty-events/$mission_id"
+mkdir -p "$mission" "$repo/.kittify"
 printf 'project:\n  slug: python-client-check\n' > "$repo/.kittify/config.yaml"
 printf 'spec_kitty:\n  version: 4.0.0\n  schema_version: 3\n' > "$repo/.kittify/metadata.yaml"
-printf '{"created_at": "2026-11-07T09:00:00+00:00", "friendly_name": "Python client check", "mission_id": "%s", "mission_number": null, "mission_slug": "mission", "mission_type": "software-dev", "slug": "mission", "target_branch": "main"}\n' \
-  "$mission_id" > "$mission/meta.json"
-# The seeded row names its Mission (mission_id): the services take a ledger's identity from its rows, never from
-# meta.json (#404), so the write probe's request for another Mission on this ledger is refused MISSION_NOT_FOUND.
-printf -- '---\nwork_package_id: WP01\ndependencies: []\nsubtasks: []\n---\n' > "$mission/tasks/WP01.md"
 printf '%s\n' '{"actor": "python-client-check", "at": "2026-11-07T09:00:00+00:00", "definition": {"definition_ref": "kitty-specs/mission/mission-type/", "lifecycle_id": "python-client-check", "revision": "sha256:0"}, "event_id": "00000000000000000000000001", "evidence": null, "execution_mode": "direct_repo", "force": false, "from_lane": null, "mission_id": "01J6XW9KQT7M0YB3N4R5CQZ2EX", "policy_metadata": null, "reason": null, "review_ref": null, "to_lane": "planned", "wp_id": "WP01"}' \
   > "$mission/status.events.jsonl"
 

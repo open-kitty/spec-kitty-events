@@ -115,6 +115,11 @@
           ],
           "type": "object"
         },
+        "idempotency_key": {
+          "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+          "type": "string",
+          "description": "The idempotency key the client sent with the write that produced the row, stored by the Events write service (#418); absent when it sent none, never null"
+        },
         "actorbinding": {
           "anyOf": [
             {

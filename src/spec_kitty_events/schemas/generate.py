@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Type
+from typing import Any, Dict, List, Literal, Type
 
 from pydantic import TypeAdapter
 from pydantic import BaseModel
@@ -344,6 +344,11 @@ UNION_ADAPTERS: List[tuple[str, TypeAdapter[Any]]] = [
     ("operational_fact_row", TypeAdapter(OperationalFact)),
 ]
 
+#: Unions published in validation mode: the form a row must have to be accepted. A fact row's
+#: serializer leaves out an absent ``idempotency_key`` (so a dump validates again, #419), and a
+#: wrap serializer has no serialization schema of its own.
+VALIDATION_MODE_UNIONS = frozenset({"operational_fact_row"})
+
 
 def generate_schema(name: str, model: Type[BaseModel]) -> Dict[str, Any]:
     """Generate JSON Schema for a Pydantic model.
@@ -371,7 +376,10 @@ def generate_union_schema(name: str, adapter: TypeAdapter[Any]) -> Dict[str, Any
     Returns:
         JSON Schema dict with $schema and $id fields, emitting oneOf for the union
     """
-    schema = adapter.json_schema(mode="serialization")
+    mode: Literal["validation", "serialization"] = (
+        "validation" if name in VALIDATION_MODE_UNIONS else "serialization"
+    )
+    schema = adapter.json_schema(mode=mode)
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     schema["$id"] = f"spec-kitty-events/{name}"
     return schema

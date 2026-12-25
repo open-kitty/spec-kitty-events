@@ -6,11 +6,15 @@ post:
     in order and against the state the earlier units leave. Every unit lands, in one write and one
     fsync, or none does: the first refusal refuses the batch, names the unit in instance
     (#/units/<index>), and nothing is written. More than 64 units is REQUEST_MALFORMED.
+    The service mints every row's event_id and answers with them; an optional Idempotency-Key
+    makes a retry answer with the first write's acknowledgement instead of appending again
+    (spec-kitty-events#418, see the parameter).
   tags:
     - WorkPackages
   parameters:
     - $ref: ../parameters/MissionId.yaml
     - $ref: ../parameters/WriteProtocolVersion.yaml
+    - $ref: ../parameters/IdempotencyKey.yaml
   requestBody:
     required: true
     content:
@@ -36,6 +40,8 @@ post:
       $ref: ../responses/WriteConflict.yaml
     '413':
       $ref: ../responses/RequestTooLarge.yaml
+    '422':
+      $ref: ../responses/IdempotencyKeyReused.yaml
     '500':
       $ref: ../responses/WriteFailed.yaml
     '503':

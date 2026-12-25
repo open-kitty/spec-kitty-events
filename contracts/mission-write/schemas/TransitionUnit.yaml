@@ -6,7 +6,8 @@ description: >-
   path; otherwise the request is REQUEST_MALFORMED. The service owns the row encoding and writes
   the bytes the CLI's one encoder writes (store.serialize_event_line, ADR 2026-10-22-1 D-7):
   sanitize_event_for_log first, which strips host and developer fields, then sorted keys. It never
-  writes the bytes as received, and judges a retry by comparing sanitized rows as JSON values.
+  writes the bytes as received. It mints each row's event_id; a retry is recognised by the
+  request's Idempotency-Key only, comparing the rows as the service encodes them (spec-kitty-events#418).
   The transition row is recorded with the ledger's checks only (Operator ruling "Ledger checks
   only", 25 December 2026; wayfinder ADR-0008 section 3), beside the id, work package and Mission
   checks every row passes. Form: it must carry a non-null definition (spec-kitty-events 13.0.0); a

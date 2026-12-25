@@ -45,6 +45,12 @@ public interface StatusLog {
 
     void appendAndSync(byte[] bytes);
 
+    /**
+     * Makes the ledger as it stands durable, changing nothing: what a replay under an Idempotency-Key does before it answers
+     * {@code fsynced: true}, since the write that first appended the rows may have ended before its sync (spec-kitty-events#419).
+     */
+    void syncStored();
+
     /** The explicit, locked tail repair; never part of a write. A store without one keeps this refusal. */
     default RepairResult repairTail(TailCheck check) {
       throw new UnsupportedOperationException("repair");

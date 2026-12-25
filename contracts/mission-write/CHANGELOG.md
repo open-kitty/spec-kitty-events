@@ -5,6 +5,36 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.2-SNAPSHOT
 
+### The service mints `event_id`; retries name an `Idempotency-Key` (#418)
+
+By the Operator's rulings of 25 December 2026 relayed on #402 and #418 ("IDs aren't minted by the client, but
+by the events service and are returned on accepting a PUT / POST call"; "All routes, in #418"; "Yes, key on
+all routes"; the key kept "In the row"). Still within `1.0.2-SNAPSHOT`; **every change is an intentional
+break**:
+
+- **The service mints every row's `event_id`.** `EventRow` and `OperationalFactRow` no longer have
+  `event_id`; a request row that carries one, or an `idempotency_key`, is `400 REQUEST_MALFORMED`. Each id
+  is a ULID greater, as text, than every id the Mission's ledger held before it (the clock's millisecond and
+  random bits, or the ledger's greatest id plus one), so a ledger's ids increase in append order; the time
+  part is the service's clock, not the row's `at`. The acknowledgement's `eventIds` are the minted ids, in
+  row order (per unit in a batch). A client that needs a row's id (an operational fact's `lane_event_id`)
+  takes it from the acknowledgement of the write that appended the row.
+- **`Idempotency-Key` (new, optional request header) on the four write routes.** 1 to 128 of
+  `A-Z a-z 0-9 . _ : -`. The service stores it as the `idempotency_key` of every row the write appends, so
+  the ledger alone recognises a retry, after a restart and in a clone. A request whose key the ledger
+  holds, with that write's rows, is answered `201` with that write's acknowledgement (`replayed: true`, the
+  same `eventIds`, `appendedLines: 0`, `fsyncs: 0` for a batch) and appends nothing; before it answers, it
+  forces the ledger as it stands, since the write that appended the rows may have ended before its sync. The
+  key names a whole batch. A request without a key is always new. The status-log repair route takes no key: it appends no row.
+- **`IDEMPOTENCY_KEY_REUSED` (422, new):** the key names an earlier write whose rows are not this request's
+  rows; nothing is written. New response `IdempotencyKeyReused`. A replay must repeat the rows byte for
+  byte, `at` included, so a retry that re-stamps `at` is refused. When the ledger holds only the first rows
+  of the request under the key (a keyed write cut short, or the key reused for a longer request), the refusal's
+  detail says so.
+- **`EVENT_ID_CONFLICT` and `BOOKKEEPING_DOUBLE_EVENT_ID` (409) are removed:** a client sends no id, so no
+  id of a request can repeat or conflict; replay by `event_id` is gone.
+- **`DurabilityAck.replayed`** is no longer provisional: true exactly for a replay under the same key.
+
 ### Ledgers addressed by `mission_id` in the service's own storage (#418)
 
 [spec-kitty-events#418](https://github.com/open-kitty/spec-kitty-events/issues/418), by the Operator's
@@ -46,6 +76,12 @@ below is an intentional break**, read against the #404 state of this SNAPSHOT:
   the state directory's binding and exit 3 `STATE_DIR_ROOT_MISMATCH`; a state directory others can reach, or
   one inside the storage directory, is refused and never re-permissioned; every Core status write goes through
   the service, and nothing enforces that order; the protocol major stays `1`, and older clients fail closed.
+  Also (review of #419, Operator decisions of 25 December 2026): a storage directory that is a symbolic
+  link exits 1; the service writes a `.gitignore` (`*.lock`, `*.torn`) into the storage when it has none;
+  the user's ordinary commits carry the storage folder, neither Core nor the service (this replaces #404's
+  "committing the log is the caller's", below); there is no migration, and Core seeds a Mission in
+  progress with one row from `null` per work package in progress; the git hazards of the folder and the
+  standing rule that mitigates them; clients send an `Idempotency-Key` to make retries safe.
 
 ### The caller names the ledger; no Git commit or publication (#404)
 
