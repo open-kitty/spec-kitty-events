@@ -1,8 +1,16 @@
 """Glossary semantic integrity event contracts (11.0.0).
 
-Defines event type constants, nested value objects, enums, payload models,
-reducer output models, and the glossary reducer for mission-level semantic
-integrity enforcement.
+Defines event type constants, nested value objects, enums and payload models
+for mission-level semantic integrity.
+
+13.0.0 (#397) retired the glossary reducer (``reduce_glossary_events``,
+``ReducedGlossaryState``, ``GlossaryAnomaly``, ``ClarificationRecord``). Beside
+factual views (latest scope, strictness, sense and checkpoint per key, ordered
+histories) it applied glossary policy: a cap of three active clarifications per
+semantic check (later requests dropped), refusal of a request naming an
+unrecorded semantic check, anomalies for a sense update on an unactivated scope
+or unobserved term, a strict mode that raised on any of them, and a default
+``medium`` strictness no event recorded. No consumer folded through it.
 
 The eight core-emitted payloads (``GlossaryScopeActivated`` ...
 ``StepCheckpointed``) mirror the records spec-kitty core's glossary builders
@@ -16,19 +24,16 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, FrozenSet, List, Literal, Optional, Sequence, Set, Tuple
+from typing import FrozenSet, Literal, Optional, Tuple
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    field_serializer,
     field_validator,
     model_validator,
 )
 
-from spec_kitty_events.models import Event, SpecKittyEventsError
-from spec_kitty_events.ordering import canonical_order_key
 
 # ── Section 1: Constants ─────────────────────────────────────────────────────
 
@@ -57,8 +62,6 @@ GLOSSARY_EVENT_TYPES: FrozenSet[str] = frozenset(
 )
 
 # Burst cap: at most this many unresolved clarifications per semantic check.
-_CLARIFICATION_BURST_CAP = 3
-
 _STRICT_MODEL_CONFIG = ConfigDict(frozen=True, extra="forbid")
 
 # ── Section 2: Enums and Value Objects ───────────────────────────────────────
@@ -374,266 +377,4 @@ class StepCheckpointedPayload(BaseModel):
         min_length=36,
         max_length=36,
         description="Idempotent retry token; 36 characters, as core enforces (a UUID string)",
-    )
-
-
-# ── Section 4: Reducer Output Models ─────────────────────────────────────────
-
-
-class GlossaryAnomaly(BaseModel):
-    """Non-fatal issue encountered during glossary event reduction."""
-
-    model_config = ConfigDict(frozen=True)
-
-    event_id: str = Field(..., description="ID of the event that caused the anomaly")
-    event_type: str = Field(..., description="Type of the problematic event")
-    reason: str = Field(..., description="Human-readable explanation")
-
-
-class ClarificationRecord(BaseModel):
-    """Tracks clarification lifecycle (correlated by ``conflict_id``)."""
-
-    model_config = ConfigDict(frozen=True)
-
-    request_event_id: str = Field(..., description="Event ID of the clarification request")
-    conflict_id: str = Field(..., description="Tracking id shared by request and resolution")
-    semantic_check_event_id: Optional[str] = Field(
-        default=None, description="Burst-window grouping key (None when ungrouped)"
-    )
-    term: str = Field(..., description="The ambiguous term")
-    resolved: bool = Field(default=False, description="Whether resolution received")
-    resolution_event_id: Optional[str] = Field(
-        default=None, description="Event ID of the resolution (if resolved)"
-    )
-
-
-class ReducedGlossaryState(BaseModel):
-    """Projected glossary state from reduce_glossary_events()."""
-
-    model_config = ConfigDict(frozen=True)
-
-    mission_id: str = Field(default="", description="Mission context (first event carrying one)")
-    active_scopes: Dict[str, GlossaryScopeActivatedPayload] = Field(
-        default_factory=dict, description="scope_id → activation payload"
-    )
-    current_strictness: Literal["off", "medium", "max"] = Field(
-        default="medium", description="Latest mission-wide strictness mode"
-    )
-    strictness_history: Tuple[GlossaryStrictnessSetPayload, ...] = Field(
-        default_factory=tuple, description="Ordered history of strictness changes"
-    )
-    term_candidates: Dict[str, Tuple[TermCandidateObservedPayload, ...]] = Field(
-        default_factory=dict, description="term → observed candidate payloads"
-    )
-    term_senses: Dict[Tuple[str, str], GlossarySenseUpdatedPayload] = Field(
-        default_factory=dict,
-        description="(scope, term_surface) → latest sense update",
-    )
-    clarifications: Tuple[ClarificationRecord, ...] = Field(
-        default_factory=tuple, description="Ordered clarification timeline"
-    )
-    semantic_checks: Tuple[SemanticCheckEvaluatedPayload, ...] = Field(
-        default_factory=tuple, description="Ordered check history"
-    )
-    generation_blocks: Tuple[GenerationBlockedBySemanticConflictPayload, ...] = Field(
-        default_factory=tuple, description="Ordered block history"
-    )
-    checkpoints: Dict[str, StepCheckpointedPayload] = Field(
-        default_factory=dict, description="step_id → latest checkpoint"
-    )
-    anomalies: Tuple[GlossaryAnomaly, ...] = Field(
-        default_factory=tuple, description="Non-fatal issues encountered"
-    )
-    event_count: int = Field(default=0, description="Total glossary events processed")
-    last_processed_event_id: Optional[str] = Field(
-        default=None, description="Last event_id in processed sequence"
-    )
-
-    @field_serializer("term_senses", when_used="json")
-    def _serialize_term_senses_json(
-        self,
-        value: Dict[Tuple[str, str], GlossarySenseUpdatedPayload],
-    ) -> Dict[str, Dict[str, Dict[str, Any]]]:
-        """Serialize composite keys as nested maps to avoid JSON key collisions."""
-        nested: Dict[str, Dict[str, Dict[str, Any]]] = {}
-        for (scope, term_surface), sense in sorted(value.items()):
-            scope_bucket = nested.setdefault(scope, {})
-            scope_bucket[term_surface] = sense.model_dump(mode="json")
-        return nested
-
-
-# ── Section 5: Glossary Reducer ──────────────────────────────────────────────
-
-
-class _GlossaryFold:
-    """Mutable accumulator the reducer feeds one event at a time."""
-
-    def __init__(self, mode: str) -> None:
-        self.mode = mode
-        self.active_scopes: Dict[str, GlossaryScopeActivatedPayload] = {}
-        self.current_strictness: Literal["off", "medium", "max"] = "medium"
-        self.strictness_history: List[GlossaryStrictnessSetPayload] = []
-        self.term_candidates: Dict[str, List[TermCandidateObservedPayload]] = {}
-        self.term_senses: Dict[Tuple[str, str], GlossarySenseUpdatedPayload] = {}
-        self.semantic_checks: List[SemanticCheckEvaluatedPayload] = []
-        self.semantic_check_event_ids: Set[str] = set()
-        self.clarifications: List[ClarificationRecord] = []
-        self.generation_blocks: List[GenerationBlockedBySemanticConflictPayload] = []
-        self.checkpoints: Dict[str, StepCheckpointedPayload] = {}
-        self.anomalies: List[GlossaryAnomaly] = []
-
-    def _refuse(self, event: Event, reason: str) -> None:
-        """Raise in strict mode, record an anomaly in permissive mode."""
-        if self.mode == "strict":
-            raise SpecKittyEventsError(f"Event {event.event_id}: {reason}")
-        self.anomalies.append(
-            GlossaryAnomaly(event_id=event.event_id, event_type=event.event_type, reason=reason)
-        )
-
-    def apply(self, event: Event) -> None:
-        handler = getattr(self, _HANDLERS[event.event_type])
-        handler(event)
-
-    def _scope_activated(self, event: Event) -> None:
-        payload = GlossaryScopeActivatedPayload(**event.payload)
-        self.active_scopes[payload.scope_id] = payload
-
-    def _strictness_set(self, event: Event) -> None:
-        payload = GlossaryStrictnessSetPayload(**event.payload)
-        self.current_strictness = payload.new_strictness
-        self.strictness_history.append(payload)
-
-    def _term_candidate(self, event: Event) -> None:
-        payload = TermCandidateObservedPayload(**event.payload)
-        self.term_candidates.setdefault(payload.term, []).append(payload)
-
-    def _sense_updated(self, event: Event) -> None:
-        payload = GlossarySenseUpdatedPayload(**event.payload)
-        scope = payload.scope.value
-        if scope not in self.active_scopes:
-            self._refuse(event, f"References unactivated scope '{scope}'")
-        if payload.term_surface not in self.term_candidates:
-            self._refuse(event, f"Sense update for unobserved term '{payload.term_surface}'")
-        self.term_senses[(scope, payload.term_surface)] = payload
-
-    def _semantic_check(self, event: Event) -> None:
-        self.semantic_checks.append(SemanticCheckEvaluatedPayload(**event.payload))
-        self.semantic_check_event_ids.add(event.event_id)
-
-    def _clarification_requested(self, event: Event) -> None:
-        payload = GlossaryClarificationRequestedPayload(**event.payload)
-        check_id = payload.semantic_check_event_id
-        if check_id is not None:
-            if check_id not in self.semantic_check_event_ids:
-                self._refuse(event, f"References unknown semantic check '{check_id}'")
-                return
-            active = sum(
-                1
-                for c in self.clarifications
-                if c.semantic_check_event_id == check_id and not c.resolved
-            )
-            if active >= _CLARIFICATION_BURST_CAP:
-                self._refuse(
-                    event,
-                    f"Burst cap exceeded: >{_CLARIFICATION_BURST_CAP} active "
-                    f"clarifications for semantic check '{check_id}'",
-                )
-                return
-        self.clarifications.append(
-            ClarificationRecord(
-                request_event_id=event.event_id,
-                conflict_id=payload.conflict_id,
-                semantic_check_event_id=check_id,
-                term=payload.term,
-            )
-        )
-
-    def _clarification_resolved(self, event: Event) -> None:
-        payload = GlossaryClarificationResolvedPayload(**event.payload)
-        for i, record in enumerate(self.clarifications):
-            if record.conflict_id == payload.conflict_id:
-                self.clarifications[i] = record.model_copy(
-                    update={"resolved": True, "resolution_event_id": event.event_id}
-                )
-                return
-        self._refuse(event, f"Resolution for unknown clarification '{payload.conflict_id}'")
-
-    def _generation_blocked(self, event: Event) -> None:
-        self.generation_blocks.append(GenerationBlockedBySemanticConflictPayload(**event.payload))
-
-    def _step_checkpointed(self, event: Event) -> None:
-        payload = StepCheckpointedPayload(**event.payload)
-        self.checkpoints[payload.step_id] = payload
-
-
-_HANDLERS: Dict[str, str] = {
-    GLOSSARY_SCOPE_ACTIVATED: "_scope_activated",
-    GLOSSARY_STRICTNESS_SET: "_strictness_set",
-    TERM_CANDIDATE_OBSERVED: "_term_candidate",
-    GLOSSARY_SENSE_UPDATED: "_sense_updated",
-    SEMANTIC_CHECK_EVALUATED: "_semantic_check",
-    GLOSSARY_CLARIFICATION_REQUESTED: "_clarification_requested",
-    GLOSSARY_CLARIFICATION_RESOLVED: "_clarification_resolved",
-    GENERATION_BLOCKED_BY_SEMANTIC_CONFLICT: "_generation_blocked",
-    STEP_CHECKPOINTED: "_step_checkpointed",
-}
-
-
-def _first_mission_id(events: Sequence[Event]) -> str:
-    """Return the first non-empty ``mission_id`` payload value, or ``""``."""
-    for event in events:
-        value = event.payload.get("mission_id")
-        if value:
-            return str(value)
-    return ""
-
-
-def reduce_glossary_events(
-    events: Sequence[Event],
-    *,
-    mode: Literal["strict", "permissive"] = "strict",
-) -> ReducedGlossaryState:
-    """Fold glossary events into projected glossary state.
-
-    Pipeline:
-    1. Filter to glossary event types only
-    2. Sort by :func:`spec_kitty_events.ordering.canonical_order_key`
-       (unclocked first by timestamp, then clocked by ``lamport_clock``)
-    3. Deduplicate by event_id
-    4. Process each event, mutating intermediate state
-    5. Assemble frozen ReducedGlossaryState
-
-    Terms are keyed by ``term``, senses by ``(scope, term_surface)`` and
-    clarifications correlate on ``conflict_id``; scope gating applies only to
-    records that carry a ``scope`` (``GlossarySenseUpdated``). Burst grouping
-    applies only to requests that carry ``semantic_check_event_id``.
-
-    Pure function. No I/O. Deterministic for any permutation.
-    """
-    from spec_kitty_events.status import dedup_events
-
-    glossary_events = [e for e in events if e.event_type in GLOSSARY_EVENT_TYPES]
-    if not glossary_events:
-        return ReducedGlossaryState()
-
-    unique_events = dedup_events(sorted(glossary_events, key=canonical_order_key))
-
-    fold = _GlossaryFold(mode)
-    for event in unique_events:
-        fold.apply(event)
-
-    return ReducedGlossaryState(
-        mission_id=_first_mission_id(unique_events),
-        active_scopes=fold.active_scopes,
-        current_strictness=fold.current_strictness,
-        strictness_history=tuple(fold.strictness_history),
-        term_candidates={k: tuple(v) for k, v in fold.term_candidates.items()},
-        term_senses=fold.term_senses,
-        clarifications=tuple(fold.clarifications),
-        semantic_checks=tuple(fold.semantic_checks),
-        generation_blocks=tuple(fold.generation_blocks),
-        checkpoints=fold.checkpoints,
-        anomalies=tuple(fold.anomalies),
-        event_count=len(unique_events),
-        last_processed_event_id=unique_events[-1].event_id,
     )

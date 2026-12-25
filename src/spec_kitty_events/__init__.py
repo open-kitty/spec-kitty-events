@@ -371,10 +371,6 @@ from spec_kitty_events.glossary import (
     GlossarySenseUpdatedPayload,
     GenerationBlockedBySemanticConflictPayload,
     GlossaryStrictnessSetPayload,
-    GlossaryAnomaly,
-    ClarificationRecord,
-    ReducedGlossaryState,
-    reduce_glossary_events,
 )
 
 # Mission-next runtime contracts
@@ -868,10 +864,6 @@ __all__ = [
     "GlossarySenseUpdatedPayload",
     "GenerationBlockedBySemanticConflictPayload",
     "GlossaryStrictnessSetPayload",
-    "GlossaryAnomaly",
-    "ClarificationRecord",
-    "ReducedGlossaryState",
-    "reduce_glossary_events",
     # Mission-next runtime contracts
     "MISSION_RUN_STARTED",
     "NEXT_STEP_PLANNED",

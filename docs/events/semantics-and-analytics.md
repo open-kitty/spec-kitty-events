@@ -2,7 +2,7 @@
 title: Semantics and Analytics Events
 description: The glossary semantic-integrity family that gates generation on term consistency, and the lightweight analytics family that records token usage and diff summaries.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -45,13 +45,17 @@ flat `spec_kitty_events.glossary` module. Each carries `mission_id` and `run_id`
 `GlossaryStrictnessSet`, which is unchanged, and the sense and clarification-resolved
 records, which are keyed by `scope`/`term_surface` and `conflict_id`.
 
-**Reducer.** `reduce_glossary_events` filters to `GLOSSARY_EVENT_TYPES` and
-folds into a frozen `ReducedGlossaryState`, tracking the active scope, the
-current strictness (default `medium`), term candidates keyed by `term`, senses keyed
-by `(scope, term_surface)`, `ClarificationRecord`s correlated by `conflict_id`,
-`semantic_checks`, `generation_blocks`, `checkpoints` and `anomalies`.
+**No reducer (13.0.0).** Up to 12.x, `reduce_glossary_events` folded these
+events into a `ReducedGlossaryState`. Beside factual views (latest scope,
+strictness, sense and checkpoint per key, ordered histories) it applied glossary
+policy: at most three active clarifications per semantic check (later requests
+dropped), a request naming an unrecorded semantic check dropped, anomalies for a
+sense update on an unactivated scope or unobserved term, a strict mode that
+raised on any of them, and a `medium` strictness that no event recorded. No
+consumer folded through it, so 13.0.0 retired it with `ReducedGlossaryState`,
+`GlossaryAnomaly` and `ClarificationRecord` (#397). The payloads are unchanged.
 
-**Durability.** Journaled and reduced into durable glossary state.
+**Durability.** Journaled.
 
 ## Analytics — `analytics.py`
 
