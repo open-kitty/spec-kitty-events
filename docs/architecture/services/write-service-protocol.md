@@ -9,6 +9,16 @@ kind: Explanation
 
 # Write-service protocol
 
+> **Since [#404](https://github.com/open-kitty/spec-kitty-events/issues/404) (2026-12-25).** The write
+> service is started with `serve --root <dir> --state-dir <dir>`, runs no git, and writes the ledger the
+> caller names (`missionDirectory`, relative to the root); Mission identity comes from the ledger's rows,
+> never `meta.json`; the lock is the ledger's own `<ledger>.lock`, not core's `feature_status_lock`; and
+> `RequestContext` is `actor` and `missionDirectory` (no `checkout`, `writeSurface` or `destinationRef`;
+> no `statusCommit`). Where this page says otherwise it describes the service before #404:
+> [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
+> and [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md)
+> are current.
+
 > **Where this code lives.** The contract described here lives in this repository, under
 > [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write),
 > imported from core at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with its history

@@ -160,10 +160,12 @@ a running service serves it at `/api/v1/openapi.yaml`, and the
 | `GET /api/v1/openapi.yaml` | The contract document the service was built with. |
 
 The caller names where a Mission's status log is: `missionDirectory` is the Mission directory,
-relative to the project root, that holds its `meta.json` and `status.events.jsonl` (for example
-`kitty-specs/042-research-01JRSRCH`). The service resolves nothing of Core's layout (no coordination
-topology, `lanes.json` or coordination worktree); the listing reads the log beside each `meta.json`
-under `kitty-specs/`. An absent or malformed `missionDirectory` is `400 invalid_mission_directory`.
+relative to the project root, that holds its `status.events.jsonl` (for example
+`kitty-specs/042-research-01JRSRCH`, or a path into a checkout under the root). The service resolves
+nothing of Core's layout (no coordination topology, `lanes.json` or coordination worktree) and reads
+no `meta.json` on a per-Mission route: a log holding a row whose `mission_id` is another Mission's is
+an unknown Mission (#404). The listing still reads the log beside each `meta.json` under
+`kitty-specs/`, pending an architectural decision. An absent or malformed `missionDirectory` is `400 invalid_mission_directory`.
 
 Every request passes the Host and Origin guard first: `Host` must be `127.0.0.1:<port>` or
 `localhost:<port>`, an `Origin` must name the same, and `Sec-Fetch-Site: cross-site` is

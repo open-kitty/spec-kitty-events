@@ -18,8 +18,8 @@ related:
 > - The write service, `command-cli`, is built (#156) and ships on the `service-v*` line since
 >   `service-v0.1.0-rc.2`.
 > - Its write core (#160, #161) ships from `service-v0.1.0-rc.3`, the release core's binding
->   (#6195) pins. `checkout_append` is served (durable, byte-exact status appends), and
->   `coordination_ref_commit` waits for migration step 4. See
+>   (#6195) pins. Since #404 the service appends to the ledger the caller names under the root it
+>   was started on, runs no git and commits nothing (`coordination_ref_commit` is removed). See
 >   [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
 > - The rc line so far:
 >   - `service-v0.1.0-rc.1` carries the read service only.
@@ -44,12 +44,13 @@ single instance, ready, stop). That contract is not restated here.
 
 ### Find and check the endpoint file
 
-The service publishes one file per git common dir, so every worktree of a clone reaches the
-same service:
+The service publishes its endpoint file in the state directory its launcher names (`--state-dir`,
+#404). Core's launcher names `<git common dir>/spec-kitty-write-service`, so every worktree of a clone
+reaches the same service:
 
 ```bash
 gcd="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
-ep="$gcd/spec-kitty-write-service/endpoint.json"
+ep="$gcd/spec-kitty-write-service/endpoint.json"   # <state-dir>/endpoint.json
 ls -l "$ep"              # POSIX: -rw------- , owned by you, a regular file, not a link
 ls -ld "$(dirname "$ep")"  # POSIX: drwx------ , no group or other bits
 jq '{schema_version, host, port, instance_id, protocol_versions}' "$ep"
@@ -107,13 +108,13 @@ There are two `503` codes:
 
 The service is authoritative. A write that passes every check is appended and synced before the
 `201`, or replayed when every row is already persisted with identical bytes. A `201` therefore
-means durable: for `checkout_append`, one `O_APPEND` write and one `fsync` (plus a parent
+means durable: one `O_APPEND` write and one `fsync` (plus a parent
 directory sync when the log is created), rolled back and refused `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`
 on a failed write. A refused write wrote nothing. A torn tail is refused by every write, and it is
 repaired only by the explicit repair operation (`POST /api/v1/missions/{missionId}/status-log-repairs`,
 [#222](https://github.com/open-kitty/spec-kitty-events/issues/222)). The repair is never part of a write.
-`coordination_ref_commit` answers `422 WRITE_LOCATION_UNVERIFIED` until migration step 4, and
-`statusCommit` stays null.
+The service commits and publishes nothing (#404): the write surface, `destinationRef` and
+`statusCommit` are removed from the contract, and committing the log is the caller's.
 
 The client-side checks that stay advisory (C-004) are `move-task`'s agent-mismatch guard and the
 lane-specific for-review commit gate; they run above core's emit pipeline and do not replace the

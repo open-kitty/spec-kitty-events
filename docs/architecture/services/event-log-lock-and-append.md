@@ -2,12 +2,22 @@
 title: Event-log lock and append
 description: 'How command-cli appends to the CLI-shared event log under its lock; the write ordering, the Windows atomicity caveat, torn-tail repair, and the core-SHA CI pin.'
 doc_status: active
-updated: 2026-12-19T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
 
 # Event-log lock and append
+
+> **Since [#404](https://github.com/open-kitty/spec-kitty-events/issues/404) (2026-12-25).** The write
+> service is started with `serve --root <dir> --state-dir <dir>`, runs no git, and writes the ledger the
+> caller names (`missionDirectory`, relative to the root); Mission identity comes from the ledger's rows,
+> never `meta.json`; the lock is the ledger's own `<ledger>.lock`, not core's `feature_status_lock`; and
+> `RequestContext` is `actor` and `missionDirectory` (no `checkout`, `writeSurface` or `destinationRef`;
+> no `statusCommit`). Where this page says otherwise it describes the service before #404:
+> [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
+> and [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md)
+> are current.
 
 > **Where this code lives.** The code described here lives in this repository, under
 > [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service) and

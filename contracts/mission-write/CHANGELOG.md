@@ -5,6 +5,52 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.2-SNAPSHOT
 
+### The caller names the ledger; no Git commit or publication (#404)
+
+[spec-kitty-events#404](https://github.com/open-kitty/spec-kitty-events/issues/404), by the Operator's
+rulings of 25 December 2026 ("Configured root", "From the rows", "Events lock by the ledger") and the
+architect disposition of that day ("The caller supplies the ledger location within the service's
+authorised storage boundary"; "Service-backed recording does not transfer Git commit or publication
+responsibilities to Events"). Still within the unreleased `1.0.2-SNAPSHOT` (no SNAPSHOT bump: nothing
+of it has shipped). **Every change below is an intentional break.** Read against `1.0.1-SNAPSHOT`:
+
+- **`RequestContext` is `actor` and `missionDirectory`.** `checkout`, `writeSurface` and
+  `destinationRef` are removed, and the schema `WriteSurface` (and its enum pin) with them.
+  `RequestContext` stays closed, so a context that still sends any of them is `REQUEST_MALFORMED`.
+  `writeSurface` had one value left once `coordination_ref_commit` went (`checkout_append`), and no
+  consumer branches on it, so the member is removed rather than kept as a one-value enum;
+  `checkout` named the caller's checkout relative to the repository root, which the configured root
+  makes meaningless. `missionDirectory` is relative to the root the service was started on (a path
+  into a checkout under it, such as `.worktrees/<name>/kitty-specs/<mission>`, included).
+- **`DurabilityAck.statusCommit` is removed.** The service commits nothing; committing and publishing
+  the log are the caller's. `BatchDurabilityAck.fsyncs` counts synced appends only.
+- **`WriteRefusalCode` loses ten codes:** `COORDINATION_REF_MOVED`, `COORDINATION_REF_CHECKED_OUT`,
+  `COORDINATION_LEDGER_UNREADABLE`, `PROTECTED_BRANCH_REFUSED`, `DESTINATION_REF_NOT_FOUND`,
+  `DESTINATION_REF_INVALID_SHAPE`, `DESTINATION_REF_NOT_LOCAL`, `COORDINATION_BRANCH_DELETED`,
+  `OWNED_MISSION_PATH_REFUSED` and `BOOKKEEPING_COMMIT_FAILED`, with their status bindings and the
+  examples `DurabilityAck.ref-commit`, `WriteRefusal.coordination-ref-moved` and
+  `WriteRefusal.protected-branch`. None was ever answered.
+- **`MISSION_NOT_FOUND` changes meaning:** the Mission directory does not exist under the root, or
+  its status log holds a row whose `mission_id` is not the request's `missionId`. Mission identity
+  is read from the ledger's rows, never from `meta.json` or a `kitty-specs/` scan; an empty or
+  absent log has nothing to contradict, and the first write creates it.
+- **`WRITE_LOCATION_UNVERIFIED` changes meaning:** the Mission directory resolves, after every link
+  is followed, outside the root, or to something that is not a directory. It is no longer
+  provisional.
+- **`STATUS_LOCK_HELD`** names the ledger's own lock (`<missionDirectory>/status.events.jsonl.lock`),
+  no longer Core's `feature_status_lock`. A Core writer that appends to the log directly is no
+  longer excluded by the service.
+- **`TRANSITION_REJECTED`** (and `WriteRefusalReason` `stale_from_lane`) now say what a client does:
+  re-read the record and decide again, never retry the same row.
+- **`Handshake.repositoryId`** is the SHA-256 of the root's real path, no longer of the git common
+  dir's.
+- **[`LAUNCHER.md`](./LAUNCHER.md):** the command line is
+  `serve --root <absolute directory> --state-dir <absolute path> [--idle-timeout <seconds>]`
+  (`--git-common-dir` is gone); the single-instance lock, the endpoint and the log are in the state
+  directory; the ready check compares `repositoryId` with the root's digest.
+
+### Ledger checks only (#380)
+
 The write service as a ledger ([spec-kitty-events#380](https://github.com/open-kitty/spec-kitty-events/issues/380)),
 shipping with package `13.0.0` ([#377](https://github.com/open-kitty/spec-kitty-events/issues/377),
 [#379](https://github.com/open-kitty/spec-kitty-events/issues/379)). By the Operator's rulings of

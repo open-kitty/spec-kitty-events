@@ -85,8 +85,8 @@ domain calls (D-1, D-2). Core ADR 2026-10-22-1 makes that module a Java service:
   implements the launcher contract, the protocol surface and the write core of its contract,
   [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
   (#6675, PR #6729; see [write-service protocol](./write-service-protocol.md)).
-  - A write that passes every check is appended and synced, or replayed, and answered `201`;
-    `coordination_ref_commit` is refused until migration step 4.
+  - A write that passes every check is appended and synced, or replayed, and answered `201`; the
+    service commits nothing (#404 removed `coordination_ref_commit`).
   - The canonical writer (#160) and the ledger checks (form, the `at` gate and record continuity,
     #380) are the write core; Core decides legality.
 - **The library parts.** The write-side parts of the `event-log` library from #6193 exist:

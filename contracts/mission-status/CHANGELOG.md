@@ -5,6 +5,35 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.1-SNAPSHOT
 
+### Per-Mission identity from the rows; the listing keeps meta.json (#404)
+
+[spec-kitty-events#404](https://github.com/open-kitty/spec-kitty-events/issues/404), by the Operator's
+rulings of 25 December 2026 ("From the rows"; the listing and the unscoped stream left as they are,
+pending an architectural decision). Still within the unreleased `1.0.1-SNAPSHOT`. **Intentional
+breaks**, read against the text below and against `1.0.0-SNAPSHOT`:
+
+- **A per-Mission route reads no `meta.json`.** `missionDirectory` (`MissionDirectory`,
+  `EventsMissionDirectory`) names a directory under the project root, a path into a checkout under it
+  included; the Mission is unknown (404) when the directory does not exist, is a link or leaves the
+  root, or when its log holds a row whose `mission_id` is not the `missionId` asked for. An empty or
+  absent log has nothing to contradict. A `meta.json` in that directory is not read, so an unusable
+  one no longer refuses a per-Mission route.
+- **`MissionHead` no longer carries the `meta.json` members.** `slug`, `friendlyName`,
+  `displayNumber`, `missionType`, `targetBranch` and `createdAt` move to the new open schema
+  `MissionIdentity`, which only `MissionOverview` composes (`allOf: [MissionHead, MissionIdentity]`):
+  the listing serves exactly what it served. `MissionDetail` (the unserved `getMission`) composes
+  `MissionHead` alone, so it carries none of them.
+- **The listing and the unscoped stream are unchanged.** They still enumerate `kitty-specs/` and read
+  each `meta.json`; that carve-out is kept, pending an architectural decision.
+- **An unterminated last line is not yet written.** The read service no longer refuses a log whose
+  last line has no newline (`ledger_torn_tail`, rows L4 and L4b): every route serves the terminated
+  rows and the cursor stays before the partial line, so a read racing the write service's append is
+  never refused. A stream already ignored it.
+- The event data's `missionId` (`x-derived` of the event schemas) is the `missionId` a scoped stream
+  was asked for, and on the unscoped stream the `mission_id` of the `meta.json` the listing read.
+
+### Records and factual views (#380)
+
 Records and factual views
 ([spec-kitty-events#380](https://github.com/open-kitty/spec-kitty-events/issues/380), part of the
 Events 13 mission; it consumes the package's #377 and #379 and ships with package `13.0.0`). Not yet
