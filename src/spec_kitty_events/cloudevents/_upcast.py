@@ -1,10 +1,11 @@
 """The read-time upcaster: one legacy row in, one CloudEvent (or the row unchanged) out.
 
-Registry-driven: which members become which attributes, the projections, the payload
-member and the lane aliases all come from ``producer_contract/registry.json``. The only
-mapping stated here is the fixed attribute set of the 3.0.0 transport envelope (design
-section 3). Deterministic and inventive of nothing: no minted id or time, no defaulted
-member; the input row is never mutated.
+Registry-driven: which members become which attributes, the projections and the payload
+member all come from ``producer_contract/registry.json``. The only mappings stated here
+are the fixed attribute set of the 3.0.0 transport envelope (design section 3) and the
+Events 12 refusal of a lane row without ``definition`` (#396, #382). Deterministic and
+inventive of nothing: no minted id or time, no defaulted member, no state name rewritten;
+the input row is never mutated.
 """
 
 from __future__ import annotations
@@ -74,6 +75,20 @@ _TRANSPORT_SCHEMA_VERSION = "3.0.0"
 # kind (``aggregate_type``), the legacy payload schema version and the journal row
 # version. Published here so the drop is a mapping, not a silent loss.
 _IMPLIED_BY_TYPE = frozenset({"aggregate_type", "schema_version", "row_version"})
+
+# The lane-row type, and the member whose absence marks a row written for Events 12
+# (13.0.0, #396): such a row is not mapped (``EVENTS_12_LOG``), in either mode.
+_LANE_TYPE = "lane.transitioned.v2"
+_EVENTS_12_MARKER = "definition"
+
+
+def _refuse_events_12(entry: Dict[str, Any], row: Any) -> None:
+    if entry["name"] == _LANE_TYPE and isinstance(row, dict) and row.get(_EVENTS_12_MARKER) is None:
+        _fail(
+            IssueCode.EVENTS_12_LOG,
+            "a lane row without definition was written for Events 12; "
+            "spec-kitty-events 13 does not read it (read the log with a 12.x release)",
+        )
 
 
 class _Failure(Exception):
@@ -311,6 +326,7 @@ def _map_transport(
             IssueCode.UNSUPPORTED_SCHEMA_VERSION,
             f"only the {_TRANSPORT_SCHEMA_VERSION} transport envelope maps; got {row.get('schema_version')!r}",
         )
+    _refuse_events_12(entry, row.get("payload"))
     _no_strays(row, _TRANSPORT_MEMBERS)
     _require(row, _TRANSPORT_REQUIRED)
     draft = _Draft(entry, context)
@@ -344,9 +360,6 @@ def _map_transport(
         value = payload.pop(item["member"], None)
         if value is not None:
             draft.lift(item, value)
-    for member, aliases in transport["lane_aliases"].items():
-        if isinstance(payload.get(member), str) and payload[member] in aliases:
-            payload[member] = aliases[payload[member]]
     draft.data.update(payload)
     if isinstance(payload.get("mission_slug"), str):
         draft.aggregate_slugs.append(payload["mission_slug"])
@@ -409,10 +422,11 @@ def _map_envelope(
 
 
 def _map_flat(entry: Dict[str, Any], row: Dict[str, Any], context: UpcastContext) -> Dict[str, Any]:
+    _refuse_events_12(entry, row)
     members = dict(row)
     for key in entry["legacy"]["constants"]:
         members.pop(key)
-    if "feature_slug" in members and entry["name"] == "lane.transitioned.v1":
+    if "feature_slug" in members and entry["name"] == _LANE_TYPE:
         # the published legacy name of mission_slug (StatusEvent.from_dict reads it)
         legacy_slug = members.pop("feature_slug")
         current = members.get("mission_slug") or None  # StatusEvent.from_dict reads it with `or`
@@ -462,8 +476,14 @@ def upcast(
 
     Strict mode refuses a row that does not map; it does **not** validate the mapped
     event's ``data`` payload against its schema. Flat-shape rows (lane, annotation,
-    retrospective) fold any unexpected top-level member into ``data``, so ingress that
-    must reject such members has to also call :func:`validate_cloudevent` on the result.
+    operational fact, retrospective) fold any unexpected top-level member into ``data``,
+    so ingress that must reject such members has to also call :func:`validate_cloudevent`
+    on the result.
+
+    A lane row (or ``WPStatusChanged`` payload) without ``definition`` was written for
+    Events 12 and is never mapped (13.0.0, #382): strict raises :class:`UpcastError` with
+    code ``EVENTS_12_LOG``, and permissive returns the row unchanged with that issue, as
+    for any row it cannot map.
     """
     ctx = context if context is not None else UpcastContext()
     detection = detect(row)

@@ -269,12 +269,6 @@ from spec_kitty_events.definition_reference import DefinitionReference
 from spec_kitty_events.diary import EVENTS_12_LOG, Events12LogError
 from spec_kitty_events.status import (
     Lane,
-    SyncLaneV1,
-    SyncLaneV2,
-    CANONICAL_TO_SYNC_V1,
-    CANONICAL_TO_SYNC_V2,
-    canonical_to_sync_v1,
-    canonical_to_sync_v2,
     ExecutionMode,
     RepoEvidence,
     VerificationEntry,
@@ -677,12 +671,6 @@ __all__ = [
     "ReviewRollbackPayload",
     # Status state model
     "Lane",
-    "SyncLaneV1",
-    "SyncLaneV2",
-    "CANONICAL_TO_SYNC_V1",
-    "CANONICAL_TO_SYNC_V2",
-    "canonical_to_sync_v1",
-    "canonical_to_sync_v2",
     "ExecutionMode",
     "RepoEvidence",
     "VerificationEntry",

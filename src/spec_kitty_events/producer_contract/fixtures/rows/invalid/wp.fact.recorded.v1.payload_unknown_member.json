@@ -1,0 +1,39 @@
+{
+  "class": "producer_row_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.wp.fact.recorded.v1",
+  "base": "wp.fact.recorded.v1",
+  "violation": "payload_unknown_member",
+  "expected_error_path": "/data/payload",
+  "expected_keyword": "additionalProperties",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000FA01",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.wp.fact.recorded.v1",
+    "time": "2026-01-01T00:06:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:wp.fact.recorded.v1",
+    "schemaversion": "4.0.0",
+    "lamportclock": 52,
+    "nodeid": "0123456789ab",
+    "subject": "WP01",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "actor": "claude",
+    "data": {
+      "fact_type": "admission",
+      "payload": {
+        "decision": "admit",
+        "content_revision": "3f2a9c1",
+        "basis": {
+          "kind": "review",
+          "ref": "review:WP01:1"
+        },
+        "lane_event_id": "01J0000000000000000000F001",
+        "zz": 1
+      }
+    }
+  },
+  "notes": "The payload is the closed model of its fact_type."
+}

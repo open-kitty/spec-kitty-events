@@ -17,7 +17,7 @@ related:
 The event payloads of the six families compose a set of shared building blocks:
 identity records (`mission_identity`, `session_identity`, `runtime_actor_identity`, …),
 references (`activity_ref`, `content_hash_ref`, `teamspace_ref`, …) and value sets such
-as `sync_lane_v1`/`sync_lane_v2`. They are not event types themselves and carry no
+as `lane`. They are not event types themselves and carry no
 payload of their own; validators and consumers reach them from the payload that
 embeds them.
 
@@ -61,8 +61,6 @@ hand-edit them (C-001). The family hubs that consume them are listed on the
 - [Schema: session_identity](/events/shared/session_identity/) — The stable logical session that produced this observation.
 - [Schema: source_provenance](/events/shared/source_provenance/) — How this observation was captured (LW-04's capability matrix): the capture source, the named capability that produced it, and — when capture is partial — the honest limitation.
 - [Schema: summary_block](/events/shared/summary_block/) — Structured summary of a resolved decision with provenance.
-- [Schema: sync_lane_v1](/events/shared/sync_lane_v1/) — V1 compatibility sync lanes for downstream consumers.
-- [Schema: sync_lane_v2](/events/shared/sync_lane_v2/) — V2 sync lanes preserving the explicit approved review outcome.
 - [Schema: teamspace_ref](/events/shared/teamspace_ref/) — Reference to a Slack-connected teamspace.
 - [Schema: test_action](/events/shared/test_action/) — A test execution at any lifecycle state: selector plus explicit counts (carried only once the run concludes, ``state='result'``).
 - [Schema: thread_ref](/events/shared/thread_ref/) — Reference to a Slack thread.

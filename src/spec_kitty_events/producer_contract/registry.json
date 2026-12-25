@@ -1,5 +1,5 @@
 {
-  "registry_version": "1.1.0",
+  "registry_version": "2.0.0",
   "description": "The Spec Kitty event type registry (ADR 0001; spec-kitty/spec-kitty#6185, spec-kitty-events#92): one entry per CloudEvents type, with the CLI legacy form it reads from (legacy) and the 3.0.0 transport-envelope mapping (transport). Names, prefix, dataschema base and lifted members confirmed by the maintainer on 2026-10-27. Non-normative until the cutover release of ADR 0001.",
   "specversion": "1.0",
   "type_prefix": "org.open-kitty",
@@ -136,10 +136,10 @@
   },
   "types": [
     {
-      "type": "org.open-kitty.lane.transitioned.v1",
-      "name": "lane.transitioned.v1",
-      "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v1",
-      "schema": "data/lane.transitioned.v1.schema.json",
+      "type": "org.open-kitty.lane.transitioned.v2",
+      "name": "lane.transitioned.v2",
+      "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v2",
+      "schema": "data/lane.transitioned.v2.schema.json",
       "scope": "mission",
       "subject": "wp_id",
       "required_attributes": [
@@ -329,15 +329,7 @@
             "member": "execution_mode",
             "attribute": "executionmode"
           }
-        ],
-        "lane_aliases": {
-          "from_lane": {
-            "doing": "in_progress"
-          },
-          "to_lane": {
-            "doing": "in_progress"
-          }
-        }
+        ]
       }
     },
     {
@@ -485,6 +477,200 @@
       "transport": null
     },
     {
+      "type": "org.open-kitty.wp.fact.recorded.v1",
+      "name": "wp.fact.recorded.v1",
+      "dataschema": "urn:org.open-kitty:schema:wp.fact.recorded.v1",
+      "schema": "data/wp.fact.recorded.v1.schema.json",
+      "scope": "mission",
+      "subject": "wp_id",
+      "required_attributes": [],
+      "legacy": {
+        "shape": "flat",
+        "constants": {
+          "kind": "operational_fact"
+        }
+      },
+      "lifted": [
+        {
+          "member": "event_id",
+          "attribute": "id",
+          "required": true,
+          "legacy_schema": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}(?![\\s\\S])"
+          }
+        },
+        {
+          "member": "at",
+          "attribute": "time",
+          "required": true,
+          "legacy_schema": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])(?![\\s\\S])"
+          }
+        },
+        {
+          "member": "mission_slug",
+          "attribute": "missionslug",
+          "required": true,
+          "legacy_schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "required": true,
+          "legacy_schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "member": "wp_id",
+          "attribute": "subject",
+          "required": true,
+          "legacy_schema": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])"
+          }
+        },
+        {
+          "member": "actor",
+          "attribute": "actor",
+          "required": true,
+          "legacy_schema": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "role": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "profile": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tool": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "role",
+                  "profile",
+                  "tool",
+                  "model"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "role": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "profile": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "profile_source": {
+                    "enum": [
+                      "invocation",
+                      "flag",
+                      "agent_string",
+                      "wp_frontmatter"
+                    ]
+                  }
+                },
+                "required": [
+                  "role",
+                  "profile",
+                  "tool",
+                  "model",
+                  "profile_source"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "role": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "profile": {
+                    "type": "null"
+                  },
+                  "tool": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "profile_source": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "role",
+                  "profile",
+                  "tool",
+                  "model",
+                  "profile_source"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "projection": "actor_identity",
+          "binding_member": "actorbinding"
+        }
+      ],
+      "transport": null
+    },
+    {
       "type": "org.open-kitty.project.initialized.v1",
       "name": "project.initialized.v1",
       "dataschema": "urn:org.open-kitty:schema:project.initialized.v1",
@@ -512,8 +698,7 @@
       ],
       "transport": {
         "event_type": "ProjectInitialized",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -544,8 +729,7 @@
       ],
       "transport": {
         "event_type": "MissionCreated",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -576,8 +760,7 @@
       ],
       "transport": {
         "event_type": "SpecifyStarted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -608,8 +791,7 @@
       ],
       "transport": {
         "event_type": "PlanStarted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -640,8 +822,7 @@
       ],
       "transport": {
         "event_type": "TasksStarted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -672,8 +853,7 @@
       ],
       "transport": {
         "event_type": "SpecifyCompleted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -704,8 +884,7 @@
       ],
       "transport": {
         "event_type": "PlanCompleted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -736,8 +915,7 @@
       ],
       "transport": {
         "event_type": "TasksCompleted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -772,8 +950,7 @@
       ],
       "transport": {
         "event_type": "WPCreated",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -836,8 +1013,7 @@
       ],
       "transport": {
         "event_type": "MissionReopened",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -868,8 +1044,7 @@
       ],
       "transport": {
         "event_type": "FollowUpRecorded",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -956,8 +1131,7 @@
       ],
       "transport": {
         "event_type": "MissionRunStarted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -988,8 +1162,7 @@
       ],
       "transport": {
         "event_type": "NextStepIssued",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1020,8 +1193,7 @@
       ],
       "transport": {
         "event_type": "NextStepAutoCompleted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1052,8 +1224,7 @@
       ],
       "transport": {
         "event_type": "DecisionInputRequested",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1084,8 +1255,7 @@
       ],
       "transport": {
         "event_type": "DecisionInputAnswered",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1116,8 +1286,7 @@
       ],
       "transport": {
         "event_type": "MissionRunCompleted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1492,8 +1661,7 @@
       "lifted": [],
       "transport": {
         "event_type": "MissionStarted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1508,8 +1676,7 @@
       "lifted": [],
       "transport": {
         "event_type": "MissionCompleted",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1524,8 +1691,7 @@
       "lifted": [],
       "transport": {
         "event_type": "MissionCancelled",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1540,8 +1706,7 @@
       "lifted": [],
       "transport": {
         "event_type": "MissionClosed",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1556,8 +1721,7 @@
       "lifted": [],
       "transport": {
         "event_type": "PhaseEntered",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1572,8 +1736,7 @@
       "lifted": [],
       "transport": {
         "event_type": "ReviewRollback",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1588,8 +1751,7 @@
       "lifted": [],
       "transport": {
         "event_type": "HarnessObservation",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     },
     {
@@ -1604,8 +1766,7 @@
       "lifted": [],
       "transport": {
         "event_type": "WorkObservation",
-        "lifted": [],
-        "lane_aliases": {}
+        "lifted": []
       }
     }
   ],

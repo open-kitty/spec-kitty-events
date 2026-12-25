@@ -497,17 +497,6 @@ class TestGenesisLane:
         assert Lane.GENESIS.value == "genesis"
         assert Lane("genesis") is Lane.GENESIS
 
-    def test_genesis_maps_to_planned_in_sync_v1_and_v2(self) -> None:
-        from spec_kitty_events.status import (
-            SyncLaneV1,
-            SyncLaneV2,
-            canonical_to_sync_v1,
-            canonical_to_sync_v2,
-        )
-
-        assert canonical_to_sync_v1(Lane.GENESIS) is SyncLaneV1.PLANNED
-        assert canonical_to_sync_v2(Lane.GENESIS) is SyncLaneV2.PLANNED
-
 
 # ---------------------------------------------------------------------------
 # Helpers for Section 5 & 6 tests

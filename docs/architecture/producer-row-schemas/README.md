@@ -1,8 +1,8 @@
 ---
 title: Producer row schemas and the total order
-description: The per-row-kind data schemas (36 types), the producer registry, the conformance fixtures and the total-order comparator — accepted, and shipped since 11.3.0.
+description: The per-row-kind data schemas (37 types), the producer registry, the conformance fixtures and the total-order comparator — accepted, and shipped since 11.3.0.
 doc_status: active
-updated: 2026-12-15T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Hub
 okf_version: "0.2"
@@ -40,7 +40,7 @@ against; #92 says the same set must be shared, not duplicated. The slice carries
 
 | Piece | Where |
 |---|---|
-| One `data` JSON Schema per emitted row kind (36 types, all `v1`) | `src/spec_kitty_events/producer_contract/data/<name>.schema.json` |
+| One `data` JSON Schema per emitted row kind (37 types since 13.0.0: `lane.transitioned.v2` in place of `v1`, and the operational-fact type `wp.fact.recorded.v1`, #382; the rest `v1`) | `src/spec_kitty_events/producer_contract/data/<name>.schema.json` |
 | The registry: type, scope, `subject` rule, lifted members, legacy shape, schema file, `dataschema` URI | `src/spec_kitty_events/producer_contract/registry.json` |
 | The minimal envelope subset (attribute rules for rows the producer writes) | `src/spec_kitty_events/producer_contract/envelope.schema.json` |
 | Python loaders, and the two composed schemas (full CloudEvent row; legacy-row form) | `src/spec_kitty_events/producer_contract/__init__.py` |
@@ -77,7 +77,8 @@ choices", adopted by the operator and confirmed on 2026-10-27.
   `executionmode` are context attributes. A structured actor keeps its object in
   `data.actorbinding`.
   INTERIM at the time, confirmed with the rest.
-- New-type versioning (`.vN`): this slice adds `v1` only.
+- New-type versioning (`.vN`): this slice adds `v1` only. The first `.v2`, `lane.transitioned.v2`
+  (`definition` and open state names), replaced `v1` in 13.0.0 (#382).
 - Ids: a producer writes a 26-character upper-case ULID only. The comparator normalises
   legacy UUID spellings with `normalize_event_id`, so readers keep accepting them.
 - Ordering option C, with the total order of section 4.
@@ -164,7 +165,8 @@ consumer, as the versioning contract already says for new event types.
   denied, the three retrospective rows) have no typed model in this package to compare
   with. Their member and required lists are pinned by hand-written lists in the tests.
 - The lane schema carries the members of the diary row only. The design's shape-A `summary`
-  member is left to #92, which can add it to `lane.transitioned.v1` before the cutover.
+  member is left to #92, which can add it to `lane.transitioned.v1` before the cutover (#92 did;
+  `lane.transitioned.v2` keeps it).
 - A run-journal legacy line validates only after the write-time stamp (`event_id`,
   `row_version`) that #6185 added to the existing writer.
 - `contracts/total-order.md` is also shipped in the package, next to the schemas.
@@ -175,7 +177,7 @@ consumer, as the versioning contract already says for new event types.
 - [Schema: decision.opened v1 (producer row)](/architecture/producer-row-schemas/decision.opened.v1/) — A planning-interview decision point was opened.
 - [Schema: decision.resolved v1 (producer row)](/architecture/producer-row-schemas/decision.resolved.v1/) — A planning-interview decision point reached a terminal outcome (resolved, deferred or canceled).
 - [Schema: harness.observed v1 (producer row)](/architecture/producer-row-schemas/harness.observed.v1/) — A coding-harness session reported an observation.
-- [Schema: lane.transitioned v1 (producer row)](/architecture/producer-row-schemas/lane.transitioned.v1/) — Lane transition of a work package.
+- [Schema: lane.transitioned v2 (producer row)](/architecture/producer-row-schemas/lane.transitioned.v2/) — Lane transition of a work package, recorded under the lifecycle definition it was made under (13.0.0, #382).
 - [Schema: mission.cancelled v1 (producer row)](/architecture/producer-row-schemas/mission.cancelled.v1/) — A Mission was cancelled.
 - [Schema: mission.closed v1 (producer row)](/architecture/producer-row-schemas/mission.closed.v1/) — A Mission was closed.
 - [Schema: mission.completed v1 (producer row)](/architecture/producer-row-schemas/mission.completed.v1/) — A Mission was completed.
@@ -207,6 +209,7 @@ consumer, as the versioning contract already says for new event types.
 - [Schema: run.step.issued v1 (producer row)](/architecture/producer-row-schemas/run.step.issued.v1/) — The runtime issued a step.
 - [Schema: work.observed v1 (producer row)](/architecture/producer-row-schemas/work.observed.v1/) — A unit of agent work was observed.
 - [Schema: wp.created v1 (producer row)](/architecture/producer-row-schemas/wp.created.v1/) — A work package was created.
+- [Schema: wp.fact.recorded v1 (producer row)](/architecture/producer-row-schemas/wp.fact.recorded.v1/) — An operational fact about a work package, recorded as Core produced it (13.0.0, #379, #382): a status-diary row of kind operational_fact.
 - [Schema: wp.innerstate.changed v1 (producer row)](/architecture/producer-row-schemas/wp.innerstate.changed.v1/) — Off-axis runtime-state annotation of a work package.
 - [Schema: wp.review.rolledback v1 (producer row)](/architecture/producer-row-schemas/wp.review.rolledback.v1/) — A review rolled a Mission back to an earlier phase.
 - [Schema: wp.reviewer.selfapproved v1 (producer row)](/architecture/producer-row-schemas/wp.reviewer.selfapproved.v1/) — A work package was approved by its implementing actor after the intended reviewer failed.

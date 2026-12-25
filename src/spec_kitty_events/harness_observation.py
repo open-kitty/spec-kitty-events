@@ -31,7 +31,7 @@ from typing import Literal, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from spec_kitty_events.status import Lane
+from spec_kitty_events.definition_reference import NO_SPACE_OR_CONTROL_PATTERN
 
 __all__ = [
     "HARNESS_OBSERVATION",
@@ -241,7 +241,15 @@ class HarnessObservationPayload(BaseModel):
     )
     mission_slug: Optional[str] = Field(None, min_length=1, max_length=120, pattern=_REF)
     wp_id: Optional[str] = Field(None, min_length=1, max_length=32, pattern=_IDENT)
-    lane: Optional[Lane] = None
+    lane: Optional[str] = Field(
+        None,
+        min_length=1,
+        pattern=NO_SPACE_OR_CONTROL_PATTERN,
+        description=(
+            "The lane (state) name the harness signals, as written: an open state name, "
+            "checked for form only (13.0.0, #382)."
+        ),
+    )
     activity: Optional[Literal["file_edit", "command"]] = None
     path: Optional[str] = Field(None, max_length=240, pattern=_REF)
     pause_reason: Optional[Literal["user", "dnd"]] = None

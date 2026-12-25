@@ -68,7 +68,6 @@ import logging
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, fields
-from enum import Enum
 from typing import Any, ClassVar, TypeAlias
 
 from spec_kitty_events.models import SpecKittyEventsError
@@ -92,10 +91,7 @@ __all__ = [
     "ReviewOverride",
     "ReviewResult",
     "State",
-    "Status",
     "StatusEvent",
-    "SubtaskStatus",
-    "SubtaskValue",
     "VerificationResult",
     "WPInnerStateDelta",
     "actor_identity_str",
@@ -186,43 +182,6 @@ OPERATIONAL_FACT_KIND = "operational_fact"
 SNAPSHOT_FILENAME = "status.json"
 
 ULID_PATTERN = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
-
-
-# ---------------------------------------------------------------------------
-# Subtask vocabulary
-# ---------------------------------------------------------------------------
-
-
-class SubtaskStatus(str, Enum):
-    """Status vocabulary of a work-package subtask.
-
-    Mirrors the ``wp.innerstate.changed.v1`` producer-contract schema enum.
-    Declared as ``(str, Enum)`` rather than ``enum.StrEnum`` because this
-    package supports Python 3.10; ``__str__`` reproduces ``StrEnum``'s
-    ``str(member) == member.value``.
-    """
-
-    GENESIS = "genesis"
-    PLANNED = "planned"
-    CLAIMED = "claimed"
-    IN_PROGRESS = "in_progress"
-    FOR_REVIEW = "for_review"
-    IN_REVIEW = "in_review"
-    APPROVED = "approved"
-    DONE = "done"
-    BLOCKED = "blocked"
-    CANCELED = "canceled"
-    SKIPPED = "skipped"
-
-    def __str__(self) -> str:
-        return self.value
-
-
-#: Published forward-looking alias for a subtask's status value.
-SubtaskValue: TypeAlias = SubtaskStatus
-
-#: A subtask's status vocabulary (:class:`SubtaskStatus`).
-Status: TypeAlias = SubtaskStatus
 
 
 # ---------------------------------------------------------------------------
@@ -782,7 +741,8 @@ class WPInnerStateDelta:
 
     shell_pid: int | None = None
     shell_pid_created_at: str | None = None
-    subtasks: Mapping[str, Status] | None = None
+    # Subtask statuses are open names, recorded as written (13.0.0, #382).
+    subtasks: Mapping[str, str] | None = None
     note: str | None = None
     tracker_refs: list[str] | None = None
     tracker_refs_replace: list[str] | None = None
@@ -877,7 +837,7 @@ class WPInnerStateDelta:
         if self.shell_pid is not None:
             d["shell_pid"] = self.shell_pid
         if self.subtasks is not None:
-            d["subtasks"] = {sid: str(status) for sid, status in self.subtasks.items()}
+            d["subtasks"] = dict(self.subtasks)
         if self.note is not None:
             d["note"] = self.note
         if self.tracker_refs is not None:
@@ -897,13 +857,12 @@ class WPInnerStateDelta:
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> WPInnerStateDelta:
         subtasks_raw = data.get("subtasks")
-        subtasks: dict[str, Status] | None = None
+        subtasks: dict[str, str] | None = None
         if subtasks_raw is not None:
-            # ``not_applicable`` is an input alias of ``skipped``: normalize it
-            # before the enum lookup so it is never persisted. Any other
-            # unknown value still raises (fail closed).
+            # Open names, recorded as written (13.0.0, #382): the form rule of a state
+            # name, no vocabulary and no alias.
             subtasks = {
-                str(sid): Status("skipped" if value == "not_applicable" else value)
+                str(sid): open_state_name(value, f"subtasks[{sid!r}]")
                 for sid, value in subtasks_raw.items()
             }
         review_raw = data.get("review")
@@ -1308,8 +1267,7 @@ def _apply_annotation_delta(state: dict[str, Any], delta: WPInnerStateDelta) -> 
     if delta.subtasks is not None:
         current_subtasks: dict[str, str] = dict(state.get("subtasks") or {})
         for subtask_id, status in delta.subtasks.items():
-            # ``skipped`` folds via this same per-subtask replace.
-            current_subtasks[subtask_id] = str(status)
+            current_subtasks[subtask_id] = status
         state["subtasks"] = current_subtasks
     if delta.note is not None:
         notes: list[str] = list(state.get("notes") or [])

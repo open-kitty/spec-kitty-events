@@ -1,22 +1,5 @@
 {
   "$defs": {
-    "Lane": {
-      "description": "The incumbent Spec Kitty work-package lane names.\n\nNot a payload or state type since 13.0.0 (#396): a ``WPStatusChanged``\npayload carries open state names under its ``definition``. Kept as the\ndomain of the sync-lane mappings (``CANONICAL_TO_SYNC_V1``/``V2``) and of\n``harness_observation.HarnessObservationPayload.lane``.",
-      "enum": [
-        "genesis",
-        "planned",
-        "claimed",
-        "in_progress",
-        "for_review",
-        "in_review",
-        "approved",
-        "done",
-        "blocked",
-        "canceled"
-      ],
-      "title": "Lane",
-      "type": "string"
-    },
     "ObservationKind": {
       "description": "Closed set of harness-observation kinds. Exactly six members.\n\nStructure over names: if PR #51's exact bytes name these differently,\nonly the string values move \u2014 the six-kind structure and the per-kind\nfield matrix below stay (F1 draft \u00a76.1).",
       "enum": [
@@ -95,13 +78,17 @@
     "lane": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Lane"
+          "minLength": 1,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
+          "type": "string"
         },
         {
           "type": "null"
         }
       ],
-      "default": null
+      "default": null,
+      "description": "The lane (state) name the harness signals, as written: an open state name, checked for form only (13.0.0, #382).",
+      "title": "Lane"
     },
     "mission_slug": {
       "anyOf": [

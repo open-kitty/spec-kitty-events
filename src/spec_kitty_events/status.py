@@ -1,7 +1,7 @@
 """Status state model contracts for work-package lane transitions.
 
 This module holds the wire form of a ``WPStatusChanged`` record
-(``StatusTransitionPayload``), the sync-lane mappings and the reference reducer
+(``StatusTransitionPayload``) and the reference reducer
 that folds recorded transitions into per-WP state.
 
 ## Every record carries ``definition`` (13.0.0)
@@ -40,12 +40,10 @@ projection that wants both views reduces both streams.
 import json
 from datetime import datetime
 from enum import Enum
-from types import MappingProxyType
 from typing import (
     Any,
     Dict,
     List,
-    Mapping,
     Optional,
     Sequence,
     Set,
@@ -94,9 +92,11 @@ class Lane(str, Enum):
     """The incumbent Spec Kitty work-package lane names.
 
     Not a payload or state type since 13.0.0 (#396): a ``WPStatusChanged``
-    payload carries open state names under its ``definition``. Kept as the
-    domain of the sync-lane mappings (``CANONICAL_TO_SYNC_V1``/``V2``) and of
-    ``harness_observation.HarnessObservationPayload.lane``.
+    payload carries open state names under its ``definition``, and since #382 no
+    recordable payload or producer-contract schema names it (the sync-lane mappings
+    are removed; ``HarnessObservationPayload.lane`` and the subtask statuses are open
+    names). Kept only as the coverage target of the status-transition parity corpus
+    (``conformance.parity_corpus``).
     """
 
     GENESIS = "genesis"
@@ -109,77 +109,6 @@ class Lane(str, Enum):
     DONE = "done"
     BLOCKED = "blocked"
     CANCELED = "canceled"
-
-
-class SyncLaneV1(str, Enum):
-    """V1 compatibility sync lanes for downstream consumers."""
-
-    PLANNED = "planned"
-    DOING = "doing"
-    FOR_REVIEW = "for_review"
-    DONE = "done"
-
-
-class SyncLaneV2(str, Enum):
-    """V2 sync lanes preserving the explicit approved review outcome."""
-
-    PLANNED = "planned"
-    DOING = "doing"
-    FOR_REVIEW = "for_review"
-    APPROVED = "approved"
-    DONE = "done"
-
-
-CANONICAL_TO_SYNC_V1: Mapping[Lane, SyncLaneV1] = MappingProxyType(
-    {
-        Lane.GENESIS: SyncLaneV1.PLANNED,
-        Lane.PLANNED: SyncLaneV1.PLANNED,
-        Lane.CLAIMED: SyncLaneV1.PLANNED,
-        Lane.IN_PROGRESS: SyncLaneV1.DOING,
-        Lane.FOR_REVIEW: SyncLaneV1.FOR_REVIEW,
-        Lane.IN_REVIEW: SyncLaneV1.FOR_REVIEW,
-        Lane.APPROVED: SyncLaneV1.DONE,
-        Lane.DONE: SyncLaneV1.DONE,
-        Lane.BLOCKED: SyncLaneV1.DOING,
-        Lane.CANCELED: SyncLaneV1.PLANNED,
-    }
-)
-
-
-CANONICAL_TO_SYNC_V2: Mapping[Lane, SyncLaneV2] = MappingProxyType(
-    {
-        Lane.GENESIS: SyncLaneV2.PLANNED,
-        Lane.PLANNED: SyncLaneV2.PLANNED,
-        Lane.CLAIMED: SyncLaneV2.PLANNED,
-        Lane.IN_PROGRESS: SyncLaneV2.DOING,
-        Lane.FOR_REVIEW: SyncLaneV2.FOR_REVIEW,
-        Lane.IN_REVIEW: SyncLaneV2.FOR_REVIEW,
-        Lane.APPROVED: SyncLaneV2.APPROVED,
-        Lane.DONE: SyncLaneV2.DONE,
-        Lane.BLOCKED: SyncLaneV2.DOING,
-        Lane.CANCELED: SyncLaneV2.PLANNED,
-    }
-)
-
-
-def canonical_to_sync_v1(lane: Lane) -> SyncLaneV1:
-    """Apply the V1 canonical-to-sync lane mapping.
-
-    Args:
-        lane: A canonical Lane enum value.
-
-    Returns:
-        The corresponding SyncLaneV1 value.
-
-    Raises:
-        KeyError: If lane is not in the V1 mapping.
-    """
-    return CANONICAL_TO_SYNC_V1[lane]
-
-
-def canonical_to_sync_v2(lane: Lane) -> SyncLaneV2:
-    """Apply the V2 canonical-to-sync lane mapping."""
-    return CANONICAL_TO_SYNC_V2[lane]
 
 
 class ExecutionMode(str, Enum):

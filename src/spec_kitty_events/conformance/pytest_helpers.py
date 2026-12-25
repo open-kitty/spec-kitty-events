@@ -4,7 +4,6 @@ Consumers can import these to write their own conformance assertions:
     from spec_kitty_events.conformance.pytest_helpers import (
         assert_payload_conforms,
         assert_payload_fails,
-        assert_lane_mapping,
     )
 """
 
@@ -16,7 +15,6 @@ from spec_kitty_events.conformance.validators import (
     ConformanceResult,
     validate_event,
 )
-from spec_kitty_events.status import Lane, SyncLaneV1, canonical_to_sync_v1
 
 
 def assert_payload_conforms(
@@ -52,15 +50,3 @@ def assert_payload_fails(
             f"Payload for {event_type!r} was expected to fail but passed conformance."
         )
     return result
-
-
-def assert_lane_mapping(
-    canonical_value: str,
-    expected_sync_value: str,
-) -> None:
-    """Assert a canonical lane maps to the expected sync lane."""
-    lane = Lane(canonical_value)
-    sync = canonical_to_sync_v1(lane)
-    assert sync == SyncLaneV1(expected_sync_value), (
-        f"Expected {canonical_value!r} \u2192 {expected_sync_value!r}, got {sync.value!r}"
-    )

@@ -10,7 +10,6 @@ from spec_kitty_events.conformance.loader import (
     load_replay_stream,
 )
 from spec_kitty_events.conformance.pytest_helpers import (
-    assert_lane_mapping,
     assert_payload_conforms,
     assert_payload_fails,
 )
@@ -32,7 +31,6 @@ __all__ = [
     "ModelViolation",
     "SchemaViolation",
     "TimestampSubstitutionError",
-    "assert_lane_mapping",
     "assert_payload_conforms",
     "assert_payload_fails",
     "assert_producer_occurrence_preserved",

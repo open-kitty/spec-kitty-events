@@ -44,6 +44,10 @@ public final class Upcaster {
             "event_id", "event_type", "aggregate_id", "timestamp", "build_id", "node_id", "project_uuid",
             "correlation_id", "schema_version");
     private static final Set<String> IMPLIED_BY_TYPE = Set.of("aggregate_type", "schema_version", "row_version");
+    // The lane-row type, and the member whose absence marks a row written for Events 12 (13.0.0, #396):
+    // such a row is not mapped (EVENTS_12_LOG), in either mode.
+    private static final String LANE_TYPE = "lane.transitioned.v2";
+    private static final String EVENTS_12_MARKER = "definition";
     private static final Pattern TIME = Pattern.compile(
             Contract.file("envelope.read.schema.json").get("properties").get("time").get("pattern").asString());
 
@@ -481,6 +485,7 @@ public final class Upcaster {
         if (version == null || !version.isString() || !"3.0.0".equals(version.asString())) {
             throw fail(IssueCode.UNSUPPORTED_SCHEMA_VERSION, "only the 3.0.0 transport envelope maps");
         }
+        refuseEvents12(entry, row.get("payload"));
         noStrays(row, TRANSPORT_MEMBERS);
         require(row, TRANSPORT_REQUIRED);
         Draft draft = new Draft(entry, context);
@@ -523,12 +528,6 @@ public final class Upcaster {
             JsonNode value = payload.remove(item.get("member").asString());
             if (!absent(value)) {
                 draft.lift(item, value);
-            }
-        }
-        for (Map.Entry<String, JsonNode> alias : transport.get("lane_aliases").properties()) {
-            JsonNode current = payload.get(alias.getKey());
-            if (current != null && current.isString() && alias.getValue().has(current.asString())) {
-                payload.set(alias.getKey(), alias.getValue().get(current.asString()).deepCopy());
             }
         }
         draft.data.setAll(payload);
@@ -599,12 +598,22 @@ public final class Upcaster {
         return finish(draft);
     }
 
+    private static void refuseEvents12(JsonNode entry, JsonNode row) {
+        if (LANE_TYPE.equals(entry.get("name").asString()) && row != null && row.isObject()
+                && absent(row.get(EVENTS_12_MARKER))) {
+            throw fail(IssueCode.EVENTS_12_LOG,
+                    "a lane row without definition was written for Events 12; spec-kitty-events 13 does not read it"
+                            + " (read the log with a 12.x release)");
+        }
+    }
+
     private static JsonNode mapFlat(JsonNode entry, ObjectNode row, UpcastContext context) {
+        refuseEvents12(entry, row);
         ObjectNode members = row.deepCopy();
         for (String key : entry.get("legacy").get("constants").propertyNames()) {
             members.remove(key);
         }
-        if (members.has("feature_slug") && "lane.transitioned.v1".equals(entry.get("name").asString())) {
+        if (members.has("feature_slug") && LANE_TYPE.equals(entry.get("name").asString())) {
             JsonNode legacySlug = members.remove("feature_slug");
             JsonNode current = members.get("mission_slug");
             if (!truthy(current)) {

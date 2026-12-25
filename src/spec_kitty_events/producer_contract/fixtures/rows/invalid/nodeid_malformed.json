@@ -1,8 +1,8 @@
 {
   "class": "producer_row_invalid",
   "expected": "invalid",
-  "type": "org.open-kitty.lane.transitioned.v1",
-  "base": "lane.transitioned.v1",
+  "type": "org.open-kitty.lane.transitioned.v2",
+  "base": "lane.transitioned.v2",
   "violation": "nodeid_malformed",
   "expected_error_path": "/nodeid",
   "expected_keyword": "pattern",
@@ -10,10 +10,10 @@
     "specversion": "1.0",
     "id": "01J0000000000000000000F001",
     "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
-    "type": "org.open-kitty.lane.transitioned.v1",
+    "type": "org.open-kitty.lane.transitioned.v2",
     "time": "2026-01-01T00:00:00+00:00",
     "datacontenttype": "application/json",
-    "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v1",
+    "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v2",
     "schemaversion": "4.0.0",
     "lamportclock": 1,
     "nodeid": "NOT-A-NODE",
@@ -23,6 +23,11 @@
     "actor": "claude",
     "executionmode": "worktree",
     "data": {
+      "definition": {
+        "lifecycle_id": "software-dev",
+        "definition_ref": "kitty-specs/041-reducer-unification/mission-type/",
+        "revision": "sha256:0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d"
+      },
       "from_lane": "planned",
       "to_lane": "claimed",
       "force": false,

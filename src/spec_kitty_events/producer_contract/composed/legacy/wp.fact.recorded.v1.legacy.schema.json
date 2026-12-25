@@ -1,0 +1,588 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:org.open-kitty:schema:wp.fact.recorded.v1.legacy",
+  "title": "org.open-kitty.wp.fact.recorded.v1 legacy row form",
+  "type": "object",
+  "properties": {
+    "fact_type": {
+      "type": "string",
+      "enum": [
+        "admission",
+        "contribution_boundary",
+        "landing",
+        "progression_outcome"
+      ],
+      "description": "What the fact is about; it selects the payload's schema."
+    },
+    "payload": {
+      "type": "object",
+      "description": "The typed payload of the fact_type (the allOf below)."
+    },
+    "definition": {
+      "additionalProperties": false,
+      "description": "The definition a progression was evaluated under (progression_outcome only, and required there).",
+      "properties": {
+        "lifecycle_id": {
+          "description": "The lifecycle's id",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s(?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+          "type": "string"
+        },
+        "definition_ref": {
+          "description": "The Mission Type definition the row was made under",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s(?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+          "type": "string"
+        },
+        "revision": {
+          "description": "That definition's fingerprint",
+          "minLength": 1,
+          "pattern": "^(?=\\S)(?!.*\\s(?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lifecycle_id",
+        "definition_ref",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}(?![\\s\\S])"
+    },
+    "at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])(?![\\s\\S])"
+    },
+    "mission_slug": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mission_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "wp_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])"
+    },
+    "actor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "role": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "profile": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tool": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "role",
+            "profile",
+            "tool",
+            "model"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "role": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "profile": {
+              "type": "string"
+            },
+            "tool": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "profile_source": {
+              "enum": [
+                "invocation",
+                "flag",
+                "agent_string",
+                "wp_frontmatter"
+              ]
+            }
+          },
+          "required": [
+            "role",
+            "profile",
+            "tool",
+            "model",
+            "profile_source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "role": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "profile": {
+              "type": "null"
+            },
+            "tool": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "profile_source": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "role",
+            "profile",
+            "tool",
+            "model",
+            "profile_source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "kind": {
+      "const": "operational_fact"
+    }
+  },
+  "required": [
+    "fact_type",
+    "payload",
+    "event_id",
+    "at",
+    "mission_slug",
+    "mission_id",
+    "wp_id",
+    "actor",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "fact_type": {
+            "const": "admission"
+          }
+        },
+        "required": [
+          "fact_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "additionalProperties": false,
+            "description": "A decision to admit or exclude content of a work package.",
+            "properties": {
+              "decision": {
+                "enum": [
+                  "admit",
+                  "exclude"
+                ],
+                "type": "string"
+              },
+              "content_revision": {
+                "description": "The content the decision is about: a commit, a document version, ...",
+                "minLength": 1,
+                "type": "string"
+              },
+              "basis": {
+                "additionalProperties": false,
+                "description": "What an admission decision rests on, as Core recorded it.",
+                "properties": {
+                  "kind": {
+                    "description": "Core's name for the basis (e.g. review, attestation, none); opaque to Events",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "ref": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A pointer to the review or attestation"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "lane_event_id": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The lane row the decision was made on, when there is one"
+              }
+            },
+            "required": [
+              "decision",
+              "content_revision",
+              "basis"
+            ],
+            "type": "object"
+          }
+        },
+        "not": {
+          "required": [
+            "definition"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "fact_type": {
+            "const": "contribution_boundary"
+          }
+        },
+        "required": [
+          "fact_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "additionalProperties": false,
+            "description": "The start of a new contribution; before the first, a WP is in its implicit first one.",
+            "properties": {
+              "contribution_id": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "contribution_id"
+            ],
+            "type": "object"
+          }
+        },
+        "not": {
+          "required": [
+            "definition"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "fact_type": {
+            "const": "landing"
+          }
+        },
+        "required": [
+          "fact_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "additionalProperties": false,
+            "description": "The content one consolidation incorporated for a work package.",
+            "properties": {
+              "consolidation_id": {
+                "description": "Groups the facts of one consolidation run",
+                "minLength": 1,
+                "type": "string"
+              },
+              "content_revision": {
+                "description": "The content incorporated",
+                "minLength": 1,
+                "type": "string"
+              },
+              "target": {
+                "description": "Where it was incorporated: a branch, a manuscript, ...",
+                "minLength": 1,
+                "type": "string"
+              },
+              "target_revision": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The target's revision after the incorporation, when it has one"
+              },
+              "strategy": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Core's name for how it was incorporated, when it has one"
+              }
+            },
+            "required": [
+              "consolidation_id",
+              "content_revision",
+              "target"
+            ],
+            "type": "object"
+          }
+        },
+        "not": {
+          "required": [
+            "definition"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "fact_type": {
+            "const": "progression_outcome"
+          }
+        },
+        "required": [
+          "fact_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "additionalProperties": false,
+            "description": "A progression attempted after an occurrence or a mover's request: taken or refused.\n\n``lane_event_id`` names the lane row that carried a taken move; a refused move\nwrites no lane row. Whether a fact keeps to that, and whether the row it names is\nin the log, is record consistency: the reducer reports it and never refuses it.",
+            "properties": {
+              "occurrence": {
+                "description": "What prompted it, e.g. landed or requested",
+                "minLength": 1,
+                "type": "string"
+              },
+              "from_state": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The state held; null for none"
+              },
+              "transition": {
+                "additionalProperties": false,
+                "description": "The transition a progression attempted.",
+                "properties": {
+                  "to": {
+                    "description": "The state it would move to",
+                    "minLength": 1,
+                    "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])",
+                    "type": "string"
+                  },
+                  "event": {
+                    "description": "The definition's event that names the move",
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "to",
+                  "event"
+                ],
+                "type": "object"
+              },
+              "result": {
+                "enum": [
+                  "taken",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "guard_outcomes": {
+                "items": {
+                  "additionalProperties": false,
+                  "description": "The outcome of one guard Core evaluated.",
+                  "properties": {
+                    "guard": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "result": {
+                      "enum": [
+                        "pass",
+                        "fail",
+                        "indeterminate"
+                      ],
+                      "type": "string"
+                    },
+                    "blocking": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "findings": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "additionalProperties": false,
+                            "description": "One finding of a guard evaluation (Charter ADR-0054's guard/1 verdict shape).",
+                            "properties": {
+                              "message": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "path": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "severity": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "message"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "guard",
+                    "result"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "lane_event_id": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+(?![\\s\\S])",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "occurrence",
+              "transition",
+              "result"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "definition"
+        ]
+      }
+    }
+  ]
+}

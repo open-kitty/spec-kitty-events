@@ -4,16 +4,14 @@
   "origin": "conformance/fixtures/status_diary/referenced/status_diary_referenced_operational_facts.jsonl:4",
   "notes": "A status.events.jsonl line, read with the Mission id from context.",
   "context": {
-    "missionid": "01J0000000000000000000RP02"
+    "missionid": "01J0000000000000000000MSN4"
   },
   "line": "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:02:30+00:00\", \"event_id\": \"01JQPFT0000000000000000F02\", \"fact_type\": \"contribution_boundary\", \"kind\": \"operational_fact\", \"mission_id\": \"01J0000000000000000000MSN4\", \"mission_slug\": \"044-operational-facts\", \"payload\": {\"contribution_id\": \"WP01-c2\"}, \"wp_id\": \"WP01\"}",
   "expected": {
-    "outcome": "passthrough",
-    "form": "none",
-    "codes": [
-      "UNRECOGNISED_ROW"
-    ],
-    "golden": null,
-    "valid": null
+    "outcome": "mapped",
+    "form": "flat",
+    "codes": [],
+    "golden": "{\"actor\":\"claude\",\"data\":{\"fact_type\":\"contribution_boundary\",\"payload\":{\"contribution_id\":\"WP01-c2\"}},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:wp.fact.recorded.v1\",\"id\":\"01JQPFT0000000000000000F02\",\"missionid\":\"01J0000000000000000000MSN4\",\"missionslug\":\"044-operational-facts\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN4\",\"specversion\":\"1.0\",\"subject\":\"WP01\",\"time\":\"2026-12-24T10:02:30+00:00\",\"type\":\"org.open-kitty.wp.fact.recorded.v1\"}",
+    "valid": true
   }
 }

@@ -157,8 +157,6 @@
         "session_identity.schema.json",
         "source_provenance.schema.json",
         "summary_block.schema.json",
-        "sync_lane_v1.schema.json",
-        "sync_lane_v2.schema.json",
         "teamspace_ref.schema.json",
         "test_action.schema.json",
         "thread_ref.schema.json",

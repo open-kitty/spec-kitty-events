@@ -96,10 +96,8 @@ touched, and a `12.x` release of this package still reads them.
   `NON_DISPLAY_LANES`, `DISPLAY_LANES`, `LANE_ALIASES` (the `doing` alias), `normalize_lane`,
   `is_bootstrap_planned_event`, `StatusTransitionPayload.referenced`, the `approved`/`done`
   evidence rule, and in `reduce_status_events` the `force` exemption, the bootstrap-planned rule
-  and the rollback-last ordering of a concurrent group. `Lane` itself stays: it is the domain of
-  the sync-lane mappings (`CANONICAL_TO_SYNC_V1`/`V2`), of `HarnessObservationPayload.lane` and of
-  the producer contract's `lane.transitioned.v1`, and no longer a payload or state type of a
-  status row.
+  and the rollback-last ordering of a concurrent group. `Lane` itself stays, no longer a payload
+  or state type of a status row; #382 (section below) removes its other uses but one.
 - **Behaviour changes in the snapshot** (`State`), against #377's referenced fold:
   - `summary` counts only the states held, each under its own name. It no longer lists the nine
     incumbent lanes with `0`: an empty log's `summary` is `{}`;
@@ -144,9 +142,8 @@ touched, and a `12.x` release of this package still reads them.
   made valid, and the class-taxonomy fixtures of the two removed classes and
   `...-from-in-review-legacy-synonym`. `wp-status-changed-unreferenced-open-state-invalid`
   becomes `wp-status-changed-without-definition-invalid`.
-- The upcast corpus's `diary` group is regenerated from the referenced replays. A lane row's
-  golden there is not a valid `lane.transitioned.v1` row (`valid: false`): the producer contract
-  cannot carry `definition` yet (#382).
+- The upcast corpus's `diary` group is regenerated from the referenced replays. Every lane row's
+  golden there is a valid `lane.transitioned.v2` row since #382 (section below).
 - The package's write-fold differential (`scripts/conformance/generate_fold_differential.py`,
   `tests/test_fold_differential.py`) is removed with the 12.x fold it compared. Its committed
   cases under `service/command-cli/src/test/resources/fold-differential/` and the Java
@@ -163,6 +160,120 @@ touched, and a `12.x` release of this package still reads them.
 - **Readers of `State`, `WPState`, `ReducedStatus`, `TransitionAnomaly`:** states are open names
   (`str`), `definition` is always present, `summary` holds only the states held, and an
   annotation-only work package has `lane: null`.
+
+### Also in `13.0.0`: the producer contract carries `definition`, open state names and operational facts; the sync-lane mappings and the `doing` alias are removed (breaking contract, API and reader boundary; spec-kitty-events#382)
+
+Ruled by the Operator on 25 December 2026: #382 comes into `13.0.0` and the `v13.0.0` tag waits for
+it; `lane.transitioned` carries `definition` and open state names, and strict upcast refuses 12.x
+rows with `EVENTS_12_LOG`; the sync-lane mappings, the `lane_mapping` fixtures and the transport
+alias `doing` → `in_progress` are retired unless Core consumes them (it does not); and `13.0.0`
+drops Events 12 support entirely ("Remove compatibility to old-style stuff so our codebase stops
+being held hostage by past mistakes"). Every item below is an **intentional change**, not
+preserved compatibility.
+
+**The defect.** In the #377/#396 package a 12.x lane row upcast with `strict=True` mapped to a
+`lane.transitioned.v1` row that `validate_cloudevent` accepted, while a `13` row (with `definition`
+and an open state name) mapped to one it refused. The contract described only the rows `13` no
+longer reads.
+
+**What changed: the producer contract** (`producer_contract/`, `registry_version` `1.1.0` → `2.0.0`)
+
+- **`lane.transitioned.v2` replaces `lane.transitioned.v1`.** Its `data` requires `definition`
+  (`lifecycle_id`, `definition_ref`, `revision`: non-empty strings without leading or trailing
+  whitespace or control characters) and carries `from_lane` (an open state name or `null`) and
+  `to_lane` (an open state name): non-empty, no whitespace or control characters, the form
+  `diary.open_state_name` checks. Every other member is as in `v1`. The type is new because the
+  repository's versioning rule makes a `data` change that invalidates previously valid `data` a new
+  `.v(N+1)` type (`docs/architecture/cloudevents-envelope.md` section 7, ADR 0001 "Further
+  choices"). That rule also keeps the old type beside the new one; by the Operator's ruling above
+  ("Remove v1, ship v2", recorded as ADR 0001's amendment of 2026-12-25) `13.0.0` drops it
+  instead: `v1` described only rows written for Events 12, which `13.0.0` does not read (#396).
+  Rows of `v1` are read with a `12.x` release. `get_entry("lane.transitioned.v1")` raises
+  `RegistryError`, and `validate_cloudevent` names a `v1` row `UNREGISTERED_TYPE`. The `data`,
+  composed and legacy schema files of `v1` are removed and `v2`'s added.
+- **New type `wp.fact.recorded.v1`** for the operational-fact rows of #379 (`kind:
+  "operational_fact"`). Lifted: `event_id` → `id`, `at` → `time`, `mission_slug` → `missionslug`,
+  `mission_id` → `missionid` (both required on the row), `wp_id` → `subject`, `actor` → `actor`
+  (a structured actor whole in `data.actorbinding`). `data` holds `fact_type`, `payload` and, on a
+  `progression_outcome` only (and required there), `definition`; `fact_type` selects the payload's
+  closed schema. The data schema is derived from the `operational_fact` models by
+  `scripts/generate_fact_data_schema.py` (`--check`; a test pins it). It is strict, as the models
+  are for producers: an unknown `fact_type`, member or value fails `validate_cloudevent`, although
+  `diary.reduce` reads such a row tolerantly (#379).
+- **Open names where a closed vocabulary was** (in place, widening: a previously valid `data` stays
+  valid): `wp.innerstate.changed.v1`'s `delta.subtasks` values and `harness.observed.v1`'s `lane`.
+- **The transport alias is removed.** The registry's `transport.lane_aliases` member is gone from
+  every entry: a `WPStatusChanged` payload's `from_lane`/`to_lane` are copied into `data` as written,
+  so `doing` stays `doing` (it was rewritten to `in_progress`). The repro of the ruling (the
+  conformance envelope `wp_status_changed_in_review…009` with `to_lane: "doing"`) now upcasts to
+  `to_lane: "doing"`.
+- `legacy_row_form_schema` keeps a data schema's `allOf` conditions on the flat legacy line (the
+  fact type's `fact_type` → payload rule).
+
+**What changed: the upcaster** (Python `spec_kitty_events.cloudevents` and the Java binding)
+
+- **A lane row without `definition` is not mapped**, in either form: a status-diary lane row, or a
+  3.0.0 `WPStatusChanged` transport payload, whose `definition` is absent or `null`. New issue code
+  `EVENTS_12_LOG` (`IssueCode.EVENTS_12_LOG`, the same string as `diary.Events12LogError.code`),
+  decided before any other member check of the row. `strict=True` raises `UpcastError` with it;
+  the permissive default returns the row unchanged (`passthrough`) with it, as for every row it
+  cannot map. **Choice recorded:** permissive use keeps the rule it has for every code (a local
+  read or merge never loses a row), and nothing is mapped that the target type's schema would
+  refuse for want of a member the upcaster would have to invent.
+- An operational-fact row maps to `wp.fact.recorded.v1` (it was `UNRECOGNISED_ROW`).
+- `diary_row` decodes `lane.transitioned.v2` and `wp.fact.recorded.v1` rows (`DIARY_TYPES` holds the
+  three status-diary types).
+
+**What changed: the package API**
+
+- **Removed from `spec_kitty_events.status` and the top-level package:** `SyncLaneV1`,
+  `SyncLaneV2`, `CANONICAL_TO_SYNC_V1`, `CANONICAL_TO_SYNC_V2`, `canonical_to_sync_v1`,
+  `canonical_to_sync_v2`; the published schemas `sync_lane_v1.schema.json` and
+  `sync_lane_v2.schema.json` and their pages.
+- **Removed from `spec_kitty_events.conformance`:** `assert_lane_mapping` and the `lane_mapping`
+  fixture category (`load_fixtures("lane_mapping")` raises `ValueError`); the fixtures
+  `lane-mapping-all-canonical` and `lane-mapping-unknown-lanes`.
+- **`HarnessObservationPayload.lane`** is an open state name (`Optional[str]`, the same form rule)
+  instead of `Optional[Lane]`; `harness_observation_payload.schema.json` follows.
+- **Subtask statuses are open names, recorded as written.** Removed from `spec_kitty_events.diary`:
+  `SubtaskStatus`, `SubtaskValue` and `Status` (#396 already removed `TERMINAL_SUBTASK_STATUSES`
+  and `is_terminal_subtask`: which subtask status ends work is the lifecycle's, not the ledger's).
+  `WPInnerStateDelta.subtasks` is `Mapping[str, str]`; a value must have the form of a state name,
+  and `not_applicable` is no longer rewritten to `skipped`: the snapshot holds what was written.
+- **`Lane`** stays in `spec_kitty_events.status` with one user: the coverage target of the
+  status-transition parity corpus (`conformance.parity_corpus`). No recordable payload or
+  producer-contract schema names it.
+
+**Fixtures**
+
+- Producer rows: `lane.transitioned.v1.*` become `lane.transitioned.v2.*` with `definition`;
+  removed `invalid/lane_alias_doing` and `invalid/lane_uninitialized` (both names are valid open
+  names now); new `valid/lane.transitioned.v2.open_state_names`, `invalid/lane_definition_missing`,
+  `invalid/lane_state_name_whitespace`, `legacy_invalid/lane_definition_missing`, and for the fact
+  type `valid/wp.fact.recorded.v1{,.progression_outcome}`, six `invalid/wp.fact.recorded.v1.*` and
+  `legacy_invalid/wp.fact.recorded.v1.unknown_member`. The total-order fixtures name
+  `lane.transitioned.v2` (ordering is unchanged).
+- Upcast corpus: every lane row of the `diary` group is now a valid row; the fact rows map (the
+  operational-fact replay is read with its own Mission id as context); `edge/transport-doing-alias`
+  becomes `edge/transport-doing-is-a-state-name`; new `edge/transport-events-12-payload`,
+  `edge/lane-events-12-row`, `edge/lane-events-12-null-definition` (`EVENTS_12_LOG`) and
+  `edge/lane-open-state-names`.
+- Conformance: `status-diary-referenced-skipped-subtask-output` holds `T003: not_applicable`.
+
+**Migration**
+
+- **Core** consumes none of the removed mappings, fixtures or the transport alias (checked at Core
+  `8ac64c4e`; its `doing` alias is its own, `status_lanes.LANE_ALIASES`). Core imports
+  `spec_kitty_events.status.Lane` at `src/specify_cli/status_lanes.py:17` (for `PACKAGE_LANES`),
+  `src/specify_cli/cli/commands/agent/tasks_transition_core.py:274` (with `validate_transition`,
+  already removed by #394) and `tests/integration/test_owned_reopen_feedback.py:19`; S1b replaces
+  them with Core's own vocabulary. Core imports none of `SubtaskStatus`, `is_terminal_subtask` or
+  `HarnessObservationPayload`; it reads `State` through `diary.reduce_parsed`, so a `not_applicable`
+  subtask now reaches it as written.
+- **A reader of producer rows** reads `lane.transitioned.v2`; a `v1` row is not a `13.0.0` row.
+- **A consumer of the sync lanes** maps state names itself; no projection is published.
+- **A strict ingress** that upcasts and then validates gets `EVENTS_12_LOG` for a 12.x row, before
+  validation.
 
 ### Also in `13.0.0`: review rejections need no force; the status fold judges continuity, not lifecycle (spec-kitty#8177, spec-kitty-events#331)
 
@@ -517,9 +628,9 @@ Fixtures:
     be `None`.
   - Display unknown names as written. `Lane` is no longer a status-row type (#396).
 
-**Not in `13.0.0`**
+**Not in `13.0.0` as #377 shipped it (closed by #382, section below)**
 
-- **Known gap: the CloudEvents producer contract.** `lane.transitioned.v1` data, its composed
+- **Known gap, closed in `13.0.0` by #382: the CloudEvents producer contract.** `lane.transitioned.v1` data, its composed
   read and legacy schemas, and the upcaster are unchanged, and Core emits no `lane.transitioned.v1`.
   - The published schema of the persisted diary row
     (`composed/legacy/lane.transitioned.v1.legacy.schema.json`) therefore refuses a referenced
@@ -645,7 +756,8 @@ stays open. The Operator decided that no `v13.0.0` tag is cut before #380 has la
 said it will write no fact before both are released.
 
 **Not in `13.0.0`**
-- **No CloudEvents type.** The upcaster passes a fact row through with `UNRECOGNISED_ROW` (#382).
+- **A CloudEvents type** came with #382 (section below): `wp.fact.recorded.v1`; the upcaster no
+  longer passes a fact row through with `UNRECOGNISED_ROW`.
 - **No `override` fact type.** It waits on the Operator's ruling.
 
 Fixtures: the replay golden `status-diary-referenced-operational-facts` (and its `-output`).

@@ -1,0 +1,83 @@
+{
+  "class": "producer_row_valid",
+  "expected": "valid",
+  "type": "org.open-kitty.lane.transitioned.v2",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000F002",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.lane.transitioned.v2",
+    "time": "2026-01-01T00:00:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:lane.transitioned.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 2,
+    "nodeid": "0123456789ab",
+    "subject": "WP01",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "actor": "claude",
+    "executionmode": "worktree",
+    "data": {
+      "definition": {
+        "lifecycle_id": "software-dev",
+        "definition_ref": "kitty-specs/041-reducer-unification/mission-type/",
+        "revision": "sha256:0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d"
+      },
+      "from_lane": "in_review",
+      "to_lane": "planned",
+      "force": false,
+      "reason": "needs rework",
+      "review_ref": "feedback://01J0000000000000000000FB01",
+      "evidence": null,
+      "policy_metadata": null,
+      "review_result": {
+        "reviewer": "renata",
+        "verdict": "changes_requested",
+        "reference": "feedback://01J0000000000000000000FB01",
+        "feedback_path": "kitty-specs/demo/tasks/WP01/review-cycle-1.md"
+      },
+      "reason_source": "operator",
+      "actorbinding": {
+        "role": "reviewer",
+        "profile": "reviewer-renata",
+        "tool": "claude",
+        "model": "claude-opus"
+      }
+    }
+  },
+  "legacy_row": {
+    "definition": {
+      "lifecycle_id": "software-dev",
+      "definition_ref": "kitty-specs/041-reducer-unification/mission-type/",
+      "revision": "sha256:0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d"
+    },
+    "event_id": "01J0000000000000000000F002",
+    "mission_slug": "041-reducer-unification",
+    "mission_id": "01J0000000000000000000MSN1",
+    "wp_id": "WP01",
+    "from_lane": "in_review",
+    "to_lane": "planned",
+    "at": "2026-01-01T00:00:00+00:00",
+    "actor": {
+      "role": "reviewer",
+      "profile": "reviewer-renata",
+      "tool": "claude",
+      "model": "claude-opus"
+    },
+    "force": false,
+    "execution_mode": "worktree",
+    "reason": "needs rework",
+    "review_ref": "feedback://01J0000000000000000000FB01",
+    "evidence": null,
+    "policy_metadata": null,
+    "review_result": {
+      "reviewer": "renata",
+      "verdict": "changes_requested",
+      "reference": "feedback://01J0000000000000000000FB01",
+      "feedback_path": "kitty-specs/demo/tasks/WP01/review-cycle-1.md"
+    },
+    "reason_source": "operator"
+  },
+  "notes": "A rejection by a structured actor: actor is the tool, the object is kept in data.actorbinding."
+}

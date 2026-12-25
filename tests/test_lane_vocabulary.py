@@ -99,10 +99,6 @@ def test_lane_vocabulary_is_single_source_of_truth() -> None:
     # Files allowed to contain canonical lane string literals.
     allowed_files: Set[Path] = {
         (package_root / "status.py").resolve(),
-        # diary.py hosts the subtask vocabulary (``SubtaskStatus``), pinned to the
-        # wp.innerstate.changed.v1 schema enum by
-        # tests/test_status_diary_reducer.py::test_subtask_status_matches_schema_enum.
-        (package_root / "diary.py").resolve(),
     }
 
     # Lane values whose strings could plausibly be common English words

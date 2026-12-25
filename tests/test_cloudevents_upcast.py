@@ -24,6 +24,12 @@ MSN = "01J0000000000000000000MSN1"
 PRJ = "5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11"
 URN = "urn:org.open-kitty:schema:"
 CTX = UpcastContext(missionid=MSN, missionslug="041-demo")
+# Every lane row and WPStatusChanged payload carries definition since 13.0.0 (#396).
+DEFINITION = {
+    "lifecycle_id": "software-dev",
+    "definition_ref": "kitty-specs/041-demo/mission-type/",
+    "revision": "sha256:00",
+}
 
 
 def _constants(name: str) -> Dict[str, Any]:
@@ -41,6 +47,7 @@ def _lane_row(**overrides: Any) -> Dict[str, Any]:
         "event_id": "01J0000000000000000000F001",
         "mission_slug": "041-demo",
         "wp_id": "WP01",
+        "definition": dict(DEFINITION),
         "from_lane": "planned",
         "to_lane": "claimed",
         "at": "2026-01-01T00:00:00+00:00",
@@ -64,6 +71,7 @@ def _transport_row(**overrides: Any) -> Dict[str, Any]:
             "mission_slug": "041-demo",
             "mission_id": MSN,
             "wp_id": "WP01",
+            "definition": dict(DEFINITION),
             "from_lane": "claimed",
             "to_lane": "doing",
             "actor": "claude",
@@ -94,7 +102,7 @@ def test_diary_lane_row_maps_per_design_section_4() -> None:
     result = upcast(_lane_row(), CTX)
     assert result.mapped and result.form == "flat" and result.issues == ()
     assert result.row == {
-        **_constants("lane.transitioned.v1"),
+        **_constants("lane.transitioned.v2"),
         "id": "01J0000000000000000000F001",
         "source": f"/spec-kitty/missions/{MSN}",
         "time": "2026-01-01T00:00:00+00:00",
@@ -104,6 +112,7 @@ def test_diary_lane_row_maps_per_design_section_4() -> None:
         "actor": "claude",
         "executionmode": "worktree",
         "data": {
+            "definition": DEFINITION,
             "from_lane": "planned",
             "to_lane": "claimed",
             "force": False,
@@ -193,7 +202,7 @@ def test_transport_lane_envelope_maps_per_design_section_3() -> None:
     result = upcast(_transport_row())
     assert result.mapped and result.form == "transport_envelope"
     assert result.row == {
-        **_constants("lane.transitioned.v1"),
+        **_constants("lane.transitioned.v2"),
         "id": "01J0000000000000000000E001",
         "source": f"/spec-kitty/missions/{MSN}",
         "time": "2026-01-01T00:00:01Z",
@@ -210,8 +219,10 @@ def test_transport_lane_envelope_maps_per_design_section_3() -> None:
         "projectslug": "demo",
         "datatier": 0,
         "data": {
+            "definition": DEFINITION,
             "from_lane": "claimed",
-            "to_lane": "in_progress",
+            # an open state name, copied as written: the doing alias is retired (#382)
+            "to_lane": "doing",
             "force": False,
             "reason": None,
             "review_ref": None,
@@ -407,3 +418,87 @@ def test_the_input_is_never_mutated() -> None:
 
 def test_every_issue_code_is_named_once() -> None:
     assert len(IssueCode.ALL) == len(set(IssueCode.ALL))
+
+
+# ------------------------------------------------------- Events 12 rows (13.0.0, #382)
+@pytest.mark.parametrize(
+    "row",
+    [
+        {k: v for k, v in _lane_row().items() if k != "definition"},
+        _lane_row(definition=None),
+        _transport_row(
+            payload={k: v for k, v in _transport_row()["payload"].items() if k != "definition"}
+        ),
+        _transport_row(payload=dict(_transport_row()["payload"], definition=None)),
+    ],
+    ids=["diary-absent", "diary-null", "transport-absent", "transport-null"],
+)
+def test_a_lane_row_without_definition_is_an_events_12_row_in_both_modes(
+    row: Dict[str, Any],
+) -> None:
+    permissive = upcast(row, CTX)
+    assert permissive.outcome == "passthrough" and permissive.row is row
+    assert permissive.codes == (IssueCode.EVENTS_12_LOG,)
+    with pytest.raises(UpcastError) as raised:
+        upcast(row, CTX, strict=True)
+    assert raised.value.code == "EVENTS_12_LOG"
+
+
+def test_events_12_is_refused_before_any_other_defect_of_the_row() -> None:
+    row = {k: v for k, v in _lane_row(event_id="evt-1").items() if k != "definition"}
+    assert upcast(row, CTX).codes == (IssueCode.EVENTS_12_LOG,)
+
+
+def test_strict_upcast_of_a_13_row_is_a_valid_cloudevent() -> None:
+    # The #382 defect: strict upcast passed a 12.x row that validated, and a 13 row that did not.
+    from spec_kitty_events.cloudevents import validate_cloudevent
+
+    for row in (_lane_row(), _transport_row()):
+        assert validate_cloudevent(upcast(row, CTX, strict=True).row) == []
+
+
+# ------------------------------------------------------- operational facts (#379, #382)
+def _fact_row(**overrides: Any) -> Dict[str, Any]:
+    row: Dict[str, Any] = {
+        "kind": "operational_fact",
+        "event_id": "01J0000000000000000000FA01",
+        "mission_id": MSN,
+        "mission_slug": "041-demo",
+        "wp_id": "WP01",
+        "at": "2026-01-01T00:06:00+00:00",
+        "actor": "claude",
+        "fact_type": "landing",
+        "payload": {"consolidation_id": "c-1", "content_revision": "3f2a9c1", "target": "main"},
+    }
+    row.update(overrides)
+    return row
+
+
+def test_an_operational_fact_row_maps_to_its_type() -> None:
+    result = upcast(_fact_row(), CTX)
+    assert result.mapped and result.form == "flat" and result.issues == ()
+    assert result.row == {
+        **_constants("wp.fact.recorded.v1"),
+        "id": "01J0000000000000000000FA01",
+        "source": f"/spec-kitty/missions/{MSN}",
+        "time": "2026-01-01T00:06:00+00:00",
+        "subject": "WP01",
+        "missionid": MSN,
+        "missionslug": "041-demo",
+        "actor": "claude",
+        "data": {
+            "fact_type": "landing",
+            "payload": {"consolidation_id": "c-1", "content_revision": "3f2a9c1", "target": "main"},
+        },
+    }
+
+
+def test_a_fact_with_a_structured_actor_keeps_the_binding_whole() -> None:
+    actor = {"role": "merger", "profile": None, "tool": "spec-kitty", "model": None}
+    result = upcast(_fact_row(actor=actor), CTX)
+    assert result.row["actor"] == "spec-kitty" and result.row["data"]["actorbinding"] == actor
+
+
+def test_a_fact_row_without_its_mission_is_named() -> None:
+    row = {k: v for k, v in _fact_row().items() if k != "mission_id"}
+    assert upcast(row, CTX).codes == (IssueCode.MISSING_MEMBER,)

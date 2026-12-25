@@ -2,7 +2,7 @@
 title: 'ADR-0001: Adopt CloudEvents 1.0 as the event envelope'
 description: 'Accepted: CloudEvents 1.0 structured JSON is the Spec Kitty event-log envelope; the 3.0.0 envelope and status-diary row are legacy inputs to a read-time upcaster.'
 doc_status: active
-updated: 2026-12-15T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -19,6 +19,17 @@ authors:
 organisation). Every `type` is now `org.open-kitty.<name>.v<N>` and the `dataschema` base is
 `urn:org.open-kitty:schema:`. This is a clean swap with no read-time alias for the old prefix. The text
 below keeps the original decision's values.
+
+**Amended 2026-12-25 ([#382](https://github.com/open-kitty/spec-kitty-events/issues/382)):** the
+new-type versioning rule ("Further choices"; design section 7) makes a `data` change that
+invalidates previously valid `data` a new `.v(N+1)` type, and keeps the old type beside it, still
+validating its rows. `lane.transitioned.v2` (`data` requires `definition` and carries open state
+names) is such a change, but `lane.transitioned.v1` is removed rather than kept: package 13.0.0
+drops Events 12 support (Operator ruling, 2026-12-25), and `v1` describes only rows written for
+Events 12. Operator decision, 2026-12-25: "Remove v1, ship v2". The registry holds only `v2`
+(`registry_version` `2.0.0`). The `.v(N+1)` rule otherwise stands, the keep-the-old-type clause
+included for every type whose old rows the package still reads. Rows of the old type are read
+with a 12.x release of this package.
 
 **Date:** 2026-10-27 (proposed 2026-10-13; accepted in part 2026-10-15)
 

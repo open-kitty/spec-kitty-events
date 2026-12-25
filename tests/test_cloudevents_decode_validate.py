@@ -30,6 +30,11 @@ def _lane_row() -> Dict[str, Any]:
         "event_id": "01J0000000000000000000F001",
         "mission_slug": "041-demo",
         "wp_id": "WP01",
+        "definition": {
+            "lifecycle_id": "software-dev",
+            "definition_ref": "kitty-specs/041-demo/mission-type/",
+            "revision": "sha256:00",
+        },
         "from_lane": "planned",
         "to_lane": "claimed",
         "at": "2026-01-01T00:00:00+00:00",
@@ -58,6 +63,21 @@ def test_diary_row_inverts_the_annotation_mapping() -> None:
         "actor": "claude",
         "kind": "annotation",
         "delta": {"subtasks": {"T001": "done"}},
+    }
+    assert diary_row(upcast(row, UpcastContext(missionid=MSN)).row) == row
+
+
+def test_diary_row_inverts_the_operational_fact_mapping() -> None:
+    row = {
+        "kind": "operational_fact",
+        "event_id": "01J0000000000000000000FA01",
+        "mission_id": MSN,
+        "mission_slug": "041-demo",
+        "wp_id": "WP01",
+        "at": "2026-01-01T00:06:00+00:00",
+        "actor": {"role": "merger", "profile": None, "tool": "spec-kitty", "model": None},
+        "fact_type": "contribution_boundary",
+        "payload": {"contribution_id": "c-2"},
     }
     assert diary_row(upcast(row, UpcastContext(missionid=MSN)).row) == row
 
@@ -92,7 +112,12 @@ def test_validator_profiles_and_codes() -> None:
 
 def test_a_work_package_type_without_its_work_package_is_named() -> None:
     envelope = json.loads((_VALID / "mission.started.v1.json").read_text(encoding="utf-8"))
-    row = dict(envelope["transport_row"], event_type="WPStatusChanged", payload={"to_lane": "done"})
+    definition = _lane_row()["definition"]
+    row = dict(
+        envelope["transport_row"],
+        event_type="WPStatusChanged",
+        payload={"definition": definition, "to_lane": "done"},
+    )
     assert upcast(row).codes == (IssueCode.MISSING_MEMBER,)
 
 
