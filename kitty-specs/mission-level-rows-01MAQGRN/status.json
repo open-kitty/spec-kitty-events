@@ -23,7 +23,10 @@
       "force_count": 0,
       "lane": "planned",
       "last_event_id": "01MAQJTHRTKQDZ14JRBC8CFZZ7",
-      "last_transition_at": "2026-12-25T21:48:29.850748+00:00"
+      "last_transition_at": "2026-12-25T21:48:29.850748+00:00",
+      "subtasks": {
+        "T001": "done"
+      }
     },
     "WP02": {
       "actor": "finalize-tasks",
