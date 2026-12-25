@@ -62,7 +62,12 @@ properties:
       exists but could not be read (permission, I/O, a link, over the size cap). events_12: the log holds
       a lane row without a definition (an Events 12 log, which this release does not read; the Mission's
       history routes and its scoped stream answer 422 EVENTS_12_LOG). In both, every record member is
-      null because nothing was read, and a diagnostic is written to the service log.
+      null because nothing was read, and a diagnostic is written to the service log. An unterminated
+      last line is not yet written: ledger stays read, the record members are those of the terminated
+      rows, and streamCursor stays before it. A torn tail that persists (a later read finds the log
+      unchanged since a read that met it: the same size, modification time, file, terminated length
+      and last terminated line) is reported as a ledger_torn_tail diagnostic; the first read that meets
+      it reports nothing, since an append may be in flight.
     x-derived:
       rule: read when the status log was read (an absent log reads as one with no row); unreadable when it exists and cannot be read; events_12 when it holds a lane row without a definition.
       inputs:

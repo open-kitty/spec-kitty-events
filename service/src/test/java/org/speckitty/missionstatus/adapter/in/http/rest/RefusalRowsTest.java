@@ -96,8 +96,10 @@ class RefusalRowsTest {
 
   /**
    * L4 and L4b (#404): an unterminated last line is not yet written (the write service may be appending to the log in another process),
-   * so both pages serve the terminated rows, exactly as for the log without that line, and write no diagnostic. The negative: a row
-   * that is terminated is served, so the tail is left out because it is unterminated, not because of what it holds.
+   * so both pages serve the terminated rows, exactly as for the log without that line. The first read that meets it writes no diagnostic:
+   * an append may be in flight. A later read of the log unchanged (the same stamp) still serves the terminated rows with 200 and writes
+   * {@code ledger_torn_tail} (Operator ruling of 25 December 2026, "Add a diagnostic"). The negative: a row that is terminated is served,
+   * so the tail is left out because it is unterminated, not because of what it holds, and a log without a tail writes no diagnostic.
    */
   @Test
   void l4AnUnparseableUnterminatedTailIsNotYetWrittenOnBothRoutes() {
@@ -108,9 +110,12 @@ class RefusalRowsTest {
   void l4bAParseableUnterminatedTailIsNotYetWrittenOnBothRoutes() {
     String row = Rows.status(Rows.id(9), "2026-09-01T10:10:00Z", "WP09", null, "claimed");
     servedAsWithoutTheTail(RouteSupport.moves(1, 2), row.stripTrailing());
-    // the control: the same row, terminated, is a row of the log
-    try (HttpHarness server = HttpHarness.start(recorded(pairSpec(RouteSupport.moves(1, 2) + row)))) {
+    // the control: the same row, terminated, is a row of the log, and a log that stays as it is with no tail is no torn tail
+    FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 2) + row));
+    try (HttpHarness server = HttpHarness.start(built)) {
       assertThat(alpha(server.get("/api/v1/missions")).get("transitionCount").asInt()).isEqualTo(3);
+      assertThat(alpha(server.get("/api/v1/missions")).get("transitionCount").asInt()).isEqualTo(3);
+      assertThat(built.diagnostics()).isEmpty();
     }
   }
 
@@ -121,14 +126,24 @@ class RefusalRowsTest {
     }
     FilesystemFixtureFactory.Built built = recorded(pairSpec(terminated + tail));
     try (HttpHarness server = HttpHarness.start(built)) {
+      // first sight: the tail may be an append in flight, so the rows before it are served and nothing is reported
+      JsonNode first = alpha(server.get("/api/v1/missions"));
+      assertThat(first.get("ledger").asString()).isEqualTo("read");
+      assertThat(first).as("the unterminated line is neither served nor counted, and the cursor stays before it").isEqualTo(without);
+      assertThat(built.diagnostics()).as("an unterminated line met once is not reported").isEmpty();
+
+      // the same torn tail on later reads, on both pages: still 200 with the terminated rows, and each such read reports it
       for (String path : new String[] {"/api/v1/missions?pageSize=1", "/api/v1/missions"}) {
         HttpHarness.Response response = server.get(path);
         assertThat(response.status()).as(path).isEqualTo(200);
       }
-      JsonNode with = alpha(server.get("/api/v1/missions"));
-      assertThat(with.get("ledger").asString()).isEqualTo("read");
-      assertThat(with).as("the unterminated line is neither served nor counted, and the cursor stays before it").isEqualTo(without);
-      assertThat(built.diagnostics()).isEmpty();
+      assertThat(alpha(server.get("/api/v1/missions"))).isEqualTo(without);
+      assertThat(built.diagnostics())
+          .hasSize(3)
+          .allSatisfy(d -> {
+            assertThat(d.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL);
+            assertThat(d.mid8()).isEqualTo(ALPHA_MID8);
+          });
     }
   }
 

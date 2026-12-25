@@ -39,6 +39,7 @@ import org.speckitty.missionstatus.domain.model.MissionEvent;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
+import org.speckitty.missionstatus.domain.model.TailClassification;
 import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.overview.InvalidInstantException;
 import org.speckitty.missionstatus.domain.readmodel.overview.Instants;
@@ -175,7 +176,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
 
   /**
    * The Mission history route: the Mission-level rows of the log in file order, as recorded, each text value projected on its own. The log is read whole and refused exactly as the
-   * work package history refuses it (a malformed line, a torn tail, an unreadable log); a log with no Mission-level row, an absent one
+   * work package history refuses it (a malformed line, an unreadable log; a torn tail is not yet written, and reported when it persists); a log with no Mission-level row, an absent one
    * included, is an empty history. No row is folded, deduplicated or interpreted.
    */
   @Override
@@ -210,13 +211,19 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   /**
    * The whole log of a resolved Mission for a route that serves its rows: read on every call (the cache keeps snapshots, not rows). Unlike the
    * overview, an unreadable log is refused: there are no rows to serve in its place. A vanished Mission is {@code notFound}. Its complete
-   * lines only: an unterminated last line is not yet written.
+   * lines only: an unterminated last line is not yet written, and one that a read under the same stamp already saw is reported with
+   * {@code ledger_torn_tail} (Operator ruling of 25 December 2026).
    */
   private List<LedgerLine> wholeLedger(Resolved resolved, java.util.function.Supplier<RuntimeException> notFound) {
     try {
       // an unterminated last line is not yet written (an append may be in flight in the write service): it is not a line, so the rows
-      // before it are served and it is neither served nor refused (#404)
-      return source.readLedger(resolved.ref(), source.stampLedger(resolved.ref())).lines();
+      // before it are served and it is neither served nor refused (#404); one that persists under an unchanged stamp is reported
+      LedgerStamp stamp = source.stampLedger(resolved.ref());
+      LedgerRead read = source.readLedger(resolved.ref(), stamp);
+      if (cache.tornAgain(resolved.ref(), stamp, read.tail() == TailClassification.NON_WHITESPACE)) {
+        note(DiagnosticCode.LEDGER_TORN_TAIL, resolved.mid8());
+      }
+      return read.lines();
     } catch (SourceFault fault) {
       throw switch (fault.kind()) {
         case VANISHED -> notFound.get();
@@ -474,9 +481,15 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       stamp = source.stampLedger(ref);
       Optional<ProjectionCache.Entry> hit = cache.lookup(ref, stamp);
       if (hit.isPresent()) {
+        if (cache.tornBefore(ref, stamp)) {
+          note(DiagnosticCode.LEDGER_TORN_TAIL, mid8);
+        }
         return hit.get();
       }
       read = source.readLedger(ref, stamp);
+      if (cache.tornAgain(ref, stamp, read.tail() == TailClassification.NON_WHITESPACE)) {
+        note(DiagnosticCode.LEDGER_TORN_TAIL, mid8);
+      }
       // the Missions its rows name, so that a scoped route on the unchanged log does not read it again (#404)
       cache.named(ref, stamp, read.lines());
     } catch (SourceFault fault) {
@@ -496,7 +509,8 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       }
       throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, lineOf(malformed.reason(), malformed.lineNumber()));
     }
-    // an unterminated last line is not yet written (an append may be in flight): the overview is of the complete lines (#404)
+    // an unterminated last line is not yet written (an append may be in flight): the overview is of the complete lines (#404); a torn
+    // tail that persists under an unchanged stamp was reported above
     StatusSnapshot snapshot = cache.reduce(read.lines());
     RecordView view = projected(OverviewDeriver.view(snapshot, ProjectionCache.cursorOf(read.lines())), mid8);
     return cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, view));

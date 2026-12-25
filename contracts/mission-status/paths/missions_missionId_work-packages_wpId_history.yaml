@@ -11,7 +11,9 @@ get:
     12.x release reads it.
     Events records and does not adjudicate: nothing here says whether a move or a fact should have
     happened. The Mission is selected by its missionId only. A log that cannot be read whole (a malformed
-    or unknown row, a torn final line) is refused with 500, as the Mission overview is. The event stream
+    or unknown row) is refused with 500, as the Mission overview is. An unterminated last line is not yet
+    written: the rows before it are served with 200 and it is neither served nor refused; a torn tail that
+    persists is reported as a ledger_torn_tail diagnostic, as on the Mission overview. The event stream
     (GET /events) forwards the same rows as they are appended, each in the same record shape.
   tags:
     - Missions

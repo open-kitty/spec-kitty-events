@@ -50,6 +50,9 @@ final class ProjectionCache {
   private final Map<MissionRef, Keyed> entries = new ConcurrentHashMap<>();
   private final Map<MissionRef, Verdict> verdicts = new ConcurrentHashMap<>();
   private final Map<MissionRef, Named> named = new ConcurrentHashMap<>();
+
+  /** The stamp under which a read of the Mission's log last saw a torn tail (an unterminated last line that is not whitespace). */
+  private final Map<MissionRef, LedgerStamp> torn = new ConcurrentHashMap<>();
   private final AtomicInteger reductions = new AtomicInteger();
 
   ProjectionCache(StatusReducer reducer) {
@@ -127,11 +130,34 @@ final class ProjectionCache {
     return kept;
   }
 
+  /**
+   * Whether a torn tail persists under this stamp: whether an earlier read under the same stamp already saw one. The stamp is the size, the
+   * modification time, the file key, the terminated length and the digest of the last terminated line, so an append in flight changes it
+   * and is never reported; a log that stays as it was across two reads is (Operator ruling of 25 December 2026, "Add a diagnostic"). For a
+   * route that serves from the cache without reading the log: the log is unchanged since the read that saw the tail.
+   */
+  boolean tornBefore(MissionRef ref, LedgerStamp stamp) {
+    return stamp.equals(torn.get(ref));
+  }
+
+  /**
+   * Keeps what a read under the stamp saw of the tail and answers whether that torn tail persists: true when this read saw a torn tail and
+   * an earlier read under the same stamp saw it too. The first read that sees a torn tail answers false (an append may be in flight).
+   */
+  boolean tornAgain(MissionRef ref, LedgerStamp stamp, boolean tornNow) {
+    if (!tornNow) {
+      torn.remove(ref);
+      return false;
+    }
+    return stamp.equals(torn.put(ref, stamp));
+  }
+
   /** Forgets every Mission that is not in the set. */
   void retainOnly(Set<MissionRef> live) {
     entries.keySet().retainAll(live);
     verdicts.keySet().retainAll(live);
     named.keySet().retainAll(live);
+    torn.keySet().retainAll(live);
   }
 
   /** How many times a ledger was reduced. */

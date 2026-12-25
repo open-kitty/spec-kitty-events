@@ -333,6 +333,44 @@ class WorkPackageHistoryQueryTest {
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
   }
 
+  /**
+   * A torn tail is reported only when it persists (Operator ruling of 25 December 2026, "Add a diagnostic"). An append in flight changes
+   * the log between reads, so its partial line is met once under each stamp and never reported: the history is of the terminated rows
+   * while it grows, and of the completed row once its newline lands. A partial line left as it was (a writer that died mid-append) is met
+   * again under the same stamp, and that read reports {@code ledger_torn_tail} while still serving the terminated rows.
+   */
+  @Test
+  void anAppendInFlightIsNotReportedAndATornTailThatPersistsIs() {
+    String completed = Rows.status(Rows.id(3), Fx.T2, "WP01", "in_progress", "for_review");
+    int cut = completed.length() / 2;
+    Fx fx = fx(Fx.twoMoves("WP01", 1) + completed.substring(0, cut / 2));
+    var terminated = fx(Fx.twoMoves("WP01", 1)).service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01");
+
+    // in flight: first sight, then more bytes of the same row, then its newline; each read sees a changed log
+    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isEqualTo(terminated);
+    fx.source.appendLedger("alpha", completed.substring(cut / 2, cut));
+    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isEqualTo(terminated);
+    fx.source.appendLedger("alpha", completed.substring(cut));
+    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01").records()).hasSize(3);
+    assertThat(fx.handles.diagnostics()).as("an append in flight is not reported").isEmpty();
+
+    // persisting: the same partial line on a later read is reported, on the history routes and on the overview (from its cache too)
+    Fx torn = fx(Fx.twoMoves("WP01", 1) + completed.substring(0, cut));
+    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isEqualTo(terminated);
+    assertThat(torn.handles.diagnostics()).isEmpty();
+    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isEqualTo(terminated);
+    assertThat(torn.service.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID))).isEmpty();
+    assertThat(overview(torn).transitionCount()).isEqualTo(2);
+    assertThat(overview(torn).transitionCount()).isEqualTo(2);
+    assertThat(torn.handles.diagnostics())
+        .extracting(d -> d.code(), d -> d.mid8())
+        .containsExactly(
+            tuple(DiagnosticCode.LEDGER_TORN_TAIL, Rows.ALPHA_ID.substring(0, 8)),
+            tuple(DiagnosticCode.LEDGER_TORN_TAIL, Rows.ALPHA_ID.substring(0, 8)),
+            tuple(DiagnosticCode.LEDGER_TORN_TAIL, Rows.ALPHA_ID.substring(0, 8)),
+            tuple(DiagnosticCode.LEDGER_TORN_TAIL, Rows.ALPHA_ID.substring(0, 8)));
+  }
+
   // ---- projection -----------------------------------------------------------------------------------------------------------
 
   @Test
