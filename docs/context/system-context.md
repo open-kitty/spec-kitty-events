@@ -2,7 +2,7 @@
 title: System context
 description: The systems around the event contract — the CLI core that produces events, the transports they travel on, the consumers that reduce them, and the loopback read and write services.
 doc_status: active
-updated: 2026-11-08T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Context
 kind: Explanation
 related:
@@ -105,9 +105,8 @@ Spec Kitty's. It validates a payload with `validate_event`, gates an envelope wi
 producer and consumer agree by construction rather than by convention.
 
 Not every consumer is Python. `spec-kitty-go` carries the work-package lane as a bare string
-by design; it cannot import the `Lane` enum, which is one reason a lane change is always a
-major version bump — the version number is the only reliable cross-language coordination
-signal. See [lane vocabulary](/api/lane-vocabulary/) and
+by design; since 13.0.0 the package has no `Lane` enum either: state names are open names of
+the row's lifecycle definition, checked for form only. See [lane vocabulary](/api/lane-vocabulary/) and
 [versioning](/api/versioning-and-compatibility/).
 
 ## See also

@@ -2,7 +2,7 @@
 title: Write-service protocol
 description: 'How the CLI reaches its write service: loopback HTTP, a bearer token, the handshake, durability-acked writes, refusal codes and the launcher contract.'
 doc_status: active
-updated: 2026-11-09T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -19,12 +19,15 @@ kind: Explanation
 > **The write service is built and runnable, and its write core serves `checkout_append`.**
 > [`service/command-cli`](https://github.com/open-kitty/spec-kitty-events/tree/main/service/command-cli)
 > implements the process contract, the protocol surface and the write core (#160, #161): the
-> durable status appender, the lane authority and the typed write edge. A write that passes every
+> durable status appender, the ledger checks and the typed write edge. It records and does not
+> adjudicate: by the Operator's ruling "Ledger checks only" (25 December 2026,
+> [#380](https://github.com/open-kitty/spec-kitty-events/issues/380)) it runs no lane state
+> machine, guard, claim rule or dependency gate; Core decides legality. A write that passes every
 > check is appended and synced, or replayed, and answered `201`. `coordination_ref_commit` is
 > refused until migration step 4, so `statusCommit` is null in every acknowledgement.
 > This page describes its contract,
 > [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
-> (`1.0.1-SNAPSHOT`, #6675; the coordination write by ref,
+> (`1.0.2-SNAPSHOT`, #6675, #380; the coordination write by ref,
 > [ADR-0007](../../adr/0007-write-service-commits-coordination-status-by-ref.md)), and the record that decides it, core
 > [ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md).
 > The client shapes are in core's `src/specify_cli/status/write_service_protocol.py`, and core's
@@ -80,10 +83,9 @@ The CLI speaks major 1 today (`SUPPORTED_PROTOCOL_VERSIONS = (1,)` in
 
 Three operations write the Mission's `status.events.jsonl`: one unit
 (`TransitionUnit`), a batch of 1 to 64 units (`TransitionBatch`) and one standalone annotation
-(`AnnotationRequest`). A unit's first row is the transition and later rows are its annotations. A
-unit carries an optional `operation` — `transition` (also the default when absent),
-`start_implementation` or `start_review` — and the last two run core's lifecycle claim rules. A
-batch's units must share `missionDirectory`, `writeSurface` and `destinationRef`, because a batch
+(`AnnotationRequest`). A unit's first row is the transition and later rows are its annotations; a
+unit has exactly the members `wpId`, `rows` and `context` (`operation` and
+`implementationEvidencePresent` were removed in `1.0.2-SNAPSHOT`, #380). A batch's units must share `missionDirectory`, `writeSurface` and `destinationRef`, because a batch
 is one write (one commit, once `coordination_ref_commit` is served).
 
 `application.write.WriteService` runs the checks in the order of FR-026. The first failure
@@ -99,22 +101,29 @@ answers, and nothing before the append is written:
 4. **Location** — `422 WRITE_LOCATION_UNVERIFIED` unless `checkout` is `.`, `destinationRef` is
    null, `missionDirectory` resolves to the Mission's own directory, and the Mission is not
    coordination-routed (a coordination-routed Mission is R16).
-5. **Work packages** — `404 WP_NOT_FOUND`.
-6. **Duplicate ids** — an `event_id` twice in the request is `409 BOOKKEEPING_DOUBLE_EVENT_ID`.
-7. **The turn, then the Mission lock** — one fair in-process turn, then the same per-Mission
+5. **Duplicate ids** — an `event_id` twice in the request is `409 BOOKKEEPING_DOUBLE_EVENT_ID`.
+6. **The turn, then the Mission lock** — one fair in-process turn, then the same per-Mission
    status lock core's Python writer takes, both inside one 10 s deadline.
-8. **The log** — a torn tail or a log the fold cannot reduce answers
+7. **The log** — a torn tail or a log the fold cannot reduce answers
    `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
-9. **Per unit** — replay, conflict or new, decided by byte equality of the encoded, sanitized
+8. **Per unit** — replay, conflict or new, decided by byte equality of the encoded, sanitized
    rows.
-10. **The authority** — the lane machine and its guards, dependencies, the claim/start rules and
-    the pipeline guards, over the new units in order.
-11. **Read-back** — before anything is appended, the encoded bytes of every new row must decode, with
+9. **The ledger checks**, over the new units in order: the transition row's `at` (an RFC 3339
+    instant written with `T` and `+00:00`, at most five minutes ahead of the service clock, else
+    `400 REQUEST_MALFORMED`); then the log folded with the unit appended; then record continuity:
+    the `from_lane` names the state the record holds (`null` for none held) and the row comes after
+    the work package's last row in `(at, event_id)` order, else `409 TRANSITION_REJECTED` with
+    `stale_from_lane`. No force or actor exemption; `force` and `reason` are recorded as written, and a
+    forced row with a null or blank `reason` is recorded (Core's write policy owns that rule). Before this, a transition row without a
+    `definition` is `400 REQUEST_MALFORMED` at the edge (step 1), and a log that holds one answers
+    `409 EVENTS_12_LOG` when it is read (step 7): Events 13 does not support 12.x
+    (Operator ruling of 25 December 2026).
+10. **Read-back** — before anything is appended, the encoded bytes of every new row must decode, with
     the log reader's codec, to exactly one row, and the log plus those rows must fold with the fold
     the next write uses. A row that fails either, or nests JSON beyond 256, carries an integer beyond
     4300 digits or an actor object the fold cannot decode, is `400 REQUEST_MALFORMED`; a batch
     names the unit. Nothing is written.
-12. **One append and one sync**, then `201`. The append is the last step.
+11. **One append and one sync**, then `201`. The append is the last step.
 
 ### Durability and idempotency
 
@@ -167,20 +176,25 @@ session that writes the bytes.
 
 Every refusal is a `Problem` with a `code` from
 [`schemas/WriteRefusalCode.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/WriteRefusalCode.yaml)
-(D-6). The service is authoritative: a CLI pre-check may shape a message but never replaces
-the service's check (D-3).
+(D-6). The service records, and does not adjudicate: for every row it checks representation, and
+for every transition row the record's continuity, and legality is the CLI's
+([#380](https://github.com/open-kitty/spec-kitty-events/issues/380), Operator rulings "Recorder
+only", 24 December 2026, and "Ledger checks only", 25 December 2026; wayfinder ADR-0008 §3). Core
+ADR 2026-10-22-1's default that the service is authoritative for legality (its open question 1) no
+longer holds on the events side.
 
-- **27 codes.** 15 are the CLI's codes verbatim (for example `TRANSITION_REJECTED`,
-  `WP_ALREADY_CLAIMED`, `DEPENDENCIES_NOT_SATISFIED`, `STATUS_LOCK_HELD`,
+- **26 codes.** 13 are the CLI's codes verbatim (for example `TRANSITION_REJECTED`, `STATUS_LOCK_HELD`,
   `PROTECTED_BRANCH_REFUSED`), so moving a `checkout_append` write into the service changes
-  no code a user sees; the coordination write changes codes on purpose. 12 are protocol-only: `REQUEST_MALFORMED`, `PROTOCOL_VERSION_UNSUPPORTED`,
+  no code a user sees; the coordination write changes codes on purpose. 13 are protocol-only: `REQUEST_MALFORMED`, `PROTOCOL_VERSION_UNSUPPORTED`,
   `WRITE_TOKEN_INVALID`, `REQUEST_REFUSED`, `WRITE_LOCATION_UNVERIFIED`, `EVENT_ID_CONFLICT`,
-  `REQUEST_TOO_LARGE`, `SERVICE_BUSY`, `SERVICE_DRAINING`, and the three of the coordination
+  `REQUEST_TOO_LARGE`, `SERVICE_BUSY`, `SERVICE_DRAINING`, `EVENTS_12_LOG`, and the three of the coordination
   write by ref, `COORDINATION_REF_MOVED`, `COORDINATION_REF_CHECKED_OUT` and
   `COORDINATION_LEDGER_UNREADABLE` ([ADR-0007](../../adr/0007-write-service-commits-coordination-status-by-ref.md)).
-  The five codes that presupposed a coordination worktree were removed in `1.0.1-SNAPSHOT`.
+  The five codes that presupposed a coordination worktree were removed in `1.0.1-SNAPSHOT`, and
+  `WP_ALREADY_CLAIMED` and `DEPENDENCIES_NOT_SATISFIED`, which named lifecycle rules, in
+  `1.0.2-SNAPSHOT`.
 
-The service that serves `checkout_append` answers 17 of the 27. The ten it does not answer are
+The service that serves `checkout_append` answers 16 of the 26. The ten it does not answer are
 the coordination, placement and commit codes of ADR-0007's surface, which migration step 4
 serves: `COORDINATION_REF_MOVED`, `COORDINATION_REF_CHECKED_OUT`,
 `COORDINATION_LEDGER_UNREADABLE`, `PROTECTED_BRANCH_REFUSED`, `DESTINATION_REF_NOT_FOUND`,
@@ -195,10 +209,8 @@ serves: `COORDINATION_REF_MOVED`, `COORDINATION_REF_CHECKED_OUT`,
 | `REQUEST_TOO_LARGE` | 413 | a body over 1 MiB |
 | `REQUEST_MALFORMED` | 400 | the shape, a row rule, a non-finite number, a mixed session pair, or a row the read-back cannot read |
 | `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
-| `TRANSITION_REJECTED` | 409 | the lane machine or a guard, with a reason URN |
-| `WP_ALREADY_CLAIMED` | 409 | a lifecycle claim held by another actor |
-| `DEPENDENCIES_NOT_SATISFIED` | 409 | a gated dependency is not approved, done or operator-canceled |
-| `WP_NOT_FOUND` | 404 | no work-package task file |
+| `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`) |
+| `EVENTS_12_LOG` | 409 | the Mission's log holds a transition row without a `definition` (an Events 12 log) |
 | `MISSION_NOT_FOUND` | 404 | no `meta.json` with this mission id |
 | `STATUS_LOCK_HELD` | 409 | the Mission lock was not free within the 10 s budget |
 | `BOOKKEEPING_DOUBLE_EVENT_ID` | 409 | an event id twice in the request |
@@ -211,7 +223,8 @@ Of the protocol-only outcomes (C-003), `STATUS_LOCK_HELD` follows the bounded wa
 `SERVICE_BUSY` a busy turn, `WRITE_LOCATION_UNVERIFIED` a surface or location mismatch,
 `EVENT_ID_CONFLICT` a contradictory retry, and `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`
 the torn-tail and unreducible-log refusals. A stale `from_lane` is `TRANSITION_REJECTED` with
-`urn:spec-kitty:write-refusal:stale_from_lane`, an events-side reason with no core equivalent.
+`urn:spec-kitty:write-refusal:stale_from_lane`, an events-side reason with no core equivalent and the
+only reason left. `EVENTS_12_LOG` is protocol-only.
 
 - **Order of checks:** the Host and Origin guard (403), the bearer token (401), a canonical
   request target (400), the protocol header (400), the size cap (413), draining (503), the body's
@@ -222,8 +235,9 @@ the torn-tail and unreducible-log refusals. A stale `from_lane` is `TRANSITION_R
   which core's `tests/contract/test_mission_write_contract.py` checks against each cited CLI
   source file. Neither the fixture nor its test was imported with the contracts; porting the
   contract-tool tests is
-  [#151](https://github.com/open-kitty/spec-kitty-events/issues/151). The events side's corpus is
-  [`conformance/status_transition_parity`](https://github.com/open-kitty/spec-kitty-events/tree/main/src/spec_kitty_events/conformance/status_transition_parity).
+  [#151](https://github.com/open-kitty/spec-kitty-events/issues/151). The events side's 12.x
+  status-transition parity corpus, which pinned Core's 12.x lane machine over 12.x logs, is removed
+  (#380): the service judges no legality and reads no Events 12 log.
 
 ### Deliberate divergences on the wire
 
@@ -238,16 +252,12 @@ Each is a recorded ruling, and each is visible to a client:
   [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439)).
 - **Request.** A non-finite number is `REQUEST_MALFORMED` ([core #7441](https://github.com/open-kitty/spec-kitty/issues/7441)),
   and so is a mixed naive/aware session pair ([core #7440](https://github.com/open-kitty/spec-kitty/issues/7440)).
-- **Work-package facts.** An unresolvable roster answers `implementation_evidence_required`
-  (R15) and an unresolvable dependency declaration `dependencies_unsatisfied`; the plain YAML
-  1.2 subset (R19–R23, R27) and the limits (R18, R25, R28–R30) decide what is resolvable. Core's
-  ruamel deviations are [core #7444](https://github.com/open-kitty/spec-kitty/issues/7444).
-- **Unreachable reasons.** `workspace_context_required` cannot be reached over the wire. The
-  service passes its verified root as the guard's workspace context
-  ([events #223](https://github.com/open-kitty/spec-kitty-events/issues/223)), so the guard never
-  sees a blank one; core keeps the guard as a fail-closed batch-API check (operator decision
-  2026-09-07, #946, DRIFT-3). The evidence half of `implementation_evidence_required` is reachable
-  through `implementationEvidencePresent: false` ([events #224](https://github.com/open-kitty/spec-kitty-events/issues/224)).
+- **Continuity.** Every transition row is held to record continuity without a force or actor
+  exemption: a writer names the state it moves from (#380).
+- **Events 12.** A transition row without a `definition` is `REQUEST_MALFORMED`, and a Mission whose
+  log holds one is `EVENTS_12_LOG` for every write and repair: Events 13 does not
+  support 12.x (Operator ruling of 25 December 2026; `service-v0.1.0-rc.5`, the last release that served
+  Events 12, serves such a log).
 
 ## Operations
 
@@ -262,6 +272,7 @@ all under `/api/v1` and all requiring the bearer token:
 | `recordWorkPackageTransition` | `POST /missions/{missionId}/work-package-transitions` | yes |
 | `recordWorkPackageTransitionBatch` | `POST /missions/{missionId}/work-package-transitions/batch` | yes |
 | `recordInnerStateAnnotation` | `POST /missions/{missionId}/inner-state-annotations` | yes |
+| `recordOperationalFact` | `POST /missions/{missionId}/operational-facts` | yes |
 | `repairStatusLog` | `POST /missions/{missionId}/status-log-repairs` | yes |
 | `shutdown` | `POST /shutdown` | yes |
 

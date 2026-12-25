@@ -34,11 +34,9 @@ One event type carries every work-package lane change.
 Every payload carries `definition` (`lifecycle_id`, `definition_ref`,
 `revision`), and `from_lane`/`to_lane` are open state names of that definition,
 checked for form only (13.0.0, #377, #396). A payload without `definition` was
-written for Events 12 and is refused. The incumbent `Lane` enum (`genesis`,
-`planned`, `claimed`, `in_progress`, `for_review`, `in_review`, `approved`,
-`done`, `blocked`, `canceled`) is not a payload type, and since #382 no recordable
-payload names it: the sync-lane projections (`SyncLaneV1`/`SyncLaneV2`,
-`canonical_to_sync_v1`/`_v2`) are removed. `ExecutionMode` records
+written for Events 12 and is refused. The package carries no closed lane
+vocabulary: #382 removed the sync-lane projections (`SyncLaneV1`/`SyncLaneV2`,
+`canonical_to_sync_v1`/`_v2`) and #380 the incumbent `Lane` enum. `ExecutionMode` records
 whether the transition happened in a `worktree` or `direct_repo`.
 `StatusTransitionPayload`'s `actor` may be a plain string or a structured
 `{role, profile, tool, model}` dict, optionally with a fifth key `profile_source`
@@ -110,7 +108,7 @@ does not know are passed through unchanged.
 ## See also
 
 - [Lane vocabulary](/api/lane-vocabulary/) — open state names, the Events 12 refusal and
-  the incumbent `Lane` enum.
+  the removed `Lane` enum.
 - [Mission lifecycle events](/events/mission-lifecycle/) — the reducer that
   delegates WP reduction here.
 - [Review, audit and decision events](/events/review-audit-decisions/) — the

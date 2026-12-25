@@ -1,8 +1,8 @@
 ---
 title: 'ADR-0008: the read service reads a coordination ledger from git objects'
-description: 'Accepted: the read service reads a coordination Mission''s event log from the blob at its coordination branch tip, in process, never from a coordination worktree.'
+description: 'Accepted: the read service reads a coordination ledger from git objects, in process. Amended 2026-12-25: the caller names the ref and path; no topology is resolved.'
 doc_status: active
-updated: 2026-11-08T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -18,6 +18,12 @@ related:
 ([spec-kitty/spec-kitty#7284](https://github.com/spec-kitty/spec-kitty/issues/7284)) of epic
 [spec-kitty/spec-kitty#7276](https://github.com/spec-kitty/spec-kitty/issues/7276), with
 [ADR-0007](./0007-write-service-commits-coordination-status-by-ref.md).
+
+**Amended 2026-12-25:** the read service resolves no coordination topology; the caller names the
+ledger. `ReadDirResolver` is removed, and D-1's resolution of `refs/heads/<coord>` from
+`meta.json`'s `coordination_branch` is withdrawn: see
+[Amendment of 2026-12-25: the caller names the ledger](#amendment-of-2026-12-25-the-caller-names-the-ledger).
+D-2 to D-4 are unchanged.
 
 **Date:** 2026-11-06
 
@@ -196,3 +202,31 @@ each give their named answer.
 
 - Open question, with a default: if the library cannot read `reftable` repositories, option 2
   for those repositories only (default: a named source fault, pending an operator ruling).
+
+## Amendment of 2026-12-25: the caller names the ledger
+
+**Technical Story:** [#380](https://github.com/open-kitty/spec-kitty-events/issues/380), landed by
+[#387](https://github.com/open-kitty/spec-kitty-events/pull/387); the Operator's ruling of
+25 December 2026, "The caller passes the ledger path".
+
+**What changes.**
+
+- The read service no longer decides which directory a Mission's status log is read from.
+  `ReadDirResolver` and its rules (the stored `topology`, `coordination_branch`, the `lanes.json`
+  signal and the `lane-planning` lane, the `.worktrees/<slug>-<mid8>-coord` directory, DD-99 to
+  DD-106) are removed in #387, with the coordination resolver cases and fixtures.
+- Each per-Mission route (`GET /missions/{missionId}/history`, the work package history route,
+  and the Mission-scoped stream) takes `missionDirectory`: the Mission directory whose
+  `status.events.jsonl` is read, relative to the project root, named by the caller as a write
+  names its `missionDirectory`. The directory must hold a `meta.json` whose `mission_id` is the
+  Mission asked for. The listing reads the status log beside each `meta.json` under
+  `kitty-specs/`.
+- D-1's resolution of `refs/heads/<coord>` from the `coordination_branch` of the Mission's
+  `meta.json` is withdrawn. When the git-object adapter is built (it is still not, as D-1's
+  "Which source, when" says), the caller names the ref and the path in its tree, as a write's
+  `destinationRef` and `missionDirectory` do (ADR-0007 as amended the same day); the read
+  contract gains the parameter for the ref then. The service reads what it is pointed at and
+  does not fall back to any other location.
+
+**Unchanged.** D-2 (in process, read-only, no process), D-3 (conformance, now without the
+coordination-worktree fixtures, which went with the resolver) and D-4 (the cursor).

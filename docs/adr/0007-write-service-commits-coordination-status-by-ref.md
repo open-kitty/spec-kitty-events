@@ -1,8 +1,8 @@
 ---
 title: 'ADR-0007: the write service commits coordination status onto the branch ref by compare-and-swap'
-description: 'Accepted: the write service commits coordination status straight onto refs/heads/<coord> from git objects with a compare-and-swap ref update; no coordination worktree.'
+description: 'Accepted: the write service commits coordination status onto refs/heads/<coord> by compare-and-swap, no worktree. Amended 2026-12-25: the caller names the ledger.'
 doc_status: active
-updated: 2026-11-08T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -20,6 +20,11 @@ related:
 epic "Lane and worktree model hardening"
 ([spec-kitty/spec-kitty#7276](https://github.com/spec-kitty/spec-kitty/issues/7276)), on the
 operator rulings of 2026-11-06 recorded there.
+
+**Amended 2026-12-25:** the services no longer resolve Core's coordination topology; the caller
+names the ledger. D-4's "the service resolves the Mission's `coordination_branch` itself" is
+withdrawn; see [Amendment of 2026-12-25: the caller names the ledger](#amendment-of-2026-12-25-the-caller-names-the-ledger).
+D-1 to D-3 and D-5 are unchanged.
 
 **Date:** 2026-11-06
 
@@ -358,3 +363,38 @@ contract's; `enum_pins.json` pins the new `WriteSurface`.
 - Open questions, each with a default: a path-rewrite instead of the temporary index (default:
   temporary index); signing of status commits (default: unsigned until core's policy names
   them).
+
+## Amendment of 2026-12-25: the caller names the ledger
+
+**Technical Story:** [#380](https://github.com/open-kitty/spec-kitty-events/issues/380), landed by
+[#387](https://github.com/open-kitty/spec-kitty-events/pull/387) for the read service; the write
+service's remaining resolution is [#404](https://github.com/open-kitty/spec-kitty-events/issues/404).
+
+**Ruling.** The Operator ruled on 25 December 2026 that Events is a ledger: it records and
+retrieves, it does not interpret Core's layout, and "the caller passes the ledger path". Where a
+Mission's status log lives (its own Mission directory, a coordination branch, a coordination
+worktree) is Core's placement decision. Core names it; the services do not work it out.
+
+**What changes here.**
+
+- D-4's first point is withdrawn where it makes the service resolve the Mission's
+  `coordination_branch` from `meta.json` and refuse a `destinationRef` that differs. The caller
+  names the ledger: for `coordination_ref_commit`, `destinationRef` (the branch whose ref moves)
+  and `missionDirectory` (the Mission directory in that branch's tree) are the location, as
+  `checkout` and `missionDirectory` are for `checkout_append`. The service checks what a ledger
+  must check (the form of the location, the ref checks D-4 keeps, the compare-and-swap of D-2),
+  not whether the location agrees with a topology it derived itself.
+- No service reads `meta.json`'s `topology` or `coordination_branch`, `lanes.json`, or a
+  `.worktrees/<slug>-<mid8>-coord` directory to decide where a Mission's ledger is. The read
+  service dropped that resolution in #387 (`ReadDirResolver` is removed); its per-Mission routes
+  take `missionDirectory`, named by the caller like a write's
+  (`contracts/mission-status/CHANGELOG.md`, `1.0.1-SNAPSHOT`).
+- The write service still finds the Mission by scanning `kitty-specs/*/meta.json`, refuses a
+  coordination-routed Mission, and keys its lock by the Mission directory's basename. Removing
+  that is [#404](https://github.com/open-kitty/spec-kitty-events/issues/404), a prerequisite of
+  #402; until it lands, `coordination_ref_commit` stays refused as before
+  (`WRITE_LOCATION_UNVERIFIED`), so this amendment changes no answer of the write service today.
+
+**Unchanged.** D-1 (the commit built from git objects), D-2 (the compare-and-swap ref update),
+D-3 (the checkout guard), D-5 (git as a subprocess through the `GitPort`) and the ref checks of
+D-4.
