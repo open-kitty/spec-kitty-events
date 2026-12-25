@@ -180,8 +180,9 @@ longer reads.
   whitespace) and carries `from_lane` (an open state name or `null`) and `to_lane` (an open state
   name: non-empty, no whitespace). The schema patterns approximate the model's form rules
   (`diary.open_state_name`, `diary.DefinitionRef.from_dict`) and are looser than them: they accept
-  some characters the models refuse (for example U+00AD, U+200B in `definition`, unassigned and
-  private-use code points), pending #386. Whitespace is the set `str.isspace` accepts, spelled out
+  some characters the models refuse (for example U+00AD in a state name, unassigned and
+  private-use code points), pending #386; since #402 the `definition` pattern is exactly the
+  model's rule (`diary.definition_string`). Whitespace is the set `str.isspace` accepts, spelled out
   in the pattern, so the Python and Java bindings agree on every row with a non-ASCII space (no
   `\s`, which Java reads as ASCII only). Every other member is as in `v1`. The type is new because the
   repository's versioning rule makes a `data` change that invalidates previously valid `data` a new
@@ -305,21 +306,38 @@ the unresolved-Mission fallback is dropped from its persisted form. Every item b
   exactly one of a reference `{definition_ref, revision, lifecycle_id?}` (the Mission Type as frozen
   at creation, with its fingerprint; the lifecycle is optional here) or a marker
   `{marker: "ungoverned" | "user-defined", label?}`. Both are closed. Form only: each string is
-  non-empty, has no surrounding whitespace and no non-printable character (the rule
-  `DefinitionRef.from_dict` applies, now `diary.definition_string`), and an optional member is
-  absent, not `null`. Events never interprets `definition_ref`, `revision` or `label`.
+  non-empty, neither starts nor ends with whitespace (`str.isspace`) and holds no C0 or C1 control
+  character, DEL, LINE SEPARATOR or PARAGRAPH SEPARATOR; an optional member is absent, not `null`.
+  Everything else is stored as written (a NO-BREAK SPACE inside a `label` is valid). Events never
+  interprets `definition_ref`, `revision` or `label`.
+- **`diary.definition_string`, one rule for every definition string** (the string rule
+  `DefinitionRef.from_dict` applied, now shared). It is exactly `DEFINITION_STRING_PATTERN`, so the
+  model, the schemas and the Java binding agree. This **widens the lane `definition`** of #382
+  (unreleased within `13.0.0`): `str.isprintable` refused, for example, an inner NO-BREAK SPACE,
+  U+200B or a BOM that the schemas accepted; the models now accept them too.
 - **The six `mission_next` payloads and `MissionCreatedPayload`** require `definition` and a
   non-null `mission_id` (it was optional and nullable). `NextStepIssuedPayload` and
-  `MissionRunCompletedPayload` also require `from_step` (`str | None`: the step left, `null` only on
-  the Mission's first move; the key is required) and `event` (a non-empty string, never `null`;
-  Core writes `next` when no declared event applies). `NextStepIssuedPayload.step_id` is the step
-  moved to; `MissionRunCompletedPayload` has no to-step. Their published payload schemas follow.
+  `MissionRunCompletedPayload` also require `from_step` (`str | None`: the step left; the key is
+  required) and `event` (never `null`; Core writes `next` when no declared event applies).
+  `NextStepIssuedPayload.step_id` is the step moved to; `MissionRunCompletedPayload` has no to-step.
+  `null` belongs on the Mission's first move only, but the package does not check that (it holds
+  no position); the write service's continuity check does. The step names (`step_id`, `from_step`)
+  and `event` of the two moves have the form of an open state name (`diary.open_state_name`: no
+  whitespace, no control character), so a stray space cannot pass as another step. Their published
+  payload schemas follow.
 - **`reduce_mission_next_events`** is unchanged, and validates each row with these models: a row
   written for Events 12 (no `definition` or `mission_id`) is now an `Invalid … payload` anomaly and
   is not applied. Events 12 journals are read with a `12.x` release.
 - **Zeitgeist attrs:** `definition` stays local on the seven kinds (`UNBROADCAST_FIELDS`): it has two
   shapes, and a marker's `label` is free text. `mission_id` now always rides on them (it is
   required); `from_step` (when not `null`) and `event` ride on the two moves.
+- **Mixed versions on the relay break, in both directions** (an attrs decode boundary change).
+  A `13.x` receiver's `from_zeitgeist_attrs` refuses a `12.x` peer's moment of these kinds: it
+  lacks `mission_id` (required on all seven now) and, on `NextStepIssued` and
+  `MissionRunCompleted`, `event`. A `12.x` receiver refuses a `13.x` peer's `NextStepIssued` or
+  `MissionRunCompleted` moment: `from_step` and `event` are keys outside its closed vocabulary.
+  Upgrade every producer and consumer of these moments together; a dropped moment is lost by
+  design, as for any refused frame.
 
 **What changed: the producer contract** (`producer_contract/`; `registry_version` stays `2.0.0`,
 unpublished before this release)
@@ -327,8 +345,13 @@ unpublished before this release)
 - **`.v2` replaces `.v1`** for `mission.created`, `run.started`, `run.step.issued`,
   `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered` and `run.completed`:
   `data` requires `definition` and a non-null `mission_id`, and `run.step.issued.v2` and
-  `run.completed.v2` also `from_step` (present, string or `null`) and `event` (string). Every other
-  member is as in `v1`. The `.v1` types, their `data`, composed and legacy schemas and pages are
+  `run.completed.v2` also `from_step` (present, string or `null`) and `event` (string), both with
+  `step_id` in the open-name pattern. Every other member is as in `v1`.
+- **The row names its Mission, and only that Mission.** The seven entries lift `mission_id` to
+  `missionid` and keep it in `data` (`lifted[].keep_in_data`, in `lifted` and in
+  `transport.lifted`), and require `missionid` (`required_attributes`). So a project-`source` form
+  (the project-scoped fallback) is refused for them, and the row's `mission_id` must agree with
+  every other mission id the row or its context gives. The `.v1` types, their `data`, composed and legacy schemas and pages are
   removed (`get_entry("run.step.issued.v1")` raises `RegistryError`). Their data schemas are now
   derived from the payload models by `scripts/generate_mission_row_data_schemas.py` (`--check`; a
   test pins them).
@@ -340,6 +363,12 @@ unpublished before this release)
 - **A Mission-level row without `definition` is not mapped** (`EVENTS_12_LOG`), in the lifecycle and
   run-journal legacy forms and in the 3.0.0 transport envelope, as a lane row is not. Which types
   need it is read from each type's data schema (`definition` required), in both bindings.
+- **Payload `mission_id` is a mission id source**, kept in `data`: it must be a ULID
+  (`INVALID_ID`), a disagreement with the context or a mission `aggregate_id` is
+  `MISSION_ID_CONFLICT`, and a row with no context resolves its Mission from itself (it was
+  `MISSION_ID_MISSING` for a run-journal row). A mission aggregate must then be accounted for by
+  that Mission: the conformance cases `aggregate_prefix_feature.MissionCreated.019`/`.023`
+  (aggregate `feature/123`) are now `AGGREGATE_UNMAPPABLE` instead of a project-scoped row.
 
 **Fixtures**
 
@@ -348,11 +377,18 @@ unpublished before this release)
   `valid/run.started.v2.ungoverned_marker`, `valid/mission.created.v2.reference_with_lifecycle`,
   `invalid/run.step.issued.v2.{definition_missing,definition_marker_and_reference,mission_id_null,event_null}`,
   `invalid/run.started.v2.definition_marker_unknown`, `invalid/mission.created.v2.mission_id_null`,
-  `invalid/run.completed.v2.from_step_missing` and `legacy_invalid/run.step.issued.v2.definition_missing`.
+  `invalid/run.completed.v2.from_step_missing`, `invalid/run.step.issued.v2.from_step_whitespace`,
+  `invalid/mission.created.v2.project_source` and `legacy_invalid/run.step.issued.v2.definition_missing`.
 - Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
-  `edge/journal-events-12-row` and `edge/lifecycle-events-12-row` (`EVENTS_12_LOG`).
+  `edge/journal-events-12-row` and `edge/lifecycle-events-12-row` (`EVENTS_12_LOG`, rows as Core
+  wrote them for Events 12), `edge/journal-mission-from-the-row`, and the `MISSION_ID_CONFLICT`
+  cases `edge/journal-mission-id-conflicts-with-context`,
+  `edge/lifecycle-mission-id-conflicts-with-aggregate` and
+  `edge/transport-mission-id-conflicts-with-aggregate`.
 - Conformance: every `MissionCreated` and `mission_next` fixture (payload, envelope, replay and
-  zeitgeist) carries `definition` and a `mission_id`, and the moves `from_step` and `event`.
+  zeitgeist) carries `definition` and a `mission_id`, and the moves `from_step` and `event`; the
+  `MissionCreated` envelopes name the 26-character ULID `01J0000000000000000000MSN1` (they had a
+  25-character id), and the `mission_next` replay carries the `mission_slug` its aggregate names.
 
 **Migration**
 

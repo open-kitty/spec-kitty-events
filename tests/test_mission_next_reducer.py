@@ -69,8 +69,9 @@ def make_event(
     event_id: str | None = None,
     lamport_clock: int | None = None,
     aggregate_id: str = "run/run-001",
+    as_written: bool = False,
 ) -> Event:
-    """Factory for creating test Event instances."""
+    """Factory for creating test Event instances (``as_written``: add no 13.0.0 member)."""
     global _clock_counter
     if lamport_clock is None:
         _clock_counter += 1
@@ -82,7 +83,7 @@ def make_event(
         event_id=event_id,
         event_type=event_type,
         aggregate_id=aggregate_id,
-        payload=_mission_level(event_type, payload),
+        payload=payload if as_written else _mission_level(event_type, payload),
         timestamp=datetime(2024, 1, 1, 0, 0, lamport_clock % 60, tzinfo=UTC).isoformat(),
         build_id="build-test",
         node_id="test-node",
@@ -964,6 +965,44 @@ class TestRunIdConsistency:
 
 
 # ── P1: Malformed Payload Resilience ─────────────────────────────────────────
+
+
+class TestEvents12Rows:
+    """A row as Core wrote it for Events 12 (no definition, null mission_id, a move without
+    from_step/event) is an ``Invalid … payload`` anomaly and is not applied (13.0.0, #402)."""
+
+    def test_an_events_12_journal_is_reported_not_applied(self) -> None:
+        actor = _make_actor_dict()
+        events = [
+            make_event(
+                MISSION_RUN_STARTED,
+                {"run_id": "run-1", "mission_type": "software-dev", "actor": actor},
+                lamport_clock=1,
+            ),
+            make_event(
+                NEXT_STEP_ISSUED,
+                {
+                    "run_id": "run-1",
+                    "step_id": "S1",
+                    "agent_id": "a1",
+                    "actor": actor,
+                    "mission_id": None,
+                    "mission_slug": None,
+                },
+                lamport_clock=2,
+                as_written=True,
+            ),
+        ]
+        state = reduce_mission_next_events(events)
+        assert state.current_step_id is None  # the 12.x move was not applied
+        assert [a.reason for a in state.anomalies] == ["Invalid NextStepIssued payload"]
+        # the same move with the 13.0.0 members is applied
+        events[1] = make_event(
+            NEXT_STEP_ISSUED,
+            {"run_id": "run-1", "step_id": "S1", "agent_id": "a1", "actor": actor},
+            lamport_clock=2,
+        )
+        assert reduce_mission_next_events(events).current_step_id == "S1"
 
 
 class TestMalformedPayloadResilience:
