@@ -275,54 +275,8 @@ def test_detect_runs_the_heavy_jobs_only_for_their_paths(
 
 
 @pytest.mark.skipif(not HAS_BASH, reason="bash not available")
-@pytest.mark.parametrize(
-    ("changed", "expected"),
-    [
-        # The Python peer's pin and the interop tests change the verdict without main code (#337).
-        ("service/core-pin.json", "true"),
-        (
-            "service/event-log/src/test/java/org/speckitty/missionstatus/adapter/out/statuslog/StatusLogInteropTest.java",
-            "true",
-        ),
-        (
-            "service/event-log/src/test/java/org/speckitty/missionstatus/spike/lockinterop/PythonPeer.java",
-            "true",
-        ),
-        # The Python status writer the macOS leg locks against.
-        ("service/event-log/src/test/resources/statuslog/status_writer_peer.py", "true"),
-        # event-log's api dependency.
-        (
-            "service/domain-model/src/main/java/org/speckitty/missionstatus/domain/LedgerLine.java",
-            "true",
-        ),
-        ("service/domain-model/build.gradle.kts", "true"),
-        # The macOS-sensitive surface (MACOS_PATHS) includes the lock itself and the toolchain.
-        (
-            "service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/ledger/FlockLedgerLock.java",
-            "true",
-        ),
-        ("gradle/libs.versions.toml", "true"),
-        # Unrelated service changes do not wait for a macOS runner.
-        (
-            "service/command-cli/src/test/java/org/speckitty/commandcli/domain/authority/TransitionFoldTest.java",
-            "false",
-        ),
-        ("contracts/mission-status/openapi.yaml", "false"),
-        ("service/domain-model/src/test/java/org/speckitty/missionstatus/domain/X.java", "false"),
-    ],
-)
-def test_detect_flags_the_macos_lock_surface(tmp_path: Path, changed: str, expected: str) -> None:
-    clone, base, head = _two_commit_repo(tmp_path, changed)
-    out = _run_step(
-        _step(*SERVICE_DETECT), _detect_env("pull_request", base, head), clone, tmp_path
-    )
-    assert out["__rc__"] == "0", out["__stderr__"]
-    assert out["lock-macos"] == expected, out["__stderr__"]
-
-
-@pytest.mark.skipif(not HAS_BASH, reason="bash not available")
 @pytest.mark.parametrize("detect", [SERVICE_DETECT, DOCS_DETECT], ids=["service", "docs"])
-@pytest.mark.parametrize("event", ["push", "schedule", "workflow_dispatch"])
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
 def test_detect_runs_everything_outside_pull_requests(
     tmp_path: Path, detect: tuple[Path, str, str], event: str
 ) -> None:
@@ -340,9 +294,6 @@ def test_detect_runs_everything_when_it_cannot_fetch_the_shas(
         _step(*detect), _detect_env("pull_request", "c" * 40, "d" * 40), clone, tmp_path
     )
     assert (out["__rc__"], out["run"]) == ("0", "true"), out["__stderr__"]
-    if detect == SERVICE_DETECT:
-        # Fail open: a PR whose change cannot be diffed still runs the macOS lock-interop leg (#337).
-        assert out["lock-macos"] == "true", out["__stderr__"]
 
 
 @pytest.mark.skipif(not HAS_BASH, reason="bash not available")

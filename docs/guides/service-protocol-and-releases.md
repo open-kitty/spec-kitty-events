@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-12-20T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -149,8 +149,9 @@ flips them by setting `released: true` for both specs in `site/astro.config.mjs`
 [ADR-0003](../adr/0003-gradle-build-and-service-release-line.md) is the contract for these
 names; only `<ver>` (the tag without `service-v`) changes between releases. Releases cut after
 2026-12-18 carry no `macos-arm64` natives (#352, [ADR-0009](../adr/0009-macos-runs-the-service-jars.md),
-[open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81) option C). macOS is supported
-through the jar on Java 25, which `jar-journey (macos)` qualifies in every release run and on pull requests that touch the macOS-sensitive surface (#359). Core's
+[open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81) option C). On macOS the jar
+is expected to run on Java 25, but it is no longer qualified there in CI: the macOS jobs were removed from
+the service pipeline on 2026-12-25 (#407, ADR-0009 amendment of that date). Core's
 `spec-kitty service vendor` records the macOS target as absent, and core resolves a Mac to the jar.
 
 | Asset | Content |
@@ -236,10 +237,13 @@ A core change that needs a new package and a new service release bumps both pins
    Check the artifact holds the table's files and that `sha256sum --check --strict SHA256SUMS`
    passes.
 
-   **Qualify on macOS.** Qualify the exact commit you will tag, the release pull request's merge
-   commit (step 4). Do not dispatch on `main`: a dispatch runs only the head of its ref, and
-   `main` can move past the merge commit because "up to date before merging" is off. Push a
-   short-lived branch at that commit and run `service` on it:
+   **The lock-interop check of the commit to tag.** The release run cannot carry it, because it
+   executes core's Python (see [What CI does not gate](#what-ci-does-not-gate)). Find the
+   `service` run of the release pull request's merge commit (step 4) on `main` and check that its
+   `service-gate` passed, with its Linux and Windows `lock-interop` legs. If `main` has no run of
+   that commit, for example because a later push replaced it while pending, run `service` on a
+   short-lived branch at that commit. Do not dispatch on `main`: a dispatch runs only the head of
+   its ref, and `main` can move past the merge commit because "up to date before merging" is off.
 
    ```bash
    git push origin <release-pr-merge-sha>:refs/heads/qualify/service-v<ver>
@@ -247,20 +251,16 @@ A core change that needs a new package and a new service release bumps both pins
    ```
 
    The branch push starts no run (`service.yml` and the other workflows run on pushes to `main`
-   only), and the dispatch has its own concurrency group, because the group includes the ref.
-   Check that the run's head SHA is the merge commit, and that `lock-interop (macos)` and
-   `jar-journey (macos)` both passed. Record the run's URL and head SHA on the release pull
-   request, then delete the branch (`git push origin --delete qualify/service-v<ver>`). The
-   release run cannot carry the lock-interop check itself, because it executes core's Python
-   (see [What CI does not gate](#what-ci-does-not-gate)). A leg that GitHub cannot give a macOS
-   runner is cancelled with "The job was not acquired by Runner of type hosted"; that is an
-   infrastructure limitation, not a verdict. Rerun only that leg, at most twice. If it still
-   cannot run, do not tag: defer the release and report the limitation on the release pull request
-   (#337, Operator decision of 2026-12-19). There is no waiver of the macOS qualification. The
-   same bound applies to `jar-journey (macos)` inside the release run (step 5): rerun the failed
-   jobs of that same release run, at most twice. The rerun also reruns the jobs that depend on it
-   (`assemble`, `publish`) and asks for the environment approval again. Never re-tag or move the
-   tag. If it still cannot run, nothing is published; report the limitation.
+   only). Check that the run's head SHA is the merge commit and that its `service-gate` passed,
+   then delete the branch (`git push origin --delete qualify/service-v<ver>`). Record the run's URL
+   and head SHA on the release pull request.
+
+   **macOS is not qualified.** Until 2026-12-25 this step was "Qualify on macOS": a dispatch that
+   ran `lock-interop (macos)` and `jar-journey (macos)` on the commit to tag, and the release run
+   itself ran `jar-journey (macos)`. The Operator removed the macOS jobs from the pipeline after
+   their hosted runner repeatedly was not acquired (#407, [ADR-0009](../adr/0009-macos-runs-the-service-jars.md),
+   amendment 2026-12-25). The jars are expected to run on macOS with Java 25, but a release is
+   not qualified there.
 4. **Tag the release pull request's merge commit on `main`** and push the tag only:
 
    ```bash
@@ -272,14 +272,14 @@ A core change that needs a new package and a new service release bumps both pins
 5. **Watch the gates.** `service-release.yml` refuses a tag that does not match
    `^service-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`, a commit that is not an ancestor of
    `origin/main`, or a checkout without `service/`. It builds through `service.yml` (natives
-   on three targets, golden replay, the jar, and the macOS jar journey) in read-only jobs; lock-interop is skipped in a
+   on three targets, golden replay and the jar) in read-only jobs; lock-interop is skipped in a
    release run (see [What CI does not gate](#what-ci-does-not-gate)). Only `publish`
    holds a write token, and it runs in the `service-release` environment: the run waits until
    a required reviewer approves it under Actions → the run → Review deployments (see
    [Release protection](#release-protection)). Before approving, the reviewer confirms that the
-   qualification run recorded on the release pull request (step 3) is for the tagged commit and
-   passed. Then it checks every asset against `SHA256SUMS`, attests provenance,
-   re-checks that the tag still names the built commit, and runs
+   `service` run recorded on the release pull request (step 3) is for the tagged commit and that
+   its `service-gate` passed. No macOS job is part of either run. Then it checks every asset
+   against `SHA256SUMS`, attests provenance, re-checks that the tag still names the built commit, and runs
    `gh release create --verify-tag`, with `--prerelease` for a `-` suffix and never as
    latest. An existing release of the tag fails the step; a release is never replaced.
 6. **Verify** the published release: download every asset, run
@@ -393,17 +393,14 @@ section 4 item 7, holds the same record.
 - **Lock interop is a gate wherever it runs, but not inside a release run** (operator decision,
   2026-10-31). `service-gate` needs it, so a red lock-interop fails the gate. It never runs inside
   a release run, because it executes core's Python at the SHA in `service/core-pin.json`; cut a
-  tag only from a `main` commit whose push run's `service-gate` is green and whose macOS
-  qualification dispatch passed ([Cut a release](#cut-a-release), step 3). A nightly lock-interop
-  leg on the same commit that was cancelled because no macOS runner was acquired is a reason to
-  look, not a verdict on that commit; a lock-interop leg that failed its assertions on the commit
-  to tag is a verdict: do not tag. (Core treated it as evidence only;
-  this repository keeps it blocking.) Its legs differ by event (#337, Operator decision of
-  2026-12-19). The Linux and Windows legs run on every pull request that touches the build and
-  on `main` pushes. The macOS leg runs on a pull request that touches the macOS lock surface (for
-  example the services' main code, the toolchain, `service/core-pin.json` or the interop tests;
-  `MACOS_PATHS` and `LOCK_PATHS` in `service.yml`'s `detect` job are authoritative), on the
-  nightly schedule, and on a dispatch, which is the release qualification. It does not run on
-  `main` pushes, so an unrelated change is not held up by scarce macOS runners.
+  tag only from a commit whose `service` run's `service-gate` is green
+  ([Cut a release](#cut-a-release), step 3). A lock-interop leg that failed its assertions on the
+  commit to tag is a verdict: do not tag. (Core treated it as evidence only;
+  this repository keeps it blocking.) It runs a Linux and a Windows leg on every pull request that
+  touches the build, on `main` pushes and on a dispatch. Until 2026-12-25 a macOS leg also ran on
+  pull requests that touched the macOS lock surface, nightly and on the release qualification
+  dispatch (#337); it was removed with the other macOS job (#407,
+  [ADR-0009](../adr/0009-macos-runs-the-service-jars.md), amendment 2026-12-25), so CI no longer
+  checks the macOS lock against core's writers.
 - **Reachability metadata** is uploaded by each `native` leg as
   `reachability-metadata-<target>` for review; nothing checks it.

@@ -2,7 +2,7 @@
 title: 'ADR-0003: one Gradle build and the service-v* release line'
 description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; natives ship on service-v* tags. Amended: Groovy contracts build; no macOS natives for now (ADR-0009).'
 doc_status: active
-updated: 2026-12-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -55,7 +55,8 @@ stays Groovy DSL until it is converted. See the amendment under decision 1.
 decision, [open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81) option C):
 decision 2 builds three targets, not four, and the asset table loses the two `macos-arm64`
 natives. macOS stays supported through the jar on Java 25, qualified on macOS in CI and in every
-release run.
+release run. *2026-12-25: no longer qualified on macOS in CI; the macOS jobs are removed (ADR-0009,
+amendment 2026-12-25, #407).*
 
 ---
 

@@ -118,7 +118,8 @@ class WriteProcessTest {
    * directory name it is spelled with. A writer that names the directory in another case, as another tool could, still excludes
    * this service. While the lock is held under the other spelling, the write waits and appends nothing; once it is released, the
    * write appends its one row. On a case-sensitive volume two spellings are two directories, so the test does not apply there.
-   * jar-journey sets SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS on macOS, where it must run rather than skip.
+   * Set SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS=true on macOS so that it must run rather than skip; CI no longer runs on macOS
+   * (#407), so that is a run by hand.
    */
   @Test
   void onACaseInsensitiveVolumeTheMissionLockExcludesAWriterSpellingTheDirectoryInAnotherCase() throws Exception {
