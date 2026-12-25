@@ -2,7 +2,7 @@
 title: Event families
 description: The event families the Spec Kitty runtime emits, grouped by concern — mission lifecycle, work and status, review and audit, runtime observation, collaboration, semantics.
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Hub
 okf_version: "0.2"
@@ -41,12 +41,16 @@ This section groups the families by concern. For the envelope they all ride in, 
 
 | Group | Module(s) | Reducer |
 |---|---|---|
-| [Mission lifecycle](/events/mission-lifecycle/) | `lifecycle`, `project_lifecycle`, `mission_next` | `reduce_lifecycle_events`, `reduce_mission_next_events` |
+| [Mission lifecycle](/events/mission-lifecycle/) | `lifecycle`, `project_lifecycle`, `mission_next` | `reduce_mission_next_events` |
 | [Work and status](/events/work-and-status/) | `status`, `diary` | `reduce_status_events`, `diary.reduce` |
-| [Review, audit & decisions](/events/review-audit-decisions/) | `decisionpoint`, `mission_audit`, `retrospective`, `dossier`, `gates` | `reduce_decision_point_events`, `reduce_decision_point_records`, `reduce_mission_audit_events`, `reduce_mission_dossier` |
-| [Runtime observation](/events/runtime-observation/) | `harness_observation`, `work_observation`, `work_replay`, `build_lifecycle`, `profile_invocation`, `ops_invocation`, `connector` | `reduce_connector_events`, `classify_work_stream` |
+| [Review, audit & decisions](/events/review-audit-decisions/) | `decisionpoint`, `mission_audit`, `retrospective`, `dossier`, `gates` | `reduce_mission_dossier` |
+| [Runtime observation](/events/runtime-observation/) | `harness_observation`, `work_observation`, `work_replay`, `build_lifecycle`, `profile_invocation`, `ops_invocation`, `connector` | `classify_work_stream` |
 | [Collaboration](/events/collaboration/) | `collaboration`, `coordination_message` | `reduce_collaboration_events` |
 | [Semantics & analytics](/events/semantics-and-analytics/) | `glossary`, `analytics` | `reduce_glossary_events` |
+
+13.0.0 (#397) retired the mission lifecycle, DecisionPoint, mission audit and connector
+reducers, which judged legality and supersession rather than reconstruct the record, and
+reduced `reduce_mission_next_events` to a factual view. See each family page.
 
 ## What changed in 11.0.0
 

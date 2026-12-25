@@ -2,7 +2,7 @@
 title: The Python package
 description: The spec_kitty_events import surface — emitting an envelope, validating a payload, gating with the strict profile, reducing a stream, and loading schemas and fixtures.
 doc_status: active
-updated: 2026-12-17T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: API
 kind: Reference
 related:
@@ -111,15 +111,16 @@ lane = state.wp_states["WP01"].lane
 | Reducer | Reduced state | Family |
 |---|---|---|
 | `reduce_status_events` | `ReducedStatus` (per-WP `WPState`) | [work & status](/events/work-and-status/) |
-| `reduce_lifecycle_events` | `ReducedMissionState` | [mission lifecycle](/events/mission-lifecycle/) |
 | `reduce_mission_next_events` | `ReducedMissionRunState` | [mission lifecycle](/events/mission-lifecycle/) |
-| `reduce_mission_audit_events` | `ReducedMissionAuditState` | [review, audit & decisions](/events/review-audit-decisions/) |
-| `reduce_decision_point_events` | `ReducedDecisionPointState` | [review, audit & decisions](/events/review-audit-decisions/) |
 | `reduce_mission_dossier` | `MissionDossierState` | [review, audit & decisions](/events/review-audit-decisions/) |
 | `reduce_collaboration_events` | `ReducedCollaborationState` | [collaboration](/events/collaboration/) |
-| `reduce_connector_events` | `ReducedConnectorState` | [runtime observation](/events/runtime-observation/) |
 | `reduce_glossary_events` | `ReducedGlossaryState` | [semantics & analytics](/events/semantics-and-analytics/) |
-| `reduce_decision_point_records` | `dict` of `ReducedDecisionPointState` by decision | [review, audit & decisions](/events/review-audit-decisions/) |
+
+13.0.0 (#397) retired the mission lifecycle, mission audit, DecisionPoint and connector
+reducers: each decided legality (allowed transitions, what a terminal state refuses, which
+of two recorded outcomes stands), which belongs to the applicable definition and its
+executor. Their events are still recorded, validated and read as written.
+`reduce_mission_next_events` stays, reduced to a factual view of the run's record.
 
 The status-diary reducer that reads the CLI's on-disk `status.events.jsonl` is the standalone
 `spec_kitty_events.diary` module (`parse_diary`, `reduce`, `State`); it is the same fold the

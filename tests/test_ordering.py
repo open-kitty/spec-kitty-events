@@ -11,14 +11,6 @@ import pytest
 from pydantic import ValidationError as PydanticValidationError
 
 from spec_kitty_events.conflict import is_concurrent, total_order_key
-from spec_kitty_events.lifecycle import (
-    MISSION_CANCELLED,
-    MISSION_STARTED,
-    MissionCancelledPayload,
-    MissionStartedPayload,
-    MissionStatus,
-    reduce_lifecycle_events,
-)
 from spec_kitty_events.merge import state_machine_merge
 from spec_kitty_events.models import Event, ValidationError
 from spec_kitty_events.ordering import canonical_order_key, is_clocked, node_order_key
@@ -177,61 +169,6 @@ def test_status_mixed_stream_reduces_without_type_error() -> None:
     ]
     result = reduce_status_events(events)
     assert result.wp_states["WP01"].current_lane == Lane.CLAIMED
-
-
-def _lifecycle_event(
-    event_type: str, payload: dict, clock: Optional[int], second: int, n: int
-) -> Event:  # type: ignore[type-arg]
-    return make_event(f"01ARZ3NDEKTSV4RRFFQ69G5FB{n}", clock, second=second).model_copy(
-        update={"event_type": event_type, "payload": payload, "aggregate_id": "mission/M001"}
-    )
-
-
-def test_lifecycle_unclocked_events_are_singleton_groups() -> None:
-    """Cancel-last reordering only applies inside a concurrent (clocked) group."""
-    cancelled = _lifecycle_event(
-        MISSION_CANCELLED,
-        MissionCancelledPayload(mission_id="M001", reason="r", actor="a").model_dump(),
-        None,
-        1,
-        1,
-    )
-    started = _lifecycle_event(
-        MISSION_STARTED,
-        MissionStartedPayload(
-            mission_id="M001", mission_type="software-dev", initial_phase="specify", actor="a"
-        ).model_dump(),
-        None,
-        2,
-        2,
-    )
-    result = reduce_lifecycle_events([started, cancelled])
-    assert result.event_count == 2
-    # Singleton groups apply in timestamp order: cancel first, then start.
-    # Were they one group, cancel-last would apply start first and report no anomaly.
-    assert len(result.anomalies) == 1
-
-
-def test_lifecycle_mixed_stream_reduces() -> None:
-    started = _lifecycle_event(
-        MISSION_STARTED,
-        MissionStartedPayload(
-            mission_id="M001", mission_type="software-dev", initial_phase="specify", actor="a"
-        ).model_dump(),
-        None,
-        1,
-        1,
-    )
-    cancelled = _lifecycle_event(
-        MISSION_CANCELLED,
-        MissionCancelledPayload(mission_id="M001", reason="r", actor="a").model_dump(),
-        1,
-        2,
-        2,
-    )
-    result = reduce_lifecycle_events([cancelled, started])
-    assert result.mission_status == MissionStatus.CANCELLED
-    assert not result.anomalies
 
 
 def test_work_replay_refuses_unclocked_envelope() -> None:

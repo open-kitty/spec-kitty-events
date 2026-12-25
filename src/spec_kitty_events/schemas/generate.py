@@ -136,7 +136,6 @@ from spec_kitty_events.connector import (
     ConnectorReconnectedPayload,
     UserConnectedPayload,
     UserDisconnectedPayload,
-    UserConnectionStatus,
 )
 from spec_kitty_events.profile_invocation import (
     ProfileInvocationStartedPayload,
@@ -296,7 +295,6 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
     ("connector_reconnected_payload", ConnectorReconnectedPayload),
     ("user_connected_payload", UserConnectedPayload),
     ("user_disconnected_payload", UserDisconnectedPayload),
-    ("user_connection_status", UserConnectionStatus),
     # Profile invocation contracts (3.1.0)
     ("profile_invocation_started_payload", ProfileInvocationStartedPayload),
     # Retrospective contracts (4.1.0)

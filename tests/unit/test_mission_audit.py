@@ -1,8 +1,7 @@
 """Unit tests for mission_audit module — payload validation, round-trip, edge cases.
 
 Covers T009: payload validation (round-trip, required fields, Literal constraints,
-Field constraints, enum validation, AuditArtifactRef composition, frozen immutability,
-PendingDecision construction).
+Field constraints, enum validation, AuditArtifactRef composition, frozen immutability).
 """
 
 from __future__ import annotations
@@ -14,18 +13,14 @@ from spec_kitty_events.dossier import ContentHashRef, ProvenanceRef
 from spec_kitty_events.mission_audit import (
     AUDIT_SCHEMA_VERSION,
     MISSION_AUDIT_EVENT_TYPES,
-    TERMINAL_AUDIT_STATUSES,
     AuditArtifactRef,
     AuditSeverity,
-    AuditStatus,
     AuditVerdict,
     MissionAuditCompletedPayload,
     MissionAuditDecisionRequestedPayload,
     MissionAuditFailedPayload,
     MissionAuditRequestedPayload,
     MissionAuditStartedPayload,
-    PendingDecision,
-    ReducedMissionAuditState,
 )
 
 
@@ -320,11 +315,6 @@ def test_invalid_audit_severity_raises() -> None:
         )
 
 
-def test_invalid_audit_status_raises() -> None:
-    with pytest.raises(ValidationError):
-        ReducedMissionAuditState(audit_status="not_a_status")  # type: ignore[arg-type]
-
-
 # ── 6. AuditArtifactRef composition ───────────────────────────────────────────
 
 
@@ -385,54 +375,6 @@ def test_audit_artifact_ref_is_frozen() -> None:
         ref.report_path = "/changed"  # type: ignore[misc]
 
 
-def test_pending_decision_is_frozen() -> None:
-    pd = PendingDecision(
-        decision_id="dec-001",
-        question="?",
-        context_summary="ctx",
-        severity=AuditSeverity.INFO,
-    )
-    with pytest.raises(Exception):
-        pd.decision_id = "changed"  # type: ignore[misc]
-
-
-def test_reduced_state_is_frozen() -> None:
-    state = ReducedMissionAuditState()
-    with pytest.raises(Exception):
-        state.audit_status = AuditStatus.RUNNING  # type: ignore[misc]
-
-
-# ── 8. PendingDecision construction ───────────────────────────────────────────
-
-
-def test_pending_decision_construction() -> None:
-    pd = PendingDecision(
-        decision_id="dec-001",
-        question="Proceed?",
-        context_summary="2 warnings found",
-        severity=AuditSeverity.WARNING,
-    )
-    assert pd.decision_id == "dec-001"
-    assert pd.question == "Proceed?"
-    assert pd.context_summary == "2 warnings found"
-    assert pd.severity == AuditSeverity.WARNING
-    with pytest.raises(Exception):
-        pd.decision_id = "changed"  # type: ignore[misc]
-
-
-# ── 9. ReducedMissionAuditState defaults ──────────────────────────────────────
-
-
-def test_reduced_state_defaults() -> None:
-    state = ReducedMissionAuditState()
-    assert state.audit_status == AuditStatus.PENDING
-    assert state.event_count == 0
-    assert state.anomalies == ()
-    assert state.pending_decisions == ()
-    assert state.verdict is None
-    assert state.mission_id is None
-
-
 # ── 10. Constants ──────────────────────────────────────────────────────────────
 
 
@@ -442,7 +384,3 @@ def test_mission_audit_event_types_count() -> None:
 
 def test_audit_schema_version() -> None:
     assert AUDIT_SCHEMA_VERSION == "2.5.0"
-
-
-def test_terminal_audit_statuses() -> None:
-    assert TERMINAL_AUDIT_STATUSES == {AuditStatus.COMPLETED, AuditStatus.FAILED}

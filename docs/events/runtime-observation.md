@@ -2,7 +2,7 @@
 title: Runtime Observation Events
 description: The volatile presence family, the durable live-work vocabulary, and the build, profile, ops-invocation and connector families that observe the runtime around a mission.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -136,33 +136,20 @@ user-level connect/disconnect (`CONNECTOR_SCHEMA_VERSION` `2.8.0`).
 | `UserConnected` | `UserConnectedPayload` | A user connects (user-level). |
 | `UserDisconnected` | `UserDisconnectedPayload` | A user disconnects (user-level). |
 
-The seven types make up `CONNECTOR_EVENT_TYPES`; `UserConnected` and
-`UserDisconnected` are the `_USER_LEVEL_EVENT_TYPES` that skip binding-level
-state transitions. The binding-state vocabulary is `ConnectorState`
-(`provisioned`, `healthy`, `degraded`, `revoked`, `reconnected`); `HealthStatus`
+The seven types make up `CONNECTOR_EVENT_TYPES`. `ConnectorState`
+(`provisioned`, `healthy`, `degraded`, `revoked`, `reconnected`) is the
+vocabulary of `ConnectorReconnectedPayload.previous_state`; `HealthStatus`
 (`healthy`, `degraded`, `unreachable`) and `ReconnectStrategy` (`automatic`,
 `manual`, `backoff`) qualify checks and reconnects.
 
-```mermaid
-stateDiagram-v2
-    [*] --> provisioned: ConnectorProvisioned
-    provisioned --> healthy: ConnectorHealthChecked
-    provisioned --> degraded: ConnectorDegraded
-    provisioned --> revoked: ConnectorRevoked
-    healthy --> degraded
-    healthy --> revoked
-    degraded --> healthy
-    degraded --> revoked
-    degraded --> reconnected: ConnectorReconnected
-    revoked --> reconnected
-```
+**No reducer (13.0.0).** Up to 12.x, `reduce_connector_events` folded these
+events into a `ReducedConnectorState` through an allowed-transition state
+machine (`_ALLOWED_TRANSITIONS`), dropping any event it judged illegal, and kept
+a `UserConnectionStatus` roster. No consumer folded connectors through it, so
+13.0.0 retired it with `ConnectorAnomaly`, `UserConnectionStatus` and
+`ReducedConnectorState` (#397).
 
-**Reducer.** `reduce_connector_events` runs sort → dedup →
-filter(`CONNECTOR_EVENT_TYPES`) → fold → freeze into a
-`ReducedConnectorState`, enforcing the allowed state transitions and folding
-user-level connect/disconnect into a `UserConnectionStatus`.
-
-**Durability.** Journaled and reduced into durable connector state.
+**Durability.** Journaled.
 
 ## See also
 

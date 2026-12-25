@@ -637,6 +637,104 @@ SaaS ingestion path, which is shut down (Operator ruling above).
 - **Callers of `strict.validate_strict_envelope`:** an `UNKNOWN_LANE` error no longer means a
   refused move. Judge legality in the producer (core), not at the journal gate.
 
+### Also in `13.0.0`: the domain reducers reduced to factual reconstruction (breaking API and fold boundary; spec-kitty-events#397)
+
+Ruled by the Operator on 25 December 2026: "Events is a simple ledger" covers every reducer in
+13.0.0. A deterministic reconstruction of recorded history stays; a rule that decides one
+business operation supersedes another, or that judges legality, belongs to the applicable
+definition and its executor. Each reducer was checked for a consumer first: this repository
+(`src/`, `tests/`, conformance, `java/`, `service/`) and core at `8ac64c4e`. A reducer nothing
+consumes is retired; one with a consumer keeps a factual view. These are intentional behaviour
+changes, not preserved compatibility.
+
+**What changed**
+
+- **`lifecycle`: reducer retired.** Removed `reduce_lifecycle_events`, `ReducedMissionState`,
+  `LifecycleAnomaly`, `MissionStatus` and `TERMINAL_MISSION_STATUSES` (module and top-level
+  package). With them go the derived `mission_status`, dropping events after `completed` or
+  `cancelled`, flagging a `MissionReopened` or `FollowUpRecorded` recorded before completion,
+  cancel-beats-reopen within a concurrent group, first-`MissionStarted`-wins, and the delegation
+  of `WPStatusChanged` rows to `reduce_status_events`. No consumer: core imports the payload
+  models and constants only (`MissionCreatedPayload`, `MissionReopenedPayload`,
+  `FollowUpRecordedPayload`, `MISSION_REOPENED`, `FOLLOW_UP_RECORDED`, ...); the services do not
+  read the package. Every payload model, constant and schema is unchanged.
+- **`connector`: reducer retired.** Removed `reduce_connector_events`, `ReducedConnectorState`,
+  `ConnectorAnomaly` and `UserConnectionStatus`, with the private `_ALLOWED_TRANSITIONS`,
+  `_EVENT_TO_STATE`, `_EVENT_TO_PAYLOAD` and `_USER_LEVEL_EVENT_TYPES`. No consumer outside its own
+  tests. `ConnectorState` stays: it is the vocabulary of the recorded
+  `ConnectorReconnectedPayload.previous_state`. The generated schema
+  `user_connection_status.schema.json` and its schema page are removed.
+- **`decisionpoint`: reducers retired.** Removed `reduce_decision_point_events`,
+  `reduce_decision_point_records`, `ReducedDecisionPointState`, `DecisionPointAnomaly`,
+  `DecisionPointFoldError`, `DecisionPointState` and `DECISION_POINT_TERMINAL_REOPEN`, with the
+  private `_ALLOWED_TRANSITIONS`, `_EVENT_TO_STATE`, `_EVENT_TO_PAYLOAD`,
+  `_AUTHORITY_REQUIRED_STATES` and the terminal-planning helpers. With them go the state machine,
+  the mission-owner authority policy and the LLM policy (`authority_policy_violation`,
+  `llm_policy_violation`), `event_after_terminal` after `overridden`, the deferred-to-resolved
+  reopen and `unfoldable_terminal_combination`. That was a second decision executor carrying
+  authorisation semantics. No consumer folds through them: core keeps its own fold
+  (`specify_cli.decisions.index_fold`), but it imports `DECISION_POINT_TERMINAL_REOPEN` as the
+  authority for its reopen rule (Migration, below). The payload models, their validators and the
+  discriminated unions are unchanged.
+- **`mission_audit`: reducer retired.** Removed `reduce_mission_audit_events`,
+  `ReducedMissionAuditState`, `MissionAuditAnomaly`, `PendingDecision`, `AuditStatus` and
+  `TERMINAL_AUDIT_STATUSES`. With them go `event_after_terminal` after a completed or failed audit,
+  `event_before_requested`, and clearing every pending decision on a terminal event. No consumer.
+  The payload models and `AuditVerdict`, `AuditSeverity` and `AuditArtifactRef` are unchanged.
+- **`mission_next`: kept as a factual view.** Core's
+  `tests/next/test_next_replay_parity_integration.py` folds the canonical mission-next replay
+  stream through `reduce_mission_next_events`, so it stays, with these changes:
+  - removed `TERMINAL_RUN_STATUSES`; `MissionRunStatus` (`running`, `completed`) now names the
+    latest recorded `MissionRunStarted` or `MissionRunCompleted`, not a terminal state;
+  - no event is refused after a completion: 12.x reported `Event after terminal state` or
+    `Duplicate completion (terminal idempotency)` and dropped it; 13.0.0 applies it;
+  - no event is refused before `MissionRunStarted` (12.x: `Event before MissionRunStarted`,
+    dropped);
+  - a second `MissionRunStarted` of the same run applies, and `mission_type` follows it (12.x:
+    `Duplicate MissionRunStarted (first one wins)`, dropped);
+  - `run_id` is the run of the first event with a valid payload; any event naming another run is
+    reported as `run_id mismatch` and not applied, a second run's `MissionRunStarted` included
+    (12.x took `run_id` from the first start and reported a second start as a duplicate).
+
+  Kept: canonical ordering and dedup by `event_id`, the invalid-payload anomaly, the reserved
+  `NextStepPlanned` skip, completed-steps and decision bookkeeping, and the duplicate
+  `decision_id` request anomaly (a keyed duplicate in the record).
+
+**Unchanged:** every payload model, field and generated payload schema; the envelope and its
+`schema_version`; every replay stream in the conformance fixtures (the events stay as recorded
+events, so the upcast corpus is unchanged); the producer contract; the Java binding and the
+services (neither ported these reducers). `reduce_status_events` and `diary.reduce` are #394's and
+#396's.
+
+**Fixtures and scenarios:**
+- Removed the 23 retired reducer goldens from the manifest (`reducer_output` entries for the
+  connector, DecisionPoint, mission audit, lifecycle and harness-observation streams) and their
+  files, plus nine unlisted DecisionPoint `*_output.json` copies. The `replay_stream` entries stay;
+  the conformance tests now check that each line validates. The notes of the streams that
+  described a fold say so.
+- Retired the packaged runner `conformance/test_lifecycle_reducer_replay.py` and the BDD area
+  `tests/scenarios/replay/` (`PR-EVENTS-REPLAY-001` to `-003`, python binding only), with
+  `tests/fixtures/decisionpoint_golden/` and `scripts/generate_v1_golden_fixtures.py`.
+
+**Why major.** Public names are removed and `reduce_mission_next_events` folds differently.
+
+**Migration**
+
+- **spec-kitty (core), at `8ac64c4e`.**
+  - `src/specify_cli/decisions/index_fold.py:49-53,91-93` imports
+    `DECISION_POINT_TERMINAL_REOPEN` as the single authority for its deferred-to-resolved reopen
+    rule (used by `is_allowed_terminal_reopen`, which `decisions/service.py:167-178` and
+    `consolidation/drivers.py:105,1508-1510` call). Core owns that rule now: it defines the
+    `(deferred, resolved)` pair itself, or takes it from the applicable definition. Its test
+    `tests/specify_cli/decisions/test_index_fold_duplicate_open.py:25,148-154`, which asserts the
+    CLI keeps no local copy, changes with it.
+  - `tests/next/test_next_replay_parity_integration.py:6` (`reduce_mission_next_events`,
+    `MissionRunStatus`) keeps working: the canonical stream folds to the same `run_id`,
+    `run_status == COMPLETED`, steps, decisions, `event_count` and no anomaly.
+  - Nothing else in core imports a removed name.
+- **Any other reader** that needs a mission's, a decision's, an audit's or a connector's state
+  folds the recorded events under the rules of the definition that applies.
+
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
 `12.0.0` (spec-kitty-events#334; operator decision 2026-12-15) is a SemVer major. The

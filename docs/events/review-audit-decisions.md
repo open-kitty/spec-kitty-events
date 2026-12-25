@@ -2,7 +2,7 @@
 title: Review, Audit and Decision Events
 description: The families that record decision points, mission audits, retrospectives, mission-dossier artifact parity and CI gate outcomes — the review and governance surface of a mission.
 doc_status: active
-updated: 2026-10-19T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -34,51 +34,27 @@ live in `decision_moment.py`. Decision Moment V1 was introduced in spec-kitty-ev
 | `DecisionPointResolved` | `DecisionPointResolvedAdrPayload` / `DecisionPointResolvedInterviewPayload` | The decision is resolved. |
 | `DecisionPointOverridden` | `DecisionPointOverriddenPayload` | The decision is overridden. |
 
-The five types make up `DECISION_POINT_EVENT_TYPES`. The state vocabulary is
-`DecisionPointState` (`open`, `widened`, `discussing`, `resolved`,
-`overridden`); `DecisionAuthorityRole` names who may decide (`mission_owner`,
-`advisory`, `informed`). The opened/discussing/resolved payloads are
-discriminated unions over `origin_surface` (ADR vs planning interview). Shared
-models from `decision_moment.py` include `OriginSurface`, `OriginFlow`,
-`TerminalOutcome`, `WideningChannel` and `WideningProjection`.
+The five types make up `DECISION_POINT_EVENT_TYPES`. `DecisionAuthorityRole`
+names the role a recorded actor held (`mission_owner`, `advisory`, `informed`).
+The opened/discussing/resolved payloads are discriminated unions over
+`origin_surface` (ADR vs planning interview). Shared models from
+`decision_moment.py` include `OriginSurface`, `OriginFlow`, `TerminalOutcome`,
+`WideningChannel` and `WideningProjection`.
 
-```mermaid
-stateDiagram-v2
-    [*] --> open: DecisionPointOpened
-    open --> widened: DecisionPointWidened
-    open --> discussing: DecisionPointDiscussing
-    open --> resolved: DecisionPointResolved
-    widened --> discussing
-    widened --> resolved
-    discussing --> resolved
-    open --> overridden: DecisionPointOverridden
-    widened --> overridden
-    discussing --> overridden
-```
-
-**Reducer.** `reduce_decision_point_events` runs sort → dedup →
-filter(`DECISION_POINT_EVENT_TYPES`) → fold → freeze into a
-`ReducedDecisionPointState`, carrying the current `state`, the identity fields
-(`decision_point_id`, `mission_id`, `run_id`, `mission_slug`), the V1 projection
-(`origin_surface`, `question`, `options`, `widening`, `terminal_outcome`,
-`final_answer`, participants, `resolved_by`) and `anomalies`.
-
-**Reopen.** Since 11.0.0 a decision may be reopened from deferred by a resolve
-(`DECISION_POINT_TERMINAL_REOPEN = {(deferred, resolved)}`). One Resolved(deferred)
-plus one Resolved(resolved) fold to `resolved` in either file order, using the resolved
-event's answer and time; `reopened_from_deferred` is `True` and no anomaly is emitted. Every
-reduced state carries `reopened_from_deferred`. An Overridden is legal only after the
-effective resolve; one placed before it reports `invalid_transition`. Any other
-multi-Resolved set reports `unfoldable_terminal_combination` for each extra, and the first
-Resolved by the canonical ordering key stands
-([#120](https://github.com/open-kitty/spec-kitty-events/issues/120)).
-
-**Ledger fold.** `reduce_decision_point_records(records, *, strict=True)` folds the records
-`persistence.append_event` writes: it validates each fail-closed, skips non-DecisionPoint
-types, groups by `decision_point_id` and reduces each group by the same rules. With
-`strict=True` it raises `LedgerValidationError` on a malformed record and
-`DecisionPointFoldError` on an unfoldable combination; with `strict=False` both become
-anomalies.
+**No reducer (13.0.0).** Up to 12.x, `reduce_decision_point_events` and the
+ledger fold `reduce_decision_point_records` folded these events into a
+`ReducedDecisionPointState` through a state machine (`DecisionPointState`,
+`_ALLOWED_TRANSITIONS`), a mission-owner authority policy and an LLM policy,
+refused events after `overridden`, and chose which of several
+`DecisionPointResolved` events stands (`DECISION_POINT_TERMINAL_REOPEN`, the
+deferred-to-resolved reopen, and `unfoldable_terminal_combination`). That is a
+second decision executor carrying authorisation semantics, which belong to the
+applicable definition and its executor. No consumer folded decisions through
+it, so 13.0.0 retired the reducers with `DecisionPointState`,
+`DecisionPointAnomaly`, `ReducedDecisionPointState`, `DecisionPointFoldError`
+and `DECISION_POINT_TERMINAL_REOPEN` (#397). The payloads still validate every
+recorded event, `persistence.append_event` still writes the ledger, and a
+consumer that needs a decision's state folds it under its own rules.
 
 **Durability.** Journaled. `DecisionPointOpened` and `DecisionPointResolved` are
 also projected onto the volatile relay (`VOLATILE_EVENT_TYPES`).
@@ -108,25 +84,26 @@ verdict.
 | Event type | Payload model | Meaning |
 |---|---|---|
 | `MissionAuditRequested` | `MissionAuditRequestedPayload` | An audit is requested. |
-| `MissionAuditStarted` | `MissionAuditStartedPayload` | The audit run starts (`running`). |
-| `MissionAuditDecisionRequested` | `MissionAuditDecisionRequestedPayload` | The audit blocks awaiting a decision. |
+| `MissionAuditStarted` | `MissionAuditStartedPayload` | The audit run starts. |
+| `MissionAuditDecisionRequested` | `MissionAuditDecisionRequestedPayload` | The audit requests a decision. |
 | `MissionAuditCompleted` | `MissionAuditCompletedPayload` | The audit completes with a verdict. |
 | `MissionAuditFailed` | `MissionAuditFailedPayload` | The audit fails (error code/message). |
 
 The five types make up `MISSION_AUDIT_EVENT_TYPES`
 (`AUDIT_SCHEMA_VERSION` `2.5.0`). The vocabularies are `AuditVerdict` (`pass`,
-`pass_with_warnings`, `fail`, `blocked_decision_required`), `AuditSeverity`
-(`info`, `warning`, `error`, `critical`) and `AuditStatus` (`pending`,
-`running`, `awaiting_decision`, `completed`, `failed`); `completed` and `failed`
-are terminal (`TERMINAL_AUDIT_STATUSES`).
+`pass_with_warnings`, `fail`, `blocked_decision_required`) and `AuditSeverity`
+(`info`, `warning`, `error`, `critical`).
 
-**Reducer.** `reduce_mission_audit_events` runs sort → dedup →
-filter(`MISSION_AUDIT_EVENT_TYPES`) → reduce → freeze into a
-`ReducedMissionAuditState` — `audit_status`, `verdict`, `severity`,
-`findings_count`, artifact refs, `pending_decisions`, the mission identity
-fields and `anomalies`.
+**No reducer (13.0.0).** Up to 12.x, `reduce_mission_audit_events` folded these
+events into a `ReducedMissionAuditState` with a derived `AuditStatus`: it
+treated `completed` and `failed` as terminal (`TERMINAL_AUDIT_STATUSES`),
+reported later events as `event_after_terminal` and dropped them, and cleared
+every pending decision on a terminal event. Those are audit lifecycle rules,
+not record facts. No consumer folded audits through it, so 13.0.0 retired it
+with `AuditStatus`, `TERMINAL_AUDIT_STATUSES`, `PendingDecision`,
+`MissionAuditAnomaly` and `ReducedMissionAuditState` (#397).
 
-**Durability.** Journaled and reduced into durable audit state.
+**Durability.** Journaled.
 
 ## Retrospectives — `retrospective.py`
 

@@ -3,13 +3,12 @@
 Covers:
 - Valid fixture validation (6 cases) -> ConformanceResult(valid=True)
 - Invalid fixture rejection (4 cases) -> ConformanceResult(valid=False) with model_violations
-- Connector replay stream validation + golden reducer output comparison
+- Connector replay stream validation (the reducer and its golden were retired in 13.0.0)
 - Schema drift checks for connector payload models
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -25,7 +24,6 @@ from spec_kitty_events.connector import (
     ConnectorProvisionedPayload,
     ConnectorReconnectedPayload,
     ConnectorRevokedPayload,
-    reduce_connector_events,
 )
 from spec_kitty_events.models import Event
 
@@ -104,44 +102,22 @@ def test_connector_invalid_case_count() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_connector_replay_stream_validates_and_matches_golden() -> None:
-    """Each JSONL line validates; connector reducer output matches committed golden file."""
-    stream_id = "connector-lifecycle-full"
-    output_id = "connector-lifecycle-full-output"
+def test_connector_replay_stream_validates() -> None:
+    """Each JSONL line of the stream carries a valid connector payload.
 
+    The stream is recorded events only since 13.0.0 (#397): the connector
+    reducer and its golden output are retired.
+    """
+    stream_id = "connector-lifecycle-full"
     raw = load_replay_stream(stream_id)
-    # Validate each event's payload
+    assert raw
     for event_dict in raw:
-        event_type = event_dict["event_type"]
-        payload = event_dict["payload"]
-        result = validate_event(payload, event_type, strict=True)
+        Event(**event_dict)
+        result = validate_event(event_dict["payload"], event_dict["event_type"], strict=True)
         assert result.valid, (
             f"Event {event_dict['event_id']!r} in stream {stream_id!r} "
             f"failed validation: {result.model_violations}"
         )
-
-    # Reduce to state
-    events = [Event(**e) for e in raw]
-    state = reduce_connector_events(events)
-    actual = state.model_dump(mode="json")
-
-    # Load golden file from manifest
-    from spec_kitty_events.conformance.loader import (
-        _FIXTURES_DIR as FIXTURES_DIR,
-        _MANIFEST_PATH,
-    )
-
-    manifest = json.loads(_MANIFEST_PATH.read_text())
-    golden_entry = next((e for e in manifest["fixtures"] if e["id"] == output_id), None)
-    assert golden_entry is not None, f"Golden manifest entry not found: {output_id}"
-    golden_path = FIXTURES_DIR / golden_entry["path"]
-    assert golden_path.exists(), f"Golden file not found: {golden_path}"
-    expected = json.loads(golden_path.read_text())
-    assert actual == expected, (
-        f"Reducer output for {stream_id!r} does not match golden file {golden_path}.\n"
-        f"Actual: {json.dumps(actual, sort_keys=True, indent=2)}\n"
-        f"Expected: {json.dumps(expected, sort_keys=True, indent=2)}"
-    )
 
 
 # ---------------------------------------------------------------------------

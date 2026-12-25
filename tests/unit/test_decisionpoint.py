@@ -38,9 +38,7 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointResolvedAdrPayload,
     DecisionPointResolvedInterviewPayload,
     DecisionPointResolvedPayload,
-    DecisionPointState,
     DecisionPointWidenedPayload,
-    _EVENT_TO_PAYLOAD,
 )
 
 
@@ -71,40 +69,16 @@ class TestConstants:
     def test_schema_version(self) -> None:
         assert DECISIONPOINT_SCHEMA_VERSION == "3.0.0"
 
-    def test_event_to_payload_contains_all_five(self) -> None:
-        assert DECISION_POINT_OPENED in _EVENT_TO_PAYLOAD
-        assert DECISION_POINT_WIDENED in _EVENT_TO_PAYLOAD
-        assert DECISION_POINT_DISCUSSING in _EVENT_TO_PAYLOAD
-        assert DECISION_POINT_RESOLVED in _EVENT_TO_PAYLOAD
-        assert DECISION_POINT_OVERRIDDEN in _EVENT_TO_PAYLOAD
-        assert len(_EVENT_TO_PAYLOAD) == 5
-
 
 # ── Enum tests (FR-001) ─────────────────────────────────────────────────────
 
 
 class TestEnums:
-    def test_decision_point_state_members(self) -> None:
-        assert DecisionPointState.OPEN.value == "open"
-        assert DecisionPointState.WIDENED.value == "widened"
-        assert DecisionPointState.DISCUSSING.value == "discussing"
-        assert DecisionPointState.RESOLVED.value == "resolved"
-        assert DecisionPointState.OVERRIDDEN.value == "overridden"
-        assert len(DecisionPointState) == 5
-
-    def test_decision_point_state_includes_widened(self) -> None:
-        assert DecisionPointState.WIDENED in DecisionPointState
-        assert DecisionPointState.WIDENED.value == "widened"
-
     def test_decision_authority_role_members(self) -> None:
         assert DecisionAuthorityRole.MISSION_OWNER.value == "mission_owner"
         assert DecisionAuthorityRole.ADVISORY.value == "advisory"
         assert DecisionAuthorityRole.INFORMED.value == "informed"
         assert len(DecisionAuthorityRole) == 3
-
-    def test_state_is_str_enum(self) -> None:
-        assert isinstance(DecisionPointState.OPEN, str)
-        assert DecisionPointState.OPEN == "open"
 
     def test_role_is_str_enum(self) -> None:
         assert isinstance(DecisionAuthorityRole.MISSION_OWNER, str)

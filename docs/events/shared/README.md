@@ -68,6 +68,5 @@ hand-edit them (C-001). The family hubs that consume them are listed on the
 - [Schema: thread_ref](/events/shared/thread_ref/) — Reference to a Slack thread.
 - [Schema: tool_action](/events/shared/tool_action/) — A tool invocation at any lifecycle state.
 - [Schema: typed_rejection](/events/shared/typed_rejection/) — A typed rejection returned by a consumer that could not accept a durable work observation.
-- [Schema: user_connection_status](/events/shared/user_connection_status/) — Per-user connection state entry in ReducedConnectorState roster.
 - [Schema: work_context](/events/shared/work_context/) — Optional work context slots — all optional, all presentation/scoping, none of them identity (identity is mission/session/repository above).
 <!-- END GENERATED: schemas -->

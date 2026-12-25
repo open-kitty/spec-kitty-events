@@ -11,11 +11,10 @@ owns only the *transport* envelope around this vocabulary (``op``,
 six payload IDs defined here, never define a second closed vocabulary.
 
 HarnessObservation is **volatile**: it is never reduced into mission/WP
-state. ``reduce_lifecycle_events``/``reduce_status_events`` already drop
-non-member event types, so a stream containing observations reduces to the
-same state as the same stream without them (see the R1 replay negative in
-the F1 contract-freeze draft §4, pinned by
-``tests/integration/test_lifecycle_replay.py`` style goldens).
+state. ``reduce_status_events`` folds ``WPStatusChanged`` rows only, so a
+stream containing observations reduces to the same state as the same stream
+without them (the R1 replay negative in the F1 contract-freeze draft §4; the
+mission lifecycle reducer that also pinned it was retired in 13.0.0, #397).
 
 No time/TTL/user/team identity field exists on this payload by design
 (decision 7 in the draft): receipt clock/TTL is server (Zeitgeist) policy;

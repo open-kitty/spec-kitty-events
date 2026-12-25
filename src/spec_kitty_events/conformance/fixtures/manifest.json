@@ -929,33 +929,6 @@
       "min_version": "2.5.0"
     },
     {
-      "id": "mission-audit-replay-pass-output",
-      "path": "mission_audit/replay/mission_audit_replay_pass_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "MissionAuditState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for mission_audit_replay_pass.jsonl \u2014 audit_status=completed, verdict=pass",
-      "min_version": "2.5.0"
-    },
-    {
-      "id": "mission-audit-replay-fail-output",
-      "path": "mission_audit/replay/mission_audit_replay_fail_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "MissionAuditState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for mission_audit_replay_fail.jsonl \u2014 audit_status=failed",
-      "min_version": "2.5.0"
-    },
-    {
-      "id": "mission-audit-replay-decision-checkpoint-output",
-      "path": "mission_audit/replay/mission_audit_replay_decision_checkpoint_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "MissionAuditState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for mission_audit_replay_decision_checkpoint.jsonl \u2014 pending_decisions cleared on Completed",
-      "min_version": "2.5.0"
-    },
-    {
       "id": "decisionpoint-opened-valid",
       "path": "decisionpoint/valid/decision_point_opened.json",
       "event_type": "DecisionPointOpened",
@@ -1211,34 +1184,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "4-event stream with event_after_terminal anomaly: Opened \u2192 Resolved \u2192 Overridden \u2192 Discussing(anomaly)",
-      "min_version": "2.6.0"
-    },
-    {
-      "id": "decisionpoint-replay-full-lifecycle-output",
-      "path": "decisionpoint/replay/decisionpoint_full_lifecycle_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for decisionpoint_full_lifecycle.jsonl \u2014 state=overridden, 4 events, 0 anomalies",
-      "min_version": "2.6.0"
-    },
-    {
-      "id": "decisionpoint-replay-open-resolved-output",
-      "path": "decisionpoint/replay/decisionpoint_open_resolved_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for decisionpoint_open_resolved.jsonl \u2014 state=resolved, 2 events, 0 anomalies",
-      "min_version": "2.6.0"
-    },
-    {
-      "id": "decisionpoint-replay-with-anomaly-output",
-      "path": "decisionpoint/replay/decisionpoint_with_anomaly_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for decisionpoint_with_anomaly.jsonl \u2014 state=overridden, 1 anomaly (event_after_terminal)",
+      "notes": "4-event stream recorded in this order: Opened \u2192 Resolved \u2192 Overridden \u2192 Discussing. Until 13.0.0 the DecisionPoint reducer reported the Discussing as event_after_terminal; that reducer was retired in 13.0.0 (#397), and the stream stays as recorded events",
       "min_version": "2.6.0"
     },
     {
@@ -1328,15 +1274,6 @@
       "event_type": "mixed",
       "expected_result": "valid",
       "notes": "6-event full connector lifecycle: Provisioned \u2192 HealthChecked(healthy) \u2192 Degraded \u2192 Reconnected \u2192 HealthChecked(healthy) \u2192 Revoked",
-      "min_version": "2.7.0"
-    },
-    {
-      "id": "connector-lifecycle-full-output",
-      "path": "connector/replay/connector-lifecycle-full_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "ReducedConnectorState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for connector-lifecycle-full.jsonl \u2014 state=revoked, 6 events, 0 anomalies",
       "min_version": "2.7.0"
     },
     {
@@ -1522,60 +1459,6 @@
       "event_type": "RetrospectiveSkipped",
       "notes": "skipped_at is not valid ISO 8601",
       "min_version": "3.1.0"
-    },
-    {
-      "id": "decisionpoint-v1-replay-interview-local-only-resolved-output",
-      "path": "decisionpoint/replay/replay_interview_local_only_resolved_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for replay_interview_local_only_resolved \u2014 V1 interview resolved locally",
-      "min_version": "4.0.0"
-    },
-    {
-      "id": "decisionpoint-v1-replay-interview-widened-resolved-output",
-      "path": "decisionpoint/replay/replay_interview_widened_resolved_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for replay_interview_widened_resolved \u2014 V1 interview widened and resolved",
-      "min_version": "4.0.0"
-    },
-    {
-      "id": "decisionpoint-v1-replay-interview-widened-closed-locally-output",
-      "path": "decisionpoint/replay/replay_interview_widened_closed_locally_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for replay_interview_widened_closed_locally \u2014 V1 interview closed locally while widened",
-      "min_version": "4.0.0"
-    },
-    {
-      "id": "decisionpoint-v1-replay-interview-deferred-output",
-      "path": "decisionpoint/replay/replay_interview_deferred_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for replay_interview_deferred \u2014 V1 interview terminal_outcome=deferred",
-      "min_version": "4.0.0"
-    },
-    {
-      "id": "decisionpoint-v1-replay-interview-canceled-output",
-      "path": "decisionpoint/replay/replay_interview_canceled_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for replay_interview_canceled \u2014 V1 interview terminal_outcome=canceled",
-      "min_version": "4.0.0"
-    },
-    {
-      "id": "decisionpoint-v1-replay-interview-resolved-other-output",
-      "path": "decisionpoint/replay/replay_interview_resolved_other_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for replay_interview_resolved_other \u2014 V1 interview resolved with other_answer=true",
-      "min_version": "4.0.0"
     },
     {
       "id": "class-taxonomy-envelope-valid-canonical-mission-created-baseline",
@@ -2035,16 +1918,7 @@
       "expected_result": "valid",
       "event_type": "HarnessObservationReplay",
       "fixture_type": "replay_stream",
-      "notes": "R1 (F1 contract-freeze draft F1.md \u00a74): a mission lifecycle stream (MissionStarted, 2x PhaseEntered, MissionCompleted) with five interleaved HarnessObservation events at surrounding lamport clocks. reduce_lifecycle_events() output (minus event_count and last_processed_event_id) is byte-identical to the golden in lifecycle_with_observations_output.json, which was computed from the mission-only stream -- proving observations are never reduced into mission/WP state.",
-      "min_version": "7.0.0"
-    },
-    {
-      "id": "harness-observation-replay-lifecycle-with-observations-output",
-      "path": "harness_observation/replay/lifecycle_with_observations_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "ReducedMissionState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output (event_count/last_processed_event_id stripped) for lifecycle_with_observations.jsonl -- computed from the mission-only sub-stream (HarnessObservation rows excluded); tests/integration/test_lifecycle_replay.py's R1 test asserts both the interleaved and clean streams reduce to exactly this.",
+      "notes": "R1 (F1 contract-freeze draft F1.md \u00a74): a mission lifecycle stream (MissionStarted, 2x PhaseEntered, MissionCompleted) with five interleaved HarnessObservation events at surrounding lamport clocks. Until 13.0.0 a reduce_lifecycle_events golden pinned that observations never enter mission state; that reducer was retired in 13.0.0 (#397), and the stream stays as recorded events",
       "min_version": "7.0.0"
     },
     {
@@ -4230,16 +4104,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "3 unclocked events: Opened, Resolved(deferred), Resolved(resolved). Folds to RESOLVED with reopened_from_deferred=true and no anomaly",
-      "min_version": "11.0.0"
-    },
-    {
-      "id": "decisionpoint-replay-reopen-deferred-first-output",
-      "path": "decisionpoint/replay/reopen_deferred_first_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for reopen_deferred_first.jsonl (generated by the reducer, then inspected)",
+      "notes": "3 unclocked events: Opened, Resolved(deferred), Resolved(resolved). Recorded events only since 13.0.0 (#397): which Resolved stands is decided by the decision's executor, not by Events",
       "min_version": "11.0.0"
     },
     {
@@ -4248,16 +4113,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Same decision as reopen_deferred_first with the resolved event first in the file and earlier by timestamp: reducer output is byte-identical to reopen_deferred_first_output.json",
-      "min_version": "11.0.0"
-    },
-    {
-      "id": "decisionpoint-replay-reopen-resolved-first-output",
-      "path": "decisionpoint/replay/reopen_resolved_first_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for reopen_resolved_first.jsonl (generated by the reducer, then inspected)",
+      "notes": "Same decision as reopen_deferred_first with the resolved event first in the file and earlier by timestamp. Recorded events only since 13.0.0 (#397)",
       "min_version": "11.0.0"
     },
     {
@@ -4266,16 +4122,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Reopen pair followed by Overridden after the effective resolve: state overridden, reopened_from_deferred=true, no anomaly",
-      "min_version": "11.0.0"
-    },
-    {
-      "id": "decisionpoint-replay-reopen-then-overridden-output",
-      "path": "decisionpoint/replay/reopen_then_overridden_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for reopen_then_overridden.jsonl (generated by the reducer, then inspected)",
+      "notes": "A deferred and a resolved Resolved, then an Overridden. Recorded events only since 13.0.0 (#397)",
       "min_version": "11.0.0"
     },
     {
@@ -4284,16 +4131,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Overridden between the two Resolved events sorts before the effective resolve: one invalid_transition anomaly, the decision stays resolved",
-      "min_version": "11.0.0"
-    },
-    {
-      "id": "decisionpoint-replay-reopen-overridden-between-output",
-      "path": "decisionpoint/replay/reopen_overridden_between_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for reopen_overridden_between.jsonl (generated by the reducer, then inspected)",
+      "notes": "An Overridden recorded between the two Resolved events. Recorded events only since 13.0.0 (#397); Events no longer judges it an invalid transition",
       "min_version": "11.0.0"
     },
     {
@@ -4302,16 +4140,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Discussing after the deferred event and before the effective resolve is applied normally: resolved, reopened, no anomaly",
-      "min_version": "11.0.0"
-    },
-    {
-      "id": "decisionpoint-replay-reopen-discussing-after-deferred-output",
-      "path": "decisionpoint/replay/reopen_discussing_after_deferred_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for reopen_discussing_after_deferred.jsonl (generated by the reducer, then inspected)",
+      "notes": "A Discussing recorded after the deferred Resolved and before the resolving one. Recorded events only since 13.0.0 (#397)",
       "min_version": "11.0.0"
     },
     {
@@ -4320,16 +4149,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Resolved deferred + canceled + resolved: unfoldable, the first Resolved (deferred) stands, two unfoldable_terminal_combination anomalies",
-      "min_version": "11.0.0"
-    },
-    {
-      "id": "decisionpoint-replay-unfoldable-triple-output",
-      "path": "decisionpoint/replay/unfoldable_triple_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for unfoldable_triple.jsonl (generated by the reducer, then inspected)",
+      "notes": "Resolved deferred + canceled + resolved for one decision. Recorded events only since 13.0.0 (#397); Events no longer calls the combination unfoldable",
       "min_version": "11.0.0"
     },
     {
@@ -4338,16 +4158,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Two Resolved(deferred) events with different ids: unfoldable, the first stands, one unfoldable_terminal_combination anomaly",
-      "min_version": "11.0.0"
-    },
-    {
-      "id": "decisionpoint-replay-unfoldable-two-deferred-output",
-      "path": "decisionpoint/replay/unfoldable_two_deferred_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for unfoldable_two_deferred.jsonl (generated by the reducer, then inspected)",
+      "notes": "Two Resolved(deferred) events with different ids for one decision. Recorded events only since 13.0.0 (#397)",
       "min_version": "11.0.0"
     },
     {
@@ -4356,16 +4167,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Resolved deferred + canceled: not a reopen pair, unfoldable; the first stands, one unfoldable_terminal_combination anomaly",
-      "min_version": "11.0.0"
-    },
-    {
-      "id": "decisionpoint-replay-unfoldable-deferred-canceled-output",
-      "path": "decisionpoint/replay/unfoldable_deferred_canceled_output.json",
-      "fixture_type": "reducer_output",
-      "event_type": "DecisionPointState",
-      "expected_result": "valid",
-      "notes": "Golden reducer output for unfoldable_deferred_canceled.jsonl (generated by the reducer, then inspected)",
+      "notes": "Resolved deferred + canceled for one decision. Recorded events only since 13.0.0 (#397)",
       "min_version": "11.0.0"
     },
     {
@@ -4870,16 +4672,7 @@
       "expected_result": "valid",
       "event_type": "MixedLifecycle",
       "fixture_type": "replay_stream",
-      "notes": "One mission end to end: created, started, phases, WP01 lane walk, review rollback, WP02 seed, completed; includes one duplicated event_id (PhaseEntered) and one unknown event type the reducer ignores.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-replay-mission-lifecycle-output",
-      "path": "lifecycle/replay/mission_lifecycle_output.json",
-      "expected_result": "valid",
-      "event_type": "ReducedMissionState",
-      "fixture_type": "reducer_output",
-      "notes": "Golden reduce_lifecycle_events output for mission_lifecycle.jsonl.",
+      "notes": "One mission end to end: created, started, phases, WP01 lane walk, review rollback, WP02 seed, completed; includes one duplicated event_id (PhaseEntered) and one unknown event type. Recorded events only since 13.0.0 (#397), which retired reduce_lifecycle_events",
       "min_version": "11.1.0"
     }
   ],

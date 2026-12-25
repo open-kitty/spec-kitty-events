@@ -2,7 +2,7 @@
 title: Glossary
 description: The vocabulary of the Spec Kitty event contract and its services — envelope, aggregate, reducer, journal and volatile, the strict profile, the relay, the service-v* line.
 doc_status: active
-updated: 2026-12-17T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 kind: Glossary
 okf_version: "0.2"
 ---
@@ -56,11 +56,13 @@ share one filter → sort → dedup → fold → freeze pipeline. See
 [ordering and reduction](/architecture/ordering-and-reduction/).
 
 ### Reduced state
-The immutable snapshot a reducer produces, e.g. `ReducedStatus`, `ReducedMissionState`.
+The immutable snapshot a reducer produces, e.g. `ReducedStatus`, `ReducedMissionRunState`.
 
 ### Anomaly
-A typed record of something a reducer could not reconcile (out-of-order transition, authority
-violation, late event). Recorded on the reduced state rather than thrown.
+A typed record of something a reducer could not reconcile at the record level (a row that does
+not continue the recorded state, a payload that does not validate, an event naming another
+aggregate). Recorded on the reduced state rather than thrown. Since 13.0.0 no reducer reports
+legality, such as an authority violation or an event after a "terminal" state (#397).
 
 ### Status diary
 The CLI's append-only `status.events.jsonl` log, folded by the standalone
