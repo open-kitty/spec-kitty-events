@@ -8,8 +8,10 @@ section: Removed
   acquired three times in a row, so `service-gate` stayed red although the same tree had passed at
   `f52592a`. The Operator, 2026-12-25: "stop retrying, disable the MacOs builder in a separate
   PR, same as for charter. the Mac builder seems slow/flaky."
-  - The lock-interop legs are Linux and Windows on every event. A release run is unchanged apart
-    from the macOS jar journey, which no longer runs in it.
+  - The lock-interop legs are Linux and Windows on every event.
+  - The read service's golden replay against `java -jar` of its boot jar, which only the macOS jar
+    journey ran, now runs on Linux in the `gradle` job of every `service` run, release runs
+    included. A release run otherwise loses only the macOS jar journey.
   - The release guide's "Qualify on macOS" step is gone: the lock-interop check of the commit to
     tag is its `service` run's `service-gate`, with the Linux and Windows legs.
   - On macOS the jars are expected to run on Java 25, but CI no longer qualifies them there. The

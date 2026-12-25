@@ -35,7 +35,9 @@ proposed, in draft [wayfinder#86](https://github.com/open-kitty/wayfinder/pull/8
 accepted. The Operator's words are in its
 [source record](https://github.com/open-kitty/wayfinder/blob/42373c1/docs/context/architect-direction-2026-12-18-native-distribution.md):
 §3 is the option C answer and §4 its clarification. Both links are pinned at `42373c1`. If
-Wayfinder ADR-0010 changes before it is accepted, this record follows it.
+Wayfinder ADR-0010 changes before it is accepted, this record follows it. *2026-12-25:* Events now
+departs from that rule for macOS, which is expected to run but not qualified
+([Amendment 2026-12-25](#amendment-2026-12-25-the-macos-jobs-are-removed-from-the-pipeline)).
 
 **Reader:** a maintainer changing the service native targets, the `service-v*` asset set or
 the release gate; a core maintainer pinning a service release for a Mac.
@@ -111,8 +113,9 @@ for ADR-0003's owner once D-5's amendment lands.
   native-image FFM downcall registration (`NativeSmokeTest`'s locked write), the tagged native
   tests and the native launcher smoke on macOS. None of it is shipped for macOS.
 - **What is not run on macOS.** The rest of `verifyAll` (unit, slice and scenario tests) runs on
-  Linux only. It tests JVM code that runs on every OS, while the jobs above cover what is
-  platform-specific in the jar journey: process lifecycle, sockets, signals and the file lock.
+  Linux only. It tests JVM code that runs on every OS, while the jobs above cover (until
+  2026-12-25) what is platform-specific in the jar journey: process lifecycle, sockets, signals
+  and the file lock.
 - **When the macOS checks run** (amended 2026-12-19, #359; Operator decision, option B).
   *2026-12-25: none of them runs any more; this list is the record
   ([Amendment 2026-12-25](#amendment-2026-12-25-the-macos-jobs-are-removed-from-the-pipeline)).*
@@ -139,7 +142,7 @@ for ADR-0003's owner once D-5's amendment lands.
   - **Why Events gates while Charter reports.** The write service holds the Mission ledger lock,
     shared with core's Python writer, and the launcher's stop contract. Both behave differently on
     macOS, and #354 showed it. Wayfinder #89 records this against Wayfinder ADR-0010's open
-    question 5.
+    question 5. *Moot since 2026-12-25: neither Events nor Charter runs macOS in CI any more.*
 - **Core.** No code change. A pin with no `macos-arm64` sends an Apple Silicon Mac to the pinned
   jar (core `select_build`), and `spec-kitty service vendor` reports the target as absent
   instead of failing. Core's user documentation and remedies for a Mac are core's to update.
@@ -177,10 +180,26 @@ gate. Charter removed its macOS jar journey for the same cause on 2026-12-23
   each service's jar on Java 25 or later. The jars are expected to run there, but no change and no
   release is qualified on macOS. A macOS-only defect, in the process lifecycle, the launcher's stop
   contract, case-insensitive APFS or the Darwin path of the ledger lock against core's
-  `fcntl.flock`, is no longer seen in CI.
+  `fcntl.flock`, is no longer seen in CI. In particular, the FFM variadic `open` downcall on
+  macOS-arm64, and the Darwin errno and flag values, are exercised nowhere.
+- **A departure from Wayfinder ADR-0010.** Its rule is a qualified JVM journey on every supported
+  OS. Events now keeps macOS as a supported platform that is expected to run, not qualified. That
+  departure is to be raised with Wayfinder as an open question, against ADR-0010
+  ([wayfinder#86](https://github.com/open-kitty/wayfinder/pull/86)) and Wayfinder #89, which records
+  why Events gated macOS.
+- **What replaced the release lock-interop qualification.** Decision 3's dispatch of `service` on
+  the commit to tag is no longer needed for macOS. A release's lock-interop evidence is the merge
+  commit's own `service` run on `main`, whose `service-gate` needs the Linux and Windows legs; the
+  release guide keeps a dispatch on that commit as the fallback when it has no such run
+  ([release guide](../guides/service-protocol-and-releases.md#cut-a-release), step 3).
+- **The read service's jar replay runs on Linux.** The golden replay (`nativeSmoke`) against
+  `java -jar` of the read service's boot jar, which `jar-journey (macos)` ran, now runs in the
+  Linux `gradle` job of every `service` run, release runs included. It is the only CI run that
+  starts the jar. `command-cli`'s `processTest` keeps running on the JVM on Linux through
+  `verifyAll`'s check.
 - **The macOS portability stays.** The product code keeps its macOS paths: `LedgerLocks.forThisOs()`
-  with `FlockLedgerLock`'s Darwin constants, and the process handling. The checks still run on a
-  Mac by hand: `./gradlew :command-cli:processTest` (with `SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS=true`
+  with `FlockLedgerLock`'s Darwin constants, and the process handling. The checks can be run by
+  hand on a Mac: `./gradlew :command-cli:processTest` (with `SPEC_KITTY_EXPECT_CASE_INSENSITIVE_FS=true`
   on an APFS volume), the read service's `nativeSmoke` against `java -jar` of its boot jar, and the
   lock-interop tests with core's peer, as the removed jobs ran them.
 - **On revisit.** A return of macOS to the pipeline needs a hosted (or other) macOS runner that

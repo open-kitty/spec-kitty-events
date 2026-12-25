@@ -157,6 +157,20 @@ def test_gradle_job_survives_the_skipped_contract_bundle() -> None:
     assert "needs.contract-bundle.result != 'failure'" in condition
 
 
+def test_gradle_job_replays_the_golden_set_against_the_read_service_jar() -> None:
+    # #407: with jar-journey (macos) gone, this is the only CI run that starts the read service's
+    # jar (`java -jar` on Java 25, the JVM fallback asset) and replays the golden requests against it.
+    steps = _load(SERVICE)["jobs"]["gradle"]["steps"]
+    runs = [s.get("run", "") for s in steps]
+    built = next(i for i, run in enumerate(runs) if ":mission-status-api:bootJar" in run)
+    replay = next(i for i, run in enumerate(runs) if ":mission-status-api:nativeSmoke" in run)
+    assert built < replay
+    run = runs[replay]
+    assert "exec java -jar" in run and "service/build/libs/mission-status-api.jar" in run
+    assert "-PnativeBinary=$launcher" in run
+    assert steps[replay]["if"] == "needs.detect.outputs.service == 'true'"
+
+
 def _lock_interop_legs(event: str, tmp_path: Path) -> dict[str, dict]:
     """Run detect's "Choose the lock-interop legs" step; the legs it outputs, keyed by os."""
     import json
@@ -205,23 +219,43 @@ def test_lock_interop_runs_linux_and_windows_on_every_event(event: str, tmp_path
 
 @needs_bash_and_jq
 @pytest.mark.parametrize("event", EVENTS)
-def test_no_service_job_runs_on_macos(event: str, tmp_path: Path) -> None:
+def test_nothing_service_gate_needs_runs_on_macos(event: str, tmp_path: Path) -> None:
     # #407: the hosted macOS runner was repeatedly not acquired (#387, head c61a736), which held the
-    # required service-gate red with no verdict on the code. No job of the pipeline, and so nothing
-    # service-gate needs (it needs every job, test_gate_needs_every_job_and_tolerates_skips), may wait
-    # for one. Matrix jobs take their runners from detect, whose outputs are run here per event.
+    # required service-gate red with no verdict on the code. So no job on service-gate's required
+    # path (the jobs it needs, and the jobs those need) may wait for one. A job outside that path, an
+    # optional report-only Mac job for instance, is not this test's concern (the Operator,
+    # 2026-12-25). Matrix jobs take their runners from detect, whose outputs are run here per event.
     jobs = _load(SERVICE)["jobs"]
-    runners: set[str] = set()
-    for name, job in jobs.items():
+    matrix_runners = {
+        "native-targets": {runner for _, runner, _ in _native_targets(event, tmp_path)},
+        "lock-interop-legs": {
+            leg["runner"] for leg in _lock_interop_legs(event, tmp_path).values()
+        },
+    }
+    required: set[str] = set()
+    pending = ["service-gate"]
+    while pending:
+        needs = jobs[pending.pop()].get("needs", [])
+        for name in [needs] if isinstance(needs, str) else needs:
+            if name not in required:
+                required.add(name)
+                pending.append(name)
+    assert {"gradle", "native", "lock-interop"} <= required
+    runners: dict[str, set[str]] = {}
+    for name in required:
+        job = jobs[name]
         if job["runs-on"] == "${{ matrix.runner }}":
             include = job["strategy"]["matrix"]["include"]
-            assert include.startswith("${{ fromJSON(needs.detect.outputs."), name
-            continue
-        runners.add(job["runs-on"])
-    runners |= {leg["runner"] for leg in _lock_interop_legs(event, tmp_path).values()}
-    runners |= {runner for _, runner, _ in _native_targets(event, tmp_path)}
-    assert runners
-    assert not [r for r in runners if r.startswith("macos")], runners
+            match = re.fullmatch(
+                r"\$\{\{ fromJSON\(needs\.detect\.outputs\.([\w-]+)\) \}\}", include
+            )
+            assert match and match.group(1) in matrix_runners, (name, include)
+            runners[name] = matrix_runners[match.group(1)]
+        else:
+            runners[name] = {job["runs-on"]}
+    assert all(runners.values()), runners
+    on_macos = {name: r for name, rs in runners.items() for r in rs if r.startswith("macos")}
+    assert not on_macos, on_macos
 
 
 def test_dispatched_runs_do_not_queue_with_main_pushes() -> None:
