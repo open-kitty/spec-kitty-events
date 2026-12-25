@@ -20,7 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
-import org.speckitty.commandcli.application.write.port.MissionCatalog;
+import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
@@ -43,54 +43,55 @@ class WriteServiceTest {
     row.put("n", Double.NaN);
     WriteOutcome outcome = ports.service().write(request(List.of(unit(row))));
     assertRefusal(outcome, RefusalCode.REQUEST_MALFORMED, null);
-    assertThat(ports.missions.findCalls).isZero();
+    assertThat(ports.missions.resolveCalls).isZero();
   }
 
   @Test
-  void coordinationSurfacePrecedesAnUnknownMission() {
-    Ports ports = new Ports();
-    ports.missions.found = new MissionCatalog.NotFound();
-    WriteRequest request = request(List.of(unit(row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor"))));
-    request = new WriteRequest(MISSION, WriteRequest.Kind.UNIT, request.units(),
-        new WriteRequest.Context("actor", ".", ROOT, "coordination_ref_commit", "refs/heads/m"));
-    WriteOutcome outcome = ports.service().write(request);
-    assertRefusal(outcome, RefusalCode.WRITE_LOCATION_UNVERIFIED, null);
-    assertThat(((WriteOutcome.Refused) outcome).detail()).contains("migration step 4");
-    assertThat(ports.missions.findCalls).isZero();
-    assertThat(ports.missions.locationCalls).isZero();
-  }
-
-  @Test
-  void malformedRowStillPrecedesCoordinationSurface() {
-    Ports ports = new Ports();
-    Map<String, Object> row = row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor");
-    row.put("n", Double.NaN);
-    WriteOutcome outcome = ports.service().write(new WriteRequest(MISSION, WriteRequest.Kind.UNIT, List.of(unit(row)),
-        context("coordination_ref_commit")));
-    assertRefusal(outcome, RefusalCode.REQUEST_MALFORMED, null);
-    assertThat(ports.missions.findCalls).isZero();
-    assertThat(ports.missions.locationCalls).isZero();
-  }
-
-  @Test
-  void missingMissionAndUnverifiableRootStopBeforeLaterPorts() {
+  void anAbsentOrOutsideMissionDirectoryStopsBeforeTheLock() {
     Ports missing = new Ports();
-    missing.missions.found = new MissionCatalog.NotFound();
+    missing.missions.resolution = new MissionDirectories.Absent();
     assertRefusal(missing.service().write(validRequest()), RefusalCode.MISSION_NOT_FOUND, null);
     assertThat(missing.log.calls).isZero();
-    Ports root = new Ports();
-    root.missions.found = new MissionCatalog.RootUnverifiable();
-    assertRefusal(root.service().write(validRequest()), RefusalCode.WRITE_LOCATION_UNVERIFIED, null);
-    assertThat(root.log.calls).isZero();
+    Ports outside = new Ports();
+    outside.missions.resolution = new MissionDirectories.Outside();
+    assertRefusal(outside.service().write(validRequest()), RefusalCode.WRITE_LOCATION_UNVERIFIED, null);
+    assertThat(outside.missions.resolveCalls).isOne();
+    assertThat(outside.log.calls).isZero();
+  }
+
+  /** #404: the ledger's own rows decide whose it is; a log holding a row of another Mission is not this one's, and nothing is written. */
+  @Test
+  void aLedgerHoldingARowOfAnotherMissionIsRefusedUnderTheLockAndWritesNothing() {
+    Ports ports = new Ports();
+    Map<String, Object> other = row("00000000000000000000000001", "WP01", null, "planned", "actor");
+    other.put("mission_id", "01J6XW9KQT7M0YB3N4R5CQZ2Z9");
+    ports.log.log = encode(new WriteRequest.Row("00000000000000000000000001", other));
+    byte[] before = ports.log.log.clone();
+    WriteOutcome outcome = ports.service().write(validRequest());
+    assertRefusal(outcome, RefusalCode.MISSION_NOT_FOUND, null);
+    assertThat(ports.log.calls).isOne();
+    assertThat(ports.log.appendCalls).isZero();
+    assertThat(ports.log.log).isEqualTo(before);
   }
 
   @Test
-  void aLocationRefusalPrecedesTheTurnAndCountsOneLocationCheck() {
-    Ports location = new Ports();
-    location.missions.location = false;
-    assertRefusal(location.service().write(validRequest()), RefusalCode.WRITE_LOCATION_UNVERIFIED, null);
-    assertThat(location.missions.locationCalls).isOne();
-    assertThat(location.log.calls).isZero();
+  void aLedgerWhoseRowsNameThisMissionOrNoMissionIsWritten() {
+    Ports ports = new Ports();
+    Map<String, Object> own = row("00000000000000000000000001", "WP01", null, "planned", "actor");
+    own.put("mission_id", MISSION);
+    ports.log.log = encode(new WriteRequest.Row("00000000000000000000000001", own));
+    assertThat(ports.service().write(validRequest())).isInstanceOf(WriteOutcome.Acked.class);
+    assertThat(ports.log.appendCalls).isOne();
+  }
+
+  /** An empty (or absent) ledger has nothing to contradict: the first write appends, and so creates it. */
+  @Test
+  void aFirstWriteToAnEmptyLedgerIsAppended() {
+    Ports ports = new Ports();
+    ports.log.log = new byte[0];
+    WriteOutcome outcome = ports.service().write(request(List.of(unit(row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", null, "claimed", "actor")))));
+    assertThat(outcome).isInstanceOf(WriteOutcome.Acked.class);
+    assertThat(ports.log.appendCalls).isOne();
   }
 
   @Test
@@ -98,7 +99,7 @@ class WriteServiceTest {
     Ports ports = new Ports();
     Map<String, Object> first = row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor");
     WriteOutcome outcome = ports.service().write(new WriteRequest(MISSION, WriteRequest.Kind.BATCH,
-        List.of(unit(first), unit(first)), context("checkout_append")));
+        List.of(unit(first), unit(first)), context()));
     assertRefusal(outcome, RefusalCode.BOOKKEEPING_DOUBLE_EVENT_ID, 1);
     assertThat(ports.log.calls).isZero();
   }
@@ -132,13 +133,13 @@ class WriteServiceTest {
         unit(row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor")),
         unit(row("01J6XW9KQT7M0YB3N4R5CQZ2EZ", "WP01", "claimed", "in_progress", "actor")));
     WriteOutcome.Acked ack = (WriteOutcome.Acked) ports.service().write(new WriteRequest(MISSION,
-        WriteRequest.Kind.BATCH, units, context("checkout_append")));
+        WriteRequest.Kind.BATCH, units, context()));
     assertThat(ack.fsyncs()).isEqualTo(1);
     assertThat(ports.log.appendCalls).isOne();
     Ports replay = new Ports();
     replay.log.log = concat(replay.log.log, encode(units.get(0).rows().getFirst()), encode(units.get(1).rows().getFirst()));
     WriteOutcome.Acked replayed = (WriteOutcome.Acked) replay.service().write(new WriteRequest(MISSION,
-        WriteRequest.Kind.BATCH, units, context("checkout_append")));
+        WriteRequest.Kind.BATCH, units, context()));
     assertThat(replayed.fsyncs()).isZero();
     assertThat(replay.log.appendCalls).isZero();
   }
@@ -178,14 +179,14 @@ class WriteServiceTest {
     bad.put("actor", Map.of("tool", "x"));
     Map<String, Object> second = row("01J6XW9KQT7M0YB3N4R5CQZ2EZ", "WP02", null, "planned", "actor");
     WriteOutcome outcome = ports.service().write(new WriteRequest(MISSION, WriteRequest.Kind.BATCH,
-        List.of(unit(bad), unit(second)), context("checkout_append")));
+        List.of(unit(bad), unit(second)), context()));
     assertRefusal(outcome, RefusalCode.REQUEST_MALFORMED, 0);
     assertThat(ports.log.appendCalls).isZero();
     Map<String, Object> good = row("01J6XW9KQT7M0YB3N4R5CQZ2F0", "WP01", "planned", "claimed", "actor");
     Map<String, Object> unreadableSecond = row("01J6XW9KQT7M0YB3N4R5CQZ2F1", "WP02", null, "planned", "actor");
     unreadableSecond.put("actor", Map.of("tool", "x"));
     WriteOutcome later = ports.service().write(new WriteRequest(MISSION, WriteRequest.Kind.BATCH,
-        List.of(unit(good), unit(unreadableSecond)), context("checkout_append")));
+        List.of(unit(good), unit(unreadableSecond)), context()));
     assertRefusal(later, RefusalCode.REQUEST_MALFORMED, 1);
     assertThat(ports.log.appendCalls).isZero();
   }
@@ -402,12 +403,11 @@ class WriteServiceTest {
   }
 
   private static WriteRequest request(List<WriteRequest.UnitRequest> units) {
-    return new WriteRequest(MISSION, WriteRequest.Kind.UNIT, units, context("checkout_append"));
+    return new WriteRequest(MISSION, WriteRequest.Kind.UNIT, units, context());
   }
 
-  private static WriteRequest.Context context(String surface) {
-    return new WriteRequest.Context("actor", ".", ROOT, surface,
-        surface.equals("coordination_ref_commit") ? "refs/heads/m" : null);
+  private static WriteRequest.Context context() {
+    return new WriteRequest.Context("actor", ROOT);
   }
 
   private static WriteRequest.UnitRequest unit(Map<String, Object> row) {
@@ -475,16 +475,13 @@ class WriteServiceTest {
     }
   }
 
-  private static final class FakeMissions implements MissionCatalog {
-    FindResult found = new Found(REF);
-    boolean location = true;
-    int findCalls;
-    int locationCalls;
+  private static final class FakeMissions implements MissionDirectories {
+    Resolution resolution = new Inside(REF);
+    int resolveCalls;
 
-    @Override public FindResult find(String missionId) { findCalls++; return found; }
-    @Override public boolean locationMatches(MissionRef mission, String checkout, String directory, String destination) {
-      locationCalls++;
-      return location;
+    @Override public Resolution resolve(String missionId, String missionDirectory) {
+      resolveCalls++;
+      return resolution;
     }
   }
 

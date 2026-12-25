@@ -13,7 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The write service as core's launcher runs it (core {@code services/launcher.py}; LAUNCHER.md): {@code <argv prefix> serve
- * --git-common-dir <abs> [--idle-timeout <s>]}, stdin closed, stdout and stderr appended to {@code <gcd>/spec-kitty-write-service/service.log}
+ * --root <abs> --state-dir <abs> [--idle-timeout <s>]}, stdin closed, stdout and stderr appended to {@code <state dir>/service.log}
  * in a 0700 directory the launcher created, and the JVM option variables removed from the environment. The argv prefix is the boot jar on
  * the JVM ({@code commandCli.jar}) or the native binary ({@code nativeBinary}).
  */
@@ -22,11 +22,11 @@ public final class ServiceProcess implements AutoCloseable {
   public static final JsonMapper JSON = JsonMapper.builder().build();
   public static final Duration START_BUDGET = Duration.ofSeconds(15);
 
-  public final Path gitCommonDir;
+  public final Path root;
   public final Process process;
 
-  private ServiceProcess(Path gitCommonDir, Process process) {
-    this.gitCommonDir = gitCommonDir;
+  private ServiceProcess(Path root, Process process) {
+    this.root = root;
     this.process = process;
   }
 
@@ -43,13 +43,19 @@ public final class ServiceProcess implements AutoCloseable {
     return List.of(java, "-jar", jar);
   }
 
-  public static Path stateDirectory(Path gitCommonDir) {
-    return gitCommonDir.resolve("spec-kitty-write-service");
+  /** The state directory the tests name with {@code --state-dir}: {@code <root>/spec-kitty-write-service}. */
+  public static Path stateDirectory(Path root) {
+    return root.resolve("spec-kitty-write-service");
+  }
+
+  /** {@code --root <root> --state-dir <root>/spec-kitty-write-service}, both absolute. */
+  public static List<String> serveFlags(Path root) {
+    return List.of("--root", root.toAbsolutePath().toString(), "--state-dir", stateDirectory(root).toAbsolutePath().toString());
   }
 
   /** Starts the service the way the launcher does: it creates the state directory 0700 and opens the log for appending first. */
-  public static ServiceProcess launch(Path gitCommonDir, String... extraArgs) throws IOException {
-    Path state = stateDirectory(gitCommonDir);
+  public static ServiceProcess launch(Path root, String... extraArgs) throws IOException {
+    Path state = stateDirectory(root);
     if (!Files.isDirectory(state)) {
       Files.createDirectory(state);
       if (state.getFileSystem().supportedFileAttributeViews().contains("posix")) {
@@ -58,18 +64,17 @@ public final class ServiceProcess implements AutoCloseable {
     }
     List<String> command = new ArrayList<>(argvPrefix());
     command.add("serve");
-    command.add("--git-common-dir");
-    command.add(gitCommonDir.toAbsolutePath().toString());
+    command.addAll(serveFlags(root));
     command.addAll(List.of(extraArgs));
-    return start(gitCommonDir, command);
+    return start(root, command);
   }
 
-  public static ServiceProcess start(Path gitCommonDir, List<String> command) throws IOException {
-    return start(gitCommonDir, command, java.util.Map.of(), null);
+  public static ServiceProcess start(Path root, List<String> command) throws IOException {
+    return start(root, command, java.util.Map.of(), null);
   }
 
   /** As {@link #start(Path, List)}, with extra environment variables and a working directory (null: inherited). */
-  public static ServiceProcess start(Path gitCommonDir, List<String> command, java.util.Map<String, String> environment, Path workingDirectory) throws IOException {
+  public static ServiceProcess start(Path root, List<String> command, java.util.Map<String, String> environment, Path workingDirectory) throws IOException {
     ProcessBuilder builder = new ProcessBuilder(command);
     builder.environment().putAll(environment);
     if (workingDirectory != null) {
@@ -79,15 +84,15 @@ public final class ServiceProcess implements AutoCloseable {
       builder.environment().remove(variable);
     }
     builder.redirectInput(ProcessBuilder.Redirect.from(nullDevice()));
-    Path log = stateDirectory(gitCommonDir).resolve("service.log");
-    if (Files.isDirectory(stateDirectory(gitCommonDir))) {
+    Path log = stateDirectory(root).resolve("service.log");
+    if (Files.isDirectory(stateDirectory(root))) {
       builder.redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()));
       builder.redirectError(ProcessBuilder.Redirect.appendTo(log.toFile()));
     } else {
       builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
       builder.redirectError(ProcessBuilder.Redirect.DISCARD);
     }
-    return new ServiceProcess(gitCommonDir, builder.start());
+    return new ServiceProcess(root, builder.start());
   }
 
   private static java.io.File nullDevice() {
@@ -95,11 +100,11 @@ public final class ServiceProcess implements AutoCloseable {
   }
 
   public Path endpointFile() {
-    return stateDirectory(gitCommonDir).resolve("endpoint.json");
+    return stateDirectory(root).resolve("endpoint.json");
   }
 
   public String log() throws IOException {
-    Path log = stateDirectory(gitCommonDir).resolve("service.log");
+    Path log = stateDirectory(root).resolve("service.log");
     return Files.exists(log) ? Files.readString(log) : "";
   }
 

@@ -344,7 +344,7 @@ schema: its siblings first, then the schema root. A path segment that is not a p
 of the node it is on steps through that node's array items or its map value schema, up
 to three steps per segment, so `workPackages.wpId` resolves through the array's items.
 `Schema.property`
-(`MissionHead.createdAt`) names a property of another schema of the same module.
+(`MissionIdentity.createdAt`) names a property of another schema of the same module.
 Free text, an empty rule, empty or missing inputs and an input that does not resolve
 are each a failure.
 

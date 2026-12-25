@@ -39,7 +39,6 @@ import org.speckitty.missionstatus.domain.model.MissionEvent;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
-import org.speckitty.missionstatus.domain.model.TailClassification;
 import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.overview.InvalidInstantException;
 import org.speckitty.missionstatus.domain.readmodel.overview.Instants;
@@ -210,12 +209,14 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
 
   /**
    * The whole log of a resolved Mission for a route that serves its rows: read on every call (the cache keeps snapshots, not rows). Unlike the
-   * overview, an unreadable log is refused: there are no rows to serve in its place. A vanished Mission is {@code notFound}.
+   * overview, an unreadable log is refused: there are no rows to serve in its place. A vanished Mission is {@code notFound}. Its complete
+   * lines only: an unterminated last line is not yet written.
    */
   private List<LedgerLine> wholeLedger(Resolved resolved, java.util.function.Supplier<RuntimeException> notFound) {
-    LedgerRead read;
     try {
-      read = source.readLedger(resolved.ref(), source.stampLedger(resolved.ref()));
+      // an unterminated last line is not yet written (an append may be in flight in the write service): it is not a line, so the rows
+      // before it are served and it is neither served nor refused (#404)
+      return source.readLedger(resolved.ref(), source.stampLedger(resolved.ref())).lines();
     } catch (SourceFault fault) {
       throw switch (fault.kind()) {
         case VANISHED -> notFound.get();
@@ -223,13 +224,6 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         case PATH_REFUSED, META_UNPARSEABLE, LEDGER_UNREADABLE -> refuse(DiagnosticCode.LEDGER_UNREADABLE, resolved.mid8(), null);
       };
     }
-    if (read.tail() == TailClassification.NON_WHITESPACE) {
-      StatusReducer.refusal(read.lines()).ifPresent(refused -> {
-        throw refuse(codeOf(refused.reason()), resolved.mid8(), lineOf(refused.reason(), refused.lineNumber()));
-      });
-      throw refuse(DiagnosticCode.LEDGER_TORN_TAIL, resolved.mid8(), null);
-    }
-    return read.lines();
   }
 
   // ---- changes and streams ---------------------------------------------------------------------------------------------------
@@ -260,7 +254,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       if (cursor.isEmpty()) {
         return new ChangeBatch(List.of(), ProjectionCache.cursorOf(whole));
       }
-      Resume.Result resumed = Resume.from(source, resolved.ref(), resolved.meta().missionId(), cursor.get());
+      Resume.Result resumed = Resume.from(source, resolved.ref(), resolved.missionId(), cursor.get());
       if (resumed.unparseable()) {
         throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8(), null);
       }
@@ -314,7 +308,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     }
   }
 
-  private record Resolved(MissionRef ref, MissionMeta meta, String mid8) {}
+  private record Resolved(MissionRef ref, MissionId missionId, String mid8) {}
 
   /**
    * Whether the Mission's log is an Events 12 log, the one verdict the overview, the scoped connect and a new stream watch share: a
@@ -337,42 +331,59 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
 
   /**
    * The Mission a per-Mission request names: its id and the Mission directory the caller names (Operator ruling of 25 December 2026, "The
-   * caller passes the ledger path"). The directory must hold a {@code meta.json} whose {@code mission_id} is the id asked for, and its log
-   * must be openable; no other directory is looked at. Anything else is an unknown Mission, except a {@code meta.json} that cannot be read
-   * (its own row).
+   * caller passes the ledger path"), under the configured project root. The directory must be there, inside the root and no link, and
+   * its log openable; the log's rows then decide whose it is (spec-kitty-events#404, "From the rows"): a row whose {@code mission_id} is
+   * another Mission's makes it an unknown Mission, and an empty or absent log has nothing to contradict. No {@code meta.json} is read and
+   * no other directory is looked at. The rows' Missions are kept under the log's stamp, so an unchanged log is read once for it, and the
+   * Events 12 verdict is judged from the same read.
    */
   private Resolved locate(MissionId id, MissionDirectory directory) {
     MissionRef ref = new MissionRef(directory.path());
-    MissionMeta meta;
+    String mid8 = id.mid8();
+    LedgerStamp stamp;
     try {
-      meta = source.readMeta(ref);
+      stamp = source.stampLedger(ref);
     } catch (SourceFault fault) {
       switch (fault.kind()) {
-        case VANISHED -> {}
-        case PATH_REFUSED -> note(DiagnosticCode.PATH_REFUSED, Diagnostic.NONE);
-        case META_UNPARSEABLE -> throw refuse(DiagnosticCode.META_UNPARSEABLE, Diagnostic.NONE, null);
-        case DIR_UNREADABLE, LEDGER_UNREADABLE -> throw refuse(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null);
+        case VANISHED -> throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
+        case PATH_REFUSED -> {
+          // a Mission directory or log that is a link, or that leaves the root, is no Mission of this root
+          note(DiagnosticCode.PATH_REFUSED, Diagnostic.NONE);
+          throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
+        }
+        case DIR_UNREADABLE -> throw refuse(DiagnosticCode.MISSION_DIR_UNREADABLE, mid8, null);
+        case META_UNPARSEABLE, LEDGER_UNREADABLE -> throw refuse(DiagnosticCode.LEDGER_UNREADABLE, mid8, null);
       }
-      throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
+      throw fault;
     }
-    if (!meta.missionId().equals(id)) {
-      throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
+    Set<String> named;
+    Optional<Set<String>> known = cache.missionIds(ref, stamp);
+    if (known.isPresent()) {
+      named = known.get();
+    } else {
+      List<LedgerLine> lines;
+      try {
+        lines = source.readLedger(ref, stamp).lines();
+      } catch (SourceFault fault) {
+        throw ledgerFault(fault, mid8);
+      }
+      named = cache.named(ref, stamp, lines);
+      if (cache.events12(ref, stamp).isEmpty()) {
+        Optional<UnreducibleLedgerException> refused = StatusReducer.refusal(lines);
+        cache.judged(ref, stamp, refused.isPresent() && refused.get().reason() == MalformedReason.EVENTS_12);
+      }
     }
-    return probed(new Resolved(ref, meta, meta.missionId().mid8()));
+    for (String recorded : named) {
+      if (!recorded.equals(id.value())) {
+        throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
+      }
+    }
+    return new Resolved(ref, id, mid8);
   }
 
   /** The code of a log the reducer cannot read: an Events 12 log has its own. */
   private static DiagnosticCode codeOf(MalformedReason reason) {
     return reason == MalformedReason.EVENTS_12 ? DiagnosticCode.EVENTS_12_LOG : DiagnosticCode.LEDGER_UNPARSEABLE;
-  }
-
-  private Resolved probed(Resolved resolved) {
-    try {
-      source.stampLedger(resolved.ref());
-      return resolved;
-    } catch (SourceFault fault) {
-      throw ledgerFault(fault, resolved.mid8());
-    }
   }
 
   /** A fault of the ledger at connect time: a vanished Mission is plainly unknown, the rest is a 500 with the row's code. */
@@ -466,6 +477,8 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         return hit.get();
       }
       read = source.readLedger(ref, stamp);
+      // the Missions its rows name, so that a scoped route on the unchanged log does not read it again (#404)
+      cache.named(ref, stamp, read.lines());
     } catch (SourceFault fault) {
       if (fault.kind() == SourceFault.Kind.LEDGER_UNREADABLE || fault.kind() == SourceFault.Kind.PATH_REFUSED) {
         note(DiagnosticCode.LEDGER_UNREADABLE, mid8);
@@ -483,9 +496,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       }
       throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, lineOf(malformed.reason(), malformed.lineNumber()));
     }
-    if (read.tail() == TailClassification.NON_WHITESPACE) {
-      throw refuse(DiagnosticCode.LEDGER_TORN_TAIL, mid8, null);
-    }
+    // an unterminated last line is not yet written (an append may be in flight): the overview is of the complete lines (#404)
     StatusSnapshot snapshot = cache.reduce(read.lines());
     RecordView view = projected(OverviewDeriver.view(snapshot, ProjectionCache.cursorOf(read.lines())), mid8);
     return cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, view));

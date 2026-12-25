@@ -65,7 +65,7 @@ class RequestsFileTest {
     List<String> codes = requests.allRequests().stream().map(SmokeRequests.Request::expectedProblemCode).filter(c -> c != null).toList();
     assertThat(codes)
         .contains("invalid_page_cursor", "negative", "misaligned", "cursor_without_mission", "out_of_range", "content_mismatch")
-        .contains("ledger_unparseable", "ledger_torn_tail");
+        .contains("ledger_unparseable");
     assertThat(requests.allRequests()).anySatisfy(r -> assertThat(r.expectedStatus()).isEqualTo(404));
     assertThat(requests.allRequests()).anySatisfy(r -> assertThat(r.path()).isEqualTo("/api/v1/openapi.yaml"));
     assertThat(requests.allRequests()).anySatisfy(r -> assertThat(r.stream()).isNotNull());

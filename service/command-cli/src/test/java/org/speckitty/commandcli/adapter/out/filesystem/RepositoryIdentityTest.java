@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.commandcli.domain.service.RepositoryId;
 
-/** The repository identity matches core's {@code repository_id(gcd) = sha256(gcd.resolve().as_posix())}. */
+/** The root's identity is {@code sha256(root.resolve().as_posix())}, the digest a Python launcher computes (#404: of the root, no longer the git common dir). */
 @Tag("native")
 class RepositoryIdentityTest {
 

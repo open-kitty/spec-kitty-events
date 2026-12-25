@@ -4,7 +4,9 @@ required: false
 description: >-
   With missionId, the Mission directory whose status log the stream reads, relative to the project root:
   the caller names the ledger, the service resolves no layout. Required with missionId and refused
-  without it; either without the other, or a value not of the form, is 400 invalid_mission_directory. An
-  unscoped stream follows the Mission directories the listing names.
+  without it; either without the other, or a value not of the form, is 400 invalid_mission_directory. A
+  directory that does not exist under the root, or whose log holds a row of another Mission, is an
+  unknown Mission. An unscoped stream follows the Mission directories the listing names (its
+  kitty-specs/ enumeration is kept, pending an architectural decision; spec-kitty-events#404).
 schema:
   $ref: ../schemas/MissionDirectory.yaml

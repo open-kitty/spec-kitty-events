@@ -94,14 +94,47 @@ class RefusalRowsTest {
     }
   }
 
+  /**
+   * L4 and L4b (#404): an unterminated last line is not yet written (the write service may be appending to the log in another process),
+   * so both pages serve the terminated rows, exactly as for the log without that line, and write no diagnostic. The negative: a row
+   * that is terminated is served, so the tail is left out because it is unterminated, not because of what it holds.
+   */
   @Test
-  void l4AnUnparseableTornTailIsA500OnBothRoutes() {
-    bothRoutesRefuse(pairSpec(RouteSupport.moves(1, 2) + "{\"actor\":\"claude\",\"at\":\"2026-09-01T10:10:"), "ledger_torn_tail");
+  void l4AnUnparseableUnterminatedTailIsNotYetWrittenOnBothRoutes() {
+    servedAsWithoutTheTail(RouteSupport.moves(1, 2), "{\"actor\":\"claude\",\"at\":\"2026-09-01T10:10:");
   }
 
   @Test
-  void l4bAParseableUnterminatedTailIsA500OnBothRoutes() {
-    bothRoutesRefuse(pairSpec(RouteSupport.moves(1, 2) + Rows.status(Rows.id(9), "2026-09-01T10:10:00Z", "WP09", "planned", "claimed").stripTrailing()), "ledger_torn_tail");
+  void l4bAParseableUnterminatedTailIsNotYetWrittenOnBothRoutes() {
+    String row = Rows.status(Rows.id(9), "2026-09-01T10:10:00Z", "WP09", null, "claimed");
+    servedAsWithoutTheTail(RouteSupport.moves(1, 2), row.stripTrailing());
+    // the control: the same row, terminated, is a row of the log
+    try (HttpHarness server = HttpHarness.start(recorded(pairSpec(RouteSupport.moves(1, 2) + row)))) {
+      assertThat(alpha(server.get("/api/v1/missions")).get("transitionCount").asInt()).isEqualTo(3);
+    }
+  }
+
+  private void servedAsWithoutTheTail(String terminated, String tail) {
+    JsonNode without;
+    try (HttpHarness server = HttpHarness.start(recorded(pairSpec(terminated)))) {
+      without = alpha(server.get("/api/v1/missions"));
+    }
+    FilesystemFixtureFactory.Built built = recorded(pairSpec(terminated + tail));
+    try (HttpHarness server = HttpHarness.start(built)) {
+      for (String path : new String[] {"/api/v1/missions?pageSize=1", "/api/v1/missions"}) {
+        HttpHarness.Response response = server.get(path);
+        assertThat(response.status()).as(path).isEqualTo(200);
+      }
+      JsonNode with = alpha(server.get("/api/v1/missions"));
+      assertThat(with.get("ledger").asString()).isEqualTo("read");
+      assertThat(with).as("the unterminated line is neither served nor counted, and the cursor stays before it").isEqualTo(without);
+      assertThat(built.diagnostics()).isEmpty();
+    }
+  }
+
+  private static JsonNode alpha(HttpHarness.Response response) {
+    assertThat(response.status()).isEqualTo(200);
+    return RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("slug").asString().equals("alpha")).findFirst().orElseThrow();
   }
 
   @Test

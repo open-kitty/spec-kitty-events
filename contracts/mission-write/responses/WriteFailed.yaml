@@ -1,5 +1,5 @@
 description: >-
-  The write failed after it was accepted (500): the append, its verification or the status commit failed, or the coordination surface is unreadable. Nothing is acknowledged.
+  The write failed after it was accepted (500): the append or its verification failed. Nothing is acknowledged.
 content:
   application/problem+json:
     schema:

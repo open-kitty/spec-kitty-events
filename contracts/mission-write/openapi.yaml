@@ -6,8 +6,9 @@ info:
   description: >-
     The contract between the CLI's EventBridge client and the resident write service of one
     repository (ADR 2026-10-22-1, ADR 2026-10-27-1). The service listens on 127.0.0.1 only, on a
-    random port that it writes, with a random bearer token, to an endpoint file in the git common
-    dir. The service is a ledger: it records, and does not adjudicate (Operator ruling "Ledger checks
+    random port that it writes, with a random bearer token, to an endpoint file in the state
+    directory its launcher names. It writes the ledgers under the root it was started on, at the
+    Mission directory each request names, and runs no git (spec-kitty-events#404). The service is a ledger: it records, and does not adjudicate (Operator ruling "Ledger checks
     only", 25 December 2026; wayfinder ADR-0008 section 3). It reads and writes Events 13 logs only
     (spec-kitty-events 13.0.0): a transition row must carry a definition, and a log that holds a
     transition row without one, an Events 12 log, is refused (EVENTS_12_LOG). Every row,
@@ -34,8 +35,8 @@ components:
       type: http
       scheme: bearer
       description: >-
-        The random token the service wrote to its endpoint file (mode 0600 in a 0700 directory of the
-        git common dir). It is never logged and never echoed in a body.
+        The random token the service wrote to its endpoint file (mode 0600 in its 0700 state
+        directory). It is never logged and never echoed in a body.
 security:
   - writeToken: []
 paths:

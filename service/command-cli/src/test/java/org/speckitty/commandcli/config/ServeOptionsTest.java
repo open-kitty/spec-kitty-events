@@ -14,54 +14,66 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** The command line of LAUNCHER.md: {@code serve --git-common-dir <abs> [--idle-timeout <seconds>]} (FR-001). */
+/** The command line of LAUNCHER.md: {@code serve --root <abs> --state-dir <abs> [--idle-timeout <seconds>]} (FR-001, #404). */
 @Tag("native")
 class ServeOptionsTest {
 
-  @TempDir Path gcd;
+  @TempDir Path root;
+
+  private String state() {
+    return root.resolve("state").toString();
+  }
 
   @Test
   void parsesTheLauncherCommandLineWithTheDefaultIdleTimeout() {
-    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--git-common-dir", gcd.toString()});
+    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--root", root.toString(), "--state-dir", state()});
 
-    assertThat(options.gitCommonDir()).isEqualTo(gcd.toAbsolutePath());
+    assertThat(options.root()).isEqualTo(root.toAbsolutePath());
+    assertThat(options.stateDirectory()).isEqualTo(Path.of(state()));
     assertThat(options.idleTimeout()).isEqualTo(Duration.ofSeconds(1800));
   }
 
   @Test
   void parsesAnExplicitIdleTimeoutAndTheEqualsForm() {
-    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--git-common-dir=" + gcd, "--idle-timeout", "2"});
+    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--root=" + root, "--state-dir=" + state(), "--idle-timeout", "2"});
 
-    assertThat(options.gitCommonDir()).isEqualTo(gcd.toAbsolutePath());
+    assertThat(options.root()).isEqualTo(root.toAbsolutePath());
     assertThat(options.idleTimeout()).isEqualTo(Duration.ofSeconds(2));
   }
 
   @Test
-  void acceptsTheIdleTimeoutBeforeTheGitCommonDir() {
-    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--idle-timeout=60", "--git-common-dir", gcd.toString()});
+  void acceptsTheFlagsInAnyOrder() {
+    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--idle-timeout=60", "--state-dir", state(), "--root", root.toString()});
 
     assertThat(options.idleTimeout()).isEqualTo(Duration.ofSeconds(60));
+    assertThat(options.root()).isEqualTo(root.toAbsolutePath());
   }
 
   static Stream<Arguments> refused() {
     return Stream.of(
         Arguments.of("no arguments", new String[] {}),
-        Arguments.of("no subcommand", new String[] {"--git-common-dir", "/tmp"}),
-        Arguments.of("unknown subcommand", new String[] {"run", "--git-common-dir", "/tmp"}),
-        Arguments.of("no git common dir", new String[] {"serve"}),
-        Arguments.of("flag without value", new String[] {"serve", "--git-common-dir"}),
-        Arguments.of("empty value", new String[] {"serve", "--git-common-dir="}),
-        Arguments.of("relative path", new String[] {"serve", "--git-common-dir", "relative/.git"}),
-        Arguments.of("drive-letter path on POSIX", new String[] {"serve", "--git-common-dir", "C:relative"}),
-        Arguments.of("unknown flag", new String[] {"serve", "--git-common-dir", "/tmp", "--port", "1"}),
-        Arguments.of("positional extra", new String[] {"serve", "--git-common-dir", "/tmp", "extra"}),
-        Arguments.of("repeated flag", new String[] {"serve", "--git-common-dir", "/tmp", "--git-common-dir", "/tmp"}),
-        Arguments.of("zero idle timeout", new String[] {"serve", "--git-common-dir", "/tmp", "--idle-timeout", "0"}),
-        Arguments.of("negative idle timeout", new String[] {"serve", "--git-common-dir", "/tmp", "--idle-timeout", "-5"}),
-        Arguments.of("signed idle timeout", new String[] {"serve", "--git-common-dir", "/tmp", "--idle-timeout", "+5"}),
-        Arguments.of("fractional idle timeout", new String[] {"serve", "--git-common-dir", "/tmp", "--idle-timeout", "1.5"}),
-        Arguments.of("overflowing idle timeout", new String[] {"serve", "--git-common-dir", "/tmp", "--idle-timeout", "99999999999999999999"}),
-        Arguments.of("repeated idle timeout", new String[] {"serve", "--git-common-dir", "/tmp", "--idle-timeout", "1", "--idle-timeout", "2"}));
+        Arguments.of("no subcommand", new String[] {"--root", "/tmp", "--state-dir", "/tmp/s"}),
+        Arguments.of("unknown subcommand", new String[] {"run", "--root", "/tmp", "--state-dir", "/tmp/s"}),
+        Arguments.of("no root", new String[] {"serve", "--state-dir", "/tmp/s"}),
+        Arguments.of("no state directory", new String[] {"serve", "--root", "/tmp"}),
+        Arguments.of("the retired git common dir", new String[] {"serve", "--git-common-dir", "/tmp"}),
+        Arguments.of("flag without value", new String[] {"serve", "--state-dir", "/tmp/s", "--root"}),
+        Arguments.of("empty value", new String[] {"serve", "--root=", "--state-dir", "/tmp/s"}),
+        Arguments.of("relative root", new String[] {"serve", "--root", "relative", "--state-dir", "/tmp/s"}),
+        Arguments.of("relative state directory", new String[] {"serve", "--root", "/tmp", "--state-dir", "relative"}),
+        Arguments.of("drive-letter path on POSIX", new String[] {"serve", "--root", "C:relative", "--state-dir", "/tmp/s"}),
+        Arguments.of("unknown flag", new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "--port", "1"}),
+        Arguments.of("positional extra", new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "extra"}),
+        Arguments.of("repeated root", new String[] {"serve", "--root", "/tmp", "--root", "/tmp", "--state-dir", "/tmp/s"}),
+        Arguments.of("repeated state directory", new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "--state-dir", "/tmp/s"}),
+        Arguments.of("zero idle timeout", new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "--idle-timeout", "0"}),
+        Arguments.of("negative idle timeout", new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "--idle-timeout", "-5"}),
+        Arguments.of("signed idle timeout", new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "--idle-timeout", "+5"}),
+        Arguments.of("fractional idle timeout", new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "--idle-timeout", "1.5"}),
+        Arguments.of("overflowing idle timeout",
+            new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "--idle-timeout", "99999999999999999999"}),
+        Arguments.of("repeated idle timeout",
+            new String[] {"serve", "--root", "/tmp", "--state-dir", "/tmp/s", "--idle-timeout", "1", "--idle-timeout", "2"}));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -71,26 +83,26 @@ class ServeOptionsTest {
   }
 
   @Test
-  void refusesAGitCommonDirThatIsNotADirectory() throws Exception {
-    Path file = Files.createFile(gcd.resolve("not-a-dir"));
+  void refusesARootThatIsNotADirectory() throws Exception {
+    Path file = Files.createFile(root.resolve("not-a-dir"));
 
-    assertThatThrownBy(() -> ServeOptions.parse(new String[] {"serve", "--git-common-dir", file.toString()}))
+    assertThatThrownBy(() -> ServeOptions.parse(new String[] {"serve", "--root", file.toString(), "--state-dir", state()}))
         .isInstanceOf(UsageException.class)
         .hasMessageContaining("not a directory");
   }
 
   @Test
-  void refusesAGitCommonDirThatDoesNotExist() {
-    Path missing = gcd.resolve("missing");
+  void refusesARootThatDoesNotExist() {
+    Path missing = root.resolve("missing");
 
-    assertThatThrownBy(() -> ServeOptions.parse(new String[] {"serve", "--git-common-dir", missing.toString()}))
+    assertThatThrownBy(() -> ServeOptions.parse(new String[] {"serve", "--root", missing.toString(), "--state-dir", state()}))
         .isInstanceOf(UsageException.class)
         .hasMessageContaining("not a directory");
   }
 
   @Test
   void theUsageMessageNamesNoPathItWasGiven() {
-    assertThatThrownBy(() -> ServeOptions.parse(new String[] {"serve", "--git-common-dir", "/secret/place/x", "--bogus"}))
+    assertThatThrownBy(() -> ServeOptions.parse(new String[] {"serve", "--root", "/secret/place/x", "--bogus"}))
         .isInstanceOf(UsageException.class)
         .message()
         .doesNotContain("/secret/place");

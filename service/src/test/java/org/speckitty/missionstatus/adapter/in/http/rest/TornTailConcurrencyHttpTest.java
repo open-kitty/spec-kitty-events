@@ -24,9 +24,10 @@ import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 import tools.jackson.databind.JsonNode;
 
 /**
- * AC-4d, the HTTP leg: while a writer appends to a Mission's ledger, every 200 body carries ONE prefix of complete lines of the FINAL
- * log (eventCount, stateCounts, lastEventId and streamCursor all from the same prefix), and every other answer is the L4 or L4b
- * Problem. A latch-controlled writer makes the L4 stage, the L4b stage and the completed row separate reads.
+ * AC-4d, the HTTP leg: while a writer appends to a Mission's ledger, every answer is 200 and its body carries ONE prefix of complete
+ * lines of the FINAL log (eventCount, stateCounts, lastEventId and streamCursor all from the same prefix). An unterminated last line is
+ * not yet written (#404: the write service appends in another process), so it is never served, counted or refused. A latch-controlled
+ * writer makes the half row, the whole row without its newline and the completed row separate reads.
  */
 class TornTailConcurrencyHttpTest {
 
@@ -79,7 +80,7 @@ class TornTailConcurrencyHttpTest {
 
   @Test
   @Timeout(120)
-  void freeRunningAppendsNeverServeAMixedOrHalfReadPrefix() throws Exception {
+  void freeRunningAppendsAreAlwaysServedAsOneCompletePrefix() throws Exception {
     List<String> rows = lines();
     List<JsonNode> expected = expectedTuples(rows);
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromSpec(spec(""));
@@ -100,20 +101,15 @@ class TornTailConcurrencyHttpTest {
               }
             });
     int served = 0;
-    int refused = 0;
     int calls = 0;
     try (HttpHarness server = HttpHarness.start(built)) {
       writer.start();
       while (calls < 200 || !done.get()) {
         HttpHarness.Response response = server.get("/api/v1/missions");
         calls++;
-        if (response.status() == 200) {
-          assertThat(expected).as("the served tuple is the tuple of one prefix of the final log").contains(alphaTuple(response));
-          served++;
-        } else {
-          RouteSupport.assertProblem(response, 500, "ledger_torn_tail", built);
-          refused++;
-        }
+        assertThat(response.status()).as("an append in flight is never refused").isEqualTo(200);
+        assertThat(expected).as("the served tuple is the tuple of one prefix of the final log").contains(alphaTuple(response));
+        served++;
       }
       writer.join();
       assertThat(alphaTuple(server.get("/api/v1/missions"))).isEqualTo(expected.get(ROWS));
@@ -137,11 +133,11 @@ class TornTailConcurrencyHttpTest {
       assertThat(alphaTuple(server.get("/api/v1/missions"))).isEqualTo(expected.get(base));
 
       append(ledger, body.substring(0, body.length() / 2));
-      RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "ledger_torn_tail", built);
+      assertThat(alphaTuple(server.get("/api/v1/missions"))).as("a half row is not yet written").isEqualTo(expected.get(base));
       stages.add("L4 half row");
 
       append(ledger, body.substring(body.length() / 2));
-      RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "ledger_torn_tail", built);
+      assertThat(alphaTuple(server.get("/api/v1/missions"))).as("a whole row without its newline is not yet written").isEqualTo(expected.get(base));
       stages.add("L4b whole row without newline");
 
       append(ledger, "\n");

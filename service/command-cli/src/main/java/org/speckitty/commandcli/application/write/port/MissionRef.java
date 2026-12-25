@@ -1,8 +1,4 @@
 package org.speckitty.commandcli.application.write.port;
 
-/** The Mission directory verified by the catalog, relative to the repository root checkout. */
-public record MissionRef(String missionId, String directory, boolean coordinationRouted) {
-  public MissionRef(String missionId, String directory) {
-    this(missionId, directory, false);
-  }
-}
+/** The Mission a request names and its directory, the real path relative to the root's real path, where its status log is. */
+public record MissionRef(String missionId, String directory) {}

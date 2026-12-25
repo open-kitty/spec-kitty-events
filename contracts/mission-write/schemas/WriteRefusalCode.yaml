@@ -1,47 +1,27 @@
 title: WriteRefusalCode
 description: >-
   The code of a write-service refusal. A code that names an existing CLI refusal is the string
-  the CLI raises today, verbatim, so moving a checkout_append write into the service changes no
-  code a user sees; the protocol-only codes have no CLI counterpart. A coordination write changes
-  codes on purpose: the CLI's coordination-worktree codes retire with the worktree, and the
-  coordination_ref_commit codes replace them (ADR-0007). Written as one constant per code because the
-  values are UPPER_SNAKE. The status each code fixes is stated in WriteRefusal.
+  the CLI raises today, verbatim; the protocol-only codes have no CLI counterpart. The service
+  appends to the ledger the caller names and models no Git commit, branch or publication, so no
+  code refuses a placement, a destination ref or a commit (spec-kitty-events#404: the
+  coordination_ref_commit codes of ADR-0007 are removed). Written as one constant per code because
+  the values are UPPER_SNAKE. The status each code fixes is stated in WriteRefusal.
 type: string
 oneOf:
   - const: TRANSITION_REJECTED
-    description: '409. The transition row does not continue the record; the type names the reason (stale_from_lane). No lifecycle rule is judged. The CLI''s orchestrator-api code for a TransitionError.'
+    description: '409. The transition row does not continue the record; the type names the reason (stale_from_lane: the row''s from_lane is not the state the record holds for its work package, or the row does not come after its last transition row). No lifecycle rule is judged. Nothing was written. The record moved on since the caller read it, so a client re-reads the record and decides again; it never retries the same row, which is refused the same way. The CLI''s orchestrator-api code for a TransitionError.'
   - const: EVENTS_12_LOG
     description: '409. Protocol-only. The Mission''s status event log holds a transition row without a definition: it was written for Events 12. This service reads and writes Events 13 logs only, so it neither appends to nor repairs such a log, and writes nothing; the detail says to use service-v0.1.0-rc.5, the last write service release that serves Events 12, for that Mission.'
   - const: MISSION_NOT_FOUND
-    description: '404. No Mission of the repository has this missionId.'
+    description: '404. The Mission directory the request names does not exist under the service''s root, or its status event log holds a row whose mission_id is not missionId (the ledger is another Mission''s). Mission identity is read from the ledger''s rows only, never from meta.json or a directory scan; an empty or absent log has nothing to contradict (spec-kitty-events#404). Nothing was written.'
   - const: STATUS_LOCK_HELD
-    description: '409. The per-Mission status lock is held by another writer (a CLI writer during the strangler) beyond the wait budget.'
+    description: '409. The ledger''s own lock (<missionDirectory>/status.events.jsonl.lock) is held by another writer of the same ledger beyond the wait budget. Nothing was written.'
   - const: BOOKKEEPING_DOUBLE_EVENT_ID
     description: '409. The request repeats an event_id inside one unit or batch.'
-  - const: COORDINATION_REF_MOVED
-    description: '409. Protocol-only. The coordination branch moved between the read of its tip and the compare-and-swap update of the ref, so another writer committed to it; nothing is written and the service does not retry (ADR-0007). Provisional until migration step 4 serves the surface.'
-  - const: COORDINATION_REF_CHECKED_OUT
-    description: '409. Protocol-only. The coordination branch is checked out in a worktree of the repository, so a commit to its ref would leave that checkout behind; nothing is written (ADR-0007). Provisional until migration step 4 serves the surface.'
-  - const: PROTECTED_BRANCH_REFUSED
-    description: '422. The write would commit to a protected branch.'
-  - const: DESTINATION_REF_NOT_FOUND
-    description: '422. The destination branch does not exist locally.'
-  - const: DESTINATION_REF_INVALID_SHAPE
-    description: '422. The destination ref is empty, padded, fully qualified or starts with a dash or a slash.'
-  - const: DESTINATION_REF_NOT_LOCAL
-    description: '422. The destination branch exists only as a remote-tracking ref.'
-  - const: COORDINATION_BRANCH_DELETED
-    description: '422. The Mission''s recorded coordination branch (the destinationRef of a coordination_ref_commit) no longer exists.'
-  - const: OWNED_MISSION_PATH_REFUSED
-    description: '422. The caller''s owned checkout does not hold the Mission of the request.'
-  - const: COORDINATION_LEDGER_UNREADABLE
-    description: '500. Protocol-only. The Mission''s event log in the tree of the coordination branch tip cannot be read or parsed, so the append cannot be judged against it; nothing is written (ADR-0007). Provisional until migration step 4 serves the surface.'
   - const: STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED
     description: '500. The append, or its read-back verification, failed; the unit is not acknowledged. Also answers a torn tail (refused, not repaired), a log the write fold cannot reduce, and a failed write or sync after which the append was cut back.'
-  - const: BOOKKEEPING_COMMIT_FAILED
-    description: '500. The status commit of the unit failed and the append was cut.'
   - const: WRITE_LOCATION_UNVERIFIED
-    description: '422. Protocol-only. The service could not verify the missionDirectory and writeSurface of the request context against its own resolution. A coordination_ref_commit unit is refused before migration step 4, ahead of any Mission lookup. On checkout_append, also answers when checkout is not ., destinationRef is not null, or missionDirectory is not the directory of the Mission named by missionId. Provisional: the verification rule is open until write-location resolution moves into the service (ADR 2026-10-22-1 open question 2).'
+    description: '422. Protocol-only. The missionDirectory of the request context resolves, after every link is followed, outside the root the service was started on, or to something that is not a directory (spec-kitty-events#404). Nothing was written. The storage boundary is the configured root (Operator ruling of 25 December 2026).'
   - const: REQUEST_MALFORMED
     description: '400. Protocol-only. The body does not have the contract''s shape (an empty unit, more than 64 units, a missing field), or a row names another work package or Mission than the request. Also answers a row of the wrong kind for its position, a lane alias or non-canonical lane spelling, a non-finite number, and a session-time pair that cannot be subtracted. Also answers a transition row without a non-null definition (an Events 12 row, which the service does not write), a transition row whose at is not in the canonical UTC spelling or is more than five minutes ahead of the service clock, a referenced row whose definition or open state names are malformed, and an operational fact whose structure is not the package''s OperationalFactRow. Also answers a row the service could not read back: before appending, it decodes and re-folds the new rows with the log, and refuses JSON nesting beyond 256, an integer beyond 4300 digits, an actor object the fold cannot decode, or a unit the fold rejects; a batch unit gets this 400 with instance naming it.'
   - const: PROTOCOL_VERSION_UNSUPPORTED

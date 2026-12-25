@@ -7,7 +7,6 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.speckitty.commandcli.adapter.in.http.edge.OwnPortSource;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
@@ -23,14 +22,14 @@ import org.speckitty.commandcli.domain.service.WriteToken;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** A real temporary repository and the production HTTP application started against its git common dir. */
+/** A real temporary root and the production HTTP application started on it, with its state directory outside the root. */
 final class WriteRig implements AutoCloseable {
   static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
   static final String DIRECTORY = "kitty-specs/mission";
   static final String PRIOR_ID = "00000000000000000000000001";
 
   final Path repository;
-  final Path gitCommonDir;
+  final Path stateParent;
   final ServeRuntime runtime;
   final WriteToken token;
   Path missionDirectory;
@@ -41,19 +40,17 @@ final class WriteRig implements AutoCloseable {
   private WriteRig(Duration budget, java.util.function.Consumer<org.springframework.context.support.GenericApplicationContext> customizer)
       throws Exception {
     repository = Files.createTempDirectory("command-cli-write-repository");
-    run(repository, "git", "init", "--quiet");
-    gitCommonDir = repository.resolve(".git");
+    stateParent = Files.createTempDirectory("command-cli-write-state");
     missionDirectory = repository.resolve(DIRECTORY);
     Files.createDirectories(missionDirectory);
-    Files.writeString(missionDirectory.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
     Files.writeString(missionDirectory.resolve("status.events.jsonl"), priorPlannedLine());
-    StateDirectory directory = StateDirectory.prepare(gitCommonDir);
+    StateDirectory directory = StateDirectory.prepare(stateParent.resolve("spec-kitty-write-service"));
     serviceLock = ServiceLock.tryAcquire(directory).orElseThrow();
     SecureRandom random = new SecureRandom();
     token = WriteToken.mint(random);
     runtime = new ServeRuntime(
-        new ServeOptions(gitCommonDir, Duration.ofMinutes(5)), directory, serviceLock,
-        InstanceId.mint(System.currentTimeMillis(), random), token, RepositoryIdentity.of(gitCommonDir),
+        new ServeOptions(repository, directory.path(), Duration.ofMinutes(5)), directory, serviceLock,
+        InstanceId.mint(System.currentTimeMillis(), random), token, RepositoryIdentity.of(repository),
         "0.0.0-dev", ignored -> { });
     ServeRuntime.install(runtime);
     SpringApplicationBuilder application = new SpringApplicationBuilder(CommandCliApplication.class);
@@ -158,18 +155,23 @@ final class WriteRig implements AutoCloseable {
     }
   }
 
+  /** Every regular file under the root and the service's state directory, as relative path, size and modification time. */
   List<String> tree() {
-    try (Stream<Path> files = Files.walk(gitCommonDir)) {
-      return files.filter(Files::isRegularFile).sorted().map(path -> {
-        try {
-          return gitCommonDir.relativize(path) + " " + Files.size(path) + " " + Files.getLastModifiedTime(path).toMillis();
-        } catch (IOException exception) {
-          return gitCommonDir.relativize(path) + " ?";
-        }
-      }).toList();
-    } catch (IOException exception) {
-      throw new java.io.UncheckedIOException(exception);
+    List<String> files = new java.util.ArrayList<>();
+    for (Path base : List.of(repository, stateParent)) {
+      try (Stream<Path> paths = Files.walk(base)) {
+        paths.filter(Files::isRegularFile).sorted().forEach(path -> {
+          try {
+            files.add(base.getFileName() + "/" + base.relativize(path) + " " + Files.size(path) + " " + Files.getLastModifiedTime(path).toMillis());
+          } catch (IOException exception) {
+            files.add(base.getFileName() + "/" + base.relativize(path) + " ?");
+          }
+        });
+      } catch (IOException exception) {
+        throw new java.io.UncheckedIOException(exception);
+      }
     }
+    return files;
   }
 
   Path log() {
@@ -196,7 +198,6 @@ final class WriteRig implements AutoCloseable {
     missionId = id;
     missionDirectory = repository.resolve("kitty-specs").resolve(directory);
     Files.createDirectories(missionDirectory);
-    Files.writeString(missionDirectory.resolve("meta.json"), "{\"mission_id\":\"" + id + "\"}\n");
     if (initialLog == null) {
       Files.deleteIfExists(log());
     } else {
@@ -205,8 +206,8 @@ final class WriteRig implements AutoCloseable {
   }
 
   static String context() {
-    return "{\"actor\":\"java-jenny\",\"checkout\":\".\",\"missionDirectory\":\"" + DIRECTORY
-        + "\",\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
+    return "{\"actor\":\"java-jenny\",\"missionDirectory\":\"" + DIRECTORY
+        + "\"}";
   }
 
   static String claimRow(String eventId) {
@@ -304,19 +305,14 @@ final class WriteRig implements AutoCloseable {
     return context.getBean(OwnPortSource.class).port();
   }
 
-  private static void run(Path directory, String... command) throws Exception {
-    Process process = new ProcessBuilder(command).directory(directory.toFile()).redirectErrorStream(true).start();
-    if (!process.waitFor(30, TimeUnit.SECONDS) || process.exitValue() != 0) {
-      throw new IOException(String.join(" ", command) + " failed: " + new String(process.getInputStream().readAllBytes()));
-    }
-  }
-
   @Override
   public void close() throws Exception {
     context.close();
     serviceLock.close();
-    try (Stream<Path> paths = Files.walk(repository)) {
-      paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+    for (Path tree : List.of(repository, stateParent)) {
+      try (Stream<Path> paths = Files.walk(tree)) {
+        paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+      }
     }
   }
 }

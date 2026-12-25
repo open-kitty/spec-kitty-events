@@ -1,7 +1,8 @@
 # command-cli: the write service
 
 `command-cli` is the events domain's write service, the canonical event writer of core
-ADR 2026-10-22-1 (D-1). One resident process serves one git common dir. Core's launcher starts
+ADR 2026-10-22-1 (D-1). One resident process serves one root directory, its storage boundary
+([#404](https://github.com/open-kitty/spec-kitty-events/issues/404)). Core's launcher starts
 it, checks that it is ready, talks to it over loopback HTTP and stops it. It ships as a GraalVM
 native binary for linux-x64, linux-arm64 and windows-x64 and as a jar for Java 25 (the way a
 Mac runs it, [ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), on the
@@ -10,43 +11,53 @@ Mac runs it, [ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), on
 **State of this release.** The write core is built and served (#160, #161):
 
 - the durable status writer: one `O_APPEND` write of encoded JSON lines plus `fsync`, under the
-  Mission lock core's Python writer takes, with rollback and a torn-tail refusal;
+  ledger's own lock (`<ledger>.lock`, #404), with rollback and a torn-tail refusal;
 - the ledger checks, in `domain.authority`: the form of every row, the `at` gate and record
   continuity of every transition row, against the state the record holds as the package's reader
   folds the log (#380, Operator ruling "Ledger checks only", 25 December 2026);
 - the protocol edge and its typed body checks (`adapter.in.http.operations`), the write service
   (`application.write.WriteService`) and the durability acknowledgements.
 
-`checkout_append` is served. `coordination_ref_commit` is refused `422 WRITE_LOCATION_UNVERIFIED`
-before any Mission lookup until migration step 4, so `statusCommit` is null in every
-acknowledgement this release sends. The process contract and the protocol surface are unchanged:
-the launcher contract, the handshake, the health check, the request guard, the bearer token, the
-protocol version and the size cap, shutdown, idle exit and signal exit.
+**The caller names the ledger (#404).** The service is started on a root (`--root`) and writes the
+status log `status.events.jsonl` in the Mission directory each request names (`missionDirectory`,
+relative to the root), after a realpath and containment check; it runs no git and reads no
+`meta.json`, and it scans no `kitty-specs/`. Whose log it is comes from the log's rows: a row whose
+`mission_id` is another Mission's makes the request `404 MISSION_NOT_FOUND`. It models no Git
+commit or publication: the write surface, the destination branch and the status commit are gone
+from the contract (committing and publishing the log are the caller's). The handshake, the health
+check, the request guard, the bearer token, the protocol version and the size cap, shutdown, idle
+exit and signal exit are unchanged.
 
 The service is a ledger: it records, and does not adjudicate (wayfinder ADR-0008 §3). Which state
 may follow which, who may move a work package, and its dependencies and evidence are Core's to
 decide; the service runs no lane state machine, guard, claim rule or dependency gate, and reads no
 task file: a well-formed `wpId` is the work package's identity (Operator ruling, 25 December 2026),
-and the Mission is located by its `meta.json` alone. The write fold in `domain.authority.WriteFold` computes
+and the Mission's ledger is the one the caller names (#404). The write fold in `domain.authority.WriteFold` computes
 only what record continuity needs (the state held per work package and its last row), and it is
 separate from the read service's `StatusReducer` (spec constraint C-010).
 
 ## How to run
 
 ```bash
-java -jar build/libs/command-cli.jar serve --git-common-dir <absolute git common dir> [--idle-timeout <seconds>]
+java -jar build/libs/command-cli.jar serve --root <absolute directory> --state-dir <absolute path> [--idle-timeout <seconds>]
 ```
 
 The native binary takes the same arguments. That is the whole command line
 ([`contracts/mission-write/LAUNCHER.md`](../../contracts/mission-write/LAUNCHER.md)):
 
-- `--git-common-dir` is required. It must be absolute and an existing directory.
+- `--root` is required. It must be absolute and an existing directory: the storage boundary. Every
+  ledger the service writes is under its real path (taken once at startup). Core's launcher passes
+  its repository root, so the root covers the checkouts under it (`.worktrees/...`); a checkout
+  outside the root is refused (`422 WRITE_LOCATION_UNVERIFIED`).
+- `--state-dir` is required. It must be absolute; its parent must exist. It is the service's own
+  directory (lock, endpoint, log), one service per state directory. The service gives it no other
+  meaning; Core's launcher names `<gcd>/spec-kitty-write-service`, where it already reads the endpoint.
 - `--idle-timeout` is a positive number of seconds. The default is 1800.
 - Anything else exits 2 and publishes nothing.
 
 Startup runs in this order:
 
-1. **State directory.** The service prepares `<gcd>/spec-kitty-write-service/` with owner-only
+1. **State directory.** The service prepares the `--state-dir` directory with owner-only
    access (0700, or an owner-only ACL on Windows).
    - If the directory is a symbolic link or not a directory, the process exits 1.
 2. **Single-instance lock.** It takes `service.lock` in that directory for its whole life.
@@ -71,7 +82,7 @@ Every path is under `/api/v1`, the contract's server prefix
 
 | Operation | Answer |
 |---|---|
-| `GET /api/v1/handshake` | `protocolVersions` `[1]`, `serviceVersion`, `instanceId`, `repositoryId` (sha256 of the forward-slash real path of the git common dir) |
+| `GET /api/v1/handshake` | `protocolVersions` `[1]`, `serviceVersion`, `instanceId`, `repositoryId` (sha256 of the forward-slash real path of the root, #404) |
 | `GET /api/v1/health` | `status` `ready` or `draining`, `instanceId` |
 | `POST /api/v1/shutdown` | `202`, then drain and exit 0 |
 | `POST /api/v1/missions/{missionId}/work-package-transitions` | `201` `DurabilityAck` after one synced append, or a refusal |
@@ -122,7 +133,7 @@ every other refusal omits it.
 
 ## The write path
 
-Three operations reach the status log `<missionDirectory>/status.events.jsonl`:
+Three operations reach the status log `<root>/<missionDirectory>/status.events.jsonl`:
 
 | Operation | Body | What it writes |
 |---|---|---|
@@ -135,8 +146,8 @@ A unit has exactly the members `wpId`, `rows` and `context`. The body checks in
 cross-field and row rules: the members are exactly the schema's, a unit's `wpId` must match every
 row's `wp_id`, a transition row carries only persisted lane spellings and no `kind`, an
 annotation row carries `kind: annotation`, a `delta` with a non-empty value, and a number is
-finite. A batch's units must share `missionDirectory`, `writeSurface` and `destinationRef`,
-because a batch is one write (one commit, once the coordination surface is served).
+finite. The context is exactly `actor` and `missionDirectory`. A batch's units must share
+`missionDirectory`, because a batch is one append to one ledger.
 
 ### The checks, in order (FR-026)
 
@@ -149,20 +160,19 @@ them in this order:
    `400 PROTOCOL_VERSION_UNSUPPORTED`, `413 REQUEST_TOO_LARGE`, `503 SERVICE_DRAINING` or
    `400 REQUEST_MALFORMED`. The log codec's row check (`EventLogRowCodec.refusal`) also runs
    first inside the service and answers `400 REQUEST_MALFORMED`.
-2. **Surface.** `coordination_ref_commit` answers `422 WRITE_LOCATION_UNVERIFIED` here, before
-   any Mission lookup (ADR-0007 D-4; migration step 4 serves it).
-3. **Mission.** A root checkout the service cannot verify answers `422
-   WRITE_LOCATION_UNVERIFIED`; no `meta.json` with this `mission_id`, or more than one, answers
-   `404 MISSION_NOT_FOUND`.
-4. **Location.** `422 WRITE_LOCATION_UNVERIFIED` unless `checkout` is `.`, `destinationRef` is
-   null, `missionDirectory` resolves to the Mission's own directory under the verified root, and
-   the Mission is not coordination-routed. A separate-git-dir or submodule repository has no
-   verifiable root, so it answers here too.
+2. **Location** (#404). `missionDirectory` is resolved against the root: nothing there answers
+   `404 MISSION_NOT_FOUND`; a path that resolves, after every link is followed, outside the root's
+   real path, or to something that is not a directory, answers `422 WRITE_LOCATION_UNVERIFIED`. No
+   directory is created.
+3. *(retired: the surface, Mission lookup and location checks of ADR-0007 and `meta.json`)*
+4. *(retired)*
 5. **Duplicate ids.** An `event_id` twice in one request answers `409
    BOOKKEEPING_DOUBLE_EVENT_ID`, before the lock.
-6. **The turn, then the Mission lock.** One fair in-process turn per service instance, then the
-   Mission status lock, both bounded by the same deadline.
-7. **Read the log.** A log that holds a transition row without a `definition` (an Events 12 log)
+6. **The turn, then the ledger lock.** One fair in-process turn per service instance, then the
+   ledger's own lock, both bounded by the same deadline.
+7. **Read the log.** A row of the log whose `mission_id` is not the request's Mission answers
+   `404 MISSION_NOT_FOUND` (the ledger is another Mission's; an empty or absent log has nothing to
+   contradict, and a first write creates it). A log that holds a transition row without a `definition` (an Events 12 log)
    answers `409 EVENTS_12_LOG`; a torn tail, a log the fold cannot reduce, and a read
    fault answer `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
 8. **Per unit: replay, conflict or new.** Byte equality of the encoded, sanitized rows decides.
@@ -183,9 +193,15 @@ them in this order:
 `StatusLogAppender` and its `LockedStatusLogSession` (in `service/event-log`, package
 `adapter.out.statuslog`) do the write:
 
-- The lock is `<gcd>/spec-kitty-locks/<missionDirectory basename>.status.lock` — the key
-  `MissionLockPath` builds from the directory's basename, not its slug or mission id, which is
-  the lock core's `feature_status_lock` takes.
+- The lock is the ledger's own, `<missionDirectory>/status.events.jsonl.lock` (`LedgerLockPath`,
+  #404): keyed by the ledger file, so every Events writer of the same ledger takes the same lock,
+  whatever root it was started on. It is a sibling file, never the ledger: a first write takes it
+  before the ledger exists, and on Windows a byte-range lock is mandatory, so a lock on the ledger
+  would block its readers. It is created on first use and never removed. **It is not Core's
+  `feature_status_lock`** (`<gcd>/spec-kitty-locks/<basename>.status.lock`, which this service took
+  until #404): a Core writer that still appends to the log directly is no longer excluded by the
+  service. Under the Operator's "services only" ruling Core writes status rows through the service
+  and its client; until it does, a direct Core append and a service write can interleave.
 - Under the lock the whole log is read and its tail checked. A last byte that is not LF is a
   torn tail: every write refuses it (`500`), and no write repairs it. The explicit repair
   operation does, under the same lock; see [The status-log repair](#the-status-log-repair)
@@ -208,8 +224,9 @@ them in this order:
 `POST /api/v1/missions/{missionId}/status-log-repairs` is the only operation that changes a torn
 status log. It is never part of a write:
 
-- It verifies the write location the same way a write does, and takes the same in-process turn
-  and the same Mission status lock under the same 10 s budget.
+- It resolves the Mission directory the same way a write does, and takes the same in-process turn
+  and the same ledger lock under the same 10 s budget. A log holding a row of another Mission is not
+  repaired (`404 MISSION_NOT_FOUND`).
 - An Events 12 log (one that holds a transition row without a `definition`) is not repaired: the
   answer is `409 EVENTS_12_LOG` and no byte changes.
 - It answers one of three actions. A missing, empty or LF-terminated log is `none`, and nothing is
@@ -220,7 +237,6 @@ status log. It is never part of a write:
   step that removes bytes from the log.
 - `readableAfterRepair` says whether the log, as it now stands, decodes and folds as the next write
   would. A repair that leaves it `false` is still answered `200`.
-- A coordination-routed Mission answers `422 WRITE_LOCATION_UNVERIFIED` until migration step 4.
 
 ### Idempotency
 
@@ -237,25 +253,21 @@ status log. It is never part of a write:
 
 ### The 10 s budget
 
-The in-process turn and the Mission lock share one deadline, `now + 10 s` (`ServiceWiring`
+The in-process turn and the ledger lock share one deadline, `now + 10 s` (`ServiceWiring`
 constructs `WriteService` with `Duration.ofSeconds(10)`). Waiting out the turn answers `503
-SERVICE_BUSY` with `Retry-After: 1`; waiting out the Mission lock answers `409 STATUS_LOCK_HELD`. The repair operation shares this
+SERVICE_BUSY` with `Retry-After: 1`; waiting out the ledger lock answers `409 STATUS_LOCK_HELD`. The repair operation shares this
 budget, the turn and the lock. The service never waits unbounded.
 
 ### The acknowledgement
 
 The acknowledgement is a `DurabilityAck` per unit (`eventIds`, `appendedLines`, `fsynced`
-always true, `statusCommit` null, `replayed`), and a `BatchDurabilityAck` for a batch
+always true, `replayed`; `statusCommit` is removed, #404), and a `BatchDurabilityAck` for a batch
 (`fsyncs` plus one `DurabilityAck` per unit, in request order).
 
 ### The refusal codes this release answers
 
-It answers 16 of the contract's 26 codes. The ten it does not answer are the coordination,
-placement and commit codes that belong to ADR-0007's surface (served from migration step 4):
-`COORDINATION_REF_MOVED`, `COORDINATION_REF_CHECKED_OUT`, `COORDINATION_LEDGER_UNREADABLE`,
-`PROTECTED_BRANCH_REFUSED`, `DESTINATION_REF_NOT_FOUND`, `DESTINATION_REF_INVALID_SHAPE`,
-`DESTINATION_REF_NOT_LOCAL`, `COORDINATION_BRANCH_DELETED`, `OWNED_MISSION_PATH_REFUSED` and
-`BOOKKEEPING_COMMIT_FAILED`.
+It answers every one of the contract's 15 codes. The ten coordination, placement and commit codes
+of ADR-0007's surface are removed from the contract (#404).
 
 | Code | Status | When |
 |---|---|---|
@@ -265,13 +277,13 @@ placement and commit codes that belong to ADR-0007's surface (served from migrat
 | `REQUEST_TOO_LARGE` | 413 | a body over 1 MiB |
 | `REQUEST_MALFORMED` | 400 | the body's shape, a row rule, or a row the read-back cannot read |
 | `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
-| `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`) |
+| `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`): re-read the record and decide again; never retry the same row |
 | `EVENTS_12_LOG` | 409 | the Mission's log holds a transition row without a `definition`: it was written for Events 12 |
-| `MISSION_NOT_FOUND` | 404 | no `kitty-specs/*/meta.json` with this `mission_id` |
-| `STATUS_LOCK_HELD` | 409 | the Mission lock was not free within the 10 s budget |
+| `MISSION_NOT_FOUND` | 404 | the Mission directory does not exist under the root, or its log holds a row of another Mission |
+| `STATUS_LOCK_HELD` | 409 | the ledger lock was not free within the 10 s budget |
 | `BOOKKEEPING_DOUBLE_EVENT_ID` | 409 | an `event_id` twice in the request |
 | `EVENT_ID_CONFLICT` | 409 | the log holds a different row for one of the ids |
-| `WRITE_LOCATION_UNVERIFIED` | 422 | the surface or location, or an unverifiable root |
+| `WRITE_LOCATION_UNVERIFIED` | 422 | the Mission directory resolves outside the root, or is not a directory |
 | `SERVICE_BUSY` | 503 | the in-process turn was not free; `Retry-After: 1` |
 | `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` | 500 | a torn tail, an unreducible log, or a write/sync that was rolled back |
 
@@ -279,21 +291,22 @@ placement and commit codes that belong to ADR-0007's surface (served from migrat
 
 The client is core's `transition_port` (#6195). These rules keep it on the supported path:
 
-- **Do not call the service while holding the Mission's status lock.** The service takes the
-  same lock, so every write would wait out the budget and answer `STATUS_LOCK_HELD`.
+- **Write status rows only through the service** (Operator ruling "services only"). The service
+  takes the ledger's own lock, not core's `feature_status_lock`, so a direct core append is not
+  excluded by it.
 - **Decide legality before you write.** The service records any move that continues the record;
   the lane machine, the guards, the claim rules and dependency gating are Core's. Send no
   `operation` and no `implementationEvidencePresent`: `TransitionUnit` is closed, and either
   answers `400 REQUEST_MALFORMED` (#380).
-- **Send `checkout_append` with `checkout: "."`, `destinationRef: null` and `missionDirectory`
-  the Mission's directory relative to the root.** `coordination_ref_commit` is refused until
-  migration step 4, and `statusCommit` stays null.
-- **Repair a torn status log only through the repair operation.** Send `context` as a write does:
-  `checkout` `.`, `writeSurface` `checkout_append`, `destinationRef` null and `missionDirectory` the
-  Mission's directory. Core's CLI verb that calls it is a core follow-up (spec-kitty/spec-kitty#7482).
+- **Send `context` as `actor` and `missionDirectory`**: the Mission directory whose log is written,
+  relative to the root the launcher started the service on (a path into a checkout under the root,
+  such as the coordination worktree, included). Commit and publish the log yourself: the service
+  commits nothing (#404).
+- **Repair a torn status log only through the repair operation.** Send `context` as a write does. Core's CLI verb that calls it is a core follow-up (spec-kitty/spec-kitty#7482).
 - **Name the state you move from, and stamp `at` in `+00:00`.** Continuity is checked against the
-  state the record holds, so a writer that decided on a stale read gets `stale_from_lane` and
-  nothing is written.
+  state the record holds, so a writer that decided on a stale read gets `409 TRANSITION_REJECTED`
+  with `type` `urn:spec-kitty:write-refusal:stale_from_lane`, and nothing is written. Re-read the
+  record and decide again; never retry the same row, which is refused the same way.
 
 A `201` means the rows are durable. A lost answer is retried with the same `event_id`s and the
 same rows: a replay answers `replayed: true` and writes nothing.
@@ -314,18 +327,14 @@ described above; this table is the compact list.
 | Request | a transition row without a `definition` is `REQUEST_MALFORMED`, and a log holding one is `409 EVENTS_12_LOG`: Events 12 is not supported | #380, Operator ruling of 25 December 2026 |
 | Request | no lane machine, guard, claim rule or dependency gate runs; the WP task-file frontmatter is not read (R15, R18–R23, R25–R30 retired with it) | #380, Operator ruling "Ledger checks only" |
 | Request | no task file is read: a write for a well-formed `wpId` with no `tasks/` file is recorded, where core's CLI answers `WP_NOT_FOUND` | #380, Operator ruling "Drop it" (25 December 2026) |
-| Location | a coordination-routed Mission answers `422` | R16 |
-| Location | `--separate-git-dir` and submodule repositories answer `422` | R17 |
-| Location | the root checkout is verified by asking git once at startup; any git failure is `422` | R31 |
-
-The own `meta.json` BOM behaviour is core's (a BOM means the Mission is not found), tracked as
-[core #7445](https://github.com/open-kitty/spec-kitty/issues/7445).
+| Location | the caller names the ledger under a configured root; no `meta.json`, `kitty-specs/` scan or git is consulted, and Mission identity comes from the log's rows (R16, R17 and R31 retired) | #404, Operator rulings of 25 December 2026 |
+| Lock | the ledger's own `<ledger>.lock`, not core's `feature_status_lock`: a direct core append is not excluded | #404, "Events lock by the ledger" |
 
 ## Lifecycle
 
 - **Shutdown.** `POST /api/v1/shutdown` answers `202` at once. The health check then reads
   `draining` and new writes get `SERVICE_DRAINING`. A write or repair still waiting for the turn or
-  the Mission lock stops waiting and answers `503 SERVICE_DRAINING`, writing nothing; one already
+  the ledger lock stops waiting and answers `503 SERVICE_DRAINING`, writing nothing; one already
   holding the lock finishes (D10, #231 4.7). The service waits up to 5 s for the requests
   it holds, a request whose body is still arriving included, and the application's own shutdown
   phase is capped at 2 s, so the process is gone well inside the launcher's 10 s. Then it removes `endpoint.json`, but only while the file still names this instance,
@@ -362,7 +371,9 @@ launches it today.
   entry-point slot that once stood second is gone (open-kitty/spec-kitty#8366, #361).
 - **Launch.** Core starts the binary with
   `<argv prefix> serve --git-common-dir <abs> [--idle-timeout <s>]` (core
-  `src/specify_cli/services/policies.py` `WRITE_SERVICE` and `launcher.py`).
+  `src/specify_cli/services/policies.py` `WRITE_SERVICE` and `launcher.py`), as read at `75752b6`.
+  From #404 the command line is `serve --root <abs> --state-dir <abs> [--idle-timeout <s>]`: core's
+  launcher has to change to start this release (see LAUNCHER.md).
 - **Bind.** Core calls
   `bind_event_bridge(*, emitter_factory, transition_port)` (core
   `src/runtime/next/_internal_runtime/events.py`).

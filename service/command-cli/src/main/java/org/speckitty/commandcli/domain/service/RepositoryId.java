@@ -4,9 +4,9 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * The identity of the clone a service serves: the lowercase hex SHA-256 of the real path of its git common dir, written with forward
- * slashes (contracts/mission-write schema Handshake.repositoryId; core {@code write_service_protocol.repository_id}, which hashes
- * {@code Path.resolve().as_posix()}). The launcher refuses a service whose identity differs from its own digest. The digest is taken by
+ * The identity of the root a service serves: the lowercase hex SHA-256 of the real path of the root it was started on, written with
+ * forward slashes (contracts/mission-write schema Handshake.repositoryId, spec-kitty-events#404; the digest Python's
+ * {@code Path.resolve().as_posix()} gives). The launcher refuses a service whose identity differs from its own digest. The digest is taken by
  * the filesystem adapter, which resolves the path; this value only guarantees the shape.
  */
 public record RepositoryId(String value) {

@@ -39,8 +39,9 @@ def _manifest_fixtures() -> list[tuple[str, str]]:
         if entry["parity"] != "golden":
             continue
         for fixture in entry["fixtures"]:
-            # javaOnly fixtures have no golden; a knownDivergence golden records what the retired oracle served
-            # for a log the service refuses (an unterminated final line), so there is nothing served to compare
+            # javaOnly fixtures have no golden; a knownDivergence golden would record what the service does not serve
+            # (none is tagged since #404: an unterminated final line is not yet written, and both torn-final-line
+            # goldens are the service's reading of the terminated rows, compared below like any other)
             if {"javaOnly", "knownDivergence"} & set(fixture.get("tags", [])):
                 continue
             fixtures.append((entry["tag"], fixture["name"]))
@@ -66,7 +67,7 @@ def _rows(ledger: Path) -> list[dict[str, Any]]:
     if not ledger.is_file():
         return []
     raw = ledger.read_bytes()
-    # only terminated lines are the record (the service never serves a torn tail)
+    # only terminated lines are the record: an unterminated final line is not yet written (#404)
     terminated = raw[: raw.rfind(b"\n") + 1]
     return [json.loads(line) for line in terminated.decode("utf-8").splitlines() if line.strip()]
 

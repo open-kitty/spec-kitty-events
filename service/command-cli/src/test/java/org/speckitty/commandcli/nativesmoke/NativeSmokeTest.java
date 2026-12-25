@@ -8,7 +8,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,17 +36,13 @@ class NativeSmokeTest {
   @Test
   void theNativeBinaryHonoursTheLauncherContractAndPerformsALockedWrite() throws Exception {
     assertThat(System.getProperty("nativeBinary")).as("run through nativeSmoke -PnativeBinary=<path>").isNotBlank();
-    Process git = new ProcessBuilder("git", "init", "--quiet").directory(repository.toFile()).start();
-    assertThat(git.waitFor(30, TimeUnit.SECONDS)).isTrue();
-    assertThat(git.exitValue()).isZero();
     Path mission = repository.resolve("kitty-specs/m");
     Files.createDirectories(mission);
-    Files.writeString(mission.resolve("meta.json"), "{\"mission_id\":\"" + MISSION + "\"}\n");
     Path eventLog = mission.resolve("status.events.jsonl");
     Files.writeString(eventLog, PRIOR);
 
     long started = System.nanoTime();
-    try (ServiceProcess service = ServiceProcess.launch(repository.resolve(".git"))) {
+    try (ServiceProcess service = ServiceProcess.launch(repository)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
       Duration toReady = Duration.ofNanos(System.nanoTime() - started);
       assertThat(toReady).as("the native binary is ready within 2 s").isLessThan(Duration.ofSeconds(2));
@@ -58,8 +53,8 @@ class NativeSmokeTest {
           + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"a\",\"force\":false,"
           + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,"
           + "\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-      String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":{\"actor\":\"a\",\"checkout\":\".\","
-          + "\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"checkout_append\",\"destinationRef\":null}}";
+      String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":{\"actor\":\"a\","
+          + "\"missionDirectory\":\"kitty-specs/m\"}}";
       RawClient.Reply write = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
@@ -67,7 +62,7 @@ class NativeSmokeTest {
       assertThat(write.status()).as(write.text()).isEqualTo(201);
       assertThat(ContractSchemas.violations("DurabilityAck", write.body())).isEmpty();
       assertThat(Files.readString(eventLog)).isEqualTo(PRIOR + CLAIM);
-      assertThat(repository.resolve(".git/spec-kitty-locks/m.status.lock")).exists();
+      assertThat(mission.resolve("status.events.jsonl.lock")).as("the ledger lock beside the ledger (#404)").exists();
 
       assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
       assertThat(service.awaitExit(Duration.ofSeconds(10))).isTrue();

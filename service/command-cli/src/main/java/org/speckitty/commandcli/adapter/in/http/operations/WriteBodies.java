@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The shape check of the four write bodies, fifth in the contract's order (400 {@code REQUEST_MALFORMED}), written against
- * contracts/mission-write schemas TransitionUnit, TransitionBatch, AnnotationRequest, OperationalFactRequest, RequestContext, WriteSurface,
+ * contracts/mission-write schemas TransitionUnit, TransitionBatch, AnnotationRequest, OperationalFactRequest, RequestContext,
  * EventRow, WpId and MissionId. Beyond the schemas it applies the contract's cross-field and row rules. A refused batch unit is named by its JSON pointer.
  * The check never echoes a value it was given.
  */
@@ -45,7 +45,6 @@ public final class WriteBodies {
   static final Pattern ULID = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$");
   static final Pattern WP_ID = Pattern.compile("^WP[0-9]{2,}$");
   static final Pattern RELATIVE_PATH = Pattern.compile("^(\\.|(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!(.*/)?\\.\\.(/|$)).+)$");
-  static final Set<String> WRITE_SURFACES = Set.of("checkout_append", "coordination_ref_commit");
   static final int MAX_BATCH_UNITS = 64;
 
   private static final Set<String> UNIT_REQUIRED = Set.of("wpId", "rows", "context");
@@ -54,10 +53,9 @@ public final class WriteBodies {
   private static final Set<String> REPAIR_FIELDS = Set.of("context");
   /** The members of a single-row body: a standalone annotation or one operational fact. */
   private static final Set<String> SINGLE_ROW_FIELDS = Set.of("wpId", "row", "context");
-  private static final Set<String> CONTEXT_FIELDS = Set.of("actor", "checkout", "missionDirectory", "writeSurface", "destinationRef");
-  /** One batch is one write (one commit for coordination_ref_commit), so its units name one location (ADR-0007). */
-  private static final List<String> SHARED_BATCH_FIELDS = List.of("missionDirectory", "writeSurface", "destinationRef");
-  static final String COORDINATION_REF_COMMIT = "coordination_ref_commit";
+  private static final Set<String> CONTEXT_FIELDS = Set.of("actor", "missionDirectory");
+  /** One batch is one append to one ledger, so its units name one Mission directory. */
+  private static final List<String> SHARED_BATCH_FIELDS = List.of("missionDirectory");
 
   private final JsonMapper mapper;
 
@@ -225,7 +223,7 @@ public final class WriteBodies {
   private static Optional<Malformed> sharedLocation(JsonNode context, JsonNode first, int index) {
     for (String field : SHARED_BATCH_FIELDS) {
       if (!context.get(field).equals(first.get(field))) {
-        return Optional.of(new Malformed("Every unit of a batch must share missionDirectory, writeSurface and destinationRef.", "#/units/" + index));
+        return Optional.of(new Malformed("Every unit of a batch must share missionDirectory.", "#/units/" + index));
       }
     }
     return Optional.empty();
@@ -233,39 +231,21 @@ public final class WriteBodies {
 
   private static Optional<Malformed> context(JsonNode context) {
     if (!onlyFields(context, CONTEXT_FIELDS, CONTEXT_FIELDS)) {
-      return bad("The context must have exactly the members actor, checkout, missionDirectory, writeSurface and destinationRef.");
+      return bad("The context must have exactly the members actor and missionDirectory.");
     }
     JsonNode actor = context.get("actor");
     if (!actor.isString() || actor.asString().isEmpty()) {
       return bad("The context's actor must be a non-empty string.");
     }
-    for (String field : new String[] {"checkout", "missionDirectory"}) {
-      JsonNode path = context.get(field);
-      if (!path.isString() || !RELATIVE_PATH.matcher(path.asString()).matches()) {
-        return bad("The context's " + field + " must be a relative forward-slash path without '..'.");
-      }
-    }
-    JsonNode surface = context.get("writeSurface");
-    if (!surface.isString() || !WRITE_SURFACES.contains(surface.asString())) {
-      return bad("The context's writeSurface is not a WriteSurface value.");
-    }
-    JsonNode destination = context.get("destinationRef");
-    if (!destination.isNull() && !destination.isString()) {
-      return bad("The context's destinationRef must be a string or null.");
-    }
-    if (COORDINATION_REF_COMMIT.equals(surface.asString()) && (!destination.isString() || destination.asString().isEmpty())) {
-      return bad("The context's destinationRef must be a non-empty string for coordination_ref_commit.");
+    JsonNode path = context.get("missionDirectory");
+    if (!path.isString() || !RELATIVE_PATH.matcher(path.asString()).matches()) {
+      return bad("The context's missionDirectory must be a relative forward-slash path without '..'.");
     }
     return Optional.empty();
   }
 
   private static WriteRequest.Context typedContext(JsonNode context) {
-    return new WriteRequest.Context(
-        context.get("actor").asString(),
-        context.get("checkout").asString(),
-        context.get("missionDirectory").asString(),
-        context.get("writeSurface").asString(),
-        context.get("destinationRef").isNull() ? null : context.get("destinationRef").asString());
+    return new WriteRequest.Context(context.get("actor").asString(), context.get("missionDirectory").asString());
   }
 
   private static WriteRequest.Row typedRow(JsonNode row) {

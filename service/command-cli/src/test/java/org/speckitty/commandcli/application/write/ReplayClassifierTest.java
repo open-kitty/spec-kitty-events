@@ -63,7 +63,7 @@ class ReplayClassifierTest {
   }
 
   private static WriteRequest.Context context() {
-    return new WriteRequest.Context("actor", ".", "kitty-specs/m", "checkout_append", null);
+    return new WriteRequest.Context("actor", "kitty-specs/m");
   }
 
   private RowCodec.DecodedLog log(Map<String, Object>... rows) {

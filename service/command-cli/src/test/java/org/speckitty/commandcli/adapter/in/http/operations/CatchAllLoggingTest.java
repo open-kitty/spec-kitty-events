@@ -28,7 +28,7 @@ import org.speckitty.commandcli.application.write.WriteOutcome;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.WriteService;
 import org.speckitty.commandcli.application.write.WriteTurn;
-import org.speckitty.commandcli.application.write.port.MissionCatalog;
+import org.speckitty.commandcli.application.write.port.MissionDirectories;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.Authority;
@@ -77,8 +77,8 @@ class CatchAllLoggingTest {
   @Test
   void repairServiceLogsExactlyOneContentFreeWarning() {
     MarkerException failure = new MarkerException(markerText());
-    MissionCatalog missions = mock(MissionCatalog.class);
-    when(missions.find(MISSION)).thenThrow(failure);
+    MissionDirectories missions = mock(MissionDirectories.class);
+    when(missions.resolve(org.mockito.ArgumentMatchers.eq(MISSION), org.mockito.ArgumentMatchers.anyString())).thenThrow(failure);
     StatusLogRepairService repairs = new StatusLogRepairService(missions, mock(StatusLog.class), mock(RowCodec.class), new WriteTurn(),
         Duration.ofSeconds(1), System::nanoTime);
     try (LogCapture capture = new LogCapture(repairServiceLogger)) {
@@ -141,8 +141,8 @@ class CatchAllLoggingTest {
   @Test
   void aRepairFailureCaughtByTheServiceIsNotLoggedAgainByTheController() {
     MarkerException failure = new MarkerException(markerText());
-    MissionCatalog missions = mock(MissionCatalog.class);
-    when(missions.find(MISSION)).thenThrow(failure);
+    MissionDirectories missions = mock(MissionDirectories.class);
+    when(missions.resolve(org.mockito.ArgumentMatchers.eq(MISSION), org.mockito.ArgumentMatchers.anyString())).thenThrow(failure);
     StatusLogRepairService repairs = new StatusLogRepairService(missions, mock(StatusLog.class), mock(RowCodec.class), new WriteTurn(),
         Duration.ofSeconds(1), System::nanoTime);
     StatusLogRepairController controller = new StatusLogRepairController(lifecycle(), repairs, new WriteBodies(), JSON);
@@ -157,8 +157,8 @@ class CatchAllLoggingTest {
   }
 
   private static WriteService failingWriteService(RuntimeException failure) {
-    MissionCatalog missions = mock(MissionCatalog.class);
-    when(missions.find(MISSION)).thenThrow(failure);
+    MissionDirectories missions = mock(MissionDirectories.class);
+    when(missions.resolve(org.mockito.ArgumentMatchers.eq(MISSION), org.mockito.ArgumentMatchers.anyString())).thenThrow(failure);
     return new WriteService(missions, mock(StatusLog.class), mock(RowCodec.class), new WriteTurn(), new Authority(),
         Duration.ofSeconds(1), System::nanoTime);
   }
@@ -173,7 +173,7 @@ class CatchAllLoggingTest {
   }
 
   private static WriteRequest.Context markerContext() {
-    return new WriteRequest.Context(markerText(), ".", "kitty-specs/" + MARKER_ROW, "checkout_append", null);
+    return new WriteRequest.Context(markerText(), "kitty-specs/" + MARKER_ROW);
   }
 
   private static String writeBody(String surface) {

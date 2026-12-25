@@ -8,15 +8,16 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 
 /**
- * The write service's own directory in the git common dir, {@code <gcd>/spec-kitty-write-service/} (LAUNCHER.md; core
- * {@code ENDPOINT_DIRECTORY}). It holds {@code service.lock}, {@code endpoint.json} and the launcher's {@code service.log}. It must be a
+ * The write service's own directory, the one the launcher names with {@code --state-dir} (LAUNCHER.md; core's launcher names
+ * {@code <gcd>/spec-kitty-write-service/}, its {@code ENDPOINT_DIRECTORY}). The service gives the path no meaning beyond this: it does
+ * not derive it from, or read, any git directory (spec-kitty-events#404). It holds {@code service.lock}, {@code endpoint.json} and the launcher's {@code service.log}. It must be a
  * real directory, never a symbolic link, with owner-only access: core's launcher creates it 0700 and its endpoint reader refuses a
  * directory others can reach, so the service tightens a loose mode and refuses a link.
  */
 public final class StateDirectory {
 
-  /** The directory's name in the git common dir. */
-  public static final String NAME = "spec-kitty-write-service";
+  /** How a refusal names the directory: never by its path. */
+  private static final String NAME = "the state directory";
 
   private final Path path;
 
@@ -24,9 +25,8 @@ public final class StateDirectory {
     this.path = path;
   }
 
-  /** Prepares {@code <gitCommonDir>/spec-kitty-write-service}: creates it owner-only, tightens a loose mode, refuses a link. */
-  public static StateDirectory prepare(Path gitCommonDir) throws StateDirectoryRefused {
-    Path directory = gitCommonDir.resolve(NAME);
+  /** Prepares {@code directory}: creates it owner-only (its parent must exist), tightens a loose mode, refuses a link. */
+  public static StateDirectory prepare(Path directory) throws StateDirectoryRefused {
     try {
       try {
         Files.createDirectory(directory, OwnerOnly.directoryAttributes(directory));

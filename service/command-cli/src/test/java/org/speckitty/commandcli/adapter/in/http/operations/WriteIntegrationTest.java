@@ -40,7 +40,7 @@ class WriteIntegrationTest {
       assertThat(ack.get("eventIds").get(0).asString()).isEqualTo(ID1);
       assertThat(ack.get("fsynced").asBoolean()).isTrue();
       assertThat(ack.get("replayed").asBoolean()).isFalse();
-      assertThat(ack.has("statusCommit") && ack.get("statusCommit").isNull()).isTrue();
+      assertThat(ack.has("statusCommit")).isFalse();
       assertThat(Files.readString(rig.log())).isEqualTo(WriteRig.priorPlannedLine() + WriteRig.expectedClaimLine(ID1));
       assertThat(ContractSchemas.violations("DurabilityAck", reply.body())).isEmpty();
     }
@@ -92,7 +92,7 @@ class WriteIntegrationTest {
   @Test
   void us1ScenarioFiveAWriteWaitsForThePeerMissionLock() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      Path lock = rig.gitCommonDir.resolve("spec-kitty-locks/mission.status.lock");
+      Path lock = rig.missionDirectory.resolve("status.events.jsonl.lock");
       Files.createDirectories(lock.getParent());
       CountDownLatch held = new CountDownLatch(1);
       Thread peer = Thread.ofPlatform().start(() -> {
@@ -136,6 +136,9 @@ class WriteIntegrationTest {
   @Test
   void us2ScenarioFiveAnUnknownMissionIs404AndAWorkPackageIsKnownByItsIdAlone() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
+      // #404: the ledger's rows name their Mission; a request for another Mission is refused (a row without mission_id names none)
+      rig.seedLog(WriteRig.encodedRow("{\"mission_id\":\"" + WriteRig.MISSION + "\","
+          + WriteRig.transitionRow(WriteRig.PRIOR_ID, "WP01", null, "planned", "java-jenny").substring(1)));
       RawClient.Reply mission = rig.postMission("00000000000000000000000000", "unit", WriteRig.unit(WriteRig.claimRow(ID1)));
       assertRefusal(mission, 404, "MISSION_NOT_FOUND", null);
       // #380: Events reads no tasks/ folder; a well-formed wp_id is the work package's identity
@@ -213,43 +216,61 @@ class WriteIntegrationTest {
     }
   }
 
+  /** #404: the caller names the ledger; a directory that is absent, outside the root or not a directory writes nothing. */
   @Test
-  void us4RootCheckoutProceedsButMismatchesAreUnverified() throws Exception {
+  void us4AMissionDirectoryThatIsAbsentOutsideTheRootOrNotADirectoryWritesNothing() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String body = WriteRig.unit(WriteRig.claimRow(ID1));
-      for (String mismatch : List.of(body.replace("\"checkout\":\".\"", "\"checkout\":\"lane\""),
-          body.replace("kitty-specs/mission", "kitty-specs/other"),
-          body.replace("\"destinationRef\":null", "\"destinationRef\":\"refs/heads/other\""))) {
-        byte[] before = Files.readAllBytes(rig.log());
-        assertRefusal(rig.post("unit", mismatch), 422, "WRITE_LOCATION_UNVERIFIED", null);
-        assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
+      Path outside = Files.createTempDirectory("command-cli-outside");
+      try {
+        Files.createSymbolicLink(rig.repository.resolve("kitty-specs/escape"), outside);
+        Files.writeString(rig.repository.resolve("kitty-specs/file"), "not a directory");
+        String before = treeHash(rig.repository);
+        assertRefusal(rig.post("unit", body.replace(WriteRig.DIRECTORY, "kitty-specs/absent")), 404, "MISSION_NOT_FOUND", null);
+        assertRefusal(rig.post("unit", body.replace(WriteRig.DIRECTORY, "kitty-specs/escape")), 422, "WRITE_LOCATION_UNVERIFIED", null);
+        assertRefusal(rig.post("unit", body.replace(WriteRig.DIRECTORY, "kitty-specs/file")), 422, "WRITE_LOCATION_UNVERIFIED", null);
+        assertThat(treeHash(rig.repository)).isEqualTo(before);
+        try (java.util.stream.Stream<Path> files = Files.list(outside)) {
+          assertThat(files).as("nothing written through the link").isEmpty();
+        }
+        assertThat(rig.repository.resolve("kitty-specs/absent")).as("no directory is created").doesNotExist();
+      } finally {
+        Files.deleteIfExists(outside);
       }
       assertThat(rig.post("unit", body).status()).isEqualTo(201);
     }
   }
 
+  /** #404: identity comes from the ledger's rows; a ledger holding a row of another Mission is refused, and meta.json is never read. */
   @Test
-  void us4CoordinationRefCommitChangesNoRepositoryBytes() throws Exception {
+  void us4ALedgerHoldingRowsOfAnotherMissionIsRefusedAndMetaJsonIsNotConsulted() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      String body = WriteRig.unit(WriteRig.claimRow(ID1)).replace("checkout_append", "coordination_ref_commit")
-          .replace("\"destinationRef\":null", "\"destinationRef\":\"refs/heads/mission\"");
+      rig.seedLog(WriteRig.encodedRow(WriteRig.factRow("00000000000000000000000009", "WP01", "admission", "{}", null))
+          .replace(WriteRig.MISSION, "01J6XW9KQT7M0YB3N4R5CQZ2Z9"));
       String before = treeHash(rig.repository);
-      RawClient.Reply reply = rig.post("unit", body);
-      assertRefusal(reply, 422, "WRITE_LOCATION_UNVERIFIED", null);
-      assertThat(JSON.readTree(reply.body()).get("detail").asString()).contains("migration step 4");
+      RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", null, "claimed", "java-jenny")));
+      assertRefusal(reply, 404, "MISSION_NOT_FOUND", null);
       assertThat(treeHash(rig.repository)).isEqualTo(before);
+
+      // a meta.json naming another Mission changes nothing: the rows decide, and the log's rows are this Mission's
+      rig.seedLog(WriteRig.priorPlannedLine());
+      Files.writeString(rig.missionDirectory.resolve("meta.json"), "{\"mission_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2Z9\"}\n");
+      assertThat(rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1))).status()).isEqualTo(201);
     }
   }
 
+  /** #404: a first write to an absent ledger in an existing directory under the root creates the ledger (and its lock beside it). */
   @Test
-  void us4CoordinationRoutedMissionRefusesCheckoutAppendBeforeAnyLock() throws Exception {
+  void us4AFirstWriteCreatesAnAbsentLedgerInACheckoutUnderTheRoot() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      Files.writeString(rig.missionDirectory.resolve("meta.json"),
-          "{\"mission_id\":\"" + WriteRig.MISSION + "\",\"coordination_branch\":\"kitty/mission-status\"}\n");
-      String before = treeHash(rig.repository);
-      RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
-      assertRefusal(reply, 422, "WRITE_LOCATION_UNVERIFIED", null);
-      assertThat(treeHash(rig.repository)).isEqualTo(before);
+      Path worktreeMission = Files.createDirectories(rig.repository.resolve(".worktrees/m-01J6XW9K-coord/kitty-specs/mission"));
+      String body = WriteRig.unit(WriteRig.transitionRow(ID1, "WP01", null, "planned", "java-jenny"))
+          .replace(WriteRig.DIRECTORY, ".worktrees/m-01J6XW9K-coord/kitty-specs/mission");
+      RawClient.Reply reply = rig.post("unit", body);
+      assertThat(reply.status()).as(reply.text()).isEqualTo(201);
+      assertThat(Files.readString(worktreeMission.resolve("status.events.jsonl")))
+          .isEqualTo(WriteRig.encodedRow(WriteRig.transitionRow(ID1, "WP01", null, "planned", "java-jenny")));
+      assertThat(worktreeMission.resolve("status.events.jsonl.lock")).exists();
     }
   }
 
@@ -330,7 +351,7 @@ class WriteIntegrationTest {
   void aWriteStillWaitingForTheMissionLockAtDrainAndLaterWritesBothSeeServiceDraining() throws Exception {
     ExecutorService executor = Executors.newSingleThreadExecutor();
     try (WriteRig rig = WriteRig.start()) {
-      Path lock = rig.gitCommonDir.resolve("spec-kitty-locks/mission.status.lock");
+      Path lock = rig.missionDirectory.resolve("status.events.jsonl.lock");
       Files.createDirectories(lock.getParent());
       var peer = LedgerLocks.forThisOs().acquire(lock, Duration.ofSeconds(2));
       try {
@@ -358,7 +379,7 @@ class WriteIntegrationTest {
   void concurrentHttpWritesAreSerializedAndTheSecondSeesTheFirstResult() throws Exception {
     ExecutorService executor = Executors.newFixedThreadPool(2);
     try (WriteRig rig = WriteRig.start()) {
-      Path lock = rig.gitCommonDir.resolve("spec-kitty-locks/mission.status.lock");
+      Path lock = rig.missionDirectory.resolve("status.events.jsonl.lock");
       Files.createDirectories(lock.getParent());
       var peer = LedgerLocks.forThisOs().acquire(lock, Duration.ofSeconds(2));
       try {
@@ -410,24 +431,17 @@ class WriteIntegrationTest {
   }
 
   /**
-   * Hashes every regular file under the repository: its relative path and its bytes. The one exception is the service's own lock
-   * files, which the running service holds byte-range locked (mandatory on Windows, so reading them throws): the files under
-   * {@code .git/spec-kitty-write-service/} (the service lock, the endpoint) and {@code .git/spec-kitty-locks/} (the per-Mission write
-   * locks). For those the path and size enter the hash but not the bytes, so a lock file created, removed or resized still changes the
-   * hash, and every other file is still compared byte for byte.
+   * Hashes every regular file under the root: its relative path and its bytes. The one exception is a ledger lock file
+   * ({@code <ledger>.lock}, #404), which the service creates empty when it first takes the lock, holds byte-range locked (mandatory on
+   * Windows, so reading it throws) and never writes: it is left out. The service's state directory is outside the root in this rig.
    */
   private static String treeHash(Path repository) throws Exception {
-    Path git = repository.resolve(".git");
-    List<Path> serviceOwned = List.of(git.resolve("spec-kitty-write-service"), git.resolve("spec-kitty-locks"));
     MessageDigest digest = MessageDigest.getInstance("SHA-256");
     try (Stream<Path> paths = Files.walk(repository)) {
-      for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
+      // a ledger lock file is the service's own, created empty when the lock is first taken and never written: it is not content
+      for (Path path : paths.filter(Files::isRegularFile).filter(path -> !path.toString().endsWith(".jsonl.lock")).sorted().toList()) {
         digest.update(repository.relativize(path).toString().getBytes(StandardCharsets.UTF_8));
-        if (serviceOwned.stream().anyMatch(path::startsWith)) {
-          digest.update(Long.toString(Files.size(path)).getBytes(StandardCharsets.UTF_8));
-        } else {
-          digest.update(Files.readAllBytes(path));
-        }
+        digest.update(Files.readAllBytes(path));
       }
     }
     return HexFormat.of().formatHex(digest.digest());

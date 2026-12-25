@@ -26,7 +26,7 @@ import org.speckitty.missionstatus.adapter.out.ledger.LedgerLock;
 import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
 import org.speckitty.missionstatus.adapter.out.statuslog.TailRepair.Action;
 
-/** Drives the real {@link JdkFileOps} in a temp git-common-dir layout, through {@link StatusLogAppender#withMissionLock}. */
+/** Drives the real {@link JdkFileOps} in a temp Mission directory, through {@link StatusLogAppender#withLedgerLock}. */
 class StatusLogTailRepairTest {
 
   private static final byte[] ROWS = "{\"row\": 1}\n{\"row\": 2}\n".getBytes(StandardCharsets.UTF_8);
@@ -37,7 +37,6 @@ class StatusLogTailRepairTest {
   @TempDir Path repository;
   @TempDir Path outside;
 
-  private Path gcd;
   private Path mission;
   private Path log;
   private Path torn;
@@ -45,7 +44,6 @@ class StatusLogTailRepairTest {
 
   @BeforeEach
   void setUp() throws IOException {
-    gcd = Files.createDirectories(repository.resolve(".git"));
     mission = Files.createDirectories(repository.resolve("kitty-specs/mission-01M70THX"));
     log = mission.resolve("status.events.jsonl");
     torn = mission.resolve("status.events.jsonl.torn");
@@ -267,19 +265,17 @@ class StatusLogTailRepairTest {
   // ---- the lock ----
 
   @Test
-  void anotherHolderOfTheMissionLockMakesTheRepairFailWithNothingChanged() throws Exception {
+  void anotherHolderOfTheLedgerLockMakesTheRepairFailWithNothingChanged() throws Exception {
     byte[] before = concat(ROWS, FRAGMENT);
     Files.write(log, before);
-    Path lockPath = MissionLockPath.of(gcd, mission.getFileName().toString());
+    Path lockPath = LedgerLockPath.of(mission.resolve("status.events.jsonl"));
     AtomicInteger asked = new AtomicInteger();
 
     try (LedgerLock.Held held = LedgerLocks.forThisOs().tryAcquire(lockPath)) {
       assertThat(held).isNotNull();
       assertThatThrownBy(
               () ->
-                  appender.withMissionLock(
-                      gcd,
-                      mission,
+                  appender.withLedgerLock(mission,
                       System.nanoTime() + 150_000_000L,
                       session -> {
                         asked.incrementAndGet();
@@ -316,7 +312,7 @@ class StatusLogTailRepairTest {
     byte[] before = concat(ROWS, FRAGMENT);
     Files.write(log, before);
 
-    assertThatThrownBy(() -> appender.withMissionLock(gcd, mission, deadline(), StatusLogSession::currentBytes))
+    assertThatThrownBy(() -> appender.withLedgerLock(mission, deadline(), StatusLogSession::currentBytes))
         .isInstanceOf(TornTailException.class);
     assertThat(Files.readAllBytes(log)).isEqualTo(before);
   }
@@ -328,9 +324,7 @@ class StatusLogTailRepairTest {
     Files.write(log, concat(ROWS, FRAGMENT));
     byte[] line = "x\n".getBytes(StandardCharsets.UTF_8);
 
-    appender.withMissionLock(
-        gcd,
-        mission,
+    appender.withLedgerLock(mission,
         deadline(),
         session -> {
           session.repairTail(NEVER);
@@ -338,9 +332,7 @@ class StatusLogTailRepairTest {
           assertThatIllegalStateException().isThrownBy(() -> session.repairTail(NEVER));
           return null;
         });
-    appender.withMissionLock(
-        gcd,
-        mission,
+    appender.withLedgerLock(mission,
         deadline(),
         session -> {
           session.appendAndSync(line);
@@ -355,9 +347,7 @@ class StatusLogTailRepairTest {
     byte[] before = concat(ROWS, FRAGMENT);
     Files.write(log, before);
 
-    appender.withMissionLock(
-        gcd,
-        mission,
+    appender.withLedgerLock(mission,
         deadline(),
         session -> {
           assertThatNullPointerException().isThrownBy(() -> session.repairTail(null));
@@ -451,13 +441,11 @@ class StatusLogTailRepairTest {
   // ---- helpers ----
 
   private TailRepair repair(TailClassifier classifier) throws IOException {
-    return appender.withMissionLock(gcd, mission, deadline(), session -> session.repairTail(classifier));
+    return appender.withLedgerLock(mission, deadline(), session -> session.repairTail(classifier));
   }
 
   private void append(String row) throws IOException {
-    appender.withMissionLock(
-        gcd,
-        mission,
+    appender.withLedgerLock(mission,
         deadline(),
         session -> {
           session.appendAndSync(row.getBytes(StandardCharsets.UTF_8));

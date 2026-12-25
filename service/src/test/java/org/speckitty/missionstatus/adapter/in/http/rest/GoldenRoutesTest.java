@@ -58,9 +58,6 @@ class GoldenRoutesTest {
 
   /** The code the Java side answers where Python raised the named exception class (the port-level suite's mapping). */
   private static DiagnosticCode refusalCode(TreeFixture fixture, String exception) {
-    if (fixture.key().equals("torn-final-line/unparseable-final-line")) {
-      return DiagnosticCode.LEDGER_TORN_TAIL;
-    }
     return switch (exception) {
       case "StoreError", "DiaryError", "JSONDecodeError", "UnicodeDecodeError" -> DiagnosticCode.LEDGER_UNPARSEABLE;
       case "ValueError", "MissionMetaReadError" -> DiagnosticCode.META_UNPARSEABLE;

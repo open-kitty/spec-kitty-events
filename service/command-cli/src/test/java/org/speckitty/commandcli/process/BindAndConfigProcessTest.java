@@ -21,19 +21,19 @@ import tools.jackson.databind.JsonNode;
 @Tag("process")
 class BindAndConfigProcessTest {
 
-  @TempDir Path gitCommonDir;
+  @TempDir Path root;
   @TempDir Path workingDirectory;
 
   private List<String> serve() {
     List<String> command = new ArrayList<>(ServiceProcess.argvPrefix());
-    command.addAll(List.of("serve", "--git-common-dir", gitCommonDir.toString()));
+    command.addAll(List.of("serve", "--root", root.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString()));
     return command;
   }
 
   @Test
   void anEnvironmentAskingForAllInterfacesExitsOneAndPublishesNothing() throws Exception {
-    Files.createDirectory(ServiceProcess.stateDirectory(gitCommonDir));
-    try (ServiceProcess service = ServiceProcess.start(gitCommonDir, serve(), Map.of("SERVER_ADDRESS", "0.0.0.0"), null)) {
+    Files.createDirectory(ServiceProcess.stateDirectory(root));
+    try (ServiceProcess service = ServiceProcess.start(root, serve(), Map.of("SERVER_ADDRESS", "0.0.0.0"), null)) {
       assertThat(service.awaitExit(Duration.ofSeconds(30))).isTrue();
       assertThat(service.process.exitValue()).isEqualTo(1);
       assertThat(service.endpointFile()).doesNotExist();
@@ -46,8 +46,8 @@ class BindAndConfigProcessTest {
     Files.writeString(workingDirectory.resolve("application.properties"), "server.address=0.0.0.0\nserver.port=1\n");
     Files.createDirectories(workingDirectory.resolve("config"));
     Files.writeString(workingDirectory.resolve("config").resolve("application.properties"), "server.address=0.0.0.0\n");
-    Files.createDirectory(ServiceProcess.stateDirectory(gitCommonDir));
-    try (ServiceProcess service = ServiceProcess.start(gitCommonDir, serve(), Map.of(), workingDirectory)) {
+    Files.createDirectory(ServiceProcess.stateDirectory(root));
+    try (ServiceProcess service = ServiceProcess.start(root, serve(), Map.of(), workingDirectory)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
       assertThat(endpoint.get("port").asInt()).isNotEqualTo(1);
       assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);

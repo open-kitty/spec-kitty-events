@@ -23,7 +23,7 @@ public final class BindGuard {
   public static final String LOOPBACK = "127.0.0.1";
 
   /**
-   * Set by Spring's AOT processor while it runs main() at build time, when no server starts and no git common dir is given. Spring offers no
+   * Set by Spring's AOT processor while it runs main() at build time, when no server starts and no root is given. Spring offers no
    * signal for "inside AOT processing" that a user cannot also set, so the property is accepted as a skip condition for ONE case only:
    * an unset or blank {@code server.address}. A non-blank address that is not loopback is refused before start under the switch too,
    * so a hand-set property buys nothing; {@link AfterStart} (which has no such skip) remains as the second line.

@@ -117,8 +117,9 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
             "kitty-specs/" + AdapterServiceHarness.ALPHA + "/status.events.jsonl",
             "kitty-specs/" + COORD_NAME + "/meta.json",
             "kitty-specs/" + COORD_NAME + "/status.events.jsonl",
-            COORD_DIR + "/meta.json",
             COORD_DIR + "/status.events.jsonl");
+    // #404: a per-Mission route reads no meta.json; only the listing reads the ones under kitty-specs/
+    assertThat(paths).doesNotContain(COORD_DIR + "/meta.json");
     assertThat(paths).noneMatch(path -> path.endsWith(".md") || path.endsWith("status.json") || path.endsWith("config.toml") || path.startsWith(".kittify/") || path.startsWith(".git"));
   }
 

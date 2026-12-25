@@ -25,7 +25,7 @@ import tools.jackson.databind.JsonNode;
 @Tag("process")
 public class LauncherContractProcessTest {
 
-  @TempDir Path gitCommonDir;
+  @TempDir Path root;
 
   /** LAUNCHER.md "Ready": the endpoint file passes core's reader, the handshake matches, the health reads ready with the same instance. */
   public static JsonNode assertReady(ServiceProcess service) throws Exception {
@@ -42,7 +42,7 @@ public class LauncherContractProcessTest {
 
     JsonNode handshake = ServiceProcess.JSON.readTree(ServiceProcess.get(endpoint, "/api/v1/handshake").body());
     assertThat(handshake.get("instanceId").asString()).isEqualTo(endpoint.get("instance_id").asString());
-    assertThat(handshake.get("repositoryId").asString()).isEqualTo(RepositoryIdentity.of(service.gitCommonDir).value());
+    assertThat(handshake.get("repositoryId").asString()).isEqualTo(RepositoryIdentity.of(service.root).value());
     assertThat(handshake.get("protocolVersions").get(0).asInt()).isEqualTo(1);
 
     JsonNode health = ServiceProcess.JSON.readTree(ServiceProcess.get(endpoint, "/api/v1/health").body());
@@ -54,7 +54,7 @@ public class LauncherContractProcessTest {
   @Test
   void theLauncherSequenceStartsAReadyServiceAndStopsItWithShutdown() throws Exception {
     long started = System.nanoTime();
-    try (ServiceProcess service = ServiceProcess.launch(gitCommonDir)) {
+    try (ServiceProcess service = ServiceProcess.launch(root)) {
       JsonNode endpoint = assertReady(service);
       Duration toReady = Duration.ofNanos(System.nanoTime() - started);
       assertThat(toReady).as("NFR-002: the jar is ready within 10 s").isLessThan(Duration.ofSeconds(10));
@@ -73,7 +73,7 @@ public class LauncherContractProcessTest {
 
   @Test
   void aStalledRequestBodyDoesNotHoldTheProcessPastTheStopBudget() throws Exception {
-    try (ServiceProcess service = ServiceProcess.launch(gitCommonDir)) {
+    try (ServiceProcess service = ServiceProcess.launch(root)) {
       JsonNode endpoint = assertReady(service);
       int port = endpoint.get("port").asInt();
       // a write that declares 100 bytes and sends 5, then stalls with the connection open
@@ -97,12 +97,12 @@ public class LauncherContractProcessTest {
 
   @Test
   void aSecondInstanceForTheSameGitCommonDirExitsZeroWithoutPublishing() throws Exception {
-    try (ServiceProcess first = ServiceProcess.launch(gitCommonDir)) {
+    try (ServiceProcess first = ServiceProcess.launch(root)) {
       JsonNode endpoint = assertReady(first);
       FileTime published = Files.getLastModifiedTime(first.endpointFile());
       String content = Files.readString(first.endpointFile());
 
-      try (ServiceProcess second = ServiceProcess.launch(gitCommonDir)) {
+      try (ServiceProcess second = ServiceProcess.launch(root)) {
         assertThat(second.awaitExit(Duration.ofSeconds(15))).isTrue();
         assertThat(second.process.exitValue()).isZero();
       }
@@ -116,7 +116,7 @@ public class LauncherContractProcessTest {
 
   @Test
   void anIdleServiceExitsByItselfAndRemovesItsEndpointFile() throws Exception {
-    try (ServiceProcess service = ServiceProcess.launch(gitCommonDir, "--idle-timeout", "2")) {
+    try (ServiceProcess service = ServiceProcess.launch(root, "--idle-timeout", "2")) {
       assertReady(service);
 
       assertThat(service.awaitExit(Duration.ofSeconds(15))).isTrue();
@@ -128,7 +128,7 @@ public class LauncherContractProcessTest {
   @Test
   void aTerminatedServiceRemovesItsEndpointFile() throws Exception {
     assumeTrue(!System.getProperty("os.name").startsWith("Windows"), "SIGTERM is POSIX; Windows uses TerminateProcess, which runs no hook");
-    try (ServiceProcess service = ServiceProcess.launch(gitCommonDir)) {
+    try (ServiceProcess service = ServiceProcess.launch(root)) {
       assertReady(service);
 
       service.process.destroy(); // SIGTERM
@@ -141,25 +141,25 @@ public class LauncherContractProcessTest {
   @Test
   void aBadCommandLineExitsTwoAndPublishesNothing() throws Exception {
     List<String> command = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
-    command.addAll(List.of("serve", "--git-common-dir", "relative/path"));
-    try (ServiceProcess service = ServiceProcess.start(gitCommonDir, command)) {
+    command.addAll(List.of("serve", "--root", "relative/path", "--state-dir", "relative/state"));
+    try (ServiceProcess service = ServiceProcess.start(root, command)) {
       assertThat(service.awaitExit(Duration.ofSeconds(15))).isTrue();
       assertThat(service.process.exitValue()).isEqualTo(2);
     }
-    assertThat(ServiceProcess.stateDirectory(gitCommonDir).resolve("endpoint.json")).doesNotExist();
+    assertThat(ServiceProcess.stateDirectory(root).resolve("endpoint.json")).doesNotExist();
   }
 
   @Test
   void aSymbolicLinkInThePlaceOfTheStateDirectoryExitsNonZeroAndPublishesNothing() throws Exception {
-    Path elsewhere = Files.createDirectory(gitCommonDir.resolve("elsewhere"));
+    Path elsewhere = Files.createDirectory(root.resolve("elsewhere"));
     try {
-      Files.createSymbolicLink(ServiceProcess.stateDirectory(gitCommonDir), elsewhere);
+      Files.createSymbolicLink(ServiceProcess.stateDirectory(root), elsewhere);
     } catch (UnsupportedOperationException | java.io.IOException noLinks) {
       assumeTrue(false, "symbolic links are not available here");
     }
     List<String> command = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
-    command.addAll(List.of("serve", "--git-common-dir", gitCommonDir.toString()));
-    try (ServiceProcess service = ServiceProcess.start(gitCommonDir, command)) {
+    command.addAll(List.of("serve", "--root", root.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString()));
+    try (ServiceProcess service = ServiceProcess.start(root, command)) {
       assertThat(service.awaitExit(Duration.ofSeconds(15))).isTrue();
       assertThat(service.process.exitValue()).isEqualTo(1);
     }
@@ -170,7 +170,7 @@ public class LauncherContractProcessTest {
 
   @Test
   void theLogNeverCarriesTheTokenOrCallerControlledHeaders() throws Exception {
-    try (ServiceProcess service = ServiceProcess.launch(gitCommonDir)) {
+    try (ServiceProcess service = ServiceProcess.launch(root)) {
       JsonNode endpoint = assertReady(service);
       int port = endpoint.get("port").asInt();
       String sentinel = "SENTINEL-" + System.nanoTime();

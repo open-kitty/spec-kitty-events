@@ -25,13 +25,12 @@ class ArchitectureRulesTest {
   static final String ROOT = "org.speckitty.commandcli";
 
   /**
-   * Process creation (ProcessBuilder, Process, Runtime.exec) only in adapter.out.mission, where RootCheckout runs git. Reading the
-   * current pid (ProcessHandle) is not process creation and stays allowed. Shared with ProcessCreationRuleTest.
+   * No process creation (ProcessBuilder, Process, Runtime.exec) anywhere: the service runs no git and no other program (#404, the
+   * configured root replaced the git-verified root checkout). Reading the current pid (ProcessHandle) is not process creation and stays
+   * allowed. Shared with ProcessCreationRuleTest.
    */
-  static final ArchRule PROCESS_CREATION_ONLY_IN_MISSION =
+  static final ArchRule NO_PROCESS_CREATION =
       noClasses()
-          .that()
-          .resideOutsideOfPackage(ROOT + ".adapter.out.mission..")
           .should()
           .dependOnClassesThat(
               DescribedPredicate.describe(
@@ -42,7 +41,7 @@ class ArchitectureRulesTest {
               DescribedPredicate.describe(
                   "Runtime.exec",
                   (JavaMethodCall c) -> c.getTargetOwner().getName().equals("java.lang.Runtime") && c.getName().equals("exec")))
-          .as("process creation only in adapter.out.mission");
+          .as("no process creation");
 
   private static JavaClasses main;
 
@@ -126,7 +125,7 @@ class ArchitectureRulesTest {
   }
 
   @Test
-  void processCreationIsConfinedToAdapterOutMission() {
-    PROCESS_CREATION_ONLY_IN_MISSION.check(main);
+  void theServiceCreatesNoProcess() {
+    NO_PROCESS_CREATION.check(main);
   }
 }

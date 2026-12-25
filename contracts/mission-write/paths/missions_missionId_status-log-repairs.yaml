@@ -3,11 +3,10 @@ post:
   summary: Explicitly repair a Mission's torn status log.
   description: >-
     Explicit and operator-invoked: the write path never repairs (#222). The operation takes the
-    same in-process turn and per-Mission status lock as a write, under the same shared budget. Its
-    actions are none, completed and quarantined; a missing, empty or LF-terminated log is healthy
-    and answers 200 with action none. A coordination-routed Mission answers 422
-    WRITE_LOCATION_UNVERIFIED until migration step 4 serves the coordination ref (ADR-0007 D-1):
-    write-location verification cannot verify that location yet. This operation must land and ship
+    same in-process turn and ledger lock as a write, under the same shared budget, and resolves the
+    Mission directory as a write does; a log holding rows of another Mission is not repaired
+    (MISSION_NOT_FOUND). Its actions are none, completed and quarantined; a missing, empty or
+    LF-terminated log is healthy and answers 200 with action none. This operation must land and ship
     in a service-v* release candidate before spec-kitty/spec-kitty#6195 removes core's status-log writer.
   tags:
     - WorkPackages

@@ -89,11 +89,17 @@ public final class LedgerLineDecoder {
 
   private static LedgerLine line(long number, byte[] bytes, int start, int endExclusive) {
     int length = endExclusive - start;
-    return new LedgerLine(number, sha256Hex(bytes, start, length), length, kind(bytes, start, endExclusive - 1));
+    Object document = document(bytes, start, endExclusive - 1);
+    LineKind kind = document instanceof LineKind decided ? decided : RowClassifier.classify(document);
+    String missionId = document instanceof java.util.Map<?, ?> map && map.get("mission_id") instanceof String id ? id : null;
+    return new LedgerLine(number, sha256Hex(bytes, start, length), length, kind, missionId);
   }
 
-  /** The kind of the line whose content is {@code bytes[start, contentEnd)} (the newline excluded). */
-  private static LineKind kind(byte[] bytes, int start, int contentEnd) {
+  /**
+   * The parsed document of the line whose content is {@code bytes[start, contentEnd)} (the newline excluded), or the {@link LineKind} it
+   * already is when it is no document (blank, not UTF-8, not JSON).
+   */
+  private static Object document(byte[] bytes, int start, int contentEnd) {
     String text;
     try {
       text = strictUtf8(bytes, start, contentEnd - start);
@@ -103,13 +109,11 @@ public final class LedgerLineDecoder {
     if (PyText.isBlank(text)) {
       return new LineKind.Blank();
     }
-    Object document;
     try {
-      document = PythonJson.parse(PyText.strip(text));
+      return PythonJson.parse(PyText.strip(text));
     } catch (PythonJson.Invalid notJson) {
       return new LineKind.Malformed(MalformedReason.NOT_JSON);
     }
-    return RowClassifier.classify(document);
   }
 
   private static TailClassification classifyTail(byte[] bytes, int tailStart) {

@@ -45,7 +45,7 @@ class WorkPackageHistoryQueryTest {
 
   private static String fact(String eventId, String at, String wp, String payload) {
     return "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"event_id\":\"" + eventId + "\",\"fact_type\":\"contribution_boundary\",\"kind\":\"operational_fact\","
-        + "\"mission_id\":\"m\",\"mission_slug\":\"s\",\"payload\":" + payload + ",\"wp_id\":\"" + wp + "\"}\n";
+        + "\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":" + payload + ",\"wp_id\":\"" + wp + "\"}\n";
   }
 
   private static Fx fx(String ledger) {
@@ -159,10 +159,10 @@ class WorkPackageHistoryQueryTest {
   @Test
   void aLaterProducersFactIsReadAndReportedOnceInThePackagesOrder() {
     String admission = "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:03:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F0A\",\"fact_type\":\"admission\","
-        + "\"kind\":\"operational_fact\",\"mission_id\":\"m\",\"mission_slug\":\"s\",\"payload\":{\"basis\":{\"kind\":\"none\"},\"content_revision\":\"r\","
+        + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"basis\":{\"kind\":\"none\"},\"content_revision\":\"r\","
         + "\"decision\":\"defer\",\"lane_event_id\":\"W99\"},\"wp_id\":\"WP01\"}\n";
     String override = "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:04:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F09\",\"fact_type\":\"override\","
-        + "\"kind\":\"operational_fact\",\"mission_id\":\"m\",\"mission_slug\":\"s\",\"payload\":{\"path\":\"/home/someone/x\"},\"wp_id\":\"WP01\"}\n";
+        + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"path\":\"/home/someone/x\"},\"wp_id\":\"WP01\"}\n";
     String ledger =
         Rows.status(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", "planned", "claimed")
             + fact("01JQPFT0000000000000000F01", "2026-12-24T10:01:00+00:00", "WP01", "{\"contribution_id\":\"c\",\"added_later\":1}")
@@ -195,7 +195,7 @@ class WorkPackageHistoryQueryTest {
     // The package (diary.reduce) reports payload.guard_outcomes.0.result before payload.result: their canonical JSON
     // differs only in "path", and "payload.g" sorts before "payload.r". The row's own member order is the reverse.
     String outcome = "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:05:00+00:00\",\"definition\":" + DEFINITION + ",\"event_id\":\"01JQPFT0000000000000000F0C\","
-        + "\"fact_type\":\"progression_outcome\",\"kind\":\"operational_fact\",\"mission_id\":\"m\",\"mission_slug\":\"s\",\"payload\":{\"occurrence\":\"requested\","
+        + "\"fact_type\":\"progression_outcome\",\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"occurrence\":\"requested\","
         + "\"from_state\":\"proposed\",\"transition\":{\"to\":\"investigating\",\"event\":\"start\"},\"result\":\"maybe\","
         + "\"guard_outcomes\":[{\"guard\":\"g\",\"result\":\"x\"}]},\"wp_id\":\"WP01\"}\n";
     Fx fx = fx(referenced(Rows.id(1), "2026-12-24T10:00:00+00:00", "WP01", null, "proposed", "") + outcome);
@@ -210,7 +210,7 @@ class WorkPackageHistoryQueryTest {
   @Test
   void aWorkPackageWhoseOnlyRowIsAnUnknownFactTypeIsServedWithItsReport() {
     String override = "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:04:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F09\",\"fact_type\":\"override\","
-        + "\"kind\":\"operational_fact\",\"mission_id\":\"m\",\"mission_slug\":\"s\",\"payload\":{},\"wp_id\":\"WP02\"}\n";
+        + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{},\"wp_id\":\"WP02\"}\n";
     Fx fx = fx(Rows.status(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", "planned", "claimed") + override);
 
     WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP02");
@@ -268,6 +268,30 @@ class WorkPackageHistoryQueryTest {
     }
   }
 
+  /** #404, "From the rows": a log holding a row of another Mission is not this Mission's; every per-Mission route answers it as unknown. */
+  @Test
+  void aLogWhoseRowsNameAnotherMissionIsAnUnknownMissionOnEveryPerMissionRoute() {
+    String foreign = fact(Rows.id(1), "2026-12-24T10:00:00+00:00", "WP01", "{\"contribution_id\":\"c1\"}").replace(Rows.ALPHA_ID, Rows.BETA_ID);
+    Fx fx = fx(Fx.twoMoves("WP01", 1) + foreign);
+
+    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
+    assertThatThrownBy(() -> fx.service.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)))
+        .isInstanceOf(org.speckitty.missionstatus.application.query.port.in.exceptions.MissionHistoryNotFound.class);
+    assertThatThrownBy(() -> fx.service.subscribe(Directories.scope(new org.speckitty.missionstatus.domain.model.MissionId(Rows.ALPHA_ID)), java.util.Optional.empty()))
+        .isInstanceOfSatisfying(org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused.class,
+            refused -> assertThat(refused.kind()).isEqualTo(org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused.Kind.UNKNOWN_MISSION));
+  }
+
+  /** #404: a per-Mission route reads no meta.json, so one naming another Mission changes nothing; the rows say whose the log is. */
+  @Test
+  void aMetaJsonNamingAnotherMissionIsNotReadByAPerMissionRoute() {
+    String own = fact(Rows.id(1), "2026-12-24T10:00:00+00:00", "WP01", "{\"contribution_id\":\"c1\"}");
+    Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.BETA_ID, CREATED, own)));
+
+    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01").records()).hasSize(1);
+    assertThat(fx.source.calls("readMeta")).as("no meta.json read").isZero();
+  }
+
   @Test
   void aMissionWithoutALedgerHasNoHistory() {
     Fx fx = fx(null);
@@ -291,7 +315,7 @@ class WorkPackageHistoryQueryTest {
   }
 
   @Test
-  void aMalformedRowAndATornTailAreRefusedWithTheOverviewsCodes() {
+  void aMalformedRowIsRefusedWithTheOverviewsCodeAndAnUnterminatedTailIsNotYetWritten() {
     Fx malformed = fx(Fx.twoMoves("WP01", 1) + "{\"kind\":\"verdict\"}\n");
     assertThatThrownBy(() -> malformed.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> {
@@ -299,9 +323,10 @@ class WorkPackageHistoryQueryTest {
           assertThat(refusal.diagnostic().line()).isEqualTo(3);
         });
 
+    // #404: an unterminated last line is not yet written, so the history is of the terminated rows, the same as without it
     Fx torn = fx(Fx.twoMoves("WP01", 1) + "{\"actor\"");
-    assertThatThrownBy(() -> torn.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
-        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL));
+    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
+        .isEqualTo(fx(Fx.twoMoves("WP01", 1)).service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"));
 
     Fx tornAfterBad = fx("{\"kind\":\"verdict\"}\n" + "{\"actor\"");
     assertThatThrownBy(() -> tornAfterBad.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))

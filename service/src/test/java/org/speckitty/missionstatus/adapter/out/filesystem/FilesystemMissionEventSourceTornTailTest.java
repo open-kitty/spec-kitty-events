@@ -22,15 +22,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
-import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
-import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
  * AC-4d at the adapter: a writer that tears its last row is seen by a reader through the real service over the real source. Every 200
  * item describes ONE prefix of complete lines of the final log in all four fields ({@code eventCount}, {@code stateCounts},
- * {@code lastEventId}, {@code streamCursor}); every other answer is the L4 or L4b refusal. The HTTP legs are WP10's.
+ * {@code lastEventId}, {@code streamCursor}), and every read is served: an unterminated last line is not yet written (#404: the write
+ * service appends in another process), so it is never served, counted or refused. The HTTP legs are WP10's.
  */
 @Timeout(120)
 class FilesystemMissionEventSourceTornTailTest {
@@ -89,10 +88,6 @@ class FilesystemMissionEventSourceTornTailTest {
     return harness.overviews().get(0);
   }
 
-  private static void assertRefusedAs(Runnable read, DiagnosticCode code) {
-    assertThatThrownBy(read::run).isInstanceOf(MissionStatusUnavailable.class).extracting(failure -> ((MissionStatusUnavailable) failure).code()).isEqualTo(code);
-  }
-
   /** The four fields of the prefix of the first {@code k} rows. */
   private static void assertPrefix(MissionOverview item, int k) {
     long offset = 0;
@@ -112,7 +107,7 @@ class FilesystemMissionEventSourceTornTailTest {
   }
 
   @Test
-  void theLatchControlledWriterIsSeenAsL4ThenL4bThenTheNewPrefix() throws Exception {
+  void theLatchControlledWriterIsSeenAsTheOldPrefixUntilTheNewlineThenTheNewPrefix() throws Exception {
     append(row(1));
     assertPrefix(read(), 1);
 
@@ -143,12 +138,12 @@ class FilesystemMissionEventSourceTornTailTest {
 
     go[0].countDown();
     assertThat(done[0].await(30, TimeUnit.SECONDS)).isTrue();
-    assertRefusedAs(this::read, DiagnosticCode.LEDGER_TORN_TAIL);
+    assertPrefix(read(), 1);
 
     go[1].countDown();
     assertThat(done[1].await(30, TimeUnit.SECONDS)).isTrue();
     assertThat(Files.readString(ledger)).as("the row is valid JSON now, only its newline is missing").endsWith("}");
-    assertRefusedAs(this::read, DiagnosticCode.LEDGER_TORN_TAIL);
+    assertPrefix(read(), 1);
 
     go[2].countDown();
     assertThat(done[2].await(30, TimeUnit.SECONDS)).isTrue();
@@ -158,7 +153,7 @@ class FilesystemMissionEventSourceTornTailTest {
   }
 
   @Test
-  void aFreeRunningWriterIsNeverSeenAsAMixedPrefix() throws Exception {
+  void aFreeRunningWriterIsAlwaysSeenAsOneCompletePrefix() throws Exception {
     AtomicBoolean finished = new AtomicBoolean();
     AtomicInteger readsDone = new AtomicInteger();
     AtomicReference<Throwable> writerFailure = new AtomicReference<>();
@@ -190,31 +185,24 @@ class FilesystemMissionEventSourceTornTailTest {
     started.await();
 
     List<MissionOverview> served = new ArrayList<>();
-    int refused = 0;
     int reads = 0;
     int readsWhileWriting = 0;
     while (reads < 200 || !finished.get()) {
       reads++;
       readsWhileWriting += finished.get() ? 0 : 1;
-      try {
-        served.add(read());
-      } catch (MissionStatusUnavailable refusal) {
-        assertThat(refusal.code()).as("every refusal is the L4 or L4b refusal").isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL);
-        refused++;
-      }
+      served.add(read());
       readsDone.set(reads);
     }
     writer.join(30_000);
     assertThat(writerFailure.get()).isNull();
     assertThat(reads).isGreaterThanOrEqualTo(200);
     assertThat(readsWhileWriting).as("reads that overlapped the writer").isGreaterThanOrEqualTo(200);
-    assertThat(refused).as("every row was held torn for at least one read").isGreaterThanOrEqualTo(ROWS);
+    assertThat(served).as("every read was served, torn tail or not").hasSize(reads);
 
     for (MissionOverview item : served) {
       assertPrefix(item, item.transitionCount());
     }
     assertPrefix(read(), ROWS);
-    assertThat(served).as("every row was also served complete").hasSizeGreaterThanOrEqualTo(ROWS);
-    System.out.println("free-running torn-tail leg: " + reads + " reads (" + readsWhileWriting + " while the writer ran), " + served.size() + " served, " + refused + " refused");
+    System.out.println("free-running torn-tail leg: " + reads + " reads (" + readsWhileWriting + " while the writer ran), " + served.size() + " served");
   }
 }

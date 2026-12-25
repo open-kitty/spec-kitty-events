@@ -25,7 +25,7 @@ class AckBodyTest {
     assertThat(body.required("appendedLines").asInt()).isOne();
     assertThat(body.required("fsynced").asBoolean()).isTrue();
     assertThat(body.required("replayed").asBoolean()).isFalse();
-    assertThat(body.has("statusCommit") && body.get("statusCommit").isNull()).isTrue();
+    assertThat(body.has("statusCommit")).as("the service commits nothing (#404)").isFalse();
     assertThat(json).endsWith("\n");
   }
 
@@ -39,7 +39,7 @@ class AckBodyTest {
       JsonNode body = mapper.readTree(json);
       assertThat(body.required("fsyncs").asInt()).isEqualTo(replayed ? 0 : 1);
       assertThat(body.required("units").get(0).required("replayed").asBoolean()).isEqualTo(replayed);
-      assertThat(body.required("units").get(0).required("statusCommit").isNull()).isTrue();
+      assertThat(body.required("units").get(0).has("statusCommit")).isFalse();
     }
   }
 }

@@ -28,7 +28,6 @@ class StatusLogFaultInjectionTest {
 
   @Test
   void rollbackAndDurabilityHoldAcrossInjectedFaults() throws Exception {
-    Path gcd = Files.createDirectories(repository.resolve(".git"));
     Path mission = Files.createDirectories(repository.resolve("kitty-specs/mission"));
     Path log = mission.resolve("status.events.jsonl");
     Map<Fault, Integer> counts = new EnumMap<>(Fault.class);
@@ -51,9 +50,7 @@ class StatusLogFaultInjectionTest {
       if (fault == Fault.KILL_AFTER_SYNC) {
         assertThatThrownBy(
                 () ->
-                    appender.withMissionLock(
-                        gcd,
-                        mission,
+                    appender.withLedgerLock(mission,
                         System.nanoTime() + 5_000_000_000L,
                         session -> {
                           session.appendAndSync(line);
@@ -66,9 +63,7 @@ class StatusLogFaultInjectionTest {
       } else {
         assertThatThrownBy(
                 () ->
-                    appender.withMissionLock(
-                        gcd,
-                        mission,
+                    appender.withLedgerLock(mission,
                         System.nanoTime() + 5_000_000_000L,
                         session -> {
                           session.appendAndSync(line);
@@ -90,7 +85,6 @@ class StatusLogFaultInjectionTest {
 
   @Test
   void rollbackFailureIsSuppressedAndNeverReportedAsDurable() throws Exception {
-    Path gcd = Files.createDirectories(repository.resolve(".git"));
     Path mission = Files.createDirectories(repository.resolve("kitty-specs/mission"));
     Path log = mission.resolve("status.events.jsonl");
     Files.writeString(log, "before\n");
@@ -100,9 +94,7 @@ class StatusLogFaultInjectionTest {
 
     assertThatThrownBy(
             () ->
-                appender.withMissionLock(
-                    gcd,
-                    mission,
+                appender.withLedgerLock(mission,
                     System.nanoTime() + 5_000_000_000L,
                     session -> {
                       session.appendAndSync("after\n".getBytes(StandardCharsets.UTF_8));
@@ -118,14 +110,13 @@ class StatusLogFaultInjectionTest {
 
   @Test
   void rollbackTruncatesThenForces() throws Exception {
-    Path gcd = Files.createDirectories(repository.resolve(".git"));
     Path mission = Files.createDirectories(repository.resolve("kitty-specs/mission"));
     Path log = mission.resolve("status.events.jsonl");
     byte[] before = "before\n".getBytes(StandardCharsets.UTF_8);
     Files.write(log, before);
     FaultyFileOps files = new FaultyFileOps(Fault.FORCE);
 
-    assertThatThrownBy(() -> append(gcd, mission, files, "after\n"))
+    assertThatThrownBy(() -> append(mission, files, "after\n"))
         .isInstanceOf(PersistenceFailedException.class);
     assertThat(files.rollbackEvents).containsExactly("truncate", "force");
     assertThat(Files.readAllBytes(log)).isEqualTo(before);
@@ -133,13 +124,12 @@ class StatusLogFaultInjectionTest {
 
   @Test
   void failedParentDirectorySyncRollsBackANewFile() throws Exception {
-    Path gcd = Files.createDirectories(repository.resolve(".git"));
     Path mission = Files.createDirectories(repository.resolve("kitty-specs/mission"));
     Path log = mission.resolve("status.events.jsonl");
     FaultyFileOps files = new FaultyFileOps(Fault.KILL_AFTER_SYNC);
     files.failDirectorySync = true;
 
-    assertThatThrownBy(() -> append(gcd, mission, files, "first\n"))
+    assertThatThrownBy(() -> append(mission, files, "first\n"))
         .isInstanceOf(PersistenceFailedException.class)
         .hasCauseInstanceOf(IOException.class)
         .hasRootCauseMessage("injected directory sync failure");
@@ -149,7 +139,6 @@ class StatusLogFaultInjectionTest {
 
   @Test
   void aLogChangedBetweenTheTailCheckAndOpenIsRefused() throws Exception {
-    Path gcd = Files.createDirectories(repository.resolve(".git"));
     Path mission = Files.createDirectories(repository.resolve("kitty-specs/mission"));
     Path log = mission.resolve("status.events.jsonl");
     byte[] before = "before\n".getBytes(StandardCharsets.UTF_8);
@@ -157,7 +146,7 @@ class StatusLogFaultInjectionTest {
     FaultyFileOps files = new FaultyFileOps(Fault.KILL_AFTER_SYNC);
     files.inconsistentRead = true;
 
-    assertThatThrownBy(() -> append(gcd, mission, files, "after\n"))
+    assertThatThrownBy(() -> append(mission, files, "after\n"))
         .isInstanceOf(PersistenceFailedException.class);
     assertThat(Files.readAllBytes(log)).isEqualTo(before);
     assertThat(files.rollbackEvents).isEmpty();
@@ -165,7 +154,6 @@ class StatusLogFaultInjectionTest {
 
   @Test
   void runtimeFailureIsRolledBackAndWrapped() throws Exception {
-    Path gcd = Files.createDirectories(repository.resolve(".git"));
     Path mission = Files.createDirectories(repository.resolve("kitty-specs/mission"));
     Path log = mission.resolve("status.events.jsonl");
     byte[] before = "before\n".getBytes(StandardCharsets.UTF_8);
@@ -173,7 +161,7 @@ class StatusLogFaultInjectionTest {
     FaultyFileOps files = new FaultyFileOps(Fault.KILL_AFTER_SYNC);
     files.failWithRuntime = true;
 
-    assertThatThrownBy(() -> append(gcd, mission, files, "after\n"))
+    assertThatThrownBy(() -> append(mission, files, "after\n"))
         .isInstanceOf(PersistenceFailedException.class)
         .hasCauseInstanceOf(IllegalStateException.class)
         .hasRootCauseMessage("injected runtime failure");
@@ -181,11 +169,9 @@ class StatusLogFaultInjectionTest {
     assertThat(Files.readAllBytes(log)).isEqualTo(before);
   }
 
-  private static void append(Path gcd, Path mission, FileOps files, String row) throws IOException {
+  private static void append(Path mission, FileOps files, String row) throws IOException {
     new StatusLogAppender(LedgerLocks.forThisOs(), files)
-        .withMissionLock(
-            gcd,
-            mission,
+        .withLedgerLock(mission,
             System.nanoTime() + 5_000_000_000L,
             session -> {
               session.appendAndSync(row.getBytes(StandardCharsets.UTF_8));

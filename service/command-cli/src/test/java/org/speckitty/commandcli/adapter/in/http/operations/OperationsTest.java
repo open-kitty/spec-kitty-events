@@ -72,7 +72,7 @@ class OperationsTest {
     assertThat(handshake.get("protocolVersions").get(0).asInt()).isEqualTo(1);
     assertThat(handshake.get("protocolVersions").size()).isEqualTo(1);
     assertThat(handshake.get("instanceId").asString()).isEqualTo(server.runtime.instance().value());
-    assertThat(handshake.get("repositoryId").asString()).isEqualTo(RepositoryIdentity.of(server.gitCommonDir).value());
+    assertThat(handshake.get("repositoryId").asString()).isEqualTo(RepositoryIdentity.of(server.repository).value());
     assertThat(handshake.get("serviceVersion").asString()).isEqualTo("0.0.0-dev");
     assertThat(reply.text()).doesNotContain(server.token.reveal());
   }
@@ -114,25 +114,23 @@ class OperationsTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("validWrites")
-  void aWellFormedCheckoutWriteToAnUnknownMissionWritesNothing(String name, String path, Path example) {
+  void aWellFormedWriteToAnAbsentMissionDirectoryWritesNothing(String name, String path, Path example) {
     String body = body(example);
     List<String> before = server.tree();
 
     RawClient.Reply reply = post(path, body);
 
-    boolean refCommit = body.contains("coordination_ref_commit");
-    assertThat(reply.status()).as(reply.text()).isEqualTo(refCommit ? 422 : 404);
+    assertThat(reply.status()).as(reply.text()).isEqualTo(404);
     assertThat(ContractSchemas.violations("WriteRefusal", reply.body())).isEmpty();
     JsonNode refusal = JSON.readTree(reply.body());
-    assertThat(refusal.get("code").asString()).isEqualTo(refCommit ? "WRITE_LOCATION_UNVERIFIED" : "MISSION_NOT_FOUND");
-    if (refCommit) assertThat(refusal.get("detail").asString()).contains("migration step 4");
+    assertThat(refusal.get("code").asString()).isEqualTo("MISSION_NOT_FOUND");
     assertThat(server.tree()).as("nothing written").isEqualTo(before);
-    assertThat(reply.text()).doesNotContain(server.token.reveal()).doesNotContain(server.gitCommonDir.toString());
+    assertThat(reply.text()).doesNotContain(server.token.reveal()).doesNotContain(server.repository.toString());
   }
 
   static Stream<Arguments> malformedWrites() {
     String base = "/api/v1/missions/" + MISSION;
-    String context = "{\"actor\":\"claude\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
+    String context = "{\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}";
     String row = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
         + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
         + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
@@ -150,17 +148,19 @@ class OperationsTest {
     cases.add(Arguments.of("row of another WP", transitions, unit.replace("\"wp_id\":\"WP01\"", "\"wp_id\":\"WP02\""), null));
     cases.add(Arguments.of("row of another Mission", transitions, unit.replace("\"wp_id\":\"WP01\"", "\"wp_id\":\"WP01\",\"mission_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\""), null));
     cases.add(Arguments.of("row without event_id", transitions, unit.replace("\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",", ""), null));
-    cases.add(Arguments.of("absolute checkout", transitions, unit.replace("\"checkout\":\".\"", "\"checkout\":\"/home/me\""), null));
+    cases.add(Arguments.of("absolute directory", transitions, unit.replace("kitty-specs/m", "/home/me"), null));
     cases.add(Arguments.of("dot-dot directory", transitions, unit.replace("kitty-specs/m", "../outside"), null));
     cases.add(Arguments.of("backslash directory", transitions, unit.replace("kitty-specs/m", "kitty-specs\\\\m"), null));
     cases.add(Arguments.of("drive letter", transitions, unit.replace("kitty-specs/m", "C:/x"), null));
-    cases.add(Arguments.of("unknown surface", transitions, unit.replace("checkout_append", "primary_checkout_append"), null));
-    cases.add(Arguments.of("retired coordination worktree surface", transitions, unit.replace("checkout_append", "coordination_transaction_append"), null));
-    cases.add(Arguments.of("ref commit without destinationRef", transitions, unit.replace("checkout_append", "coordination_ref_commit"), null));
-    cases.add(Arguments.of("ref commit with empty destinationRef", transitions, unit.replace("checkout_append", "coordination_ref_commit").replace("\"destinationRef\":null", "\"destinationRef\":\"\""), null));
-    cases.add(Arguments.of("numeric destinationRef", transitions, unit.replace("\"destinationRef\":null", "\"destinationRef\":7"), null));
+    // #404: the context is actor and missionDirectory; a retired member (checkout, writeSurface, destinationRef) is malformed
+    String closing = "\"missionDirectory\":\"kitty-specs/m\"}";
+    cases.add(Arguments.of("retired checkout", transitions, unit.replace(closing, "\"missionDirectory\":\"kitty-specs/m\",\"checkout\":\".\"}"), null));
+    cases.add(Arguments.of("retired write surface", transitions, unit.replace(closing, "\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"checkout_append\"}"), null));
+    cases.add(Arguments.of("retired coordination ref commit", transitions,
+        unit.replace(closing, "\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"coordination_ref_commit\",\"destinationRef\":\"kitty/mission-m\"}"), null));
+    cases.add(Arguments.of("retired destinationRef", transitions, unit.replace(closing, "\"missionDirectory\":\"kitty-specs/m\",\"destinationRef\":null}"), null));
     cases.add(Arguments.of("empty actor", transitions, unit.replace("\"actor\":\"claude\"", "\"actor\":\"\""), null));
-    cases.add(Arguments.of("missing context member", transitions, unit.replace(",\"destinationRef\":null", ""), null));
+    cases.add(Arguments.of("missing context member", transitions, unit.replace("{\"actor\":\"claude\",\"missionDirectory\"", "{\"missionDirectory\""), null));
     cases.add(Arguments.of("ill-formed missionId", "/api/v1/missions/not-a-ulid/work-package-transitions", unit, null));
     String batch = base + "/work-package-transitions/batch";
     cases.add(Arguments.of("empty batch", batch, "{\"units\":[]}", null));
@@ -190,12 +190,12 @@ class OperationsTest {
       assertThat(refusal.get("instance").asString()).isEqualTo(instance);
     }
     assertThat(server.tree()).isEqualTo(before);
-    assertThat(reply.body()).doesNotContain("/home/me").doesNotContain("outside").doesNotContain("primary_checkout_append");
+    assertThat(reply.body()).doesNotContain("/home/me").doesNotContain("outside").doesNotContain("kitty/mission-m");
   }
 
   @Test
   void aRowWhoseMissionIdIsNullCountsAsNamingNoMission() {
-    String context = "{\"actor\":\"claude\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"checkout_append\",\"destinationRef\":null}";
+    String context = "{\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}";
     String unit =
         "{\"wpId\":\"WP01\",\"rows\":[{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\",\"mission_id\":null,"
             + "\"from_lane\":\"planned\",\"to_lane\":\"claimed\",\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\","
@@ -204,22 +204,6 @@ class OperationsTest {
     RawClient.Reply reply = post("/api/v1/missions/" + MISSION + "/work-package-transitions", unit);
 
     assertThat(reply.status()).as("well-formed, so it reaches Mission resolution").isEqualTo(404);
-  }
-
-  @Test
-  void aCoordinationRefCommitIsRefusedBeforeMissionResolution() {
-    String context = "{\"actor\":\"claude\",\"checkout\":\".\",\"missionDirectory\":\"kitty-specs/m\",\"writeSurface\":\"coordination_ref_commit\",\"destinationRef\":\"kitty/mission-m\"}";
-    String unit = "{\"wpId\":\"WP01\",\"rows\":[{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"wp_id\":\"WP01\","
-        + "\"from_lane\":\"planned\",\"to_lane\":\"claimed\",\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\","
-        + "\"force\":false,\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}],\"context\":" + context + "}";
-    List<String> before = server.tree();
-
-    RawClient.Reply reply = post("/api/v1/missions/" + MISSION + "/work-package-transitions", unit);
-
-    assertThat(reply.status()).as("refused at the surface check").isEqualTo(422);
-    assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("WRITE_LOCATION_UNVERIFIED");
-    assertThat(JSON.readTree(reply.body()).get("detail").asString()).contains("migration step 4");
-    assertThat(server.tree()).as("nothing written").isEqualTo(before);
   }
 
   @Test
@@ -233,20 +217,7 @@ class OperationsTest {
     assertThat(ContractSchemas.violations("WriteRefusal", reply.body())).isEmpty();
     assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("MISSION_NOT_FOUND");
     assertThat(server.tree()).as("nothing written").isEqualTo(before);
-    assertThat(reply.text()).doesNotContain(server.token.reveal()).doesNotContain(server.gitCommonDir.toString());
-  }
-
-  @Test
-  void aRepairOfACoordinationRefCommitIsRefusedBeforeMissionResolution() {
-    String context = WriteRig.context().replace("checkout_append", "coordination_ref_commit").replace("\"destinationRef\":null", "\"destinationRef\":\"kitty/mission-m\"");
-    List<String> before = server.tree();
-
-    RawClient.Reply reply = post("/api/v1/missions/" + MISSION + "/status-log-repairs", WriteRig.repairRequest(context));
-
-    assertThat(reply.status()).isEqualTo(422);
-    assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("WRITE_LOCATION_UNVERIFIED");
-    assertThat(JSON.readTree(reply.body()).get("detail").asString()).contains("migration step 4");
-    assertThat(server.tree()).isEqualTo(before);
+    assertThat(reply.text()).doesNotContain(server.token.reveal()).doesNotContain(server.repository.toString());
   }
 
   @Test
@@ -277,11 +248,6 @@ class OperationsTest {
     assertThat(JSON.readTree(response.getBody()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
     assertThat(new String(response.getBody())).doesNotContain("secret").doesNotContain("/tmp");
     assertThat(ContractSchemas.violations("WriteRefusal", new String(response.getBody()))).isEmpty();
-  }
-
-  @Test
-  void theWriteSurfacesAreTheContractValues() {
-    assertThat(ContractSchemas.constants("WriteSurface")).containsExactlyInAnyOrderElementsOf(WriteBodies.WRITE_SURFACES);
   }
 
   @Test

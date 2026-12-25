@@ -118,8 +118,8 @@ class LedgerLockTest {
 
   @ParameterizedTest
   @MethodSource("locks")
-  void theLockCreatesItsParentAndAnOwnerOnlyLockFile(LedgerLock lock) throws IOException {
-    Path lockFile = dir.resolve("a").resolve("b").resolve("x.lock");
+  void theLockCreatesAnOwnerOnlyLockFile(LedgerLock lock) throws IOException {
+    Path lockFile = dir.resolve("x.lock");
     try (LedgerLock.Held held = lock.acquire(lockFile, Duration.ofSeconds(1))) {
       assertThat(held).isNotNull();
     }
@@ -127,6 +127,16 @@ class LedgerLockTest {
     if (!WINDOWS) {
       assertThat(Files.getPosixFilePermissions(lockFile)).containsExactlyInAnyOrder(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
     }
+  }
+
+  /** A ledger lock sits beside its ledger: a lock in a directory that does not exist is refused, and no directory is created (#404). */
+  @ParameterizedTest
+  @MethodSource("locks")
+  void aLockInAMissingDirectoryIsRefusedAndCreatesNoDirectory(LedgerLock lock) {
+    Path missing = dir.resolve("a");
+    Path lockFile = missing.resolve("x.lock");
+    org.assertj.core.api.Assertions.assertThatIOException().isThrownBy(() -> lock.acquire(lockFile, Duration.ofSeconds(1)));
+    assertThat(missing).doesNotExist();
   }
 
   @ParameterizedTest

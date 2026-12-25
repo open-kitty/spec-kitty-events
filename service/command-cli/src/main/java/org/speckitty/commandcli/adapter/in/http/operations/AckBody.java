@@ -29,7 +29,6 @@ public final class AckBody {
     body.put("eventIds", List.copyOf(ack.eventIds()));
     body.put("fsynced", true);
     body.put("replayed", ack.replayed());
-    body.put("statusCommit", null);
     return body;
   }
 }

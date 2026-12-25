@@ -12,9 +12,9 @@ import org.speckitty.commandcli.domain.service.WriteToken;
 import org.springframework.boot.SpringApplication;
 
 /**
- * The process entry point: {@code command-cli serve --git-common-dir <abs> [--idle-timeout <seconds>]} (contracts/mission-write/LAUNCHER.md).
+ * The process entry point: {@code command-cli serve --root <abs> --state-dir <abs> [--idle-timeout <seconds>]} (contracts/mission-write/LAUNCHER.md).
  * In order: the command line (a usage error exits 2), the state directory (a link or an unsafe directory exits 1), the single-instance lock
- * (held by another instance: exit 0, nothing published, nothing bound), then the instance, the token and the repository identity, and only
+ * (held by another instance: exit 0, nothing published, nothing bound), then the instance, the token and the root's identity, and only
  * then the application, which publishes the endpoint file once its server is bound.
  */
 public final class CommandCliMain {
@@ -47,7 +47,7 @@ public final class CommandCliMain {
     try {
       Optional<ServeRuntime> prepared = prepare(options);
       if (prepared.isEmpty()) {
-        System.err.println("command-cli: another write service holds the lock for this git common dir; exiting without publishing");
+        System.err.println("command-cli: another write service holds the lock of this state directory; exiting without publishing");
         System.exit(EXIT_OK);
         return;
       }
@@ -67,7 +67,7 @@ public final class CommandCliMain {
 
   /** The state directory, the lock and the identity; empty when another instance holds the lock. */
   static Optional<ServeRuntime> prepare(ServeOptions options) throws StateDirectoryRefused, IOException {
-    StateDirectory directory = StateDirectory.prepare(options.gitCommonDir());
+    StateDirectory directory = StateDirectory.prepare(options.stateDirectory());
     Optional<ServiceLock> lock = ServiceLock.tryAcquire(directory);
     if (lock.isEmpty()) {
       return Optional.empty();
@@ -80,7 +80,7 @@ public final class CommandCliMain {
             lock.get(),
             InstanceId.mint(System.currentTimeMillis(), random),
             WriteToken.mint(random),
-            RepositoryIdentity.of(options.gitCommonDir()),
+            RepositoryIdentity.of(options.root()),
             serviceVersion(),
             ProcessExit.bounded(ProcessExit.HALT_AFTER, System::exit, Runtime.getRuntime()::halt)));
   }

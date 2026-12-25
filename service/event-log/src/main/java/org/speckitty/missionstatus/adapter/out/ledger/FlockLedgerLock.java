@@ -9,7 +9,6 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -94,7 +93,6 @@ final class FlockLedgerLock implements LedgerLock {
   public Held tryAcquire(Path lockFile) throws IOException {
     // Absolute, so the path open(2) sees does not depend on the process working directory matching user.dir.
     Path absolute = lockFile.toAbsolutePath();
-    Files.createDirectories(absolute.getParent());
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment state = arena.allocate(Native.CAPTURE);
       MemorySegment path = arena.allocateFrom(absolute.toString());

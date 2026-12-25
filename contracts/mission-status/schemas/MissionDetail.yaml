@@ -1,7 +1,9 @@
 title: MissionDetail
 description: >-
-  The overview of one Mission read by its missionId: every field of the overview (defined in
-  MissionHead), closed. Not served yet: GET /missions/{missionId} answers 404 like any unknown path until
+  One Mission read by its missionId, in the Mission directory the caller names: the fields of
+  MissionHead, closed. It carries none of the members the listing reads from meta.json (slug,
+  friendlyName, displayNumber, missionType, targetBranch, createdAt): a per-Mission route reads no
+  meta.json (spec-kitty-events#404, Operator ruling of 25 December 2026). Not served yet: GET /missions/{missionId} answers 404 like any unknown path until
   the detail routes are built (spec-kitty-events#385). The work package summaries, the readiness and the
   five fixed workflow phases this record carried in 1.0.0-SNAPSHOT are retired: they were read from
   Core's planning files or derived from a lifecycle, and Events serves records only (Operator ruling of

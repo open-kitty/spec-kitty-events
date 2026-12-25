@@ -21,23 +21,23 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /**
- * The production application on an ephemeral port, serving a temporary git common dir, with the runtime {@code CommandCliMain} would
+ * The production application on an ephemeral port, serving a temporary root, with the runtime {@code CommandCliMain} would
  * install (state directory, held lock, instance, token, identity) except that an exit is recorded instead of ending the test JVM. Requests
  * go over raw sockets.
  */
 public final class EdgeRig implements AutoCloseable {
 
-  public final Path gitCommonDir;
+  public final Path root;
   public final ServeRuntime runtime;
   public final WriteToken token;
   public final List<Integer> exits = new CopyOnWriteArrayList<>();
   private final ConfigurableApplicationContext context;
 
   private EdgeRig(Duration idleTimeout, String... args) throws IOException {
-    gitCommonDir = Files.createTempDirectory("command-cli-gcd");
+    root = Files.createTempDirectory("command-cli-root");
     StateDirectory directory;
     try {
-      directory = StateDirectory.prepare(gitCommonDir);
+      directory = StateDirectory.prepare(root.resolve("spec-kitty-write-service"));
     } catch (org.speckitty.commandcli.adapter.out.filesystem.StateDirectoryRefused e) {
       throw new IOException(e.getMessage());
     }
@@ -46,12 +46,12 @@ public final class EdgeRig implements AutoCloseable {
     token = WriteToken.mint(random);
     runtime =
         new ServeRuntime(
-            new ServeOptions(gitCommonDir, idleTimeout),
+            new ServeOptions(root, root.resolve("spec-kitty-write-service"), idleTimeout),
             directory,
             lock,
             InstanceId.mint(System.currentTimeMillis(), random),
             token,
-            RepositoryIdentity.of(gitCommonDir),
+            RepositoryIdentity.of(root),
             "0.0.0-dev",
             exits::add);
     ServeRuntime.install(runtime);
@@ -90,17 +90,17 @@ public final class EdgeRig implements AutoCloseable {
     return RawClient.request(port(), requestLine, body, headerLines);
   }
 
-  /** Every file under the git common dir with its size and modification time, for "nothing was written" checks. */
+  /** Every file under the root with its size and modification time, for "nothing was written" checks. */
   public List<String> tree() {
-    try (Stream<Path> files = Files.walk(gitCommonDir)) {
+    try (Stream<Path> files = Files.walk(root)) {
       return files
           .filter(Files::isRegularFile)
           .sorted()
           .map(p -> {
             try {
-              return gitCommonDir.relativize(p) + " " + Files.size(p) + " " + Files.getLastModifiedTime(p).toMillis();
+              return root.relativize(p) + " " + Files.size(p) + " " + Files.getLastModifiedTime(p).toMillis();
             } catch (IOException e) {
-              return gitCommonDir.relativize(p) + " ?";
+              return root.relativize(p) + " ?";
             }
           })
           .toList();
@@ -119,7 +119,7 @@ public final class EdgeRig implements AutoCloseable {
     } catch (IOException ignored) {
       // the temporary directory is removed next
     }
-    try (Stream<Path> files = Files.walk(gitCommonDir)) {
+    try (Stream<Path> files = Files.walk(root)) {
       files.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
     } catch (IOException ignored) {
       // best effort

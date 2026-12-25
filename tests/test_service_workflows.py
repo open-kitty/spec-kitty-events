@@ -295,13 +295,14 @@ def test_lock_interop_takes_its_legs_from_detect() -> None:
         "${{ fromJSON(needs.detect.outputs.lock-interop-legs) }}"
     )
     steps = job["steps"]
-    runs = "\n".join(s.get("run", "") for s in steps)
-    assert "*StatusLogInteropTest" in runs
-    # Non-vacuous: the test runs only with the Python peer set, and a missing result fails the job.
-    run_step = next(s for s in steps if "*StatusLogInteropTest" in s.get("run", ""))
+    # Non-vacuous: the spike runs only with the Python peer set, and a missing result fails the job.
+    run_step = next(s for s in steps if "*LockInteropSpikeTest" in s.get("run", ""))
     assert run_step["env"]["SPEC_KITTY_LOCK_INTEROP_PYTHON"]
-    guard = next(s for s in steps if s.get("name") == "Require the status-log interop result")
-    assert "status-log-interop" in guard["run"] and "exit 1" in guard["run"]
+    guard = next(s for s in steps if s.get("name") == "Require one recorded result per Java lock")
+    assert "lock-interop" in guard["run"] and "exit 1" in guard["run"]
+    # The status-log interop test is retired (#404): the write service takes the ledger's own lock, not
+    # core's status lock, so it no longer excludes core's status writer and nothing tests that it does.
+    assert "StatusLogInteropTest" not in "\n".join(s.get("run", "") for s in steps)
 
 
 def _checks_out_core(job: dict) -> bool:

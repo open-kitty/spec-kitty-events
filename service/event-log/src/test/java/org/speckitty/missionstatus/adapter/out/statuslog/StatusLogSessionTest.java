@@ -23,7 +23,6 @@ class StatusLogSessionTest {
 
   @TempDir Path repository;
 
-  private Path gcd;
   private Path mission;
   private Path log;
   private RecordingFileOps files;
@@ -31,7 +30,6 @@ class StatusLogSessionTest {
 
   @BeforeEach
   void setUp() throws IOException {
-    gcd = Files.createDirectories(repository.resolve(".git"));
     mission = Files.createDirectories(repository.resolve("kitty-specs/mission"));
     log = mission.resolve("status.events.jsonl");
     files = new RecordingFileOps();
@@ -59,9 +57,7 @@ class StatusLogSessionTest {
 
   @Test
   void appendCanRunOnlyOncePerSession() throws Exception {
-    appender.withMissionLock(
-        gcd,
-        mission,
+    appender.withLedgerLock(mission,
         System.nanoTime() + 5_000_000_000L,
         session -> {
           session.appendAndSync("one\n".getBytes(StandardCharsets.UTF_8));
@@ -79,9 +75,7 @@ class StatusLogSessionTest {
   }
 
   private void append(byte[] bytes) throws IOException {
-    appender.withMissionLock(
-        gcd,
-        mission,
+    appender.withLedgerLock(mission,
         System.nanoTime() + 5_000_000_000L,
         session -> {
           session.appendAndSync(bytes);

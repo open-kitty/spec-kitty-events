@@ -11,18 +11,17 @@ import org.speckitty.missionstatus.adapter.out.statuslog.StatusLogAppender;
 import org.speckitty.missionstatus.adapter.out.statuslog.StatusLockHeldException;
 import org.speckitty.missionstatus.adapter.out.statuslog.TailRepair;
 
-/** Translates event-log lock and persistence failures into application-port outcomes. */
+/** Translates event-log lock and persistence failures into application-port outcomes; the lock is the ledger's own (#404). */
 public final class EventLogStatusLog implements StatusLog {
   /** The Mission's status log, in its directory. */
   private static final String STATUS_LOG = "status.events.jsonl";
 
   private final StatusLogAppender appender;
-  private final Path gcd;
   private final Path root;
 
-  public EventLogStatusLog(StatusLogAppender appender, Path gcd, Path root) {
+  /** @param root the real path of the service's root; a Mission's directory is resolved against it */
+  public EventLogStatusLog(StatusLogAppender appender, Path root) {
     this.appender = appender;
-    this.gcd = gcd;
     this.root = root;
   }
 
@@ -34,7 +33,7 @@ public final class EventLogStatusLog implements StatusLog {
   @Override
   public <T> LockResult<T> withLock(MissionRef mission, long deadlineNanos, BooleanSupplier abandon, SessionWork<T> work) {
     try {
-      return appender.withMissionLock(gcd, root.resolve(mission.directory()), deadlineNanos, abandon, locked -> {
+      return appender.withLedgerLock(root.resolve(mission.directory()), deadlineNanos, abandon, locked -> {
         try {
           return new LockResult.Completed<>(work.run(new Session() {
             @Override

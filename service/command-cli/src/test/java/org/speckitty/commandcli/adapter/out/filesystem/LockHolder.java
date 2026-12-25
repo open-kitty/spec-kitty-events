@@ -10,7 +10,7 @@ public final class LockHolder {
 
   public static void main(String[] args) throws Exception {
     Path gcd = Path.of(args[0]).getParent();
-    Optional<ServiceLock> lock = ServiceLock.tryAcquire(StateDirectory.prepare(gcd));
+    Optional<ServiceLock> lock = ServiceLock.tryAcquire(StateDirectory.prepare(gcd.resolve("spec-kitty-write-service")));
     System.out.println(lock.isPresent() ? "ACQUIRED" : "REFUSED");
     System.out.flush();
     if (lock.isPresent() && "hold".equals(args[1])) {

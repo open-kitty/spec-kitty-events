@@ -43,7 +43,6 @@ class GoldenSuiteTest {
           Map.entry("projection", 3), Map.entry("secret-canaries", 1), Map.entry("symlink", 3));
 
   /** The one fixture whose Java outcome differs from the golden on purpose (DD-79 family; spec L4b): an unterminated but valid last line. */
-  private static final String KNOWN_DIVERGENCE = "torn-final-line/valid-json-final-line";
 
   static Stream<TreeFixture> goldenFixtures() {
     return ConformanceTree.fixtures().stream().filter(fixture -> fixture.parity().equals(ConformanceTree.PARITY_GOLDEN)).filter(fixture -> !fixture.javaOnly());
@@ -106,7 +105,6 @@ class GoldenSuiteTest {
     expectedMissions.put("malformed-rows/unknown-kind", DiagnosticCode.LEDGER_UNPARSEABLE);
     // the package's precedence: a malformed row raises before the Events 12 row ahead of it is refused (#387)
     expectedMissions.put("referenced/events-12-then-malformed", DiagnosticCode.LEDGER_UNPARSEABLE);
-    expectedMissions.put("torn-final-line/unparseable-final-line", DiagnosticCode.LEDGER_TORN_TAIL);
     expectedMissions.put("projection/strict-field-refused", DiagnosticCode.PROJECTION_REFUSED);
 
     Map<String, DiagnosticCode> actual = new TreeMap<>();
@@ -140,12 +138,7 @@ class GoldenSuiteTest {
       assertThatThrownBy(() -> built.query().missions(new PageRequest(50, null))).isInstanceOf(MissionStatusUnavailable.class);
       List<Diagnostic> diagnostics = built.diagnostics();
       assertThat(diagnostics).as(fixture.key()).isNotEmpty();
-      if (fixture.key().equals("torn-final-line/unparseable-final-line")) {
-        // L4 has no line number of its own: the tail is unterminated, so the diagnostic carries none
-        assertThat(diagnostics).extracting(Diagnostic::line).containsOnlyNulls();
-      } else {
-        assertThat(diagnostics).extracting(Diagnostic::line).as(fixture.key() + " line").contains(line);
-      }
+      assertThat(diagnostics).extracting(Diagnostic::line).as(fixture.key() + " line").contains(line);
       checked.add(fixture.key());
     }
     assertThat(checked).as("at least the ledger rows that Python numbers").isNotEmpty();
@@ -165,26 +158,19 @@ class GoldenSuiteTest {
 
   // ---- knownDivergence and javaOnly ------------------------------------------------------------------------------------------
 
+  /**
+   * #404: an unterminated last line is not yet written, so neither torn-final-line fixture is refused and none is a known divergence
+   * any more: each golden is the overview of the terminated rows, and Python's leg reduces the same terminated rows.
+   */
   @Test
-  void theKnownDivergenceIsTaggedOnExactlyOneFixtureAndJavaRefusesItWithL4b() {
-    List<String> tagged = ConformanceTree.fixtures().stream().filter(TreeFixture::knownDivergence).map(TreeFixture::key).toList();
-    assertThat(tagged).containsExactly(KNOWN_DIVERGENCE);
-
-    TreeFixture fixture = ConformanceTree.fixtures().stream().filter(candidate -> candidate.key().equals(KNOWN_DIVERGENCE)).findFirst().orElseThrow();
-    assertThat(GoldenComparison.refusalException(ConformanceTree.golden(fixture, ConformanceTree.MISSIONS_GOLDEN))).as("the golden records a served overview").isNull();
-    Built built = FilesystemFixtureFactory.fromTree(fixture.dir());
-
-    assertThatThrownBy(() -> built.query().missions(new PageRequest(50, null)))
-        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL));
-  }
-
-  @Test
-  void theUnparseableTornTailIsRefusedWithL4OnBothReads() {
-    TreeFixture fixture = ConformanceTree.fixturesOf("torn-final-line").stream().filter(candidate -> candidate.name().equals("unparseable-final-line")).findFirst().orElseThrow();
-    Built built = FilesystemFixtureFactory.fromTree(fixture.dir());
-
-    assertThatThrownBy(() -> built.query().missions(new PageRequest(50, null)))
-        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_TORN_TAIL));
+  void noFixtureIsAKnownDivergenceAndBothTornTailsServeTheTerminatedRows() {
+    assertThat(ConformanceTree.fixtures().stream().filter(TreeFixture::knownDivergence).map(TreeFixture::key).toList()).isEmpty();
+    for (TreeFixture fixture : ConformanceTree.fixturesOf("torn-final-line")) {
+      assertThat(GoldenComparison.refusalException(ConformanceTree.golden(fixture, ConformanceTree.MISSIONS_GOLDEN))).as(fixture.key()).isNull();
+      Built built = FilesystemFixtureFactory.fromTree(fixture.dir());
+      assertThat(built.query().missions(new PageRequest(50, null)).items()).as(fixture.key()).hasSize(1);
+      assertThat(built.diagnostics()).as(fixture.key()).isEmpty();
+    }
   }
 
   @Test
