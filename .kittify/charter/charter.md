@@ -57,11 +57,9 @@ template_set: software-dev-default
 | `USER:PROJECT_PROFILE` | user_profile | Project-specific interview answers captured for charter compilation. | `_LIBRARY/user-project-profile.md` |
 | `TEMPLATE_SET:software-dev-default` | template_set | Build high-quality software with structured workflows and test-driven development | `_LIBRARY/template-set-software-dev-default.md` |
 
-## Central CLI-SaaS API Contract
+## Central CLI-SaaS API Contract (retired)
 
-- The published current-state CLI↔SaaS contract lives at `../spec-kitty-saas/contracts/cli-saas-current-api.yaml`.
-- `spec-kitty-events` remains the package authority for event schemas and fixtures, but any event-envelope or payload behavior that currently crosses the live CLI↔SaaS boundary must also be represented or explicitly called out in that contract.
-- When SaaS ingestion expectations change, update the package conformance artifacts and the central SaaS contract together rather than treating live compatibility as implied.
+- The SaaS is shut down (Operator: "The SaaS system is gone and will not be maintained any longer"; its remaining requirements dropped by ruling of 2026-12-25, spec-kitty-events#420). No envelope or payload change is bound to `spec-kitty-saas` or its CLI↔SaaS contract; `spec-kitty-events` is the sole authority for event schemas and fixtures.
 
 ## Package Boundary
 
