@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
-import org.speckitty.missionstatus.domain.model.Lane;
 
 /**
  * The one rule for which status-log rows core's reader accepts, shared by the HTTP edge (a new row) and by {@link WriteFold} (every
@@ -15,7 +14,8 @@ import org.speckitty.missionstatus.domain.model.Lane;
  * assumptions about those fields. Each check names the Python call that fails, and a row is refused exactly when core's reader
  * raises on it. Core's dataclasses never check a field's type; a wrongly typed field fails later, in a coercion, a lookup or the
  * reducer's sort, and that is the failure ported here, so a shape core reads (an integer {@code force}, a string {@code reason})
- * is accepted.
+ * is accepted. Where the package's 13.0.0 reader ({@code spec_kitty_events.diary}) is more open than that, its rule is the one applied:
+ * state names and subtask statuses are open names (#377, #382).
  *
  * <p>A refusal is the fixed name of the field, never a value (FR-025). Rows are the decoded JSON values: {@code Map}, {@code List},
  * {@code String}, {@code BigInteger}, {@code Double}, {@code Boolean} and null.
@@ -23,9 +23,10 @@ import org.speckitty.missionstatus.domain.model.Lane;
  * <p>One implementation answers at two points of the write order (FR-026). {@link Scope#READ_BACK} is the whole rule: the fold applies it
  * to every row, so it is what the append verifier proves before anything is acknowledged. {@link Scope#EDGE} is the part that can be
  * decided before the authority and the Mission lookup, which are never pre-empted: the contract requires only {@code event_id} of a row
- * (a row that omits a field the reader needs is refused by the read-back, after the authority), and the authority owns the lane
- * vocabulary and the done-evidence guard (core refuses those with their own codes, before it builds an event). Every shape the edge
- * lets through is therefore either refused by the authority or caught by the read-back; none is acknowledged.
+ * (a row that omits a field the reader needs is refused by the read-back, after the authority). There is no lane vocabulary and no
+ * done-evidence guard: state and subtask names are open ({@link OpenNames}), and a row's {@code evidence} is checked only as the reader
+ * reads it ({@code DoneEvidence.from_dict}), by the read-back. Every shape the edge lets through is therefore either refused by the
+ * authority's ledger checks ({@code at}, continuity) or caught by the read-back; none is acknowledged.
  */
 public final class StatusRowShape {
   private static final List<String> TRANSITION_REQUIRED =
@@ -46,13 +47,12 @@ public final class StatusRowShape {
    */
   private static final Pattern SHELL_PID_TEXT =
       Pattern.compile("[ \\t\\n\\x0B\\f\\r]*[+-]?[0-9]{1," + MAX_INTEGER_TEXT_DIGITS + "}[ \\t\\n\\x0B\\f\\r]*");
-  private static final Set<String> SUBTASK_ALIASES = Set.of("skipped", "not_applicable");
   private static final Set<String> RETROSPECTIVE_TYPES =
       Set.of("RetrospectiveCaptured", "RetrospectiveCaptureFailed", "RetrospectiveSkipped");
 
   /** Where in the write order the rule is applied. */
   public enum Scope {
-    /** Before the authority: the shapes of the fields a row carries, leaving missing fields, the done-evidence guard and lanes to later steps. */
+    /** Before the authority: the shapes of the fields a row carries, leaving missing fields and the reading of {@code evidence} to the read-back. */
     EDGE,
     /** After the authority and before the append: every shape core's reader refuses. */
     READ_BACK
@@ -71,7 +71,40 @@ public final class StatusRowShape {
       if (marker.isPresent()) return marker;
     }
     Optional<String> identity = identity(row, scope);
-    return identity.isPresent() ? identity : coercions(row, scope);
+    if (identity.isPresent()) return identity;
+    Optional<String> form = referenced(row) ? referencedForm(row, scope) : Optional.empty();
+    return form.isPresent() ? form : coercions(row, scope);
+  }
+
+  /**
+   * Whether a transition row carries its own lifecycle definition: a top-level, non-null {@code definition} (spec-kitty-events#377,
+   * {@code StatusEvent.from_dict}). Such a row is <em>referenced</em>; an absent or null {@code definition} is an Events 12 row, which
+   * the edge and the fold refuse.
+   */
+  public static boolean referenced(Map<String, Object> row) {
+    return row.get("definition") != null;
+  }
+
+  /**
+   * The form of a referenced row, which {@code StatusEvent.from_dict} checks in place of a state vocabulary: the definition
+   * reference, the open state names ({@code from_lane} may be null: no state held), and a non-empty string {@code event_id} and
+   * {@code at}. A member that is absent is left to the required-field check.
+   *
+   * <p>At the {@link Scope#EDGE} a new row's {@code at} must also be in {@link RecordedAt}'s form: an RFC 3339 date-time, range-checked as
+   * a fact's {@code at} is, written with an upper-case {@code T} and {@code +00:00}. The record orders a work package's rows by {@code at}
+   * as text, so a row the reader accepts with an {@code at} such as {@code "zzz"} would sort after every well-formed one and refuse each
+   * later write to that work package as out of order. The authority adds the clock bound ({@link UnitJudge}). The reader accepts any non-empty text, so {@link Scope#READ_BACK} keeps that
+   * rule: this is a producer gate.
+   */
+  private static Optional<String> referencedForm(Map<String, Object> row, Scope scope) {
+    if (!OpenNames.definition(row.get("definition"))) return Optional.of("definition");
+    if (row.get("from_lane") != null && !OpenNames.stateName(row.get("from_lane"))) return Optional.of("from_lane");
+    if (row.containsKey("to_lane") && !OpenNames.stateName(row.get("to_lane"))) return Optional.of("to_lane");
+    if (row.containsKey("event_id") && !(row.get("event_id") instanceof String id && !id.isEmpty())) return Optional.of("event_id");
+    // at orders the record (its continuity check sorts by it), so a referenced row without a non-empty string at is malformed here,
+    // never a fold failure later (#380 review).
+    if (scope == Scope.EDGE && row.containsKey("at")) return RecordedAt.form(row.get("at")) ? Optional.empty() : Optional.of("at");
+    return row.get("at") instanceof String at && !at.isEmpty() ? Optional.empty() : Optional.of("at");
   }
 
   /**
@@ -110,8 +143,9 @@ public final class StatusRowShape {
    * {@code at} must be text (an integer or null cannot be ordered against the text of the other rows). A float id is refused too
    * (#298 case 3, operator ruling 2026-11-29): Python spells it {@code 1e+16} where Java spells {@code 1.0E16}, and the package's
    * reader refuses it, so neither fold spells one. A {@code wp_id} must be a string, as the contract types it (#298 case 2, operator
-   * re-ruling 2026-12-01): the package's reader refuses any other, so a number is never keyed by its spelling. The lane vocabulary is the lane
-   * authority's ({@link Lane#fromWire} in {@link WriteFold}), and a non-text lane is refused by the edge before this rule.
+   * re-ruling 2026-12-01): the package's reader refuses any other, so a number is never keyed by its spelling. A transition row's names are
+   * open and checked by {@link #referencedForm}; a row without a {@code definition} is an Events 12 row, which the edge and the fold
+   * refuse.
    */
   private static Optional<String> identity(Map<String, Object> row, Scope scope) {
     if (row.get("event_id") instanceof List<?> || row.get("event_id") instanceof Map<?, ?> || row.get("event_id") instanceof Double) {
@@ -133,13 +167,7 @@ public final class StatusRowShape {
     if (truthy(row.get("review_result")) && !hasKeys(row.get("review_result"), REVIEW_APPROVAL_KEYS)) {
       return Optional.of("review_result");
     }
-    return claim(row) && truthy(row.get("policy_metadata")) && !(row.get("policy_metadata") instanceof Map<?, ?>)
-        ? Optional.of("policy_metadata") : Optional.empty();
-  }
-
-  /** {@code planned -> claimed}: the one row whose {@code policy_metadata} the reader indexes ({@code (event.policy_metadata or {}).get}). */
-  private static boolean claim(Map<String, Object> row) {
-    return "planned".equals(row.get("from_lane")) && "claimed".equals(row.get("to_lane"));
+    return Optional.empty();
   }
 
   /** {@code mission_slug = data.get("mission_slug") or data.get("feature_slug", "")}, which the slug resolver then calls {@code strip} on. */
@@ -184,19 +212,14 @@ public final class StatusRowShape {
   }
 
   /**
-   * {@code {str(id): ... Status(value) ...}}: an object whose values are lanes or the {@code skipped} and {@code not_applicable}
-   * spellings. {@code uninitialized} is a lane in {@code read_events} only because {@code Lane} holds the read-only sentinel for a work
-   * package with no events; {@code materialize}'s diary decoder ({@code SubtaskStatus}, "fail closed") has no such member, and the
-   * producer contract's subtask enum omits it, so it is never a subtask value.
+   * {@code {str(sid): open_state_name(value, ...)}} ({@code WPInnerStateDelta.from_dict}, 13.0.0, #382): an object whose values are open
+   * names, recorded as written. There is no subtask vocabulary and no alias: {@code drafted}, {@code skipped} or {@code uninitialized}
+   * are names like any other, and only the form is checked ({@link OpenNames#stateName}).
    */
   private static boolean subtasks(Object subtasks) {
     if (subtasks == null) return true;
     if (!(subtasks instanceof Map<?, ?> map)) return false;
-    return map.values().stream().allMatch(value -> value instanceof String text && subtaskStatus(text));
-  }
-
-  private static boolean subtaskStatus(String text) {
-    return SUBTASK_ALIASES.contains(text) || (!Lane.UNINITIALIZED.wire().equals(text) && lane(text));
+    return map.values().stream().allMatch(OpenNames::stateName);
   }
 
   /** {@code list(value)}: null is absent, a string, array or object iterates, a number or boolean does not. */
@@ -210,15 +233,6 @@ public final class StatusRowShape {
   }
 
   // ---- shared helpers ---------------------------------------------------------------------------------------------------------
-
-  private static boolean lane(String value) {
-    try {
-      Lane.fromWire(value);
-      return true;
-    } catch (IllegalArgumentException unknown) {
-      return false;
-    }
-  }
 
   /** {@code value["a"], value["b"], ...}: an object that holds every key. */
   private static boolean hasKeys(Object value, List<String> keys) {

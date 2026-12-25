@@ -25,8 +25,6 @@ import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.Authority;
-import org.speckitty.commandcli.domain.authority.DependencyDeclaration;
-import org.speckitty.commandcli.domain.authority.MissionFacts;
 import org.speckitty.commandcli.domain.authority.UnreducibleLog;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 import org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowEncoder;
@@ -87,37 +85,12 @@ class WriteServiceTest {
   }
 
   @Test
-  void locationAndWorkPackageRefusalsPrecedeTheTurn() {
+  void aLocationRefusalPrecedesTheTurnAndCountsOneLocationCheck() {
     Ports location = new Ports();
     location.missions.location = false;
     assertRefusal(location.service().write(validRequest()), RefusalCode.WRITE_LOCATION_UNVERIFIED, null);
-    assertThat(location.missions.wpCalls).isZero();
-    Ports wp = new Ports();
-    wp.missions.wpExists = false;
-    assertRefusal(wp.service().write(validRequest()), RefusalCode.WP_NOT_FOUND, null);
-    assertThat(wp.log.calls).isZero();
-  }
-
-  @Test
-  void locationMismatchPrecedesUnknownWorkPackageAndCountsOneLocationCheck() {
-    Ports ports = new Ports();
-    ports.missions.location = false;
-    ports.missions.wpExists = false;
-    assertRefusal(ports.service().write(validRequest()), RefusalCode.WRITE_LOCATION_UNVERIFIED, null);
-    assertThat(ports.missions.locationCalls).isOne();
-    assertThat(ports.missions.wpCalls).isZero();
-  }
-
-  @Test
-  void unknownWorkPackagePrecedesDuplicateRequestIds() {
-    Ports ports = new Ports();
-    ports.missions.wpExists = false;
-    Map<String, Object> repeated = row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor");
-    WriteRequest request = new WriteRequest(MISSION, WriteRequest.Kind.BATCH, List.of(unit(repeated), unit(repeated)),
-        context("checkout_append"));
-    assertRefusal(ports.service().write(request), RefusalCode.WP_NOT_FOUND, 0);
-    assertThat(ports.missions.locationCalls).isOne();
-    assertThat(ports.log.calls).isZero();
+    assertThat(location.missions.locationCalls).isOne();
+    assertThat(location.log.calls).isZero();
   }
 
   @Test
@@ -172,11 +145,11 @@ class WriteServiceTest {
 
   @Test
   void authorityAndPersistenceFailuresNeverAcknowledge() {
-    Ports illegal = new Ports();
-    WriteOutcome outcome = illegal.service().write(request(List.of(unit(
-        row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "done", "actor")))));
+    Ports stale = new Ports();
+    WriteOutcome outcome = stale.service().write(request(List.of(unit(
+        row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "claimed", "done", "actor")))));
     assertRefusal(outcome, RefusalCode.TRANSITION_REJECTED, null);
-    assertThat(illegal.log.appendCalls).isZero();
+    assertThat(stale.log.appendCalls).isZero();
     Ports failed = new Ports();
     failed.log.persistenceFails = true;
     assertRefusal(failed.service().write(validRequest()), RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, null);
@@ -203,13 +176,13 @@ class WriteServiceTest {
     Ports ports = new Ports();
     Map<String, Object> bad = row("01J6XW9KQT7M0YB3N4R5CQZ2EY", "WP01", "planned", "claimed", "actor");
     bad.put("actor", Map.of("tool", "x"));
-    Map<String, Object> second = row("01J6XW9KQT7M0YB3N4R5CQZ2EZ", "WP02", "genesis", "planned", "actor");
+    Map<String, Object> second = row("01J6XW9KQT7M0YB3N4R5CQZ2EZ", "WP02", null, "planned", "actor");
     WriteOutcome outcome = ports.service().write(new WriteRequest(MISSION, WriteRequest.Kind.BATCH,
         List.of(unit(bad), unit(second)), context("checkout_append")));
     assertRefusal(outcome, RefusalCode.REQUEST_MALFORMED, 0);
     assertThat(ports.log.appendCalls).isZero();
     Map<String, Object> good = row("01J6XW9KQT7M0YB3N4R5CQZ2F0", "WP01", "planned", "claimed", "actor");
-    Map<String, Object> unreadableSecond = row("01J6XW9KQT7M0YB3N4R5CQZ2F1", "WP02", "genesis", "planned", "actor");
+    Map<String, Object> unreadableSecond = row("01J6XW9KQT7M0YB3N4R5CQZ2F1", "WP02", null, "planned", "actor");
     unreadableSecond.put("actor", Map.of("tool", "x"));
     WriteOutcome later = ports.service().write(new WriteRequest(MISSION, WriteRequest.Kind.BATCH,
         List.of(unit(good), unit(unreadableSecond)), context("checkout_append")));
@@ -231,13 +204,13 @@ class WriteServiceTest {
   void anUnexpectedFailureAnywhereIsACodedRefusalAndTheTurnAndLockAreReleased() {
     Ports ports = new Ports();
     WriteService service = ports.service();
-    ports.missions.failure = new IllegalStateException("boom: secret-value");
+    ports.log.readFailure = new IllegalStateException("boom: secret-value");
     WriteOutcome outcome = service.write(validRequest());
     assertRefusal(outcome, RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, null);
     assertThat(((WriteOutcome.Refused) outcome).detail()).doesNotContain("boom").doesNotContain("secret");
     assertThat(ports.log.appendCalls).isZero();
     assertThat(ports.log.locksHeld).isZero();
-    ports.missions.failure = null;
+    ports.log.readFailure = null;
     assertThat(service.write(validRequest())).isInstanceOf(WriteOutcome.Acked.class);
   }
 
@@ -257,7 +230,7 @@ class WriteServiceTest {
   void aHeldTurnIsBusyAndTheLockReceivesTheOriginalAbsoluteDeadline() throws Exception {
     Ports ports = new Ports();
     WriteTurn turn = new WriteTurn();
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, Authority.standard(),
+    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, new Authority(),
         Duration.ofMillis(200), System::nanoTime);
     CountDownLatch held = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
@@ -286,7 +259,7 @@ class WriteServiceTest {
 
     // The deadline is the clock at the start of the write plus the budget. A frozen clock makes that exact, whatever the runner's speed.
     long frozen = 5_000_000_000L;
-    WriteService frozenClock = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), Authority.standard(),
+    WriteService frozenClock = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), new Authority(),
         Duration.ofMillis(200), () -> frozen);
     assertThat(frozenClock.write(validRequest())).isInstanceOf(WriteOutcome.Acked.class);
     assertThat(ports.log.deadline).isEqualTo(frozen + Duration.ofMillis(200).toNanos());
@@ -298,7 +271,7 @@ class WriteServiceTest {
     Ports ports = new Ports();
     WriteTurn turn = new WriteTurn();
     java.util.concurrent.atomic.AtomicBoolean draining = new java.util.concurrent.atomic.AtomicBoolean();
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, Authority.standard(), Duration.ofSeconds(30),
+    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, new Authority(), Duration.ofSeconds(30),
         System::nanoTime, draining::get);
     CountDownLatch held = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
@@ -329,7 +302,7 @@ class WriteServiceTest {
     Ports ports = new Ports();
     ports.log.abandoned = true;
     java.util.function.BooleanSupplier draining = () -> true;
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), Authority.standard(),
+    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), new Authority(),
         Duration.ofMillis(200), System::nanoTime, draining);
 
     assertRefusal(service.write(validRequest()), RefusalCode.SERVICE_DRAINING, null);
@@ -358,7 +331,7 @@ class WriteServiceTest {
   @Test
   void aDrainSignalAloneRefusesNothingOnceTheTurnAndTheLockAreFree() {
     Ports ports = new Ports();
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), Authority.standard(),
+    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, new WriteTurn(), new Authority(),
         Duration.ofMillis(200), System::nanoTime, () -> true);
 
     assertThat(service.write(validRequest())).as("abandonment is for waiters; a request that waits for nothing is served")
@@ -370,7 +343,7 @@ class WriteServiceTest {
   void aHeldTurnIsRefusedAtOnceWhenTheBudgetIsZero() throws Exception {
     Ports ports = new Ports();
     WriteTurn turn = new WriteTurn();
-    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, Authority.standard(), Duration.ZERO, System::nanoTime);
+    WriteService service = new WriteService(ports.missions, ports.log, ports.codec, turn, new Authority(), Duration.ZERO, System::nanoTime);
     CountDownLatch held = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     Thread holder = new Thread(() -> {
@@ -438,8 +411,7 @@ class WriteServiceTest {
   }
 
   private static WriteRequest.UnitRequest unit(Map<String, Object> row) {
-    return new WriteRequest.UnitRequest((String) row.get("wp_id"), WriteRequest.Operation.TRANSITION,
-        List.of(new WriteRequest.Row((String) row.get("event_id"), row)));
+    return new WriteRequest.UnitRequest((String) row.get("wp_id"), List.of(new WriteRequest.Row((String) row.get("event_id"), row)));
   }
 
   static Map<String, Object> row(String id, String wp, String from, String to, String actor) {
@@ -456,6 +428,7 @@ class WriteServiceTest {
     row.put("review_ref", null);
     row.put("evidence", null);
     row.put("policy_metadata", null);
+    row.put("definition", Map.of("lifecycle_id", "research-inquiry", "definition_ref", "kitty-specs/x/", "revision", "1"));
     return row;
   }
 
@@ -490,7 +463,7 @@ class WriteServiceTest {
 
     Ports() {
       log.log = encode(new WriteRequest.Row("00000000000000000000000001",
-          row("00000000000000000000000001", "WP01", "genesis", "planned", "actor")));
+          row("00000000000000000000000001", "WP01", null, "planned", "actor")));
     }
 
     WriteService service() {
@@ -498,38 +471,27 @@ class WriteServiceTest {
     }
 
     WriteService service(Duration budget) {
-      return new WriteService(missions, log, codec, new WriteTurn(), Authority.standard(), budget, System::nanoTime);
+      return new WriteService(missions, log, codec, new WriteTurn(), new Authority(), budget, System::nanoTime);
     }
   }
 
   private static final class FakeMissions implements MissionCatalog {
     FindResult found = new Found(REF);
     boolean location = true;
-    boolean wpExists = true;
-    RuntimeException failure;
     int findCalls;
     int locationCalls;
-    int wpCalls;
 
     @Override public FindResult find(String missionId) { findCalls++; return found; }
     @Override public boolean locationMatches(MissionRef mission, String checkout, String directory, String destination) {
       locationCalls++;
       return location;
     }
-    @Override public boolean wpExists(MissionRef mission, String wpId) { wpCalls++; return wpExists; }
-    @Override public MissionFacts facts(MissionRef mission) {
-      if (failure != null) throw failure;
-      return new MissionFacts() {
-        @Override public DependencyDeclaration dependencies(String wpId) { return new DependencyDeclaration.None(); }
-        @Override public org.speckitty.commandcli.domain.authority.SubtaskRoster subtaskRoster(String wpId) {
-          return new org.speckitty.commandcli.domain.authority.SubtaskRoster.Resolved(List.of());
-        }
-      };
-    }
   }
 
   private static final class FakeLog implements StatusLog {
     byte[] log;
+    /** Thrown by the session's read of the log, inside the lock. */
+    RuntimeException readFailure;
     int calls;
     int appendCalls;
     boolean held;
@@ -566,7 +528,10 @@ class WriteServiceTest {
       locksHeld++;
       try {
         T result = work.run(new Session() {
-          @Override public byte[] currentBytes() { return log; }
+          @Override public byte[] currentBytes() {
+            if (readFailure != null) throw readFailure;
+            return log;
+          }
           @Override public void appendAndSync(byte[] bytes) {
             appendCalls++;
             log = concat(log, bytes);

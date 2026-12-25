@@ -14,7 +14,7 @@ import org.speckitty.commandcli.application.write.port.MissionCatalog;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
-import org.speckitty.commandcli.domain.authority.EventIds;
+import org.speckitty.commandcli.domain.authority.Events12Log;
 import org.speckitty.commandcli.domain.authority.LogLine;
 import org.speckitty.commandcli.domain.authority.WriteFold;
 import org.speckitty.commandcli.domain.service.RefusalCode;
@@ -108,8 +108,21 @@ public final class StatusLogRepairService {
   }
 
   private RepairOutcome insideLock(StatusLog.Session session) {
+    // an Events 12 log is not one this service reads, so it does not repair it either: service-v0.1.0-rc.5 does
+    if (holdsEvents12Rows(session.storedBytes())) {
+      return new RepairOutcome.Refused(RefusalCode.EVENTS_12_LOG, Events12Log.DETAIL);
+    }
     StatusLog.RepairResult result = session.repairTail(this::isCompleteRow);
     return new RepairOutcome.Repaired(result.action(), result.movedBytes(), readable(result));
+  }
+
+  /** Whether the stored log holds a row written for Events 12; a log the codec cannot decode is left to the repair, which keeps every byte. */
+  private boolean holdsEvents12Rows(byte[] stored) {
+    try {
+      return WriteFold.holdsEvents12Rows(codec.decode(stored).values());
+    } catch (RuntimeException undecodable) {
+      return false;
+    }
   }
 
   /** Whether the log the repair left reads and folds as the next write would; any failure of the check is {@code false}, never an error. */
@@ -152,14 +165,13 @@ public final class StatusLogRepairService {
   }
 
   /**
-   * A row whose {@code event_id} equals an earlier row's under the fold's own identity (Python equality, {@link EventIds#sameId})
-   * would be folded away or conflict, so it is not a row to complete. A row without an id is not a repeat.
+   * A row whose {@code event_id} equals an earlier row's would be folded away or conflict, so it is not a row to complete. A row without an id is not a repeat.
    */
   private static boolean repeatsAnEventId(List<LogLine> earlier, LogLine.Value row) {
     Object id = row.row().get("event_id");
     if (id == null) return false;
     for (LogLine line : earlier) {
-      if (line instanceof LogLine.Value value && EventIds.sameId(value.row().get("event_id"), id)) return true;
+      if (line instanceof LogLine.Value value && id.equals(value.row().get("event_id"))) return true;
     }
     return false;
   }

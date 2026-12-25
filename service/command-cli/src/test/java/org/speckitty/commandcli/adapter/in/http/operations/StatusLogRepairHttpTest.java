@@ -311,7 +311,7 @@ class StatusLogRepairHttpTest {
   void scenarioTwelveATornTwoRowUnitKeepsRowOneAndARetryOfTheUnitIsAConflict() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String rowTwo = WriteRig.annotationRow(ID2, "WP01", "second");
-      String unit = WriteRig.unit("WP01", null, WriteRig.claimRow(ID1) + "," + rowTwo);
+      String unit = WriteRig.unit("WP01", WriteRig.claimRow(ID1) + "," + rowTwo);
       String encodedTwo = WriteRig.encodedRow(rowTwo);
       String torn = encodedTwo.substring(0, encodedTwo.length() / 2);
       rig.seedLog(PRIOR + WriteRig.expectedClaimLine(ID1) + torn);
@@ -321,7 +321,7 @@ class StatusLogRepairHttpTest {
       assertThat(Files.readString(rig.log())).isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
       assertRefusal(rig.post("unit", unit), 409, "EVENT_ID_CONFLICT");
       assertThat(Files.readString(rig.log())).as("the retry changed nothing").isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
-      String reissued = WriteRig.unit("WP01", null, WriteRig.transitionRow(ID3, "WP01", "claimed", "in_progress", "java-jenny") + ","
+      String reissued = WriteRig.unit("WP01", WriteRig.transitionRow(ID3, "WP01", "claimed", "in_progress", "java-jenny") + ","
           + WriteRig.annotationRow(ID4, "WP01", "second"));
       RawClient.Reply fresh = rig.post("unit", reissued);
       assertThat(fresh.status()).as(fresh.text()).isEqualTo(201);

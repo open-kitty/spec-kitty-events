@@ -1,27 +1,43 @@
 package org.speckitty.commandcli.domain.authority;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import org.speckitty.missionstatus.domain.model.Lane;
+import java.util.Objects;
+import org.speckitty.missionstatus.domain.model.CanonicalKey;
+import org.speckitty.missionstatus.domain.model.CodePoints;
 
-/** Core-parity write fold: partition, dedupe, order, transition arbitration, annotations and CLI projections. */
+/**
+ * The write fold: what the record holds per work package, read as the package's reader reads an Events 13 log, and the proof that the log
+ * can be read at all. Every row is parsed with the reader's rules ({@link StatusRowShape}, the actor decoder, the tolerant fact reader), so
+ * a log the reader refuses is {@link UnreducibleLog} here too. A transition row without a {@code definition} was written for Events 12, and
+ * the whole log is refused ({@link Events12Log}; Operator ruling of 25 December 2026). Transition rows sharing an {@code event_id} keep
+ * the canonical minimum ({@code diary._dedup_referenced}, the one {@link CanonicalKey}); the rest fold by record-level continuity
+ * ({@code diary._fold_continuity}): in {@link RecordKey} order, a row applies when its {@code from_lane} names the state the record holds
+ * for its work package (null: none). Annotations and operational facts move no state: they are read and nothing else. No lifecycle
+ * projection is computed.
+ */
 public final class WriteFold {
   private WriteFold() {}
 
+  /**
+   * Folds the decoded lines of a log. A log that holds an Events 12 row is {@link Events12Log} even when another of its lines cannot be
+   * parsed: the Events 12 scan reads every parsed line first, and only then is an unparseable line {@link UnreducibleLog}.
+   */
   public static FoldView fold(Iterable<LogLine> lines) {
     List<Map<String, Object>> rows = new ArrayList<>();
+    boolean unparseable = false;
     for (LogLine line : lines) {
       switch (line) {
         case LogLine.Blank ignored -> { }
         case LogLine.Value value -> rows.add(value.row());
-        case LogLine.Unparseable ignored -> throw new UnreducibleLog("Invalid JSON in status log");
+        case LogLine.Unparseable ignored -> unparseable = true;
       }
     }
+    if (rows.stream().anyMatch(WriteFold::events12Row)) throw new Events12Log();
+    if (unparseable) throw new UnreducibleLog("Invalid JSON in status log");
     return fold(rows);
   }
 
@@ -35,132 +51,81 @@ public final class WriteFold {
     }
   }
 
+  /** Whether the rows hold a transition row without a {@code definition}: a row written for Events 12. */
+  public static boolean holdsEvents12Rows(Iterable<LogLine> lines) {
+    for (LogLine line : lines) {
+      if (line instanceof LogLine.Value value && events12Row(value.row())) return true;
+    }
+    return false;
+  }
+
+  private static boolean events12Row(Map<String, Object> row) {
+    return row.get("kind") == null && StatusRowShape.nonLaneMarker(row).isEmpty() && !StatusRowShape.referenced(row);
+  }
+
   private static FoldView foldRows(List<Map<String, Object>> rows) {
-    List<Transition> transitions = new ArrayList<>();
-    List<AnnotationRow> annotations = new ArrayList<>();
-    Set<String> transitionWps = new LinkedHashSet<>();
+    if (rows.stream().anyMatch(WriteFold::events12Row)) throw new Events12Log();
+    Map<String, Transition> unique = new LinkedHashMap<>();
+    Map<String, RecordKey> lastRows = new LinkedHashMap<>();
     for (Map<String, Object> row : rows) {
       Object kind = row.get("kind");
       if (kind != null) {
-        if (!"annotation".equals(kind)) throw new UnreducibleLog("Unknown event kind " + kind);
-        annotations.add(new AnnotationRow(row));
+        if ("annotation".equals(kind)) readAnnotation(row);
+        else if (OperationalFactShape.KIND.equals(kind)) readFact(row);
+        else throw new UnreducibleLog("Unknown event kind " + kind);
       } else if (StatusRowShape.nonLaneMarker(row).isEmpty()) {
         Transition transition = new Transition(row);
-        transitions.add(transition);
-        transitionWps.add(transition.wpId());
+        unique.merge(transition.id(), transition, (left, right) -> CANONICAL_ORDER.compare(left, right) <= 0 ? left : right);
+        lastRows.merge(transition.wpId(), transition.recordKey(), (left, right) -> left.compareTo(right) >= 0 ? left : right);
       }
     }
-    List<Transition> unique = EventOrdering.dedup(transitions);
-    List<Transition> ordered = EventOrdering.order(unique);
-    Map<String, Map<String, TransitionFold.ClaimWrite>> claimWriters = new LinkedHashMap<>();
-    Map<String, Map<String, Object>> states = TransitionFold.fold(ordered, claimWriters);
-    AnnotationFold.apply(states, annotations, claimWriters);
-    StateProjections.apply(states, transitions);
+    List<Transition> ordered = new ArrayList<>(unique.values());
+    ordered.sort(Comparator.comparing(Transition::recordKey));
+    Map<String, String> held = new LinkedHashMap<>();
+    for (Transition event : ordered) {
+      if (Objects.equals(held.get(event.wpId()), event.fromName())) held.put(event.wpId(), event.toName());
+    }
     Map<String, WpWriteState> result = new LinkedHashMap<>();
-    states.forEach((wpId, state) -> result.put(wpId, stateView(state, transitionWps.contains(wpId))));
+    lastRows.forEach((wpId, lastRow) -> result.put(wpId, new WpWriteState(held.get(wpId), lastRow)));
     return new FoldView(result);
   }
 
-  private static WpWriteState stateView(Map<String, Object> state, boolean hasTransitions) {
-    Map<String, Object> slots = new LinkedHashMap<>(state);
-    slots.remove(TransitionFold.SETTER);
-    Object rawActor = immutable(slots.remove("__raw_actor"));
-    Object projectedActor = slots.get("actor");
-    Object subtasks = slots.getOrDefault("subtasks", Map.of());
-    Map<String, String> subtaskView = new LinkedHashMap<>();
-    if (subtasks instanceof Map<?, ?> map) {
-      map.forEach((id, status) -> subtaskView.put(String.valueOf(id), String.valueOf(status)));
-    }
-    Map<String, Object> review = slots.get("review") instanceof Map<?, ?> map ? castMap(map) : null;
-    return new WpWriteState(Lane.fromWire(String.valueOf(slots.get("lane"))), rawActor, Actors.project(rawActor),
-        text(slots.get("role")), text(slots.get("agent")), text(slots.get("reason_source")), hasTransitions,
-        subtaskView, text(slots.get("implementer_of_record")), review, immutableMap(slots));
+  /** The package's {@code _canonical_key} order, by which a group of rows sharing an id keeps its canonical-minimum row. */
+  private static final Comparator<Transition> CANONICAL_ORDER =
+      Comparator.comparing((Transition event) -> CanonicalKey.of(event.row()), CodePoints::compare);
+
+  /** An annotation moves no state; the fold only proves the reader can read it ({@code InnerStateChanged.from_dict}). */
+  private static void readAnnotation(Map<String, Object> row) {
+    StatusRowShape.annotation(row, StatusRowShape.Scope.READ_BACK).ifPresent(field -> { throw new IllegalArgumentException("status row field " + field + " cannot be read"); });
+    if (!(row.get("delta") instanceof Map<?, ?>)) throw new IllegalArgumentException("an annotation's delta cannot be read");
+  }
+
+  /**
+   * An operational fact moves no state; the fold only proves the reader can read it, as the reader reads it
+   * ({@code operational_fact.read_fact}, tolerant). A fact of a later producer (an unknown member, {@code fact_type} or closed value) is
+   * readable; the new fact a write appends is held to the strict shape at the edge.
+   */
+  private static void readFact(Map<String, Object> row) {
+    if (!OperationalFactShape.readable(row)) throw new IllegalArgumentException("an operational fact cannot be read");
   }
 
   static String text(Object value) {
     return value == null ? null : String.valueOf(value);
   }
 
-  static boolean truthy(Object value) {
-    return value != null && !String.valueOf(value).isEmpty();
-  }
-
-  /**
-   * Python's {@code str(value)} for the fields core coerces with it ({@code InnerStateChanged.at} and {@code wp_id}): None and booleans
-   * spell as Python does. A float never reaches it, and a {@code wp_id} is always a string: {@link StatusRowShape} refuses anything
-   * else (#298).
-   */
-  static String pyText(Object value) {
-    return switch (value) {
-      case null -> "None";
-      case Boolean flag -> flag ? "True" : "False";
-      default -> String.valueOf(value);
-    };
-  }
-
-  static Map<String, Object> immutableMap(Map<String, ?> source) {
-    Map<String, Object> result = new LinkedHashMap<>();
-    source.forEach((key, value) -> result.put(key, immutable(value)));
-    return Collections.unmodifiableMap(result);
-  }
-
-  private static Object immutable(Object value) {
-    if (value instanceof Map<?, ?> map) {
-      Map<String, Object> result = new LinkedHashMap<>();
-      map.forEach((key, item) -> result.put(String.valueOf(key), immutable(item)));
-      return Collections.unmodifiableMap(result);
-    }
-    if (value instanceof List<?> list) {
-      return Collections.unmodifiableList(list.stream().map(WriteFold::immutable).toList());
-    }
-    return value;
-  }
-
-  @SuppressWarnings("unchecked")
-  static Map<String, Object> castMap(Object value) {
-    return (Map<String, Object>) value;
-  }
-
-  /** Parsed transition row; its original map is retained only for same-id seed canonicalization. */
-  record Transition(Map<String, Object> row, TransitionId id) {
-    /** Parses a row; the id component is derived from it once, so lookups and sorts never rebuild it. */
-    Transition(Map<String, Object> row) {
-      this(row, null);
-    }
-
+  /** A parsed transition row of an Events 13 log: referenced, so its {@code event_id} and {@code at} are non-empty strings. */
+  record Transition(Map<String, Object> row) {
     Transition {
       row = new LinkedHashMap<>(row);
       StatusRowShape.transition(row, StatusRowShape.Scope.READ_BACK).ifPresent(field -> { throw new IllegalArgumentException("status row field " + field + " cannot be read"); });
       row.put("actor", Actors.decode(row.get("actor")));
-      Lane.fromWire(text(row.get("from_lane")));
-      Lane.fromWire(text(row.get("to_lane")));
-      // The row's event_id as core holds it: TransitionId.Absent when missing or null (never a setter).
-      id = TransitionId.of(row);
     }
 
-    String wpId() { return pyText(row.get("wp_id")); }
-    String at() { return text(row.get("at")); }
-    Lane from() { return Lane.fromWire(text(row.get("from_lane"))); }
-    Lane to() { return Lane.fromWire(text(row.get("to_lane"))); }
-    Object actor() { return row.get("actor"); }
-    boolean force() { return Boolean.TRUE.equals(row.get("force")); }
-    String reason() { return text(row.get("reason")); }
-    String reasonSource() { return text(row.get("reason_source")); }
-    Object reviewResult() { return row.get("review_result"); }
-    Object reviewRef() { return row.get("review_ref"); }
-    boolean seed() { return Actors.isMigration(actor()); }
-  }
-
-  /** Parsed annotation row. */
-  record AnnotationRow(String id, String wpId, String at, Object actor, Map<String, Object> delta) {
-    AnnotationRow(Map<String, Object> row) {
-      this(shaped(row), pyText(row.get("wp_id")), pyText(row.get("at")), row.get("actor"), castMap(row.get("delta")));
-    }
-
-    /** The row's event id, once the shared rule has accepted the row (core reads it only then). */
-    private static String shaped(Map<String, Object> row) {
-      StatusRowShape.annotation(row, StatusRowShape.Scope.READ_BACK).ifPresent(field -> { throw new IllegalArgumentException("status row field " + field + " cannot be read"); });
-      return text(row.get("event_id"));
-    }
+    String id() { return (String) row.get("event_id"); }
+    String wpId() { return (String) row.get("wp_id"); }
+    /** The state the row leaves, as written; null when it holds none. */
+    String fromName() { return text(row.get("from_lane")); }
+    String toName() { return text(row.get("to_lane")); }
+    RecordKey recordKey() { return RecordKey.of(row); }
   }
 }

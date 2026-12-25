@@ -28,8 +28,7 @@ class ReplayClassifierTest {
   void aPartialUnitAndAReplayAfterNewAreConflicts() {
     Map<String, Object> transition = WriteServiceTest.row(ID, "WP01", "planned", "claimed", "actor");
     Map<String, Object> annotation = WriteServiceTest.row("01J6XW9KQT7M0YB3N4R5CQZ2EZ", "WP01", "claimed", "in_progress", "actor");
-    var partialUnit = new WriteRequest.UnitRequest("WP01", WriteRequest.Operation.TRANSITION,
-        List.of(row(transition), row(annotation)));
+    var partialUnit = new WriteRequest.UnitRequest("WP01", List.of(row(transition), row(annotation)));
     WriteRequest partial = new WriteRequest("mission", WriteRequest.Kind.UNIT, List.of(partialUnit), context());
     assertThat(ReplayClassifier.classify(partial, log(transition), codec)).isInstanceOf(ReplayClassifier.Conflict.class);
 
@@ -56,7 +55,7 @@ class ReplayClassifierTest {
   }
 
   private static WriteRequest.UnitRequest unit(Map<String, Object> row) {
-    return new WriteRequest.UnitRequest("WP01", WriteRequest.Operation.TRANSITION, List.of(row(row)));
+    return new WriteRequest.UnitRequest("WP01", List.of(row(row)));
   }
 
   private static WriteRequest.Row row(Map<String, Object> row) {

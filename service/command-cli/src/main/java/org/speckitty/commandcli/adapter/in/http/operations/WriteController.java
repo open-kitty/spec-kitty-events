@@ -54,6 +54,12 @@ class WriteController {
     return write("recordInnerStateAnnotation", missionId, () -> bodies.parseAnnotation(missionId, body));
   }
 
+  @PostMapping(path = "/api/v1/missions/{missionId}/operational-facts")
+  ResponseEntity<byte[]> recordOperationalFact(@PathVariable("missionId") String missionId,
+      @RequestBody(required = false) byte[] body) {
+    return write("recordOperationalFact", missionId, () -> bodies.parseFact(missionId, body));
+  }
+
   private ResponseEntity<byte[]> write(String operation, String missionId, Supplier<WriteBodies.Parsed> shape) {
     try {
       return checkedWrite(missionId, shape);

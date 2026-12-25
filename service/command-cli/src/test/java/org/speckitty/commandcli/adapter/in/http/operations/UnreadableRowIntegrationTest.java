@@ -79,8 +79,8 @@ class UnreadableRowIntegrationTest {
   void aBatchWithAnUnreadableClaimAndASecondUnitIsACodedRefusalNamingTheUnit() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       byte[] before = Files.readAllBytes(rig.log());
-      String bad = WriteRig.unit("WP01", null, withActor(WriteRig.claimRow(ID1), "{\"tool\":\"x\"}"));
-      String second = WriteRig.unit("WP02", null, WriteRig.transitionRow(ID2, "WP02", "genesis", "planned", "java-jenny"));
+      String bad = WriteRig.unit("WP01", withActor(WriteRig.claimRow(ID1), "{\"tool\":\"x\"}"));
+      String second = WriteRig.unit("WP02", WriteRig.transitionRow(ID2, "WP02", null, "planned", "java-jenny"));
       RawClient.Reply reply = rig.post("batch", WriteRig.batch(bad, second));
       assertRefusal(reply, 400, "#/units/0");
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
@@ -97,8 +97,6 @@ class UnreadableRowIntegrationTest {
   void aTransitionFieldOfATypeCoreCannotReadIsRefusedAtTheEdgeAndTheLogStaysWritable() throws Exception {
     List<String[]> members = List.of(
         member("at", "5"), member("at", "null"), member("at", "[1]"), member("at", "{}"), member("at", "true"), member("at", "1.5"),
-        member("policy_metadata", "\"x\""), member("policy_metadata", "5"), member("policy_metadata", "[1]"),
-        member("policy_metadata", "[[1]]"), member("policy_metadata", "true"), member("policy_metadata", "1.5"),
         member("mission_slug", "5"), member("mission_slug", "[1]"), member("mission_slug", "{\"a\":1}"),
         member("review_result", "\"x\""), member("review_result", "5"), member("review_result", "{\"reviewer\":\"r\"}"),
         member("actor", "{\"role\":\"r\",\"profile\":\"p\",\"tool\":\"t\",\"model\":\"m\",\"profile_source\":\"bogus\"}"));
@@ -125,7 +123,7 @@ class UnreadableRowIntegrationTest {
     try (WriteRig rig = WriteRig.start()) {
       assertThat(rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1))).status()).isEqualTo(201);
       String start = WriteRig.transitionRow(ID2, "WP01", "claimed", "in_progress", "java-jenny").replace("\"policy_metadata\":null", "\"policy_metadata\":[1]");
-      RawClient.Reply reply = rig.post("unit", WriteRig.unit("WP01", "start_implementation", start));
+      RawClient.Reply reply = rig.post("unit", WriteRig.unit("WP01", start));
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
     }
   }
@@ -133,7 +131,7 @@ class UnreadableRowIntegrationTest {
   @Test
   void anAnnotationDeltaCoreCannotCoerceIsRefusedAtTheEdgeAndTheLogStaysWritable() throws Exception {
     List<String> deltas = List.of("{\"shell_pid\":\"x\"}", "{\"shell_pid\":\"5.0\"}", "{\"shell_pid\":[1]}", "{\"shell_pid\":{}}",
-        "{\"subtasks\":\"x\"}", "{\"subtasks\":5}", "{\"subtasks\":[1]}", "{\"subtasks\":{\"T1\":\"bogus\"}}", "{\"subtasks\":{\"T1\":5}}",
+        "{\"subtasks\":\"x\"}", "{\"subtasks\":5}", "{\"subtasks\":[1]}", "{\"subtasks\":{\"T1\":\"in review\"}}", "{\"subtasks\":{\"T1\":5}}",
         "{\"subtasks\":{\"T1\":null}}", "{\"tracker_refs\":5}", "{\"tracker_refs\":true}", "{\"tracker_refs_replace\":1.5}",
         "{\"tracker_refs_replace\":[[1]]}", "{\"tracker_refs_replace\":[{\"a\":1}]}", "{\"review\":\"x\"}", "{\"review\":{}}",
         "{\"review\":{\"at\":\"a\",\"actor\":\"b\"}}");
@@ -221,12 +219,12 @@ class UnreadableRowIntegrationTest {
   @Test
   void aBatchUnitWithAShapeCoreRefusesIsNamedAndNothingOfTheBatchIsWritten() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      String first = WriteRig.unit("WP01", null, WriteRig.claimRow(ID1));
-      String second = WriteRig.unit("WP02", null, WriteRig.transitionRow(ID2, "WP02", "genesis", "planned", "java-jenny").replace("\"at\":\"2026-11-07T10:00:00+00:00\"", "\"at\":5"));
+      String first = WriteRig.unit("WP01", WriteRig.claimRow(ID1));
+      String second = WriteRig.unit("WP02", WriteRig.transitionRow(ID2, "WP02", null, "planned", "java-jenny").replace("\"at\":\"2026-11-07T10:00:00+00:00\"", "\"at\":5"));
       byte[] before = Files.readAllBytes(rig.log());
       assertRefusal(rig.post("batch", WriteRig.batch(first, second)), 400, "#/units/1");
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
-      assertThat(rig.post("batch", WriteRig.batch(first, WriteRig.unit("WP02", null, WriteRig.transitionRow(ID2, "WP02", "genesis", "planned", "java-jenny")))).status())
+      assertThat(rig.post("batch", WriteRig.batch(first, WriteRig.unit("WP02", WriteRig.transitionRow(ID2, "WP02", null, "planned", "java-jenny")))).status())
           .isEqualTo(201);
     }
   }
@@ -234,9 +232,9 @@ class UnreadableRowIntegrationTest {
   @Test
   void aRefusalDetailNamesTheFieldAndNeverItsValue() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      RawClient.Reply reply = rig.post("unit", WriteRig.unit(withMetadata(WriteRig.claimRow(ID1), "\"s3cr3t-value\"")));
+      RawClient.Reply reply = rig.post("unit", WriteRig.unit(withMember(WriteRig.claimRow(ID1), "mission_slug", "[\"s3cr3t-value\"]")));
       assertRefusal(reply, 400, null);
-      assertThat(reply.text()).contains("policy_metadata").doesNotContain("s3cr3t-value");
+      assertThat(reply.text()).contains("mission_slug").doesNotContain("s3cr3t-value");
     }
   }
 
@@ -273,9 +271,9 @@ class UnreadableRowIntegrationTest {
       assertRefusedAndLogWritable(rig, "unit", WriteRig.unit(withActor(WriteRig.claimRow(ID1), FIVE_KEY_ACTOR)), null, 0);
       String note = annotationRow(id(800), FIVE_KEY_ACTOR, "{\"note\":\"n\"}", "\"" + TIED_AT + "\"");
       assertRefusedAndLogWritable(rig, "annotation", WriteRig.annotation("WP01", note), null, 1);
-      String second = WriteRig.unit("WP02", null, withActor(WriteRig.transitionRow(ID2, "WP02", "genesis", "planned", "java-jenny"), FIVE_KEY_ACTOR));
+      String second = WriteRig.unit("WP02", withActor(WriteRig.transitionRow(ID2, "WP02", null, "planned", "java-jenny"), FIVE_KEY_ACTOR));
       byte[] before = Files.readAllBytes(rig.log());
-      assertRefusal(rig.post("batch", WriteRig.batch(WriteRig.unit("WP01", null, WriteRig.claimRow(ID1)), second)), 400, "#/units/1");
+      assertRefusal(rig.post("batch", WriteRig.batch(WriteRig.unit("WP01", WriteRig.claimRow(ID1)), second)), 400, "#/units/1");
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
     }
   }
@@ -290,18 +288,25 @@ class UnreadableRowIntegrationTest {
     }
   }
 
+  /**
+   * #382: a subtask status is an open name, recorded as written. A status no 12.x lifecycle knew ({@code drafted}, {@code uninitialized})
+   * is acknowledged, and a log that already holds one (as the package's reader reads it) stays writable.
+   */
   @Test
-  void aSubtaskOfUninitializedIsRefusedAtTheEdgeAndAnExistingOneMakesTheLogUnreducible() throws Exception {
+  void anOpenSubtaskNameIsRecordedAndALogHoldingOneStaysWritable() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      String row = annotationRow(id(900), "\"java-jenny\"", "{\"subtasks\":{\"T1\":\"uninitialized\"}}", "\"" + TIED_AT + "\"");
-      assertRefusedAndLogWritable(rig, "annotation", WriteRig.annotation("WP01", row), null, 0);
-      String poisoned = WriteRig.priorPlannedLine()
-          + WriteRig.encodedRow(annotationRow(id(901), "\"java-jenny\"", "{\"subtasks\":{\"T1\":\"uninitialized\"}}", "\"" + TIED_AT + "\""));
-      Files.writeString(rig.log(), poisoned);
+      String drafted = annotationRow(id(900), "\"java-jenny\"", "{\"subtasks\":{\"T1\":\"drafted\",\"T2\":\"uninitialized\"}}", "\"" + TIED_AT + "\"");
+      RawClient.Reply recorded = rig.post("annotation", WriteRig.annotation("WP01", drafted));
+      assertThat(recorded.status()).as(recorded.text()).isEqualTo(201);
+      assertThat(Files.readString(rig.log())).contains("\"T1\": \"drafted\"").contains("\"T2\": \"uninitialized\"");
+    }
+    try (WriteRig rig = WriteRig.start()) {
+      String held = WriteRig.priorPlannedLine()
+          + WriteRig.encodedRow(annotationRow(id(901), "\"java-jenny\"", "{\"subtasks\":{\"T1\":\"drafted\"}}", "\"" + TIED_AT + "\""));
+      Files.writeString(rig.log(), held);
       RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
-      assertThat(reply.status()).as(reply.text()).isEqualTo(500);
-      assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
-      assertThat(Files.readString(rig.log())).isEqualTo(poisoned);
+      assertThat(reply.status()).as(reply.text()).isEqualTo(201);
+      assertThat(Files.readString(rig.log())).startsWith(held);
     }
   }
 
@@ -322,27 +327,9 @@ class UnreadableRowIntegrationTest {
   }
 
   private static String planned(String eventIdJson, String at) {
-    return "{\"actor\": \"java-jenny\", \"at\": \"" + at + "\", \"event_id\": " + eventIdJson
-        + ", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"genesis\", "
+    return "{\"actor\": \"java-jenny\", \"at\": \"" + at + "\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": " + eventIdJson
+        + ", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, "
         + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n";
-  }
-
-  @Test
-  void aPriorEventIdOfAnotherTypeThatTiesTheNewRowsAtIsRefusedAndOneThatTiesNothingIsRead() throws Exception {
-    try (WriteRig rig = WriteRig.start()) {
-      for (String prior : List.of("null", "5", "true")) {
-        // the new row's sort key would make core's sort compare a string with this id: the row is the one that cannot be read back
-        String log = planned(prior, TIED_AT);
-        Files.writeString(rig.log(), log);
-        RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
-        assertRefusal(reply, 400, null);
-        assertThat(Files.readString(rig.log())).as(prior).isEqualTo(log);
-        // an earlier `at` never compares the ids, so core reads the log and so does the service
-        Files.writeString(rig.log(), planned(prior, "2026-11-07T09:00:00+00:00"));
-        RawClient.Reply next = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
-        assertThat(next.status()).as(prior + ": " + next.text()).isEqualTo(201);
-      }
-    }
   }
 
   @Test

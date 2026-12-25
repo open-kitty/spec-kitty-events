@@ -21,9 +21,6 @@ import org.speckitty.commandcli.application.write.port.MissionCatalog;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
-import org.speckitty.commandcli.domain.authority.DependencyDeclaration;
-import org.speckitty.commandcli.domain.authority.MissionFacts;
-import org.speckitty.commandcli.domain.authority.SubtaskRoster;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 
 /** The repair service against fakes: the {@code isCompleteRow} decision table, the order of its steps and every way it can refuse. */
@@ -31,12 +28,14 @@ class StatusLogRepairServiceTest {
 
   private static final MissionRef REF = new MissionRef("01J6XW9KQT7M0YB3N4R5CQZ2EX", "kitty-specs/mission");
   private static final WriteRequest.Context CONTEXT = new WriteRequest.Context("java-jenny", ".", "kitty-specs/mission", "checkout_append", null);
-  private static final String PRIOR = row("00000000000000000000000001", "genesis", "planned") + "\n";
+  private static final String PRIOR = row("00000000000000000000000001", null, "planned") + "\n";
   private static final String NEXT = row("00000000000000000000000002", "planned", "claimed");
 
+  private static final String ENCODED_DEFINITION = "\"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, ";
+
   private static String row(String id, String from, String to) {
-    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"event_id\": \"" + id + "\", \"evidence\": null, "
-        + "\"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"" + from + "\", \"policy_metadata\": null, "
+    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"" + id + "\", \"evidence\": null, "
+        + "\"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": " + (from == null ? "null" : "\"" + from + "\"") + ", \"policy_metadata\": null, "
         + "\"reason\": null, \"review_ref\": null, \"to_lane\": \"" + to + "\", \"wp_id\": \"WP01\"}";
   }
 
@@ -52,12 +51,11 @@ class StatusLogRepairServiceTest {
     String unknownKind = "{\"event_id\": \"00000000000000000000000009\", \"kind\": \"unknown\"}\n";
     return List.of(
         Arguments.of("a whole foldable row", PRIOR, NEXT, true),
-        Arguments.of("a whole genesis row on an empty log", "", row("00000000000000000000000001", "genesis", "planned"), true),
+        Arguments.of("a whole genesis row on an empty log", "", row("00000000000000000000000001", null, "planned"), true),
         Arguments.of("a row with an event_id an earlier row has", PRIOR, row("00000000000000000000000001", "planned", "claimed"), false),
-        Arguments.of("a row whose numeric event_id equals an earlier one under Python equality (1 == 1.0)",
-            numericId(row("x", "genesis", "planned"), "1") + "\n", numericId(row("x", "planned", "claimed"), "1.0"), false),
-        Arguments.of("a row whose numeric event_id differs from the earlier one", numericId(row("x", "genesis", "planned"), "1") + "\n",
-            numericId(row("x", "planned", "claimed"), "2"), true),
+        Arguments.of("a row with a numeric event_id, which an Events 13 log cannot hold", PRIOR,
+            numericId(row("x", "planned", "claimed"), "2"), false),
+        Arguments.of("a row after an Events 12 prefix", PRIOR.replace(ENCODED_DEFINITION, ""), NEXT, false),
         Arguments.of("a row the fold rejects in context", PRIOR, "{\"event_id\": \"00000000000000000000000003\", \"kind\": \"unknown\"}", false),
         Arguments.of("a whole row after an unreducible prefix", PRIOR + unknownKind, NEXT, false),
         Arguments.of("a prefix that does not decode", PRIOR + "{bad\n", NEXT, false),
@@ -333,13 +331,6 @@ class StatusLogRepairServiceTest {
 
     @Override public FindResult find(String missionId) { return found; }
     @Override public boolean locationMatches(MissionRef mission, String checkout, String directory, String destination) { return location; }
-    @Override public boolean wpExists(MissionRef mission, String wpId) { return true; }
-    @Override public MissionFacts facts(MissionRef mission) {
-      return new MissionFacts() {
-        @Override public DependencyDeclaration dependencies(String wpId) { return new DependencyDeclaration.None(); }
-        @Override public SubtaskRoster subtaskRoster(String wpId) { return new SubtaskRoster.Resolved(List.of()); }
-      };
-    }
   }
 
   private static final class FakeLog implements StatusLog {

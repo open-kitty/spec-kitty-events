@@ -1,6 +1,7 @@
 package org.speckitty.commandcli.adapter.out.statuslog;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.BooleanSupplier;
 import org.speckitty.commandcli.application.write.port.MissionRef;
@@ -12,6 +13,9 @@ import org.speckitty.missionstatus.adapter.out.statuslog.TailRepair;
 
 /** Translates event-log lock and persistence failures into application-port outcomes. */
 public final class EventLogStatusLog implements StatusLog {
+  /** The Mission's status log, in its directory. */
+  private static final String STATUS_LOG = "status.events.jsonl";
+
   private final StatusLogAppender appender;
   private final Path gcd;
   private final Path root;
@@ -37,6 +41,16 @@ public final class EventLogStatusLog implements StatusLog {
             public byte[] currentBytes() {
               try {
                 return locked.currentBytes();
+              } catch (IOException exception) {
+                throw new LogIOException(exception);
+              }
+            }
+
+            @Override
+            public byte[] storedBytes() {
+              try {
+                Path log = root.resolve(mission.directory()).resolve(STATUS_LOG);
+                return Files.exists(log) ? Files.readAllBytes(log) : new byte[0];
               } catch (IOException exception) {
                 throw new LogIOException(exception);
               }

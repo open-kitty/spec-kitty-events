@@ -43,8 +43,8 @@ class ServiceWiringTest {
       WriteTurn turn = wiring.writeTurn();
       LongSupplier clock = wiring.nanoClock();
       StatusLog statusLog = wiring.statusLog(runtime, root, clock);
-      WriteService writes = wiring.writeService(root, missions, statusLog, wiring.rowCodec(), turn, budget, clock,
-          new org.speckitty.commandcli.application.lifecycle.ServiceLifecycle(java.time.Clock.systemUTC(), () -> { }));
+      WriteService writes = wiring.writeService(missions, statusLog, wiring.rowCodec(), turn, budget, clock,
+          new org.speckitty.commandcli.application.lifecycle.ServiceLifecycle(java.time.Clock.systemUTC(), () -> { }), wiring.clock());
       assertThat(writes.budget()).isEqualTo(Duration.ofSeconds(10));
     }
   }

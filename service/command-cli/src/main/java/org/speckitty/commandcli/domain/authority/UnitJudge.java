@@ -1,71 +1,34 @@
 package org.speckitty.commandcli.domain.authority;
 
-import java.util.LinkedHashMap;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import org.speckitty.missionstatus.domain.model.Lane;
 
-/** Judges one decoded unit in the binding unknown/claim/stale/pipeline/dependency/machine order. */
+/**
+ * Judges one decoded unit with the ledger's checks only (Operator ruling "Ledger checks only", 25 December 2026; wayfinder ADR-0008
+ * section 3): the {@code at} gate ({@link RecordedAt}); the read-back, by which the caller folds the log with the unit appended, so a row
+ * the reader cannot read is malformed; then record continuity against what the record held ({@link RecordContinuity}). Which state may
+ * follow which, who may move a work package, its dependencies and its evidence are Core's to decide; nothing here reads them. A standalone
+ * annotation and an operational fact move no state and are checked at the edge and by the read-back only.
+ */
 public final class UnitJudge {
-  private static final Set<Lane> REVIEW_LANES = Set.of(Lane.FOR_REVIEW, Lane.IN_REVIEW, Lane.APPROVED);
+  /** The write instant of a judgement made without one (tests of the judgement only): the {@code at} gate checks the form only. */
+  public static final Instant UNBOUNDED = RecordedAt.UNBOUNDED;
 
-  private final DependencyGate dependencyGate;
-  private final ClaimGate claimGate;
-  private final String root;
-
-  /** Tests only: the root is the constant {@code "."}; production wires the real root through {@link #UnitJudge(DependencyGate, ClaimGate, String)}. */
-  public UnitJudge(DependencyGate dependencyGate, ClaimGate claimGate) {
-    this(dependencyGate, claimGate, ".");
-  }
-
-  public UnitJudge(DependencyGate dependencyGate, ClaimGate claimGate, String root) {
-    this.dependencyGate = dependencyGate;
-    this.claimGate = claimGate;
-    this.root = root;
-  }
-
-  public Optional<Refusal> judge(UnitInput unit, FoldView state, MissionFacts facts) {
+  /** The form of the unit's transition row: its {@code at}, against {@code now}, the write's instant (the authority reads no clock). */
+  public Optional<Refusal> form(UnitInput unit, Instant now) {
     Map<String, Object> row = unit.transitionRow();
-    if ("annotation".equals(row.get("kind"))) return Optional.empty();
-    Optional<Refusal> refusal = PipelineGuards.unknownLane(row);
-    if (refusal.isPresent()) return refusal;
-    if (unit.operation() == Operation.START_IMPLEMENTATION || unit.operation() == Operation.START_REVIEW) {
-      refusal = claimGate.check(unit.operation(), unit, state);
-      if (refusal.isPresent()) return refusal;
-    }
-    Lane from = PipelineGuards.lane(String.valueOf(row.get("from_lane")));
-    Lane to = PipelineGuards.lane(String.valueOf(row.get("to_lane")));
-    Lane actual = state.of(unit.wpId()).lane();
-    refusal = PipelineGuards.staleFromLane(actual, from);
-    if (refusal.isPresent()) return refusal;
-    refusal = PipelineGuards.forceNoteRequired(unit.wpId(), from, row);
-    if (refusal.isPresent()) return refusal;
-    refusal = PipelineGuards.doneEvidence(row.get("evidence"));
-    if (refusal.isPresent()) return refusal;
-    Boolean ready = dependencyGate.readiness(unit.wpId(), from, to, state, facts);
-    return LaneMachine.check(from, to, guardContext(unit, state, facts, ready));
+    return movesState(row) ? RecordedAt.check(row.get("at"), now) : Optional.empty();
   }
 
-  /** The guard context of a transition unit: the row's inputs, the unit's request-only evidence flag and the resolved root. */
-  GuardContext guardContext(UnitInput unit, FoldView state, MissionFacts facts, Boolean dependencyReady) {
+  /** The unit against the record: {@code before} is the log folded without it. */
+  public Optional<Refusal> recorded(UnitInput unit, FoldView before) {
     Map<String, Object> row = unit.transitionRow();
-    Lane actual = state.of(unit.wpId()).lane();
-    return Guards.context(transitionGuardRow(unit, row, actual), state, facts::subtaskRoster, dependencyReady,
-        unit.implementationEvidencePresent(), root);
+    return movesState(row) ? RecordContinuity.check(before.of(unit.wpId()), row) : Optional.empty();
   }
 
-  private static Map<String, Object> transitionGuardRow(UnitInput unit, Map<String, Object> row, Lane actual) {
-    if (unit.operation() != Operation.START_IMPLEMENTATION || !Boolean.TRUE.equals(row.get("force"))
-        || REVIEW_LANES.contains(actual)) {
-      return row;
-    }
-    Map<String, Object> unforced = new LinkedHashMap<>(row);
-    unforced.put("force", false);
-    return unforced;
-  }
-
-  public Optional<Refusal> judge(UnitInput unit, Map<String, WpWriteState> state, MissionFacts facts) {
-    return judge(unit, new FoldView(state), facts);
+  /** Whether the row is a transition row: neither an annotation nor an operational fact. */
+  static boolean movesState(Map<String, Object> row) {
+    return !"annotation".equals(row.get("kind")) && !OperationalFactShape.isFact(row);
   }
 }

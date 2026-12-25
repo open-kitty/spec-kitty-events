@@ -1,8 +1,6 @@
 package org.speckitty.commandcli.application.write.port;
 
-import org.speckitty.commandcli.domain.authority.MissionFacts;
-
-/** Resolves Mission and work-package facts without exposing host paths to the application. */
+/** Resolves the Mission a write addresses, by its {@code meta.json} identity, without exposing host paths to the application. */
 public interface MissionCatalog {
   sealed interface FindResult permits Found, NotFound, RootUnverifiable {}
   record Found(MissionRef mission) implements FindResult {}
@@ -12,9 +10,4 @@ public interface MissionCatalog {
   FindResult find(String missionId);
 
   boolean locationMatches(MissionRef mission, String checkout, String missionDirectory, String destinationRef);
-
-  boolean wpExists(MissionRef mission, String wpId);
-
-  /** Read while the Mission lock is held. */
-  MissionFacts facts(MissionRef mission);
 }

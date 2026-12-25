@@ -13,15 +13,16 @@ public final class Operations {
   public static final String HEALTH = PREFIX + "/health";
   public static final String SHUTDOWN = PREFIX + "/shutdown";
 
-  /** The three write operations: one transition unit, a batch of units, one standalone annotation. */
-  private static final Pattern WRITE = Pattern.compile("^/api/v1/missions/[^/]+/(work-package-transitions(/batch)?|inner-state-annotations)$");
+  /** The four write operations: one transition unit, a batch of units, one standalone annotation, one operational fact. */
+  private static final Pattern WRITE =
+      Pattern.compile("^/api/v1/missions/[^/]+/(work-package-transitions(/batch)?|inner-state-annotations|operational-facts)$");
 
   /** The status-log repair: an explicit operator request that passes the same guards as a write. */
   private static final Pattern REPAIR = Pattern.compile("^/api/v1/missions/[^/]+/status-log-repairs$");
 
   private Operations() {}
 
-  /** True for the POST paths of the three write operations. */
+  /** True for the POST paths of the four write operations. */
   public static boolean isWrite(String path) {
     return path != null && WRITE.matcher(path).matches();
   }

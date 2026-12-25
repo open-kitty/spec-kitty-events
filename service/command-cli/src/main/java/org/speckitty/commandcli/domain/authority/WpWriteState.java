@@ -1,34 +1,13 @@
 package org.speckitty.commandcli.domain.authority;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import org.speckitty.missionstatus.domain.model.Lane;
-
-/** The authority state of one work package after folding its status log. */
-public record WpWriteState(
-    Lane lane,
-    Object actor,
-    String tool,
-    String role,
-    String agent,
-    String reasonSource,
-    boolean hasTransitions,
-    Map<String, String> subtaskState,
-    String implementerOfRecord,
-    Map<String, Object> review,
-    Map<String, Object> slots) {
-  public WpWriteState {
-    subtaskState = Map.copyOf(subtaskState);
-    review = review == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(review));
-    slots = Collections.unmodifiableMap(new LinkedHashMap<>(slots));
-  }
-
-  public Object slot(String name) {
-    return slots.get(name);
-  }
-
-  public static WpWriteState uninitialized() {
-    return new WpWriteState(Lane.UNINITIALIZED, null, null, null, null, null, false, Map.of(), null, null, Map.of());
+/**
+ * What the record holds for one work package after its status log is folded, as the package's reader folds it: the facts a new transition
+ * row is checked against, and nothing a lifecycle would read. {@code heldState} is the state the record holds, as written (null: none
+ * held); {@code lastRow} is the record position of the work package's last transition row (null: none).
+ */
+public record WpWriteState(String heldState, RecordKey lastRow) {
+  /** A work package the record holds no transition row for. */
+  public static WpWriteState none() {
+    return new WpWriteState(null, null);
   }
 }

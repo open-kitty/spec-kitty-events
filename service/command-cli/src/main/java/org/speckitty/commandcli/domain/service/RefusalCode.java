@@ -13,9 +13,8 @@ public enum RefusalCode {
   SERVICE_DRAINING(503, "Service draining"),
   STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED(500, "Status event persistence verification failed"),
   TRANSITION_REJECTED(409, "Transition rejected"),
-  WP_ALREADY_CLAIMED(409, "Work package already claimed"),
-  DEPENDENCIES_NOT_SATISFIED(409, "Dependencies not satisfied"),
-  WP_NOT_FOUND(404, "Work package not found"),
+  /** The Mission's status log holds a transition row without a definition: an Events 12 log, which Events 13 does not read or append to. */
+  EVENTS_12_LOG(409, "Events 12 log"),
   MISSION_NOT_FOUND(404, "Mission not found"),
   STATUS_LOCK_HELD(409, "Status lock held"),
   BOOKKEEPING_DOUBLE_EVENT_ID(409, "Bookkeeping double event ID"),
