@@ -60,7 +60,6 @@ class GoldenRoutesTest {
   private static DiagnosticCode refusalCode(TreeFixture fixture, String exception) {
     return switch (exception) {
       case "StoreError", "DiaryError", "JSONDecodeError", "UnicodeDecodeError" -> DiagnosticCode.LEDGER_UNPARSEABLE;
-      case "ValueError", "MissionMetaReadError" -> DiagnosticCode.META_UNPARSEABLE;
       case "ProjectionError" -> DiagnosticCode.PROJECTION_REFUSED;
       default -> throw new AssertionError(fixture.key() + ": unmapped exception " + exception);
     };

@@ -3,10 +3,9 @@ description: >-
   The fields every Mission record carries: its identity (missionId, mid8), whether its status log was
   read, the latest recorded state of each work package, a count of those states and the position of
   its event log. Every field is defined here and nowhere else. This piece is left open so that
-  MissionOverview and MissionDetail can each compose it and close the result. The members Core keeps
-  in meta.json only (slug, friendlyName, displayNumber, missionType, targetBranch, createdAt) are not
-  here: the listing alone reads meta.json and serves them (MissionOverview), and a per-Mission route
-  reads no meta.json (spec-kitty-events#404, Operator ruling of 25 December 2026).
+  MissionOverview composes it and closes the result. The members Core keeps in meta.json only (slug,
+  friendlyName, displayNumber, missionType, targetBranch, createdAt) are not served: no route reads
+  meta.json (spec-kitty-events#404 and #418, Operator rulings of 25 December 2026).
 
   Records and factual views only (Operator ruling of 25 December 2026, "Records + factual views").
   Everything here is read from the Mission's status log, or is the missionId the record is of. Events serves no
@@ -19,7 +18,7 @@ description: >-
   lastTransitionEventId, transitionCount, streamCursor) are read from the status log, so they are
   served only when ledger is read. When it is unreadable or events_12 they are null: nothing was read,
   and Events serves no empty list, zero count or cursor in place of what it did not read. MissionOverview
-  and MissionDetail, which close this piece, state that rule as a condition on ledger (it sits there, not
+  closes this piece and states that rule as a condition on ledger (it sits there, not
   here, so that the listing's generated model keeps its shape).
 
   A Mission with no work package. When the log was read and records no row of any work package,
@@ -41,10 +40,15 @@ required:
 properties:
   missionId:
     $ref: MissionId.yaml
-    description: The canonical machine identity of the Mission (a 26-character ULID), the only identifier clients may use for lookup.
-    x-source:
-      path: src/specify_cli/mission_metadata.py
-      symbol: MissionIdentity
+    description: >-
+      The canonical machine identity of the Mission (a 26-character ULID), the only identifier clients
+      may use for lookup: the id the Mission's ledger is kept under in the service's storage, which every
+      row of the ledger names in its mission_id (spec-kitty-events#418).
+    x-derived:
+      rule: The id of the storage folder that holds the Mission's ledger; the write service names the folder by the missionId of the request path, and every row carries it.
+      inputs:
+        - path: src/spec_kitty_events/diary.py
+          symbol: StatusEvent
   mid8:
     type: string
     pattern: '^[0-9A-HJKMNP-TV-Z]{8}$'

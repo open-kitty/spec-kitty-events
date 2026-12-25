@@ -35,7 +35,7 @@ public final class PerfServer implements AutoCloseable {
   }
 
   public static PerfServer start(Path root, String... properties) {
-    CountingSource source = new CountingSource(new FilesystemMissionEventSource(root, AllowlistAccess.passThrough()));
+    CountingSource source = new CountingSource(new FilesystemMissionEventSource(org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout.defaultStorage(root), AllowlistAccess.passThrough()));
     ScheduledExecutorService executor =
         Executors.newSingleThreadScheduledExecutor(
             task -> {

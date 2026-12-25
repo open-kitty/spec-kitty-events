@@ -52,18 +52,18 @@ class StreamRefusalTest {
 
   @Test
   void negativeIs400() {
-    refused("?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=-1:" + StreamCursor.start().invariant(), 400, "negative");
+    refused("?missionId=" + Rows.ALPHA_ID + "&streamCursor=-1:" + StreamCursor.start().invariant(), 400, "negative");
   }
 
   @Test
   void misalignedIs400() {
     // inside the first line, not at a line start
-    refused("?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=5:" + StreamCursor.start().invariant(), 400, "misaligned");
+    refused("?missionId=" + Rows.ALPHA_ID + "&streamCursor=5:" + StreamCursor.start().invariant(), 400, "misaligned");
   }
 
   @Test
   void aCursorTextThatDoesNotParseIsMisalignedWithTheFixedUnparseableDetail() {
-    JsonNode problem = refused("?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=not-a-cursor", 400, "misaligned");
+    JsonNode problem = refused("?missionId=" + Rows.ALPHA_ID + "&streamCursor=not-a-cursor", 400, "misaligned");
     assertThat(problem.get("detail").asString()).isEqualTo(StreamCursorText.UNPARSEABLE_DETAIL);
   }
 
@@ -75,13 +75,13 @@ class StreamRefusalTest {
 
   @Test
   void outOfRangeIs409() {
-    refused("?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=" + (Cursors.after(HISTORY, 2).offset() + 1000) + ":" + StreamCursor.start().invariant(), 409, "out_of_range");
+    refused("?missionId=" + Rows.ALPHA_ID + "&streamCursor=" + (Cursors.after(HISTORY, 2).offset() + 1000) + ":" + StreamCursor.start().invariant(), 409, "out_of_range");
   }
 
   @Test
   void contentMismatchIs409() {
     String other = Cursors.after(Rows.status(Rows.id(9), "2026-09-01T10:00:00Z", "WP09", "planned", "claimed") + HISTORY, 1).invariant();
-    refused("?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=" + Cursors.after(HISTORY, 1).offset() + ":" + other, 409, "content_mismatch");
+    refused("?missionId=" + Rows.ALPHA_ID + "&streamCursor=" + Cursors.after(HISTORY, 1).offset() + ":" + other, 409, "content_mismatch");
   }
 
   @Test
@@ -105,8 +105,8 @@ class StreamRefusalTest {
 
   @Test
   void eachRefusalIsOneRequestAndNoSubscriptionIsLeftOpen() {
-    refused("?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=zz", 400, "misaligned");
-    refused("?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=" + (Cursors.after(HISTORY, 2).offset() + 1000) + ":" + StreamCursor.start().invariant(), 409, "out_of_range");
+    refused("?missionId=" + Rows.ALPHA_ID + "&streamCursor=zz", 400, "misaligned");
+    refused("?missionId=" + Rows.ALPHA_ID + "&streamCursor=" + (Cursors.after(HISTORY, 2).offset() + 1000) + ":" + StreamCursor.start().invariant(), 409, "out_of_range");
     assertThat(rig.spy.openSubscriptions()).isZero();
     assertThat(List.of(400, 409)).hasSize(2);
   }

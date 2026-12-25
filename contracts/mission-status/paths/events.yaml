@@ -41,7 +41,7 @@ get:
     the log for it, LEDGER_UNPARSEABLE); a blank line, a line that is not a JSON object, or a row
     without a definition ends the Mission on the stream. When the stream stops carrying a Mission it
     says so with a mission-dropped event that names the code: EVENTS_12_LOG, ledger_unparseable,
-    ledger_unreadable or mission_vanished for what the feed found in the log, and projection_refused
+    ledger_unreadable, mission_vanished or mission_id_mismatch for what the feed found in the log, and projection_refused
     for a row whose members cannot be served (a value shaped like a host path, an address or a secret
     where the contract has no redaction for it). That row is not sent and the stream does not go on
     past it: a Mission-scoped stream ends after the mission-dropped event, so the last id the client
@@ -55,12 +55,13 @@ get:
     later ends a Mission-scoped stream and drops the Mission from an unscoped one, with a
     mission-dropped event whose code is EVENTS_12_LOG.
 
-    Scope and ordering. With missionId the stream carries that Mission only, read from the
-    Mission directory the caller names in missionDirectory (the two go together; either without the
-    other is refused with 400 invalid_mission_directory); a missionId that names no Mission in that
-    directory is answered with 404 before any event is sent. An unscoped stream follows the Mission
-    directories the listing names. Without it the
-    stream carries every Mission, live only: it never replays and no cursor can be used. A new
+    Scope and ordering. With missionId the stream carries that Mission only, read from the ledger the
+    service's own storage keeps for that id (spec-kitty-events#418; no location is named); a missionId
+    the storage holds no ledger of is answered with 404 before any event is sent. A row appended later
+    that names another Mission in its mission_id is not sent: the stream stops carrying the Mission with
+    a mission-dropped event whose code is mission_id_mismatch. Without missionId the stream follows the
+    ledgers of the storage, as the listing does (Operator ruling of 25 December 2026, "The service's own
+    storage"), and carries every Mission, live only: it never replays and no cursor can be used. A new
     connection without a cursor is live only from the moment it connects. Order is guaranteed
     per Mission, in the order of that Mission's log; there is no order across Missions, and a
     log-truncated event of one Mission may arrive between events of others.
@@ -101,7 +102,6 @@ get:
     - Events
   parameters:
     - $ref: ../parameters/EventsMissionId.yaml
-    - $ref: ../parameters/EventsMissionDirectory.yaml
     - $ref: ../parameters/EventsStreamCursor.yaml
     - $ref: ../parameters/LastEventId.yaml
   responses:

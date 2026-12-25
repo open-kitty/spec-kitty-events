@@ -138,7 +138,7 @@ class PagingTest {
   void theBodiesEndWithOneNewlineAndAreCompact() {
     FilesystemFixtureFactory.Built built = several(1);
     try (HttpHarness server = HttpHarness.start(built)) {
-      for (String path : new String[] {"/api/v1/missions", "/api/v1/missions/" + PortFixtures.missionId(1) + "/history?" + Directories.query(built.root(), PortFixtures.missionId(1))}) {
+      for (String path : new String[] {"/api/v1/missions", "/api/v1/missions/" + PortFixtures.missionId(1) + "/history"}) {
         String text = server.get(path).text();
         assertThat(text).endsWith("}\n").doesNotContain("\n  ").doesNotContain(": ");
       }

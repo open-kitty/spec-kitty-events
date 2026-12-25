@@ -37,7 +37,7 @@ public final class HistoryBodies {
   /** {@code Actor}. */
   public record ActorBody(String tool, String role, String profile) {}
 
-  /** {@code HistoryTransitionRecord}. */
+  /** {@code HistoryTransitionRecord}; {@code evidence}, {@code reviewRef}, {@code reviewResult} and {@code executionMode} since #411. */
   public record Transition(
       String kind,
       String eventId,
@@ -49,7 +49,11 @@ public final class HistoryBodies {
       boolean force,
       String reason,
       String reviewVerdict,
-      Map<String, Object> policyMetadata) {}
+      Map<String, Object> policyMetadata,
+      Map<String, Object> evidence,
+      String reviewRef,
+      Map<String, Object> reviewResult,
+      String executionMode) {}
 
   /** One of the four operational-fact records. */
   public record Fact(String kind, String eventId, String at, String factType, ActorBody actor, Definition definition, Map<String, Object> payload) {}
@@ -75,7 +79,11 @@ public final class HistoryBodies {
         transition.force(),
         transition.reason(),
         transition.reviewVerdict(),
-        transition.policyMetadata());
+        transition.policyMetadata(),
+        transition.evidence(),
+        transition.reviewRef(),
+        transition.reviewResult(),
+        transition.executionMode());
   }
 
   static Fact fact(OperationalFact fact) {

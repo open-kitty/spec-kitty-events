@@ -25,6 +25,8 @@ public final class Projector {
   /** What a redaction did to a field. */
   public enum Kind {
     NULLED,
+    /** A member whose name holds a secret was left out of a recorded object. */
+    DROPPED,
     PATH,
     EMAIL
   }
@@ -96,6 +98,19 @@ public final class Projector {
       redactions.add(new Redaction(fieldName, Kind.NULLED));
       return null;
     }
+  }
+
+  /**
+   * Whether a member of a recorded object is left out because of its name: the name holds a secret, by the same secret patterns that null a
+   * value ({@link LeakClasses#secret}), or it denotes a credential ({@link CredentialNames}: {@code password}, {@code api_key},
+   * {@code clientSecret}, ...). A dropped member is recorded as {@link Kind#DROPPED}, never with its name.
+   */
+  public boolean secretName(String name, String fieldName) {
+    if (name != null && (leaks.secret(name) || CredentialNames.denotesCredential(name))) {
+      redactions.add(new Redaction(fieldName, Kind.DROPPED));
+      return true;
+    }
+    return false;
   }
 
   /** A read-only snapshot of the redactions recorded so far. */

@@ -3,22 +3,23 @@ package org.speckitty.missionstatus.domain.readmodel.cursor;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.regex.Pattern;
 
 /**
- * The position after the last returned item of a listing: {@code v1.} plus the URL-safe base64, without padding, of the UTF-8
- * text {@code <createdAt>} LF {@code <missionId>} LF {@code <directory>}. The directory name is the tie-breaker of two Mission
- * directories that carry the same {@code mission_id}: without it the position after the first copy and the position after the second
- * would be the same text, and a page walk would never leave them. Stateless and deterministic; at most 512 characters. Whether the
- * position is in the current listing is decided by the pager, not here.
+ * The position after the last returned item of a listing: {@code v2.} plus the URL-safe base64, without padding, of the UTF-8 text of
+ * that item's {@code missionId}. The listing is ordered by {@code missionId} alone (spec-kitty-events#418: the ledgers of the storage, one
+ * per Mission id), so the id is the whole position, and a walk resumes after it even when that Mission is gone. Stateless and
+ * deterministic; at most 512 characters. A {@code v1.} cursor (the listing ordered by {@code createdAt}, read from {@code meta.json}) is
+ * refused.
  */
-public record PageCursor(String createdAt, String missionId, String directory) {
+public record PageCursor(String missionId) {
 
-  private static final String PREFIX = "v1.";
+  private static final String PREFIX = "v2.";
   private static final int MAX_LENGTH = 512;
+  private static final Pattern MISSION_ID = Pattern.compile("[0-9A-HJKMNP-TV-Z]{26}");
 
-  public static String encode(String createdAt, String missionId, String directory) {
-    byte[] body = (createdAt + "\n" + missionId + "\n" + directory).getBytes(StandardCharsets.UTF_8);
-    return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(body);
+  public static String encode(String missionId) {
+    return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(missionId.getBytes(StandardCharsets.UTF_8));
   }
 
   public static PageCursor decode(String cursor) {
@@ -26,18 +27,16 @@ public record PageCursor(String createdAt, String missionId, String directory) {
       throw new InvalidPageCursor(InvalidPageCursor.Reason.EMPTY);
     }
     if (!cursor.startsWith(PREFIX)) {
-      throw new InvalidPageCursor(InvalidPageCursor.Reason.NOT_V1);
+      throw new InvalidPageCursor(InvalidPageCursor.Reason.WRONG_VERSION);
     }
     if (cursor.length() > MAX_LENGTH) {
       throw new InvalidPageCursor(InvalidPageCursor.Reason.TOO_LONG);
     }
     String text = utf8(base64(cursor.substring(PREFIX.length())));
-    int first = text.indexOf('\n');
-    int second = first < 0 ? -1 : text.indexOf('\n', first + 1);
-    if (second < 0) {
-      throw new InvalidPageCursor(InvalidPageCursor.Reason.NO_SEPARATOR);
+    if (!MISSION_ID.matcher(text).matches()) {
+      throw new InvalidPageCursor(InvalidPageCursor.Reason.UNLISTED);
     }
-    return new PageCursor(text.substring(0, first), text.substring(first + 1, second), text.substring(second + 1));
+    return new PageCursor(text);
   }
 
   /** Decode, then require the canonical form: one text has exactly one cursor. */

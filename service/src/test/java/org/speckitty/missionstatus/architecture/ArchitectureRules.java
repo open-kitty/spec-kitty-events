@@ -166,8 +166,11 @@ public final class ArchitectureRules {
             .as("rule 3: adapter.in.http depends, among project packages, only on application.query.port.in, domain and itself");
     ArchRule r4 =
         noClasses().that().resideInAPackage(filesystem).should().dependOnClassesThat(
-                resideInAPackage(root + "..").and(resideOutsideOfPackages(filesystem, p(root, "application.query.port.out.."), domain)))
-            .as("rule 4: adapter.out.filesystem (codec included) depends, among project packages, only on application.query.port.out, domain and itself");
+                resideInAPackage(root + "..")
+                    .and(resideOutsideOfPackages(filesystem, p(root, "application.query.port.out.."), domain))
+                    .and(DescribedPredicate.not(JavaClass.Predicates.simpleName("LedgerLayout"))))
+            .as("rule 4: adapter.out.filesystem (codec included) depends, among project packages, only on application.query.port.out, domain, itself"
+                + " and the storage layout the write service shares (LedgerLayout, #418)");
     ArchRule r5a =
         noClasses().that().resideInAPackage(p(root, "adapter.in..")).should().dependOnClassesThat().resideInAPackage(p(root, "adapter.out.."))
             .as("rule 5a: no inbound-adapter dependency on an outbound adapter");

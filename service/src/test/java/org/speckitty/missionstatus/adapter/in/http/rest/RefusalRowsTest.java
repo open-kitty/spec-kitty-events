@@ -55,7 +55,7 @@ class RefusalRowsTest {
     try (HttpHarness server = HttpHarness.start(built)) {
       HttpHarness.Response response = server.get("/api/v1/missions");
       assertThat(response.status()).isEqualTo(200);
-      JsonNode alpha = RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("slug").asString().equals("alpha")).findFirst().orElseThrow();
+      JsonNode alpha = RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("missionId").asString().equals(Rows.ALPHA_ID)).findFirst().orElseThrow();
       assertThat(alpha.get("wpTotal").asInt()).isZero();
       assertThat(alpha.get("workPackages").size()).isZero();
       assertThat(alpha.get("ledger").asString()).isEqualTo("read");
@@ -70,7 +70,7 @@ class RefusalRowsTest {
     try (HttpHarness server = HttpHarness.start(built)) {
       HttpHarness.Response response = server.get("/api/v1/missions");
       assertThat(response.status()).isEqualTo(200);
-      JsonNode alpha = RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("slug").asString().equals("alpha")).findFirst().orElseThrow();
+      JsonNode alpha = RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("missionId").asString().equals(Rows.ALPHA_ID)).findFirst().orElseThrow();
       assertThat(alpha.get("wpTotal").asInt()).isZero();
       assertThat(alpha.get("ledger").asString()).isEqualTo("unreadable");
       assertThat(built.diagnostics()).anyMatch(d -> d.code() == DiagnosticCode.LEDGER_UNREADABLE && d.mid8().equals(ALPHA_MID8));
@@ -81,7 +81,7 @@ class RefusalRowsTest {
   void l3aABadLedgerLineIsA500OnTheMissionHistoryWithLedgerUnparseable() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 2) + "this is not json\n"));
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history?" + Directories.query(Rows.ALPHA_ID)), 500, "ledger_unparseable", built);
+      RouteSupport.assertProblem(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history"), 500, "ledger_unparseable", built);
     }
   }
 
@@ -149,13 +149,13 @@ class RefusalRowsTest {
 
   private static JsonNode alpha(HttpHarness.Response response) {
     assertThat(response.status()).isEqualTo(200);
-    return RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("slug").asString().equals("alpha")).findFirst().orElseThrow();
+    return RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("missionId").asString().equals(Rows.ALPHA_ID)).findFirst().orElseThrow();
   }
 
   @Test
   void l6AMissionThatVanishedIsOmittedWithOneDiagnosticAndTheCountsAgree() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 1)));
-    built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.MISSION_META && a.mode() == OpenMode.READ && a.path().contains("alpha"), () -> new NoSuchFileException("injected"));
+    built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.MISSION_DIR && a.mode() == OpenMode.STAT && a.path().contains(Rows.ALPHA_ID), () -> new NoSuchFileException("injected"));
     try (HttpHarness server = HttpHarness.start(built)) {
       JsonNode page = RouteSupport.tree(server.get("/api/v1/missions"));
       assertThat(page.get("items").size()).isEqualTo(1);
@@ -164,40 +164,9 @@ class RefusalRowsTest {
   }
 
   @Test
-  void l7AnUnusableMetaJsonIsA500OnBothRoutes() {
-    bothRoutesRefuse(
-        FixtureSpec.of(FixtureSpec.Mission.of("alpha", "this is not json", RouteSupport.moves(1, 1)), PortFixtures.mission("beta", Rows.BETA_ID, PortFixtures.CREATED, RouteSupport.moves(20, 1))),
-        "meta_unparseable");
-  }
-
-  @Test
-  void l7ACreatedAtWithoutAnOffsetIsRefusedLikeAMissingOne() {
-    String offsetless = Rows.meta(Rows.ALPHA_ID, "alpha", "2026-01-01T00:00:00");
-    bothRoutesRefuse(
-        FixtureSpec.of(FixtureSpec.Mission.of("alpha", offsetless, RouteSupport.moves(1, 1)), PortFixtures.mission("beta", Rows.BETA_ID, PortFixtures.CREATED, RouteSupport.moves(20, 1))),
-        "meta_unparseable");
-  }
-
-  @Test
-  void l9ASymlinkedMetaJsonOmitsTheMissionWithAPathRefusedDiagnostic() throws IOException {
+  void l11AnUnlistableStorageDirectoryIsA500OnBothRoutes() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 1)));
-    Path meta = built.root().resolve("kitty-specs/alpha/meta.json");
-    Path elsewhere = Files.createTempFile(built.root().getParent(), "real-meta", ".json");
-    Files.writeString(elsewhere, Rows.meta(Rows.ALPHA_ID, "alpha", PortFixtures.CREATED));
-    Files.delete(meta);
-    Files.createSymbolicLink(meta, elsewhere);
-    try (HttpHarness server = HttpHarness.start(built)) {
-      HttpHarness.Response response = server.get("/api/v1/missions");
-      assertThat(response.status()).isEqualTo(200);
-      assertThat(RouteSupport.tree(response).get("items").size()).isEqualTo(1);
-      assertThat(built.diagnostics()).anyMatch(d -> d.code() == DiagnosticCode.PATH_REFUSED);
-    }
-  }
-
-  @Test
-  void l11AnUnlistableSpecsDirectoryIsA500OnBothRoutes() {
-    FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 1)));
-    built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.SPECS_DIR && a.mode() == OpenMode.LIST, () -> new AccessDeniedException("injected"));
+    built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.STORAGE_DIR && a.mode() == OpenMode.LIST, () -> new AccessDeniedException("injected"));
     try (HttpHarness server = HttpHarness.start(built)) {
       RouteSupport.assertProblem(server.get("/api/v1/missions?pageSize=1"), 500, "mission_dir_unreadable", built);
       RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "mission_dir_unreadable", built);
@@ -205,9 +174,9 @@ class RefusalRowsTest {
   }
 
   @Test
-  void l11AMissionDirectoryThatCannotBeStatedIsA500OnBothRoutes() {
+  void l11AMissionFolderThatCannotBeResolvedIsA500OnBothRoutes() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 1)));
-    built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.MISSION_META && a.mode() == OpenMode.STAT && a.path().contains("alpha"), () -> new AccessDeniedException("injected"));
+    built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.MISSION_DIR && a.mode() == OpenMode.REALPATH && a.path().contains(Rows.ALPHA_ID), () -> new AccessDeniedException("injected"));
     try (HttpHarness server = HttpHarness.start(built)) {
       RouteSupport.assertProblem(server.get("/api/v1/missions?pageSize=1"), 500, "mission_dir_unreadable", built);
       RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "mission_dir_unreadable", built);
@@ -232,11 +201,19 @@ class RefusalRowsTest {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
-          public org.speckitty.missionstatus.domain.model.WorkPackageHistory workPackageHistory(String missionId, org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory directory, String wpId) {
+          public org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview mission(String missionId) {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
-          public java.util.List<org.speckitty.missionstatus.domain.model.MissionEvent> missionHistory(String missionId, org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory directory) {
+          public org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState workPackage(String missionId, String wpId) {
+            throw new IllegalStateException(HOME_PATH + " boom");
+          }
+
+          public org.speckitty.missionstatus.domain.model.WorkPackageHistory workPackageHistory(String missionId, String wpId) {
+            throw new IllegalStateException(HOME_PATH + " boom");
+          }
+
+          public java.util.List<org.speckitty.missionstatus.domain.model.MissionEvent> missionHistory(String missionId) {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
@@ -254,7 +231,7 @@ class RefusalRowsTest {
     try (HttpHarness server = HttpHarness.start(built)) {
       HttpHarness.Response response = server.get("/api/v1/missions");
       RouteSupport.assertProblem(response, 500, null, built);
-      RouteSupport.assertProblem(server.get("/api/v1/missions/" + org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.ulid(1) + "/history?" + Directories.query(org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.ulid(1))), 500, null, built);
+      RouteSupport.assertProblem(server.get("/api/v1/missions/" + org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.ulid(1) + "/history"), 500, null, built);
       assertThat(response.text()).doesNotContain("secret").doesNotContain("boom");
       assertThat(RouteSupport.tree(response).has("detail")).isFalse();
     }

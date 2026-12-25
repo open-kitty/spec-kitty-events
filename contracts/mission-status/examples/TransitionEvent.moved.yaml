@@ -18,6 +18,10 @@ record:
   reason: null
   reviewVerdict: null
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
 streamCursor:
   offset: 1912
   invariant: 9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6b5a4

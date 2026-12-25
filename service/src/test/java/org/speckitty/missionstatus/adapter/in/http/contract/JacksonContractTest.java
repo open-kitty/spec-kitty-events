@@ -42,9 +42,10 @@ class JacksonContractTest {
   }
 
   @Test
-  void theGoldenSetHoldsDocumentsWithNonAsciiTextAndStatesUnderADefinition() {
+  void theGoldenSetHoldsStatesUnderADefinition() {
+    // the goldens' non-ASCII text came from meta.json, which is no longer read (#418); nonAsciiTextIsWrittenAsUtf8 keeps that case
     String all = fixtures().map(f -> new String(ConformanceTree.golden(f, ConformanceTree.MISSIONS_GOLDEN), StandardCharsets.UTF_8)).collect(java.util.stream.Collectors.joining());
-    assertThat(all).containsPattern("[^\\x00-\\x7f]").contains("\"definition\":{\"definitionRef\"");
+    assertThat(all).contains("\"definition\":{\"definitionRef\"");
   }
 
   @Test

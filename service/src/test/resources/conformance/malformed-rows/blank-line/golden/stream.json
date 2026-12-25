@@ -1,1 +1,1 @@
-{"scenarios":{"malformed-blank-line":{"refusal":{"exception":"JSONDecodeError","line":null}}}}
+{"scenarios":{"01J2100000000000000000000N":{"refusal":{"exception":"JSONDecodeError","line":null}}}}

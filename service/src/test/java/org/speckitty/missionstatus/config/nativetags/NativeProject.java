@@ -26,7 +26,7 @@ final class NativeProject {
 
   static void append(Path root, String text) {
     try {
-      Files.writeString(root.resolve("kitty-specs").resolve(SLUG).resolve("status.events.jsonl"), text, StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+      Files.writeString(root.resolve("kitty-events").resolve(MISSION_ID).resolve("status.events.jsonl"), text, StandardCharsets.UTF_8, StandardOpenOption.APPEND);
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }

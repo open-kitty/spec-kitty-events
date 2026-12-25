@@ -7,26 +7,17 @@ import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 
 /**
- * One Mission overview, member names as the contract's {@code MissionOverview}: the Mission's identity as created, whether its status log
- * could be read, and what the log records ({@link RecordView}). Nothing in it is calculated beyond counting what the record holds (Operator
- * ruling of 25 December 2026, "Records + factual views"). When the log was not read ({@link LedgerState#UNREADABLE},
- * {@link LedgerState#EVENTS_12}) the record members are null: nothing was read, so nothing is served in their place (no empty list, no zero
- * count, no cursor at the start of an empty log). Human text ({@code friendlyName}) is NOT yet projected: redaction is the projection
- * component's job.
+ * One Mission overview, member names as the contract's {@code MissionOverview}: the Mission's id, whether its status log could be read, and
+ * what the log records ({@link RecordView}). Nothing in it is calculated beyond counting what the record holds (Operator ruling of 25
+ * December 2026, "Records + factual views"), and nothing comes from {@code meta.json} (spec-kitty-events#418: the display members it gave,
+ * a slug, a friendly name, a number, a type, a target branch and a creation time, left the API pending a storage-domain decision). When the
+ * log was not read ({@link LedgerState#UNREADABLE}, {@link LedgerState#EVENTS_12}) the record members are null: nothing was read, so nothing
+ * is served in their place.
  */
-public record MissionOverview(
-    MissionId missionId,
-    String mid8,
-    String slug,
-    String friendlyName,
-    Integer displayNumber,
-    String missionType,
-    String targetBranch,
-    String createdAt,
-    LedgerState ledger,
-    RecordView record) {
+public record MissionOverview(MissionId missionId, String mid8, LedgerState ledger, RecordView record) {
 
   public MissionOverview {
+    Objects.requireNonNull(missionId, "missionId");
     Objects.requireNonNull(ledger, "ledger");
     if ((ledger == LedgerState.READ) != (record != null)) {
       throw new IllegalArgumentException("the record members are served exactly when the log was read");

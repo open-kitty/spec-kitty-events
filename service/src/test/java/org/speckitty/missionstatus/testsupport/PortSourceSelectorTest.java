@@ -9,7 +9,7 @@ import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 /** The selector is the one place that picks a source; an override is honoured and restored. */
 class PortSourceSelectorTest {
 
-  private static final FixtureSpec SPEC = FixtureSpec.of(FixtureSpec.Mission.of("alpha", Rows.meta(Rows.ALPHA_ID, "alpha", "2026-09-02T10:00:00+00:00"), null));
+  private static final FixtureSpec SPEC = FixtureSpec.of(FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, null));
 
   @Test
   void theDefaultIsTheInMemorySource() {

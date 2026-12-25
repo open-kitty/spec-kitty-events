@@ -2,7 +2,6 @@ package org.speckitty.missionstatus.conformance.port;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -14,14 +13,14 @@ import org.speckitty.missionstatus.testsupport.PortFixtures;
 import org.speckitty.missionstatus.testsupport.PortFixtures.Planted;
 import org.speckitty.missionstatus.testsupport.PortLevelTest;
 
-/** AC-2b: paging with page size 1 through N Missions yields each exactly once in the contract order, equal {@code createdAt} included. */
+/** AC-2b: paging with page size 1 through N Missions yields each exactly once in the contract order, {@code missionId} descending (#418). */
 public class Ac2bPagingTest {
 
-  /** The contract order, computed from what was planted: {@code createdAt} descending as an instant, then {@code missionId} ascending. */
+  /** The contract order, computed from what was planted: {@code missionId} descending. */
   private static List<String> contractOrder(List<Planted> planted) {
     return planted.stream()
-        .sorted(Comparator.comparing((Planted p) -> OffsetDateTime.parse(p.createdAt()).toInstant(), Comparator.reverseOrder()).thenComparing(Planted::missionId))
-        .map(Planted::slug)
+        .sorted(Comparator.comparing(Planted::missionId, Comparator.reverseOrder()))
+        .map(Planted::missionId)
         .toList();
   }
 
@@ -37,7 +36,7 @@ public class Ac2bPagingTest {
     return FixtureSpec.of(missions.toArray(FixtureSpec.Mission[]::new));
   }
 
-  /** Walks the pages of size 1, asserting each page holds one item and the same count, and returns the slugs in the order met. */
+  /** Walks the pages of size 1, asserting each page holds one item and the same count, and returns the Mission ids in the order met. */
   private static List<String> walk(MissionStatusQuery query, int expectedCount) {
     List<String> seen = new ArrayList<>();
     String cursor = null;
@@ -47,7 +46,7 @@ public class Ac2bPagingTest {
       assertThat(page.items()).hasSize(1);
       assertThat(page.pageSize()).isEqualTo(1);
       assertThat(page.missionCount()).isEqualTo(expectedCount);
-      seen.add(page.items().getFirst().slug());
+      seen.add(page.items().getFirst().missionId().value());
       cursor = page.nextPageCursor();
       pages++;
       assertThat(pages).as("a walk that does not end").isLessThanOrEqualTo(expectedCount);
@@ -73,25 +72,6 @@ public class Ac2bPagingTest {
 
     assertThat(walked).as("each Mission exactly once, in contract order").containsExactlyElementsOf(contractOrder(planted));
     assertThat(walked).doesNotHaveDuplicates().hasSize(planted.size());
-    assertThat(walked.indexOf("m-text-b")).as("by instant, 09:00Z is newer than 08:00Z").isLessThan(walked.indexOf("m-text-a"));
-    assertThat(query.missions(new PageRequest(200, null)).items()).extracting(item -> item.slug()).containsExactlyElementsOf(walked);
-  }
-
-  @PortLevelTest("AC-2b/equal-created-at")
-  public void twoMissionsWithEqualCreatedAtAreOrderedByMissionIdAcrossPages() {
-    String same = "2026-09-05T10:00:00+00:00";
-    List<Planted> planted =
-        List.of(
-            new Planted("tie-c", PortFixtures.missionId(30), same),
-            new Planted("tie-a", PortFixtures.missionId(10), same),
-            new Planted("tie-b", PortFixtures.missionId(20), same),
-            new Planted("after", PortFixtures.missionId(5), "2026-09-06T10:00:00+00:00"),
-            new Planted("before", PortFixtures.missionId(40), "2026-09-04T10:00:00+00:00"));
-    MissionStatusQuery query = PortFixtures.open(specOf(planted));
-
-    List<String> walked = walk(query, planted.size());
-
-    assertThat(walked).containsExactly("after", "tie-a", "tie-b", "tie-c", "before");
-    assertThat(walked).containsExactlyElementsOf(contractOrder(planted));
+    assertThat(query.missions(new PageRequest(200, null)).items()).extracting(item -> item.missionId().value()).containsExactlyElementsOf(walked);
   }
 }

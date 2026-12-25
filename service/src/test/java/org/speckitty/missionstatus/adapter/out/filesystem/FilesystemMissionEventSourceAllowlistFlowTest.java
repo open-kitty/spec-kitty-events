@@ -23,7 +23,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.missionstatus.adapter.out.filesystem.Allowlist.Access;
 import org.speckitty.missionstatus.adapter.out.filesystem.Allowlist.OpenMode;
 import org.speckitty.missionstatus.adapter.out.filesystem.Allowlist.PathClass;
-import org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
@@ -32,14 +31,11 @@ import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
  * The flow-level allowlist and read-only checks (AC-10a, AC-16a..16d): the full fixture flow through the real service over the real
- * source, under the recorder. Every access is on the allowlist and read-only, each Mission is read from the directory the listing or the
- * caller names and from nowhere the service would resolve by itself (Operator ruling of 25 December 2026, "The caller passes the ledger
- * path"), and the project is the same after as before. The HTTP flow is re-run in WP20.
+ * source, under the recorder, over a storage directory (spec-kitty-events#418). Every access is on the allowlist and read-only, each
+ * Mission is read from its own folder by its id and from nowhere else (no {@code meta.json}, no lock or quarantine file, no planning file),
+ * and the storage is the same after as before.
  */
 class FilesystemMissionEventSourceAllowlistFlowTest {
-
-  private static final String COORD_NAME = AdapterServiceHarness.BETA;
-  private static final String COORD_DIR = ".worktrees/" + COORD_NAME + "-coord/kitty-specs/" + COORD_NAME;
 
   @TempDir Path sandbox;
   Path root;
@@ -47,46 +43,30 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
 
   @BeforeEach
   void setUp() throws IOException {
-    root = Files.createDirectory(sandbox.resolve("project"));
+    root = Files.createDirectory(sandbox.resolve("kitty-events"));
     buildProject(root, "");
     harness = new AdapterServiceHarness(root);
   }
 
-  /** A single-branch Mission, a coordination Mission (with decoys on the primary side), and files the service must never open. */
+  /** Two Missions of the storage, with decoys beside each ledger that the service must never open. */
   static void buildProject(Path root, String configExtra) {
-    AdapterServiceHarness.healthyProject(root);
-    AdapterServiceHarness.write(root.resolve(".kittify/config.yaml"), "project:\n  slug: fixture-project\n" + configExtra);
-
-    Path alpha = AdapterServiceHarness.mission(root, AdapterServiceHarness.ALPHA, Rows.ALPHA_ID, "2026-09-01T09:00:00+00:00", AdapterServiceHarness.laneRow(1, "WP01", "planned", "claimed"));
+    AdapterServiceHarness.write(root.resolve("config.yaml"), "project:\n  slug: fixture-project\n" + configExtra);
+    Path alpha = AdapterServiceHarness.mission(root, AdapterServiceHarness.ALPHA, Rows.ALPHA_ID, null, AdapterServiceHarness.laneRow(1, "WP01", "planned", "claimed"));
+    AdapterServiceHarness.write(alpha.resolve("meta.json"), "{\"mission_id\":\"" + Rows.ALPHA_ID + "\"}");
     AdapterServiceHarness.write(alpha.resolve("tasks/WP01.md"), "---\nwork_package_id: WP01\n---\n");
-    AdapterServiceHarness.write(alpha.resolve("spec.md"), "spec");
-    AdapterServiceHarness.write(alpha.resolve("plan.md"), "plan");
-    AdapterServiceHarness.write(alpha.resolve("status.json"), "{}");
-
-    Path beta = root.resolve("kitty-specs").resolve(COORD_NAME);
-    AdapterServiceHarness.write(
-        beta.resolve("meta.json"),
-        "{\"mission_id\":\"" + Rows.BETA_ID + "\",\"mission_slug\":\"" + COORD_NAME + "\",\"target_branch\":\"main\",\"created_at\":\"2026-09-02T09:00:00+00:00\","
-            + "\"topology\":\"coord\",\"coordination_branch\":\"kitty/mission-" + COORD_NAME + "\"}");
-    AdapterServiceHarness.write(beta.resolve("status.events.jsonl"), AdapterServiceHarness.laneRow(1, "WP09", "planned", "claimed"));
-    Path coord = root.resolve(COORD_DIR);
-    AdapterServiceHarness.write(coord.resolve("status.events.jsonl"), AdapterServiceHarness.laneRow(1, "WP01", "planned", "claimed") + AdapterServiceHarness.laneRow(2, "WP01", "claimed", "in_progress"));
-    AdapterServiceHarness.write(coord.resolve("meta.json"), Rows.meta(Rows.BETA_ID, COORD_NAME, "2026-09-02T09:00:00+00:00"));
-    AdapterServiceHarness.write(coord.resolve("lanes.json"), "{\"decoy\":\"never read\"}");
-    AdapterServiceHarness.write(coord.resolve("tasks/WP01.md"), "decoy");
+    AdapterServiceHarness.write(alpha.resolve("status.events.jsonl.lock"), "");
+    AdapterServiceHarness.write(alpha.resolve("status.events.jsonl.torn"), "{\"torn\n");
+    Path beta = AdapterServiceHarness.mission(root, AdapterServiceHarness.BETA, Rows.BETA_ID, null, AdapterServiceHarness.laneRow(1, "WP09", "planned", "claimed"));
+    AdapterServiceHarness.write(beta.resolve("lanes.json"), "{\"decoy\":\"never read\"}");
   }
 
-  /**
-   * The whole fixture flow: the listing and a Mission history through {@code MissionStatusQuery}, plus a Mission-scoped and an unscoped
-   * stream. The caller names alpha's own directory and, for the coordination Mission, its coordination directory.
-   */
+  /** The whole fixture flow: the listing and a Mission history through {@code MissionStatusQuery}, plus Mission-scoped and unscoped streams. */
   static void runFlow(AdapterServiceHarness h) throws Exception {
-    MissionDirectory alpha = new MissionDirectory("kitty-specs/" + AdapterServiceHarness.ALPHA);
-    MissionDirectory beta = new MissionDirectory(COORD_DIR);
     h.overviews();
-    h.query.missionHistory(Rows.ALPHA_ID, alpha);
+    h.query.missionHistory(Rows.ALPHA_ID);
+    h.query.mission(Rows.BETA_ID);
     h.query.changesSince(new StreamScope.All(), Optional.empty());
-    for (StreamScope scope : List.of(StreamScope.mission(new MissionId(Rows.ALPHA_ID), alpha), StreamScope.mission(new MissionId(Rows.BETA_ID), beta))) {
+    for (StreamScope scope : List.of(StreamScope.mission(new MissionId(Rows.ALPHA_ID)), StreamScope.mission(new MissionId(Rows.BETA_ID)))) {
       h.query.changesSince(scope, Optional.of(StreamCursor.start()));
       try (Subscription scoped = h.query.subscribe(scope, Optional.of(StreamCursor.start()))) {
         h.executor.tick();
@@ -102,63 +82,29 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
   // ---- AC-10a -------------------------------------------------------------------------------------------------------------------
 
   @Test
-  void everyReadOfTheFlowIsOnTheAllowlistAndReadsTheRightDirectory() throws Exception {
+  void everyReadOfTheFlowIsOnTheAllowlistAndReadsTheLedgersOnly() throws Exception {
     runFlow(harness);
 
     List<Access> accesses = harness.recorder.accesses();
     assertThat(accesses).isNotEmpty();
     assertThat(harness.recorder.violations()).as("accesses outside the allowlist").isEmpty();
-    assertThat(wrongDirectory(accesses)).as("reads from the wrong directory").isEmpty();
 
-    List<String> paths = accesses.stream().filter(a -> a.mode() == OpenMode.READ).map(Access::path).distinct().toList();
-    assertThat(paths)
-        .contains(
-            "kitty-specs/" + AdapterServiceHarness.ALPHA + "/meta.json",
-            "kitty-specs/" + AdapterServiceHarness.ALPHA + "/status.events.jsonl",
-            "kitty-specs/" + COORD_NAME + "/meta.json",
-            "kitty-specs/" + COORD_NAME + "/status.events.jsonl",
-            COORD_DIR + "/status.events.jsonl");
-    // #404: a per-Mission route reads no meta.json; only the listing reads the ones under kitty-specs/
-    assertThat(paths).doesNotContain(COORD_DIR + "/meta.json");
-    assertThat(paths).noneMatch(path -> path.endsWith(".md") || path.endsWith("status.json") || path.endsWith("config.toml") || path.startsWith(".kittify/") || path.startsWith(".git"));
-  }
-
-  /**
-   * An access the service would have made only by resolving Core's layout itself: {@code lanes.json}, or anything under {@code .worktrees/}
-   * outside the one directory the caller named.
-   */
-  static List<String> wrongDirectory(List<Access> accesses) {
-    List<String> wrong = new ArrayList<>();
-    for (Access access : accesses) {
-      String path = access.path();
-      boolean resolved = path.endsWith("lanes.json") || (path.startsWith(".worktrees") && !path.startsWith(COORD_DIR) && !COORD_DIR.startsWith(path));
-      if (resolved) {
-        wrong.add(access.mode() + " " + path);
-      }
-    }
-    return wrong;
+    List<String> paths = accesses.stream().filter(a -> a.mode() == OpenMode.READ).map(Access::path).distinct().sorted().toList();
+    assertThat(paths).containsExactly(Rows.ALPHA_ID + "/status.events.jsonl", Rows.BETA_ID + "/status.events.jsonl");
   }
 
   @Test
   void aReadOfAWorkPackageFileIsFlaggedByTheRecorderPositiveControl() throws Exception {
     runFlow(harness);
-    harness.recorder.record(root.resolve("kitty-specs").resolve(AdapterServiceHarness.ALPHA).resolve("tasks/WP01.md"), OpenMode.READ);
+    harness.recorder.record(root.resolve(Rows.ALPHA_ID).resolve("tasks/WP01.md"), OpenMode.READ);
     assertThat(harness.recorder.violations()).hasSize(1).first().satisfies(v -> assertThat(v.access().path()).endsWith("tasks/WP01.md"));
   }
 
   @Test
-  void aReadOfLanesJsonIsFlaggedByTheRecorderPositiveControl() throws Exception {
+  void aReadOfMetaJsonIsFlaggedByTheRecorderPositiveControl() throws Exception {
     runFlow(harness);
-    harness.recorder.record(root.resolve(COORD_DIR).resolve("lanes.json"), OpenMode.READ);
+    harness.recorder.record(root.resolve(Rows.ALPHA_ID).resolve("meta.json"), OpenMode.READ);
     assertThat(harness.recorder.violations()).hasSize(1);
-    assertThat(wrongDirectory(harness.recorder.accesses())).hasSize(1);
-  }
-
-  @Test
-  void aLookAtACoordinationWorktreeTheCallerDidNotNameIsFlaggedAsResolvedPositiveControl() throws Exception {
-    runFlow(harness);
-    harness.recorder.record(root.resolve(".worktrees/" + AdapterServiceHarness.ALPHA + "-coord"), OpenMode.STAT);
-    assertThat(wrongDirectory(harness.recorder.accesses())).hasSize(1);
   }
 
   // ---- AC-16a -------------------------------------------------------------------------------------------------------------------
@@ -173,7 +119,7 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
   @Test
   void aWriteOpenIsFlaggedByTheRecorderPositiveControl() throws Exception {
     runFlow(harness);
-    harness.recorder.record(root.resolve("kitty-specs").resolve(AdapterServiceHarness.ALPHA).resolve("status.events.jsonl"), OpenMode.APPEND);
+    harness.recorder.record(root.resolve(Rows.ALPHA_ID).resolve("status.events.jsonl"), OpenMode.APPEND);
     assertThat(harness.recorder.violations()).hasSize(1).first().satisfies(v -> assertThat(v.reason()).contains("not read-only"));
   }
 

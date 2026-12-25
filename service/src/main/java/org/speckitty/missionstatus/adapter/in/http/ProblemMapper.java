@@ -1,6 +1,5 @@
 package org.speckitty.missionstatus.adapter.in.http;
 
-import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionDirectoryRefused;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
@@ -58,19 +57,6 @@ public final class ProblemMapper {
   /** The event-stream admission bound is used up: 503 with a fixed code and detail (the contract's {@code default} Problem response). */
   public static ResponseEntity<ProblemBody> streamCapacity() {
     return respond(new ProblemBody(STREAM_CAPACITY, "The service holds the most event streams it admits; close one and retry.", 503, "The stream capacity is used up."));
-  }
-
-  /**
-   * A {@code missionDirectory} that is absent where it is required, given without a {@code missionId} on the stream, or not of the form: 400
-   * {@code invalid_mission_directory}, with a fixed detail. Nothing of the value is echoed.
-   */
-  public static ResponseEntity<ProblemBody> missionDirectory() {
-    return respond(
-        new ProblemBody(
-            MissionDirectoryRefused.CODE,
-            "Name the Mission directory that holds the Mission's status log: a path relative to the project root, segments separated by '/', with no '.' or '..' segment, no backslash and no control character. On the event stream it goes with missionId.",
-            400,
-            "The Mission directory was refused."));
   }
 
   /** A work package history that is not there: 404 {@code not_found} with a fixed title and detail. */

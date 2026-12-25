@@ -1,12 +1,6 @@
 items:
-- missionId: 01JZDB3C4D5E6F7G8H9JKMNPQV
-  mid8: 01JZDB3C
-  slug: example-mission-01JZDB3C
-  friendlyName: Example Mission Delta
-  displayNumber: null
-  missionType: research
-  targetBranch: main
-  createdAt: '2026-09-18T07:45:00Z'
+- missionId: 01JZ9B3C4D5E6F7G8H9JKMNPQQ
+  mid8: 01JZ9B3C
   ledger: read
   workPackages:
   - wpId: WP01

@@ -1,12 +1,6 @@
 items:
-- missionId: 01JZCB3C4D5E6F7G8H9JKMNPQT
-  mid8: 01JZCB3C
-  slug: example-mission-01JZCB3C
-  friendlyName: Example Mission Gamma
-  displayNumber: 13
-  missionType: software-dev
-  targetBranch: main
-  createdAt: '2026-09-22T10:30:00Z'
+- missionId: 01JZDB3C4D5E6F7G8H9JKMNPQV
+  mid8: 01JZDB3C
   ledger: read
   workPackages:
   - wpId: WP01
@@ -57,14 +51,8 @@ items:
   streamCursor:
     offset: 7340
     invariant: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
-- missionId: 01JZAB3C4D5E6F7G8H9JKMNPQR
-  mid8: 01JZAB3C
-  slug: example-mission-01JZAB3C
-  friendlyName: Example Mission Alpha
-  displayNumber: 12
-  missionType: software-dev
-  targetBranch: main
-  createdAt: '2026-09-20T08:15:00Z'
+- missionId: 01JZCB3C4D5E6F7G8H9JKMNPQT
+  mid8: 01JZCB3C
   ledger: read
   workPackages:
   - wpId: WP01
@@ -125,5 +113,5 @@ items:
     invariant: 3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b
 pageInfo:
   hasNextPage: true
-  nextPageCursor: cGFnZS0y
+  nextPageCursor: v2.MDFKWkNCM0M0RDVFNkY3RzhIOUpLTU5QUVQ
   pageSize: 2

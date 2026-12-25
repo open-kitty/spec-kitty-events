@@ -19,7 +19,6 @@ get:
     - Missions
   parameters:
     - $ref: ../parameters/MissionId.yaml
-    - $ref: ../parameters/MissionDirectory.yaml
     - $ref: ../parameters/WpId.yaml
   responses:
     '200':
@@ -28,8 +27,6 @@ get:
         application/json:
           schema:
             $ref: ../schemas/WorkPackageHistory.yaml
-    '400':
-      $ref: ../responses/MissionDirectoryRefused.yaml
     '404':
       $ref: ../responses/WorkPackageHistoryNotFound.yaml
     '422':

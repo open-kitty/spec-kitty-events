@@ -12,12 +12,10 @@ public final class SourceFault extends RuntimeException {
 
   /** What went wrong. */
   public enum Kind {
-    /** The Mission directory is gone. */
+    /** The Mission's folder is gone. */
     VANISHED,
-    /** A symbolic link or a path outside the project root was refused. */
+    /** A symbolic link or a path outside the storage directory was refused. */
     PATH_REFUSED,
-    /** {@code meta.json} is present but cannot be used. */
-    META_UNPARSEABLE,
     /** A directory cannot be listed or stat-ed. */
     DIR_UNREADABLE,
     /** The ledger cannot be read. */

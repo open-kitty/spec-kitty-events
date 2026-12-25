@@ -2,8 +2,11 @@ get:
   operationId: listMissions
   summary: List Mission overviews.
   description: >-
-    Returns one page of Mission overviews. The order is a total key: createdAt descending,
-    with ties broken by missionId ascending. Paging uses the shared opaque page cursor: pass
+    Returns one page of Mission overviews: one per Mission whose ledger the service's own storage holds
+    (spec-kitty-events#418, Operator ruling of 25 December 2026, "The service's own storage"). Each
+    Mission is the id its ledger is kept under, confirmed by the ledger's rows; no kitty-specs/ directory
+    is listed and no meta.json is read. A Mission whose ledger holds a row of another Mission is left out
+    with a mission_id_mismatch diagnostic. The order is a total key: missionId descending. Paging uses the shared opaque page cursor: pass
     the nextPageCursor of one response as pageCursor to fetch the next page, and stop when
     hasNextPage is false. A pageCursor that is malformed, forged or no longer valid is answered
     with 400 and a problem whose code is invalid_page_cursor.

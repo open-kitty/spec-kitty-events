@@ -137,32 +137,21 @@ class HistoryGoldenTest {
       assertThat(wp.text()).contains("\"code\":\"EVENTS_12_LOG\"").contains("Events 12");
       assertThat(CONTRACT.validateWorkPackageHistoryRefusal(422, wp.text())).isEmpty();
 
-      HttpHarness.Response mission = server.get("/api/v1/missions/" + missionId + "/history?" + Directories.query(mixed.dir(), missionId));
+      HttpHarness.Response mission = server.get("/api/v1/missions/" + missionId + "/history");
       assertThat(mission.status()).isEqualTo(422);
       assertThat(mission.text()).contains("\"code\":\"EVENTS_12_LOG\"");
       assertThat(CONTRACT.validateMissionHistoryRefusal(422, mission.text())).isEmpty();
     }
   }
 
-  /** The route, with the Mission directory a caller names: the one of the referenced fixture that holds the Mission. */
+  /** The route of a work package's history: the Mission by its id alone (#418). */
   private static String path(String missionId, String wpId) {
-    String directory = "kitty-specs/absent";
-    for (TreeFixture fixture : ConformanceTree.fixtures()) {
-      String found = Directories.find(fixture.dir(), missionId);
-      if (!found.startsWith("kitty-specs/absent-")) {
-        directory = found;
-        break;
-      }
-    }
-    return "/api/v1/missions/" + missionId + "/work-packages/" + wpId + "/history?missionDirectory=" + directory;
+    return "/api/v1/missions/" + missionId + "/work-packages/" + wpId + "/history";
   }
 
   private static String missionIdOf(TreeFixture fixture) {
-    try (Stream<Path> metas = Files.walk(fixture.dir().resolve("kitty-specs"))) {
-      Path meta = metas.filter(p -> p.getFileName().toString().equals("meta.json")).findFirst().orElseThrow();
-      @SuppressWarnings("unchecked")
-      Map<String, Object> document = (Map<String, Object>) CanonicalJson.parse(Files.readAllBytes(meta));
-      return (String) document.get("mission_id");
+    try (Stream<Path> folders = Files.list(fixture.dir().resolve("kitty-events"))) {
+      return folders.filter(Files::isDirectory).findFirst().orElseThrow().getFileName().toString();
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }

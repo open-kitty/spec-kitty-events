@@ -28,7 +28,7 @@ class InMemoryMissionEventSourceTest {
   private static final String LEDGER = Rows.status("a1", "2026-09-01T10:00:00Z", "WP01", "planned", "claimed") + Rows.status("a2", "2026-09-01T10:05:00Z", "WP01", "claimed", "in_progress");
 
   private static InMemoryMissionEventSource source(String ledger) {
-    return InMemoryMissionEventSource.from(FixtureSpec.of(FixtureSpec.Mission.of("m", Rows.meta(Rows.ALPHA_ID, "m", "2026-09-02T10:00:00+00:00"), ledger)));
+    return InMemoryMissionEventSource.from(FixtureSpec.of(FixtureSpec.Mission.of("m", Rows.ALPHA_ID, ledger)));
   }
 
   @Test
@@ -50,7 +50,7 @@ class InMemoryMissionEventSourceTest {
   void rawBytesAreDecodedThroughTheProductionDecoder() {
     InMemoryMissionEventSource source = source(LEDGER + "not json\n" + "{\"half\":");
 
-    LedgerRead read = source.readLedger(new MissionRef("m"), source.stampLedger(new MissionRef("m")));
+    LedgerRead read = source.readLedger(new MissionRef(Rows.ALPHA_ID), source.stampLedger(new MissionRef(Rows.ALPHA_ID)));
 
     assertThat(read.lines()).hasSize(3);
     assertThat(read.lines().get(0).kind()).isInstanceOf(LineKind.Referenced.class);
@@ -61,7 +61,7 @@ class InMemoryMissionEventSourceTest {
   @Test
   void aStampChangesWithEveryWriteAndNotWithoutOne() {
     InMemoryMissionEventSource source = source(LEDGER);
-    MissionRef ref = new MissionRef("m");
+    MissionRef ref = new MissionRef(Rows.ALPHA_ID);
     LedgerStamp first = source.stampLedger(ref);
 
     assertThat(source.stampLedger(ref)).isEqualTo(first);
@@ -77,7 +77,7 @@ class InMemoryMissionEventSourceTest {
   @Test
   void aWindowReportsSizeAlignmentAndThePrecedingLinesDigest() {
     InMemoryMissionEventSource source = source(LEDGER);
-    MissionRef ref = new MissionRef("m");
+    MissionRef ref = new MissionRef(Rows.ALPHA_ID);
     long firstLine = LEDGER.indexOf('\n') + 1;
     String firstLineText = LEDGER.substring(0, (int) firstLine);
 
@@ -98,23 +98,24 @@ class InMemoryMissionEventSourceTest {
   }
 
   @Test
-  void anAbsentLedgerIsEmptyAndHasAStampOfItsOwn() {
+  void anEmptyLedgerHasNoLineAndADeletedOneIsAVanishedMission() {
     InMemoryMissionEventSource source = source(null);
-    MissionRef ref = new MissionRef("m");
+    MissionRef ref = new MissionRef(Rows.ALPHA_ID);
 
     assertThat(source.readLedger(ref, source.stampLedger(ref)).lines()).isEmpty();
     assertThat(source.readLedgerFrom(ref, 0).size()).isZero();
     source.appendLedger("m", LEDGER);
     assertThat(source.readLedgerFrom(ref, 0).lines()).hasSize(2);
     source.deleteLedger("m");
-    assertThat(source.readLedgerFrom(ref, 0).size()).isZero();
+    assertThatThrownBy(() -> source.readLedgerFrom(ref, 0)).isInstanceOf(SourceFault.class);
+    assertThat(source.listMissions()).isEmpty();
   }
 
   @Test
   void aStampChangesWhenAnUnterminatedTailIsWrittenAndTheTailLeavesTheTerminatedPrefixAlone() {
     InMemoryMissionEventSource without = source(LEDGER);
     InMemoryMissionEventSource with = source(LEDGER + "{\"hal");
-    MissionRef ref = new MissionRef("m");
+    MissionRef ref = new MissionRef(Rows.ALPHA_ID);
 
     assertThat(with.readLedgerFrom(ref, 0).tail()).isEqualTo(TailClassification.NON_WHITESPACE);
     assertThat(with.readLedgerFrom(ref, 0).lines()).as("the tail is not a line").isEqualTo(without.readLedgerFrom(ref, 0).lines());
@@ -125,7 +126,7 @@ class InMemoryMissionEventSourceTest {
   @Test
   void theEndReadAgreesWithTheStampAndTheWholeReadBaseline() {
     InMemoryMissionEventSource source = source(LEDGER + "{\"hal");
-    MissionRef ref = new MissionRef("m");
+    MissionRef ref = new MissionRef(Rows.ALPHA_ID);
 
     LedgerEnd end = source.ledgerEnd(ref);
     LedgerRead whole = source.readLedger(ref, source.stampLedger(ref));
@@ -138,26 +139,14 @@ class InMemoryMissionEventSourceTest {
   }
 
   @Test
-  void metaIsReadFromBytesAndEveryUnusableFormIsOneFault() {
-    for (byte[] meta : new byte[][] {"".getBytes(StandardCharsets.UTF_8), "[]".getBytes(StandardCharsets.UTF_8), "{".getBytes(StandardCharsets.UTF_8), {(byte) 0xC3, 0x28}, "{}".getBytes(StandardCharsets.UTF_8)}) {
-      InMemoryMissionEventSource source = InMemoryMissionEventSource.from(FixtureSpec.of(FixtureSpec.Mission.ofBytes("m", meta, null)));
-      assertThatThrownBy(() -> source.readMeta(new MissionRef("m"))).isInstanceOfSatisfying(SourceFault.class, fault -> assertThat(fault.kind()).isEqualTo(SourceFault.Kind.META_UNPARSEABLE));
-    }
-    InMemoryMissionEventSource source = source(null);
-    assertThat(source.readMeta(new MissionRef("m")).missionId().value()).isEqualTo(Rows.ALPHA_ID);
-    source.replaceMeta("m", Rows.meta(Rows.BETA_ID, "m", "2026-09-02T10:00:00+00:00").getBytes(StandardCharsets.UTF_8));
-    assertThat(source.readMeta(new MissionRef("m")).missionId().value()).isEqualTo(Rows.BETA_ID);
-  }
-
-  @Test
   void faultsCanBeInjectedPerOperationAndCleared() {
     InMemoryMissionEventSource source = source(LEDGER);
-    MissionRef ref = new MissionRef("m");
+    MissionRef ref = new MissionRef(Rows.ALPHA_ID);
     for (Op op : Op.values()) {
       source.inject("m", op, SourceFault.Kind.LEDGER_UNREADABLE);
     }
 
-    assertThatThrownBy(() -> source.readMeta(ref)).isInstanceOf(SourceFault.class);
+    assertThatThrownBy(() -> source.stampLedger(ref)).isInstanceOf(SourceFault.class);
     assertThatThrownBy(() -> source.stampLedger(ref)).isInstanceOf(SourceFault.class);
     assertThatThrownBy(() -> source.readLedger(ref, null)).isInstanceOf(SourceFault.class);
     assertThatThrownBy(() -> source.readLedgerFrom(ref, 0)).isInstanceOf(SourceFault.class);
@@ -173,19 +162,19 @@ class InMemoryMissionEventSourceTest {
     source.removeMission("m");
 
     assertThat(source.listMissions()).isEmpty();
-    assertThatThrownBy(() -> source.stampLedger(new MissionRef("m"))).isInstanceOfSatisfying(SourceFault.class, fault -> assertThat(fault.kind()).isEqualTo(SourceFault.Kind.VANISHED));
+    assertThatThrownBy(() -> source.stampLedger(new MissionRef(Rows.ALPHA_ID))).isInstanceOfSatisfying(SourceFault.class, fault -> assertThat(fault.kind()).isEqualTo(SourceFault.Kind.VANISHED));
     assertThatThrownBy(() -> source.appendLedger("m", "x")).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
-  void theListingIsInNameOrderAndCanFail() {
+  void theListingIsInIdOrderAndCanFail() {
     InMemoryMissionEventSource source =
         InMemoryMissionEventSource.from(
             FixtureSpec.of(
-                FixtureSpec.Mission.of("b", Rows.meta(Rows.BETA_ID, "b", "2026-09-02T10:00:00+00:00"), null),
-                FixtureSpec.Mission.of("a", Rows.meta(Rows.ALPHA_ID, "a", "2026-09-02T10:00:00+00:00"), null)));
+                FixtureSpec.Mission.of("b", Rows.BETA_ID, null),
+                FixtureSpec.Mission.of("a", Rows.ALPHA_ID, null)));
 
-    assertThat(source.listMissions()).extracting(MissionRef::directory).containsExactly("kitty-specs/a", "kitty-specs/b");
+    assertThat(source.listMissions()).extracting(MissionRef::missionId).containsExactly(Rows.ALPHA_ID, Rows.BETA_ID);
     source.failListing(SourceFault.Kind.DIR_UNREADABLE);
     assertThatThrownBy(source::listMissions).isInstanceOf(SourceFault.class);
     assertThat(source.calls("listMissions")).isEqualTo(2);

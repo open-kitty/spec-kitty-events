@@ -39,9 +39,8 @@ class FilesystemMissionEventSourceStampTest {
   @BeforeEach
   void setUp() throws IOException {
     Path root = Files.createDirectory(sandbox.resolve("project"));
-    AdapterServiceHarness.healthyProject(root);
     harness = new AdapterServiceHarness(root);
-    ledger = root.resolve("kitty-specs").resolve(AdapterServiceHarness.ALPHA).resolve("status.events.jsonl");
+    ledger = root.resolve(Rows.ALPHA_ID).resolve("status.events.jsonl");
   }
 
   private void seed(String text) throws IOException {
@@ -106,7 +105,7 @@ class FilesystemMissionEventSourceStampTest {
     assertThat(counts(stale)).as("served stale, as documented").isEqualTo(counts(first));
     assertThat(stale.streamCursor()).isEqualTo(end);
 
-    ChangeBatch batch = harness.query.changesSince(StreamScope.mission(new MissionId(Rows.ALPHA_ID), new org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory("kitty-specs/" + AdapterServiceHarness.ALPHA)), Optional.of(end));
+    ChangeBatch batch = harness.query.changesSince(StreamScope.mission(new MissionId(Rows.ALPHA_ID)), Optional.of(end));
     assertThat(batch.changes()).as("no log_truncated and nothing forwarded: the last line is unchanged").isEmpty();
     assertThat(batch.cursor()).isEqualTo(end);
   }

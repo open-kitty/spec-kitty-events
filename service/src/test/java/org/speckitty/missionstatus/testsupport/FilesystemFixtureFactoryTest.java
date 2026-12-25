@@ -43,13 +43,13 @@ class FilesystemFixtureFactoryTest {
     for (String name : List.of("golden", "SYMLINK_PLAN", "outside")) {
       assertThat(root.resolve(name)).as(name).doesNotExist();
     }
-    assertThat(root.resolve("kitty-specs")).isDirectory();
+    assertThat(root.resolve("kitty-events")).isDirectory();
   }
 
   @Test
   void aSymlinkPlanCreatesLinksAtTestTime() throws IOException {
     Path root = materialise(fixture("symlink", "symlinked-ledger"));
-    Path link = root.resolve("kitty-specs/symlink-symlinked-ledger/status.events.jsonl");
+    Path link = root.resolve("kitty-events/01J6100000000000000000001X/status.events.jsonl");
 
     assertThat(Files.isSymbolicLink(link)).isTrue();
     assertThat(Files.readSymbolicLink(link).toString()).isEqualTo("status.events.real.jsonl");
@@ -59,12 +59,12 @@ class FilesystemFixtureFactoryTest {
   @Test
   void anOutsideTargetPointsIntoASiblingDirectoryOfTheProjectRoot() throws IOException {
     Path root = materialise(fixture("symlink", "mission-directory-escapes-root"));
-    Path link = root.resolve("kitty-specs/symlink-mission-directory-escapes-root");
+    Path link = root.resolve("kitty-events/01J6300000000000000000001Z");
 
     assertThat(Files.isSymbolicLink(link)).isTrue();
     Path real = link.toRealPath();
     assertThat(real.startsWith(root.toRealPath())).as("the link leaves the project root").isFalse();
-    assertThat(real.resolve("meta.json")).isRegularFile();
+    assertThat(real.resolve("status.events.jsonl")).isRegularFile();
     assertThat(real.getParent()).isEqualTo(root.toRealPath().resolveSibling("outside"));
   }
 
@@ -72,7 +72,7 @@ class FilesystemFixtureFactoryTest {
   void aTreeFixtureIsServedByTheRealServiceOverTheRealAdapter() {
     Built built = FilesystemFixtureFactory.fromTree(fixture("interleaved", "two-missions").dir());
 
-    assertThat(built.query().missions(new PageRequest(50, null)).items()).extracting(item -> item.slug()).containsExactlyInAnyOrder("interleaved-alpha", "interleaved-beta");
+    assertThat(built.query().missions(new PageRequest(50, null)).items()).extracting(item -> org.speckitty.missionstatus.testsupport.Rows.nameOf(item.missionId().value())).containsExactlyInAnyOrder("alpha", "beta");
     assertThat(built.source()).isNotNull();
     assertThat(built.handles().allowlistRecorder()).as("no recorder was given").isNull();
   }
@@ -110,13 +110,13 @@ class FilesystemFixtureFactoryTest {
   }
 
   @Test
-  void anAbsentLedgerWritesNoFile() throws IOException {
-    FixtureSpec spec = new FixtureSpec(List.of(FixtureSpec.Mission.of("alpha", Rows.meta(Rows.ALPHA_ID, "alpha", PortFixtures.CREATED), null)));
+  void aMissionWithoutLedgerTextIsWrittenWithAnEmptyLedger() throws IOException {
+    FixtureSpec spec = new FixtureSpec(List.of(FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, null)));
 
     Built built = FilesystemFixtureFactory.fromSpec(spec);
 
     assertThat(built.root().resolve(".git")).doesNotExist();
-    assertThat(built.root().resolve("kitty-specs/alpha/status.events.jsonl")).doesNotExist();
+    assertThat(built.root().resolve("kitty-events").resolve(Rows.ALPHA_ID).resolve("status.events.jsonl")).isEmptyFile();
     assertThat(built.query().missions(new PageRequest(null, null)).items()).hasSize(1);
   }
 

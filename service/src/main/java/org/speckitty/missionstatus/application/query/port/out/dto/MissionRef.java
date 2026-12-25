@@ -3,14 +3,13 @@ package org.speckitty.missionstatus.application.query.port.out.dto;
 import java.util.Objects;
 
 /**
- * The handle of one Mission directory: its path relative to the project root, with {@code /} between segments (for example
- * {@code kitty-specs/alpha}). The directory holds the Mission's {@code meta.json} and its status log {@code status.events.jsonl}. The
- * listing names the directories under {@code kitty-specs/}; on every other route the caller names it ({@code missionDirectory}, Operator
- * ruling of 25 December 2026, "The caller passes the ledger path"). The application only passes it back; the source checks it.
+ * The handle of one Mission's ledger: the Mission's id, a 26-character upper-case ULID (spec-kitty-events#418). The source keeps the ledger
+ * at {@code <storage>/<missionId>/status.events.jsonl} in the storage it is configured with; the application only passes the handle back,
+ * and no caller names a path (Operator ruling of 25 December 2026, "Land #416, follow up").
  */
-public record MissionRef(String directory) {
+public record MissionRef(String missionId) {
 
   public MissionRef {
-    Objects.requireNonNull(directory, "directory");
+    Objects.requireNonNull(missionId, "missionId");
   }
 }

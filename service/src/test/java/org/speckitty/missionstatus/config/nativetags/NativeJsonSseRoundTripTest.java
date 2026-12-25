@@ -46,11 +46,11 @@ class NativeJsonSseRoundTripTest {
         HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/missions")).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
     assertThat(project.statusCode()).isEqualTo(200);
     String body = new String(project.body(), StandardCharsets.UTF_8);
-    assertThat(body).contains("\"displayNumber\":null").endsWith("}\n");
-    assertThat(body.indexOf("\"displayNumber\"")).as("an explicit null is present").isNotNegative();
-    assertThat(body.indexOf("\"createdAt\"")).as("members in sorted order").isLessThan(body.indexOf("\"displayNumber\""));
+    assertThat(body).contains("\"nextPageCursor\":null").endsWith("}\n");
+    assertThat(body.indexOf("\"nextPageCursor\"")).as("an explicit null is present").isNotNegative();
+    assertThat(body.indexOf("\"mid8\"")).as("members in sorted order").isLessThan(body.indexOf("\"missionId\""));
 
-    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID + "&" + Directories.query(NativeProject.MISSION_ID))) {
+    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID)) {
       assertThat(client.status()).isEqualTo(200);
       assertThat(client.header("Content-Type")).startsWith("text/event-stream");
       assertThat(client.next(Duration.ofSeconds(10))).as("a heartbeat").isInstanceOfSatisfying(SseClient.Comment.class, comment -> assertThat(comment.raw()).isEqualTo(": heartbeat\n"));

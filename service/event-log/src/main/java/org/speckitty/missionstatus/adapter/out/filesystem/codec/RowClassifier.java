@@ -141,12 +141,26 @@ final class RowClassifier {
         new ReferencedEvent(eventId, at, wpId, (String) from, to, definition, truthy(row.get("force")), text(row.get("reason")), actor(row.get("actor")), detail(row, canonicalKey)));
   }
 
-  /** What the row records beyond the fold's members: the verdict of a truthy {@code review_result}, an object {@code policy_metadata}, the key. */
+  /**
+   * What the row records beyond the fold's members: the verdict of a truthy {@code review_result}, an object {@code policy_metadata}, the key,
+   * and, as written (#411), an object {@code evidence}, a text {@code review_ref}, an object {@code review_result} and a text
+   * {@code execution_mode}.
+   */
   private static TransitionDetail detail(Map<String, Object> row, String canonicalKey) {
     String verdict = truthy(row.get("review_result")) && row.get("review_result") instanceof Map<?, ?> result ? text(result.get("verdict")) : null;
-    @SuppressWarnings("unchecked")
-    Map<String, Object> metadata = row.get("policy_metadata") instanceof Map<?, ?> map ? Collections.unmodifiableMap((Map<String, Object>) map) : null;
-    return new TransitionDetail(verdict, metadata, canonicalKey);
+    return new TransitionDetail(
+        verdict,
+        object(row.get("policy_metadata")),
+        canonicalKey,
+        object(row.get("evidence")),
+        row.get("review_ref") instanceof String reviewRef ? reviewRef : null,
+        object(row.get("review_result")),
+        row.get("execution_mode") instanceof String mode ? mode : null);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> object(Object value) {
+    return value instanceof Map<?, ?> map ? Collections.unmodifiableMap((Map<String, Object>) map) : null;
   }
 
   /**

@@ -2,7 +2,6 @@ package org.speckitty.missionstatus.testsupport;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -12,25 +11,22 @@ import java.util.stream.Stream;
 /**
  * Both directions between the source-neutral {@link FixtureSpec} and a project tree on disk: {@link #write} realises a spec as a
  * tree for the filesystem source, {@link #specOf} reads a committed conformance fixture as a spec so that the AC-2a shells can drive
- * any source with it.
+ * any source with it. A tree holds the storage directory {@code kitty-events/} with one folder per Mission id and its ledger
+ * (spec-kitty-events#418).
  */
 final class FixtureTrees {
 
+  /** The storage directory of a tree: the default, {@code <root>/kitty-events}. */
+  static final String STORAGE = "kitty-events";
+
   private FixtureTrees() {}
 
-  /** Writes a spec the way a live project holds it: one directory per Mission under {@code kitty-specs/}. */
+  /** Writes a spec the way the write service keeps it: {@code kitty-events/<missionId>/status.events.jsonl} (empty when the spec has none). */
   static void write(FixtureSpec spec, Path root) {
     try {
-      Files.createDirectories(root.resolve("kitty-specs"));
+      Files.createDirectories(root.resolve(STORAGE));
       for (FixtureSpec.Mission mission : spec.missions()) {
-        Path dir = root.resolve("kitty-specs").resolve(mission.name());
-        put(dir.resolve("meta.json"), mission.metaJson());
-        if (mission.ledger() != null) {
-          put(dir.resolve("status.events.jsonl"), mission.ledger());
-        }
-        if (mission.lanesJson() != null) {
-          put(dir.resolve("lanes.json"), mission.lanesJson().getBytes(StandardCharsets.UTF_8));
-        }
+        put(root.resolve(STORAGE).resolve(mission.missionId()).resolve("status.events.jsonl"), mission.ledger() == null ? new byte[0] : mission.ledger());
       }
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
@@ -43,34 +39,26 @@ final class FixtureTrees {
   }
 
   /**
-   * A committed conformance fixture as a spec: every Mission directory that holds a {@code meta.json}. A tree that needs more than that
-   * (a coordination worktree, a husk, a symbolic link) is not source-neutral and is refused.
+   * A committed conformance fixture as a spec: every Mission folder of its {@code kitty-events/} that holds a ledger. A tree that needs more
+   * than that (a symbolic link) is not source-neutral and is refused.
    */
   static FixtureSpec specOf(ConformanceTree.TreeFixture fixture) {
     try {
       Path dir = fixture.dir();
-      for (String name : List.of("coord-worktree", "husk-worktree", "SYMLINK_PLAN")) {
-        if (Files.exists(dir.resolve(name))) {
-          throw new IllegalArgumentException(fixture.key() + " is not source-neutral: it holds " + name);
-        }
+      if (Files.exists(dir.resolve("SYMLINK_PLAN"))) {
+        throw new IllegalArgumentException(fixture.key() + " is not source-neutral: it holds SYMLINK_PLAN");
       }
       List<FixtureSpec.Mission> missions = new ArrayList<>();
-      Path specs = dir.resolve("kitty-specs");
-      if (Files.isDirectory(specs)) {
-        try (Stream<Path> entries = Files.list(specs)) {
+      Path storage = dir.resolve(STORAGE);
+      if (Files.isDirectory(storage)) {
+        try (Stream<Path> entries = Files.list(storage)) {
           for (Path mission : entries.filter(Files::isDirectory).sorted().toList()) {
-            Path meta = mission.resolve("meta.json");
-            if (!Files.isRegularFile(meta)) {
+            Path ledger = mission.resolve("status.events.jsonl");
+            if (!Files.isRegularFile(ledger)) {
               continue;
             }
-            Path ledger = mission.resolve("status.events.jsonl");
-            Path lanes = mission.resolve("lanes.json");
-            missions.add(
-                new FixtureSpec.Mission(
-                    mission.getFileName().toString(),
-                    Files.readAllBytes(meta),
-                    Files.isRegularFile(ledger) ? Files.readAllBytes(ledger) : null,
-                    Files.isRegularFile(lanes) ? Files.readString(lanes, StandardCharsets.UTF_8) : null));
+            String id = mission.getFileName().toString();
+            missions.add(new FixtureSpec.Mission(id, id, Files.readAllBytes(ledger)));
           }
         }
       }

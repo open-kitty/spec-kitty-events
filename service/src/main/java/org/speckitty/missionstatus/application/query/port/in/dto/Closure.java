@@ -7,6 +7,8 @@ public enum Closure {
   /** A lane row without a {@code definition} was appended: the log is an Events 12 log, which this release does not read. */
   EVENTS_12_LOG,
   MISSION_VANISHED,
+  /** A row naming another Mission in its {@code mission_id} was appended (spec-kitty-events#418): not forwarded, and the Mission ends. */
+  MISSION_ID_MISMATCH,
   SLOW_CONSUMER;
 
   /** The diagnostic code the stream reports for this end, and names in its {@code mission-dropped} event. */
@@ -15,6 +17,7 @@ public enum Closure {
       case MISSION_VANISHED -> org.speckitty.missionstatus.domain.model.DiagnosticCode.MISSION_VANISHED;
       case LEDGER_UNPARSEABLE -> org.speckitty.missionstatus.domain.model.DiagnosticCode.LEDGER_UNPARSEABLE;
       case EVENTS_12_LOG -> org.speckitty.missionstatus.domain.model.DiagnosticCode.EVENTS_12_LOG;
+      case MISSION_ID_MISMATCH -> org.speckitty.missionstatus.domain.model.DiagnosticCode.MISSION_ID_MISMATCH;
       case LEDGER_UNREADABLE, SLOW_CONSUMER -> org.speckitty.missionstatus.domain.model.DiagnosticCode.LEDGER_UNREADABLE;
     };
   }

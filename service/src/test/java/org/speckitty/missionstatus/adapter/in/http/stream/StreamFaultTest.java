@@ -277,39 +277,30 @@ class StreamFaultTest {
 
   // ---- AC-3m: an appearing Mission ----------------------------------------------------------------------------------------
 
-  private void newMission(String slug, String id, boolean metaFirst, String ledger, boolean writeMeta) throws Exception {
-    Path dir = rig.missionDir(slug);
+  /** A Mission that appears in the storage: its folder first, then (when {@code ledger} is not null) its ledger, as the write service does. */
+  private void newMission(String id, String ledger) throws Exception {
+    Path dir = rig.built.root().resolve("kitty-events").resolve(id);
     Files.createDirectories(dir);
-    Path meta = dir.resolve("meta.json");
-    if (metaFirst && writeMeta) {
-      Files.writeString(meta, Rows.meta(id, slug, "2026-09-04T10:00:00+00:00"));
-      rig.tick();
-    }
-    Files.writeString(rig.ledger(slug), ledger);
-    if (!metaFirst && writeMeta) {
-      rig.tick();
-      Files.writeString(meta, Rows.meta(id, slug, "2026-09-04T10:00:00+00:00"));
+    rig.tick();
+    if (ledger != null) {
+      Files.writeString(dir.resolve("status.events.jsonl"), ledger);
     }
     rig.tick();
     rig.tick();
   }
 
+  /** #418: a Mission appears in the storage with its ledger; a folder that never gets a ledger is no Mission. */
   @Test
-  void ac3mAMissionThatAppearsIsWatchedWhicheverFileCameFirstAndOneWithoutMetaIsNot() throws Exception {
+  void ac3mAMissionThatAppearsIsWatchedOnceItsLedgerIsThereAndAFolderWithoutOneIsNot() throws Exception {
     try (SseClient client = rig.unscoped()) {
-      newMission("gamma", Rows.GAMMA_ID, true, Rows.status(Rows.id(70), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"), true);
+      newMission(Rows.GAMMA_ID, Rows.status(Rows.id(70), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"));
       SseClient.Event first = ValidatedEvents.valid(client.nextEvent(BOUND));
       assertThat(eventId(first)).isEqualTo(Rows.id(70));
       assertThat(first.id()).isNull();
-      assertThat(client.next(QUIET)).as("exactly one event for (i)").isNull();
+      assertThat(client.next(QUIET)).as("exactly one event").isNull();
 
-      newMission("delta", "01J04000000000000000000004", false, Rows.status(Rows.id(80), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"), true);
-      SseClient.Event second = ValidatedEvents.valid(client.nextEvent(BOUND));
-      assertThat(eventId(second)).isEqualTo(Rows.id(80));
-      assertThat(client.next(QUIET)).as("exactly one event for (ii)").isNull();
-
-      newMission("epsilon", "01J05000000000000000000005", false, Rows.status(Rows.id(90), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"), false);
-      assertThat(client.next(QUIET)).as("no event for a directory that never gets a meta.json (iii)").isNull();
+      newMission("01J05000000000000000000005", null);
+      assertThat(client.next(QUIET)).as("no event for a folder that never gets a ledger").isNull();
       assertThat(rig.built.handles().diagnostics()).as("no diagnostic").isEmpty();
     }
   }
@@ -325,18 +316,6 @@ class StreamFaultTest {
 
   // ---- S1 / S2 / AC-3n: connect time --------------------------------------------------------------------------------------
 
-  /** #404: a scoped connect reads no meta.json, so a meta.json that is a symlink changes nothing: the stream opens and nothing is noted. */
-  @Test
-  void ac3nAScopedConnectReadsNoMetaJsonSoASymlinkedMetaOpensTheStream() throws Exception {
-    Path meta = rig.missionDir("alpha").resolve("meta.json");
-    Path moved = Files.move(meta, meta.resolveSibling("meta.real"));
-    Files.createSymbolicLink(meta, moved);
-    try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      assertThat(client.status()).isEqualTo(200);
-    }
-    assertThat(rig.built.handles().diagnostics()).noneMatch(d -> d.code() == DiagnosticCode.PATH_REFUSED);
-  }
-
   /** The directory itself as a symlink is no Mission of the root: 404 and one path_refused. */
   @Test
   void ac3nAScopedConnectToAMissionDirectoryThatIsASymlinkIs404AndWritesPathRefused() throws Exception {
@@ -347,7 +326,7 @@ class StreamFaultTest {
       assertThat(client.status()).isEqualTo(404);
       assertThat(ValidatedEvents.contract().validateStreamRefusal(404, client.body())).isEmpty();
     }
-    assertDiagnostics(DiagnosticCode.PATH_REFUSED, "none", 1);
+    assertDiagnostics(DiagnosticCode.PATH_REFUSED, Rows.ALPHA_ID.substring(0, 8), 1);
   }
 
   @Test
@@ -365,17 +344,8 @@ class StreamFaultTest {
   }
 
   @Test
-  void ac3nAScopedConnectReadsNoMetaJsonSoAMalformedMetaOpensTheStream() throws Exception {
-    Files.writeString(rig.missionDir("alpha").resolve("meta.json"), "{ not json");
-    try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      assertThat(client.status()).isEqualTo(200);
-    }
-    assertThat(rig.built.handles().diagnostics()).noneMatch(d -> d.code() == DiagnosticCode.META_UNPARSEABLE);
-  }
-
-  @Test
-  void ac3nControlAMissionWithNoLedgerOpensNormally() throws Exception {
-    Files.delete(rig.ledger("alpha"));
+  void ac3nControlAMissionWithAnEmptyLedgerOpensNormally() throws Exception {
+    Files.write(rig.ledger("alpha"), new byte[0]);
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       assertThat(client.status()).isEqualTo(200);
       assertThat(client.next(QUIET)).isNull();
@@ -400,21 +370,9 @@ class StreamFaultTest {
   }
 
   @Test
-  void ac3nAnUnscopedConnectWithAMalformedMetaWritesMetaUnparseableWithMid8None() throws Exception {
-    Files.writeString(rig.missionDir("alpha").resolve("meta.json"), "{ not json");
-    try (SseClient client = rig.unscoped()) {
-      assertThat(client.status()).isEqualTo(200);
-      assertDiagnostics(DiagnosticCode.META_UNPARSEABLE, "none", 1);
-      rig.append("beta", betaRow(1));
-      rig.tick();
-      ValidatedEvents.valid(client.nextEvent(BOUND));
-    }
-  }
-
-  @Test
   void ac3nAnUnscopedConnectWithAnUnlistableKittySpecsIs500MissionDirUnreadable() throws Exception {
     Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "POSIX permissions are unavailable on this file system (Windows)");
-    Path specs = rig.built.root().resolve("kitty-specs");
+    Path specs = rig.built.root().resolve("kitty-events");
     Files.setPosixFilePermissions(specs, PosixFilePermissions.fromString("--x------"));
     try {
       Assumptions.assumeFalse(Files.isReadable(specs), "running with privileges that list an unlistable directory (root)");
@@ -459,7 +417,7 @@ class StreamFaultTest {
   @Test
   void ac3oAnUnlistableKittySpecsKeepsTheConnectionAndWritesOneDiagnosticPerTransitionIntoFailure() throws Exception {
     Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "POSIX permissions are unavailable on this file system (Windows)");
-    Path specs = rig.built.root().resolve("kitty-specs");
+    Path specs = rig.built.root().resolve("kitty-events");
     try (SseClient client = rig.unscoped()) {
       Files.setPosixFilePermissions(specs, PosixFilePermissions.fromString("--x------"));
       try {

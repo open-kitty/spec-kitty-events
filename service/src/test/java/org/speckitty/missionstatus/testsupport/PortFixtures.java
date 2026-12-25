@@ -22,7 +22,7 @@ public final class PortFixtures {
 
   private PortFixtures() {}
 
-  /** A Mission as a test knows it: the slug, the id and the {@code created_at} text it wrote into the fixture. */
+  /** A Mission as a test knows it: its name, its id and a creation time the test keeps for itself (nothing serves it, #418). */
   public record Planted(String slug, String missionId, String createdAt) {}
 
   /** The Mission id of the Nth generated Mission (26 characters of the ULID alphabet). */
@@ -30,8 +30,9 @@ public final class PortFixtures {
     return String.format("01J0%022d", n);
   }
 
+  /** A Mission named {@code slug} by the test, kept under {@code missionId}; {@code createdAt} is not stored anywhere (no meta.json, #418). */
   public static FixtureSpec.Mission mission(String slug, String missionId, String createdAt, String ledger) {
-    return FixtureSpec.Mission.of(slug, Rows.meta(missionId, slug, createdAt), ledger);
+    return FixtureSpec.Mission.of(slug, missionId, ledger);
   }
 
   /**

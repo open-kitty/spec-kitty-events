@@ -33,13 +33,12 @@ class FilesystemMissionEventSourceLedgerEndTest {
   @TempDir Path sandbox;
   Path root;
   FilesystemMissionEventSource source;
-  MissionRef ref = new MissionRef("kitty-specs/" + NAME);
+  MissionRef ref = new MissionRef(ID);
 
   @BeforeEach
   void setUp() throws IOException {
     root = Files.createDirectory(sandbox.resolve("project"));
     source = new FilesystemMissionEventSource(root, AllowlistAccess.passThrough());
-    AdapterServiceHarness.healthyProject(root);
   }
 
   private LedgerRead wholeRead() {

@@ -48,23 +48,10 @@ class ValueObjectsTest {
   }
 
   @Test
-  void missionMetaHoldsTheIdentityAsCreated() {
-    MissionMeta meta = new MissionMeta(new MissionId(ULID), "slug", "Friendly", 7, "software-dev", "main", "2026-09-01T10:00:00Z");
-    assertThat(meta.missionId().value()).isEqualTo(ULID);
-    assertThat(meta.slug()).isEqualTo("slug");
-    assertThat(meta.friendlyName()).isEqualTo("Friendly");
-    assertThat(meta.displayNumber()).isEqualTo(7);
-    assertThat(meta.missionType()).isEqualTo("software-dev");
-    assertThat(meta.targetBranch()).isEqualTo("main");
-    assertThat(meta.createdAt()).isEqualTo("2026-09-01T10:00:00Z");
-    assertThatThrownBy(() -> new MissionMeta(null, "s", null, null, null, "main", "t")).isInstanceOf(NullPointerException.class);
-  }
-
-  @Test
   void diagnosticsUseTheClosedCodeSetAndNeverCarryAPathOrText() {
     assertThat(java.util.Arrays.stream(DiagnosticCode.values()).map(DiagnosticCode::wire))
         .containsExactly(
-            "ledger_unreadable", "ledger_unparseable", "ledger_torn_tail", "meta_unparseable", "mission_vanished", "path_refused", "mission_dir_unreadable", "projection_refused", "mission_id_duplicate", "EVENTS_12_LOG");
+            "ledger_unreadable", "ledger_unparseable", "ledger_torn_tail", "mission_vanished", "path_refused", "mission_dir_unreadable", "projection_refused", "mission_id_mismatch", "EVENTS_12_LOG");
     Diagnostic withLine = new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, "01J01000", 12);
     assertThat(withLine.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE);
     assertThat(withLine.mid8()).isEqualTo("01J01000");

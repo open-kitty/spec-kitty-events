@@ -1,8 +1,6 @@
 files:
-  - EventsMissionDirectory.yaml
   - EventsMissionId.yaml
   - EventsStreamCursor.yaml
   - LastEventId.yaml
-  - MissionDirectory.yaml
   - MissionId.yaml
   - WpId.yaml

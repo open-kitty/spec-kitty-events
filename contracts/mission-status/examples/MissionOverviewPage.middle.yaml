@@ -1,12 +1,6 @@
 items:
 - missionId: 01JZBB3C4D5E6F7G8H9JKMNPQS
   mid8: 01JZBB3C
-  slug: example-mission-01JZBB3C
-  friendlyName: Example Mission Beta
-  displayNumber: null
-  missionType: null
-  targetBranch: main
-  createdAt: '2026-09-21T09:00:00+02:00'
   ledger: read
   workPackages:
   - wpId: WP01
@@ -33,14 +27,8 @@ items:
   streamCursor:
     offset: 0
     invariant: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-- missionId: 01JZDB3C4D5E6F7G8H9JKMNPQV
-  mid8: 01JZDB3C
-  slug: example-mission-01JZDB3C
-  friendlyName: Example Mission Delta
-  displayNumber: null
-  missionType: research
-  targetBranch: main
-  createdAt: '2026-09-18T07:45:00Z'
+- missionId: 01JZAB3C4D5E6F7G8H9JKMNPQR
+  mid8: 01JZAB3C
   ledger: read
   workPackages:
   - wpId: WP01
@@ -69,5 +57,5 @@ items:
     invariant: 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
 pageInfo:
   hasNextPage: true
-  nextPageCursor: cGFnZS0z
+  nextPageCursor: v2.MDFKWkFCM0M0RDVFNkY3RzhIOUpLTU5QUVI
   pageSize: 2

@@ -36,7 +36,7 @@ class DomainModelBoundaryTest {
   static final List<String> EXTRACTED_TYPES =
       List.of(
           "Actor", "CodePoints", "Diagnostic", "DiagnosticCode", "LedgerLine", "LineKind", "MalformedReason", "MissionId",
-          "MissionMeta", "PyText", "StatusSnapshot", "TailClassification", "WpState");
+          "PyText", "StatusSnapshot", "TailClassification", "WpState");
 
   static final String MODEL = "org.speckitty.missionstatus.domain.model..";
 

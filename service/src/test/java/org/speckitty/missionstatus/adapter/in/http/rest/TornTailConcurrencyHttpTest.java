@@ -51,7 +51,7 @@ class TornTailConcurrencyHttpTest {
     List<JsonNode> tuples = new ArrayList<>();
     for (int k = 0; k <= rows.size(); k++) {
       FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromSpec(spec(String.join("", rows.subList(0, k))));
-      MissionOverview alpha = built.query().missions(new PageRequest(50, null)).items().stream().filter(i -> i.slug().equals("alpha")).findFirst().orElseThrow();
+      MissionOverview alpha = built.query().missions(new PageRequest(50, null)).items().stream().filter(i -> i.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)).findFirst().orElseThrow();
       tuples.add(tuple(RouteSupport.JSON.readTree(CanonicalJson.toBytes(GoldenDocuments.overview(alpha)))));
     }
     return tuples;
@@ -67,7 +67,7 @@ class TornTailConcurrencyHttpTest {
 
   private static JsonNode alphaTuple(HttpHarness.Response response) {
     for (JsonNode item : RouteSupport.tree(response).get("items")) {
-      if (item.get("slug").asString().equals("alpha")) {
+      if (item.get("missionId").asString().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)) {
         return tuple(item);
       }
     }
@@ -84,7 +84,7 @@ class TornTailConcurrencyHttpTest {
     List<String> rows = lines();
     List<JsonNode> expected = expectedTuples(rows);
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromSpec(spec(""));
-    Path ledger = built.root().resolve("kitty-specs/alpha/status.events.jsonl");
+    Path ledger = built.root().resolve("kitty-events/" + org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID + "/status.events.jsonl");
     AtomicBoolean done = new AtomicBoolean();
     Thread writer =
         new Thread(
@@ -125,7 +125,7 @@ class TornTailConcurrencyHttpTest {
     List<JsonNode> expected = expectedTuples(rows);
     int base = 5;
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromSpec(spec(String.join("", rows.subList(0, base))));
-    Path ledger = built.root().resolve("kitty-specs/alpha/status.events.jsonl");
+    Path ledger = built.root().resolve("kitty-events/" + org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID + "/status.events.jsonl");
     String next = rows.get(base);
     String body = next.substring(0, next.length() - 1);
     List<String> stages = new ArrayList<>();

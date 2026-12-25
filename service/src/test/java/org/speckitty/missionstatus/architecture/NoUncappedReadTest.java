@@ -13,8 +13,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pre-merge fold J2: there is no uncapped read helper. The only whole-file read, {@code SafeFiles.readRegular}, takes a required
- * {@code int} cap; the helper that opened a channel for a caller to drain is private; and only {@code SafeFiles}, the ledger (which
+ * Pre-merge fold J2: there is no uncapped read helper. Since #418 no small file is read whole (there is no meta.json); the helper that opened a channel for a caller to drain is private; and only {@code SafeFiles}, the ledger (which
  * checks its own cap on the stat and again while reading) and the allowlist access seam it reads through ({@code AllowlistAccess} and
  * its pass-through implementation) open a file for reading at all.
  */
@@ -23,15 +22,6 @@ class NoUncappedReadTest {
   private static final JavaClasses MAIN = ArchitectureRules.mainClasses();
   private static final String FILESYSTEM = "org.speckitty.missionstatus.adapter.out.filesystem.";
   private static final Set<String> MAY_OPEN_FOR_READ = Set.of(FILESYSTEM + "SafeFiles", FILESYSTEM + "FilesystemMissionEventSourceLedger", FILESYSTEM + "AllowlistPassThrough", FILESYSTEM + "AllowlistAccess");
-
-  @Test
-  void everyReadRegularTakesAnIntCap() {
-    List<JavaMethod> reads = MAIN.get(FILESYSTEM + "SafeFiles").getMethods().stream().filter(method -> method.getName().equals("readRegular")).toList();
-    assertThat(reads).as("readRegular overloads").isNotEmpty();
-    for (JavaMethod read : reads) {
-      assertThat(read.getRawParameterTypes().stream().map(JavaClass::getName)).as("parameters of " + read.getFullName()).contains("int");
-    }
-  }
 
   @Test
   void noUncappedChannelOpeningHelperIsVisibleOutsideSafeFiles() {

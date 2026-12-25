@@ -1,8 +1,5 @@
 package org.speckitty.missionstatus.testsupport;
 
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,43 +18,39 @@ import org.speckitty.missionstatus.application.query.port.out.MissionEventSource
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.MissionId;
-import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.TailClassification;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The second source of FR-013: a {@link MissionEventSource} built from RAW bytes, never from {@code LedgerLine} values. Ledger bytes are
- * decoded through the production {@link LedgerLineDecoder}; {@code meta.json} bytes are read here (test code may use a JSON library).
+ * decoded through the production {@link LedgerLineDecoder}. Missions are kept by id, as the storage keeps them (spec-kitty-events#418), and a
+ * test names one by the {@code name} of its {@link FixtureSpec.Mission}.
  * It also carries the instrumentation and the fault injection that the application tests need.
  */
 public final class InMemoryMissionEventSource implements MissionEventSource {
 
   /** The operation a fault is injected into. */
   public enum Op {
-    META,
     STAMP,
     LEDGER,
     WINDOW
   }
 
-  private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String EMPTY_DIGEST = StreamCursor.start().invariant();
 
   private static final class State {
-    byte[] meta;
+    final String missionId;
     byte[] ledger;
     long version;
     final Map<Op, SourceFault.Kind> faults = new EnumMap<>(Op.class);
     final java.util.Set<Op> unexpected = java.util.EnumSet.noneOf(Op.class);
 
-    State(byte[] meta, byte[] ledger) {
-      this.meta = meta;
-      this.ledger = ledger;
+    State(String missionId, byte[] ledger) {
+      this.missionId = missionId;
+      this.ledger = ledger == null ? new byte[0] : ledger;
     }
   }
 
+  /** By the test's name of each Mission. */
   private final Map<String, State> missions = new TreeMap<>();
   private SourceFault.Kind listingFault;
   private Runnable beforeWindowRead;
@@ -89,10 +82,10 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   // ---- mutation and fault injection ----------------------------------------------------------------------------------------
 
   public synchronized void addMission(FixtureSpec.Mission mission) {
-    missions.put(mission.name(), new State(mission.metaJson(), mission.ledger()));
+    missions.put(mission.name(), new State(mission.missionId(), mission.ledger()));
   }
 
-  /** The Mission directory disappears: the listing drops it and every later operation reports a vanish. */
+  /** The Mission's folder disappears: the listing drops it and every later operation reports a vanish. */
   public synchronized void removeMission(String name) {
     missions.remove(name);
   }
@@ -117,14 +110,11 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
     state.version++;
   }
 
+  /** The ledger is gone (and with it the Mission: a folder without its ledger is no Mission). */
   public synchronized void deleteLedger(String name) {
     State state = state(name);
     state.ledger = null;
     state.version++;
-  }
-
-  public synchronized void replaceMeta(String name, byte[] metaJson) {
-    state(name).meta = metaJson;
   }
 
   public synchronized void inject(String name, Op op, SourceFault.Kind kind) {
@@ -145,7 +135,7 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
     this.beforeWindowRead = action;
   }
 
-  /** {@code kitty-specs/} cannot be listed (null repairs it). */
+  /** The storage directory cannot be listed (null repairs it). */
   public synchronized void failListing(SourceFault.Kind kind) {
     this.listingFault = kind;
   }
@@ -153,21 +143,14 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   private State state(String name) {
     State state = missions.get(name);
     if (state == null) {
-      throw new IllegalArgumentException("no Mission directory " + name);
+      throw new IllegalArgumentException("no Mission " + name);
     }
     return state;
   }
 
-  private static final String SPECS = "kitty-specs/";
-
-  /** The Mission a reference names: its directory as the filesystem source lists it ({@code kitty-specs/<name>}), or the bare name. */
-  private static String nameOf(MissionRef ref) {
-    return ref.directory().startsWith(SPECS) ? ref.directory().substring(SPECS.length()) : ref.directory();
-  }
-
   private State resolve(MissionRef ref, Op op) {
-    State state = missions.get(nameOf(ref));
-    if (state == null) {
+    State state = missions.values().stream().filter(candidate -> candidate.missionId.equals(ref.missionId())).findFirst().orElse(null);
+    if (state == null || state.ledger == null) {
       throw new SourceFault(SourceFault.Kind.VANISHED);
     }
     if (state.unexpected.contains(op)) {
@@ -189,14 +172,8 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
       throw new SourceFault(listingFault);
     }
     List<MissionRef> refs = new ArrayList<>();
-    missions.keySet().forEach(name -> refs.add(new MissionRef(SPECS + name)));
+    missions.values().stream().filter(state -> state.ledger != null).map(state -> state.missionId).sorted().forEach(id -> refs.add(new MissionRef(id)));
     return refs;
-  }
-
-  @Override
-  public synchronized MissionMeta readMeta(MissionRef ref) {
-    count("readMeta");
-    return decodeMeta(resolve(ref, Op.META).meta);
   }
 
   @Override
@@ -209,9 +186,6 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   public synchronized LedgerEnd ledgerEnd(MissionRef ref) {
     count("ledgerEnd");
     State state = resolve(ref, Op.STAMP);
-    if (state.ledger == null) {
-      return new LedgerEnd(0, EMPTY_DIGEST, stamp(state));
-    }
     int end = terminatedLength(state.ledger);
     return new LedgerEnd(end, digestOfLastLine(state.ledger, end), stamp(state));
   }
@@ -220,9 +194,6 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   public synchronized LedgerRead readLedger(MissionRef ref, LedgerStamp stamp) {
     count("readLedger");
     State state = resolve(ref, Op.LEDGER);
-    if (state.ledger == null) {
-      return new LedgerRead(List.of(), TailClassification.NONE);
-    }
     LedgerLineDecoder.Decoded decoded = LedgerLineDecoder.decode(state.ledger);
     return new LedgerRead(decoded.lines(), decoded.tail());
   }
@@ -236,7 +207,7 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
       action.run();
     }
     State state = resolve(ref, Op.WINDOW);
-    byte[] ledger = state.ledger == null ? new byte[0] : state.ledger;
+    byte[] ledger = state.ledger;
     if (offset > ledger.length) {
       return new LedgerWindow(ledger.length, false, EMPTY_DIGEST, List.of(), TailClassification.NONE);
     }
@@ -251,9 +222,6 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
 
   private static LedgerStamp stamp(State state) {
     byte[] ledger = state.ledger;
-    if (ledger == null) {
-      return LedgerStamp.of("absent", state.version);
-    }
     int end = terminatedLength(ledger);
     return LedgerStamp.of(ledger.length, state.version, end, digestOfLastLine(ledger, end));
   }
@@ -277,39 +245,5 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
       start--;
     }
     return StreamCursor.digestOf(Arrays.copyOfRange(ledger, start, end));
-  }
-
-  private static MissionMeta decodeMeta(byte[] bytes) {
-    try {
-      String text =
-          StandardCharsets.UTF_8
-              .newDecoder()
-              .onMalformedInput(CodingErrorAction.REPORT)
-              .onUnmappableCharacter(CodingErrorAction.REPORT)
-              .decode(ByteBuffer.wrap(bytes))
-              .toString();
-      JsonNode meta = JSON.readTree(text);
-      if (!meta.isObject()) {
-        throw new SourceFault(SourceFault.Kind.META_UNPARSEABLE);
-      }
-      return new MissionMeta(
-          new MissionId(text(meta, "mission_id")),
-          text(meta, "slug"),
-          text(meta, "friendly_name"),
-          meta.get("mission_number") == null || meta.get("mission_number").isNull() ? null : meta.get("mission_number").asInt(),
-          text(meta, "mission_type"),
-          text(meta, "target_branch"),
-          text(meta, "created_at"));
-    } catch (CharacterCodingException | RuntimeException unusable) {
-      if (unusable instanceof SourceFault fault) {
-        throw fault;
-      }
-      throw new SourceFault(SourceFault.Kind.META_UNPARSEABLE);
-    }
-  }
-
-  private static String text(JsonNode node, String key) {
-    JsonNode value = node.get(key);
-    return value == null || value.isNull() ? null : value.asString();
   }
 }

@@ -54,8 +54,8 @@ class ProjectionCacheTest {
 
     assertThat(fx.source.calls("readLedger")).isEqualTo(1);
     assertThat(fx.cache.reductions()).isEqualTo(4);
-    assertThat(page.items()).filteredOn(item -> item.slug().equals("beta")).singleElement().satisfies(item -> assertThat(item.wpTotal()).isEqualTo(2));
-    assertThat(page.items()).filteredOn(item -> item.slug().equals("alpha")).singleElement().satisfies(item -> assertThat(item.wpTotal()).isEqualTo(1));
+    assertThat(page.items()).filteredOn(item -> item.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.BETA_ID)).singleElement().satisfies(item -> assertThat(item.wpTotal()).isEqualTo(2));
+    assertThat(page.items()).filteredOn(item -> item.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)).singleElement().satisfies(item -> assertThat(item.wpTotal()).isEqualTo(1));
   }
 
   @Test

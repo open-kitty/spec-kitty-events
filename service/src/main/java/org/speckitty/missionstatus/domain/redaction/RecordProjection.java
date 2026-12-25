@@ -18,13 +18,18 @@ import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
  * the Mission-level rows, and the rows of the change feed, which carry the same record shapes. Identifiers, state names, definition members
  * and the verdict of a lane row or a fact are strict: an event id, a state name or a definition member that is not clean, and an event id
  * longer than the contract's 64 characters, refuse the read ({@link ProjectionError}), because nulling one would change what the record
- * says; the verdict and the actor handles are nullable and are nulled. The id, type and time read from a Mission-level row are nullable and
- * are nulled. Free text is human: the {@code reason} of a lane row, and every text value inside a row's {@code policy_metadata}, a fact's
- * payload, an annotation's delta and a Mission-level row, has each host path replaced by {@code [path]} and each address by
- * {@code [email]}, and a secret left over refuses the read. A non-finite number inside the decoded JSON is served as null (JSON has no
- * spelling for it). Member names are never changed. What tolerant reading reported is human too: the {@code fact_type} and the
- * {@code value} a later producer wrote, and every text value of a row not recorded ({@code row}); the {@code path} is made of member names
- * and indices.
+ * says; the verdict, the execution mode and the actor handles are nullable and are nulled. The id, type and time read from a Mission-level
+ * row are nullable and are nulled. Free text is human: the {@code reason} and {@code review_ref} of a lane row, and every text value inside
+ * a row's {@code policy_metadata}, {@code evidence} and {@code review_result}, a fact's payload, an annotation's delta and a Mission-level
+ * row, has each host path replaced by {@code [path]} and each address by {@code [email]}. A secret left over in such a value is redacted
+ * value by value: the value is served as null and the rest of the row is served (Operator ruling of 25 December 2026, "Redact the value";
+ * spec-kitty-events#411). Work-package rows follow the same rule as Mission-level rows; no row is refused for a leftover secret. A
+ * non-finite number inside the decoded JSON is served as null (JSON has no spelling for it). Member names are never changed; inside a lane
+ * row's {@code evidence} and {@code review_result}, which Core populates, a member whose name holds a secret or denotes a credential
+ * ({@link CredentialNames}) is left out, at any depth (Operator decisions of 25 December 2026, "Drop secret-named members", and of 26
+ * December 2026, "Also drop secret-ish names"; spec-kitty-events#411), and every other member name is served as written, as are the member names of every other recorded object (a fact's payload, {@code policy_metadata}, a row). What tolerant
+ * reading reported is human too: the {@code fact_type} and the {@code value} a later producer wrote, and every text value of a row not
+ * recorded ({@code row}); the {@code path} is made of member names and indices.
  */
 public final class RecordProjection {
 
@@ -71,9 +76,9 @@ public final class RecordProjection {
         reading.reason(),
         eventId(reading.eventId()),
         reading.wpId(),
-        projector.human(reading.factType(), "factType"),
+        projector.humanOrNull(reading.factType(), "factType"),
         reading.path(),
-        reading.value() == null ? null : projector.human(reading.value(), "value"),
+        reading.value() == null ? null : projector.humanOrNull(reading.value(), "value"),
         reading.row() == null ? null : object(reading.row(), "row"),
         reading.canonicalKey());
   }
@@ -88,9 +93,13 @@ public final class RecordProjection {
         definition(record.definition()),
         actor(record.actor()),
         record.force(),
-        projector.human(record.reason(), "reason"),
+        record.reason() == null ? null : projector.humanOrNull(record.reason(), "reason"),
         projector.strict(record.reviewVerdict(), "reviewVerdict", true),
-        record.policyMetadata() == null ? null : object(record.policyMetadata(), "policyMetadata"));
+        record.policyMetadata() == null ? null : object(record.policyMetadata(), "policyMetadata"),
+        record.evidence() == null ? null : coreObject(record.evidence(), "evidence"),
+        record.reviewRef() == null ? null : projector.humanOrNull(record.reviewRef(), "reviewRef"),
+        record.reviewResult() == null ? null : coreObject(record.reviewResult(), "reviewResult"),
+        projector.strict(record.executionMode(), "executionMode", true));
   }
 
   /** An operational-fact record. */
@@ -109,8 +118,7 @@ public final class RecordProjection {
   /**
    * A Mission-level row: its id, type and time are nullable strict, the row itself human, and redacted value by value: a text value that a
    * secret is left in after the host paths and addresses are replaced is served as null, so one such value never refuses the whole
-   * history or drops the row. (A Mission-level row is written by subsystems Events does not interpret; the rows of a work package keep the
-   * stricter rule, a secret left over refuses the read.)
+   * history or drops the row. The rows of a work package follow the same rule (Operator ruling of 25 December 2026, "Redact the value").
    */
   public MissionEvent missionEvent(MissionEvent event) {
     String eventId = projector.strict(event.eventId(), "eventId", true);
@@ -118,7 +126,7 @@ public final class RecordProjection {
         eventId != null && eventId.length() > MAX_ID_LENGTH ? null : eventId,
         projector.strict(event.eventType(), "eventType", true),
         projector.strict(event.at(), "at", true),
-        object(event.row(), "row", true));
+        object(event.row(), "row", true, false));
   }
 
   /** A served event id: strict, and at most the contract's 64 characters. */
@@ -160,28 +168,43 @@ public final class RecordProjection {
   }
 
   /**
-   * A recorded JSON object: every text value inside it is human text. Member names are kept as written and are not redacted: a name
-   * shaped like a host path, an address or a secret is served as it is. That is an accepted risk, the same the Operator accepted for the
-   * members of a fact row (a member name is the writer's vocabulary, not a value it records).
+   * A recorded JSON object: every text value inside it is human text, redacted value by value (a secret left over nulls that value). Member
+   * names are kept as written and are not redacted: a name shaped like a host path, an address or a secret is served as it is. That is an
+   * accepted risk, the same the Operator accepted for the members of a fact row (a member name is the writer's vocabulary, not a value it
+   * records).
    */
   public Map<String, Object> object(Map<String, Object> value, String field) {
-    return object(value, field, false);
+    return object(value, field, true, false);
   }
 
-  private Map<String, Object> object(Map<String, Object> value, String field, boolean perValue) {
+  /**
+   * A lane row's {@code evidence} or {@code review_result}, which Core populates (spec-kitty-events#411): as {@link #object}, except that a
+   * member whose name holds a secret or denotes a credential ({@link CredentialNames}) is left out, at any depth (Operator decisions of 25
+   * December 2026, "Drop secret-named members", and of 26 December 2026, "Also drop secret-ish names"). A Mission-level row keeps every
+   * member name: its members are not Core's {@code evidence}.
+   */
+  public Map<String, Object> coreObject(Map<String, Object> value, String field) {
+    return object(value, field, true, true);
+  }
+
+  private Map<String, Object> object(Map<String, Object> value, String field, boolean perValue, boolean dropSecretNames) {
     Map<String, Object> out = new LinkedHashMap<>();
     for (Map.Entry<String, Object> entry : value.entrySet()) {
-      out.put(entry.getKey(), json(entry.getValue(), field, perValue));
+      if (dropSecretNames && projector.secretName(entry.getKey(), field)) {
+        continue;
+      }
+      out.put(entry.getKey(), json(entry.getValue(), field, perValue, dropSecretNames));
     }
     return Collections.unmodifiableMap(out);
   }
 
   @SuppressWarnings("unchecked")
-  private Object json(Object value, String field, boolean perValue) {
+  private Object json(Object value, String field, boolean perValue, boolean dropSecretNames) {
     return switch (value) {
       case String text -> perValue ? projector.humanOrNull(text, field) : projector.human(text, field);
-      case Map<?, ?> map -> object((Map<String, Object>) map, field, perValue);
-      case List<?> list -> Collections.unmodifiableList(list.stream().map(element -> json(element, field, perValue)).toList());
+      case Map<?, ?> map -> object((Map<String, Object>) map, field, perValue, dropSecretNames);
+      case List<?> list ->
+          Collections.unmodifiableList(list.stream().map(element -> json(element, field, perValue, dropSecretNames)).toList());
       case Double number -> number.isNaN() || number.isInfinite() ? null : number;
       case null, default -> value;
     };

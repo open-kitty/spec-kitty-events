@@ -9,7 +9,6 @@ import org.slf4j.LoggerFactory;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamCursorText;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
-import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionDirectoryRefused;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionHistoryNotFound;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.WorkPackageHistoryNotFound;
 import org.speckitty.missionstatus.domain.readmodel.cursor.InvalidPageCursor;
@@ -44,11 +43,6 @@ class ProblemAdvice {
   @ExceptionHandler(MissionHistoryNotFound.class)
   ResponseEntity<ProblemBody> missionNotFound(MissionHistoryNotFound refusal) {
     return ProblemMapper.missionNotFound();
-  }
-
-  @ExceptionHandler(MissionDirectoryRefused.class)
-  ResponseEntity<ProblemBody> missionDirectory(MissionDirectoryRefused refusal) {
-    return ProblemMapper.missionDirectory();
   }
 
   @ExceptionHandler(InvalidPageCursor.class)

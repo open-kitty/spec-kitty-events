@@ -7,20 +7,20 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerWindow;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
-import org.speckitty.missionstatus.domain.model.MissionMeta;
 
 /**
- * The outbound seam: everything the application cannot compute. Path resolution, symbolic-link and containment checks, listing and
+ * The outbound seam: everything the application cannot compute. Where a Mission's ledger is stored (the storage the service is configured
+ * with, addressed by the Mission's id), path resolution, symbolic-link and containment checks, listing and
  * operating-system faults stay behind it; so does the decoding of ledger lines. A fault is a {@link SourceFault}, never an
  * {@code IOException}.
  */
 public interface MissionEventSource {
 
-  /** Every Mission directory that holds a {@code meta.json}, sorted by the source in name order. */
+  /**
+   * Every Mission whose ledger the configured storage holds (spec-kitty-events#418): each folder named by a Mission id that holds a status
+   * ledger, sorted by the source in id order. No {@code meta.json} is read and no {@code kitty-specs/} is listed.
+   */
   List<MissionRef> listMissions();
-
-  /** The Mission's {@code meta.json}, decoded. */
-  MissionMeta readMeta(MissionRef ref);
 
   /** A cheap identity of the ledger (a stat and a bounded read of the last line); an absent ledger has a stamp too. */
   LedgerStamp stampLedger(MissionRef ref);

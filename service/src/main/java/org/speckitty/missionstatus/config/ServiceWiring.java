@@ -36,7 +36,7 @@ class ServiceWiring {
 
   @Bean
   MissionEventSource missionEventSource(MissionStatusProperties properties) {
-    return FilesystemMissionEventSource.forRoot(properties.projectRoot());
+    return FilesystemMissionEventSource.forStorage(properties.projectRoot(), properties.storageDir());
   }
 
   @Bean

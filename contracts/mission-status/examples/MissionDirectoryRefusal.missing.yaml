@@ -1,7 +1,0 @@
-code: invalid_mission_directory
-detail: >-
-  Name the Mission directory that holds the Mission's status log: a path relative to the project root,
-  segments separated by '/', with no '.' or '..' segment, no backslash and no control character. On the
-  event stream it goes with missionId.
-status: 400
-title: The Mission directory was refused.

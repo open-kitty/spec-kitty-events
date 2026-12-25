@@ -1,11 +1,5 @@
 missionId: 01J38000000000000000000001
 mid8: 01J38000
-slug: research-inquiry-mission
-friendlyName: Fixture research-inquiry
-displayNumber: null
-missionType: research
-targetBranch: main
-createdAt: '2026-12-24T09:00:00+00:00'
 ledger: read
 workPackages:
 - wpId: WP01

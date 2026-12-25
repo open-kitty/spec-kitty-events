@@ -78,7 +78,7 @@ public final class FilesystemFixtureFactory {
     Path root = projectRoot();
     FixtureMaterialisation.materialise(fixtureDir, root);
     AllowlistAccess seam = AllowlistAccess.passThrough();
-    FilesystemMissionEventSource source = new FilesystemMissionEventSource(root, seam);
+    FilesystemMissionEventSource source = new FilesystemMissionEventSource(storage(root), seam);
     FixtureHandles handles = new FixtureHandles(new MutableClock(Instant.parse("2026-10-01T12:00:00Z")));
     try {
       Class<?> cacheType = Class.forName("org.speckitty.missionstatus.application.query.ProjectionCache");
@@ -104,11 +104,16 @@ public final class FilesystemFixtureFactory {
     return over(root, null);
   }
 
-  /** The service over an existing project root. */
+  /** The storage directory of a project root: the default, {@code <root>/kitty-events} (spec-kitty-events#418). */
+  public static Path storage(Path root) {
+    return root.resolve(FixtureTrees.STORAGE);
+  }
+
+  /** The service over an existing project root, reading its storage directory; {@code access} builds the file seam over the storage. */
   public static Built over(Path root, Function<Path, AllowlistAccess> access) {
-    AllowlistAccess seam = access == null ? AllowlistAccess.passThrough() : access.apply(root);
+    AllowlistAccess seam = access == null ? AllowlistAccess.passThrough() : access.apply(storage(root));
     RecordingAllowlistAccess recorder = seam instanceof RecordingAllowlistAccess recording ? recording : null;
-    FilesystemMissionEventSource source = new FilesystemMissionEventSource(root, seam);
+    FilesystemMissionEventSource source = new FilesystemMissionEventSource(storage(root), seam);
     FixtureHandles handles = new FixtureHandles(new MutableClock(Instant.parse("2026-10-01T12:00:00Z")), recorder);
     MissionStatusQuery query = new MissionStatusQueryService(source, handles.clock(), handles.recorder(), handles.executor(), StreamSettings.defaults(), LeakPatternsFile.load());
     return new Built(query, source, handles, root);

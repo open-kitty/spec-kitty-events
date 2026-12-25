@@ -41,7 +41,7 @@ class ResponseContractValidationTest {
       }
       assertThat(validator.validateMissions(missions.text())).isEmpty();
       for (tools.jackson.databind.JsonNode item : tools.jackson.databind.json.JsonMapper.builder().build().readTree(missions.text()).get("items")) {
-        HttpHarness.Response history = server.get("/api/v1/missions/" + item.get("missionId").asString() + "/history?" + Directories.query(fixture.dir(), item.get("missionId").asString()));
+        HttpHarness.Response history = server.get("/api/v1/missions/" + item.get("missionId").asString() + "/history");
         if (history.status() == 200) {
           assertThat(validator.validateMissionHistory(history.text())).as(fixture.key()).isEmpty();
         } else {
@@ -65,7 +65,7 @@ class ResponseContractValidationTest {
       assertThat(validator.validateProblem(forged.text())).isEmpty();
       HttpHarness.Response notFound = server.get("/api/v1/nope");
       assertThat(validator.validateProblem(notFound.text())).isEmpty();
-      HttpHarness.Response unknownMission = server.get("/api/v1/missions/01J0ZZZZZZZZZZZZZZZZZZZZZZ/history?missionDirectory=kitty-specs/absent");
+      HttpHarness.Response unknownMission = server.get("/api/v1/missions/01J0ZZZZZZZZZZZZZZZZZZZZZZ/history");
       assertThat(unknownMission.status()).isEqualTo(404);
       assertThat(validator.validateMissionHistoryRefusal(404, unknownMission.text())).isEmpty();
     }

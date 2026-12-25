@@ -16,8 +16,7 @@ import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
  * Every read of the adapter is capped (pre-merge fold J2). A file the project owner does not control must not be able to exhaust the heap:
- * an oversize {@code meta.json} is row L7 and an oversize ledger is row L2. ({@code lanes.json} is no longer read: the caller names the
- * Mission directory.)
+ * an oversize ledger is row L2. (No {@code meta.json} or {@code lanes.json} is read: spec-kitty-events#418.)
  */
 class ReadCapsTest {
 
@@ -31,11 +30,10 @@ class ReadCapsTest {
   @BeforeEach
   void setUp() throws IOException {
     root = Files.createDirectory(sandbox.resolve("project"));
-    AdapterServiceHarness.healthyProject(root);
   }
 
   private Path dir() {
-    return root.resolve("kitty-specs").resolve(NAME);
+    return root.resolve(ID);
   }
 
   private static byte[] padded(String json, int size) {
@@ -45,29 +43,10 @@ class ReadCapsTest {
   }
 
   @Test
-  void anOversizeMetaJsonIsRowL7ForTheReadAndLeavesTheLedgerReadable() throws IOException {
-    AdapterServiceHarness.mission(root, NAME, ID, "2026-09-01T09:00:00+00:00", "");
-    String json = Files.readString(dir().resolve("meta.json"));
-    Files.write(dir().resolve("meta.json"), padded(json, ONE_MIB + 1));
-    FilesystemMissionEventSource source = new FilesystemMissionEventSource(root);
-
-    assertThat(faultOf(() -> source.readMeta(new MissionRef("kitty-specs/" + NAME)))).isEqualTo(Kind.META_UNPARSEABLE);
-    assertThat(faultOf(() -> source.stampLedger(new MissionRef("kitty-specs/" + NAME)))).as("no ledger operation reads meta.json").isNull();
-  }
-
-  @Test
-  void aMetaJsonAtTheCapStillReads() throws IOException {
-    AdapterServiceHarness.mission(root, NAME, ID, "2026-09-01T09:00:00+00:00", "");
-    String json = Files.readString(dir().resolve("meta.json"));
-    Files.write(dir().resolve("meta.json"), padded(json, ONE_MIB));
-    assertThat(new FilesystemMissionEventSource(root).readMeta(new MissionRef("kitty-specs/" + NAME)).missionId().value()).isEqualTo(ID);
-  }
-
-  @Test
   void anOversizeLedgerIsRowL2ForTheStampTheReadAndTheWindow() throws IOException {
     AdapterServiceHarness.mission(root, NAME, ID, "2026-09-01T09:00:00+00:00", AdapterServiceHarness.laneRow(1, "WP01", "planned", "claimed"));
     long size = Files.size(dir().resolve("status.events.jsonl"));
-    MissionRef ref = new MissionRef("kitty-specs/" + NAME);
+    MissionRef ref = new MissionRef(ID);
 
     FilesystemMissionEventSource atCap = new FilesystemMissionEventSource(root, AllowlistAccess.passThrough(), size);
     assertThat(atCap.readLedger(ref, atCap.stampLedger(ref)).lines()).hasSize(1);

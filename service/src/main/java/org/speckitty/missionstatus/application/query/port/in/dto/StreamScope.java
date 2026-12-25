@@ -6,15 +6,14 @@ import org.speckitty.missionstatus.domain.model.MissionId;
 /** Which Missions a change stream carries. */
 public sealed interface StreamScope {
 
-  /** Every Mission, live only. */
+  /** Every Mission whose ledger the storage holds, live only. */
   record All() implements StreamScope {}
 
-  /** One Mission, by its ULID, whose status log is in the Mission directory the caller names. */
-  record OneMission(MissionId missionId, MissionDirectory directory) implements StreamScope {
+  /** One Mission, by its ULID; its ledger is found in the storage by that id (spec-kitty-events#418). */
+  record OneMission(MissionId missionId) implements StreamScope {
 
     public OneMission {
       Objects.requireNonNull(missionId, "missionId");
-      Objects.requireNonNull(directory, "directory");
     }
   }
 
@@ -22,7 +21,7 @@ public sealed interface StreamScope {
     return new All();
   }
 
-  static StreamScope mission(MissionId missionId, MissionDirectory directory) {
-    return new OneMission(missionId, directory);
+  static StreamScope mission(MissionId missionId) {
+    return new OneMission(missionId);
   }
 }

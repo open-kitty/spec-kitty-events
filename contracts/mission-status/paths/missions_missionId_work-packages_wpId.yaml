@@ -3,14 +3,15 @@ get:
   summary: Read the latest recorded state of one work package of a Mission.
   description: >-
     Returns the latest recorded state of one work package, the same members as its entry in the Mission
-    overview's workPackages; its rows are read on the work package history route. An unknown Mission or
-    an unknown work package is a 404. Not served yet: the service answers 404 here like any unknown path
-    until the detail routes are built (spec-kitty-events#385).
+    overview's workPackages (served since spec-kitty-events#418; spec-kitty-events#385); its rows are read
+    on the work package history route. An unknown Mission, or a work package the Mission's log records no
+    row of, is a 404. Unlike the overview, a log that was not read is refused, since there is no entry to
+    serve in its place: a log written for Events 12 with 422 EVENTS_12_LOG, and a log that cannot be read
+    with 500, as the history routes refuse them.
   tags:
     - Missions
   parameters:
     - $ref: ../parameters/MissionId.yaml
-    - $ref: ../parameters/MissionDirectory.yaml
     - $ref: ../parameters/WpId.yaml
   responses:
     '200':
@@ -19,9 +20,11 @@ get:
         application/json:
           schema:
             $ref: ../schemas/WorkPackage.yaml
-    '400':
-      $ref: ../responses/MissionDirectoryRefused.yaml
     '404':
       $ref: ../../_shared/responses/Problem.yaml
+    '422':
+      $ref: ../responses/Events12Ledger.yaml
+    '500':
+      $ref: ../responses/WorkPackageHistoryUnreadable.yaml
     default:
       $ref: ../../_shared/responses/Problem.yaml

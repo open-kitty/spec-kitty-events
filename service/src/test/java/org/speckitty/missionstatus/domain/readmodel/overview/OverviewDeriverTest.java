@@ -13,7 +13,7 @@ import org.speckitty.missionstatus.domain.model.Actor;
 import org.speckitty.missionstatus.domain.model.DefinitionRef;
 import org.speckitty.missionstatus.domain.model.LedgerLine;
 import org.speckitty.missionstatus.domain.model.LineKind;
-import org.speckitty.missionstatus.domain.model.MissionMeta;
+import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.ReferencedEvent;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.TransitionDetail;
@@ -28,7 +28,7 @@ import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
  */
 class OverviewDeriverTest {
 
-  private static final MissionMeta PLAIN = meta("alpha", "Alpha");
+  private static final MissionId PLAIN = meta("alpha", "Alpha");
   private static final DefinitionRef DEFINITION = Fixtures.DEFINITION;
 
   private static MissionOverview derive(StatusSnapshot snapshot) {
@@ -37,23 +37,13 @@ class OverviewDeriverTest {
 
   // ------------------------------------------------------------------ identity
 
+  /** #418: the overview is the Mission's id and what its ledger records; nothing of meta.json is served. */
   @Test
-  void theIdentityIsServedAsCreatedAndABlankFriendlyNameFallsBackToTheSlug() {
+  void theIdentityIsTheMissionsIdAndItsMid8() {
     MissionOverview overview = derive(snapshot());
     assertThat(overview.missionId().value()).isEqualTo(Fixtures.ulid(1));
     assertThat(overview.mid8()).isEqualTo(Fixtures.ulid(1).substring(0, 8));
-    assertThat(overview.slug()).isEqualTo("alpha");
-    assertThat(overview.friendlyName()).isEqualTo("Alpha");
-    assertThat(overview.displayNumber()).isEqualTo(12);
-    assertThat(overview.missionType()).isEqualTo("software-dev");
-    assertThat(overview.targetBranch()).isEqualTo("main");
-    assertThat(overview.createdAt()).isEqualTo("2026-09-01T10:00:00Z");
-    assertThat(OverviewDeriver.derive(meta("beta", "  "), snapshot(), StreamCursor.start()).friendlyName()).isEqualTo("beta");
-    assertThat(OverviewDeriver.derive(meta("beta", null), snapshot(), StreamCursor.start()).friendlyName()).isEqualTo("beta");
-    assertThat(OverviewDeriver.derive(meta("beta", "  Beta  "), snapshot(), StreamCursor.start()).friendlyName()).isEqualTo("Beta");
   }
-
-  // ------------------------------------------------------------------ the recorded state of each work package
 
   @Test
   void eachWorkPackageIsServedWithItsRecordedStateInWpIdOrderAndCountedByName() {

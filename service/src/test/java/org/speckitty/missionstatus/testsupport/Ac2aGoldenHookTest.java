@@ -12,13 +12,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 class Ac2aGoldenHookTest {
 
   @ParameterizedTest
-  @ValueSource(strings = {"interleaved", "lifecycle-only", "no-ledger", "log-truncated", "crlf-and-listing"})
+  @ValueSource(strings = {"interleaved", "lifecycle-only", "log-truncated", "crlf-and-listing"})
   void theInMemorySourceEqualsTheGoldens(String fixtureClass) {
     assertThatCode(() -> Ac2aGoldenHook.check(fixtureClass, spec -> FixtureFactory.build(spec).query())).doesNotThrowAnyException();
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"interleaved", "lifecycle-only", "no-ledger", "log-truncated", "crlf-and-listing"})
+  @ValueSource(strings = {"interleaved", "lifecycle-only", "log-truncated", "crlf-and-listing"})
   void theFilesystemSourceEqualsTheGoldens(String fixtureClass) {
     assertThatCode(() -> Ac2aGoldenHook.check(fixtureClass, spec -> FilesystemFixtureFactory.fromSpec(spec).query())).doesNotThrowAnyException();
   }
@@ -39,7 +39,7 @@ class Ac2aGoldenHookTest {
                     spec -> {
                       List<FixtureSpec.Mission> changed =
                           spec.missions().stream()
-                              .map(m -> new FixtureSpec.Mission(m.name(), m.metaJson(), m.ledger() == null ? null : new String(m.ledger(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8), m.lanesJson()))
+                              .map(m -> new FixtureSpec.Mission(m.name(), m.missionId(), m.ledger() == null ? null : new String(m.ledger(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8)))
                               .toList();
                       return FixtureFactory.build(new FixtureSpec(changed)).query();
                     }))

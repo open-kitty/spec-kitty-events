@@ -13,7 +13,8 @@ public sealed interface HistoryRecord {
   /**
    * A lane transition the record keeps (after deduplication), applied or not. {@code fromState} and {@code toState} are the row's open state
    * names as written; {@code fromState} is null when the row starts from no state held. {@code definition} is the row's own. {@code
-   * reviewVerdict} and {@code policyMetadata} are the row's own ({@link TransitionDetail}).
+   * reviewVerdict} and {@code policyMetadata} are the row's own ({@link TransitionDetail}), and so are {@code evidence}, {@code reviewRef},
+   * {@code reviewResult} and {@code executionMode}, served as written (spec-kitty-events#411).
    */
   record Transition(
       String eventId,
@@ -25,7 +26,11 @@ public sealed interface HistoryRecord {
       boolean force,
       String reason,
       String reviewVerdict,
-      Map<String, Object> policyMetadata)
+      Map<String, Object> policyMetadata,
+      Map<String, Object> evidence,
+      String reviewRef,
+      Map<String, Object> reviewResult,
+      String executionMode)
       implements HistoryRecord {
 
     public Transition {
@@ -48,7 +53,11 @@ public sealed interface HistoryRecord {
           event.force(),
           event.reason(),
           event.detail().reviewVerdict(),
-          event.detail().policyMetadata());
+          event.detail().policyMetadata(),
+          event.detail().evidence(),
+          event.detail().reviewRef(),
+          event.detail().reviewResult(),
+          event.detail().executionMode());
     }
   }
 

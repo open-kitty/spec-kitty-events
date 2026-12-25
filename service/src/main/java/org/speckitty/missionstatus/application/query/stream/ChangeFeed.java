@@ -20,7 +20,6 @@ import org.speckitty.missionstatus.application.query.MissionStatusQueryService;
 import org.speckitty.missionstatus.application.query.port.in.dto.Change;
 import org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch;
 import org.speckitty.missionstatus.application.query.port.in.dto.Closure;
-import org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerEnd;
@@ -39,7 +38,7 @@ import org.speckitty.missionstatus.domain.model.MissionId;
  * The one shared poller (NFR-004 c). It watches each Mission some subscriber cares about, reads only the appended bytes of a ledger
  * whose stamp changed, and fans the result out through the bounded queue of each subscriber, so a hundred connections cost the same
  * reads as one. It runs on the injected executor and creates no thread. It reports a fault it detects itself (a ledger that
- * stops being readable, a bad line, a vanished Mission, an unlistable {@code kitty-specs/}) once, however many subscribers see it;
+ * stops being readable, a bad line, a vanished Mission, an unlistable storage directory) once, however many subscribers see it;
  * the connect-time outcomes are returned to {@link MissionStatusQueryService}, which reports them, and are never repeated here.
  *
  * <p>Position of a watch: {@code offset} is the end of the last terminated line consumed and {@code invariant} the digest of that
@@ -139,7 +138,7 @@ public final class ChangeFeed {
   }
 
   private ScopedConnect open(MissionRef ref, MissionId id, Optional<StreamCursor> cursor) {
-    StreamSubscriber subscriber = new StreamSubscriber(this, new StreamScope.OneMission(id, new MissionDirectory(ref.directory())), settings.queueCapacity());
+    StreamSubscriber subscriber = new StreamSubscriber(this, new StreamScope.OneMission(id), settings.queueCapacity());
     Watch watch = watches.get(ref);
     if (watch != null && !poll(watch)) {
       // The shared watch faulted at this poll: it is gone, and its co-subscribers were told. This connect decides as it would with nobody
@@ -256,19 +255,12 @@ public final class ChangeFeed {
   // ---- watches ---------------------------------------------------------------------------------------------------------------
 
   /**
-   * Starts watching a Mission: from offset 0 for a Mission discovered after connect, from its current end otherwise. {@code knownId} is the
-   * Mission a scoped connect named, already checked against the log's rows (#404), and then no {@code meta.json} is read; a Mission the
-   * listing names (the unscoped stream's carve-out) passes null, and its id is read from its {@code meta.json} as the listing reads it.
+   * Starts watching a Mission: from offset 0 for a Mission discovered after connect, from its current end otherwise. The Mission's id is its
+   * handle's (spec-kitty-events#418: the storage folder's name, which the listing checked to be a Mission id); a scoped connect has also
+   * checked it against the log's rows. No {@code meta.json} is read.
    */
   private Watch createWatch(MissionRef ref, boolean fromStart, MissionId knownId) {
-    MissionId id = knownId;
-    if (id == null) {
-      try {
-        id = source.readMeta(ref).missionId();
-      } catch (SourceFault fault) {
-        throw new Skipped(new Diagnostic(metaStageCode(fault.kind()), Diagnostic.NONE, null));
-      }
-    }
+    MissionId id = knownId != null ? knownId : new MissionId(ref.missionId());
     Watch watch = new Watch(ref, id);
     try {
       // Judged once, when the watch is created (the verdict the query service keeps, read from the log only if it has none): an Events 12
@@ -309,20 +301,12 @@ public final class ChangeFeed {
     return offset;
   }
 
-  private static DiagnosticCode metaStageCode(SourceFault.Kind kind) {
-    return switch (kind) {
-      case VANISHED -> DiagnosticCode.MISSION_VANISHED;
-      case PATH_REFUSED -> DiagnosticCode.PATH_REFUSED;
-      case META_UNPARSEABLE -> DiagnosticCode.META_UNPARSEABLE;
-      case DIR_UNREADABLE, LEDGER_UNREADABLE -> DiagnosticCode.MISSION_DIR_UNREADABLE;
-    };
-  }
-
   private static DiagnosticCode ledgerStageCode(SourceFault.Kind kind) {
     return switch (kind) {
       case VANISHED -> DiagnosticCode.MISSION_VANISHED;
       case DIR_UNREADABLE -> DiagnosticCode.MISSION_DIR_UNREADABLE;
-      case PATH_REFUSED, META_UNPARSEABLE, LEDGER_UNREADABLE -> DiagnosticCode.LEDGER_UNREADABLE;
+      case PATH_REFUSED -> DiagnosticCode.PATH_REFUSED;
+      case LEDGER_UNREADABLE -> DiagnosticCode.LEDGER_UNREADABLE;
     };
   }
 
@@ -364,7 +348,7 @@ public final class ChangeFeed {
   private static boolean wants(StreamSubscriber subscriber, Watch watch) {
     return switch (subscriber.scope()) {
       case StreamScope.All all -> !subscriber.dropped().contains(watch.ref);
-      case StreamScope.OneMission one -> one.missionId().equals(watch.id) && one.directory().path().equals(watch.ref.directory());
+      case StreamScope.OneMission one -> one.missionId().equals(watch.id);
     };
   }
 
@@ -447,6 +431,11 @@ public final class ChangeFeed {
     for (LedgerLine line : window.lines()) {
       if (Resume.isUnparseable(line.kind())) {
         unparseable = Resume.isEvents12(line.kind()) ? Closure.EVENTS_12_LOG : Closure.LEDGER_UNPARSEABLE;
+        break;
+      }
+      if (line.missionId() != null && !line.missionId().equals(watch.id.value())) {
+        // a row of another Mission appended later (spec-kitty-events#418): not forwarded, and the stream stops carrying this Mission
+        unparseable = Closure.MISSION_ID_MISMATCH;
         break;
       }
       watch.offset += line.byteLength();
@@ -535,7 +524,7 @@ public final class ChangeFeed {
 
   // ---- discovery (the unscoped rule) -----------------------------------------------------------------------------------------
 
-  /** Re-lists {@code kitty-specs/} when the interval has passed and an unscoped subscriber is listening. */
+  /** Re-lists the storage directory when the interval has passed and an unscoped subscriber is listening. */
   private void listIfDue() {
     if (subscribers.stream().noneMatch(subscriber -> subscriber.scope() instanceof StreamScope.All)) {
       return;

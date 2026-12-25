@@ -47,15 +47,15 @@ public class Ac4aPortLegsTest {
   /** The two reads of alpha's whole log: the Mission listing and alpha's Mission history. */
   private static void assertRefusedFromBothReads(Fixture fixture, DiagnosticCode code) {
     MissionStatusQuery query = fixture.query();
-    assertRefused(() -> query.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)), code);
+    assertRefused(() -> query.missionHistory(Rows.ALPHA_ID), code);
     assertRefused(() -> query.missions(new PageRequest(null, null)), code);
   }
 
   @PortLevelTest("AC-4a/L1")
-  public void l1AnAbsentLedgerIsReadAsNoRowAtOffsetZeroWithNoDiagnostic() {
+  public void l1AnEmptyLedgerIsReadAsNoRowAtOffsetZeroWithNoDiagnostic() {
     Fixture fixture = pair(null);
 
-    MissionOverview alpha = fixture.query().missions(new PageRequest(null, null)).items().stream().filter(item -> item.slug().equals("alpha")).findFirst().orElseThrow();
+    MissionOverview alpha = fixture.query().missions(new PageRequest(null, null)).items().stream().filter(item -> item.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)).findFirst().orElseThrow();
 
     assertThat(alpha.wpTotal()).isZero();
     assertThat(alpha.transitionCount()).isZero();
@@ -65,22 +65,12 @@ public class Ac4aPortLegsTest {
     assertThat(fixture.diagnostics()).as("a fresh Mission is a normal state").isEmpty();
   }
 
-  @PortLevelTest("AC-4a/L1/no-mission-level-row")
-  public void l1AnAbsentLedgerHasAnEmptyMissionHistoryAndAMetaDateIsNoRecord() {
-    String meta = Rows.metaWith(Rows.ALPHA_ID, "alpha", PortFixtures.CREATED, "\"discarded_at\":\"2026-09-05T10:00:00+00:00\"");
-    Fixture fixture = PortSourceSelector.open(FixtureSpec.of(FixtureSpec.Mission.of("alpha", meta, null)));
-
-    assertThat(fixture.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID))).isEmpty();
-    assertThat(fixture.query().missions(new PageRequest(null, null)).items().getFirst().toString()).doesNotContain("2026-09-05");
-    assertThat(fixture.diagnostics()).isEmpty();
-  }
-
   @PortLevelTest("AC-4a/L3a")
   public void l3aABadTerminatedLineRefusesTheMissionHistory() {
     String bad = MOVES_TEXT + "this is not json\n" + Rows.status(id(4), "2026-09-01T10:10:00Z", "WP01", "in_progress", "for_review");
     Fixture fixture = pair(bad);
 
-    assertRefused(() -> fixture.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)), DiagnosticCode.LEDGER_UNPARSEABLE);
+    assertRefused(() -> fixture.query().missionHistory(Rows.ALPHA_ID), DiagnosticCode.LEDGER_UNPARSEABLE);
 
     assertThat(fixture.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, ALPHA_MID8, 3));
   }
@@ -116,8 +106,8 @@ public class Ac4aPortLegsTest {
     Fixture with = pair(MOVES_TEXT + tail);
     Fixture without = pair(MOVES_TEXT);
 
-    assertThat(with.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)))
-        .isEqualTo(without.query().missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)));
+    assertThat(with.query().missionHistory(Rows.ALPHA_ID))
+        .isEqualTo(without.query().missionHistory(Rows.ALPHA_ID));
     assertThat(with.diagnostics()).as("first sight: an append may be in flight").isEmpty();
     assertThat(with.query().missions(new PageRequest(null, null))).isEqualTo(without.query().missions(new PageRequest(null, null)));
     assertThat(with.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_TORN_TAIL, ALPHA_MID8, null));
