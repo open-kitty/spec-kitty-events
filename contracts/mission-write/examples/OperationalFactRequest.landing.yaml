@@ -1,0 +1,22 @@
+wpId: WP01
+row:
+  kind: operational_fact
+  event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KS
+  mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+  mission_slug: research-inquiry-demo-01M5Z6N5
+  wp_id: WP01
+  at: '2026-12-24T10:05:00+00:00'
+  actor: claude
+  fact_type: landing
+  payload:
+    consolidation_id: cons-1
+    content_revision: 4b825dc642cb6eb9a060e54bf8d69288fbee4904
+    target: refs/heads/main
+    target_revision: 9fceb02d0ae598e95dc970b74767f19372d61af8
+    strategy: squash
+context:
+  actor: claude
+  checkout: .
+  missionDirectory: kitty-specs/research-inquiry-demo-01M5Z6N5
+  writeSurface: checkout_append
+  destinationRef: null

@@ -1,12 +1,16 @@
 files:
   - AnnotationRequest.yaml
   - BatchDurabilityAck.yaml
+  - DefinitionReference.yaml
   - DurabilityAck.yaml
   - EventRow.yaml
   - Handshake.yaml
   - Health.yaml
   - HealthStatus.yaml
   - MissionId.yaml
+  - OperationalFactRequest.yaml
+  - OperationalFactRow.yaml
+  - OperationalFactType.yaml
   - ProtocolVersion.yaml
   - RequestContext.yaml
   - StatusLogRepairAction.yaml
@@ -15,7 +19,6 @@ files:
   - TransitionBatch.yaml
   - TransitionUnit.yaml
   - WpId.yaml
-  - WriteOperation.yaml
   - WriteRefusal.yaml
   - WriteRefusalCode.yaml
   - WriteRefusalReason.yaml

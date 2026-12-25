@@ -1,6 +1,6 @@
-type: urn:spec-kitty:write-refusal:dependencies_unsatisfied
-title: Dependencies not satisfied
+type: urn:spec-kitty:write-refusal:stale_from_lane
+title: Transition rejected
 status: 409
-code: DEPENDENCIES_NOT_SATISFIED
-detail: 'Transition planned -> claimed blocked: unsatisfied dependencies'
+code: TRANSITION_REJECTED
+detail: The unit's from_lane is not the state the record holds for the work package.
 instance: '#/units/1'

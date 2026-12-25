@@ -1,0 +1,35 @@
+title: OperationalFactRequest
+description: >-
+  One operational fact of one work package (spec-kitty-events 13.0.0, #379), persisted alone. The
+  row names wpId as its wp_id and the missionId of the path as its mission_id; otherwise the
+  request is REQUEST_MALFORMED.
+type: object
+additionalProperties: false
+required:
+  - wpId
+  - row
+  - context
+properties:
+  wpId:
+    $ref: WpId.yaml
+    description: The work package the fact is about.
+    x-derived:
+      rule: The work package of the request, as for a standalone annotation; the row's wp_id must name it.
+      inputs:
+        - AnnotationRequest.wpId
+  row:
+    $ref: OperationalFactRow.yaml
+    description: The fact row.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: OperationalFactRow
+  context:
+    $ref: RequestContext.yaml
+    description: The request context of the fact.
+    x-derived:
+      rule: The same request context as a standalone annotation, verified the same way.
+      inputs:
+        - AnnotationRequest.context
+examples:
+  - $ref: ../examples/OperationalFactRequest.landing.yaml
+  - $ref: ../examples/OperationalFactRequest.progression-outcome.yaml

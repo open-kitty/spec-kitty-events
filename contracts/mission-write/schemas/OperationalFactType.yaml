@@ -1,0 +1,16 @@
+title: OperationalFactType
+description: >-
+  The four operational-fact types of spec-kitty-events 13.0.0 (#379). admission is a decision to
+  admit or exclude content and its basis; contribution_boundary is the start of a new contribution
+  to a work package; landing is the content a consolidation incorporated, where and how;
+  progression_outcome is a progression attempted, taken or refused, with its guard outcomes and the
+  definition it was evaluated under. A row of any other type is REQUEST_MALFORMED.
+type: string
+enum:
+  - admission
+  - contribution_boundary
+  - landing
+  - progression_outcome
+x-source:
+  path: src/spec_kitty_events/operational_fact.py
+  symbol: OperationalFact

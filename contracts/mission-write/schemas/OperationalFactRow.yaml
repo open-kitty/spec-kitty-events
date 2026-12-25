@@ -1,0 +1,108 @@
+title: OperationalFactRow
+description: >-
+  One status-diary row of kind operational_fact (spec-kitty-events 13.0.0, #379): an attributed fact
+  Core produced about its operation, which Events records and returns without judging it. Its one
+  authoritative representation is the package's model spec_kitty_events.operational_fact.OperationalFactRow,
+  published as operational_fact_row.schema.json and generated from it; the service validates the
+  row exactly as that model does, and this schema restates only the members every fact carries and
+  the definition of a progression outcome. The row object is closed. The payload is deliberately left
+  open here (a bare object), and that definition is required on a progression_outcome fact and
+  refused on any other is stated in words, not in the schema: the package's schema
+  (src/spec_kitty_events/schemas/operational_fact_row.schema.json) is authoritative for both, closes
+  every payload object, and is what a client should validate a row against. Restating the payloads
+  here would be a second representation to keep in step with it. The payload is typed by
+  fact_type: admission {decision admit|exclude, content_revision, basis {kind, ref?},
+  lane_event_id?}; contribution_boundary {contribution_id}; landing {consolidation_id,
+  content_revision, target, target_revision?, strategy?}; progression_outcome {occurrence, from_state?,
+  transition {to, event}, result taken|refused, reason?, guard_outcomes? [{guard, result
+  pass|fail|indeterminate, blocking?, findings? [{message, path?, severity?}]}], lane_event_id?}.
+  from_state and transition.to are open state names. Every closed value types what a fact says,
+  never whether it should have happened; basis.kind, occurrence and strategy are Core's opaque names.
+  The vocabulary is not tied to software (content_revision: a commit, a document version; target: a
+  branch, a manuscript). wp_id and lane_event_id are identifiers (no whitespace, control or
+  zero-width character). This is the producer's form; a reader of the log reads fact rows tolerantly.
+type: object
+additionalProperties: false
+required:
+  - kind
+  - event_id
+  - mission_id
+  - mission_slug
+  - wp_id
+  - at
+  - actor
+  - fact_type
+  - payload
+properties:
+  kind:
+    type: string
+    const: operational_fact
+    description: The row kind of an operational fact.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: OPERATIONAL_FACT_KIND
+  event_id:
+    type: string
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    description: The ULID of the fact; unique in the Mission's event log.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.event_id
+  mission_id:
+    type: string
+    minLength: 1
+    description: The Mission the fact belongs to; the missionId of the path.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.mission_id
+  mission_slug:
+    type: string
+    minLength: 1
+    description: The Mission's slug, for readers.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.mission_slug
+  wp_id:
+    type: string
+    minLength: 1
+    pattern: '^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])'
+    description: The work package the fact is about; the wpId of the request.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.wp_id
+  at:
+    type: string
+    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,9})?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$'
+    description: When the fact occurred, RFC 3339 with an offset, each field range-checked.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.at
+  actor:
+    type:
+      - string
+      - object
+    description: >-
+      Who produced the fact: a non-blank string, or a structured actor of the lane row's two key
+      sets. No other value is coerced to a string.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: _FactRow.actor
+  fact_type:
+    $ref: OperationalFactType.yaml
+    description: What the fact records; it selects the payload's type.
+  definition:
+    $ref: DefinitionReference.yaml
+    description: >-
+      The definition a progression outcome was evaluated under; required on a progression_outcome
+      fact and refused on any other.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: ProgressionOutcomeFact.definition
+  payload:
+    type: object
+    description: >-
+      The typed payload of the fact_type, as the description above states it. Left open in this schema;
+      the package's operational_fact_row.schema.json is authoritative and closes it.
+    x-source:
+      path: src/spec_kitty_events/operational_fact.py
+      symbol: OperationalFact

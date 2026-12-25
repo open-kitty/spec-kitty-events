@@ -1,5 +1,5 @@
 description: >-
-  The Mission or the work package does not exist (404, MISSION_NOT_FOUND or WP_NOT_FOUND).
+  The Mission does not exist (404, MISSION_NOT_FOUND). A work package is known by its well-formed wpId alone; the service reads no task file, so no work package is ever not found.
 content:
   application/problem+json:
     schema:
