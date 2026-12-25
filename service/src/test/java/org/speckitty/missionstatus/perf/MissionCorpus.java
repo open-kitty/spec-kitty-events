@@ -59,8 +59,7 @@ public final class MissionCorpus {
     Random random = new Random(SEED);
     List<FixtureSpec.Mission> missions = new ArrayList<>(count);
     for (int i = 0; i < count; i++) {
-      String createdAt = String.format("2026-08-%02dT%02d:00:00+00:00", 1 + (i % 28), i % 24);
-      missions.add(FixtureSpec.Mission.of(slug(i), Rows.meta(missionId(i), slug(i), createdAt), ledger(i, random)));
+      missions.add(FixtureSpec.Mission.of(slug(i), missionId(i), ledger(i, random)));
     }
     return FixtureSpec.of(missions.toArray(FixtureSpec.Mission[]::new));
   }
@@ -115,7 +114,7 @@ public final class MissionCorpus {
     String row = Rows.status(Rows.id(900_000_000 + serial), "2026-12-01T10:" + String.format("%02d", serial % 60) + ":00Z", "WP01", "claimed", "in_progress");
     try {
       Files.writeString(
-          root.resolve("kitty-specs").resolve(slug(index)).resolve("status.events.jsonl"), row, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+          root.resolve("kitty-events").resolve(missionId(index)).resolve("status.events.jsonl"), row, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }

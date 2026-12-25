@@ -114,15 +114,16 @@ class StreamTruncationTest {
   }
 
   @Test
-  void aDeletedLedgerFileWhileTheMissionDirectoryRemainsIsTheSameShrink() throws Exception {
+  void aDeletedLedgerFileWhileTheMissionFolderRemainsDropsTheMission() throws Exception {
+    // a Mission of the storage is a folder that holds a ledger (#418): without its ledger it is gone, not shrunk
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       java.nio.file.Files.delete(rig.ledger("alpha"));
       rig.tick();
 
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
 
-      assertThat(event.name()).isEqualTo("log-truncated");
-      assertThat(JSON.readTree(event.data()).get("reason").asString()).isEqualTo("size_shrink");
+      assertThat(event.name()).isEqualTo("mission-dropped");
+      assertThat(JSON.readTree(event.data()).get("code").asString()).isEqualTo("mission_vanished");
     }
   }
 

@@ -15,6 +15,10 @@ records:
   fromState: null
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: null
   reviewVerdict: null
   toState: proposed
@@ -55,6 +59,10 @@ records:
   fromState: proposed
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: null
   reviewVerdict: null
   toState: investigating

@@ -192,17 +192,18 @@ class ChangeFeedTest {
   }
 
   @Test
-  void aDeletedLedgerWhoseDirectoryRemainsIsTheSameShrink() {
+  void aDeletedLedgerWhoseFolderRemainsIsAVanishedMission() {
+    // a Mission of the storage is a folder that holds a ledger (#418): without the ledger the Mission is gone, not shrunk
     Fx fx = new Fx(StreamFx.twoMissions());
     try (Subscription subscription = scoped(fx);
         Subscription all = unscoped(fx)) {
       fx.source.deleteLedger("alpha");
       fx.executor.tick();
 
-      assertThat(StreamFx.drain(subscription)).singleElement().isInstanceOf(StreamSignal.Truncated.class);
-      assertThat(StreamFx.drain(all)).singleElement().isInstanceOf(StreamSignal.Truncated.class);
+      assertThat(StreamFx.drain(subscription)).containsExactly(new StreamSignal.Closed(Closure.MISSION_VANISHED));
+      assertThat(StreamFx.drain(all)).containsExactly(new StreamSignal.Dropped(StreamFx.ALPHA, DiagnosticCode.MISSION_VANISHED));
     }
-    assertThat(fx.handles.diagnostics()).isEmpty();
+    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.MISSION_VANISHED, MID8_ALPHA, null));
   }
 
   // ---- S3 -------------------------------------------------------------------------------------------------------------------
@@ -547,31 +548,10 @@ class ChangeFeedTest {
   }
 
   @Test
-  void aNewMissionWhoseMetaCannotBeReadIsReportedOnceAndWatchedOnceItBecomesReadable() {
-    Fx fx = new Fx(StreamFx.twoMissions());
-    try (Subscription subscription = unscoped(fx)) {
-      String row = Rows.status(Rows.id(60), Fx.T2, "WP01", "planned", "claimed");
-      fx.source.addMission(FixtureSpec.Mission.of("gamma", "{broken", row));
-      for (int i = 0; i < 3; i++) {
-        fx.clock.advance(Duration.ofSeconds(2));
-        fx.executor.tick();
-      }
-      assertThat(StreamFx.drain(subscription)).isEmpty();
-      assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.META_UNPARSEABLE, Diagnostic.NONE, null));
-
-      fx.source.replaceMeta("gamma", Rows.meta(Rows.GAMMA_ID, "gamma", StreamFx.CREATED).getBytes(StandardCharsets.UTF_8));
-      fx.clock.advance(Duration.ofSeconds(2));
-      fx.executor.tick();
-
-      assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(subscription)))).containsExactly(Rows.id(60));
-    }
-  }
-
-  @Test
   void aStrayExceptionWhileDiscoveringOrConnectingNeitherSilencesTheTickNorLeaksAWatch() {
     Fx fx = new Fx(StreamFx.twoMissions());
     fx.source.addMission(Fx.mission("gamma", Rows.GAMMA_ID, StreamFx.CREATED, Rows.status(Rows.id(60), Fx.T2, "WP01", "planned", "claimed")));
-    fx.source.injectUnexpected("gamma", Op.META);
+    fx.source.injectUnexpected("gamma", Op.STAMP);
 
     assertThatThrownBy(() -> unscoped(fx)).isInstanceOf(IllegalStateException.class);
     assertThat(fx.service.feed().watchCount()).as("the watches of the refused connect are collected").isZero();
@@ -579,7 +559,7 @@ class ChangeFeedTest {
     Fx running = new Fx(StreamFx.twoMissions());
     try (Subscription subscription = unscoped(running)) {
       running.source.addMission(Fx.mission("gamma", Rows.GAMMA_ID, StreamFx.CREATED, null));
-      running.source.injectUnexpected("gamma", Op.META);
+      running.source.injectUnexpected("gamma", Op.STAMP);
       // Listed after gamma: discovered in the same listing, so a stray failure is contained to the Mission that threw.
       running.source.addMission(Fx.mission("zeta", "01J04000000000000000000004", StreamFx.CREATED, Rows.status(Rows.id(61), Fx.T2, "WP01", "planned", "claimed")));
       for (int listing = 0; listing < 2; listing++) {

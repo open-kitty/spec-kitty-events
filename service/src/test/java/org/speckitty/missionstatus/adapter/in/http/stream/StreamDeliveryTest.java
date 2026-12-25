@@ -224,7 +224,7 @@ class StreamDeliveryTest {
     String ledger = HISTORY + rows;
     try (SseClient client =
         org.speckitty.missionstatus.testsupport.http.SseClient.open(
-            rig.http, "/api/v1/events?missionId=" + Rows.ALPHA_ID + "&" + Directories.query(Rows.ALPHA_ID) + "&streamCursor=" + Cursors.text(ledger, 2), "Last-Event-ID", Cursors.text(ledger, 3))) {
+            rig.http, "/api/v1/events?missionId=" + Rows.ALPHA_ID + "&streamCursor=" + Cursors.text(ledger, 2), "Last-Event-ID", Cursors.text(ledger, 3))) {
       List<SseClient.Event> replay = client.events(2, BOUND);
       assertThat(replay).extracting(SseClient.Event::id).as("resumes after the query cursor (line 2), not after Last-Event-ID (line 3)").containsExactly(Cursors.text(ledger, 3), Cursors.text(ledger, 4));
     }

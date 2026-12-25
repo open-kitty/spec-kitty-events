@@ -17,7 +17,7 @@ import org.speckitty.missionstatus.testsupport.http.StreamRig;
 final class HostOriginRig implements AutoCloseable {
 
   /** The five request targets of AC-9b/9c: three routes (the Mission history standing for the retired /project), the contract document and an unknown path (a refusal, never a 404). */
-  static final List<String> TARGETS = List.of("/api/v1/missions/01J01000000000000000000001/history?missionDirectory=kitty-specs/alpha", "/api/v1/missions", "/api/v1/events", "/api/v1/openapi.yaml", "/api/v1/nowhere-at-all");
+  static final List<String> TARGETS = List.of("/api/v1/missions/01J01000000000000000000001/history", "/api/v1/missions", "/api/v1/events", "/api/v1/openapi.yaml", "/api/v1/nowhere-at-all");
 
   private final StreamRig rig;
   final EntryCounting.Counter counter;

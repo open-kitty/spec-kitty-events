@@ -3,8 +3,6 @@ files:
   - Events12Refusal.events-12-log.yaml
   - LogTruncatedEvent.content-mismatch.yaml
   - LogTruncatedEvent.size-shrink.yaml
-  - MissionDetail.populated.yaml
-  - MissionDirectoryRefusal.missing.yaml
   - MissionDroppedEvent.events-12.yaml
   - MissionHistory.lifecycle.yaml
   - MissionLevelEvent.mission-created.yaml

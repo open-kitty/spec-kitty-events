@@ -2,23 +2,23 @@ get:
   operationId: getMission
   summary: Read the overview of one Mission.
   description: >-
-    Returns the overview of one Mission, the same members as one item of GET /missions. The Mission is
-    selected by its missionId only, in the Mission directory the caller names (missionDirectory). Not served yet: the service answers 404 here like any unknown path
-    until the detail routes are built (spec-kitty-events#385).
+    Returns the overview of one Mission, the same members as its item of GET /missions (served since
+    spec-kitty-events#418; spec-kitty-events#385). The Mission is selected by its missionId only: the
+    service reads the ledger its own storage keeps for that id, and no location is named. A Mission the
+    storage holds no ledger of, or whose ledger holds a row of another Mission, is a 404. A ledger that
+    cannot be read, or that was written for Events 12, is served as the listing serves it: ledger says so
+    and every record member is null.
   tags:
     - Missions
   parameters:
     - $ref: ../parameters/MissionId.yaml
-    - $ref: ../parameters/MissionDirectory.yaml
   responses:
     '200':
       description: The overview of the Mission.
       content:
         application/json:
           schema:
-            $ref: ../schemas/MissionDetail.yaml
-    '400':
-      $ref: ../responses/MissionDirectoryRefused.yaml
+            $ref: ../schemas/MissionOverview.yaml
     '404':
       $ref: ../../_shared/responses/Problem.yaml
     default:

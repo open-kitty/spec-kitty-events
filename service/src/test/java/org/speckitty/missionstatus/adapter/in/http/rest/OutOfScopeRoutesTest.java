@@ -10,14 +10,12 @@ import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 /**
  * WP02 T005 criterion 8, the real proof (WP10 T053 step 8): the operations of the contract that this service does not implement
  * answer 404 exactly like any unknown path, not 501 and not a stub's Problem. The two artifact operations left this list when they
- * were implemented (#957); the five below remain.
+ * were implemented (#957), the Mission and work-package operations when #418 served them; the three below remain.
  */
 class OutOfScopeRoutesTest {
 
   static final List<String> OUT_OF_SCOPE =
       List.of(
-          "/api/v1/missions/01J01000000000000000000001",
-          "/api/v1/missions/01J01000000000000000000001/work-packages/WP01",
           "/api/v1/missions/01J01000000000000000000001/work-packages/WP01/detail",
           "/api/v1/drift",
           "/api/v1/ops/invocations");

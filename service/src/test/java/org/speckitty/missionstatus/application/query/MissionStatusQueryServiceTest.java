@@ -34,12 +34,12 @@ class MissionStatusQueryServiceTest {
   }
 
   @Test
-  void missionsAreServedInContractOrderCreatedAtDescendingThenMissionId() {
+  void missionsAreServedInContractOrderMissionIdDescending() {
     Fx fx = new Fx(threeMissions());
 
     MissionPage page = fx.service.missions(new PageRequest(null, null));
 
-    assertThat(page.items()).extracting(item -> item.slug()).containsExactly("beta", "gamma", "alpha");
+    assertThat(page.items()).extracting(item -> org.speckitty.missionstatus.testsupport.Rows.nameOf(item.missionId().value())).containsExactly("gamma", "beta", "alpha");
     assertThat(page.missionCount()).isEqualTo(3);
     assertThat(page.pageSize()).isEqualTo(50);
     assertThat(page.nextPageCursor()).isNull();
@@ -49,7 +49,7 @@ class MissionStatusQueryServiceTest {
   void anOverviewIsDerivedFromMetaAndTheReducedLedger() {
     Fx fx = new Fx(threeMissions());
 
-    MissionOverview alpha = fx.service.missions(new PageRequest(null, null)).items().stream().filter(item -> item.slug().equals("alpha")).findFirst().orElseThrow();
+    MissionOverview alpha = fx.service.missions(new PageRequest(null, null)).items().stream().filter(item -> item.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)).findFirst().orElseThrow();
 
     assertThat(alpha.wpTotal()).isEqualTo(1);
     assertThat(alpha.workPackages()).containsExactly(new WorkPackageState("WP01", "in_progress", new org.speckitty.missionstatus.domain.model.DefinitionRef("software-dev", "charter:software-dev", "1"), Rows.id(2), Fx.T1));
@@ -76,7 +76,7 @@ class MissionStatusQueryServiceTest {
   void aMissionWithoutALedgerHasNoRowAtOffsetZero() {
     Fx fx = new Fx(threeMissions());
 
-    MissionOverview gamma = fx.service.missions(new PageRequest(null, null)).items().stream().filter(item -> item.slug().equals("gamma")).findFirst().orElseThrow();
+    MissionOverview gamma = fx.service.missions(new PageRequest(null, null)).items().stream().filter(item -> org.speckitty.missionstatus.testsupport.Rows.nameOf(item.missionId().value()).equals("gamma")).findFirst().orElseThrow();
 
     assertThat(gamma.workPackages()).isEmpty();
     assertThat(gamma.ledger()).isEqualTo(LedgerState.READ);
@@ -105,12 +105,12 @@ class MissionStatusQueryServiceTest {
 
     do {
       MissionPage page = fx.service.missions(new PageRequest(1, cursor));
-      page.items().forEach(item -> seen.add(item.slug()));
+      page.items().forEach(item -> seen.add(org.speckitty.missionstatus.testsupport.Rows.nameOf(item.missionId().value())));
       assertThat(page.missionCount()).isEqualTo(3);
       cursor = page.nextPageCursor();
     } while (cursor != null);
 
-    assertThat(seen).containsExactly("beta", "gamma", "alpha");
+    assertThat(seen).containsExactly("gamma", "beta", "alpha");
   }
 
   @ParameterizedTest(name = "requested {0} is served as {1}")
@@ -129,60 +129,13 @@ class MissionStatusQueryServiceTest {
   }
 
   @Test
-  void aProjectionRefusalBecomesProjectionRefusedWithoutTheValue() {
-    String leakyMeta = Rows.meta(Rows.ALPHA_ID, "/home/someone/secret", CREATED_OLD);
-    Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", leakyMeta, null)));
-
-    assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, null)))
-        .isInstanceOfSatisfying(
-            MissionStatusUnavailable.class,
-            refusal -> {
-              assertThat(refusal.code()).isEqualTo(DiagnosticCode.PROJECTION_REFUSED);
-              assertThat(refusal.getMessage()).doesNotContain("someone");
-            });
-    assertThat(fx.handles.diagnostics()).singleElement().satisfies(d -> assertThat(d.code()).isEqualTo(DiagnosticCode.PROJECTION_REFUSED));
-  }
-
-  @Test
-  void anEventIdOfTheWrongShapeIsNulledNotServedAndADateCoreKeepsInMetaIsNotServedAtAll() {
-    String meta =
-        Rows.metaWith(
-            Rows.ALPHA_ID,
-            "alpha",
-            CREATED_OLD,
-            "\"accepted_at\":\"/home/alice/notes alice@corp.com\",\"merged_at\":\"/tmp/x\",\"discarded_at\":\"" + Fx.T2 + "\"");
-    String ledger = Rows.status("/Users/alice/x", Fx.T0, "WP01", "planned", "claimed") + Rows.status(Rows.id(2) + "0".repeat(60), Fx.T1, "WP02", "planned", "claimed");
-    Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", meta, ledger)));
-
-    MissionOverview item = fx.service.missions(new PageRequest(null, null)).items().getFirst();
-
-    assertThat(item.lastTransitionEventId()).isNull();
-    // the work package's own id is served as null too, and one over the contract's 64 characters is not representable either
-    assertThat(item.workPackages()).extracting(WorkPackageState::lastEventId).containsOnlyNulls();
-    assertThat(item.workPackages()).extracting(WorkPackageState::state).containsExactly("claimed", "claimed");
-    // the dates Core keeps only in meta.json are no record: nothing of them reaches the overview, a junk value included
-    assertThat(item.toString()).doesNotContain("alice").doesNotContain("/tmp/x").doesNotContain(Fx.T2);
-    assertThat(fx.handles.diagnostics()).isEmpty();
-  }
-
-  @Test
   void aStateOrAWorkPackageIdThatIsNotCleanRefusesTheRead() {
     for (String ledger :
         List.of(Rows.status(Rows.id(1), Fx.T0, "/home/someone/WP01", "planned", "claimed"), Rows.status(Rows.id(1), Fx.T0, "W".repeat(65), "planned", "claimed"))) {
-      Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", Rows.meta(Rows.ALPHA_ID, "alpha", CREATED_OLD), ledger)));
+      Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, ledger)));
       assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, null)))
           .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.PROJECTION_REFUSED));
     }
-  }
-
-  @Test
-  void aHumanFieldIsRedactedNotRefused() {
-    String meta = Rows.metaWith(Rows.ALPHA_ID, "alpha", CREATED_OLD, "\"friendly_name\":\"see /home/someone/x for mail a@b.example\"");
-    Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", meta, null)));
-
-    String friendly = fx.service.missions(new PageRequest(null, null)).items().getFirst().friendlyName();
-
-    assertThat(friendly).contains("[path]").contains("[email]").doesNotContain("someone");
   }
 
   @Test

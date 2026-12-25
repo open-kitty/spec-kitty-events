@@ -7,7 +7,9 @@ info:
     The contract of the Mission Status read API: the records of each Mission's status log, served as
     recorded, and factual views of them (the latest recorded state of each work package and a count of
     those states). It serves no lifecycle status, progress or next action: interpreting a Mission under
-    its lifecycle is Core's (Operator ruling of 25 December 2026, "Records + factual views"). This file
+    its lifecycle is Core's (Operator ruling of 25 December 2026, "Records + factual views"). A Mission is
+    named by its missionId only: the service reads the ledgers its own storage keeps, one per Mission id,
+    and no route takes a location (spec-kitty-events#418). This file
     holds the document header and the map from each path to the file that defines it; every definition
     lives in a small file next to it.
 servers:

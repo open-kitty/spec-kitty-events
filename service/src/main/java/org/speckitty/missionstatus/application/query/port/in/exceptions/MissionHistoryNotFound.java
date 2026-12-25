@@ -1,7 +1,7 @@
 package org.speckitty.missionstatus.application.query.port.in.exceptions;
 
 /**
- * A Mission history read refused with 404 {@code not_found}: the Mission id is ill-formed or names no Mission. A known Mission whose log
+ * A per-Mission read (the Mission overview or its history) refused with 404 {@code not_found}: the Mission id is ill-formed or names no Mission whose ledger the storage holds. A known Mission whose log
  * holds no Mission-level row is answered with an empty history, not with this. It carries nothing of the request.
  */
 public final class MissionHistoryNotFound extends RuntimeException {

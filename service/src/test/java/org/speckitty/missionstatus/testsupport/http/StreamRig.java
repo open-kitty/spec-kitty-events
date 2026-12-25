@@ -68,8 +68,9 @@ public final class StreamRig implements AutoCloseable {
     return over(built);
   }
 
+  /** The folder of the Mission a test names alpha, beta or gamma (or by its id) in the storage directory (#418). */
   public Path missionDir(String slug) {
-    return built.root().resolve("kitty-specs").resolve(slug);
+    return built.root().resolve("kitty-events").resolve(org.speckitty.missionstatus.testsupport.Rows.idOf(slug));
   }
 
   public Path ledger(String slug) {
@@ -135,11 +136,11 @@ public final class StreamRig implements AutoCloseable {
   }
 
   public SseClient scoped(String missionId, String... headers) {
-    return SseClient.open(http, "/api/v1/events?missionId=" + missionId + "&" + Directories.query(built.root(), missionId), headers);
+    return SseClient.open(http, "/api/v1/events?missionId=" + missionId, headers);
   }
 
   public SseClient scopedFrom(String missionId, StreamCursor cursor) {
-    return SseClient.open(http, "/api/v1/events?missionId=" + missionId + "&" + Directories.query(built.root(), missionId) + "&streamCursor=" + cursor.toText());
+    return SseClient.open(http, "/api/v1/events?missionId=" + missionId + "&streamCursor=" + cursor.toText());
   }
 
   public SseClient unscoped() {

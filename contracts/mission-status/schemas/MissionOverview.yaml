@@ -1,17 +1,16 @@
 title: MissionOverview
 description: >-
-  The overview of one Mission as GET /missions lists it: the fields of MissionHead and the Mission's
-  identity as created, read from its meta.json (MissionIdentity: slug, friendlyName, displayNumber,
-  missionType, targetBranch, createdAt). The listing is the one route that reads meta.json: its
-  kitty-specs/ enumeration is kept, pending an architectural decision (spec-kitty-events#404). This
-  schema closes the result, so a record with any other property is invalid. displayNumber is
-  display-only and is never an identifier.
-  The record members are served only when ledger is read: the condition below holds each of them null
-  when the log was not read (unreadable, events_12).
+  The overview of one Mission, as GET /missions lists it and GET /missions/{missionId} serves it: the
+  fields of MissionHead, closed (spec-kitty-events#418). Everything in it is read from the Mission's
+  ledger in the service's own storage, or is the missionId the ledger is kept under; nothing is read
+  from meta.json. The display members meta.json gave (slug, friendlyName, displayNumber, missionType,
+  targetBranch, createdAt) left the API with MissionIdentity, pending a storage-domain decision
+  (Operator ruling of 25 December 2026, "The service's own storage"). This schema closes the result, so a
+  record with any other property is invalid. The record members are served only when ledger is read:
+  the condition below holds each of them null when the log was not read (unreadable, events_12).
 type: object
 allOf:
   - $ref: MissionHead.yaml
-  - $ref: MissionIdentity.yaml
 unevaluatedProperties: false
 if:
   required:

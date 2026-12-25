@@ -27,8 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.speckitty.missionstatus.application.query.port.in.dto.Change;
 import org.speckitty.missionstatus.application.query.port.in.dto.Closure;
-import org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory;
-import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionDirectoryRefused;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamCursorText;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
@@ -103,7 +101,6 @@ class EventsController {
   @GetMapping("/events")
   SseEmitter events(
       @RequestParam(name = "missionId", required = false) String missionId,
-      @RequestParam(name = "missionDirectory", required = false) String missionDirectory,
       @RequestParam(name = "streamCursor", required = false) String streamCursor,
       @RequestHeader(name = "Last-Event-ID", required = false) String lastEventId,
       HttpServletRequest request,
@@ -120,7 +117,7 @@ class EventsController {
       throw new StreamRefused(StreamRefused.Kind.CURSOR_WITHOUT_MISSION);
     }
     Optional<StreamCursor> cursor = cursorText == null ? Optional.empty() : Optional.of(parse(cursorText));
-    StreamScope scope = scope(missionId, missionDirectory);
+    StreamScope scope = scope(missionId);
     // Admission bound (pre-merge fold J3): checked before subscribe(), which costs a full listing for an unscoped stream
     if (admitted.incrementAndGet() > maxConnections) {
       admitted.decrementAndGet();
@@ -190,25 +187,19 @@ class EventsController {
     }
   }
 
-  /**
-   * Every Mission, or the one the caller names by its id and its Mission directory: the two go together, and either without the other is
-   * refused with {@code invalid_mission_directory}, like a directory that is not of the form.
-   */
-  private static StreamScope scope(String missionId, String missionDirectory) {
+  /** Every Mission of the storage, or the one the caller names by its id (spec-kitty-events#418: no location parameter). */
+  private static StreamScope scope(String missionId) {
     if (missionId == null) {
-      if (missionDirectory != null) {
-        throw new MissionDirectoryRefused();
-      }
       return StreamScope.all();
     }
     MissionId id;
     try {
       id = new MissionId(missionId);
     } catch (IllegalArgumentException notAUlid) {
-      // an id that is no ULID names no Mission, whatever directory comes with it
+      // an id that is no ULID names no Mission
       throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
     }
-    return StreamScope.mission(id, MissionDirectory.of(missionDirectory));
+    return StreamScope.mission(id);
   }
 
   /**

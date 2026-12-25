@@ -58,9 +58,9 @@ SERVED = [
 ]
 
 
-def _ledger(fixture_dir: Path, mission_dir: str) -> Path:
-    # the listing reads the status log beside each Mission's meta.json; the service resolves no layout
-    return fixture_dir / "kitty-specs" / mission_dir / "status.events.jsonl"
+def _ledger(fixture_dir: Path, mission_id: str) -> Path:
+    # the service reads the ledgers of its own storage, one folder per mission_id (#418)
+    return fixture_dir / "kitty-events" / mission_id / "status.events.jsonl"
 
 
 def _rows(ledger: Path) -> list[dict[str, Any]]:
@@ -127,15 +127,12 @@ def test_every_served_golden_holds_the_state_diary_reduce_reconstructs(tag: str,
     assert golden is not None
     by_id = {item["missionId"]: item for item in golden["items"]}
     checked = 0
-    for meta_file in sorted((fixture_dir / "kitty-specs").glob("*/meta.json")):
-        try:
-            mission_id = json.loads(meta_file.read_text(encoding="utf-8")).get("mission_id")
-        except (ValueError, UnicodeDecodeError):
-            continue
+    for folder in sorted((fixture_dir / "kitty-events").glob("*/")):
+        mission_id = folder.name
         item = by_id.get(mission_id)
         if item is None:
             continue
-        rows = _rows(_ledger(fixture_dir, meta_file.parent.name))
+        rows = _rows(_ledger(fixture_dir, mission_id))
         state = _read(rows)
         if isinstance(state, Events12LogError):
             assert item["ledger"] == "events_12", mission_id

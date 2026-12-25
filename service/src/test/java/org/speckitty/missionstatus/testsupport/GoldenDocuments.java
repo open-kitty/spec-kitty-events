@@ -39,12 +39,6 @@ public final class GoldenDocuments {
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("missionId", item.missionId().value());
     out.put("mid8", item.mid8());
-    out.put("slug", item.slug());
-    out.put("friendlyName", item.friendlyName());
-    out.put("displayNumber", item.displayNumber() == null ? null : number(item.displayNumber()));
-    out.put("missionType", item.missionType());
-    out.put("targetBranch", item.targetBranch());
-    out.put("createdAt", item.createdAt());
     out.put("ledger", item.ledger().wire());
     out.put("workPackages", item.workPackages() == null ? null : item.workPackages().stream().map(GoldenDocuments::workPackage).toList());
     Map<String, Object> states = null;

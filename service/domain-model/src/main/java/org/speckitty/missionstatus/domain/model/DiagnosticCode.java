@@ -11,12 +11,16 @@ public enum DiagnosticCode {
    * line. The read still serves the terminated rows; nothing is refused (spec-kitty-events#404, Operator ruling of 25 December 2026).
    */
   LEDGER_TORN_TAIL,
-  META_UNPARSEABLE,
   MISSION_VANISHED,
   PATH_REFUSED,
   MISSION_DIR_UNREADABLE,
   PROJECTION_REFUSED,
-  MISSION_ID_DUPLICATE,
+  /**
+   * A row of a Mission's ledger names another Mission in its {@code mission_id} (spec-kitty-events#418): the ledger was not written through
+   * the write service, which refuses such a row. The listing leaves the Mission out, a per-Mission route answers it as an unknown Mission,
+   * and a stream that meets such a row appended later stops carrying the Mission.
+   */
+  MISSION_ID_MISMATCH,
   /**
    * The Mission's status log holds a lane row without a {@code definition}: it was written for Events 12, which 13.0.0 no longer reads
    * (Operator ruling of 25 December 2026). The Mission's log is neither folded nor served; a 12.x release reads it. Its wire code is the

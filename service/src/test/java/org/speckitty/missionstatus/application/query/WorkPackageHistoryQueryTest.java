@@ -101,7 +101,7 @@ class WorkPackageHistoryQueryTest {
             + referenced(Rows.id(4), "2026-12-24T10:03:00Z", "WP01", "in_progress", "claimed", "");
     Fx fx = fx(ledger);
 
-    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01");
+    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01");
 
     assertThat(overview(fx).stateCounts()).containsExactly(Map.entry("claimed", 1));
     assertThat(history.records()).extracting(HistoryRecord::eventId).containsExactly(Rows.id(1), Rows.id(2), Rows.id(3), Rows.id(4));
@@ -123,7 +123,7 @@ class WorkPackageHistoryQueryTest {
                 .replace("\"force\":false", "\"force\":true").replace("\"reason\":null", "\"reason\":\"\"");
     Fx fx = fx(ledger);
 
-    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01");
+    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01");
 
     assertThat(overview(fx).stateCounts()).containsExactly(Map.entry("investigating", 1));
     assertThat(history.anomalies()).isEmpty();
@@ -142,7 +142,7 @@ class WorkPackageHistoryQueryTest {
     String ledger = fact(id, "2026-12-24T10:00:00+00:00", "WP01", "{\"contribution_id\":\"c1\"}") + referenced(id, "2026-12-24T10:00:00+00:00", "WP01", null, "proposed", "");
     Fx fx = fx(ledger);
 
-    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01");
+    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01");
 
     assertThat(history.records()).hasSize(2).first().isInstanceOf(HistoryRecord.Transition.class);
     assertThat(history.anomalies()).singleElement().extracting(HistoryAnomaly::reason).isEqualTo(HistoryAnomaly.Reason.EVENT_ID_SHARED_WITH_LANE_ROW);
@@ -152,7 +152,7 @@ class WorkPackageHistoryQueryTest {
   void aWorkPackageWithOnlyFactsHasAHistoryButNoState() {
     Fx fx = fx(Rows.status(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", "planned", "claimed") + fact("01JQPFT0000000000000000F02", "2026-12-24T10:00:00+00:00", "WP02", "{\"contribution_id\":\"c\"}"));
 
-    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP02").records()).singleElement().isInstanceOf(HistoryRecord.Fact.class);
+    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, "WP02").records()).singleElement().isInstanceOf(HistoryRecord.Fact.class);
     assertThat(overview(fx).wpTotal()).isEqualTo(1);
   }
 
@@ -173,7 +173,7 @@ class WorkPackageHistoryQueryTest {
             + override;
     Fx fx = fx(ledger);
 
-    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01");
+    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01");
 
     assertThat(history.records()).extracting(HistoryRecord::eventId).containsExactly(Rows.id(1), "01JQPFT0000000000000000F01", "01JQPFT0000000000000000F0A");
     HistoryRecord.Fact recorded = (HistoryRecord.Fact) history.records().get(2);
@@ -200,7 +200,7 @@ class WorkPackageHistoryQueryTest {
         + "\"guard_outcomes\":[{\"guard\":\"g\",\"result\":\"x\"}]},\"wp_id\":\"WP01\"}\n";
     Fx fx = fx(referenced(Rows.id(1), "2026-12-24T10:00:00+00:00", "WP01", null, "proposed", "") + outcome);
 
-    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01");
+    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01");
 
     assertThat(history.anomalies()).allSatisfy(anomaly -> assertThat(anomaly.reason()).isEqualTo(HistoryAnomaly.Reason.VALUE_UNKNOWN))
         .extracting(anomaly -> ((HistoryAnomaly.FactReading) anomaly).path())
@@ -213,7 +213,7 @@ class WorkPackageHistoryQueryTest {
         + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{},\"wp_id\":\"WP02\"}\n";
     Fx fx = fx(Rows.status(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", "planned", "claimed") + override);
 
-    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP02");
+    WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, "WP02");
 
     assertThat(history.records()).isEmpty();
     assertThat(history.anomalies()).singleElement().extracting(HistoryAnomaly::reason).isEqualTo(HistoryAnomaly.Reason.FACT_TYPE_UNKNOWN);
@@ -226,7 +226,7 @@ class WorkPackageHistoryQueryTest {
         .replace("\"contribution_boundary\"", "\"admission\"")
         .replace("{\"contribution_id\":\"c\"}", "{\"basis\":{\"kind\":\"none\"},\"content_revision\":\"r\",\"decision\":5}"));
 
-    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
+    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01"))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
   }
 
@@ -264,7 +264,7 @@ class WorkPackageHistoryQueryTest {
             new String[] {Rows.ALPHA_ID, null},
             new String[] {Rows.ALPHA_ID, "WP1"},
             new String[] {Rows.ALPHA_ID, "WP" + "0".repeat(63)})) {
-      assertThatThrownBy(() -> fx.service.workPackageHistory(ids[0], Directories.of(ids[0]), ids[1])).as(String.join(",", java.util.Arrays.asList(ids))).isInstanceOf(WorkPackageHistoryNotFound.class);
+      assertThatThrownBy(() -> fx.service.workPackageHistory(ids[0], ids[1])).as(String.join(",", java.util.Arrays.asList(ids))).isInstanceOf(WorkPackageHistoryNotFound.class);
     }
   }
 
@@ -274,29 +274,19 @@ class WorkPackageHistoryQueryTest {
     String foreign = fact(Rows.id(1), "2026-12-24T10:00:00+00:00", "WP01", "{\"contribution_id\":\"c1\"}").replace(Rows.ALPHA_ID, Rows.BETA_ID);
     Fx fx = fx(Fx.twoMoves("WP01", 1) + foreign);
 
-    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
-    assertThatThrownBy(() -> fx.service.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)))
+    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
+    assertThatThrownBy(() -> fx.service.missionHistory(Rows.ALPHA_ID))
         .isInstanceOf(org.speckitty.missionstatus.application.query.port.in.exceptions.MissionHistoryNotFound.class);
     assertThatThrownBy(() -> fx.service.subscribe(Directories.scope(new org.speckitty.missionstatus.domain.model.MissionId(Rows.ALPHA_ID)), java.util.Optional.empty()))
         .isInstanceOfSatisfying(org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused.class,
             refused -> assertThat(refused.kind()).isEqualTo(org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused.Kind.UNKNOWN_MISSION));
   }
 
-  /** #404: a per-Mission route reads no meta.json, so one naming another Mission changes nothing; the rows say whose the log is. */
-  @Test
-  void aMetaJsonNamingAnotherMissionIsNotReadByAPerMissionRoute() {
-    String own = fact(Rows.id(1), "2026-12-24T10:00:00+00:00", "WP01", "{\"contribution_id\":\"c1\"}");
-    Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.BETA_ID, CREATED, own)));
-
-    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01").records()).hasSize(1);
-    assertThat(fx.source.calls("readMeta")).as("no meta.json read").isZero();
-  }
-
   @Test
   void aMissionWithoutALedgerHasNoHistory() {
     Fx fx = fx(null);
 
-    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
+    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
   }
 
   @ParameterizedTest(name = "{0}")
@@ -306,18 +296,18 @@ class WorkPackageHistoryQueryTest {
     fx.source.inject("alpha", Op.LEDGER, kind);
 
     if (kind == SourceFault.Kind.VANISHED) {
-      assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
+      assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
       return;
     }
     DiagnosticCode expected = kind == SourceFault.Kind.DIR_UNREADABLE ? DiagnosticCode.MISSION_DIR_UNREADABLE : DiagnosticCode.LEDGER_UNREADABLE;
-    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
+    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01"))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(expected));
   }
 
   @Test
   void aMalformedRowIsRefusedWithTheOverviewsCodeAndAnUnterminatedTailIsNotYetWritten() {
     Fx malformed = fx(Fx.twoMoves("WP01", 1) + "{\"kind\":\"verdict\"}\n");
-    assertThatThrownBy(() -> malformed.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
+    assertThatThrownBy(() -> malformed.service.workPackageHistory(Rows.ALPHA_ID, "WP01"))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> {
           assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE);
           assertThat(refusal.diagnostic().line()).isEqualTo(3);
@@ -325,11 +315,11 @@ class WorkPackageHistoryQueryTest {
 
     // #404: an unterminated last line is not yet written, so the history is of the terminated rows, the same as without it
     Fx torn = fx(Fx.twoMoves("WP01", 1) + "{\"actor\"");
-    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
-        .isEqualTo(fx(Fx.twoMoves("WP01", 1)).service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"));
+    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, "WP01"))
+        .isEqualTo(fx(Fx.twoMoves("WP01", 1)).service.workPackageHistory(Rows.ALPHA_ID, "WP01"));
 
     Fx tornAfterBad = fx("{\"kind\":\"verdict\"}\n" + "{\"actor\"");
-    assertThatThrownBy(() -> tornAfterBad.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
+    assertThatThrownBy(() -> tornAfterBad.service.workPackageHistory(Rows.ALPHA_ID, "WP01"))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
   }
 
@@ -344,22 +334,22 @@ class WorkPackageHistoryQueryTest {
     String completed = Rows.status(Rows.id(3), Fx.T2, "WP01", "in_progress", "for_review");
     int cut = completed.length() / 2;
     Fx fx = fx(Fx.twoMoves("WP01", 1) + completed.substring(0, cut / 2));
-    var terminated = fx(Fx.twoMoves("WP01", 1)).service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01");
+    var terminated = fx(Fx.twoMoves("WP01", 1)).service.workPackageHistory(Rows.ALPHA_ID, "WP01");
 
     // in flight: first sight, then more bytes of the same row, then its newline; each read sees a changed log
-    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isEqualTo(terminated);
+    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01")).isEqualTo(terminated);
     fx.source.appendLedger("alpha", completed.substring(cut / 2, cut));
-    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isEqualTo(terminated);
+    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01")).isEqualTo(terminated);
     fx.source.appendLedger("alpha", completed.substring(cut));
-    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01").records()).hasSize(3);
+    assertThat(fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01").records()).hasSize(3);
     assertThat(fx.handles.diagnostics()).as("an append in flight is not reported").isEmpty();
 
     // persisting: the same partial line on a later read is reported, on the history routes and on the overview (from its cache too)
     Fx torn = fx(Fx.twoMoves("WP01", 1) + completed.substring(0, cut));
-    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isEqualTo(terminated);
+    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, "WP01")).isEqualTo(terminated);
     assertThat(torn.handles.diagnostics()).isEmpty();
-    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01")).isEqualTo(terminated);
-    assertThat(torn.service.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID))).isEmpty();
+    assertThat(torn.service.workPackageHistory(Rows.ALPHA_ID, "WP01")).isEqualTo(terminated);
+    assertThat(torn.service.missionHistory(Rows.ALPHA_ID)).isEmpty();
     assertThat(overview(torn).transitionCount()).isEqualTo(2);
     assertThat(overview(torn).transitionCount()).isEqualTo(2);
     assertThat(torn.handles.diagnostics())
@@ -379,7 +369,7 @@ class WorkPackageHistoryQueryTest {
         + "\"review_result\":{\"reviewer\":\"r\",\"verdict\":\"approved\",\"reference\":\"x\"}";
     Fx fx = fx(referenced(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", null, "proposed", extra).replace("\"reason\":null", "\"reason\":\"wrote /tmp/scratch\""));
 
-    HistoryRecord.Transition record = (HistoryRecord.Transition) fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01").records().getFirst();
+    HistoryRecord.Transition record = (HistoryRecord.Transition) fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01").records().getFirst();
 
     assertThat(record.reason()).isEqualTo("wrote [path]");
     assertThat(record.reviewVerdict()).isEqualTo("approved");
@@ -396,7 +386,6 @@ class WorkPackageHistoryQueryTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
-        "reason|\"ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
         "to_lane|\"/srv/data\"",
         "event_id|\"" + "E" + "1234567890123456789012345678901234567890123456789012345678901234" + "\""
       })
@@ -408,7 +397,7 @@ class WorkPackageHistoryQueryTest {
     int end = row.indexOf(",", start);
     Fx fx = fx(row.substring(0, start) + parts[1] + row.substring(end));
 
-    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01"))
+    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01"))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.PROJECTION_REFUSED));
   }
 
@@ -423,6 +412,16 @@ class WorkPackageHistoryQueryTest {
   void anActorHandleThatIsNotCleanIsNulledNotRefused() {
     Fx fx = fx(referenced(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", null, "proposed", "").replace("\"actor\":\"claude\"", "\"actor\":\"AKIAAAAAAAAAAAAAAAAA\""));
 
-    assertThat(((HistoryRecord.Transition) fx.service.workPackageHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID), "WP01").records().getFirst()).actor().tool()).isNull();
+    assertThat(((HistoryRecord.Transition) fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01").records().getFirst()).actor().tool()).isNull();
+  }
+
+  @Test
+  void aSecretShapedReasonIsNulledAndTheRestServed() {
+    Fx fx = fx(referenced(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", null, "proposed", "").replace("\"reason\":null", "\"reason\":\"ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""));
+
+    HistoryRecord.Transition record = (HistoryRecord.Transition) fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01").records().getFirst();
+
+    assertThat(record.reason()).isNull();
+    assertThat(record.toState()).isEqualTo("proposed");
   }
 }

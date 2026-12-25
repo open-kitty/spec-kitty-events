@@ -43,10 +43,9 @@ class FilesystemMissionEventSourceTornTailTest {
   @BeforeEach
   void setUp() throws IOException {
     Path root = Files.createDirectory(sandbox.resolve("project"));
-    AdapterServiceHarness.healthyProject(root);
     AdapterServiceHarness.mission(root, AdapterServiceHarness.ALPHA, Rows.ALPHA_ID, "2026-09-01T09:00:00+00:00", "");
     harness = new AdapterServiceHarness(root);
-    ledger = root.resolve("kitty-specs").resolve(AdapterServiceHarness.ALPHA).resolve("status.events.jsonl");
+    ledger = root.resolve(Rows.ALPHA_ID).resolve("status.events.jsonl");
   }
 
   /** Row {@code n} (1-based): WP01 alternates between claimed and blocked, so the lane counts name the prefix's parity. */

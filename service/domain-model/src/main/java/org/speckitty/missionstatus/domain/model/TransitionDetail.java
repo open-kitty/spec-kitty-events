@@ -8,15 +8,30 @@ import java.util.Map;
  * is a JSON object (else null), and {@code canonicalKey}, the row's {@code _canonical_key} ({@code json.dumps(event.to_dict(),
  * sort_keys=True)}), by which the fold picks the canonical-minimum of disagreeing duplicates and tells agreeing ones apart.
  *
- * <p>{@code policyMetadata} holds the decoded JSON (maps, lists, text, {@code BigInteger}, {@code Double}, {@code Boolean}, null) and is
- * read only.
+ * <p>Since spec-kitty-events#411 it also keeps, as written, the members Core's integrity and consolidation checks read: {@code evidence} and
+ * the whole {@code review_result} when each is a JSON object, {@code review_ref} and {@code execution_mode} when each is text (each null
+ * otherwise). Events decides nothing from them; they are served on the history record (Operator ruling of 25 December 2026).
+ *
+ * <p>The maps hold the decoded JSON (maps, lists, text, {@code BigInteger}, {@code Double}, {@code Boolean}, null) and are read only.
  */
-public record TransitionDetail(String reviewVerdict, Map<String, Object> policyMetadata, String canonicalKey) {
+public record TransitionDetail(
+    String reviewVerdict,
+    Map<String, Object> policyMetadata,
+    String canonicalKey,
+    Map<String, Object> evidence,
+    String reviewRef,
+    Map<String, Object> reviewResult,
+    String executionMode) {
 
   /** No detail: a transition built without a decoded row (tests and the write side). Its canonical key is empty. */
   public static final TransitionDetail NONE = new TransitionDetail(null, null, "");
 
   public TransitionDetail {
     canonicalKey = canonicalKey == null ? "" : canonicalKey;
+  }
+
+  /** The detail without the members served as written (#411): none recorded. */
+  public TransitionDetail(String reviewVerdict, Map<String, Object> policyMetadata, String canonicalKey) {
+    this(reviewVerdict, policyMetadata, canonicalKey, null, null, null, null);
   }
 }

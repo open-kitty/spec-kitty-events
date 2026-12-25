@@ -5,6 +5,62 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.1-SNAPSHOT
 
+### Ledgers addressed by `mission_id` in the service's own storage; #411 members; value redaction (#418, #411)
+
+[spec-kitty-events#418](https://github.com/open-kitty/spec-kitty-events/issues/418) and
+[#411](https://github.com/open-kitty/spec-kitty-events/issues/411), by the Operator's rulings of 25 December
+2026: "Land #416, follow up" (both contracts address a ledger by `mission_id`, with storage the service
+configures), "The service's own storage" (the listing and the unscoped stream enumerate the ledgers of the
+service's storage, identity from the rows; no `kitty-specs/` scan and no `meta.json` read anywhere), the
+detail routes served in 13.0.0, #411 "as written", and "Redact the value". Still within the unreleased
+`1.0.1-SNAPSHOT`. **Every change below is an intentional break**, read against the #404 state of this
+SNAPSHOT:
+
+- **No route takes a location.** The parameters `missionDirectory` (`MissionDirectory`,
+  `EventsMissionDirectory`), the schemas `MissionDirectory` and `MissionDirectoryRefusal`, the response
+  `MissionDirectoryRefused` and the `StreamRefusal` code `invalid_mission_directory` are removed. A Mission
+  is its `missionId`; the service reads the ledger its storage keeps for that id
+  (`<storage>/<missionId>/status.events.jsonl`, the write service's). An unknown Mission, or one whose
+  ledger holds a row of another Mission, is a 404 (diagnostic `mission_id_mismatch`). A client that still
+  sends `missionDirectory` finds it ignored.
+- **The listing reads the storage.** `GET /missions` lists one overview per Mission whose ledger the storage
+  holds; nothing is read from `kitty-specs/` or `meta.json`. **`MissionIdentity` is removed**, and with it
+  `slug`, `friendlyName`, `displayNumber`, `missionType`, `targetBranch` and `createdAt`: they came from
+  `meta.json` only and leave the API until a storage-domain decision. `MissionOverview` is `MissionHead`,
+  closed. The order is `missionId` descending (a ULID begins with its creation time); the page cursor is
+  `v2.` plus the base64 of the last `missionId`, and a `v1.` cursor is refused (`invalid_page_cursor`).
+- **`GET /missions/{missionId}` is served** and answers a `MissionOverview`, the listing's item.
+  **`MissionDetail` is removed**: it had become the same members as `MissionOverview` (the #418 item on the
+  `MissionDetail`/`MissionIdentity` restructuring), so one schema serves both routes.
+- **`GET /missions/{missionId}/work-packages/{wpId}` is served** and answers a `WorkPackage` (its entry in
+  `workPackages`); an unknown work package is a 404, an Events 12 log a 422 `EVENTS_12_LOG`, an unreadable
+  log a 500.
+- **The unscoped stream follows the storage's ledgers**, as the listing does. A row appended later that
+  names another Mission is not sent: the stream stops carrying the Mission with a `mission-dropped` event
+  whose code is the new `mission_id_mismatch`. The stream events' `missionId` is the id the ledger is kept
+  under, no longer read from `meta.json`.
+- **`HistoryTransitionRecord` gains four required members (#411):** `evidence` and `reviewResult` (the row's
+  JSON objects as written, or null), `reviewRef` and `executionMode` (text as written, or null). The stream's
+  `TransitionEvent.record` carries them too.
+- **Redaction is per value on every row:** a value a secret-shaped text is left in, after host paths
+  (`[path]`) and addresses (`[email]`) are replaced, is served as null and the rest of the row is served.
+  Work-package rows (`reason`, `policyMetadata`, the #411 objects, fact payloads, annotation deltas, what
+  tolerant reading reported) follow the rule Mission-level rows already had; no row is refused for a
+  leftover secret (`projection_refused` remains for a strict member, an id, a state name or a definition
+  member, that cannot be served).
+- **Secret-named and credential-named members are left out of `evidence` and `reviewResult`** (Operator
+  decisions of 25 December 2026, "Drop secret-named members", and of 26 December 2026, "Also drop secret-ish
+  names"): in these two objects, which Core populates, a member is not served, at any depth and whatever its
+  value, when its name holds secret-shaped text or denotes a credential; the rest of the object and the row
+  is served. A name denotes a credential when, cut into segments at every character that is neither a letter
+  nor a digit and at camelCase boundaries and compared in lower case, its last segment is `password`,
+  `passwd`, `secret`, `token`, `apikey`, `credential` or `credentials`, or its last two segments are
+  `api key`, `private key`, `access key`, `client secret` or `auth token`: `password`, `api_key`, `apiKey`,
+  `clientSecret`, `private_key` and `AUTH_TOKEN` are left out, `token_count`, `api_key_present`,
+  `secret_santa` and `tokens_used` are served. Member names everywhere else (fact payloads,
+  `policyMetadata`, annotation deltas, Mission-level rows) are still served as written.
+- **A Mission folder without a ledger is no Mission**, and a ledger that disappears is `mission_vanished`.
+
 ### Per-Mission identity from the rows; the listing keeps meta.json (#404)
 
 [spec-kitty-events#404](https://github.com/open-kitty/spec-kitty-events/issues/404), by the Operator's

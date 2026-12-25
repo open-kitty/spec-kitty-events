@@ -1,6 +1,6 @@
 package org.speckitty.missionstatus.testsupport;
 
-/** Text builders for {@code meta.json} and ledger rows, in the shape live spec-kitty writes them. */
+/** Text builders for ledger rows, in the shape live spec-kitty writes them. */
 public final class Rows {
 
   public static final String ALPHA_ID = "01J01000000000000000000001";
@@ -9,14 +9,19 @@ public final class Rows {
 
   private Rows() {}
 
-  public static String meta(String missionId, String slug, String createdAt) {
-    return "{\"created_at\":\"" + createdAt + "\",\"friendly_name\":\"Fixture " + slug + "\",\"mission_id\":\"" + missionId + "\",\"mission_number\":null,"
-        + "\"mission_slug\":\"" + slug + "\",\"mission_type\":\"software-dev\",\"slug\":\"" + slug + "\",\"target_branch\":\"main\"}";
+  /** The name a test gives the Mission of a well-known id (alpha, beta, gamma); any other id is its own name. */
+  public static String nameOf(String missionId) {
+    return missionId.equals(ALPHA_ID) ? "alpha" : missionId.equals(BETA_ID) ? "beta" : missionId.equals(GAMMA_ID) ? "gamma" : missionId;
   }
 
-  public static String metaWith(String missionId, String slug, String createdAt, String extraMembers) {
-    String base = meta(missionId, slug, createdAt);
-    return base.substring(0, base.length() - 1) + "," + extraMembers + "}";
+  /** The id of the Mission a test names alpha, beta or gamma; any other name is taken to be the id itself. */
+  public static String idOf(String name) {
+    return switch (name) {
+      case "alpha" -> ALPHA_ID;
+      case "beta" -> BETA_ID;
+      case "gamma" -> GAMMA_ID;
+      default -> name;
+    };
   }
 
   /** The definition every lane row of these builders references. */

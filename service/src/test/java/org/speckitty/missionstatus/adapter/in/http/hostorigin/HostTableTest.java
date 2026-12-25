@@ -125,7 +125,7 @@ class HostTableTest {
     RawClient.Reply refused = server.send("GET /api/v1/events HTTP/1.1", "Host: evil.example:" + port, "Accept: text/event-stream");
     assertThat(refused.status()).isEqualTo(403);
     assertThat(refused.text()).doesNotContainIgnoringCase("text/event-stream");
-    server.stream().append("canary-mission", "");
+    server.stream().append("01J6000000000000000000001W", "");
     assertThat(HostOriginRig.body(refused)).doesNotContain("event:").doesNotContain("data:");
     assertThat(server.stream().spy.totalSubscriptions()).isZero();
   }

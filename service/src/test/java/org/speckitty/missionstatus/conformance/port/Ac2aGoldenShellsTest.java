@@ -22,11 +22,6 @@ public class Ac2aGoldenShellsTest {
     Ac2aGoldenHook.check("lifecycle-only", spec -> PortSourceSelector.open(spec).query());
   }
 
-  @PortLevelTest("AC-2a/no-ledger")
-  public void noLedger() {
-    Ac2aGoldenHook.check("no-ledger", spec -> PortSourceSelector.open(spec).query());
-  }
-
   @PortLevelTest("AC-2a/log-truncated")
   public void logTruncated() {
     Ac2aGoldenHook.check("log-truncated", spec -> PortSourceSelector.open(spec).query());

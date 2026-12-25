@@ -1,6 +1,5 @@
 files:
   - Events12Ledger.yaml
-  - MissionDirectoryRefused.yaml
   - MissionHistoryNotFound.yaml
   - PageCursorRefused.yaml
   - StreamRefused.yaml

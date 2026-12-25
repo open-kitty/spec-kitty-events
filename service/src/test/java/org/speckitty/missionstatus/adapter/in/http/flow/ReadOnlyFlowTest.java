@@ -53,7 +53,7 @@ class ReadOnlyFlowTest {
       assertThat(recorder.accesses()).allSatisfy(access -> assertThat(access.mode().readOnly()).as(access.toString()).isTrue());
       assertThat(recorder.violations()).isEmpty();
 
-      recorder.record(built.root().resolve("kitty-specs/canary-mission/status.events.jsonl"), Allowlist.OpenMode.APPEND);
+      recorder.record(built.root().resolve("kitty-events/01J6000000000000000000001W/status.events.jsonl"), Allowlist.OpenMode.APPEND);
       assertThat(recorder.violations()).as("positive control: one write turns the check red").hasSize(1);
     }
   }
@@ -68,7 +68,7 @@ class ReadOnlyFlowTest {
 
       assertThat(Fingerprint.of(built.root())).as("content hash, listing and modification times").isEqualTo(before);
 
-      Files.writeString(built.root().resolve("kitty-specs/canary-mission/stray.tmp"), "x");
+      Files.writeString(built.root().resolve("kitty-events/01J6000000000000000000001W/stray.tmp"), "x");
       assertThat(Fingerprint.of(built.root())).as("positive control: one stray file changes the fingerprint").isNotEqualTo(before);
     }
   }

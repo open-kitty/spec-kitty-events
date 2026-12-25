@@ -68,9 +68,19 @@ public final class SpyQuery implements MissionStatusQuery {
   }
 
   @Override
-  public java.util.List<org.speckitty.missionstatus.domain.model.MissionEvent> missionHistory(String missionId, org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory directory) {
+  public java.util.List<org.speckitty.missionstatus.domain.model.MissionEvent> missionHistory(String missionId) {
     historyThreads.add(Thread.currentThread().isVirtual());
-    return delegate.missionHistory(missionId, directory);
+    return delegate.missionHistory(missionId);
+  }
+
+  @Override
+  public org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview mission(String missionId) {
+    return delegate.mission(missionId);
+  }
+
+  @Override
+  public org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState workPackage(String missionId, String wpId) {
+    return delegate.workPackage(missionId, wpId);
   }
 
   @Override
@@ -80,8 +90,8 @@ public final class SpyQuery implements MissionStatusQuery {
   }
 
   @Override
-  public WorkPackageHistory workPackageHistory(String missionId, org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory directory, String wpId) {
-    return delegate.workPackageHistory(missionId, directory, wpId);
+  public WorkPackageHistory workPackageHistory(String missionId, String wpId) {
+    return delegate.workPackageHistory(missionId, wpId);
   }
 
   @Override

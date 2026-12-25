@@ -56,7 +56,7 @@ class StreamGoldenTest {
     for (String name : golden.propertyNames()) {
       String current = rig.read(name);
       String before = read(rig.missionDir(name).resolve("status.events.before.jsonl"));
-      String missionId = JSON.readTree(read(rig.missionDir(name).resolve("meta.json"))).get("mission_id").asString();
+      String missionId = name; // a scenario is named by its Mission's id, the folder of its ledger (#418)
       rig.replace(name, before);
       scenarios.put(name, new Scenario(name, missionId, before, current, golden.get(name), null));
     }
@@ -124,12 +124,12 @@ class StreamGoldenTest {
     StreamRig[] holder = new StreamRig[1];
     try {
       Map<String, Scenario> scenarios = play(holder, "log-truncated", "shrunk-and-rewritten");
-      assertThat(scenarios).containsKeys("log-shrunk", "log-rewritten");
+      assertThat(scenarios).containsKeys("01J1300000000000000000000D", "01J1400000000000000000000E");
       for (Scenario scenario : scenarios.values()) {
         expectLogTruncated(scenario);
       }
-      assertThat(scenarios.get("log-shrunk").golden().get("events").get(0).get("reason").asString()).isEqualTo("size_shrink");
-      assertThat(scenarios.get("log-rewritten").golden().get("events").get(0).get("reason").asString()).isEqualTo("content_mismatch");
+      assertThat(scenarios.get("01J1300000000000000000000D").golden().get("events").get(0).get("reason").asString()).isEqualTo("size_shrink");
+      assertThat(scenarios.get("01J1400000000000000000000E").golden().get("events").get(0).get("reason").asString()).isEqualTo("content_mismatch");
     } finally {
       holder[0].close();
     }

@@ -4,20 +4,25 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * The source-neutral description of a fixture: per Mission the {@code meta.json} text, the raw ledger bytes and the optional
- * {@code lanes.json} text. It names no source: the in-memory factory realises it in memory and the filesystem factory as a temporary tree.
+ * The source-neutral description of a fixture: per Mission its id and the raw ledger bytes (spec-kitty-events#418: a Mission of the storage
+ * is its id and its ledger, nothing else). It names no source: the in-memory factory realises it in memory and the filesystem factory as a
+ * temporary storage directory, {@code <storage>/<missionId>/status.events.jsonl}.
  */
 public record FixtureSpec(List<Mission> missions) {
 
-  /** One Mission directory. {@code ledger} is null when the ledger file is absent. */
-  public record Mission(String name, byte[] metaJson, byte[] ledger, String lanesJson) {
+  /**
+   * One Mission. {@code name} is the test's handle of it (the in-memory source's mutations take it); {@code missionId} is the id its ledger
+   * is kept under. A {@code ledger} of null is an empty ledger: a Mission the write service created with no row left is not possible, but
+   * an empty ledger reads like one with no row.
+   */
+  public record Mission(String name, String missionId, byte[] ledger) {
 
-    public static Mission of(String name, String metaJson, String ledgerText) {
-      return new Mission(name, metaJson.getBytes(StandardCharsets.UTF_8), ledgerText == null ? null : ledgerText.getBytes(StandardCharsets.UTF_8), null);
+    public static Mission of(String name, String missionId, String ledgerText) {
+      return new Mission(name, missionId, ledgerText == null ? null : ledgerText.getBytes(StandardCharsets.UTF_8));
     }
 
-    public static Mission ofBytes(String name, byte[] metaJson, byte[] ledger) {
-      return new Mission(name, metaJson, ledger, null);
+    public static Mission ofBytes(String name, String missionId, byte[] ledger) {
+      return new Mission(name, missionId, ledger);
     }
   }
 

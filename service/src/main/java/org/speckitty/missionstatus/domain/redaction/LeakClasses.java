@@ -141,6 +141,11 @@ public record LeakClasses(List<Pattern> strictHostPaths, List<Pattern> humanHost
     return anyFound(strictHostPaths, text) || email.matcher(text).find() || anyFound(secrets, text);
   }
 
+  /** True when the text holds a secret or token (the secret patterns alone). */
+  public boolean secret(String text) {
+    return anyFound(secrets, text);
+  }
+
   /** True when the text holds a human host path, an address or a secret. */
   public boolean humanLeak(String text) {
     return anyFound(humanHostPaths, text) || email.matcher(text).find() || anyFound(secrets, text);

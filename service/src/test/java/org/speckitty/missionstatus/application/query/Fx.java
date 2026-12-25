@@ -38,9 +38,9 @@ public final class Fx {
     this.service = (MissionStatusQueryService) built.query();
   }
 
-  /** A Mission directory with a standard meta and the given ledger text (null: no ledger file). */
+  /** A Mission the test names {@code name}, kept under {@code missionId}, with the given ledger text (null: an empty ledger). */
   public static FixtureSpec.Mission mission(String name, String missionId, String createdAt, String ledger) {
-    return FixtureSpec.Mission.of(name, Rows.meta(missionId, name, createdAt), ledger);
+    return FixtureSpec.Mission.of(name, missionId, ledger);
   }
 
   /** Two lane rows of one work package: planned, claimed, then in progress. */

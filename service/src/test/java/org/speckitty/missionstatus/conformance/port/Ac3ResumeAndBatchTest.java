@@ -81,7 +81,7 @@ public class Ac3ResumeAndBatchTest {
   public void aCursorResumesWithTheForwardedRowsAfterIt() {
     List<String> rows = rows();
     MissionStatusQuery query = over(String.join("", rows));
-    StreamScope scope = StreamScope.mission(PortFixtures.ALPHA, new org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory("kitty-specs/resume"));
+    StreamScope scope = StreamScope.mission(PortFixtures.ALPHA);
 
     // After row 3 (k = 3) and after the skipped row 5 (k = 5): each resumes with the forwarded rows after it.
     ChangeBatch afterThree = query.changesSince(scope, Optional.of(cursorAfterRow(rows, 3)));
@@ -107,7 +107,7 @@ public class Ac3ResumeAndBatchTest {
     List<String> rows = rows();
     MissionStatusQuery query = over(String.join("", rows));
 
-    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA, new org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory("kitty-specs/resume")), Optional.empty());
+    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.empty());
 
     assertThat(batch.changes()).as("a connection without a cursor is live only").isEmpty();
     assertThat(batch.cursor()).as("it starts at the current tip").isEqualTo(cursorAfterRow(rows, 7));
@@ -120,7 +120,7 @@ public class Ac3ResumeAndBatchTest {
     StreamCursor start = cursorAfterRow(rows, before);
     MissionStatusQuery query = over(String.join("", rows));
 
-    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA, new org.speckitty.missionstatus.application.query.port.in.dto.MissionDirectory("kitty-specs/resume")), Optional.of(start));
+    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.of(start));
 
     assertThat(batch.changes()).extracting(Ac3ResumeAndBatchTest::eventId).as("K forwarded rows, in log order, none missing or repeated").containsExactly(id(4), id(6), id(7));
     assertThat(batch.changes()).extracting(Change::cursor).containsExactly(cursorAfterRow(rows, 4), cursorAfterRow(rows, 6), cursorAfterRow(rows, 7));

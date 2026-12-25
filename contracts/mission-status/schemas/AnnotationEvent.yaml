@@ -17,12 +17,11 @@ required:
 properties:
   missionId:
     $ref: MissionId.yaml
-    description: The identity of the Mission whose log carried the row, from the Mission's metadata.
+    description: The identity of the Mission whose log carried the row, the id its ledger is kept under in the service's storage; never aggregate_id.
     x-derived:
-      rule: The Mission's id, whichever row the event came from - on a scoped stream the missionId asked for (its log's rows name no other, spec-kitty-events#404), on the unscoped stream the mission_id of the meta.json the listing read; aggregate_id is never used.
+      rule: The id of the storage folder that holds the Mission's ledger (spec-kitty-events#418); on a scoped stream the missionId asked for. A row naming another Mission ends the Mission on the stream (mission_id_mismatch) and is not sent.
       inputs:
-        - path: src/specify_cli/mission_metadata.py
-          symbol: load_meta
+        - MissionHead.missionId
   eventId:
     type: string
     pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'

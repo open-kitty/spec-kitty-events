@@ -39,7 +39,7 @@
         {
           "id": "stream-negative",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&missionDirectory=kitty-specs/interleaved-alpha&streamCursor=-1:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=-1:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 400,
           "expectedProblemCode": "negative",
           "expectedContentType": "application/problem+json",
@@ -50,7 +50,7 @@
         {
           "id": "stream-misaligned",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&missionDirectory=kitty-specs/interleaved-alpha&streamCursor=5:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=5:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 400,
           "expectedProblemCode": "misaligned",
           "expectedContentType": "application/problem+json",
@@ -72,7 +72,7 @@
         {
           "id": "stream-out-of-range",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&missionDirectory=kitty-specs/interleaved-alpha&streamCursor=3555:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=3555:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 409,
           "expectedProblemCode": "out_of_range",
           "expectedContentType": "application/problem+json",
@@ -83,7 +83,7 @@
         {
           "id": "stream-content-mismatch",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&missionDirectory=kitty-specs/interleaved-alpha&streamCursor=487:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=487:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 409,
           "expectedProblemCode": "content_mismatch",
           "expectedContentType": "application/problem+json",
@@ -94,7 +94,7 @@
         {
           "id": "stream-unknown-mission",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J09000000000000000000009&missionDirectory=kitty-specs/absent",
+          "path": "/api/v1/events?missionId=01J09000000000000000000009",
           "expectedStatus": 404,
           "expectedProblemCode": "unknown_mission",
           "expectedContentType": "application/problem+json",
@@ -156,7 +156,7 @@
         {
           "id": "research-wp-history",
           "method": "GET",
-          "path": "/api/v1/missions/01J38000000000000000000001/work-packages/WP01/history?missionDirectory=kitty-specs/research-inquiry-mission",
+          "path": "/api/v1/missions/01J38000000000000000000001/work-packages/WP01/history",
           "expectedStatus": 200,
           "expectedGolden": "tree:history/WP01.json",
           "expectedContentType": "application/json"
@@ -172,7 +172,7 @@
         {
           "id": "stream-append-one-row",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J38000000000000000000001&missionDirectory=kitty-specs/research-inquiry-mission",
+          "path": "/api/v1/events?missionId=01J38000000000000000000001",
           "expectedStatus": 200,
           "expectedGolden": "smoke:stream-append-one-row.frame",
           "expectedContentType": "text/event-stream",
@@ -180,7 +180,7 @@
             "Accept": "text/event-stream"
           },
           "stream": {
-            "file": "kitty-specs/research-inquiry-mission/status.events.jsonl",
+            "file": "kitty-events/01J38000000000000000000001/status.events.jsonl",
             "append": "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:07:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/044-crossroads/mission-type/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"}, \"event_id\": \"01JRSRCH000000000000000008\", \"evidence\": null, \"execution_mode\": \"worktree\", \"force\": false, \"from_lane\": null, \"mission_slug\": \"044-research-inquiry\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"investigating\", \"wp_id\": \"WP03\"}\n",
             "expectedEventId": "5280:ae89a93342ca329d5e67b491c62ed018386089503e41591ec80abd4eae2b4fdd"
           }
@@ -216,7 +216,7 @@
         {
           "id": "lifecycle-only-mission-history",
           "method": "GET",
-          "path": "/api/v1/missions/01J1000000000000000000000A/history?missionDirectory=kitty-specs/lifecycle-only-mission",
+          "path": "/api/v1/missions/01J1000000000000000000000A/history",
           "expectedStatus": 200,
           "expectedGolden": "tree:mission-history.json",
           "expectedContentType": "application/json"
@@ -294,7 +294,7 @@
         {
           "id": "events12-mission-history",
           "method": "GET",
-          "path": "/api/v1/missions/01J38000000000000000000003/history?missionDirectory=kitty-specs/mixed-log",
+          "path": "/api/v1/missions/01J38000000000000000000003/history",
           "expectedStatus": 422,
           "expectedProblemCode": "EVENTS_12_LOG",
           "expectedContentType": "application/problem+json"
@@ -302,7 +302,7 @@
         {
           "id": "events12-wp-history",
           "method": "GET",
-          "path": "/api/v1/missions/01J38000000000000000000003/work-packages/WP01/history?missionDirectory=kitty-specs/mixed-log",
+          "path": "/api/v1/missions/01J38000000000000000000003/work-packages/WP01/history",
           "expectedStatus": 422,
           "expectedProblemCode": "EVENTS_12_LOG",
           "expectedContentType": "application/problem+json"
@@ -310,7 +310,7 @@
         {
           "id": "events12-stream",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J38000000000000000000003&missionDirectory=kitty-specs/mixed-log",
+          "path": "/api/v1/events?missionId=01J38000000000000000000003",
           "expectedStatus": 422,
           "expectedProblemCode": "EVENTS_12_LOG",
           "expectedContentType": "application/problem+json",

@@ -26,10 +26,10 @@ class RecordingAllowlistAccessTest {
   @BeforeEach
   void setUp() throws IOException {
     recorder = new RecordingAllowlistAccess(root);
-    write("kitty-specs/m-01ABCDEF/status.events.jsonl", "{}\n");
-    write("kitty-specs/m-01ABCDEF/meta.json", "{}");
-    write("kitty-specs/m-01ABCDEF/tasks/WP01.md", "secret frontmatter");
-    write(".worktrees/m-01ABCDEF-coord/kitty-specs/m-01ABCDEF/meta.json", "{}");
+    write("01J01000000000000000000001/status.events.jsonl", "{}\n");
+    write("01J01000000000000000000001/meta.json", "{}");
+    write("01J01000000000000000000001/tasks/WP01.md", "secret frontmatter");
+    write(".worktrees/m-01ABCDEF-coord/01J01000000000000000000001/meta.json", "{}");
     write("config.toml", "token = 1");
   }
 
@@ -49,16 +49,16 @@ class RecordingAllowlistAccessTest {
 
   @Test
   void aReadOfTheLedgerIsRecordedAsAClassifiedReadAndThroughTheSeamReallyReads() throws IOException {
-    assertThat(readAll(root.resolve("kitty-specs/m-01ABCDEF/status.events.jsonl"))).isEqualTo("{}\n");
+    assertThat(readAll(root.resolve("01J01000000000000000000001/status.events.jsonl"))).isEqualTo("{}\n");
     assertThat(recorder.accesses())
-        .containsExactly(new Access(PathClass.LEDGER, "kitty-specs/m-01ABCDEF/status.events.jsonl", OpenMode.READ));
+        .containsExactly(new Access(PathClass.LEDGER, "01J01000000000000000000001/status.events.jsonl", OpenMode.READ));
     assertThat(recorder.violations()).isEmpty();
   }
 
   @Test
   void theAccessIsRecordedBeforeTheOperatingSystemAnswersSoASwallowedFailureIsStillOnTheRecord() {
     recorder.failWhen(access -> access.pathClass() == PathClass.LEDGER, () -> new AccessDeniedException("injected"));
-    Path ledger = root.resolve("kitty-specs/m-01ABCDEF/status.events.jsonl");
+    Path ledger = root.resolve("01J01000000000000000000001/status.events.jsonl");
     try {
       recorder.openRead(ledger);
     } catch (IOException swallowed) {
@@ -71,27 +71,27 @@ class RecordingAllowlistAccessTest {
   @Test
   void aFaultThatNamesNoPathNeverCarriesOneIntoTheRecord() {
     recorder.failWhen(access -> true, () -> new IOException("injected"));
-    assertThatThrownBy(() -> recorder.stat(root.resolve("kitty-specs"), true)).isInstanceOf(IOException.class).hasMessage("injected");
+    assertThatThrownBy(() -> recorder.stat(root.resolve("01J01000000000000000000001"), true)).isInstanceOf(IOException.class).hasMessage("injected");
     assertThat(recorder.accesses().toString()).doesNotContain(root.toString());
   }
 
   @Test
   void positiveControlAReadOfATaskFileIsRecordedAsAViolation() throws IOException {
-    readAll(root.resolve("kitty-specs/m-01ABCDEF/tasks/WP01.md"));
+    readAll(root.resolve("01J01000000000000000000001/tasks/WP01.md"));
     assertThat(recorder.violations()).hasSize(1);
-    assertThat(recorder.violations().get(0).access().path()).isEqualTo("kitty-specs/m-01ABCDEF/tasks/WP01.md");
+    assertThat(recorder.violations().get(0).access().path()).isEqualTo("01J01000000000000000000001/tasks/WP01.md");
   }
 
   @Test
   void aListingAndAStatAreRecordedWithTheirOwnModes() throws IOException {
-    recorder.listNames(root.resolve("kitty-specs"));
-    recorder.stat(root.resolve("kitty-specs/m-01ABCDEF"), false);
+    recorder.listNames(root);
+    recorder.stat(root.resolve("01J01000000000000000000001"), false);
     recorder.realPath(root);
     assertThat(recorder.accesses())
         .containsExactly(
-            new Access(PathClass.SPECS_DIR, "kitty-specs", OpenMode.LIST),
-            new Access(PathClass.MISSION_DIR, "kitty-specs/m-01ABCDEF", OpenMode.STAT),
-            new Access(PathClass.PROJECT_ROOT, "", OpenMode.REALPATH));
+            new Access(PathClass.STORAGE_DIR, "", OpenMode.LIST),
+            new Access(PathClass.MISSION_DIR, "01J01000000000000000000001", OpenMode.STAT),
+            new Access(PathClass.STORAGE_DIR, "", OpenMode.REALPATH));
     assertThat(recorder.violations()).isEmpty();
     recorder.clear();
     assertThat(recorder.accesses()).isEqualTo(List.of());

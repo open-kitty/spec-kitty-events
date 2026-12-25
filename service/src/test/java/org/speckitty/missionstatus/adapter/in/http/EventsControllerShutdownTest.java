@@ -36,7 +36,7 @@ class EventsControllerShutdownTest {
         new EventsController(spy, MissionStatusApplicationJson.mapper(), LeakPatternsFile.load(), diagnostic -> {}, Duration.ofMinutes(10), 128);
 
     controller.endStreams();
-    controller.events(Rows.ALPHA_ID, "kitty-specs/alpha", null, null, new MockHttpServletRequest("GET", "/api/v1/events"), new MockHttpServletResponse());
+    controller.events(Rows.ALPHA_ID, null, null, new MockHttpServletRequest("GET", "/api/v1/events"), new MockHttpServletResponse());
 
     long deadline = System.nanoTime() + BOUND.toNanos();
     while (spy.openSubscriptions() > 0 && System.nanoTime() < deadline) {

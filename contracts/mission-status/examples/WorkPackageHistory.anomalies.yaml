@@ -39,6 +39,10 @@ records:
   fromState: null
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: null
   reviewVerdict: null
   toState: proposed
@@ -56,6 +60,10 @@ records:
   fromState: proposed
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: null
   reviewVerdict: null
   toState: investigating
@@ -73,6 +81,10 @@ records:
   fromState: investigating
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: null
   reviewVerdict: null
   toState: accepted
@@ -90,6 +102,10 @@ records:
   fromState: investigating
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: null
   reviewVerdict: null
   toState: rejected
@@ -107,6 +123,10 @@ records:
   fromState: challenged
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: operator override
   reviewVerdict: null
   toState: investigating
@@ -124,6 +144,10 @@ records:
   fromState: proposed
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: null
   reviewVerdict: null
   toState: rejected
@@ -141,6 +165,10 @@ records:
   fromState: null
   kind: transition
   policyMetadata: null
+  evidence: null
+  reviewRef: null
+  reviewResult: null
+  executionMode: worktree
   reason: null
   reviewVerdict: null
   toState: proposed

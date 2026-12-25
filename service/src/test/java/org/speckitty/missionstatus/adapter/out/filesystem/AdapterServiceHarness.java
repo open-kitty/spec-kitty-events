@@ -47,20 +47,13 @@ final class AdapterServiceHarness {
 
   // ---- tree builders ----------------------------------------------------------------------------------------------------------
 
-  /** A healthy project: configuration slug, metadata and a {@code .git/HEAD} on {@code main}. */
-  static void healthyProject(Path root) {
-    write(root.resolve(".kittify/config.yaml"), "project:\n  slug: fixture-project\n");
-    write(root.resolve(".kittify/metadata.yaml"), "spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n");
-    write(root.resolve(".git/HEAD"), "ref: refs/heads/main\n");
-  }
-
-  /** A Mission directory with {@code meta.json} and (when {@code ledger} is not null) a ledger. */
+  /**
+   * A Mission of the storage directory {@code root}: its folder {@code <root>/<id>} and its ledger (empty when {@code ledger} is null;
+   * spec-kitty-events#418). {@code name} and {@code createdAt} are the test's own and are stored nowhere.
+   */
   static Path mission(Path root, String name, String id, String createdAt, String ledger) {
-    Path dir = root.resolve("kitty-specs").resolve(name);
-    write(dir.resolve("meta.json"), Rows.meta(id, name, createdAt));
-    if (ledger != null) {
-      write(dir.resolve("status.events.jsonl"), ledger);
-    }
+    Path dir = root.resolve(id);
+    write(dir.resolve("status.events.jsonl"), ledger == null ? "" : ledger);
     return dir;
   }
 

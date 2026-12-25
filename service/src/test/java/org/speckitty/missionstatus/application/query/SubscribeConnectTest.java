@@ -61,7 +61,7 @@ class SubscribeConnectTest {
     StreamRefused refused = refusal(fx, Directories.scope(ALPHA), Optional.empty());
 
     assertThat(refused.kind()).isEqualTo(StreamRefused.Kind.UNKNOWN_MISSION);
-    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.PATH_REFUSED, Diagnostic.NONE, null));
+    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.PATH_REFUSED, MID8_ALPHA, null));
   }
 
   @Test
@@ -70,29 +70,6 @@ class SubscribeConnectTest {
     fx.source.inject("beta", Op.STAMP, SourceFault.Kind.VANISHED);
 
     assertThat(refusal(fx, Directories.scope(BETA), Optional.empty()).kind()).isEqualTo(StreamRefused.Kind.UNKNOWN_MISSION);
-    assertThat(fx.handles.diagnostics()).isEmpty();
-  }
-
-  @Test
-  void aKnownMissionIsFoundEvenWhenAnotherMissionHasAnUnusableMeta() {
-    Fx fx = new Fx(StreamFx.twoMissions());
-    fx.source.inject("beta", Op.META, SourceFault.Kind.META_UNPARSEABLE);
-
-    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.empty())) {
-      StreamFx.assertIdle(subscription);
-    }
-    assertThat(fx.handles.diagnostics()).isEmpty();
-  }
-
-  @Test
-  void s2AScopedConnectReadsNoMetaJsonSoAnUnusableOneDoesNotStopIt() {
-    // #404: the per-Mission routes read no meta.json; the log's rows say whose it is
-    Fx fx = new Fx(StreamFx.twoMissions());
-    fx.source.inject("alpha", Op.META, SourceFault.Kind.META_UNPARSEABLE);
-
-    try (var subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.empty())) {
-      assertThat(subscription).isNotNull();
-    }
     assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
@@ -380,7 +357,7 @@ class SubscribeConnectTest {
   @Test
   void anUnscopedConnectLeavesOutAMissionThatCannotBeReadWritesOneDiagnosticAndStillReturns() throws Exception {
     Fx fx = new Fx(StreamFx.twoMissions());
-    fx.source.inject("alpha", Op.META, SourceFault.Kind.META_UNPARSEABLE);
+    fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.LEDGER_UNREADABLE);
 
     try (Subscription subscription = fx.service.subscribe(StreamScope.all(), Optional.empty())) {
       fx.source.appendLedger("alpha", Rows.status(Rows.id(7), Fx.T2, "WP01", "in_progress", "for_review"));
@@ -389,31 +366,31 @@ class SubscribeConnectTest {
 
       assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(subscription)))).as("only the readable Mission is watched").containsExactly(Rows.id(51));
     }
-    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.META_UNPARSEABLE, Diagnostic.NONE, null));
+    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNREADABLE, Rows.ALPHA_ID.substring(0, 8), null));
   }
 
   @Test
   void anUnscopedConnectReportsTheRowOfEachKindOfFaultOnce() {
     Fx fx = new Fx(StreamFx.twoMissions());
-    fx.source.inject("alpha", Op.META, SourceFault.Kind.PATH_REFUSED);
-    fx.source.inject("beta", Op.META, SourceFault.Kind.VANISHED);
-
-    fx.service.subscribe(StreamScope.all(), Optional.empty()).close();
-
-    assertThat(fx.handles.diagnostics())
-        .containsExactly(new Diagnostic(DiagnosticCode.PATH_REFUSED, Diagnostic.NONE, null), new Diagnostic(DiagnosticCode.MISSION_VANISHED, Diagnostic.NONE, null));
-  }
-
-  @Test
-  void anUnscopedConnectReportsADirectoryFaultAndALedgerThatVanished() {
-    Fx fx = new Fx(StreamFx.twoMissions());
-    fx.source.inject("alpha", Op.META, SourceFault.Kind.DIR_UNREADABLE);
+    fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.PATH_REFUSED);
     fx.source.inject("beta", Op.STAMP, SourceFault.Kind.VANISHED);
 
     fx.service.subscribe(StreamScope.all(), Optional.empty()).close();
 
     assertThat(fx.handles.diagnostics())
-        .containsExactly(new Diagnostic(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null), new Diagnostic(DiagnosticCode.MISSION_VANISHED, MID8_BETA, null));
+        .containsExactly(new Diagnostic(DiagnosticCode.PATH_REFUSED, MID8_ALPHA, null), new Diagnostic(DiagnosticCode.MISSION_VANISHED, MID8_BETA, null));
+  }
+
+  @Test
+  void anUnscopedConnectReportsADirectoryFaultAndALedgerThatVanished() {
+    Fx fx = new Fx(StreamFx.twoMissions());
+    fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.DIR_UNREADABLE);
+    fx.source.inject("beta", Op.STAMP, SourceFault.Kind.VANISHED);
+
+    fx.service.subscribe(StreamScope.all(), Optional.empty()).close();
+
+    assertThat(fx.handles.diagnostics())
+        .containsExactly(new Diagnostic(DiagnosticCode.MISSION_DIR_UNREADABLE, MID8_ALPHA, null), new Diagnostic(DiagnosticCode.MISSION_VANISHED, MID8_BETA, null));
   }
 
   @Test

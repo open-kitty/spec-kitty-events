@@ -5,6 +5,20 @@ description: >-
   carries a definition and open state names and folds by record-level continuity only (a log with a row
   without a definition was written for Events 12 and is refused as a whole, EVENTS_12_LOG). The
   record is the row's: Events records and does not adjudicate (open-kitty/wayfinder ADR-0008 §3).
+  The members Core's integrity and consolidation checks read are served as written (spec-kitty-events#411):
+  evidence, reviewRef, reviewResult and executionMode. Redaction is value by value (Operator ruling of
+  25 December 2026, "Redact the value"): in a human text value a host path is replaced by `[path]` and an
+  e-mail address by `[email]`, and a value a secret-shaped text is left in is served as null; the rest of
+  the record is served, and no record is refused for a leftover secret. In evidence and reviewResult,
+  which Core populates, a member is left out, at any depth, whatever its value, when its name holds
+  secret-shaped text (Operator decision of 25 December 2026, "Drop secret-named members") or denotes a
+  credential (Operator decision of 26 December 2026, "Also drop secret-ish names"). The name is cut into
+  segments at every character that is neither a letter nor a digit and at camelCase boundaries (APIKey
+  is API Key), compared in lower case; it denotes a credential when its last segment is password,
+  passwd, secret, token, apikey, credential or credentials, or its last two segments are api key,
+  private key, access key, client secret or auth token. So password, api_key, apiKey, clientSecret,
+  private_key and AUTH_TOKEN are left out, and token_count, api_key_present, secret_santa and tokens_used
+  are served. Other member names are served as written.
 type: object
 additionalProperties: false
 required:
@@ -19,6 +33,10 @@ required:
   - reason
   - reviewVerdict
   - policyMetadata
+  - evidence
+  - reviewRef
+  - reviewResult
+  - executionMode
 properties:
   kind:
     type: string
@@ -87,7 +105,7 @@ properties:
       row with a null or blank reason is served and folded like any other, never dropped or reported
       (Operator ruling of 25 December 2026). Human text. A host
       path inside it is replaced by `[path]` and an e-mail address by `[email]`; only the matching text
-      is replaced.
+      is replaced. A reason a secret-shaped text is left in is served as null.
     x-source:
       path: src/spec_kitty_events/diary.py
       symbol: StatusEvent.reason
@@ -109,8 +127,54 @@ properties:
     description: >-
       The row's policy_metadata when it is a JSON object, or null. Served as written, except that each
       text value inside it is human text: a host path is replaced by `[path]` and an e-mail address by
-      `[email]`. Its member names are served as written, unredacted: an accepted risk (Operator
+      `[email]`, and a value a secret-shaped text is left in is served as null. Its member names are served as written, unredacted: an accepted risk (Operator
       decision of 24 December 2026), so a name that holds a path or an address reaches the client.
     x-source:
       path: src/spec_kitty_events/diary.py
       symbol: StatusEvent.policy_metadata
+  evidence:
+    type:
+      - object
+      - 'null'
+    description: >-
+      The row's evidence as written when it is a JSON object (Core's done evidence: the review, the
+      repositories and the verification it records), or null when the row has none or another value. Each
+      text value inside it is human text, redacted value by value as the record's description says. A
+      member whose name holds secret-shaped text or denotes a credential (the record's description gives
+      the rule) is left out, at any depth; other member names are served as written.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.evidence
+  reviewRef:
+    type:
+      - string
+      - 'null'
+    description: >-
+      The row's review_ref as written when it is text (Core writes it on a rework edge), or null. Human text,
+      redacted as the record's description says.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.review_ref
+  reviewResult:
+    type:
+      - object
+      - 'null'
+    description: >-
+      The row's whole review_result as written when it is a JSON object, or null (reviewVerdict is its
+      verdict). Each text value inside it is human text, redacted value by value. A member whose name holds
+      secret-shaped text or denotes a credential (the record's description gives the rule) is left out, at
+      any depth; other member names are served as written.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.review_result
+  executionMode:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    description: >-
+      The row's execution_mode as written when it is text (Core writes worktree or direct_repo; Events does
+      not check it against a vocabulary), or null when it is not text or not clean.
+    x-source:
+      path: src/spec_kitty_events/diary.py
+      symbol: StatusEvent.execution_mode

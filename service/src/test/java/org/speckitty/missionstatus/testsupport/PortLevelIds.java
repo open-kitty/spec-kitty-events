@@ -30,7 +30,7 @@ public final class PortLevelIds {
    */
   public static final List<String> FR013_GROUPS =
       List.of(
-          "AC-2a/interleaved", "AC-2a/lifecycle-only", "AC-2a/no-ledger", "AC-2a/log-truncated", "AC-2a/crlf-and-listing",
+          "AC-2a/interleaved", "AC-2a/lifecycle-only", "AC-2a/log-truncated", "AC-2a/crlf-and-listing",
           "AC-2b", "AC-5a", "AC-5c", "AC-3g", "AC-3i",
           "AC-4a/L1", "AC-4a/L3a", "AC-4a/L3b", "AC-4a/L4", "AC-4a/L4b");
 

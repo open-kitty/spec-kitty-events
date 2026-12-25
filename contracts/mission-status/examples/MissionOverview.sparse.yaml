@@ -1,11 +1,5 @@
 missionId: 01JZBB3C4D5E6F7G8H9JKMNPQS
 mid8: 01JZBB3C
-slug: example-mission-01JZBB3C
-friendlyName: Example Mission Beta
-displayNumber: null
-missionType: null
-targetBranch: main
-createdAt: '2026-09-21T09:00:00+02:00'
 ledger: read
 workPackages: []
 stateCounts: {}

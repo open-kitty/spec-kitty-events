@@ -15,8 +15,7 @@ class FixtureFactoryTest {
 
   private static FixtureSpec spec() {
     return FixtureSpec.of(
-        FixtureSpec.Mission.of("alpha", Rows.meta(Rows.ALPHA_ID, "alpha", "2026-09-02T10:00:00+00:00"), Rows.status("e1", "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")),
-        FixtureSpec.Mission.of("broken", "{", null));
+        FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, Rows.status("e1", "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
   }
 
   @Test
@@ -33,8 +32,8 @@ class FixtureFactoryTest {
   void theRecorderAndTheExecutorAreReachableOnlyThroughTheHandles() {
     FixtureFactory.Built built = FixtureFactory.build(spec());
 
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> built.query().missions(new PageRequest(null, null))).isNotNull();
-    assertThat(built.handles().diagnostics()).extracting(d -> d.code()).containsExactly(DiagnosticCode.META_UNPARSEABLE);
+    assertThat(built.query().missions(new PageRequest(null, null)).items()).hasSize(1);
+    assertThat(built.handles().diagnostics()).isEmpty();
     assertThat(built.diagnostics()).isEqualTo(built.handles().diagnostics());
     assertThat(built.handles().executor().liveTasks()).isZero();
     assertThat(built.handles().clock().instant()).isEqualTo(Instant.parse("2026-10-01T12:00:00Z"));

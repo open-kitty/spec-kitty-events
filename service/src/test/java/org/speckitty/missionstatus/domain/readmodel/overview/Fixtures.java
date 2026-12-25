@@ -6,7 +6,6 @@ import java.util.Map;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.DefinitionRef;
 import org.speckitty.missionstatus.domain.model.MissionId;
-import org.speckitty.missionstatus.domain.model.MissionMeta;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.WpState;
 
@@ -19,12 +18,13 @@ public final class Fixtures {
     return "01J0" + String.format("%022d", number);
   }
 
-  public static MissionMeta meta(int number, String createdAt) {
-    return new MissionMeta(new MissionId(ulid(number)), "mission-" + number, "Mission " + number, null, "software-dev", "main", createdAt);
+  /** The id of the Nth synthetic Mission (#418: a Mission is its id; no meta.json member is served). */
+  public static MissionId meta(int number, String createdAt) {
+    return new MissionId(ulid(number));
   }
 
-  public static MissionMeta meta(String slug, String friendly) {
-    return new MissionMeta(new MissionId(ulid(1)), slug, friendly, 12, "software-dev", "main", "2026-09-01T10:00:00Z");
+  public static MissionId meta(String slug, String friendly) {
+    return new MissionId(ulid(1));
   }
 
   public static final DefinitionRef DEFINITION = new DefinitionRef("research-inquiry", "charter:research-inquiry", "1");

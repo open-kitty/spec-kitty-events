@@ -11,15 +11,13 @@ import java.util.regex.Pattern;
 /**
  * The explicit read allowlist of the service (FR-010): the one test-visible constant that says which files are opened and which
  * directories are listed or stat-ed, plus the classification of a path into one of those classes. A path that is in no class is not on
- * the allowlist; a mode that is not read-only is on it for no class. The service reads a Mission's status log in the Mission directory
- * (one listed under {@code kitty-specs/}, or the one the caller names on a per-Mission route), and for the listing only it lists
- * {@code kitty-specs/} and reads each listed Mission's {@code meta.json}: a per-Mission route reads no {@code meta.json}
- * (spec-kitty-events#404, the log's rows say whose it is), and the listing's {@code kitty-specs/} enumeration is kept pending an
- * architectural decision (#404). It opens nothing else: never {@code tasks/*.md}, {@code spec.md}, {@code plan.md}, artifacts, WP frontmatter, {@code status.json},
- * {@code lanes.json}, a coordination worktree it finds by itself, or the personal {@code config.toml}. It resolves nothing of Core's
- * layout (Operator ruling of 25 December 2026, "The caller passes the ledger path").
+ * the allowlist; a mode that is not read-only is on it for no class. The service reads the ledgers of its configured storage directory
+ * (spec-kitty-events#418): it lists the storage directory for the Missions it holds, stats and resolves each Mission's folder, and reads
+ * each Mission's status ledger, {@code <storage>/<mission_id>/status.events.jsonl}. It opens nothing else: never a {@code meta.json},
+ * {@code kitty-specs/}, {@code tasks/*.md}, {@code spec.md}, {@code plan.md}, artifacts, WP frontmatter, {@code status.json},
+ * {@code lanes.json}, a coordination worktree or the personal {@code config.toml}. It resolves nothing of Core's layout.
  *
- * <p>Classification looks at the path relative to the project root, lexically; the callers pass paths composed under the root and never
+ * <p>Classification looks at the path relative to the storage directory, lexically; the callers pass paths composed under it and never
  * a resolved real path. A path with a {@code .} or {@code ..} segment is in no class.
  */
 public final class Allowlist {
@@ -43,17 +41,13 @@ public final class Allowlist {
     }
   }
 
-  /** A path class of the allowlist: where it sits relative to the project root, and which modes may touch it. */
+  /** A path class of the allowlist: where it sits relative to the storage directory, and which modes may touch it. */
   public enum PathClass {
-    /** The project root itself (its real path is the containment bound). */
-    PROJECT_ROOT(EnumSet.of(OpenMode.STAT, OpenMode.REALPATH)),
-    /** {@code kitty-specs/}: listed for the listing's Mission directory names (#404 carve-out). */
-    SPECS_DIR(EnumSet.of(OpenMode.STAT, OpenMode.LIST, OpenMode.REALPATH)),
-    /** A Mission directory, or a directory on the way to one: stat-ed and resolved only. */
+    /** The storage directory itself: listed for the Missions it holds; its real path is the containment bound. */
+    STORAGE_DIR(EnumSet.of(OpenMode.STAT, OpenMode.LIST, OpenMode.REALPATH)),
+    /** A Mission's folder, named by its id: stat-ed and resolved only. */
     MISSION_DIR(EnumSet.of(OpenMode.STAT, OpenMode.REALPATH)),
-    /** The Mission's {@code meta.json}: read by the listing only (#404). */
-    MISSION_META(EnumSet.of(OpenMode.READ, OpenMode.STAT)),
-    /** The Mission's status log {@code status.events.jsonl}. */
+    /** The Mission's status ledger {@code status.events.jsonl}. */
     LEDGER(EnumSet.of(OpenMode.READ, OpenMode.STAT));
 
     private final Set<OpenMode> modes;
@@ -72,24 +66,21 @@ public final class Allowlist {
   /** One line of the allowlist as the README states it: the class, its path pattern, and what it is read for. */
   public record Entry(PathClass pathClass, String pattern, String purpose) {}
 
-  /** The allowlist: the two files read, then the listing. The README's fenced list equals {@link #PATTERNS}. */
+  /** The allowlist: the file read, then the listing. The README's fenced list equals {@link #PATTERNS}. */
   public static final List<Entry> ENTRIES =
       List.of(
-          new Entry(PathClass.LEDGER, "<mission-dir>/status.events.jsonl", "the status log of the Mission directory"),
-          new Entry(PathClass.MISSION_META, "<mission-dir>/meta.json", "the Mission's identity as created, read by the listing only"),
-          new Entry(PathClass.SPECS_DIR, "kitty-specs/ (names only)", "the Mission directories the listing names (kept pending an architectural decision, #404)"));
+          new Entry(PathClass.LEDGER, "<storage>/<mission_id>/status.events.jsonl", "the status ledger of a Mission"),
+          new Entry(PathClass.STORAGE_DIR, "<storage>/ (names only)", "the Missions whose ledger the storage directory holds"));
 
   /** The path patterns of {@link #ENTRIES}, in order: the form the README parity test compares. */
   public static final List<String> PATTERNS = ENTRIES.stream().map(Entry::pattern).toList();
 
-  private static final String DIR = "[^/]+(?:/[^/]+)*";
+  private static final String ID = "[0-9A-HJKMNP-TV-Z]{26}";
   private static final List<ClassPattern> CLASSIFIERS =
       List.of(
-          new ClassPattern(PathClass.PROJECT_ROOT, ""),
-          new ClassPattern(PathClass.SPECS_DIR, "kitty-specs"),
-          new ClassPattern(PathClass.MISSION_META, DIR + "/meta\\.json"),
-          new ClassPattern(PathClass.LEDGER, DIR + "/status\\.events\\.jsonl"),
-          new ClassPattern(PathClass.MISSION_DIR, DIR));
+          new ClassPattern(PathClass.STORAGE_DIR, ""),
+          new ClassPattern(PathClass.LEDGER, ID + "/status\\.events\\.jsonl"),
+          new ClassPattern(PathClass.MISSION_DIR, ID));
 
   private static final String OUTSIDE = "<outside>/";
 
@@ -105,7 +96,7 @@ public final class Allowlist {
   public static Optional<PathClass> classify(Path root, Path path) {
     String relative = describe(root, path);
     if (relative.startsWith(OUTSIDE)) {
-      // nothing outside the project root is read
+      // nothing outside the storage directory is read
       return Optional.empty();
     }
     for (String segment : relative.split("/", -1)) {
@@ -122,7 +113,7 @@ public final class Allowlist {
   }
 
   /**
-   * The path as the records show it: relative to the project root with {@code /} separators ({@code ""} for the root), or
+   * The path as the records show it: relative to the storage directory with {@code /} separators ({@code ""} for the root), or
    * {@code <outside>/<file name>} for a path outside it. Never an absolute path.
    */
   public static String describe(Path root, Path path) {

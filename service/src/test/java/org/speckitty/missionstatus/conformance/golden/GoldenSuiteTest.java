@@ -39,8 +39,8 @@ class GoldenSuiteTest {
   private static final Map<String, Integer> CLASS_FLOORS =
       Map.ofEntries(
           Map.entry("interleaved", 1), Map.entry("referenced", 7), Map.entry("lifecycle-only", 1),
-          Map.entry("no-ledger", 1), Map.entry("log-truncated", 1), Map.entry("malformed-rows", 11), Map.entry("torn-final-line", 2), Map.entry("crlf-and-listing", 2),
-          Map.entry("projection", 3), Map.entry("secret-canaries", 1), Map.entry("symlink", 3));
+          Map.entry("log-truncated", 1), Map.entry("malformed-rows", 11), Map.entry("torn-final-line", 2), Map.entry("crlf-and-listing", 2),
+          Map.entry("projection", 3), Map.entry("secret-canaries", 1), Map.entry("symlink", 2));
 
   /** The one fixture whose Java outcome differs from the golden on purpose (DD-79 family; spec L4b): an unterminated but valid last line. */
 
@@ -90,9 +90,6 @@ class GoldenSuiteTest {
   @Test
   void aRefusalFixtureWasRefusedWithTheCodeItsExceptionClassImplies() {
     Map<String, DiagnosticCode> expectedMissions = new TreeMap<>();
-    expectedMissions.put("malformed-rows/empty-meta", DiagnosticCode.META_UNPARSEABLE);
-    expectedMissions.put("malformed-rows/malformed-meta", DiagnosticCode.META_UNPARSEABLE);
-    expectedMissions.put("malformed-rows/non-utf8-meta", DiagnosticCode.META_UNPARSEABLE);
     expectedMissions.put("malformed-rows/profile-source-null-mismatch", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/profile-source-unknown", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/non-string-annotation-wp-id", DiagnosticCode.LEDGER_UNPARSEABLE);

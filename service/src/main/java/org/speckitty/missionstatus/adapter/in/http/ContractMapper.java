@@ -25,7 +25,7 @@ final class ContractMapper {
 
   static org.speckitty.missionstatus.adapter.in.http.model.MissionOverview overview(MissionOverview item) {
     return new org.speckitty.missionstatus.adapter.in.http.model.MissionOverview(
-        // MissionHead's members, then MissionIdentity's (the meta.json members only the listing serves, #404)
+        // MissionHead's members only: nothing is read from meta.json (#418)
         item.missionId().value(),
         item.mid8(),
         org.speckitty.missionstatus.adapter.in.http.model.MissionOverview.LedgerEnum.fromValue(item.ledger().wire()),
@@ -34,16 +34,10 @@ final class ContractMapper {
         item.wpTotal(),
         item.lastTransitionEventId(),
         item.transitionCount(),
-        item.streamCursor() == null ? null : new StreamCursor(item.streamCursor().offset(), item.streamCursor().invariant()),
-        item.slug(),
-        item.friendlyName(),
-        item.displayNumber(),
-        item.missionType(),
-        item.targetBranch(),
-        item.createdAt());
+        item.streamCursor() == null ? null : new StreamCursor(item.streamCursor().offset(), item.streamCursor().invariant()));
   }
 
-  private static WorkPackageSummary workPackage(WorkPackageState wp) {
+  static WorkPackageSummary workPackage(WorkPackageState wp) {
     DefinitionReference definition =
         wp.definition() == null ? null : new DefinitionReference(wp.definition().lifecycleId(), wp.definition().definitionRef(), wp.definition().revision());
     return new WorkPackageSummary(wp.wpId(), wp.state(), definition, wp.lastEventId(), wp.lastTransitionAt());

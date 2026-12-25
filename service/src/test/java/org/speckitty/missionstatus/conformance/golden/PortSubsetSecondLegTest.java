@@ -83,7 +83,7 @@ class PortSubsetSecondLegTest {
 
     assertThat(memory.fixtureTypes()).containsExactly(FixtureFactory.Built.class);
     assertThat(filesystem.fixtureTypes()).containsExactly(FilesystemFixtureFactory.Built.class);
-    for (String id : List.of("AC-2a/interleaved", "AC-2a/lifecycle-only", "AC-2a/no-ledger", "AC-2a/log-truncated", "AC-2a/crlf-and-listing", "AC-2b/page-size-one", "AC-4a/L4", "AC-3g/resume-after-k")) {
+    for (String id : List.of("AC-2a/interleaved", "AC-2a/lifecycle-only", "AC-2a/log-truncated", "AC-2a/crlf-and-listing", "AC-2b/page-size-one", "AC-4a/L4", "AC-3g/resume-after-k")) {
       assertThat(filesystem.opened().get(id)).as(id + " opened a filesystem fixture").isPositive();
       assertThat(memory.opened().get(id)).as(id + " opened an in-memory fixture").isPositive();
     }
@@ -98,7 +98,7 @@ class PortSubsetSecondLegTest {
     List<Entry> entries = PortLevelIds.load();
 
     assertThat(PortLevelIds.unmetFloorGroups(entries)).as("the FR-013 floor").isEmpty();
-    assertThat(PortLevelIds.ids(entries)).contains("AC-2a/interleaved", "AC-2a/lifecycle-only", "AC-2a/no-ledger", "AC-2a/log-truncated", "AC-2a/crlf-and-listing");
+    assertThat(PortLevelIds.ids(entries)).contains("AC-2a/interleaved", "AC-2a/lifecycle-only", "AC-2a/log-truncated", "AC-2a/crlf-and-listing");
     assertThat(entries.size()).isGreaterThanOrEqualTo(PortLevelIds.FR013_GROUPS.size());
     assertThat(PortLevelIds.unmetFloorGroups(new ArrayList<>())).as("an emptied list leaves every group unmet").containsExactlyElementsOf(PortLevelIds.FR013_GROUPS);
   }

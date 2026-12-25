@@ -8,13 +8,13 @@ public final class InvalidPageCursor extends RuntimeException {
   /** Why the cursor was refused; for tests and diagnostics, never served. */
   public enum Reason {
     EMPTY,
-    NOT_V1,
+    /** Not of this cursor's version ({@code v2.}); a {@code v1.} cursor of the listing ordered by {@code createdAt} is one. */
+    WRONG_VERSION,
     TOO_LONG,
     NOT_BASE64,
     NOT_UTF8,
-    NO_SEPARATOR,
-    UNLISTED,
-    CREATED_AT_MISMATCH
+    /** The position is not a Mission id. */
+    UNLISTED
   }
 
   private final Reason reason;

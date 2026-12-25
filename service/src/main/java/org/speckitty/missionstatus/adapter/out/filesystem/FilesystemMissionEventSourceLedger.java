@@ -24,7 +24,9 @@ import org.speckitty.missionstatus.domain.model.TailClassification;
  * The byte-level half of the ledger: the stamp, the end position, the whole read and the window from an offset. It opens the ledger itself (one stat
  * without following a link, then a read-only open) so the stamp costs one stat and a backward scan over the final physical lines, and
  * every operation goes through the {@link AllowlistAccess} seam. A ledger that is a link, a directory or any non-regular entry, or that
- * the operating system will not open, is {@code LEDGER_UNREADABLE} (row L2); an absent ledger is a normal state (row L1).
+ * the operating system will not open, is {@code LEDGER_UNREADABLE} (row L2). An absent ledger is {@code VANISHED}: a Mission of the storage
+ * is a folder that holds its ledger (spec-kitty-events#418; the write service creates both with the Mission's first write), so a folder
+ * without one is no Mission (row L1).
  *
  * <p>The cursor invariant is the byte count and the SHA-256 of the last <em>terminated</em> line, a blank line included (DD-92).
  * Physical lines end at {@code \n} bytes only; a {@code \r} before it stays in the raw line (DD-85).
@@ -74,7 +76,7 @@ final class FilesystemMissionEventSourceLedger {
   LedgerEnd end(Path file) {
     Optional<Open> opened = open(file);
     if (opened.isEmpty()) {
-      return new LedgerEnd(0, EMPTY_DIGEST, LedgerStamp.of("absent"));
+      throw new SourceFault(Kind.VANISHED);
     }
     try (Open open = opened.get()) {
       long size = open.attributes().size();
@@ -92,7 +94,7 @@ final class FilesystemMissionEventSourceLedger {
   LedgerRead read(Path file) {
     Optional<Open> opened = open(file);
     if (opened.isEmpty()) {
-      return new LedgerRead(List.of(), TailClassification.NONE);
+      throw new SourceFault(Kind.VANISHED);
     }
     try (Open open = opened.get()) {
       LedgerLineDecoder.Decoded decoded = LedgerLineDecoder.decode(readFrom(open.channel(), 0, maxBytes));
@@ -110,7 +112,7 @@ final class FilesystemMissionEventSourceLedger {
   LedgerWindow window(Path file, long offset) {
     Optional<Open> opened = open(file);
     if (opened.isEmpty()) {
-      return new LedgerWindow(0, offset == 0, EMPTY_DIGEST, List.of(), TailClassification.NONE);
+      throw new SourceFault(Kind.VANISHED);
     }
     try (Open open = opened.get()) {
       long size = open.channel().size();

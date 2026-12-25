@@ -24,7 +24,7 @@ import org.speckitty.missionstatus.testsupport.Rows;
 public class Ac5ReductionTest {
 
   private static MissionOverview overview(MissionStatusQuery query, String slug) {
-    return query.missions(new PageRequest(null, null)).items().stream().filter(item -> item.slug().equals(slug)).findFirst().orElseThrow();
+    return query.missions(new PageRequest(null, null)).items().stream().filter(item -> org.speckitty.missionstatus.testsupport.Rows.nameOf(item.missionId().value()).equals(slug)).findFirst().orElseThrow();
   }
 
   private static Map<String, Integer> states(MissionOverview overview) {
@@ -33,7 +33,7 @@ public class Ac5ReductionTest {
 
   @PortLevelTest("AC-5a/alpha-sort-and-dedup")
   public void alphaReducesToTheOracleLanesAndCounts() {
-    MissionOverview alpha = overview(PortFixtures.open(PortFixtures.interleavedPair()), "interleaved-alpha");
+    MissionOverview alpha = overview(PortFixtures.open(PortFixtures.interleavedPair()), "alpha");
 
     // WP01: file order says blocked, (at, event_id) order says claimed (the blocked row then no longer continues the state in force). WP05: the duplicated event id keeps its canonical-minimum row (claimed at 11:00, the earlier at).
     assertThat(alpha.wpTotal()).isEqualTo(5);
@@ -50,7 +50,7 @@ public class Ac5ReductionTest {
 
   @PortLevelTest("AC-5a/beta-at-before-event-id")
   public void betaOrdersByAtBeforeEventId() {
-    MissionOverview beta = overview(PortFixtures.open(PortFixtures.interleavedPair()), "interleaved-beta");
+    MissionOverview beta = overview(PortFixtures.open(PortFixtures.interleavedPair()), "beta");
 
     // WP01 ends in for_review (the latest at) although an event with a larger id sorts earlier; WP02 ends in in_progress.
     assertThat(beta.wpTotal()).isEqualTo(2);
@@ -72,9 +72,9 @@ public class Ac5ReductionTest {
     MissionStatusQuery query = PortFixtures.open(FixtureSpec.of(PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, ledger)));
 
     // file order, every type (no list of forwarded types), nothing sorted by time or deduplicated; the lane row is not one of them
-    assertThat(query.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID))).extracting(MissionEvent::eventId).containsExactly(Rows.id(31), Rows.id(32), Rows.id(30));
-    assertThat(query.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)).getFirst().eventType()).isEqualTo("PlanCompleted");
-    assertThat(query.missionHistory(Rows.ALPHA_ID, Directories.of(Rows.ALPHA_ID)).getFirst().row()).containsEntry("event_type", "PlanCompleted");
+    assertThat(query.missionHistory(Rows.ALPHA_ID)).extracting(MissionEvent::eventId).containsExactly(Rows.id(31), Rows.id(32), Rows.id(30));
+    assertThat(query.missionHistory(Rows.ALPHA_ID).getFirst().eventType()).isEqualTo("PlanCompleted");
+    assertThat(query.missionHistory(Rows.ALPHA_ID).getFirst().row()).containsEntry("event_type", "PlanCompleted");
     // and the overview counts the lane row only
     assertThat(overview(query, "alpha").transitionCount()).isEqualTo(1);
   }
@@ -84,7 +84,7 @@ public class Ac5ReductionTest {
     MissionStatusQuery query = PortFixtures.open(PortFixtures.interleavedPair());
 
     // The reduction runs here with no Spring context: neither this class nor the service behind the port carries a Spring annotation.
-    assertThat(overview(query, "interleaved-alpha").transitionCount()).isEqualTo(6);
+    assertThat(overview(query, "alpha").transitionCount()).isEqualTo(6);
     for (Class<?> type : new Class<?>[] {Ac5ReductionTest.class, query.getClass()}) {
       assertThat(Arrays.stream(type.getAnnotations()).map(annotation -> annotation.annotationType().getName()))
           .as("annotations of %s", type.getSimpleName())
