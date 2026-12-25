@@ -1817,7 +1817,7 @@
       "path": "edge_cases/valid/wp_status_changed_approved_rewind.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Valid forced backward transition approved->planned per the review-rejection family; force=true with non-empty reason and review_ref omitted because review_ref is optional for forced family members.",
+      "notes": "Forced backward transition approved->planned with a non-empty reason and no review_ref. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
       "min_version": "3.0.0"
     },
     {
@@ -1857,7 +1857,7 @@
       "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition in_review->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 13.0.0. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
+      "notes": "Unforced backward transition in_review->planned with its evidence (review_ref) populated. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
       "min_version": "13.0.0"
     },
     {
@@ -1865,7 +1865,7 @@
       "path": "edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition in_progress->planned with its evidence (reason) populated. A core lane-machine edge: valid without force since 13.0.0. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
+      "notes": "Unforced backward transition in_progress->planned with its evidence (reason) populated. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
       "min_version": "13.0.0"
     },
     {
@@ -1881,7 +1881,7 @@
       "path": "edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition approved->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 13.0.0. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
+      "notes": "Unforced backward transition approved->planned with its evidence (review_ref) populated. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's. Before 13.0.0 the same payload was registered invalid under the id ending -invalid.",
       "min_version": "13.0.0"
     },
     {
@@ -1889,7 +1889,7 @@
       "path": "edge_cases/valid/wp_status_changed_forced_in_progress_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Valid forced backward transition in_progress->planned per the review-rejection family; force=true with non-empty reason and review_ref omitted because review_ref is optional for forced family members.",
+      "notes": "Forced backward transition in_progress->planned with a non-empty reason and no review_ref. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
       "min_version": "3.0.0"
     },
     {
@@ -1897,7 +1897,7 @@
       "path": "edge_cases/valid/wp_status_changed_forced_for_review_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Valid forced backward transition for_review->planned per the review-rejection family; force=true with non-empty reason and review_ref omitted because review_ref is optional for forced family members.",
+      "notes": "Forced backward transition for_review->planned with a non-empty reason and no review_ref. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
       "min_version": "3.0.0"
     },
     {
@@ -1905,7 +1905,7 @@
       "path": "edge_cases/valid/wp_status_changed_forced_in_review_to_planned.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Valid forced backward transition in_review->planned per the review-rejection family; force=true with non-empty reason and review_ref omitted because review_ref is optional for forced family members.",
+      "notes": "Forced backward transition in_review->planned with a non-empty reason and no review_ref. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
       "min_version": "3.0.0"
     },
     {
@@ -1913,7 +1913,7 @@
       "path": "edge_cases/valid/wp_status_changed_unforced_for_review_to_in_progress_with_review_ref.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Valid forced rewind for_review->in_progress with review_ref and reason set; member of the review-ref-gated rewind family (spec-kitty-events#48). Since 11.5.0 (operator ruling D4) for_review->in_progress is not an unforced edge in core, so the valid form is force=true; the id keeps its historical name. The unforced form is wp-status-changed-unforced-for-review-to-in-progress-with-review-ref-invalid.",
+      "notes": "Forced rewind for_review->in_progress with review_ref and reason set; the id keeps its historical name. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
       "min_version": "3.0.0"
     },
     {
@@ -1921,7 +1921,7 @@
       "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_in_progress_with_review_ref.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Valid unforced rewind in_review->in_progress with review_ref and reason set; member of the review-ref-gated rewind family (spec-kitty-events#48); a core edge, so no force is needed (for_review->in_progress needs force since 11.5.0).",
+      "notes": "Unforced rewind in_review->in_progress with review_ref and reason set. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
       "min_version": "3.0.0"
     },
     {
@@ -1929,7 +1929,7 @@
       "path": "edge_cases/valid/wp_status_changed_unforced_approved_to_in_progress_with_review_ref.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Valid unforced rewind approved->in_progress with review_ref and reason set; member of the review-ref-gated rewind family (spec-kitty-events#48); a core edge, so no force is needed (for_review->in_progress needs force since 11.5.0).",
+      "notes": "Unforced rewind approved->in_progress with review_ref and reason set. Well formed, so valid: the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
       "min_version": "3.0.0"
     },
     {
@@ -4861,7 +4861,7 @@
       "path": "lifecycle/valid/wp_status_changed_summary_done.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Terminal transition to done carrying a one-line summary and DoneEvidence (#62). Since 11.5.0 (operator ruling D4) for_review->done is not an unforced edge in core, so the event is forced with a reason. The unforced form is wp-status-changed-unforced-for-review-to-done-invalid.",
+      "notes": "Transition to done carrying a one-line summary and DoneEvidence (#62), forced with a reason. Whether the move is permitted is core's and the Charter's; the conformance gate checks form only (#394).",
       "min_version": "11.1.0"
     },
     {

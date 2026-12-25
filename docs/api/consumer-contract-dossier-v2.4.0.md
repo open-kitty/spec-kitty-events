@@ -203,22 +203,27 @@ graph errors.
 > describe core's lane machine, which decides legality; the package records
 > any well-formed member, forced or not (see `COMPATIBILITY.md`, `13.0.0`).
 
-### Wire requirements
+### Core's rules for the family
 
-Three members are edges of core's lane machine and are valid without
-`force`, on the evidence core's own guards ask for:
+These are core's rules, applied by core's lane machine when it writes. Since
+`13.0.0` the package no longer enforces them: `conformance.validate_event`
+accepts any well-formed member, forced or not, and `reduce_status_events`
+applies any member whose `from_lane` continues the lane held.
+
+Core treats three members as edges of its lane machine, valid without
+`force`, on the evidence its own guards ask for:
 
 - `in_progress → planned`: a non-empty `reason`.
 - `in_review → planned`: a non-empty `review_ref`.
 - `approved → planned`: a non-empty `review_ref`.
 
-`for_review → planned` is not a core edge. Unforced it is rejected; the
-valid form is `force = True` with a non-empty `reason` (the
-`StatusTransitionPayload` rule `force=True requires a non-empty reason`).
+`for_review → planned` is not a core edge. Core refuses it unforced; its
+valid form there is `force = True` with a non-empty `reason`. The package
+still checks only the form: `StatusTransitionPayload` requires a non-empty
+`reason` whenever `force = True`.
 
-A forced member needs a `reason` and no `review_ref`. Forced events of the
-three edge members stay valid, so logs written while every member needed
-`force` replay unchanged.
+Core accepts a forced member with a `reason` and no `review_ref`, so logs
+written while every member needed `force` replay unchanged.
 
 Recommended `reason` shape for a forced member:
 
@@ -233,15 +238,16 @@ backward rewind: <from_lane> -> <to_lane>[: <feedback-ref>]
 The wire payload shape is otherwise unchanged from
 `StatusTransitionPayload`. No new fields, no removed fields.
 
-### Why `force` is not required for the edge members
+### Why core does not require `force` for the edge members
 
-`force` is the break-glass override. It bypasses the edge check, and in the
-status diary (`spec_kitty_events.diary`) a forced transition also skips the
-`from_lane` continuity check. While every member needed `force`, an ordinary
-rejection carried the override: a stale `approved → planned` arriving after
-`approved → done` reopened the completed WP. Unforced, the same stale event
-is dropped. Core's write authority has always accepted the three edges
-unforced, and the status-transition parity corpus acknowledges them.
+`force` is the break-glass override. Core uses it to bypass its edge check,
+and in the status diary (`spec_kitty_events.diary`) a forced transition also
+skips the `from_lane` continuity check. While every member needed `force`, an
+ordinary rejection carried the override: a stale `approved → planned`
+arriving after `approved → done` reopened the completed WP. Unforced, the
+diary drops the same stale event as discontinuous. Core's write authority has
+always accepted the three edges unforced, and the status-transition parity
+corpus acknowledges them.
 
 ### Relationship to `ReviewRollback`
 

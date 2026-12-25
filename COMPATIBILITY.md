@@ -562,6 +562,14 @@ record.
 
   Every other event type validates exactly as before; core's strict check of a `MissionCreated`
   payload (`validate_event(payload, "MissionCreated", strict=True)`) is among them.
+- **The strict profile no longer reports legality.** `strict.validate_strict_envelope` built its
+  step 10 on `validate_event` and mapped each `transition_rule` violation to an `UNKNOWN_LANE`
+  error. With no such violations that mapping is removed, so an envelope carrying a well-formed
+  `WPStatusChanged` the 12.x rules refused is now accepted: an unforced `for_review -> planned`
+  (the `wp-status-changed-unforced-for-review-to-planned-valid` payload) returned two
+  `UNKNOWN_LANE` errors in `12.x` and returns none now. `UNKNOWN_LANE` keeps its other meaning, a
+  lane outside the vocabulary; every remaining model violation still maps to
+  `PAYLOAD_SCHEMA_FAIL`.
 - **Accept boundary widened.** Every well-formed `WPStatusChanged` payload is valid, whatever the
   move: for example an unforced `for_review -> planned`, `for_review -> done` or
   `done -> in_progress`, and a rewind to `in_progress` without a `review_ref`, forced or not.
@@ -620,7 +628,14 @@ SaaS ingestion path, which is shut down (Operator ruling above).
   ones. A consumer that routed on `transition_rule` violations, or on their message substrings,
   must judge legality itself.
 - **Readers of `ReducedStatus`:** a continuous record the 12.x rules refused now sets the lane;
-  no `TransitionAnomaly` reports it.
+  no `TransitionAnomaly` reports it. The later rows change too: rows that continue from the newly
+  applied lane, which 12.x reported as a `from_lane` mismatch because it still held the previous
+  lane, now apply. For example, after an unforced `for_review -> planned` and then
+  `planned -> claimed -> in_progress`, 12.x ended in `for_review` with three anomalies (the
+  refused move and two `from_lane` mismatches); 13.0.0 ends in `in_progress` with none. Conversely,
+  a row that continues from the lane 12.x held is now discontinuous and is reported.
+- **Callers of `strict.validate_strict_envelope`:** an `UNKNOWN_LANE` error no longer means a
+  refused move. Judge legality in the producer (core), not at the journal gate.
 
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
