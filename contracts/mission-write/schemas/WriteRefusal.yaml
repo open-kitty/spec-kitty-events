@@ -4,8 +4,10 @@ description: >-
   WriteRefusalCode and the status that code fixes. A TRANSITION_REJECTED refusal also carries
   type, the WriteRefusalReason URN of record continuity; every other refusal omits type
   (about:blank). The body never echoes the
-  bearer token, a host path or row content. A refused batch names the unit that failed in
-  instance, as the JSON pointer #/units/<index> of the request. Consumers branch on code,
+  bearer token, a host path or row content; a stale_from_step refusal names, in detail, the
+  position the Mission's ledger records, which is the ledger's and not the request's. A refused batch
+  names the unit that failed in instance, as the JSON pointer #/units/<index> of the request, and a
+  refused Mission-level write the row, as #/rows/<index>. Consumers branch on code,
   never on title.
 type: object
 allOf:
@@ -171,7 +173,10 @@ allOf:
         - type
       properties:
         type:
-          const: 'urn:spec-kitty:write-refusal:stale_from_lane'
+          enum:
+            - 'urn:spec-kitty:write-refusal:stale_from_lane'
+            - 'urn:spec-kitty:write-refusal:stale_from_step'
+            - 'urn:spec-kitty:write-refusal:stale_previous_event'
     then:
       properties:
         code:
@@ -202,6 +207,7 @@ allOf:
               symbol: REASON_CODE
 examples:
   - $ref: ../examples/WriteRefusal.stale-from-lane.yaml
+  - $ref: ../examples/WriteRefusal.stale-from-step.yaml
   - $ref: ../examples/WriteRefusal.events-12-log.yaml
   - $ref: ../examples/WriteRefusal.token-invalid.yaml
   - $ref: ../examples/WriteRefusal.service-busy.yaml

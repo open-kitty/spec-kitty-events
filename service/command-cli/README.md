@@ -103,6 +103,7 @@ Every path is under `/api/v1`, the contract's server prefix
 | `POST /api/v1/missions/{missionId}/work-package-transitions/batch` | `201` `BatchDurabilityAck` after one synced append (1 to 64 units; a bad unit is named as `#/units/<i>`), or a refusal |
 | `POST /api/v1/missions/{missionId}/inner-state-annotations` | `201` `DurabilityAck` after one synced append, or a refusal |
 | `POST /api/v1/missions/{missionId}/operational-facts` | `201` `DurabilityAck` after one synced append of one operational fact, checked for structure only (#380), or a refusal |
+| `POST /api/v1/missions/{missionId}/mission-rows` | `201` `DurabilityAck` after one synced append of 1 to 64 Mission-level rows to the Mission's own ledger (#402; a bad row is named as `#/rows/<i>`), or a refusal |
 | `POST /api/v1/missions/{missionId}/status-log-repairs` | `200` `StatusLogRepairAck` (`action` `none`, `completed` or `quarantined`), or a refusal; explicit and operator-invoked, never part of a write (#222) |
 
 The service reads and writes Events 13 logs only (Operator ruling of 25 December 2026: "Require
@@ -147,7 +148,8 @@ every other refusal omits it.
 
 ## The write path
 
-Four operations append to the status log `<storage>/<missionId>/status.events.jsonl`:
+Four operations append to the status log `<storage>/<missionId>/status.events.jsonl` (a fifth, the
+Mission-level route, appends to the Mission's own ledger beside it; see below):
 
 | Operation | Body | What it writes |
 |---|---|---|
@@ -155,6 +157,27 @@ Four operations append to the status log `<storage>/<missionId>/status.events.js
 | a batch | `TransitionBatch`, 1 to 64 units | the same, for several work packages, in one write |
 | a standalone annotation | `AnnotationRequest` | one `kind: annotation` row |
 | an operational fact | `OperationalFactRequest` | one `kind: operational_fact` row |
+
+### Mission-level rows (#402)
+
+`POST /missions/{missionId}/mission-rows` (`MissionRowsRequest`: `rows`, `context`, optional
+`expectedPreviousEventId`) appends the Mission's own rows, `MissionCreated` and the six
+step-progression rows of the package's `.v2` forms, to `<storage>/<missionId>/mission.events.jsonl`,
+under its own lock `mission.events.jsonl.lock`; it never reads or writes the status ledger, and the
+work-package routes keep refusing a row with an `event_type`. Each row is checked against the
+package's persisted-row schema of its type (`MissionRowForm`, which reads
+`producer_contract/composed/legacy/<type>.legacy.schema.json`, copied into the classpath by the
+build), must name the path's Mission in `payload.mission_id` (and `aggregate_id`), and has its
+`timestamp` gated as a transition row's `at`. The authority then holds the Mission as a subject
+(`MissionContinuity`, beside `RecordContinuity` and the shared `MissionPosition` of `domain-model`):
+the last `NextStepIssued` (at its `step_id`) or `MissionRunCompleted` (ended from its `from_step`)
+of the ledger is the recorded position, and a new move must name it as its `from_step`, null only
+when none is held; otherwise `409 TRANSITION_REJECTED` with `type`
+`urn:spec-kitty:write-refusal:stale_from_step`, the detail naming the position. A named
+`expectedPreviousEventId` that is not the ledger's last `event_id` is `409`
+`stale_previous_event`. Ids, the `Idempotency-Key`, the lock, the single synced append and the
+read-back are `LedgerAppend`'s and the write path's, as for the other routes. No step graph, terminal
+set or legal move is known.
 
 A unit has exactly the members `wpId`, `rows` and `context`. The body checks in
 `adapter.in.http.operations.WriteBodies` are written against the contract's schemas and add the

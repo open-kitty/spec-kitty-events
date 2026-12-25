@@ -1,0 +1,69 @@
+post:
+  operationId: recordMissionRows
+  summary: Persist Mission-level rows to the Mission's own ledger.
+  description: >-
+    The Mission-level rows of one write (spec-kitty-events#402): MissionCreated and the
+    step-progression rows of a Mission, with or without work packages. The service appends them to
+    the Mission's own ledger, kept beside its work-package status ledger in the storage it was
+    started with (<storage>/<missionId>/mission.events.jsonl, with its own lock
+    mission.events.jsonl.lock), never to the status ledger; a write here never reads or waits for the
+    work packages' ledger, and the work-package routes keep refusing Mission-level rows. The rows land
+    together, in one O_APPEND write of full JSON lines, synced, or none does; the service answers 201
+    once they are durable, with one acknowledgement whose eventIds name the rows in order. The first
+    write of a Mission creates its ledger; a first write that is refused creates nothing. Each row is
+    checked for its form (MissionRow: one of the seven Mission-level row types, of its persisted-row
+    form) and its identity (it names the Mission of the path), its timestamp is checked as a transition
+    row's at is, and the rows are recorded with the ledger's checks only (Operator rulings of 25
+    December 2026): Mission continuity and the optional expected tail. Mission continuity is by state,
+    per Mission and not per run: the ledger holds the Mission's last recorded position, the last
+    NextStepIssued (at its step_id) or MissionRunCompleted (ended from its from_step) in ledger order,
+    and a new NextStepIssued or MissionRunCompleted must name it as its from_step, null only when no
+    position is held. An ended position still counts as the step it ended from, with no reserved value.
+    Within one write each move is checked against the position the write's earlier moves leave. Every
+    other row has no continuity. Otherwise the write is TRANSITION_REJECTED (409) with reason
+    stale_from_step, and its detail names the recorded position; the caller re-reads the Mission and
+    decides again. The service knows no step graph, terminal set or legal move: a back-edge and a move
+    after the end are recorded when they name the recorded position. With expectedPreviousEventId the
+    write is also refused (409, stale_previous_event) unless that is the event_id of the last row of
+    the Mission's ledger; without it the tail is not checked. The service mints every row's event_id;
+    an optional Idempotency-Key makes a retry answer with the first write's acknowledgement instead of
+    appending again (spec-kitty-events#418, see the parameter), and is stored as every row's
+    idempotency_key. A refused row is named in instance as #/rows/<index>. The service runs no git and
+    commits nothing.
+  tags:
+    - Missions
+  parameters:
+    - $ref: ../parameters/MissionId.yaml
+    - $ref: ../parameters/WriteProtocolVersion.yaml
+    - $ref: ../parameters/IdempotencyKey.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../schemas/MissionRowsRequest.yaml
+  responses:
+    '201':
+      description: Every row is durable.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/DurabilityAck.yaml
+    '400':
+      $ref: ../responses/RequestMalformed.yaml
+    '401':
+      $ref: ../responses/TokenInvalid.yaml
+    '403':
+      $ref: ../responses/RequestRefused.yaml
+    '404':
+      $ref: ../responses/TargetNotFound.yaml
+    '409':
+      $ref: ../responses/WriteConflict.yaml
+    '413':
+      $ref: ../responses/RequestTooLarge.yaml
+    '422':
+      $ref: ../responses/IdempotencyKeyReused.yaml
+    '500':
+      $ref: ../responses/WriteFailed.yaml
+    '503':
+      $ref: ../responses/ServiceBusy.yaml

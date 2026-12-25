@@ -27,4 +27,20 @@ public final class LedgerIdentity {
     }
     return false;
   }
+
+  /**
+   * As {@link #holdsAnotherMission}, for a Mission's own ledger (spec-kitty-events#402): a Mission-level row names its Mission in its
+   * {@code payload}'s {@code mission_id}.
+   */
+  public static boolean holdsAnotherMissionLevel(List<LogLine> lines, String missionId) {
+    for (LogLine line : lines) {
+      if (line instanceof LogLine.Value value
+          && value.row().get("payload") instanceof java.util.Map<?, ?> payload
+          && payload.get("mission_id") instanceof String recorded
+          && !recorded.equals(missionId)) {
+        return true;
+      }
+    }
+    return false;
+  }
 }

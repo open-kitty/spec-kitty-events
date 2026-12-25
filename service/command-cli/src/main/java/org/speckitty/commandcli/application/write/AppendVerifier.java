@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.domain.authority.LogLine;
+import org.speckitty.commandcli.domain.authority.MissionContinuity;
 import org.speckitty.commandcli.domain.authority.UnreducibleLog;
 import org.speckitty.commandcli.domain.authority.WriteFold;
 
@@ -27,6 +28,25 @@ final class AppendVerifier {
     decoded.forEach(lines::addAll);
     if (folds(lines)) return -1;
     return firstUnfoldable(log, decoded);
+  }
+
+  /**
+   * The index of the first row of a Mission-level unit (spec-kitty-events#402) the service could not read back, or -1: every row must decode
+   * to one row, and the Mission's ledger followed by them must still give the Mission's position.
+   */
+  static int firstUnreadableMissionRow(RowCodec codec, RowCodec.DecodedLog log, LedgerAppend.Unit unit) {
+    List<LogLine> lines = new ArrayList<>(log.values());
+    for (int index = 0; index < unit.encodedRows().size(); index++) {
+      List<LogLine> row = decodeRows(codec, new LedgerAppend.Unit(index, null, List.of(), List.of(unit.encodedRows().get(index))));
+      if (row == null) return index;
+      lines.addAll(row);
+      try {
+        MissionContinuity.held(lines);
+      } catch (UnreducibleLog unreadable) {
+        return index;
+      }
+    }
+    return -1;
   }
 
   /** The rows one unit would append, as the reader decodes them, or null when a row does not decode to exactly one row. */

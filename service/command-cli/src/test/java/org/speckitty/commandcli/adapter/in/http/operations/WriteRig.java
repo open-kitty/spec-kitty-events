@@ -151,6 +151,7 @@ final class WriteRig implements AutoCloseable {
       case "batch" -> "/work-package-transitions/batch";
       case "annotation" -> "/inner-state-annotations";
       case "fact" -> "/operational-facts";
+      case "mission-rows" -> "/mission-rows";
       default -> throw new IllegalArgumentException(operation);
     };
     List<String> headers = new java.util.ArrayList<>(List.of(host(), bearer(), "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json"));
@@ -224,6 +225,11 @@ final class WriteRig implements AutoCloseable {
 
   Path log() {
     return missionDirectory.resolve("status.events.jsonl");
+  }
+
+  /** The Mission's own ledger of Mission-level rows (spec-kitty-events#402). */
+  Path missionLedger() {
+    return missionDirectory.resolve("mission.events.jsonl");
   }
 
   Path quarantine() {

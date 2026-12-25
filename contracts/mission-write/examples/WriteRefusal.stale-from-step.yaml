@@ -1,0 +1,6 @@
+type: urn:spec-kitty:write-refusal:stale_from_step
+title: Transition rejected
+status: 409
+code: TRANSITION_REJECTED
+detail: 'The row''s from_step is not the Mission''s recorded position. Recorded position: at "report".'
+instance: '#/rows/1'

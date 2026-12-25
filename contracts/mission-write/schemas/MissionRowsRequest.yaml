@@ -1,0 +1,43 @@
+title: MissionRowsRequest
+description: >-
+  The Mission-level rows of one write to the Mission's own ledger (spec-kitty-events#402), in the
+  order they are written, all or nothing. Core writes one advance as an ordered group (for example
+  DecisionInputAnswered, NextStepAutoCompleted, NextStepIssued). Every row names the Mission of the
+  request path, or the request is REQUEST_MALFORMED with instance #/rows/<index>. The client sends no
+  ordering data (no lamportclock or nodeid): ordering and ids are the service's.
+type: object
+additionalProperties: false
+required:
+  - rows
+  - context
+properties:
+  rows:
+    type: array
+    minItems: 1
+    maxItems: 64
+    items:
+      $ref: MissionRow.yaml
+    description: The rows, in the order they are written.
+    x-source:
+      path: src/spec_kitty_events/mission_next.py
+      symbol: NextStepIssuedPayload
+  context:
+    $ref: RequestContext.yaml
+    description: The request context of the write.
+    x-source:
+      path: src/specify_cli/status/write_service_protocol.py
+      symbol: TransitionUnit.context
+  expectedPreviousEventId:
+    type: string
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    description: >-
+      Optional. The event_id the caller expects the last row of the Mission's ledger to have, from an
+      earlier acknowledgement or read. When present, any other last id (none included) refuses the
+      write with TRANSITION_REJECTED, reason stale_previous_event, and nothing is written; when absent
+      the tail is not checked (Operator ruling of 25 December 2026: the transition is checked primarily
+      by state, not by id).
+    x-source:
+      path: src/specify_cli/status/write_service_protocol.py
+      symbol: MissionRowsRequest.expected_previous_event_id
+examples:
+  - $ref: ../examples/MissionRowsRequest.advance.yaml

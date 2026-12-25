@@ -1,0 +1,44 @@
+rows:
+  - row_version: 1
+    event_type: NextStepAutoCompleted
+    timestamp: '2026-12-25T21:50:00+00:00'
+    payload:
+      run_id: 01J0000000000000000000RUN1
+      step_id: assess
+      agent_id: agent-1
+      result: success
+      actor:
+        actor_id: agent-1
+        actor_type: llm
+        display_name: Agent 1
+        provider: null
+        model: null
+        tool: null
+      mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+      mission_slug: null
+      definition:
+        definition_ref: field-survey
+        revision: 'sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be'
+  - row_version: 1
+    event_type: NextStepIssued
+    timestamp: '2026-12-25T21:50:00+00:00'
+    payload:
+      run_id: 01J0000000000000000000RUN1
+      step_id: report
+      agent_id: agent-1
+      actor:
+        actor_id: agent-1
+        actor_type: llm
+        display_name: Agent 1
+        provider: null
+        model: null
+        tool: null
+      mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+      mission_slug: null
+      definition:
+        definition_ref: field-survey
+        revision: 'sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be'
+      from_step: assess
+      event: next
+context:
+  actor: claude

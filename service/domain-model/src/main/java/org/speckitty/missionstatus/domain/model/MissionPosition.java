@@ -1,0 +1,106 @@
+package org.speckitty.missionstatus.domain.model;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * The position a Mission-level row records for its Mission, as written (spec-kitty-events#402, Operator rulings of 25 December 2026):
+ * a fact of the row, never a state computed from a lifecycle. Exactly two row types move the position, each as its {@code event_type}
+ * names it: {@code NextStepIssued} puts the Mission {@link State#AT at} its {@code step_id}, and {@code MissionRunCompleted} records that
+ * the Mission {@link State#ENDED ended} from its {@code from_step}. Every other Mission-level row moves nothing.
+ *
+ * <p>The write service holds the last position of the Mission's ledger and checks a new move's {@code from_step} against {@link #step()}
+ * (an ended position still counts as its step, with no reserved value); the read service serves it as {@code missionPosition}. Both read it
+ * here, so the rule of which row moves the position, and where it moves it to, is stated once. Nothing here knows a step graph, a terminal
+ * set or a legal move.
+ *
+ * @param state {@link State#AT} or {@link State#ENDED}
+ * @param step the step the Mission is at, or the step it ended from; null when a move named none (a first move with a null
+ *     {@code from_step} that ended the Mission)
+ * @param event the row's {@code event}, as written
+ * @param eventId the row's {@code event_id}
+ * @param at the row's {@code timestamp}
+ */
+public record MissionPosition(State state, String step, String event, String eventId, String at) {
+
+  /** Where the Mission stands after a move: at a step, or ended from one. */
+  public enum State {
+    AT("at"),
+    ENDED("ended");
+
+    private final String wire;
+
+    State(String wire) {
+      this.wire = wire;
+    }
+
+    /** The served value. */
+    public String wire() {
+      return wire;
+    }
+  }
+
+  /** The {@code event_type} of the row that moves the Mission to a step. */
+  public static final String NEXT_STEP_ISSUED = "NextStepIssued";
+
+  /** The {@code event_type} of the row that ends the Mission from a step. */
+  public static final String MISSION_RUN_COMPLETED = "MissionRunCompleted";
+
+  /**
+   * The {@code event_type}s of the Mission-level rows a Mission's ledger records (spec-kitty-events#402, 13.0.0): the six step-progression
+   * rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope, in the package's {@code .v2} forms. A contract set: it
+   * encodes no lifecycle, and adding a type is a contract change.
+   */
+  public static final List<String> LEDGER_TYPES = List.of("MissionCreated", "MissionRunStarted", NEXT_STEP_ISSUED, "NextStepAutoCompleted",
+      "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED);
+
+  private static final Set<String> MOVES = Set.of(NEXT_STEP_ISSUED, MISSION_RUN_COMPLETED);
+
+  public MissionPosition {
+    Objects.requireNonNull(state, "state");
+  }
+
+  /** Whether {@code row} moves its Mission's position: its {@code event_type} is {@code NextStepIssued} or {@code MissionRunCompleted}. */
+  public static boolean moves(Map<String, Object> row) {
+    return row.get("event_type") instanceof String type && MOVES.contains(type);
+  }
+
+  /**
+   * The position {@code row} records, or empty for a row that moves nothing.
+   *
+   * @throws IllegalArgumentException a moving row whose payload does not name its move in the form the package writes: a {@code step_id}
+   *     (on {@code NextStepIssued}) that is no text, a {@code from_step} that is neither text nor null, an {@code event} that is no text
+   */
+  public static Optional<MissionPosition> of(Map<String, Object> row) {
+    if (!moves(row)) {
+      return Optional.empty();
+    }
+    if (!(row.get("payload") instanceof Map<?, ?> payload)) {
+      throw new IllegalArgumentException("a moving Mission-level row has no payload object");
+    }
+    Object from = payload.get("from_step");
+    if (!payload.containsKey("from_step") || from != null && !(from instanceof String)) {
+      throw new IllegalArgumentException("a moving Mission-level row has no from_step");
+    }
+    if (!(payload.get("event") instanceof String event)) {
+      throw new IllegalArgumentException("a moving Mission-level row has no event");
+    }
+    String eventId = row.get("event_id") instanceof String id ? id : null;
+    String at = row.get("timestamp") instanceof String text ? text : null;
+    if (MISSION_RUN_COMPLETED.equals(row.get("event_type"))) {
+      return Optional.of(new MissionPosition(State.ENDED, (String) from, event, eventId, at));
+    }
+    if (!(payload.get("step_id") instanceof String step)) {
+      throw new IllegalArgumentException("a NextStepIssued row has no step_id");
+    }
+    return Optional.of(new MissionPosition(State.AT, step, event, eventId, at));
+  }
+
+  /** The {@code from_step} a moving row names (null: none), as written. Call only for a row that {@link #moves}. */
+  public static String fromStep(Map<String, Object> row) {
+    return row.get("payload") instanceof Map<?, ?> payload && payload.get("from_step") instanceof String from ? from : null;
+  }
+}

@@ -30,6 +30,8 @@ tags:
     description: Identity, version negotiation, health and shutdown.
   - name: WorkPackages
     description: Work package transitions, annotations and operational facts.
+  - name: Missions
+    description: The Mission-level rows of a Mission's own ledger (spec-kitty-events#402).
 components:
   securitySchemes:
     writeToken:
@@ -53,6 +55,8 @@ paths:
     $ref: paths/missions_missionId_inner-state-annotations.yaml
   /missions/{missionId}/operational-facts:
     $ref: paths/missions_missionId_operational-facts.yaml
+  /missions/{missionId}/mission-rows:
+    $ref: paths/missions_missionId_mission-rows.yaml
   /missions/{missionId}/status-log-repairs:
     $ref: paths/missions_missionId_status-log-repairs.yaml
   /shutdown:

@@ -1,0 +1,80 @@
+package org.speckitty.commandcli.adapter.in.http.operations;
+
+/**
+ * Mission-level request rows of the rig's Mission (spec-kitty-events#402), in the package's persisted-row forms without their
+ * {@code event_id}: the six step-progression rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope.
+ */
+final class MissionRows {
+
+  static final String MISSION = WriteRig.MISSION;
+  static final String AT = "2026-11-07T10:00:00+00:00";
+  static final String DEFINITION =
+      "{\"definition_ref\":\"evidence-review\",\"revision\":\"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"}";
+  static final String UNGOVERNED = "{\"marker\":\"ungoverned\",\"label\":\"field notes\"}";
+  private static final String ACTOR =
+      "{\"actor_id\":\"agent-1\",\"actor_type\":\"llm\",\"display_name\":\"Agent 1\",\"provider\":null,\"model\":null,\"tool\":null}";
+
+  private MissionRows() {}
+
+  static String created() {
+    return created(MISSION);
+  }
+
+  static String created(String mission) {
+    return "{\"event_type\":\"MissionCreated\",\"aggregate_id\":\"" + mission + "\",\"aggregate_type\":\"Mission\",\"schema_version\":\"5.0.0\","
+        + "\"timestamp\":\"" + AT + "\",\"payload\":{\"mission_id\":\"" + mission + "\",\"mission_slug\":\"field-survey\",\"mission_number\":null,"
+        + "\"mission_type\":\"field-survey\",\"target_branch\":\"main\",\"wp_count\":0,\"actor\":\"java-jenny\",\"friendly_name\":\"Field survey\","
+        + "\"purpose_tldr\":\"Survey the field.\",\"purpose_context\":\"No work packages.\",\"created_at\":\"" + AT + "\",\"definition\":" + DEFINITION
+        + "},\"project_uuid\":null,\"project_slug\":null}";
+  }
+
+  static String runStarted() {
+    return journal("MissionRunStarted", "\"mission_type\":\"field-survey\",\"actor\":" + ACTOR + ",\"mission_id\":\"" + MISSION
+        + "\",\"mission_slug\":null,\"definition\":" + DEFINITION);
+  }
+
+  /** A move from {@code from} (null: none) to {@code to}, triggered by {@code next}. */
+  static String issued(String from, String to) {
+    return journal("NextStepIssued", "\"step_id\":\"" + to + "\",\"agent_id\":\"agent-1\",\"actor\":" + ACTOR + ",\"mission_id\":\"" + MISSION
+        + "\",\"mission_slug\":null,\"definition\":" + DEFINITION + ",\"from_step\":" + text(from) + ",\"event\":\"next\"");
+  }
+
+  static String autocompleted(String step) {
+    return journal("NextStepAutoCompleted", "\"step_id\":\"" + step + "\",\"agent_id\":\"agent-1\",\"result\":\"success\",\"actor\":" + ACTOR
+        + ",\"mission_id\":\"" + MISSION + "\",\"mission_slug\":null,\"definition\":" + DEFINITION);
+  }
+
+  static String decisionRequested(String step) {
+    return journal("DecisionInputRequested", "\"decision_id\":\"d1\",\"step_id\":\"" + step + "\",\"question\":\"Proceed?\","
+        + "\"options\":[\"yes\",\"no\"],\"input_key\":\"proceed\",\"actor\":" + ACTOR + ",\"mission_id\":\"" + MISSION
+        + "\",\"mission_slug\":null,\"definition\":" + UNGOVERNED);
+  }
+
+  static String decisionAnswered() {
+    return journal("DecisionInputAnswered", "\"decision_id\":\"d1\",\"answer\":\"yes\",\"actor\":" + ACTOR + ",\"mission_id\":\"" + MISSION
+        + "\",\"mission_slug\":null,\"definition\":" + DEFINITION);
+  }
+
+  /** The end of the Mission, from {@code from}. */
+  static String completed(String from) {
+    return journal("MissionRunCompleted", "\"mission_type\":\"field-survey\",\"actor\":" + ACTOR + ",\"mission_id\":\"" + MISSION
+        + "\",\"mission_slug\":null,\"definition\":" + DEFINITION + ",\"from_step\":" + text(from) + ",\"event\":\"next\"");
+  }
+
+  static String body(String... rows) {
+    return "{\"rows\":[" + String.join(",", rows) + "],\"context\":" + WriteRig.context() + "}";
+  }
+
+  static String bodyExpecting(String previous, String... rows) {
+    return "{\"rows\":[" + String.join(",", rows) + "],\"context\":" + WriteRig.context() + ",\"expectedPreviousEventId\":\"" + previous + "\"}";
+  }
+
+  private static String journal(String type, String payload) {
+    return "{\"row_version\":1,\"event_type\":\"" + type + "\",\"timestamp\":\"" + AT + "\",\"payload\":{\"run_id\":\"01J0000000000000000000RUN1\","
+        + payload + "}}";
+  }
+
+  private static String text(String value) {
+    return value == null ? "null" : "\"" + value + "\"";
+  }
+}

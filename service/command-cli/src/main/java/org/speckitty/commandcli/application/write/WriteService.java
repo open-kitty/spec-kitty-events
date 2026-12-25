@@ -32,9 +32,12 @@ public final class WriteService {
   private static final String UNREADABLE_DETAIL = "A row cannot be read back from the status event log, so it is refused and nothing was written.";
   static final String KEY_REUSED_DETAIL =
       "The Idempotency-Key names an earlier write with other rows in this Mission's status event log; nothing was written.";
+  static final String MISSION_KEY_REUSED_DETAIL =
+      "The Idempotency-Key names an earlier write with other rows in this Mission's ledger; nothing was written.";
   static final String KEY_PARTLY_WRITTEN_DETAIL =
       "Only the first rows of this request are recorded under this Idempotency-Key (a write cut short, or a key reused for a longer"
           + " request); nothing was written. Send the rest under a new Idempotency-Key.";
+  private static final String MISSION_LEDGER_IDENTITY_DETAIL = "The Mission's ledger holds rows of another Mission.";
   private static final String PERSISTENCE_DETAIL = "The status event log could not be verified or persisted; nothing was acknowledged.";
 
   private final StatusLog statusLog;
@@ -99,6 +102,7 @@ public final class WriteService {
         case BATCH -> "recordWorkPackageTransitionBatch";
         case ANNOTATION -> "recordInnerStateAnnotation";
         case FACT -> "recordOperationalFact";
+        case MISSION_ROWS -> "recordMissionRows";
       }, RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED.name(), unexpected));
       return refused(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, PERSISTENCE_DETAIL, null);
     }
@@ -107,7 +111,7 @@ public final class WriteService {
   private WriteOutcome checkedWrite(WriteRequest request) {
     WriteOutcome refusal = validateRows(request);
     if (refusal != null) return refusal;
-    MissionRef mission = new MissionRef(request.missionId());
+    MissionRef mission = new MissionRef(request.missionId(), ledgerOf(request));
     if (!statusLog.holdsLedger(mission)) {
       // The Mission has no ledger yet, so this write would create it: judge it first against the empty log it would start, and leave
       // nothing behind (no folder, no lock file) for a write that is refused. Its append is only noted: a write judged acceptable is
@@ -153,9 +157,15 @@ public final class WriteService {
     return refused(RefusalCode.SERVICE_DRAINING, null, null);
   }
 
+  /** The ledger a request appends to: the Mission's own for its Mission-level rows (spec-kitty-events#402), else the status ledger. */
+  private static MissionRef.Ledger ledgerOf(WriteRequest request) {
+    return request.kind() == WriteRequest.Kind.MISSION_ROWS ? MissionRef.Ledger.MISSION : MissionRef.Ledger.STATUS;
+  }
+
   /**
-   * The write under the ledger lock. A replay answers {@code fsynced: true} only once the ledger as it stands is synced: the write that
-   * first appended its rows may have ended before its own sync (spec-kitty-events#419). A failed sync answers no acknowledgement.
+   * The write under the ledger lock, either ledger's. A replay answers {@code fsynced: true} only once the ledger as it stands is synced:
+   * the write that first appended its rows may have ended before its own sync (spec-kitty-events#419). A failed sync answers no
+   * acknowledgement.
    */
   private WriteOutcome lockedOutcome(WriteRequest request, StatusLog.Session session) {
     WriteOutcome outcome = insideLock(request, session.currentBytes(), session::appendAndSync);
@@ -166,6 +176,7 @@ public final class WriteService {
   }
 
   private WriteOutcome insideLock(WriteRequest request, byte[] current, Consumer<byte[]> appendAndSync) {
+    if (request.kind() == WriteRequest.Kind.MISSION_ROWS) return insideMissionLock(request, current, appendAndSync);
     RowCodec.DecodedLog log = codec.decode(current);
     if (LedgerIdentity.holdsAnotherMission(log.values(), request.missionId())) {
       return refused(RefusalCode.MISSION_NOT_FOUND, LedgerIdentity.DETAIL, null);
@@ -195,6 +206,38 @@ public final class WriteService {
     if (unreadable >= 0) return unreadableRefusal(request, newUnits, unreadable);
     appendNewUnits(appendAndSync, newUnits);
     return acknowledged(request, newUnits);
+  }
+
+  /**
+   * A write to the Mission's own ledger (spec-kitty-events#402), under its lock: the same identity guard, ids, idempotency key, read-back
+   * and single append as a work-package write, with the Mission as the subject the authority judges. Nothing of the work packages' ledger
+   * is read.
+   */
+  private WriteOutcome insideMissionLock(WriteRequest request, byte[] current, Consumer<byte[]> appendAndSync) {
+    RowCodec.DecodedLog log = codec.decode(current);
+    if (LedgerIdentity.holdsAnotherMissionLevel(log.values(), request.missionId())) {
+      return refused(RefusalCode.MISSION_NOT_FOUND, MISSION_LEDGER_IDENTITY_DETAIL, null);
+    }
+    LedgerAppend.Plan plan = append.plan(request, log, codec);
+    if (plan instanceof LedgerAppend.KeyReused reused) {
+      return refused(RefusalCode.IDEMPOTENCY_KEY_REUSED, reused.partial() ? KEY_PARTLY_WRITTEN_DETAIL : MISSION_KEY_REUSED_DETAIL, null);
+    }
+    if (plan instanceof LedgerAppend.Replay replay) return replayed(request, replay);
+    LedgerAppend.Unit unit = ((LedgerAppend.Fresh) plan).units().getFirst();
+    Judgement judgement;
+    try {
+      judgement = authority.judgeMission(log.values(), unit.rows(), request.expectedPreviousEventId(), clock.instant());
+    } catch (UnreducibleLog exception) {
+      return refused(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, PERSISTENCE_DETAIL, null);
+    }
+    if (judgement instanceof Judgement.Refused refused) {
+      Refusal refusal = refused.refusal();
+      return new WriteOutcome.Refused(refusal.code(), refusal.reason(), refusal.detail(), refusal.unitIndex());
+    }
+    int unreadable = AppendVerifier.firstUnreadableMissionRow(codec, log, unit);
+    if (unreadable >= 0) return refused(RefusalCode.REQUEST_MALFORMED, UNREADABLE_DETAIL, unreadable);
+    appendNewUnits(appendAndSync, List.of(unit));
+    return acknowledged(request, List.of(unit));
   }
 
   /** The authority re-folded the log with the new units and could not: a new unit is to blame, else the log itself. */

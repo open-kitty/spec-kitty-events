@@ -9,14 +9,18 @@ import tools.jackson.databind.JsonNode;
  * the request's {@code wpId}, and every row must name it in {@code wp_id}. A row without {@code mission_id}, or naming another Mission or
  * work package, is malformed ({@code REQUEST_MALFORMED}, 400): the caller built it wrongly, and nothing it can do later makes it right.
  *
- * <p>Every subject the write routes take today is a work package of a Mission. A row of another subject (the Mission itself, #402) adds
- * its rule here, beside these, so the Mission identity check stays in one place.
+ * <p>Two subjects: a work package of a Mission, and the Mission itself (spec-kitty-events#402), whose Mission-level rows name it in their
+ * {@code payload}'s {@code mission_id} (and {@code MissionCreated}, of the lifecycle envelope, in its {@code aggregate_id} too). The Mission
+ * identity check of both stays here.
  */
 final class RowSubject {
 
   static final String MISSING_MISSION = "A row's mission_id is missing or not a string; every row must name the Mission of the request path.";
   static final String OTHER_MISSION = "A row names another Mission than the request path.";
   static final String OTHER_WORK_PACKAGE = "A row names another work package than the request.";
+  static final String MISSING_MISSION_LEVEL =
+      "A Mission-level row's payload.mission_id is missing or not a string; every row must name the Mission of the request path.";
+  static final String OTHER_AGGREGATE = "A Mission-level row's aggregate_id names another Mission than the request path.";
 
   private RowSubject() {}
 
@@ -41,6 +45,25 @@ final class RowSubject {
     }
     if (!rowMission.asString().equals(missionId)) {
       return malformed(OTHER_MISSION);
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * The refusal of a Mission-level row (spec-kitty-events#402) that does not name the request path's Mission: its {@code payload}'s
+   * {@code mission_id} must be the path's, and so must an {@code aggregate_id} it carries; empty when it names it.
+   */
+  static Optional<WriteBodies.Malformed> missionLevel(JsonNode row, String missionId) {
+    JsonNode payloadMission = row.path("payload").get("mission_id");
+    if (payloadMission == null || !payloadMission.isString()) {
+      return malformed(MISSING_MISSION_LEVEL);
+    }
+    if (!payloadMission.asString().equals(missionId)) {
+      return malformed(OTHER_MISSION);
+    }
+    JsonNode aggregate = row.get("aggregate_id");
+    if (aggregate != null && !(aggregate.isString() && aggregate.asString().equals(missionId))) {
+      return malformed(OTHER_AGGREGATE);
     }
     return Optional.empty();
   }

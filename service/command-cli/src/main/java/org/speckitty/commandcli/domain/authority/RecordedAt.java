@@ -38,7 +38,19 @@ final class RecordedAt {
       "The row's at must be an RFC 3339 UTC date-time written with an upper-case T and the offset +00:00, no more than five minutes ahead"
           + " of the service clock: the record orders this work package's rows by at as text.";
 
+  private static final String TIMESTAMP_MESSAGE =
+      "The row's timestamp must be an RFC 3339 UTC date-time written with an upper-case T and the offset +00:00, no more than five minutes"
+          + " ahead of the service clock.";
+
   private RecordedAt() {}
+
+  /**
+   * The same gate on the {@code timestamp} of a new Mission-level row (spec-kitty-events#402), the member its envelope records the time in:
+   * one spelling of a time for every row the service writes, and none far ahead of its clock.
+   */
+  static Optional<Refusal> checkTimestamp(Object timestamp, Instant now) {
+    return check(timestamp, now).map(refused -> new Refusal(RefusalCode.REQUEST_MALFORMED, null, TIMESTAMP_MESSAGE, TIMESTAMP_MESSAGE, null));
+  }
 
   /** Whether {@code at} is written in the canonical UTC spelling, each field range-checked; the clock is not consulted. */
   static boolean form(Object at) {

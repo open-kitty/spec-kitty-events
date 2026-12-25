@@ -5,6 +5,28 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.2-SNAPSHOT
 
+### Mission-level rows through the write service (#402)
+
+By the Operator's rulings of 25 December 2026 for #402 ("Events is a simple ledger"; continuity is
+state-valued and per Mission; the expected tail is optional). Still within `1.0.2-SNAPSHOT`; additive for
+the work-package routes, which keep refusing Mission-level rows:
+
+- **`POST /missions/{missionId}/mission-rows` (new, `recordMissionRows`, tag `Missions`).** Body
+  `MissionRowsRequest`: `rows` (1 to 64 `MissionRow`s, written together or not at all), `context`, and
+  an optional `expectedPreviousEventId`. The rows go to the Mission's own ledger,
+  `<storage>/<missionId>/mission.events.jsonl`, with its own lock, never to the status ledger. The answer
+  is one `DurabilityAck` naming the minted ids in row order; the `Idempotency-Key` works as on the other
+  routes. A refused row is named as `#/rows/<index>`.
+- **`MissionRow` (new):** one of the seven Mission-level row types in the package's `.v2` persisted-row
+  form without `event_id` (the journal envelope for the six step-progression rows, the lifecycle envelope
+  for `MissionCreated`); `MissionNextInvoked`, any other `event_type` and every work-package row are
+  `REQUEST_MALFORMED`. The payload's `mission_id` (and `MissionCreated`'s `aggregate_id`) must be the
+  path's; the `timestamp` is gated as a transition row's `at`.
+- **`WriteRefusalReason` gains `stale_from_step`** (a `NextStepIssued` or `MissionRunCompleted` whose
+  `from_step` is not the Mission's recorded position; the detail names that position) **and
+  `stale_previous_event`** (an `expectedPreviousEventId` that is not the ledger's last `event_id`), both
+  under `TRANSITION_REJECTED` (409).
+
 ### The service mints `event_id`; retries name an `Idempotency-Key` (#418)
 
 By the Operator's rulings of 25 December 2026 relayed on #402 and #418 ("IDs aren't minted by the client, but
