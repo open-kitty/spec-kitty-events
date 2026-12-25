@@ -1869,12 +1869,12 @@
       "min_version": "13.0.0"
     },
     {
-      "id": "wp-status-changed-unforced-for-review-to-planned-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json",
-      "expected_result": "invalid",
+      "id": "wp-status-changed-unforced-for-review-to-planned-valid",
+      "path": "edge_cases/valid/wp_status_changed_unforced_for_review_to_planned.json",
+      "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced backward transition for_review->planned with review_ref and reason populated. The one review-rejection family member that is not a core edge: validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection'.",
-      "min_version": "3.0.0"
+      "notes": "Unforced for_review->planned with review_ref and reason: off core's 12.x edge graph and refused by the 12.x review-rejection guard. Well formed, so valid: since 13.0.0 the conformance gate checks form only and applies no lane-transition rule (#394); lane legality is core's and the Charter's.",
+      "min_version": "13.0.0"
     },
     {
       "id": "wp-status-changed-unforced-approved-to-planned-valid",
@@ -1917,59 +1917,11 @@
       "min_version": "3.0.0"
     },
     {
-      "id": "wp-status-changed-unforced-for-review-to-in-progress-with-review-ref-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_for_review_to_in_progress_with_review_ref.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced for_review->in_progress with review_ref and reason set. for_review->in_progress is not an unforced edge in core (wp_state.py at 512567ee); validate_transition() MUST emit a violation containing 'is not allowed'. The valid form is force=true (see the -valid twin).",
-      "min_version": "11.5.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-for-review-to-done-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_for_review_to_done.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced for_review->done with DoneEvidence. for_review->done is not an unforced edge in core (wp_state.py at 512567ee; a WP must pass through in_review); validate_transition() MUST emit a violation containing 'is not allowed'. The valid form is force=true with a reason (see lifecycle-wp-status-changed-summary-done-valid).",
-      "min_version": "11.5.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-for-review-to-in-progress-missing-review-ref-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_for_review_to_in_progress_missing_review_ref.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced rewind for_review->in_progress without review_ref; member of the review-ref-gated rewind family (spec-kitty-events#48). validate_transition() MUST emit a violation containing 'requires review_ref'.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-forced-for-review-to-in-progress-missing-review-ref-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_forced_for_review_to_in_progress_missing_review_ref.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced rewind for_review->in_progress with non-empty reason but no review_ref; force does not waive review_ref for the review-ref-gated rewind family (spec-kitty-events#48). validate_transition() MUST emit a violation containing 'requires review_ref'.",
-      "min_version": "3.0.0"
-    },
-    {
       "id": "wp-status-changed-unforced-in-review-to-in-progress-with-review-ref-valid",
       "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_in_progress_with_review_ref.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
       "notes": "Valid unforced rewind in_review->in_progress with review_ref and reason set; member of the review-ref-gated rewind family (spec-kitty-events#48); a core edge, so no force is needed (for_review->in_progress needs force since 11.5.0).",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-unforced-in-review-to-in-progress-missing-review-ref-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_in_review_to_in_progress_missing_review_ref.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "Unforced rewind in_review->in_progress without review_ref; member of the review-ref-gated rewind family (spec-kitty-events#48). validate_transition() MUST emit a violation containing 'requires review_ref'.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-forced-in-review-to-in-progress-missing-review-ref-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_forced_in_review_to_in_progress_missing_review_ref.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced rewind in_review->in_progress with non-empty reason but no review_ref; force does not waive review_ref for the review-ref-gated rewind family (spec-kitty-events#48). validate_transition() MUST emit a violation containing 'requires review_ref'.",
       "min_version": "3.0.0"
     },
     {
@@ -1981,20 +1933,12 @@
       "min_version": "3.0.0"
     },
     {
-      "id": "wp-status-changed-unforced-approved-to-in-progress-missing-review-ref-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_unforced_approved_to_in_progress_missing_review_ref.json",
-      "expected_result": "invalid",
+      "id": "wp-status-changed-forced-approved-to-in-progress-missing-review-ref-valid",
+      "path": "edge_cases/valid/wp_status_changed_forced_approved_to_in_progress_missing_review_ref.json",
+      "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "Unforced rewind approved->in_progress without review_ref; member of the review-ref-gated rewind family (spec-kitty-events#48). validate_transition() MUST emit a violation containing 'requires review_ref'.",
-      "min_version": "3.0.0"
-    },
-    {
-      "id": "wp-status-changed-forced-approved-to-in-progress-missing-review-ref-invalid",
-      "path": "edge_cases/invalid/wp_status_changed_forced_approved_to_in_progress_missing_review_ref.json",
-      "expected_result": "invalid",
-      "event_type": "WPStatusChanged",
-      "notes": "Forced rewind approved->in_progress with non-empty reason but no review_ref; force does not waive review_ref for the review-ref-gated rewind family (spec-kitty-events#48). validate_transition() MUST emit a violation containing 'requires review_ref'.",
-      "min_version": "3.0.0"
+      "notes": "Forced rewind approved->in_progress with a non-empty reason and no review_ref: refused by the 12.x review-ref guard. Well formed, so valid: since 13.0.0 the conformance gate checks form only and applies no lane-transition rule (#394).",
+      "min_version": "13.0.0"
     },
     {
       "id": "wp-review-rejection-cycle-replay",

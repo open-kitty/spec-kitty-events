@@ -1,217 +1,42 @@
 """Status state model contracts for work-package lane transitions.
 
-## Review-Rejection Transition Family
+This module holds the wire form of a ``WPStatusChanged`` record
+(``StatusTransitionPayload``), the lane vocabulary, the sync-lane mappings and
+the reference reducer that folds recorded transitions into per-WP state.
 
-The **review-rejection transition family** is the named set of backward lane
-transitions that return a work package to ``planned`` in WPStatusChanged
-events:
+## No lane legality (13.0.0)
 
-    | from_lane    | to_lane | core edge | force     |
-    |--------------|---------|-----------|-----------|
-    | in_progress  | planned | yes       | not needed |
-    | in_review    | planned | yes       | not needed |
-    | approved     | planned | yes       | not needed |
-    | for_review   | planned | no        | required  |
+Events is a ledger: it records transitions and reconstructs state from the
+record, and it does not judge whether a move is permitted. Lifecycle legality
+belongs to core and the Charter-defined lifecycles (Operator ruling of
+2026-12-25; open-kitty/wayfinder ADR-0008). Package 13.0.0 therefore removed
+``validate_transition``, ``TransitionValidationResult`` and the 12.x
+lane-transition rules (the unforced edge graph, the review-rejection and
+review-ref-gated rewind family guards, the terminal-lane check), and the
+conformance gate (``conformance.validate_event``) no longer applies them to a
+``WPStatusChanged`` payload (#394). What the package still checks is form:
+the model's own rules (a forced record carries a non-empty ``reason``; an
+unreferenced record into ``approved`` or ``done`` carries ``evidence``; the
+closed ``Lane`` vocabulary without ``definition``) and the JSON Schema.
 
-These transitions arise from user-deliberate rewinds in the work-package
-lifecycle -- most commonly a review rejection that returns a WP to
-``planned`` for re-implementation. They are not infrastructure events and
-they are not graph errors.
+## Bootstrap-planned records
 
-### Wire requirements
+A forced ``* -> planned`` record with ``from_lane`` ``None`` or ``planned`` is a
+*bootstrap-planned event* (``is_bootstrap_planned_event()``): it seeds a work
+package's first state and is initialize-only, so the reducer ignores one that
+arrives once the work package already holds a state (spec-kitty-events#25).
 
-Three members are edges of core's lane machine and are valid **without**
-``force``, on the evidence core's own guards ask for:
+## Relationship to ReviewRollback
 
-* ``in_progress -> planned`` -- a non-empty ``reason``.
-* ``in_review -> planned`` -- a non-empty ``review_ref``.
-* ``approved -> planned`` -- a non-empty ``review_ref``.
-
-``for_review -> planned`` is not a core edge. Unforced it is rejected, by the
-family guard and by the edge check; the valid form is ``force = True`` with a
-non-empty ``reason`` (the ``StatusTransitionPayload`` rule
-``force=True requires a non-empty reason``).
-
-A forced member needs a ``reason`` and no ``review_ref``. Forced events of
-the three edge members stay valid, so logs written while every member needed
-``force`` replay unchanged.
-
-Recommended ``reason`` shape for a forced member::
-
-    backward rewind: <from_lane> -> <to_lane>[: <feedback-ref>]
-
-where ``<feedback-ref>`` is optional; the recommended URI shape is
-``feedback://<mission-slug>/<wp-id>/<timestamp>-<hash>.md``.
-
-The wire payload shape is otherwise unchanged from
-``StatusTransitionPayload``. No new fields, no removed fields.
-
-### Why force is not required for the edge members
-
-``force`` is the break-glass override: it bypasses the edge check here, and
-in the status diary (``spec_kitty_events.diary``) a forced transition also
-skips the ``from_lane`` continuity check. Until this change every member
-needed ``force``, so an ordinary rejection carried the override: a stale
-``approved -> planned`` arriving after ``approved -> done`` reopened the
-completed WP. Unforced, the same stale event is dropped as not continuing the
-lane in force. Core's write authority has always accepted the three edges
-unforced (the status-transition parity corpus acknowledges them); the
-validator now agrees with it. Since 13.0.0 the diary also drops a rejection out
-of ``in_review`` that does not continue the lane in force: no kind of move is
-exempt from continuity. These semantics are an interim operational arrangement,
-not a ruling that Events holds the authority over Mission transitions
-(spec-kitty#8177).
-
-### What validate_transition reports
-
-This describes what the package's validator accepts and rejects; it does not
-direct core or any consumer. Under the Operation Event Horizon allocation
-(2026-12-17; open-kitty/wayfinder ADR-0008, proposed) core executes transitions and adjudicates their legality, and
-this validation is an interim remnant due for retirement.
-
-An unforced ``for_review -> planned`` is rejected with a violation naming
-``force=True`` and the family name (``review-rejection``); both substrings
-are stable parts of the violation text. An unforced edge member without its
-evidence is rejected with ``requires review_ref`` or ``requires reason``.
-The three edge members are accepted unforced with their evidence.
-
-### Relationship to ReviewRollback
-
-``ReviewRollbackPayload`` (declared in
-``src/spec_kitty_events/lifecycle.py``) is a mission-level event
-recording the higher-level intent of a review rejection
-(``mission_id``, ``review_ref``, ``target_phase``, ``affected_wp_ids``,
-``actor``). It is NOT a substitute for the per-WP WPStatusChanged events
-in the family -- the two are complementary records:
-
-* ``ReviewRollback`` = "the mission rolled back to phase X because of
-  review Y, affecting WPs [A, B, C]".
-* ``WPStatusChanged(force=True, ...)`` per affected WP = "WP-A moved from
-  ``in_review`` to ``planned`` as part of that rollback".
-
-A projection that wants both views reduces both event streams. A log can
-hold only the per-WP WPStatusChanged events when no mission-level rollback
-occurred (e.g. a single reviewer rejecting a single WP).
-
-### Distinction from bootstrap-planned events
-
-A forced ``* -> planned`` transition with ``from_lane = None`` is a
-*bootstrap-planned event*, not a review-rejection. The contract
-distinguishes them:
-
-* Bootstrap-planned: ``from_lane is None``, ``to_lane = planned``,
-  ``force = True``, ``reason`` typically explains initial seeding.
-  Identified by ``is_bootstrap_planned_event()``.
-* Review-rejection family member:
-  ``from_lane in {in_progress, for_review, in_review, approved}``,
-  ``to_lane = planned``; forced or, for the three core edges, unforced
-  with its evidence.
-
-``is_bootstrap_planned_event()`` tells the two apart; the package never
-classifies one as the other.
-
-### Forward-transition guards unaffected
-
-Forward-transition guard semantics -- including but not limited to
-``planned -> claimed``, ``in_progress -> for_review``,
-``in_review -> approved`` -- are unchanged by this contract section.
-``force = True`` bypasses only the edge check: ``validate_transition``
-still applies the guards and evidence requirements to a forced event.
-
-### Conformance fixtures
-
-The conformance fixture set under
-``src/spec_kitty_events/conformance/fixtures/`` includes (registered in
-``manifest.json``):
-
-* id ``wp-review-rejection-cycle-replay`` --
-  full lifecycle replay stream including one review-rejection round-trip
-  (path: ``edge_cases/replay/wp_review_rejection_cycle.jsonl``).
-* id ``wp-status-changed-approved-rewind-valid`` --
-  positive single-event forced ``approved -> planned``
-  (path: ``edge_cases/valid/wp_status_changed_approved_rewind.json``).
-* ids ``wp-status-changed-unforced-{in-progress,in-review,approved}-to-planned-valid`` --
-  the three edge members, unforced with their evidence.
-* id ``wp-status-changed-unforced-for-review-to-planned-invalid`` --
-  the one member that still needs ``force``; the validator rejects it.
-
-Sibling missions cite these by manifest id when authoring regression
-tests.
-
-### Cross-references
-
-* Mirror section: ``docs/consumer-contract-dossier-v2.4.0.md`` --
-  "Backward Transitions: The Review-Rejection Family".
-* Pydantic model: ``StatusTransitionPayload``.
-* Validator: ``validate_transition()``.
-* Bootstrap discriminator: ``is_bootstrap_planned_event()``.
-* Mission-level rollback event: ``ReviewRollbackPayload``
-  (``src/spec_kitty_events/lifecycle.py``).
-* Planning issue: ``Priivacy-ai/spec-kitty-planning#16``.
-
-## Review-Ref-Gated Rewind Family
-
-Three backward rewinds to ``in_progress`` form a second, separate family, gated
-on ``review_ref``:
-
-    | from_lane   | to_lane     | unforced edge in core? |
-    |-------------|-------------|------------------------|
-    | for_review  | in_progress | no (force required)    |
-    | in_review   | in_progress | yes                    |
-    | approved    | in_progress | yes                    |
-
-Since 11.5.0 (maintainer ruling D4) the unforced edge graph is core's lane
-machine (``src/specify_cli/status/wp_state.py`` at spec-kitty pin
-``512567eee71e31bb39f580c4f7acf8b865e9d1b2``). ``for_review -> in_progress`` is
-no longer an unforced edge there, so it needs ``force=True`` like any other
-move off the graph. The write service is the write authority; this module
-mirrors it.
-
-### Wire requirements
-
-* ``validate_transition`` requires a non-empty ``review_ref``, whether the
-  event is forced or not: a missing or blank one is rejected even when
-  ``force=True``.
-* ``force`` is NOT required for ``in_review -> in_progress`` and
-  ``approved -> in_progress`` (core edges). For ``for_review -> in_progress``
-  an unforced event is rejected with ``Transition ... is not allowed``; the
-  valid form is ``force=True`` with a non-empty ``reason`` (the payload rule
-  ``force=True requires a non-empty reason``) and a ``review_ref``.
-
-### Violation routing
-
-A missing ``review_ref`` produces a violation containing
-``requires review_ref``; the substring is a stable part of the violation
-text.
-
-### Rationale
-
-``review_ref`` records which review sent the WP back
-(spec-kitty-events#48). Forcing a rewind bypasses the edge check, so
-``review_ref`` stays mandatory on forced events.
-
-### Contrast with the review-rejection family
-
-The review-rejection family (``* -> planned``) follows the same split: its
-three core edges need no force and carry their evidence; ``for_review ->
-planned`` needs ``force=True`` plus a non-empty ``reason``. Unlike this
-family, a forced member needs no ``review_ref``.
-
-### Conformance fixtures
-
-Fixtures under ``edge_cases/valid/`` and ``edge_cases/invalid/`` pin the
-family: for ``in_review`` and ``approved``, an unforced event with ``review_ref``
-(valid), an unforced event without it (invalid), and a forced event without it
-(invalid); for ``for_review``, a forced event with ``review_ref`` and ``reason``
-(valid), an unforced event with ``review_ref`` (invalid, edge not allowed), and
-the review_ref-less variants (invalid). Their manifest ids start with
-``wp-status-changed-unforced-`` or ``wp-status-changed-forced-`` and end in
-``-to-in-progress-...``.
+``ReviewRollbackPayload`` (``src/spec_kitty_events/lifecycle.py``) is a
+mission-level record of a review rejection (``mission_id``, ``review_ref``,
+``target_phase``, ``affected_wp_ids``, ``actor``). It complements, and does not
+replace, the per-WP ``WPStatusChanged`` records of the same rollback; a
+projection that wants both views reduces both streams.
 """
 
 import json
 import logging
-from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from types import MappingProxyType
@@ -227,7 +52,6 @@ from typing import (
     Set,
     Tuple,
     Union,
-    cast,
 )
 
 from pydantic_core.core_schema import (
@@ -728,187 +552,16 @@ class StatusTransitionPayload(BaseModel):
 
 
 class TransitionError(SpecKittyEventsError):
-    """Raised when a status transition violates business rules."""
+    """A status transition refused by its producer, with the violation strings.
+
+    The package raises it nowhere since 13.0.0 (#394): it keeps no lane rules.
+    It stays for producers that report a refusal in this shape
+    (``validation_errors.transition_error_to_validation_error``).
+    """
 
     def __init__(self, violations: Tuple[str, ...]) -> None:
         self.violations = violations
         super().__init__(f"Invalid transition: {'; '.join(violations)}")
-
-
-# ---------------------------------------------------------------------------
-# Section 4: Validation
-# ---------------------------------------------------------------------------
-
-# Unforced edge graph. Mirrors core's lane machine: ``allowed_targets()`` per
-# state in ``src/specify_cli/status/wp_state.py`` of spec-kitty at pin
-# 512567eee71e31bb39f580c4f7acf8b865e9d1b2, plus the package-only initial edge
-# ``(None, planned)`` (core has no ``None`` lane). Core's write service is the
-# write authority; this table is a read-side mirror, so edges are listed
-# explicitly per state (blocked/canceled included) rather than derived.
-_ALLOWED_TRANSITIONS: FrozenSet[Tuple[Optional[Lane], Lane]] = frozenset(
-    {
-        # Initial (package only)
-        (None, Lane.PLANNED),
-        # genesis
-        (Lane.GENESIS, Lane.PLANNED),
-        (Lane.GENESIS, Lane.CANCELED),
-        # planned
-        (Lane.PLANNED, Lane.CLAIMED),
-        (Lane.PLANNED, Lane.BLOCKED),
-        (Lane.PLANNED, Lane.CANCELED),
-        # claimed
-        (Lane.CLAIMED, Lane.IN_PROGRESS),
-        (Lane.CLAIMED, Lane.BLOCKED),
-        (Lane.CLAIMED, Lane.CANCELED),
-        # in_progress
-        (Lane.IN_PROGRESS, Lane.FOR_REVIEW),
-        (Lane.IN_PROGRESS, Lane.APPROVED),
-        (Lane.IN_PROGRESS, Lane.PLANNED),
-        (Lane.IN_PROGRESS, Lane.BLOCKED),
-        (Lane.IN_PROGRESS, Lane.CANCELED),
-        # for_review
-        (Lane.FOR_REVIEW, Lane.IN_REVIEW),
-        (Lane.FOR_REVIEW, Lane.BLOCKED),
-        (Lane.FOR_REVIEW, Lane.CANCELED),
-        # in_review
-        (Lane.IN_REVIEW, Lane.APPROVED),
-        (Lane.IN_REVIEW, Lane.DONE),
-        (Lane.IN_REVIEW, Lane.IN_PROGRESS),
-        (Lane.IN_REVIEW, Lane.PLANNED),
-        (Lane.IN_REVIEW, Lane.BLOCKED),
-        (Lane.IN_REVIEW, Lane.CANCELED),
-        # approved
-        (Lane.APPROVED, Lane.DONE),
-        (Lane.APPROVED, Lane.IN_PROGRESS),
-        (Lane.APPROVED, Lane.PLANNED),
-        (Lane.APPROVED, Lane.BLOCKED),
-        (Lane.APPROVED, Lane.CANCELED),
-        # blocked
-        (Lane.BLOCKED, Lane.IN_PROGRESS),
-        (Lane.BLOCKED, Lane.CANCELED),
-        # done, canceled: terminal, no outgoing edges
-    }
-)
-
-
-_REVIEW_REJECTION_FAMILY: FrozenSet[Tuple[Lane, Lane]] = frozenset(
-    {
-        (Lane.IN_PROGRESS, Lane.PLANNED),
-        (Lane.FOR_REVIEW, Lane.PLANNED),
-        (Lane.IN_REVIEW, Lane.PLANNED),
-        (Lane.APPROVED, Lane.PLANNED),
-    }
-)
-
-
-# Review-ref-gated rewinds (review_ref is required even when forced; since 11.5.0
-# for_review -> in_progress also needs force, as it is not a core edge); see the
-# module docstring section "Review-Ref-Gated Rewind Family" (spec-kitty-events#48).
-_REVIEW_REF_GATED_REWINDS: FrozenSet[Tuple[Lane, Lane]] = frozenset(
-    {
-        (Lane.FOR_REVIEW, Lane.IN_PROGRESS),
-        (Lane.IN_REVIEW, Lane.IN_PROGRESS),
-        (Lane.APPROVED, Lane.IN_PROGRESS),
-    }
-)
-
-
-def _is_review_rejection_pair(from_lane: Optional[Lane], to_lane: Lane) -> bool:
-    """Return True iff (from_lane, to_lane) is in the review-rejection family.
-
-    Bootstrap-planned (``from_lane is None``) is intentionally False so
-    initial WP creation is never misclassified as a rollback.
-    """
-    if from_lane is None:
-        return False
-    return (from_lane, to_lane) in _REVIEW_REJECTION_FAMILY
-
-
-@dataclass(frozen=True)
-class TransitionValidationResult:
-    """Result of validating a proposed status transition."""
-
-    valid: bool
-    violations: Tuple[str, ...] = ()
-    #: ``False`` for a referenced payload (13.0.0, #377): no transition rule was
-    #: applied, so ``valid`` says only that the form was checked, never that the
-    #: move is permitted. Legality is operational coordination's (ADR-0008 §3).
-    judged: bool = True
-
-
-def validate_transition(payload: StatusTransitionPayload) -> TransitionValidationResult:
-    """Validate a proposed status transition against business rules.
-
-    This function NEVER raises exceptions for business rule violations.
-    It always returns a TransitionValidationResult.
-
-    Args:
-        payload: The transition payload to validate.
-
-    Returns:
-        A TransitionValidationResult indicating whether the transition is valid,
-        and any violations found.
-    """
-    # A referenced payload (13.0.0, #377): the model has checked its form, and
-    # no lane-keyed rule applies. Legality is operational coordination's
-    # (wayfinder ADR-0008 §3).
-    if payload.referenced:
-        return TransitionValidationResult(valid=True, judged=False)
-
-    # A 12.x payload: the model coerced both members to ``Lane``.
-    from_lane = cast(Optional[Lane], payload.from_lane)
-    to_lane = cast(Lane, payload.to_lane)
-    violations: List[str] = []
-
-    # Terminal lane check
-    if from_lane is not None and from_lane in TERMINAL_LANES and not payload.force:
-        violations.append(f"{from_lane.value} is terminal; requires force=True to exit")
-
-    # Review-rejection family guard. Force is required only for the family
-    # member that is not an edge of core's lane machine (for_review -> planned).
-    # The three edge members are valid unforced on their evidence, checked
-    # below: force is an override, and an ordinary rejection must not carry it.
-    # The message isolates ``force=True`` so consumers do not have to infer it.
-    if (
-        not payload.force
-        and from_lane is not None
-        and _is_review_rejection_pair(from_lane, to_lane)
-        and (from_lane, to_lane) not in _ALLOWED_TRANSITIONS
-    ):
-        violations.append(
-            f"review-rejection rollback {from_lane.value} -> {to_lane.value} requires force=True"
-        )
-
-    # Force check — if force is True, skip the edge check
-    if not payload.force:
-        if (from_lane, to_lane) not in _ALLOWED_TRANSITIONS:
-            violations.append(f"Transition {from_lane} -> {to_lane} is not allowed")
-
-    # Guard conditions (checked regardless of force). A forced review-rejection
-    # family member needs no review_ref; an unforced one out of a review lane
-    # does. The -> in_progress rewinds require review_ref either way.
-    review_ref_required = (from_lane, to_lane) in _REVIEW_REF_GATED_REWINDS or (
-        from_lane in {Lane.FOR_REVIEW, Lane.IN_REVIEW, Lane.APPROVED}
-        and to_lane is Lane.PLANNED
-        and not payload.force
-    )
-    if review_ref_required and (payload.review_ref is None or payload.review_ref.strip() == ""):
-        violations.append(
-            f"{from_lane.value if from_lane is not None else 'None'} "
-            f"-> {to_lane.value} requires review_ref"
-        )
-
-    if (
-        from_lane is Lane.IN_PROGRESS
-        and to_lane is Lane.PLANNED
-        and (payload.reason is None or payload.reason.strip() == "")
-    ):
-        violations.append("in_progress -> planned requires reason")
-
-    return TransitionValidationResult(
-        valid=len(violations) == 0,
-        violations=tuple(violations),
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -966,7 +619,7 @@ class WPState(BaseModel):
 
 
 class TransitionAnomaly(BaseModel):
-    """Records an invalid transition encountered during reduction."""
+    """Records a record the reducer did not fold (malformed, discontinuous or ignored)."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -1072,6 +725,12 @@ def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
 
     Pipeline: filter -> sort -> dedup -> rollback-aware reduce.
     Pure function, no I/O. Deterministic for any permutation.
+
+    A fold of the record, not a judge of it: a record applies when its
+    ``from_lane`` continues the state held (a forced 12.x record may skip
+    that check), a bootstrap-planned record only seeds, and no lane-transition
+    rule is applied (13.0.0, #394). A record that does not apply is reported
+    in ``anomalies``.
     """
     # 1. Filter: keep only WPStatusChanged events
     status_events = [e for e in events if e.event_type == WP_STATUS_CHANGED]
@@ -1157,8 +816,8 @@ def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
 
     for group in grouped:
         # Snapshot state at the start of each concurrent group.
-        # Within a group, all events are validated against the snapshot,
-        # and the last valid transition wins (overwriting earlier ones).
+        # Within a group, every record's from_lane is checked against the
+        # snapshot, and the last continuing record wins (overwriting earlier ones).
         snapshot: Dict[str, Optional[WPState]] = {}
         for _evt, p in group:
             if p.wp_id not in snapshot:
@@ -1170,7 +829,7 @@ def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
 
             if event.event_id in continuity_only:
                 # Record-level continuity only: no bootstrap rule, no force
-                # exemption, no transition validation (wayfinder ADR-0008 §3).
+                # exemption (wayfinder ADR-0008 §3).
                 # Against the state the record holds now, not the group's
                 # snapshot: of two referenced writes from one state at one
                 # clock, the one folded first holds and the other is reported.
@@ -1231,7 +890,7 @@ def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
                     # Historical/bootstrap migration events (e.g. frontmatter-to-JSONL
                     # backfill) legitimately carry mid-lifecycle from_lane values.
                     # StatusTransitionPayload requires a non-empty reason when
-                    # force=true (see validator below), which provides the audit trail.
+                    # force=true, which provides the audit trail.
                     logger.warning(
                         "forced transition bypassing from_lane mismatch: "
                         "wp=%s event=%s expected=%s got=%s reason=%s",
@@ -1256,21 +915,7 @@ def reduce_status_events(events: Sequence[Event]) -> ReducedStatus:
                     )
                     continue
 
-            # Validate transition
-            validation = validate_transition(payload)
-            if not validation.valid:
-                anomalies.append(
-                    TransitionAnomaly(
-                        event_id=event.event_id,
-                        wp_id=wp_id,
-                        from_lane=payload.from_lane,
-                        to_lane=payload.to_lane,
-                        reason="; ".join(validation.violations),
-                    )
-                )
-                continue
-
-            # Apply transition (last valid in group wins)
+            # Apply transition (last continuing record in group wins)
             evidence = payload.evidence if payload.to_lane == Lane.DONE else None
             wp_states[wp_id] = WPState(
                 wp_id=wp_id,
