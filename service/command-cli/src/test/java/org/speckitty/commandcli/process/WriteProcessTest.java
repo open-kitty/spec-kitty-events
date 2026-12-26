@@ -39,7 +39,7 @@ class WriteProcessTest {
       RawClient.Reply reply = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
-          "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json");
+          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
       assertThat(service.log()).doesNotContainIgnoringCase("restricted method");
       assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
@@ -72,7 +72,7 @@ class WriteProcessTest {
         String head =
             "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1\r\nHost: 127.0.0.1:" + port
                 + "\r\nAuthorization: Bearer " + endpoint.get("token").asString()
-                + "\r\nSpec-Kitty-Write-Protocol: 1\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"wp";
+                + "\r\nSpec-Kitty-Write-Protocol: 2\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"wp";
         stalled.getOutputStream().write(head.getBytes(StandardCharsets.UTF_8));
         stalled.getOutputStream().flush();
         Thread.sleep(300);
@@ -121,7 +121,7 @@ class WriteProcessTest {
     int port = endpoint.get("port").asInt();
     return RawClient.request(port, "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
         "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
-        "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json");
+        "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
   }
 
   /** The log's rows, after checking it ends on a row boundary and every row is one complete JSON object. */

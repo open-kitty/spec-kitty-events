@@ -52,7 +52,7 @@ class LifecycleTest {
     try (EdgeRig rig = EdgeRig.start()) {
       assertThat(endpoint(rig)).exists();
 
-      RawClient.Reply reply = rig.request("POST /api/v1/shutdown HTTP/1.1", "", rig.host(), rig.bearer(), "Spec-Kitty-Write-Protocol: 1");
+      RawClient.Reply reply = rig.request("POST /api/v1/shutdown HTTP/1.1", "", rig.host(), rig.bearer(), "Spec-Kitty-Write-Protocol: 2");
 
       assertThat(reply.status()).isEqualTo(202);
       await("the exit", () -> !rig.exits.isEmpty(), Duration.ofSeconds(10));

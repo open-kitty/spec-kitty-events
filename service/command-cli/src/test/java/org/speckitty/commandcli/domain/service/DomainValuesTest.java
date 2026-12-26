@@ -15,13 +15,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DomainValuesTest {
 
   @ParameterizedTest
-  @ValueSource(strings = {"1"})
+  @ValueSource(strings = {"2"})
   void theProtocolHeaderAcceptsASupportedMajor(String header) {
     assertThat(ProtocolSupport.accepts(header)).isTrue();
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", "0", "2", "01", "+1", "-1", " 1", "1 ", "1.0", "one", "9999999999", "١"})
+  @ValueSource(strings = {"", "0", "1", "3", "02", "+2", "-2", " 2", "2 ", "2.0", "two", "9999999999", "٢"})
   void theProtocolHeaderRefusesAnythingElse(String header) {
     assertThat(ProtocolSupport.accepts(header)).isFalse();
   }
@@ -29,8 +29,8 @@ class DomainValuesTest {
   @Test
   void theProtocolDetailListsTheSupportedMajors() {
     assertThat(ProtocolSupport.accepts(null)).isFalse();
-    assertThat(ProtocolSupport.supportedDetail()).isEqualTo("Supported protocol versions: 1.");
-    assertThat(ProtocolSupport.SUPPORTED).containsExactly(1);
+    assertThat(ProtocolSupport.supportedDetail()).isEqualTo("Supported protocol versions: 2.");
+    assertThat(ProtocolSupport.SUPPORTED).containsExactly(2);
   }
 
   @Test

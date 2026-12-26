@@ -141,7 +141,7 @@ public final class ServiceProcess implements AutoCloseable {
   public static RawClient.Reply shutdown(JsonNode endpoint) {
     int port = endpoint.get("port").asInt();
     return RawClient.request(
-        port, "POST /api/v1/shutdown HTTP/1.1", "", "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(), "Spec-Kitty-Write-Protocol: 1");
+        port, "POST /api/v1/shutdown HTTP/1.1", "", "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(), "Spec-Kitty-Write-Protocol: 2");
   }
 
   public boolean awaitExit(Duration budget) throws InterruptedException {

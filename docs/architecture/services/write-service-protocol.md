@@ -90,8 +90,9 @@ returns `protocolVersions`, `serviceVersion`, `instanceId` and `repositoryId`. T
    every other request. A missing, non-integer or unsupported value is
    `400 PROTOCOL_VERSION_UNSUPPORTED`.
 
-The CLI speaks major 1 today (`SUPPORTED_PROTOCOL_VERSIONS = (1,)` in
-`write_service_protocol.py`). A major changes only with a breaking contract change.
+The service speaks major 2 since #436 (FR-052, the Events 13 wire) and refuses major 1; a CLI that still
+sends major 1 (`SUPPORTED_PROTOCOL_VERSIONS = (1,)` in `write_service_protocol.py`) is refused until it moves
+to 2. A major changes only with a breaking contract change.
 
 ## What a write does
 
