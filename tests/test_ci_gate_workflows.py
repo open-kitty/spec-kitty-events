@@ -323,6 +323,7 @@ def test_service_jobs_skip_through_detect_and_the_gate_still_always_reports() ->
         "native",
         "native-command-cli",
         "fromisoformat-vectors",
+        "ledger-lock-windows",
     ):
         assert "needs.detect.outputs.run == 'true'" in jobs[name]["if"], name
     assert jobs["service-gate"]["if"] == "always()"

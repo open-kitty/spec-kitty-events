@@ -16,12 +16,14 @@
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
 #                   launcher-contract smoke on the same three targets                    [guarded]
 #   fromisoformat-vectors  the PyIsoDateTime vectors equal CPython 3.11's fromisoformat  [guarded]
+#   ledger-lock-windows  LedgerLockProcessTest on Windows: the ledger lock across two processes  [guarded]
 #   service-gate    terminal: fails when any needed job failed; skipped counts as success
 #
 # Retired (#436, the Operator's ruling "Retire it"; wayfinder 612f2bf): `lock-interop` (Java vs core's
 # Python on the event-log lock, with core pinned by service/core-pin.json) and the core pin itself. The
 # services have no test-time coupling to Core (ADR-0002 D4 as amended); LedgerLockProcessTest, the
-# Events-owned ledger lock across two processes, runs in the gradle job's verifyAll.
+# Events-owned ledger lock across two processes, runs in the gradle job's verifyAll on Linux and, by the
+# Operator's ruling "Keep it" (2026-12-26), in `ledger-lock-windows` on Windows.
 #
 # Retired (#389): `write-core-parity` (drift of the core-generated fixtures against the pinned core)
 # and `nightly-corpus` (core's Python oracle against the service over core's corpus, byte for byte).
@@ -603,8 +605,57 @@ jobs:
       - name: Check the fromisoformat vectors
         run: uv run --no-project --python 3.11 python scripts/conformance/generate_fromisoformat_vectors.py --check | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # The Events-owned ledger lock across two processes on Windows (#436, the Operator's ruling "Keep it"),
+  # where LedgerLocks takes FileChannel.lock (LockFileEx) instead of flock(2). The gradle job runs the same
+  # test on Linux in verifyAll; this is its only Windows run. event-log needs no contract bundle, core or
+  # Python. The test task allows a filter that matches nothing, so a step checks that the class ran whole.
+  ledger-lock-windows:
+    needs: detect
+    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true'
+    name: ledger-lock (windows)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      # The JDK the gradle job uses (gradle.properties turns toolchain auto-download off).
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25.0.5"
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-disabled: ${{ inputs.release-version != '' }}
+          # No post-build cleanup: see the gradle job (#363).
+          cache-cleanup: never
+      - name: Run the ledger lock test across two processes
+        run: ./gradlew --no-daemon :event-log:test --tests '*LedgerLockProcessTest'
+      - name: Check the ledger lock test ran and nothing was skipped
+        run: |
+          set -euo pipefail
+          report=service/event-log/build/test-results/test/TEST-org.speckitty.missionstatus.adapter.out.statuslog.LedgerLockProcessTest.xml
+          test -f "$report" || { echo "::error::LedgerLockProcessTest did not run"; exit 1; }
+          summary="$(grep -o '<testsuite [^>]*>' "$report")"
+          echo "$summary"
+          grep -qE ' tests="[1-9][0-9]*"' <<<"$summary" || { echo "::error::LedgerLockProcessTest ran no tests"; exit 1; }
+          grep -q ' skipped="0"' <<<"$summary" || { echo "::error::LedgerLockProcessTest skipped a test"; exit 1; }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: ledger-lock-windows-test-reports
+          path: |
+            service/event-log/build/reports/tests
+            service/event-log/build/test-results
+          if-no-files-found: warn
+          overwrite: true
+
   service-gate:
-    needs: [detect, contract-bundle, gradle, native, native-command-cli, fromisoformat-vectors]
+    needs: [detect, contract-bundle, gradle, native, native-command-cli, fromisoformat-vectors, ledger-lock-windows]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

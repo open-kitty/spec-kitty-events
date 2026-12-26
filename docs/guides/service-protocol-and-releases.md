@@ -428,7 +428,8 @@ section 4 item 7, holds the same record.
 - **Lock interop with core is retired** (#436, the Operator's ruling "Retire it"; ADR-0002 D4 as
   amended). No job runs core's Python and no core pin exists: the services have no test-time
   coupling to Core. What stays is the Events-owned ledger lock across two processes
-  (`LedgerLockProcessTest`), which runs in the `gradle` job's `verifyAll` on Linux; nothing runs it
-  on Windows since the `lock-interop` job's Windows leg went with the job.
+  (`LedgerLockProcessTest`), which runs in the `gradle` job's `verifyAll` on Linux and, by the
+  Operator's ruling "Keep it" (2026-12-26), in its own `ledger-lock (windows)` job on Windows, where
+  the lock is `FileChannel.lock` rather than `flock(2)`. `service-gate` needs that job.
 - **Reachability metadata** is uploaded by each `native` leg as
   `reachability-metadata-<target>` for review; nothing checks it.
