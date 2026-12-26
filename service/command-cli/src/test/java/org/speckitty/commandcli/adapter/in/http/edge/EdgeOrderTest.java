@@ -104,7 +104,6 @@ class EdgeOrderTest {
     return Stream.of(
         Arguments.of("no Authorization", new String[] {}),
         Arguments.of("wrong token", new String[] {"Authorization: Bearer wrong"}),
-        Arguments.of("lower-case scheme", new String[] {"Authorization: bearer %s"}),
         Arguments.of("Basic scheme", new String[] {"Authorization: Basic %s"}),
         Arguments.of("two spaces", new String[] {"Authorization: Bearer  %s"}),
         Arguments.of("token with suffix", new String[] {"Authorization: Bearer %sx"}),

@@ -54,9 +54,19 @@ class BearerAndProtocolFilterTest {
   }
 
   @Test
+  void theSchemeNameIsCaseInsensitiveButTheTokenIsNot() throws Exception {
+    BearerTokenFilter filter = new BearerTokenFilter(token, mapper);
+    for (String scheme : new String[] {"bearer ", "BEARER ", "bEaReR "}) {
+      assertThat(run(filter, request("GET", "/api/v1/health", scheme + token.reveal())).passed()).as(scheme).isTrue();
+    }
+    String swapped = token.reveal().chars().mapToObj(c -> String.valueOf((char) (Character.isUpperCase(c) ? Character.toLowerCase(c) : Character.toUpperCase(c)))).reduce("", String::concat);
+    assertThat(run(filter, request("GET", "/api/v1/health", "Bearer " + swapped)).status()).as("the token's case is its own").isEqualTo(401);
+  }
+
+  @Test
   void anEmptyOrMalformedTokenIsRefused() throws Exception {
     BearerTokenFilter filter = new BearerTokenFilter(token, mapper);
-    for (String value : new String[] {"Bearer ", "Bearer", "bearer " + token.reveal(), "Bearer  " + token.reveal(), "Bearer " + token.reveal() + " ", "Token " + token.reveal()}) {
+    for (String value : new String[] {"Bearer ", "Bearer", "Bearer  " + token.reveal(), "Bearer " + token.reveal() + " ", "Token " + token.reveal()}) {
       Outcome outcome = run(filter, request("GET", "/api/v1/health", value));
       assertThat(outcome.status()).as(value).isEqualTo(401);
       assertThat(outcome.passed()).isFalse();

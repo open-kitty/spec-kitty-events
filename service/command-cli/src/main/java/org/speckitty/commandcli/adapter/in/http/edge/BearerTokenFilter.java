@@ -46,7 +46,8 @@ public class BearerTokenFilter extends OncePerRequestFilter {
       return false;
     }
     String value = values.get(0);
-    if (!value.startsWith(SCHEME)) {
+    // the scheme name is case-insensitive (RFC 9110 §11.1): "bearer" and "BEARER" are the same scheme; the token is compared as given
+    if (!value.regionMatches(true, 0, SCHEME, 0, SCHEME.length())) {
       return false;
     }
     return token.matches(value.substring(SCHEME.length()));
