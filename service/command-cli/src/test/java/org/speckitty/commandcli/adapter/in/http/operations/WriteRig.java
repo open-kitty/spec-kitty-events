@@ -10,15 +10,15 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.speckitty.commandcli.adapter.in.http.edge.OwnPortSource;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
-import org.speckitty.commandcli.adapter.out.filesystem.RepositoryIdentity;
-import org.speckitty.commandcli.adapter.out.filesystem.ServiceLock;
-import org.speckitty.commandcli.adapter.out.filesystem.StateDirectory;
-import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
+import org.speckitty.launcher.filesystem.RepositoryIdentity;
+import org.speckitty.launcher.filesystem.ServiceLock;
+import org.speckitty.launcher.filesystem.StateDirectory;
+import org.speckitty.launcher.lifecycle.ServiceLifecycle;
 import org.speckitty.commandcli.config.CommandCliApplication;
-import org.speckitty.commandcli.config.ServeOptions;
+import org.speckitty.launcher.process.ServeOptions;
 import org.speckitty.commandcli.config.ServeRuntime;
-import org.speckitty.commandcli.domain.service.InstanceId;
-import org.speckitty.commandcli.domain.service.WriteToken;
+import org.speckitty.launcher.domain.InstanceId;
+import org.speckitty.launcher.domain.ServiceToken;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
@@ -34,7 +34,7 @@ final class WriteRig implements AutoCloseable {
   final Path storage;
   final Path stateParent;
   final ServeRuntime runtime;
-  final WriteToken token;
+  final ServiceToken token;
   Path missionDirectory;
   private String missionId = MISSION;
   private final ServiceLock serviceLock;
@@ -51,7 +51,7 @@ final class WriteRig implements AutoCloseable {
     StateDirectory directory = StateDirectory.prepare(stateParent.resolve("spec-kitty-write-service"));
     serviceLock = ServiceLock.tryAcquire(directory).orElseThrow();
     SecureRandom random = new SecureRandom();
-    token = WriteToken.mint(random);
+    token = ServiceToken.mint(random);
     runtime = new ServeRuntime(
         new ServeOptions(repository, directory.path(), Duration.ofMinutes(5)), directory, serviceLock,
         InstanceId.mint(System.currentTimeMillis(), random), token, RepositoryIdentity.of(repository),

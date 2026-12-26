@@ -1,8 +1,8 @@
 package org.speckitty.commandcli.adapter.in.http.operations;
 
 import java.util.concurrent.Executor;
-import org.speckitty.commandcli.application.lifecycle.ServiceIdentity;
-import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
+import org.speckitty.launcher.lifecycle.ServiceIdentity;
+import org.speckitty.launcher.lifecycle.ServiceLifecycle;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;

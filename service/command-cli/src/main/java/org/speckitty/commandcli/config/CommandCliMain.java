@@ -1,42 +1,52 @@
 package org.speckitty.commandcli.config;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Optional;
-import org.speckitty.commandcli.adapter.out.filesystem.RepositoryIdentity;
-import org.speckitty.commandcli.adapter.out.filesystem.ServiceLock;
-import org.speckitty.commandcli.adapter.out.filesystem.StateBinding;
-import org.speckitty.commandcli.adapter.out.filesystem.StateDirectory;
 import org.speckitty.commandcli.adapter.out.filesystem.StorageDirectory;
-import org.speckitty.commandcli.adapter.out.filesystem.StateDirectoryRefused;
-import org.speckitty.commandcli.domain.service.InstanceId;
-import org.speckitty.commandcli.domain.service.WriteToken;
+import org.speckitty.launcher.domain.InstanceId;
+import org.speckitty.launcher.domain.ServiceToken;
+import org.speckitty.launcher.filesystem.StateDirectoryRefused;
+import org.speckitty.launcher.process.Launch;
+import org.speckitty.launcher.process.Launcher;
+import org.speckitty.launcher.process.ProcessExit;
+import org.speckitty.launcher.process.ServiceName;
+import org.speckitty.launcher.process.StorageRole;
 import org.springframework.boot.SpringApplication;
 
 /**
  * The process entry point: {@code command-cli serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]}
- * (contracts/mission-write/LAUNCHER.md). In order: the command line (a usage error exits 2), the storage directory and the state directory
- * (a storage directory that is a link, a state directory that cannot be prepared, a link, an unsafe directory or one inside the storage
- * directory exits 1), the state directory's binding (a
- * state directory bound to another root or storage directory exits 3, {@code STATE_DIR_ROOT_MISMATCH}), the single-instance lock (held by
- * another instance: exit 0, nothing published, nothing bound), then the binding is recorded, the instance, the token and the root's
- * identity, and only then the application, which publishes the endpoint file once its server is bound.
+ * (contracts/mission-write/LAUNCHER.md). The start before the application, its order and its exit codes are the shared launcher's
+ * ({@link Launcher}, service-launcher, spec-kitty-events#434): the command line (exit 2), the storage directory and the state directory
+ * (exit 1), the state directory's binding (exit 3, {@code STATE_DIR_ROOT_MISMATCH}) and the single-instance lock (held: exit 0, nothing
+ * published). The write service's own part is its storage: it creates the storage directory under the lock ({@link #STORAGE}). Then the
+ * instance and the token are minted and the application runs, which publishes the endpoint file once its server is bound.
  */
 public final class CommandCliMain {
 
   /** Set by Spring's AOT processor while it runs main() at build time: no command line is given and nothing is served then. */
   static final String AOT_PROCESSING = "spring.aot.processing";
 
-  static final int EXIT_OK = 0;
-  static final int EXIT_FAILURE = 1;
-  static final int EXIT_USAGE = 2;
-  /** The state directory serves another root or storage directory (LAUNCHER.md, {@code STATE_DIR_ROOT_MISMATCH}). */
-  static final int EXIT_ROOT_MISMATCH = 3;
-
-  /** The named error a mismatched start prints first on stderr. */
-  static final String ROOT_MISMATCH = "STATE_DIR_ROOT_MISMATCH";
-
   static final String DEVELOPMENT_VERSION = "0.0.0-dev";
+
+  /** How the write service names itself on stderr and in its threads; its usage line is the one it has always printed. */
+  public static final ServiceName NAME =
+      new ServiceName("command-cli", "write service", "usage: command-cli serve --root <absolute directory> --state-dir <absolute path> [--idle-timeout <seconds>]");
+
+  /** The write service creates its storage directory under the lock, so a refused start creates nothing (spec-kitty-events#418). */
+  static final StorageRole STORAGE =
+      new StorageRole() {
+        @Override
+        public void check(Path storage) {
+          // the link is refused by the launcher; a path that is no directory is refused when it is prepared
+        }
+
+        @Override
+        public void prepare(Path storage) throws StateDirectoryRefused {
+          StorageDirectory.prepare(storage);
+        }
+      };
 
   private CommandCliMain() {}
 
@@ -45,81 +55,26 @@ public final class CommandCliMain {
       SpringApplication.run(CommandCliApplication.class);
       return;
     }
-    ServeOptions options;
-    try {
-      options = ServeOptions.parse(args);
-    } catch (UsageException e) {
-      System.err.println(e.getMessage());
-      System.exit(EXIT_USAGE);
+    Optional<Launch> launch = Launcher.start(args, NAME, STORAGE, System::exit, System.err);
+    if (launch.isEmpty()) {
       return;
     }
-    ServeRuntime runtime;
-    try {
-      Optional<ServeRuntime> prepared = prepare(options);
-      if (prepared.isEmpty()) {
-        System.err.println("command-cli: another write service holds the lock of this state directory; exiting without publishing");
-        System.exit(EXIT_OK);
-        return;
-      }
-      runtime = prepared.get();
-    } catch (RootMismatch e) {
-      System.err.println("command-cli: " + ROOT_MISMATCH + ": the state directory serves another root or storage directory;"
-          + " start the service of a repository with the same --root, --storage-dir and --state-dir from every checkout (LAUNCHER.md)");
-      System.exit(EXIT_ROOT_MISMATCH);
-      return;
-    } catch (StateDirectoryRefused e) {
-      System.err.println("command-cli: " + e.getMessage());
-      System.exit(EXIT_FAILURE);
-      return;
-    } catch (IOException e) {
-      System.err.println("command-cli: the service cannot start (" + e.getClass().getSimpleName() + ")");
-      System.exit(EXIT_FAILURE);
-      return;
-    }
-    ServeRuntime.install(runtime);
+    ServeRuntime.install(runtime(launch.get()));
     new SpringApplication(CommandCliApplication.class).run();
   }
 
-  /** A state directory bound to another root or storage directory. */
-  static final class RootMismatch extends Exception {
-    private static final long serialVersionUID = 1L;
-  }
-
-  /**
-   * The storage directory, the state directory, its binding, the lock and the identity; empty when another instance holds the lock. The
-   * binding is checked before the lock, so a start with another root is refused by name even while the bound service runs, and recorded
-   * once the lock is held.
-   */
-  static Optional<ServeRuntime> prepare(ServeOptions options) throws StateDirectoryRefused, RootMismatch, IOException {
-    StorageDirectory.refuseLink(options.storageDirectory());
-    java.nio.file.Path storage = StorageDirectory.locate(options.storageDirectory());
-    StateDirectory directory = StateDirectory.prepare(options.stateDirectory(), storage);
-    StateBinding binding = StateBinding.of(options.root().toRealPath(), storage);
-    if (!binding.admittedBy(directory)) {
-      throw new RootMismatch();
-    }
-    Optional<ServiceLock> lock = ServiceLock.tryAcquire(directory);
-    if (lock.isEmpty()) {
-      return Optional.empty();
-    }
-    try {
-      StorageDirectory.prepare(options.storageDirectory());
-      binding.recordIn(directory);
-    } catch (StateDirectoryRefused | IOException | RuntimeException failure) {
-      lock.get().close();
-      throw failure;
-    }
+  /** The runtime of a prepared start: the instance, the token, the root's identity, the version and the bounded exit. */
+  static ServeRuntime runtime(Launch launch) {
     SecureRandom random = new SecureRandom();
-    return Optional.of(
-        new ServeRuntime(
-            options,
-            directory,
-            lock.get(),
-            InstanceId.mint(System.currentTimeMillis(), random),
-            WriteToken.mint(random),
-            RepositoryIdentity.of(options.root()),
-            serviceVersion(),
-            ProcessExit.bounded(ProcessExit.HALT_AFTER, System::exit, Runtime.getRuntime()::halt)));
+    return new ServeRuntime(
+        launch.options(),
+        launch.directory(),
+        launch.lock(),
+        InstanceId.mint(System.currentTimeMillis(), random),
+        ServiceToken.mint(random),
+        launch.repository(),
+        serviceVersion(),
+        ProcessExit.bounded(NAME.program(), ProcessExit.HALT_AFTER, System::exit, Runtime.getRuntime()::halt));
   }
 
   /**

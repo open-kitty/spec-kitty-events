@@ -12,8 +12,9 @@ import org.speckitty.commandcli.architecture.fixture.writes.RogueWriter;
 import org.speckitty.missionstatus.architecture.FileWriteApis;
 
 /**
- * FR-010's command-cli half: only adapter.out.filesystem writes files (endpoint/service lock). Event-log's statuslog and ledger
- * allowances are enforced by EventLogBoundaryTest, and the read service is covered by the root ArchitectureRules rule 7.
+ * FR-010's command-cli half: only adapter.out.filesystem writes files (the storage directory's ignore file; the state directory's lock,
+ * binding and endpoint file are service-launcher's, held by its LauncherBoundaryTest). Event-log's statuslog and ledger allowances are
+ * enforced by EventLogBoundaryTest, and the read service is covered by the root ArchitectureRules rule 7.
  */
 class WriteOwnershipRulesTest {
   private static final ArchRule RULE = noClasses()

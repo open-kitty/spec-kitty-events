@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import org.speckitty.commandcli.domain.service.RefusalCode;
-import org.speckitty.commandcli.domain.service.WriteToken;
+import org.speckitty.launcher.domain.ServiceToken;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,10 +22,10 @@ public class BearerTokenFilter extends OncePerRequestFilter {
 
   static final String SCHEME = "Bearer ";
 
-  private final WriteToken token;
+  private final ServiceToken token;
   private final JsonMapper mapper;
 
-  public BearerTokenFilter(WriteToken token, JsonMapper mapper) {
+  public BearerTokenFilter(ServiceToken token, JsonMapper mapper) {
     this.token = token;
     this.mapper = mapper;
   }

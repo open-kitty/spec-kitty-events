@@ -1,5 +1,7 @@
 package org.speckitty.commandcli.adapter.out.filesystem;
 
+import org.speckitty.launcher.filesystem.StateDirectoryRefused;
+import org.speckitty.launcher.filesystem.StorageLocation;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -7,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -50,29 +51,14 @@ public final class StorageDirectory {
 
   private StorageDirectory() {}
 
-  /**
-   * Where {@code directory} is once links are followed, whether it exists or not: the real path of its nearest existing ancestor, with the
-   * rest of the path appended.
-   */
+  /** Where {@code directory} is once links are followed, whether it exists or not (the shared {@link StorageLocation#locate}). */
   public static Path locate(Path directory) throws IOException {
-    Path absolute = directory.toAbsolutePath().normalize();
-    for (Path existing = absolute; existing != null; existing = existing.getParent()) {
-      try {
-        Path real = existing.toRealPath();
-        Path rest = existing.relativize(absolute);
-        return rest.toString().isEmpty() ? real : real.resolve(rest);
-      } catch (NoSuchFileException absent) {
-        // try the parent
-      }
-    }
-    return absolute;
+    return StorageLocation.locate(directory);
   }
 
-  /** Refuses a storage directory that is itself a symbolic link (dangling or not); an absent one passes. */
+  /** Refuses a storage directory that is itself a symbolic link (the shared {@link StorageLocation#refuseLink}). */
   public static void refuseLink(Path directory) throws StateDirectoryRefused {
-    if (Files.isSymbolicLink(directory)) {
-      throw new StateDirectoryRefused("the storage directory is a symbolic link; name the directory it points to with --storage-dir");
-    }
+    StorageLocation.refuseLink(directory);
   }
 
   /**

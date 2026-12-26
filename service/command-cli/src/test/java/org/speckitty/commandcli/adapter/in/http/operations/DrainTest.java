@@ -14,13 +14,13 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.StatusLog;
-import org.speckitty.commandcli.domain.service.ServiceState;
+import org.speckitty.launcher.domain.ServiceState;
 import org.speckitty.missionstatus.adapter.out.ledger.LedgerLock;
 import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.speckitty.commandcli.adapter.in.http.edge.EdgeRig;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
-import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
+import org.speckitty.launcher.lifecycle.ServiceLifecycle;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 

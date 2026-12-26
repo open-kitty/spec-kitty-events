@@ -3,7 +3,7 @@ package org.speckitty.commandcli.adapter.in.http.operations;
 import java.util.function.Supplier;
 import org.speckitty.commandcli.adapter.in.http.edge.RefusalBody;
 import org.speckitty.commandcli.application.diagnostics.FailureRecord;
-import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
+import org.speckitty.launcher.lifecycle.ServiceLifecycle;
 import org.speckitty.commandcli.application.write.WriteOutcome;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.WriteService;

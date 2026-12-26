@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
 import org.speckitty.commandcli.adapter.in.http.operations.ContractSchemas;
-import org.speckitty.commandcli.adapter.out.filesystem.RepositoryIdentity;
+import org.speckitty.launcher.filesystem.RepositoryIdentity;
 import tools.jackson.databind.JsonNode;
 
 /**

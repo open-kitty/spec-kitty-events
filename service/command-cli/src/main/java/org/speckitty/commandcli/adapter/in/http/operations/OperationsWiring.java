@@ -2,7 +2,7 @@ package org.speckitty.commandcli.adapter.in.http.operations;
 
 import jakarta.servlet.DispatcherType;
 import java.util.EnumSet;
-import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
+import org.speckitty.launcher.lifecycle.ServiceLifecycle;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

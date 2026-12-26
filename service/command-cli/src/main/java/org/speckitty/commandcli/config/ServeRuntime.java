@@ -1,12 +1,13 @@
 package org.speckitty.commandcli.config;
 
+import org.speckitty.launcher.process.ServeOptions;
 import java.util.Objects;
 import java.util.function.IntConsumer;
-import org.speckitty.commandcli.adapter.out.filesystem.ServiceLock;
-import org.speckitty.commandcli.adapter.out.filesystem.StateDirectory;
-import org.speckitty.commandcli.domain.service.InstanceId;
-import org.speckitty.commandcli.domain.service.RepositoryId;
-import org.speckitty.commandcli.domain.service.WriteToken;
+import org.speckitty.launcher.filesystem.ServiceLock;
+import org.speckitty.launcher.filesystem.StateDirectory;
+import org.speckitty.launcher.domain.InstanceId;
+import org.speckitty.launcher.domain.RepositoryId;
+import org.speckitty.launcher.domain.ServiceToken;
 
 /**
  * What {@link CommandCliMain} establishes before the application starts: the options, the state directory, the held single-instance lock,
@@ -19,7 +20,7 @@ public record ServeRuntime(
     StateDirectory directory,
     ServiceLock lock,
     InstanceId instance,
-    WriteToken token,
+    ServiceToken token,
     RepositoryId repository,
     String serviceVersion,
     IntConsumer exit) {
