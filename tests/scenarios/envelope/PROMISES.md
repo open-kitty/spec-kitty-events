@@ -5,6 +5,11 @@ it, and the binding that runs it. The fixtures and schemas stay the single sourc
 
 JVM binding: none
 
+`PR-EVENTS-ENVELOPE-007`, the strict journal profile refusing an envelope of an unregistered
+event type, is retired with the strict profile in 13.0.0 (#421, Operator decision 2026-12-26:
+"Accept and document"); `validate_event` still raises on an unknown event type and
+`persistence.append_event` still refuses one.
+
 | Promise | Guarantee | Requirement | Binding |
 |---------|-----------|-------------|---------|
 | `PR-EVENTS-ENVELOPE-001` | Every canonical envelope is accepted. | Class `envelope_valid_canonical` (`conformance/README.md`, class taxonomy); #197 | python |

@@ -16,8 +16,6 @@ recording one application of a policy.
 | [`lane-vocabulary.md`](./lane-vocabulary.md) | Open state names under a `definition`, the Events 12 refusal, and the removed `Lane` enum (13.0.0) |
 | [`versioning-and-compatibility.md`](./versioning-and-compatibility.md) | Package version vs on-wire envelope schema version; what requires a major bump; required artifacts on bump |
 | [`total-order.md`](./total-order.md) | The total order over event-log rows in CloudEvents form (Lamport clock, time, id, source), its error rows and dedupe rule (proposed; non-normative until the ADR 0001 cutover), and its agreement with the 11.0.0 envelope ordering key (clockless first) |
-| [`durable-work-observation.md`](./durable-work-observation.md) | The durable live-work observation contract and its Lamport-ordered replay (`work_replay`, LW-10: a clock is required) |
-| [`coordination-message.md`](./coordination-message.md) | The bounded, volatile cross-mission coordination message and its relay projection |
 
 See also [`../COMPATIBILITY.md`](../COMPATIBILITY.md) — the public compatibility
 policy and the single declaration of the current package version.
@@ -150,54 +148,6 @@ See [`kitty-specs/010-mission-audit-lifecycle-contracts/`](../kitty-specs/010-mi
 for the full specification, plan, and task breakdown.
 
 ---
-
-## Teamspace Projection Inputs (2026-04-21)
-
-The Private Teamspace / shared Teamspace work does **not** add team-routing state
-to the canonical event envelope in `spec-kitty-events`.
-
-### Ownership Boundary
-
-The canonical envelope remains build-scoped and repository/project-scoped:
-
-| Concern | Canonical owner |
-|---|---|
-| `build_id` checkout identity | event envelope |
-| `node_id` causal emitter identity | event envelope |
-| `project_uuid` / `project_slug` | event envelope |
-| Private-vs-team routing, repository sharing, approval, disconnect | host product layer (`spec-kitty`, `spec-kitty-saas`) |
-
-The important invariant for Teamspace is that `build_id` stays the only canonical
-build identity. Team routing is intentionally **not** part of the shared contract.
-
-### Mission Progress
-
-For Teamspace v1, mission progress percentage is derived from canonical
-work-package lane data already present in the shared contract:
-
-- `WPStatusChanged` / status-transition payloads carry `from_lane`, `to_lane`,
-  `mission_slug`, and `wp_id`.
-- Consumers are expected to compute mission progress from the live distribution
-  of work-package lanes rather than wait for a separate "progress percentage"
-  event.
-
-### Build Presentation State Inputs
-
-For Teamspace v1, the shared contract does **not** mint SaaS-specific states such
-as `private`, `shared`, or `disconnected`, and it does not mint a new
-`merged_local_only` event family.
-
-Instead, consumers combine:
-
-- canonical event-envelope `build_id`
-- host-owned build lifecycle signals (`BuildRegistered`, `BuildHeartbeat`, sync status)
-- recent mission completion derived from work-package transitions
-
-to classify surfaced Teamspace rows such as `active`, `recently_completed`, or
-`merged_local_only`.
-
-This keeps the reusable event contract free of team-boundary policy while still
-giving hosts enough canonical inputs to build the Teamspace projection.
 
 ## Service contracts
 

@@ -104,9 +104,14 @@ explanation:
   `status.events.jsonl` rows off local disk permissively, tolerating pre-cutover
   shapes so users never lose access to their own history. Not weakened by any
   package bump.
-- **Canonical validity** — writers append only canonical envelopes. The strict
-  journal profile (`validate_strict_envelope`) and the hosted TeamSpace ingress
-  that applied it were retired in 13.0.0 (#421).
+- **Canonical validity** — producers are expected to emit canonical envelopes,
+  but since 13.0.0 no package API enforces the whole envelope: the strict journal
+  profile (`validate_strict_envelope`) and the hosted TeamSpace ingress that applied
+  it were retired (#421). `persistence.append_event`/`build_record` check the
+  envelope model and the payload against its registered type, refusing an unknown
+  event type, but accept a naive timestamp, unknown envelope keys and a legacy
+  `feature/` aggregate prefix. See `COMPATIBILITY.md`, 13.0.0, #421, for what each
+  retired check left behind.
 
 The documented bridge between them is the CLI canonicalizer. Raw historical rows
 are not rewritten; consumers reading locally must not assume their rows have been

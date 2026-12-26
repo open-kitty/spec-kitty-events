@@ -15,7 +15,7 @@ export default defineConfig({
   base: BASE,
   integrations: defineDocKittyIntegrations({
     title: 'spec-kitty-events',
-    description: 'The canonical TeamSpace event vocabulary: CloudEvents envelopes, the status-diary reducer, producer row schemas and the total order.',
+    description: 'The Spec Kitty event vocabulary: CloudEvents envelopes, the status-diary reducer, producer row schemas and the total order.',
     // MUST equal the site `base` above.
     base: BASE,
     // MUST equal the loader `base` in src/content.config.ts. Without it the toolkit

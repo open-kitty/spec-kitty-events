@@ -69,8 +69,7 @@ payloads only; it has no reducer.
 
 The two types make up `ANALYTICS_EVENT_TYPES`.
 
-**Durability.** Journaled measurement rows; not projected onto the volatile
-relay.
+**Durability.** Journaled measurement rows.
 
 ## See also
 

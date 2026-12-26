@@ -77,7 +77,7 @@ def test_the_plantuml_service_is_digest_pinned_and_sandboxed() -> None:
     assert plantuml["env"]["PLANTUML_SECURITY_PROFILE"] == "SANDBOX"
     # astro-plantuml renders via GET <server>/<encoded>; Jetty's default request-line
     # limit (8192) rejects the biggest schema diagrams (HTTP 414, verified 2026-11-03:
-    # work_observation_payload encodes to 8236 chars), so the raised limit is pinned
+    # work_observation_payload, removed in 13.0.0, encoded to 8236 chars), so the raised limit is pinned
     # (via _JAVA_OPTIONS: container-time JAVA_OPTIONS is ignored by the baked jetty.start).
     assert plantuml["env"]["_JAVA_OPTIONS"] == "-Djetty.httpConfig.requestHeaderSize=1048576"
 

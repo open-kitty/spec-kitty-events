@@ -33,7 +33,7 @@ read and write services follow the same rule and refuse with the same code (#380
 
 The package carries no closed lane vocabulary. #396 removed `Lane` from the status row and the
 diary, #382 removed every recordable use (the sync-lane mappings `SyncLaneV1`/`V2` and
-`CANONICAL_TO_SYNC_V1`/`V2`; `HarnessObservationPayload.lane`, the subtask statuses of
+`CANONICAL_TO_SYNC_V1`/`V2`; the subtask statuses of
 `WPInnerStateDelta` and the producer contract's `lane.transitioned.v2` carry open state names with
 the form rule above), and #380 removed the enum itself, with its generated `lane.schema.json`,
 once its last user, the 12.x status-transition parity corpus, was removed.

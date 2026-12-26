@@ -72,8 +72,8 @@ flowchart LR
 5. **Freeze** into an immutable reduced-state object.
 
 The fold is pure — no clocks read, no I/O — so a replay of the same stream always yields the
-same snapshot. That is what lets the Team Kitty dossier run the very reducer the CLI runs and
-agree by construction. See [work & status](/events/work-and-status/) for the status reducer
+same snapshot. That is what lets any reader run the very reducer the CLI runs and agree by
+construction. See [work & status](/events/work-and-status/) for the status reducer
 and [the Python package](/api/python-package/) for the full reducer list.
 
 ## Anomalies, not exceptions
