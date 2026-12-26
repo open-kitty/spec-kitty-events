@@ -86,7 +86,8 @@
       "last_transition_at": "2026-12-26T01:37:08.828100+00:00",
       "model": "__resolved_model_absent__",
       "notes": [
-        "Forced: commits predate the lane claim (implemented by subagent before claims were recorded). Reviewed by two-lens squad (reviewer-renata contract lens, debugger-debbie opposed lens; subagents sharing this session's model); 2 MAJOR + should-fix findings fixed in 7c53413,63ccef7,e48b6fd,9a2bf95,4156734,87aac2f; gates verified first-hand."
+        "Forced: commits predate the lane claim (implemented by subagent before claims were recorded). Reviewed by two-lens squad (reviewer-renata contract lens, debugger-debbie opposed lens; subagents sharing this session's model); 2 MAJOR + should-fix findings fixed in 7c53413,63ccef7,e48b6fd,9a2bf95,4156734,87aac2f; gates verified first-hand.",
+        "Forced: commits predate the lane claim."
       ],
       "provider": "__resolved_provider_absent__",
       "role": "implementer",
