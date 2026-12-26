@@ -223,7 +223,10 @@ The "Source" column traces each requirement to a consumer need (Core inventory, 
 | C-005 | Releases go to GitHub only, never PyPI. No Events release depends on a Core release, and Core depends only on published Events artefacts; no dependency is circular. |
 | C-006 | **The Operator applies personally** the tag ruleset protecting `v*` and the move of the release environment's tag policy from `service-v*` to `v*`, before the first `v13` tag. The Mission neither prepares nor applies them. |
 | C-007 | **No macOS.** No macOS native image and no macOS CI job or leg in any WP (FR-051), as for Charter. |
-| C-008 | Core's internals are Core's: requirements on Core below are coordination items, not prescriptions. Row-set guards (proposal §9 item 10) and the choice of launch client (item 16) are **owned by Core**, not Events; Core's answers will follow and do not block this spec. |
+| C-008 | Core's internals are Core's: requirements on Core below are coordination items, not prescriptions. Row-set guards (proposal §9 item 10) and the choice of launch client (item 16) are **owned by Core**. Core S1b-α answered on 26 Dec (Core re-plan, DM 01MASP5FVGR4QYDJE07CQVRAE1):
+- **Item 10.** Core retires its row-set guards: the status-log-loss guards, the commit-door check, the status-log merge driver and the landing union. A Core migration removes its merge-driver registration. `commit_introducing_status_event` uses the claim transition's `lane_head`. The git hazards of the storage folder stay Events' under ADR-0010 D-7: Core does not read the storage, and it no longer detects a ledger line lost through git.
+- **Item 16.** Core keeps its hand-written stdlib launch client, tested against `contracts/service-launch`. The ledger is read and written through the generated clients.
+- **409 `LEDGER_UNPARSEABLE`.** Core maps it to its own refusal, `STATUS_LEDGER_UNPARSEABLE`, whose remedy is repair by hand or the `status-log-repairs` route. |
 
 ## Dependencies on Core S1b-α
 
@@ -236,7 +239,7 @@ Core's adoption is the end state and the real critical path (plan, Risk 6).
 | **`MissionNextInvoked`'s readers** | **Settled: retired** (FR-047). Core removes its readers in S1b WP15 T090. |
 | **`session_*` fields at a row's top level** | **Settled: no Core writer sends them.** `session_started_at`/`session_ended_at` appear only in Core's sanitizer on the direct-write path S1b removes. The closed forms refuse them, and nothing moves into `policy_metadata`. This supersedes proposal §2's host-values note and §9 item 8. |
 | Missions in flight | Settled: Core does not seed (FR-061). |
-| Row-set guards; generated or hand-written launch client | Core's decisions as owner (C-008); answers to follow. |
+| Row-set guards; launch client | Settled by Core as owner (C-008): the guards are retired, and the launch client is hand-written and tested against `contracts/service-launch`. |
 | Integration | S1b-α may generate development clients from a pinned `main` commit before WP07; it moves writes, reads and launcher onto the rc wheels at `v13.0.0-rc.N`; Core 4.0 pins `openkitty-events-*-client>=13,<14`. |
 
 ## Success Criteria *(mandatory)*
