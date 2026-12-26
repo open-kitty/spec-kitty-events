@@ -149,14 +149,21 @@ class MissionContinuityTest {
     return new Authority().judgeMission(log, rows, null, MISSION, NOW);
   }
 
-  /** A stale move, named by its index; the detail is fixed text and echoes no step of the ledger (WriteRefusal: no row content). */
+  /**
+   * A stale move, named by its index. Its detail tells the client what to do (re-read missionPosition) and echoes no step, neither the
+   * recorded position nor the row's from_step (WriteRefusal: the body never echoes row content): every step these tests use is checked.
+   */
   private static void assertStale(Judgement judgement, int index) {
     assertThat(judgement).isInstanceOf(Judgement.Refused.class);
     Refusal refusal = ((Judgement.Refused) judgement).refusal();
     assertThat(refusal.reason()).isEqualTo(RefusalReason.STALE_FROM_STEP);
     assertThat(refusal.code()).isEqualTo(RefusalCode.TRANSITION_REJECTED);
     assertThat(refusal.unitIndex()).isEqualTo(index);
-    assertThat(refusal.detail()).isEqualTo(MissionContinuity.STALE_FROM_STEP_MESSAGE).doesNotContain("assess").doesNotContain("report");
+    assertThat(refusal.detail()).contains("missionPosition");
+    for (String step : List.of("assess", "report", "specify", "elsewhere")) {
+      assertThat(refusal.detail()).as(step).doesNotContain(step);
+      assertThat(refusal.message()).as(step).doesNotContain(step);
+    }
   }
 
   private static List<LogLine> log(Map<String, Object>... rows) {

@@ -3,9 +3,16 @@ package org.speckitty.missionstatus.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Which Mission-level row moves its Mission, and where to (spec-kitty-events#402): the one rule the write service's continuity and the read
@@ -35,12 +42,31 @@ class MissionPositionTest {
       assertThat(MissionPosition.moves(row(type, "assess", "report"))).as(type).isFalse();
       assertThat(MissionPosition.of(row(type, "assess", "report"))).as(type).isEmpty();
     }
-    assertThat(MissionPosition.LEDGER_TYPES).hasSize(29).doesNotHaveDuplicates()
-        .contains(MissionPosition.NEXT_STEP_ISSUED, MissionPosition.MISSION_RUN_COMPLETED, "SpecifyStarted", "WPCreated", "FollowUpRecorded",
-            "DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled", "SignificanceEvaluated",
-            "DecisionTimeoutExpired", "DecisionAuthorityDenied", "MissionStarted", "MissionClosed", "MissionCompleted", "MissionCancelled",
-            "PhaseEntered");
+    assertThat(MissionPosition.LEDGER_TYPES).doesNotHaveDuplicates();
     assertThat(MissionPosition.moves(Map.of("type", "NextStepIssued"))).isFalse();
+  }
+
+  /**
+   * The ledger's types are the package's Mission-level types, read from its producer-contract registry (the one authoritative list): every
+   * registered {@code .v2} type of Mission scope in the lifecycle, decision or journal envelope, by the {@code event_type} its persisted-row
+   * form ({@code composed/legacy}) fixes. A type added to or removed from the registry without the service, or the reverse, fails here.
+   */
+  @Test
+  void theLedgerTypesAreThePackagesMissionLevelTypes() throws IOException {
+    Path contract = Path.of(System.getProperty("producerContract.dir", "../../src/spec_kitty_events/producer_contract"));
+    JsonMapper json = JsonMapper.builder().build();
+    JsonNode registry = json.readTree(contract.resolve("registry.json").toFile());
+    Set<String> envelopes = Set.of("lifecycle_envelope", "decision_envelope", "journal_envelope");
+    List<String> registered = new ArrayList<>();
+    for (JsonNode type : registry.get("types")) {
+      if (type.get("name").asString().endsWith(".v2") && type.get("scope").asString().equals("mission")
+          && envelopes.contains(type.get("legacy").get("shape").asString())) {
+        JsonNode form = json.readTree(contract.resolve("composed/legacy").resolve(type.get("name").asString() + ".legacy.schema.json").toFile());
+        registered.add(form.get("properties").get("event_type").get("const").asString());
+      }
+    }
+    assertThat(registered).as("the registry's Mission-level types").isNotEmpty();
+    assertThat(MissionPosition.LEDGER_TYPES).containsExactlyInAnyOrderElementsOf(registered);
   }
 
   @Test

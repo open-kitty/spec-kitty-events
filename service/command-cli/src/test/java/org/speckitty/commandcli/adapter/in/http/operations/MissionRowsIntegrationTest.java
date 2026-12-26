@@ -51,11 +51,12 @@ class MissionRowsIntegrationTest {
   }
 
   /**
-   * US2: a second move from the same step is refused with 409 stale_from_step, and nothing is appended. The detail is fixed text: it echoes
-   * no step of the ledger (WriteRefusal: the body never echoes row content); the caller re-reads missionPosition.
+   * US2: a second move from the same step is refused with 409 stale_from_step, and nothing is appended. The detail is fixed text: it
+   * deliberately names neither the recorded position nor the row's from_step (WriteRefusal: the body never echoes row content); the caller
+   * re-reads missionPosition.
    */
   @Test
-  void aStaleMoveIsRefusedNamingTheRecordedPositionAndAppendsNothing() throws Exception {
+  void aStaleMoveIsRefusedWithoutNamingAnyStepAndAppendsNothing() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, "assess"), MissionRows.issued("assess", "report"))), 2);
       byte[] before = Files.readAllBytes(rig.missionLedger());
@@ -356,6 +357,131 @@ class MissionRowsIntegrationTest {
           .replace("\"payload\":{", "\"payload\":{\"deferred_until\":\"" + MissionRows.AT + "\","))))).contains("payload.deferred_until");
       assertThat(rig.missionLedger()).doesNotExist();
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(status);
+    }
+  }
+
+  /**
+   * The eight further Mission-scope rows brought into #428 (three in the journal envelope, five in the lifecycle envelope) are recorded in
+   * the Mission's own ledger as sent, each with a minted event_id, and none moves the position: a move from the step held before them is
+   * still the next move, and one from elsewhere is still stale (PhaseEntered records a phase, MissionStarted and MissionCompleted no step).
+   */
+  @Test
+  void theEightFurtherMissionScopeRowsAreRecordedAndMoveNothing() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      byte[] status = Files.readAllBytes(rig.log());
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.created(), MissionRows.issued(null, "assess"))), 2);
+      String[] rows = MissionRows.FURTHER_TYPES.stream().map(MissionRows::further).toArray(String[]::new);
+      acked(rig.post("mission-rows", MissionRows.body(rows)), 8);
+      assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued("implement", "report"))), 409, "TRANSITION_REJECTED",
+          STALE_FROM_STEP);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 1);
+      List<String> types = new ArrayList<>();
+      for (String line : Files.readAllLines(rig.missionLedger())) {
+        JsonNode row = JSON.readTree(line);
+        types.add(row.get("event_type").asString());
+        assertThat(row.get("event_id").asString()).hasSize(26);
+      }
+      List<String> expected = new ArrayList<>(List.of("MissionCreated", "NextStepIssued"));
+      expected.addAll(MissionRows.FURTHER_TYPES);
+      expected.add("NextStepIssued");
+      assertThat(types).containsExactlyElementsOf(expected);
+      assertThat(Files.readAllBytes(rig.log())).as("the work packages' ledger is not written").isEqualTo(status);
+    }
+  }
+
+  /**
+   * Each of the eight further rows is refused, and appends nothing, without its definition, naming another Mission, or with an unknown
+   * payload member; a work-package route refuses each of them.
+   */
+  @Test
+  void eachFurtherMissionScopeRowNotOfItsFormOrOfAnotherMissionIsMalformed() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      byte[] status = Files.readAllBytes(rig.log());
+      String mission = "\"mission_id\":\"" + WriteRig.MISSION + "\"";
+      for (String type : MissionRows.FURTHER_TYPES) {
+        String row = MissionRows.further(type);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(",\"definition\":" + MissionRows.DEFINITION, "")))))
+            .as(type).contains("payload.definition");
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(mission, "\"mission_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2Z9\"")))))
+            .as(type).isEqualTo(RowSubject.OTHER_MISSION);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace("\"payload\":{", "\"payload\":{\"zz\":1,")))))
+            .as(type).contains("payload.zz");
+        assertRefusal(rig.post("unit", "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + WriteRig.context() + "}"), 400,
+            "REQUEST_MALFORMED", null);
+      }
+      assertThat(rig.missionLedger()).doesNotExist();
+      assertThat(Files.readAllBytes(rig.log())).isEqualTo(status);
+    }
+  }
+
+  /**
+   * An Idempotency-Key is scoped to one ledger (the mission-rows path: "this route and the work-package routes never replay each other's
+   * writes"): the same key on a work-package write and on a Mission-level write is two writes, each appended to its own ledger, and each
+   * replays on its own route with its own acknowledgement, appending nothing.
+   */
+  @Test
+  void theSameKeyOnTheWorkPackageAndTheMissionRoutesIsTwoWritesEachReplayingOnItsOwn() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      String unit = WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY"));
+      String rows = MissionRows.body(MissionRows.issued(null, "assess"));
+      RawClient.Reply workPackage = rig.postKeyed("unit", unit, "shared-key-1");
+      assertThat(workPackage.status()).as(workPackage.text()).isEqualTo(201);
+      List<String> missionIds = acked(rig.postKeyed("mission-rows", rows, "shared-key-1"), 1);
+      assertThat(WriteRig.ackedIds(workPackage)).doesNotContainAnyElementsOf(missionIds);
+      assertThat(Files.readString(rig.log())).contains("\"idempotency_key\": \"shared-key-1\"");
+      assertThat(Files.readString(rig.missionLedger())).contains("\"idempotency_key\": \"shared-key-1\"");
+      byte[] status = Files.readAllBytes(rig.log());
+      byte[] mission = Files.readAllBytes(rig.missionLedger());
+
+      RawClient.Reply missionReplay = rig.postKeyed("mission-rows", rows, "shared-key-1");
+      assertThat(missionReplay.status()).as(missionReplay.text()).isEqualTo(201);
+      assertThat(JSON.readTree(missionReplay.body()).get("replayed").asBoolean()).isTrue();
+      assertThat(WriteRig.ackedIds(missionReplay)).isEqualTo(missionIds);
+      RawClient.Reply workPackageReplay = rig.postKeyed("unit", unit, "shared-key-1");
+      assertThat(workPackageReplay.status()).as(workPackageReplay.text()).isEqualTo(201);
+      assertThat(WriteRig.ackedIds(workPackageReplay)).isEqualTo(WriteRig.ackedIds(workPackage));
+      assertThat(Files.readAllBytes(rig.log())).isEqualTo(status);
+      assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(mission);
+    }
+  }
+
+  /**
+   * Concurrent writers of one Mission (S1b: two performers advancing it at once): parallel first moves of a Mission with no ledger are
+   * serialized by the Mission ledger's turn and lock, so exactly one is recorded (201) and every other is refused as stale (409
+   * stale_from_step: the position it named, none, is no longer the recorded one), and the ledger holds one line. Each request is sent on its
+   * own thread, released together.
+   */
+  @Test
+  void parallelFirstMovesRecordExactlyOne() throws Exception {
+    int writers = 6;
+    try (WriteRig rig = WriteRig.start()) {
+      rig.replaceMission(WriteRig.MISSION, null);
+      java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+      java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(writers);
+      List<java.util.concurrent.Future<RawClient.Reply>> replies = new ArrayList<>();
+      try {
+        for (int i = 0; i < writers; i++) {
+          String to = "step-" + i;
+          replies.add(pool.submit(() -> {
+            start.await();
+            return rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, to)));
+          }));
+        }
+        start.countDown();
+        int recorded = 0;
+        for (java.util.concurrent.Future<RawClient.Reply> future : replies) {
+          RawClient.Reply reply = future.get(60, java.util.concurrent.TimeUnit.SECONDS);
+          if (reply.status() == 201) {
+            recorded++;
+          } else {
+            assertRefusal(reply, 409, "TRANSITION_REJECTED", STALE_FROM_STEP);
+          }
+        }
+        assertThat(recorded).isEqualTo(1);
+      } finally {
+        pool.shutdownNow();
+      }
+      assertThat(Files.readAllLines(rig.missionLedger())).hasSize(1);
     }
   }
 

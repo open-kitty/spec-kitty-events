@@ -32,4 +32,10 @@ tasks.named<Test>("test") {
     filter.isFailOnNoMatchingTests = false
     // The boundary test imports exactly this module's production classes.
     systemProperty("module.mainClasses", sourceSets.main.get().output.classesDirs.asPath)
+    // MissionPositionTest reads the package's producer-contract registry and persisted-row forms in place (spec-kitty-events#402): the
+    // Mission-level types are cross-checked against the one authoritative list, not a count.
+    val producerContract = rootProject.layout.projectDirectory.dir("src/spec_kitty_events/producer_contract")
+    inputs.file(producerContract.file("registry.json")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(producerContract.dir("composed/legacy")).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("producerContract.dir", producerContract.asFile.absolutePath)
 }

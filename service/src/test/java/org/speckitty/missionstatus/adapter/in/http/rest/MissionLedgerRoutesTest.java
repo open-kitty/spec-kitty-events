@@ -272,6 +272,46 @@ class MissionLedgerRoutesTest {
   }
 
   /**
+   * The eight further Mission-scope rows (#428) are rows of the Mission's own ledger: served in the history as recorded, in ledger order, and
+   * none moves the position (PhaseEntered records a phase, not a step; MissionStarted and MissionCompleted are no moves either).
+   */
+  @Test
+  void theEightFurtherMissionScopeRowsAreServedInTheHistoryAndMoveNothing() throws IOException {
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+    StringBuilder ledger = new StringBuilder(issued("01J0000000000000000000G003", null, "assess"));
+    List<String> ids = new ArrayList<>(List.of("01J0000000000000000000G003"));
+    List<String> journal = List.of("SignificanceEvaluated", "DecisionTimeoutExpired", "DecisionAuthorityDenied");
+    List<String> lifecycle = List.of("MissionStarted", "PhaseEntered", "MissionClosed", "MissionCompleted", "MissionCancelled");
+    for (int i = 0; i < journal.size(); i++) {
+      String id = "01J0000000000000000000H0" + (40 + i);
+      ledger.append(journal(id, journal.get(i), ", \"decision_id\": \"d1\", \"step_id\": \"report\""));
+      ids.add(id);
+    }
+    for (int i = 0; i < lifecycle.size(); i++) {
+      String id = "01J0000000000000000000H0" + (50 + i);
+      ledger.append("{\"aggregate_id\": \"").append(GAMMA).append("\", \"event_id\": \"").append(id).append("\", \"event_type\": \"")
+          .append(lifecycle.get(i)).append("\", \"payload\": {\"definition\": ").append(DEFINITION).append(", \"mission_id\": \"").append(GAMMA)
+          .append("\", \"phase_name\": \"implement\", \"step_id\": \"close\"}, \"timestamp\": \"2026-09-02T10:00:00+00:00\"}\n");
+      ids.add(id);
+    }
+    write(missionLedger(built, GAMMA), ledger.toString());
+    try (HttpHarness server = HttpHarness.start(built)) {
+      JsonNode one = overview(server, GAMMA);
+      assertThat(one.get("missionLedger").asString()).isEqualTo("read");
+      assertPosition(one.get("missionPosition"), "at", "assess", "01J0000000000000000000G003");
+      HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
+      assertThat(history.status()).isEqualTo(200);
+      assertConforms("/missions/{missionId}/history", history);
+      assertThat(eventIds(RouteSupport.tree(history))).containsExactlyElementsOf(ids);
+      List<String> served = new ArrayList<>();
+      RouteSupport.tree(history).get("records").forEach(record -> served.add(record.get("eventType").asString()));
+      List<String> expected = new ArrayList<>(journal);
+      expected.addAll(lifecycle);
+      assertThat(served.subList(1, served.size())).containsExactlyElementsOf(expected);
+    }
+  }
+
+  /**
    * The open object Core populates in a Mission-level row (MissionReopened's cleared_merge, a significance_score) is served with the
    * credential-named members left out, at any depth, as a lane row's evidence is (#411); every value in the row is redacted as before: a
    * secret-shaped value is served as null and a host path as [path]. A member the form declares keeps its name.

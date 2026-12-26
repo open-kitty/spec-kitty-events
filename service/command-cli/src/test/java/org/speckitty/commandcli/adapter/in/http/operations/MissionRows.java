@@ -5,7 +5,8 @@ import java.util.List;
 /**
  * Mission-level request rows of the rig's Mission (spec-kitty-events#402), in the package's persisted-row forms without their
  * {@code event_id}: the six step-progression rows of the journal envelope, {@code MissionCreated} and the ten further rows of a
- * Mission's history (#427) of the lifecycle envelope, and the two decision rows (#427) of the decision envelope.
+ * Mission's history (#427) of the lifecycle envelope, the four decision rows (#427, #428) of the decision envelope, and the eight further
+ * Mission-scope rows of #428.
  */
 final class MissionRows {
 
@@ -118,6 +119,44 @@ final class MissionRows {
       default -> throw new IllegalArgumentException(type);
     };
     return "{\"at\":\"" + AT + "\",\"event_type\":\"" + type + "\",\"payload\":{" + payload + "}}";
+  }
+
+  /** The {@code event_type}s of the eight further Mission-scope rows of #428, in the order {@link #further} builds them. */
+  static final List<String> FURTHER_TYPES = List.of("SignificanceEvaluated", "DecisionTimeoutExpired", "DecisionAuthorityDenied",
+      "MissionStarted", "PhaseEntered", "MissionClosed", "MissionCompleted", "MissionCancelled");
+
+  /**
+   * One of the eight further Mission-scope rows brought into #428 (Operator ruling of 26 December 2026), of {@code type}: three in the
+   * journal envelope and five in the lifecycle envelope, with the members of the package's valid fixture of its type
+   * ({@code producer_contract/fixtures/rows/valid}) and its Mission's id and {@code definition}.
+   */
+  static String further(String type) {
+    String mission = "\"mission_id\":\"" + MISSION + "\",\"definition\":" + DEFINITION;
+    String service = "\"actor\":{\"actor_type\":\"service\",\"actor_id\":\"runtime\"}";
+    return switch (type) {
+      case "SignificanceEvaluated" -> journal(type, mission + ",\"decision_id\":\"d1\",\"step_id\":\"assess\",\"significance_score\":"
+          + "{\"composite\":9,\"band\":\"medium\",\"effective_band\":\"medium\",\"hard_trigger_classes\":[]},\"hard_trigger_classes\":[],"
+          + "\"effective_band\":\"medium\"," + service);
+      case "DecisionTimeoutExpired" -> journal(type, mission + ",\"decision_id\":\"d1\",\"step_id\":\"assess\",\"significance_score\":"
+          + "{\"total\":11,\"band\":\"high\"},\"effective_band\":\"high\",\"timeout_configured_seconds\":900,\"escalation_targets\":"
+          + "[{\"actor_type\":\"human\",\"actor_id\":\"operator-1\"}],\"raci_snapshot\":{\"step_id\":\"assess\",\"responsible\":"
+          + "{\"actor_type\":\"llm\",\"actor_id\":\"claude\"},\"accountable\":{\"actor_type\":\"human\",\"actor_id\":\"operator-1\"},"
+          + "\"consulted\":[],\"informed\":[],\"source\":\"inferred\",\"inferred_rule\":\"default\",\"override_reason\":null}," + service);
+      case "DecisionAuthorityDenied" -> journal(type, mission + ",\"decision_id\":\"d1\",\"actor_type\":\"llm\",\"actor_id\":\"agent-1\","
+          + "\"authority_role\":\"mission_owner\",\"rationale_linkage\":null,\"reason\":\"audit decisions need a human owner\","
+          + "\"raci_source\":null,\"override_reason\":null");
+      case "MissionStarted" -> lifecycleRow(type, MISSION, "Mission", mission + ",\"mission_type\":\"field-survey\",\"initial_phase\":"
+          + "\"specify\",\"actor\":\"java-jenny\",\"mission_slug\":\"field-survey\"");
+      case "PhaseEntered" -> lifecycleRow(type, MISSION, "Mission", mission + ",\"phase_name\":\"implement\",\"previous_phase\":\"tasks\","
+          + "\"actor\":\"java-jenny\",\"mission_slug\":\"field-survey\"");
+      case "MissionClosed" -> lifecycleRow(type, MISSION, "Mission", mission + ",\"mission_slug\":\"field-survey\",\"mission_number\":41,"
+          + "\"mission_type\":\"field-survey\",\"actor\":\"java-jenny\"");
+      case "MissionCompleted" -> lifecycleRow(type, MISSION, "Mission", mission + ",\"mission_type\":\"field-survey\",\"final_phase\":"
+          + "\"accept\",\"actor\":\"java-jenny\",\"mission_slug\":\"field-survey\"");
+      case "MissionCancelled" -> lifecycleRow(type, MISSION, "Mission", mission + ",\"reason\":\"superseded\",\"actor\":\"java-jenny\","
+          + "\"cancelled_wp_ids\":[]");
+      default -> throw new IllegalArgumentException(type);
+    };
   }
 
   static String body(String... rows) {
