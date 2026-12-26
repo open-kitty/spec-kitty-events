@@ -1,7 +1,7 @@
 {
-  "event_count": 15,
-  "last_event_id": "01MAQZVB4QK180YT4NMGAVBR7B",
-  "materialized_at": "2026-12-26T01:36:07.319293+00:00",
+  "event_count": 16,
+  "last_event_id": "01MAQZVP2RZTZFBTG4ZPE5T993",
+  "materialized_at": "2026-12-26T01:36:18.520101+00:00",
   "mission_number": "",
   "mission_slug": "mission-level-rows-01MAQGRN",
   "mission_type": "software-dev",
@@ -12,10 +12,10 @@
     "canceled": 0,
     "claimed": 0,
     "done": 0,
-    "for_review": 2,
+    "for_review": 3,
     "in_progress": 0,
     "in_review": 0,
-    "planned": 1
+    "planned": 0
   },
   "work_packages": {
     "WP01": {
@@ -87,11 +87,11 @@
       }
     },
     "WP04": {
-      "actor": "finalize-tasks",
-      "force_count": 0,
-      "lane": "planned",
-      "last_event_id": "01MAQJTN30YXYHBZWB730HQ07A",
-      "last_transition_at": "2026-12-25T21:48:33.248488+00:00",
+      "actor": "user",
+      "force_count": 1,
+      "lane": "for_review",
+      "last_event_id": "01MAQZVP2RZTZFBTG4ZPE5T993",
+      "last_transition_at": "2026-12-26T01:36:18.520101+00:00",
       "subtasks": {
         "T012": "done",
         "T013": "done",
