@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import org.speckitty.missionstatus.domain.model.MissionPosition;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,9 +27,15 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>The schemas use a small subset of JSON Schema 2020-12, and this reads exactly that subset: {@code type}, {@code const}, {@code enum},
  * {@code pattern}, {@code minLength}, {@code minimum}, {@code properties}, {@code required}, {@code additionalProperties} (false or a
  * schema), {@code items} and {@code anyOf}; {@code format}, {@code description}, {@code title}, {@code $id} and {@code $schema} are
- * annotations. A schema with any other keyword fails the load, so a later form that needs one is never checked loosely. A {@code pattern}
- * is searched for, unanchored, as JSON Schema does; the package writes each with its anchors. An integer is a JSON integer literal (the
- * row's {@code BigInteger}), as the ordering contract requires.
+ * annotations. A schema with any other keyword fails the load, so a later form that needs one is never checked loosely; so does an
+ * {@code anyOf} beside another keyword (this reader checks only the branches), a {@code type} that is no JSON type, a {@code const} or
+ * {@code enum} value that is not text, an integer, a boolean or null (the only kinds it compares), and a {@code pattern} that does not
+ * compile. Every such refusal is a load failure, never a request-time one. A {@code pattern} is searched for, unanchored, as JSON Schema
+ * does; the package writes each with its anchors.
+ *
+ * <p>Deliberately stricter than JSON Schema in one place: an integer is a JSON integer literal (the row's {@code BigInteger}), as the
+ * ordering contract requires, so {@code 1.0} is no integer here (nor equal to a {@code const} or {@code enum} value 1), where JSON Schema
+ * 2020-12 accepts it. The package never writes an integer as {@code 1.0}.
  *
  * <p>A refusal names the dotted path of the first member that does not conform, never its value.
  */
@@ -50,6 +57,7 @@ final class MissionRowForm {
   private static final Set<String> KEYWORDS = Set.of("type", "const", "enum", "pattern", "minLength", "minimum", "properties", "required",
       "additionalProperties", "items", "anyOf");
   private static final Set<String> ANNOTATIONS = Set.of("format", "description", "title", "$id", "$schema");
+  private static final Set<String> TYPES = Set.of("string", "integer", "number", "boolean", "null", "object", "array");
 
   private final Map<String, JsonNode> schemas;
   private final Map<String, Pattern> patterns = new ConcurrentHashMap<>();
@@ -66,14 +74,23 @@ final class MissionRowForm {
       String resource = RESOURCE_DIRECTORY + type.getValue() + ".legacy.schema.json";
       try (InputStream in = MissionRowForm.class.getClassLoader().getResourceAsStream(resource)) {
         if (in == null) throw new IllegalStateException("the persisted-row form " + resource + " is not on the classpath");
-        JsonNode schema = mapper.readTree(in);
-        requireSubset(schema);
-        schemas.put(type.getKey(), schema);
+        schemas.put(type.getKey(), mapper.readTree(in));
       } catch (IOException unreadable) {
         throw new UncheckedIOException(unreadable);
       }
     }
-    return new MissionRowForm(Map.copyOf(schemas));
+    return of(schemas);
+  }
+
+  /**
+   * The forms of {@code schemas} (event_type to schema), each checked at load to be within the subset this reader checks.
+   *
+   * @throws IllegalStateException a schema outside the subset
+   */
+  static MissionRowForm of(Map<String, JsonNode> schemas) {
+    MissionRowForm form = new MissionRowForm(Map.copyOf(schemas));
+    schemas.values().forEach(form::requireSubset);
+    return form;
   }
 
   /** Whether {@code eventType} names one of the Mission-level row types. */
@@ -149,7 +166,7 @@ final class MissionRowForm {
       case "null" -> value == null;
       case "object" -> value instanceof Map<?, ?>;
       case "array" -> value instanceof List<?>;
-      default -> throw new IllegalStateException("unknown JSON type " + type);
+      default -> throw new IllegalStateException("unknown JSON type " + type); // refused at load
     };
   }
 
@@ -171,7 +188,7 @@ final class MissionRowForm {
     if (expected.isIntegralNumber()) return expected.bigIntegerValue().equals(value);
     if (expected.isBoolean()) return Boolean.valueOf(expected.asBoolean()).equals(value);
     if (expected.isNull()) return value == null;
-    throw new IllegalStateException("a const or enum value of a kind the forms do not use");
+    throw new IllegalStateException("a const or enum value of a kind the forms do not use"); // refused at load
   }
 
   private boolean text(JsonNode schema, Object value) {
@@ -186,8 +203,8 @@ final class MissionRowForm {
     return number.compareTo(schema.get("minimum").decimalValue()) >= 0;
   }
 
-  /** Fails the load of a schema with a keyword this reader does not check. */
-  private static void requireSubset(JsonNode schema) {
+  /** Fails the load of a schema this reader would not check exactly: the refusals of the class comment. Compiles every pattern. */
+  private void requireSubset(JsonNode schema) {
     List<JsonNode> pending = new ArrayList<>(List.of(schema));
     while (!pending.isEmpty()) {
       JsonNode node = pending.removeLast();
@@ -195,16 +212,51 @@ final class MissionRowForm {
       for (Map.Entry<String, JsonNode> member : node.properties()) {
         String keyword = member.getKey();
         if (!KEYWORDS.contains(keyword) && !ANNOTATIONS.contains(keyword)) {
-          throw new IllegalStateException("the persisted-row form uses the keyword " + keyword + ", which this reader does not check");
+          throw unsupported("the keyword " + keyword);
+        }
+        if (node.has("anyOf") && KEYWORDS.contains(keyword) && !"anyOf".equals(keyword)) {
+          throw unsupported("an anyOf beside the keyword " + keyword);
         }
         switch (keyword) {
           case "properties" -> member.getValue().forEach(pending::add);
           case "anyOf" -> member.getValue().forEach(pending::add);
           case "items", "additionalProperties" -> pending.add(member.getValue());
+          case "type" -> requireTypes(member.getValue());
+          case "const" -> requireScalar(member.getValue());
+          case "enum" -> member.getValue().forEach(MissionRowForm::requireScalar);
+          case "pattern" -> requirePattern(member.getValue());
           default -> { }
         }
       }
     }
+  }
+
+  private void requirePattern(JsonNode pattern) {
+    if (!pattern.isString()) throw unsupported("a pattern that is no text");
+    try {
+      patterns.computeIfAbsent(pattern.asString(), Pattern::compile);
+    } catch (PatternSyntaxException invalid) {
+      throw unsupported("a pattern that does not compile");
+    }
+  }
+
+  private static void requireTypes(JsonNode type) {
+    List<JsonNode> names = new ArrayList<>();
+    if (type.isArray()) type.forEach(names::add);
+    else names.add(type);
+    for (JsonNode name : names) {
+      if (!name.isString() || !TYPES.contains(name.asString())) throw unsupported("the type " + name);
+    }
+  }
+
+  private static void requireScalar(JsonNode value) {
+    if (!(value.isString() || value.isIntegralNumber() || value.isBoolean() || value.isNull())) {
+      throw unsupported("a const or enum value of kind " + value.getNodeType());
+    }
+  }
+
+  private static IllegalStateException unsupported(String what) {
+    return new IllegalStateException("the persisted-row form uses " + what + ", which this reader does not check");
   }
 
   private static String child(String path, String key) {
