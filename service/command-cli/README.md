@@ -142,7 +142,7 @@ A request meets the checks in the contract's order. The first one that fails ans
 | 1 | Host/Origin guard, copied from the read service (`Host` is `127.0.0.1:<port>` or `localhost:<port>`; no forwarded headers; a foreign `Origin` or `Sec-Fetch-Site: cross-site` is refused) | `403 REQUEST_REFUSED` |
 | 2 | Bearer token, on every path | `401 WRITE_TOKEN_INVALID` with `WWW-Authenticate: Bearer` |
 | 3 | A canonical request target: no path parameter (`;`), no percent-encoding, no empty or dot segment, so the checks below decide on the path the dispatcher routes on | `400 REQUEST_MALFORMED` |
-| 4 | `Spec-Kitty-Write-Protocol: 1`, on the shutdown and the writes | `400 PROTOCOL_VERSION_UNSUPPORTED` |
+| 4 | `Spec-Kitty-Write-Protocol: 2` (major 2 since #436), on the shutdown and the writes | `400 PROTOCOL_VERSION_UNSUPPORTED` |
 | 5 | Body cap of 1 MiB, on every request body | `413 REQUEST_TOO_LARGE` |
 | 6 | Draining | `503 SERVICE_DRAINING` (no `Retry-After`) |
 | 7 | Body shape | `400 REQUEST_MALFORMED` |

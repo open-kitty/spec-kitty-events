@@ -108,7 +108,7 @@ with launch.ApiClient(configuration) as api_client:
     service = launch.ServiceApi(api_client)
     handshake = service.handshake()  # instance_id, repository_id, protocol_versions
     assert service.get_health().status == "ready"
-    service.shutdown(spec_kitty_write_protocol=1)  # the read service: service.shutdown()
+    service.shutdown(spec_kitty_write_protocol=2)  # the read service: service.shutdown()
 ```
 
 ## Call the write service
@@ -133,7 +133,7 @@ configuration = client.Configuration(
 with client.ApiClient(configuration) as api_client:
     unit = TransitionUnit.from_dict({"wpId": "WP01", "rows": [...], "context": {"actor": "claude"}})
     ack = client.WorkPackagesApi(api_client).record_work_package_transition(
-        mission_id, 1, unit, idempotency_key="<a key for this write>"
+        mission_id, 2, unit, idempotency_key="<a key for this write>"
     )
     event_id = ack.event_ids[0]  # the id the service minted for the row
 ```

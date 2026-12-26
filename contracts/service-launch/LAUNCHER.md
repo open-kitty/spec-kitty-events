@@ -308,9 +308,11 @@ removes its own endpoint file.
 ## Protocol version
 
 **The write service.** A client sends the major it negotiated in the `Spec-Kitty-Write-Protocol` header on
-every write and on `/shutdown`; the handshake and the endpoint file list the majors the service speaks. The
-protocol major stays `1` through #404 and #418: an older client fails closed rather than writing to the
-wrong place. A launcher older than #404 passes `--git-common-dir` and the service exits 2; a client of #404
+every write and on `/shutdown`; the handshake and the endpoint file list the majors the service speaks.
+**It speaks major `2`** since #436 (FR-052): the Events 13 wire, on which a client of major `1` must not
+write, so a request with major `1` is refused with `400 PROTOCOL_VERSION_UNSUPPORTED` and the handshake lists
+`[2]`. Before it, the major stayed `1` through #404 and #418, and an older client failed closed rather than
+writing to the wrong place. A launcher older than #404 passes `--git-common-dir` and the service exits 2; a client of #404
 sends `context.missionDirectory`, which the closed `RequestContext` refuses with `400 REQUEST_MALFORMED`,
 and rows without `mission_id` or with an `event_id` (the service mints the ids since #418), refused the
 same way; a client that compares `repositoryId` with the git common dir's digest never sees the service

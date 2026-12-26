@@ -154,7 +154,7 @@ final class WriteRig implements AutoCloseable {
       case "mission-rows" -> "/mission-rows";
       default -> throw new IllegalArgumentException(operation);
     };
-    List<String> headers = new java.util.ArrayList<>(List.of(host(), bearer(), "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json"));
+    List<String> headers = new java.util.ArrayList<>(List.of(host(), bearer(), "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json"));
     headers.addAll(List.of(extraHeaders));
     return RawClient.request(port(), "POST /api/v1/missions/" + targetMission + path + " HTTP/1.1", body, headers.toArray(String[]::new));
   }
@@ -162,7 +162,7 @@ final class WriteRig implements AutoCloseable {
   /** POST /missions/{id}/status-log-repairs with the standard guards. */
   RawClient.Reply postRepair(String targetMission, String body) {
     return RawClient.request(port(), "POST /api/v1/missions/" + targetMission + "/status-log-repairs HTTP/1.1", body,
-        host(), bearer(), "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json");
+        host(), bearer(), "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
   }
 
   RawClient.Reply repair() {

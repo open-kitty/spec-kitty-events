@@ -100,10 +100,10 @@ class BearerAndProtocolFilterTest {
     for (String path : new String[] {"/api/v1/shutdown", "/api/v1/missions/X/work-package-transitions", "/api/v1/missions/X/work-package-transitions/batch", "/api/v1/missions/X/inner-state-annotations"}) {
       Outcome outcome = run(filter, request("POST", path, null));
       assertThat(outcome.status()).as(path).isEqualTo(400);
-      assertThat(outcome.body()).contains("\"code\":\"PROTOCOL_VERSION_UNSUPPORTED\"").contains("Supported protocol versions: 1.");
+      assertThat(outcome.body()).contains("\"code\":\"PROTOCOL_VERSION_UNSUPPORTED\"").contains("Supported protocol versions: 2.");
       MockHttpServletRequest withHeader = request("POST", path, null);
-      withHeader.addHeader(ProtocolHeaderFilter.HEADER, "1");
-      assertThat(run(filter, withHeader).passed()).as(path + " with protocol 1").isTrue();
+      withHeader.addHeader(ProtocolHeaderFilter.HEADER, "2");
+      assertThat(run(filter, withHeader).passed()).as(path + " with protocol 2").isTrue();
     }
   }
 }

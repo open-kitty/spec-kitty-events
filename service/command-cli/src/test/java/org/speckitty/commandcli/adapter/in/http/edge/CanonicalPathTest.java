@@ -69,7 +69,7 @@ class CanonicalPathTest {
 
   @Test
   void anEncodedSlashIsTheContainersOwn400AndReachesNothing() {
-    RawClient.Reply reply = server.request("POST /api/v1/shutdown%2F HTTP/1.1", "", server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 1");
+    RawClient.Reply reply = server.request("POST /api/v1/shutdown%2F HTTP/1.1", "", server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 2");
     assertThat(reply.status()).isEqualTo(400);
     assertThat(server.context().getBean(ServiceLifecycle.class).draining()).isFalse();
   }
@@ -84,7 +84,7 @@ class CanonicalPathTest {
   void anOversizedBodyIsRefusedOnAnyPath() {
     String body = "x".repeat(BodySizeFilter.MAX_BYTES + 1);
     for (String target : new String[] {"/api/v1/shutdown", "/api/v1/nowhere", "/api/v1/missions/X/other"}) {
-      RawClient.Reply reply = server.request("POST " + target + " HTTP/1.1", body, server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 1");
+      RawClient.Reply reply = server.request("POST " + target + " HTTP/1.1", body, server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 2");
       assertThat(reply.status()).as(target).isEqualTo(413);
     }
   }

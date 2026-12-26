@@ -38,7 +38,7 @@ public class LauncherContractProcessTest {
     assertThat(endpoint.get("host").asString()).isEqualTo("127.0.0.1");
     assertThat(endpoint.get("token").asString()).matches("[A-Za-z0-9_-]{43,}");
     assertThat(endpoint.get("pid").asLong()).isEqualTo(service.process.pid());
-    assertThat(endpoint.get("protocol_versions").get(0).asInt()).isEqualTo(1);
+    assertThat(endpoint.get("protocol_versions").get(0).asInt()).isEqualTo(2);
     // #434: the contract the service serves and the storage it bound, as the read service's endpoint file names them
     assertThat(endpoint.get("contract").get("name").asString()).isEqualTo("mission-write");
     assertThat(endpoint.get("contract").get("version").asString()).isEqualTo(ContractSchemas.infoVersion());
@@ -49,7 +49,7 @@ public class LauncherContractProcessTest {
     JsonNode handshake = ServiceProcess.JSON.readTree(ServiceProcess.get(endpoint, "/api/v1/handshake").body());
     assertThat(handshake.get("instanceId").asString()).isEqualTo(endpoint.get("instance_id").asString());
     assertThat(handshake.get("repositoryId").asString()).isEqualTo(RepositoryIdentity.of(service.root).value());
-    assertThat(handshake.get("protocolVersions").get(0).asInt()).isEqualTo(1);
+    assertThat(handshake.get("protocolVersions").get(0).asInt()).isEqualTo(2);
 
     JsonNode health = ServiceProcess.JSON.readTree(ServiceProcess.get(endpoint, "/api/v1/health").body());
     assertThat(health.get("status").asString()).isEqualTo("ready");
@@ -87,7 +87,7 @@ public class LauncherContractProcessTest {
         String head =
             "POST /api/v1/missions/01J6XW9KQT7M0YB3N4R5CQZ2EX/inner-state-annotations HTTP/1.1\r\nHost: 127.0.0.1:" + port
                 + "\r\nAuthorization: Bearer " + endpoint.get("token").asString()
-                + "\r\nSpec-Kitty-Write-Protocol: 1\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"wp";
+                + "\r\nSpec-Kitty-Write-Protocol: 2\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"wp";
         stalled.getOutputStream().write(head.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         stalled.getOutputStream().flush();
         Thread.sleep(300);

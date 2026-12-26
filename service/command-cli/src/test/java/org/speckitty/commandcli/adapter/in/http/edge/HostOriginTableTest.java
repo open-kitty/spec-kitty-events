@@ -104,7 +104,7 @@ class HostOriginTableTest {
     String requestTarget = row.absoluteForm() ? "http://evil.example" + target : target;
     List<String> headers = new java.util.ArrayList<>(row.headers().apply(port));
     headers.add(server.bearer());
-    headers.add("Spec-Kitty-Write-Protocol: 1");
+    headers.add("Spec-Kitty-Write-Protocol: 2");
     RawClient.Reply reply = server.request("GET " + requestTarget + " " + row.http(), "", headers.toArray(String[]::new));
 
     assertThat(reply.status()).as("status").isEqualTo(row.status());

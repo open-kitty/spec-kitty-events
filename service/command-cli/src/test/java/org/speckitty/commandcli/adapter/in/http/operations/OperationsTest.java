@@ -59,7 +59,7 @@ class OperationsTest {
   }
 
   private RawClient.Reply post(String path, String body) {
-    return server.request("POST " + path + " HTTP/1.1", body, server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json");
+    return server.request("POST " + path + " HTTP/1.1", body, server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
   }
 
   @Test
@@ -69,7 +69,7 @@ class OperationsTest {
     assertThat(reply.status()).isEqualTo(200);
     assertThat(ContractSchemas.launchViolations("Handshake", reply.body())).isEmpty();
     JsonNode handshake = JSON.readTree(reply.body());
-    assertThat(handshake.get("protocolVersions").get(0).asInt()).isEqualTo(1);
+    assertThat(handshake.get("protocolVersions").get(0).asInt()).isEqualTo(2);
     assertThat(handshake.get("protocolVersions").size()).isEqualTo(1);
     assertThat(handshake.get("instanceId").asString()).isEqualTo(server.runtime.instance().value());
     assertThat(handshake.get("repositoryId").asString()).isEqualTo(RepositoryIdentity.of(server.repository).value());

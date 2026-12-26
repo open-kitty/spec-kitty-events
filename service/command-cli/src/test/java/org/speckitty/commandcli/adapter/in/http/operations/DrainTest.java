@@ -45,7 +45,7 @@ class DrainTest {
   }
 
   private static RawClient.Reply shutdown(EdgeRig rig) {
-    return rig.request("POST /api/v1/shutdown HTTP/1.1", "", rig.host(), rig.bearer(), "Spec-Kitty-Write-Protocol: 1");
+    return rig.request("POST /api/v1/shutdown HTTP/1.1", "", rig.host(), rig.bearer(), "Spec-Kitty-Write-Protocol: 2");
   }
 
   @Test
@@ -76,7 +76,7 @@ class DrainTest {
           BASE + "/status-log-repairs")) {
         for (String body : List.of("{}", "not json")) {
           RawClient.Reply write =
-              rig.request("POST " + path + " HTTP/1.1", body, rig.host(), rig.bearer(), "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json");
+              rig.request("POST " + path + " HTTP/1.1", body, rig.host(), rig.bearer(), "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
           assertThat(write.status()).as(path + " " + body).isEqualTo(503);
           assertThat(write.head()).doesNotContainIgnoringCase("Retry-After");
           JsonNode refusal = JSON.readTree(write.body());
@@ -194,7 +194,7 @@ class DrainTest {
   }
 
   private static RawClient.Reply shutdown(WriteRig rig) {
-    return rig.request("POST /api/v1/shutdown HTTP/1.1", "", rig.host(), rig.bearer(), "Spec-Kitty-Write-Protocol: 1");
+    return rig.request("POST /api/v1/shutdown HTTP/1.1", "", rig.host(), rig.bearer(), "Spec-Kitty-Write-Protocol: 2");
   }
 
   private static void assertDraining(RawClient.Reply reply) {

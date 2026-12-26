@@ -3,14 +3,14 @@ package org.speckitty.commandcli.domain.service;
 import java.util.List;
 
 /**
- * The protocol majors this service speaks (contracts/mission-write ProtocolVersion, header Spec-Kitty-Write-Protocol; core
- * {@code SUPPORTED_PROTOCOL_VERSIONS = (1,)}). A header value is accepted only as a plain decimal integer naming a supported major:
- * no sign, no spaces, no leading zeros.
+ * The protocol majors this service speaks (the shared ProtocolVersion, header Spec-Kitty-Write-Protocol). Major 2 since
+ * spec-kitty-events#436 (FR-052): the Events 13 wire, on which a client of major 1 must not write; major 1 is refused. A header value is
+ * accepted only as a plain decimal integer naming a supported major: no sign, no spaces, no leading zeros.
  */
 public final class ProtocolSupport {
 
   /** The supported majors, ascending, as the handshake and the endpoint file list them. */
-  public static final List<Integer> SUPPORTED = List.of(1);
+  public static final List<Integer> SUPPORTED = List.of(2);
 
   private ProtocolSupport() {}
 
