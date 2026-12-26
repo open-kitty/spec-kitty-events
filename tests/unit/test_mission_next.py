@@ -32,6 +32,8 @@ _ML: dict[str, object] = {
     "definition": {"definition_ref": "evidence-review", "revision": "sha256:00ff"},
 }
 _MOVE: dict[str, object] = {"from_step": None, "event": "next"}
+# The final move always leaves a step: its from_step is never null (ruling of 26 Dec 2026).
+_END: dict[str, object] = {"from_step": "s1", "event": "next"}
 
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -278,14 +280,14 @@ class TestMissionRunCompletedPayload:
 
     def test_valid(self) -> None:
         p = MissionRunCompletedPayload(
-            **_ML, **_MOVE, run_id="run-1", mission_type="software-dev", actor=_make_actor()
+            **_ML, **_END, run_id="run-1", mission_type="software-dev", actor=_make_actor()
         )
         assert p.run_id == "run-1"
         assert p.mission_type == "software-dev"
 
     def test_missing_mission_type(self) -> None:
         with pytest.raises(PydanticValidationError):
-            MissionRunCompletedPayload(**_ML, **_MOVE, run_id="run-1", actor=_make_actor())  # type: ignore[call-arg]
+            MissionRunCompletedPayload(**_ML, **_END, run_id="run-1", actor=_make_actor())  # type: ignore[call-arg]
 
 
 # ── Mission-level members (13.0.0, #402) ─────────────────────────────────────
@@ -302,7 +304,7 @@ _ALL_PAYLOADS = (
         {"run_id": "run-1", "decision_id": "d1", "step_id": "s1", "question": "Go?"},
     ),
     (DecisionInputAnsweredPayload, {"run_id": "run-1", "decision_id": "d1", "answer": "yes"}),
-    (MissionRunCompletedPayload, {"run_id": "run-1", "mission_type": "software-dev", **_MOVE}),
+    (MissionRunCompletedPayload, {"run_id": "run-1", "mission_type": "software-dev", **_END}),
 )
 
 
@@ -346,11 +348,19 @@ class TestEveryMissionLevelRow:
 
 @pytest.mark.parametrize("model", [NextStepIssuedPayload, MissionRunCompletedPayload])
 class TestAMoveRecordsItsSourceAndEvent:
-    """from_step is present (null belongs on a first move; the package does not check
-    that, the write service's continuity does); event is never null."""
+    """from_step is present; null only on a NextStepIssued (the Mission's first move: the
+    package does not check which move is first, the write service's continuity does),
+    never on the final move (ruling of 26 Dec 2026); event is never null."""
 
     def _own(self, model: type) -> dict[str, object]:
         return dict(next(own for m, own in _ALL_PAYLOADS if m is model))
+
+    def test_only_a_step_issue_may_leave_no_step(self, model: type) -> None:
+        own = self._own(model)
+        if model is MissionRunCompletedPayload:
+            # a Mission that ends was at a step: ending from no step is refused
+            with pytest.raises(PydanticValidationError):
+                model(**_row(own, from_step=None))
 
     def test_the_to_step_has_the_same_form(self, model: type) -> None:
         if model is NextStepIssuedPayload:
@@ -359,7 +369,8 @@ class TestAMoveRecordsItsSourceAndEvent:
 
     def test_first_move_and_back_edge_are_recorded_as_written(self, model: type) -> None:
         own = self._own(model)
-        assert model(**_row(own, from_step=None)).from_step is None
+        if model is NextStepIssuedPayload:
+            assert model(**_row(own, from_step=None)).from_step is None
         back = model(**_row(own, from_step="report", event="revise"))
         assert (back.from_step, back.event) == ("report", "revise")
 

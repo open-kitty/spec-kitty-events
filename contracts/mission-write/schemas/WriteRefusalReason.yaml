@@ -18,7 +18,8 @@ oneOf:
   - const: 'urn:spec-kitty:write-refusal:stale_from_step'
     description: >-
       A NextStepIssued or MissionRunCompleted row does not continue the Mission (spec-kitty-events#402):
-      its from_step is not the position the Mission's ledger records (null standing for none held), the
+      its from_step is not the position the Mission's ledger records (a NextStepIssued's null standing for
+      none held; a MissionRunCompleted always names a step), the
       last move's step_id, or the step an ended Mission ended from. The detail names that position. No
       actor is exempt and no step graph is consulted. Nothing was written. Another writer moved the
       Mission after the caller read it, so the client re-reads the Mission and decides again.

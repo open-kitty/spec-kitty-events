@@ -31,8 +31,9 @@ properties:
       - string
       - 'null'
     description: >-
-      The step: a NextStepIssued's step_id, or the from_step a MissionRunCompleted ended from (null when
-      it named none). A value shaped like a host path, an address or a secret is served as null.
+      The step: a NextStepIssued's step_id, or the from_step a MissionRunCompleted ended from (never
+      null in the row: a Mission always ends from a step, Operator ruling of 2026-12-26). A value shaped
+      like a host path, an address or a secret is served as null.
     x-source:
       path: src/spec_kitty_events/mission_next.py
       symbol: NextStepIssuedPayload.step_id

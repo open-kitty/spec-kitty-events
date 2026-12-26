@@ -317,11 +317,14 @@ the unresolved-Mission fallback is dropped from its persisted form. Every item b
   U+200B or a BOM that the schemas accepted; the models now accept them too.
 - **The six `mission_next` payloads and `MissionCreatedPayload`** require `definition` and a
   non-null `mission_id` (it was optional and nullable). `NextStepIssuedPayload` and
-  `MissionRunCompletedPayload` also require `from_step` (`str | None`: the step left; the key is
-  required) and `event` (never `null`; Core writes `next` when no declared event applies).
+  `MissionRunCompletedPayload` also require `from_step` (the step left; the key is required) and
+  `event` (never `null`; Core writes `next` when no declared event applies).
   `NextStepIssuedPayload.step_id` is the step moved to; `MissionRunCompletedPayload` has no to-step.
-  `null` belongs on the Mission's first move only, but the package does not check that (it holds
-  no position); the write service's continuity check does. Every step name (`step_id` on
+  Only `NextStepIssuedPayload.from_step` may be `null` (`str | None`), and only on the Mission's
+  first move; which move is the first the package does not check (it holds no position), the
+  write service's continuity check does. `MissionRunCompletedPayload.from_step` is never `null`
+  (`str`): the final move always leaves a step (Operator ruling of 2026-12-26, "from_step required
+  on end"), so a Mission cannot end from no step and "ended from X counts as X" always names a step. Every step name (`step_id` on
   `NextStepIssued`, `NextStepAutoCompleted` and `DecisionInputRequested`, and `from_step`) and
   `event` have the form of an open state name (`diary.open_state_name`: no whitespace, no control
   character), so a stray space cannot pass as another step. `mission_id` is a ULID (either case,
@@ -347,7 +350,8 @@ unpublished before this release)
 - **`.v2` replaces `.v1`** for `mission.created`, `run.started`, `run.step.issued`,
   `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered` and `run.completed`:
   `data` requires `definition` and a non-null `mission_id`, and `run.step.issued.v2` and
-  `run.completed.v2` also `from_step` (present, string or `null`) and `event` (string). Every step
+  `run.completed.v2` also `from_step` (present: a string or `null` on `run.step.issued.v2`, a
+  string on `run.completed.v2`) and `event` (string). Every step
   name and `event` carry the open-name pattern, and `mission_id` the ULID pattern, so the schema,
   the models and both upcasters refuse the same values. Every other member is as in `v1`.
 - **The row names its Mission, and only that Mission.** The seven entries lift `mission_id` to
@@ -380,7 +384,8 @@ unpublished before this release)
   `valid/run.started.v2.ungoverned_marker`, `valid/mission.created.v2.reference_with_lifecycle`,
   `invalid/run.step.issued.v2.{definition_missing,definition_marker_and_reference,mission_id_null,event_null}`,
   `invalid/run.started.v2.definition_marker_unknown`, `invalid/mission.created.v2.mission_id_null`,
-  `invalid/run.completed.v2.from_step_missing`, `invalid/run.step.issued.v2.from_step_whitespace`,
+  `invalid/run.completed.v2.from_step_missing`, `invalid/run.completed.v2.from_step_null`,
+  `legacy_invalid/run.completed.v2.from_step_null`, `invalid/run.step.issued.v2.from_step_whitespace`,
   `invalid/mission.created.v2.project_source`, `invalid/run.started.v2.mission_id_not_ulid` and `legacy_invalid/run.step.issued.v2.definition_missing`.
 - Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
   `edge/journal-events-12-row` and `edge/lifecycle-events-12-row` (`EVENTS_12_LOG`, rows as Core

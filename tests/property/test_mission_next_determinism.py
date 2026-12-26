@@ -227,7 +227,7 @@ def _build_test_run_sequence() -> List[Event]:
                 actor=actor,
                 mission_id=_MISSION_ID,
                 definition=_DEFINITION,
-                from_step=None,
+                from_step="S2",  # the final move leaves a step
                 event="next",
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=8),

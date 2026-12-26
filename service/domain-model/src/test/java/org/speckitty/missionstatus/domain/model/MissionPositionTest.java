@@ -50,6 +50,9 @@ class MissionPositionTest {
     Map<String, Object> noEvent = row("MissionRunCompleted", "assess", null);
     payload(noEvent).put("event", null);
     assertThatThrownBy(() -> MissionPosition.of(noEvent)).isInstanceOf(IllegalArgumentException.class);
+    // the final move always leaves a step (Operator ruling of 26 December 2026): ending from no step is no readable move
+    Map<String, Object> endedFromNone = row("MissionRunCompleted", null, null);
+    assertThatThrownBy(() -> MissionPosition.of(endedFromNone)).isInstanceOf(IllegalArgumentException.class);
     Map<String, Object> noStep = row("NextStepIssued", "assess", null);
     payload(noStep).remove("step_id");
     assertThatThrownBy(() -> MissionPosition.of(noStep)).isInstanceOf(IllegalArgumentException.class);

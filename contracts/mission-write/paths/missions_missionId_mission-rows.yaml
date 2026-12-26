@@ -17,8 +17,10 @@ post:
     December 2026): Mission continuity and the optional expected tail. Mission continuity is by state,
     per Mission and not per run: the ledger holds the Mission's last recorded position, the last
     NextStepIssued (at its step_id) or MissionRunCompleted (ended from its from_step) in ledger order,
-    and a new NextStepIssued or MissionRunCompleted must name it as its from_step, null only when no
-    position is held. An ended position still counts as the step it ended from, with no reserved value.
+    and a new NextStepIssued or MissionRunCompleted must name it as its from_step: a NextStepIssued may
+    name null only when no position is held, and a MissionRunCompleted always names a step (its
+    from_step is never null; a null one is REQUEST_MALFORMED by its form, Operator ruling of 26
+    December 2026). An ended position still counts as the step it ended from, with no reserved value.
     Within one write each move is checked against the position the write's earlier moves leave. Every
     other row has no continuity. Otherwise the write is TRANSITION_REJECTED (409) with reason
     stale_from_step, and its detail names the recorded position; the caller re-reads the Mission and

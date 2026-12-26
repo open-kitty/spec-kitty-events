@@ -102,10 +102,12 @@ class MissionRunStatus(str, Enum):
 # ``definition`` was written for Events 12; 13.0.0 does not read it.
 #
 # A row that moves the Mission's position (``NextStepIssued``, ``MissionRunCompleted``)
-# also records the move as written: ``from_step`` (the step left, or ``null``; the key
-# is required) and ``event`` (the triggering event, never ``null``). ``null`` belongs on
-# the Mission's first move only, but the package does not check that: it holds no
-# position. The write service's continuity check does. Every step name (``step_id``,
+# also records the move as written: ``from_step`` (the step left; the key is required)
+# and ``event`` (the triggering event, never ``null``). Only a ``NextStepIssued`` may
+# carry ``from_step: null``, and only as the Mission's first move; a ``MissionRunCompleted``
+# always leaves a step, so its ``from_step`` is never ``null`` (Operator ruling of
+# 26 Dec 2026). Which ``NextStepIssued`` is the first move the package does not check: it
+# holds no position. The write service's continuity check does. Every step name (``step_id``,
 # ``from_step``) and the event have the form of an open state name (``diary.open_state_name``: no whitespace, no control
 # character), so a stray space cannot pass as a different step. Events checks form only
 # and applies no graph.
@@ -335,12 +337,12 @@ class MissionRunCompletedPayload(BaseModel):
     definition: MissionDefinition = Field(
         ..., description="The definition the row was made under: a reference or a marker"
     )
-    from_step: str | None = Field(
+    from_step: str = Field(
         ...,
         min_length=1,
         description=(
-            "The step left, as written; null on the Mission's first move (not checked "
-            "here: the write service's continuity check holds the position)"
+            "The step left, as written; never null: the final move always leaves a step "
+            "(a Mission that ends was at a step)"
         ),
     )
     event: str = Field(

@@ -52,14 +52,14 @@ _MISSION_LEVEL = {
     "definition": {"marker": "ungoverned"},
 }
 _MOVE = {"from_step": None, "event": "next"}
+_END = {"from_step": "step-1", "event": "next"}  # the final move always leaves a step
 
 
 def _mission_level(event_type: str, payload: dict) -> dict:  # type: ignore[type-arg]
     if event_type not in MISSION_NEXT_EVENT_TYPES or event_type == NEXT_STEP_PLANNED:
         return payload
-    members = dict(
-        _MISSION_LEVEL, **(_MOVE if event_type in (NEXT_STEP_ISSUED, MISSION_RUN_COMPLETED) else {})
-    )
+    move = {NEXT_STEP_ISSUED: _MOVE, MISSION_RUN_COMPLETED: _END}.get(event_type, {})
+    members = dict(_MISSION_LEVEL, **move)
     return {**members, **payload}
 
 

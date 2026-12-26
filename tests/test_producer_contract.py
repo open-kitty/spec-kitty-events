@@ -934,7 +934,8 @@ def test_the_mission_level_data_schemas_are_the_ones_their_models_give() -> None
 
 def test_a_mission_level_row_names_its_mission_and_carries_a_definition() -> None:
     # 13.0.0 (#402): mission_id non-null and definition required on every Mission-level
-    # row; a move also records from_step (key present, null allowed) and event.
+    # row; a move also records from_step (key present; null only on a step issue, never on
+    # the final move: ruling of 26 Dec 2026) and event.
     for name in _MISSION_LEVEL:
         validator = _validator(pc.data_schema(name))
         data = next(f for f in _valid_fixtures() if f["type"].endswith("." + name))["input"]["data"]
@@ -942,7 +943,8 @@ def test_a_mission_level_row_names_its_mission_and_carries_a_definition() -> Non
         assert not validator.is_valid(dict(data, mission_id=None)), name
         assert not validator.is_valid({k: v for k, v in data.items() if k != "definition"}), name
         if name in ("run.step.issued.v2", "run.completed.v2"):
-            assert validator.is_valid(dict(data, from_step=None)), name
+            ends = name == "run.completed.v2"
+            assert validator.is_valid(dict(data, from_step=None)) is not ends, name
             assert not validator.is_valid({k: v for k, v in data.items() if k != "from_step"})
             assert not validator.is_valid(dict(data, event=None)), name
 

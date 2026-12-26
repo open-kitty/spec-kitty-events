@@ -18,8 +18,8 @@ import java.util.Set;
  * set or a legal move.
  *
  * @param state {@link State#AT} or {@link State#ENDED}
- * @param step the step the Mission is at, or the step it ended from; null when a move named none (a first move with a null
- *     {@code from_step} that ended the Mission)
+ * @param step the step the Mission is at, or the step it ended from; never null for a position read from a row: a
+ *     {@code MissionRunCompleted} always names the step it left (Operator ruling of 26 December 2026, "from_step required on end")
  * @param event the row's {@code event}, as written
  * @param eventId the row's {@code event_id}
  * @param at the row's {@code timestamp}
@@ -72,7 +72,8 @@ public record MissionPosition(State state, String step, String event, String eve
    * The position {@code row} records, or empty for a row that moves nothing.
    *
    * @throws IllegalArgumentException a moving row whose payload does not name its move in the form the package writes: a {@code step_id}
-   *     (on {@code NextStepIssued}) that is no text, a {@code from_step} that is neither text nor null, an {@code event} that is no text
+   *     (on {@code NextStepIssued}) that is no text, a {@code from_step} that is neither text nor null (on {@code NextStepIssued}) or no
+   *     text (on {@code MissionRunCompleted}, which always leaves a step), an {@code event} that is no text
    */
   public static Optional<MissionPosition> of(Map<String, Object> row) {
     if (!moves(row)) {
@@ -91,6 +92,9 @@ public record MissionPosition(State state, String step, String event, String eve
     String eventId = row.get("event_id") instanceof String id ? id : null;
     String at = row.get("timestamp") instanceof String text ? text : null;
     if (MISSION_RUN_COMPLETED.equals(row.get("event_type"))) {
+      if (from == null) {
+        throw new IllegalArgumentException("a MissionRunCompleted row names no step it left");
+      }
       return Optional.of(new MissionPosition(State.ENDED, (String) from, event, eventId, at));
     }
     if (!(payload.get("step_id") instanceof String step)) {

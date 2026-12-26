@@ -99,6 +99,21 @@ class MissionRowsIntegrationTest {
     }
   }
 
+  /**
+   * The final move always leaves a step (Operator ruling of 26 December 2026, "from_step required on end"): a MissionRunCompleted with a
+   * null from_step is refused by its form, even as a Mission's first move, and nothing is created.
+   */
+  @Test
+  void anEndFromNoStepIsRefusedByItsForm() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      rig.replaceMission(WriteRig.MISSION, null);
+      JsonNode body = assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.completed(null))), 400, "REQUEST_MALFORMED", null);
+      assertThat(body.get("instance").asString()).isEqualTo("#/rows/0");
+      assertThat(rig.missionLedger()).as("a refused first write creates no ledger").doesNotExist();
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, "assess"), MissionRows.completed("assess"))), 2);
+    }
+  }
+
   /** A write is all or nothing: a stale second move refuses the first row too, and the instance names the row. */
   @Test
   void aWriteLandsWholeOrNotAtAll() throws Exception {
