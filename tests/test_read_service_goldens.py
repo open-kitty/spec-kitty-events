@@ -7,7 +7,8 @@ service's own output (byte-level Core parity is retired, and the goldens are not
 their own they could only pin the service to itself. This test is the independent leg: for every
 served golden it reduces the same log with ``spec_kitty_events.diary.reduce``, the authority for what a
 log records, and checks that the golden says the same thing. A fold change on either side that changes
-the recorded state of a log fails here.
+the recorded state of a log fails here. Since #436 the ledgers hold stored lines, which this test reads back
+into the package's flat rows.
 
 Events 13 reads referenced rows only (Operator ruling of 25 December 2026): a Mission whose log holds a
 lane row without a ``definition`` was written for Events 12. The package refuses such a log
@@ -53,8 +54,17 @@ def _served(tag: str, name: str) -> dict[str, Any] | None:
     return None if "refusal" in golden else golden
 
 
+# Served since #436 where the package refuses them: an actor's profile_source is the writer's vocabulary, served as
+# sent (ADR-0010 D-8 amended, ADR-0012), while the package still checks it against a closed list and against profile.
+HOST_VALUES = {
+    ("malformed-rows", "profile-source-null-mismatch"),
+    ("malformed-rows", "profile-source-unknown"),
+}
+
 SERVED = [
-    fixture for fixture in _manifest_fixtures() if _served(fixture[0], fixture[1]) is not None
+    fixture
+    for fixture in _manifest_fixtures()
+    if _served(fixture[0], fixture[1]) is not None and fixture not in HOST_VALUES
 ]
 
 
@@ -69,7 +79,26 @@ def _rows(ledger: Path) -> list[dict[str, Any]]:
     raw = ledger.read_bytes()
     # only terminated lines are the record: an unterminated final line is not yet written (#404)
     terminated = raw[: raw.rfind(b"\n") + 1]
-    return [json.loads(line) for line in terminated.decode("utf-8").splitlines() if line.strip()]
+    return [
+        _flat(json.loads(line)) for line in terminated.decode("utf-8").splitlines() if line.strip()
+    ]
+
+
+def _flat(line: dict[str, Any]) -> dict[str, Any]:
+    """The package's flat row of a stored line (#436): the row with its event_id (and key) beside its members.
+
+    The services store ``{event_id, idempotency_key?, row}`` with the row's ``kind`` (``transition`` included);
+    the package reads the flat row, a transition without a ``kind``. A line of another form is passed on.
+    """
+    if not (isinstance(line, dict) and "row" in line and "event_id" in line):
+        return line
+    flat = dict(line["row"])
+    flat["event_id"] = line["event_id"]
+    if "idempotency_key" in line:
+        flat["idempotency_key"] = line["idempotency_key"]
+    if flat.get("kind") == "transition":
+        del flat["kind"]
+    return flat
 
 
 def _lane(value: Any) -> str:
