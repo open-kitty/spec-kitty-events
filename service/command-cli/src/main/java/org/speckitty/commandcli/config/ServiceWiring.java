@@ -118,8 +118,10 @@ class ServiceWiring {
   }
 
   @Bean
-  EndpointPublisher endpointPublisher(EndpointFile endpoint, ServiceIdentity identity, WriteToken token, Clock clock) {
-    return new EndpointPublisher(endpoint, identity, token, clock);
+  EndpointPublisher endpointPublisher(EndpointFile endpoint, ServiceIdentity identity, WriteToken token, Clock clock, ServeRuntime runtime)
+      throws java.io.IOException {
+    String storage = runtime.options().storageDirectory().toRealPath().toString().replace('\\', '/');
+    return new EndpointPublisher(endpoint, identity, token, clock, CommandCliMain.contractVersion(), storage);
   }
 
   @Bean

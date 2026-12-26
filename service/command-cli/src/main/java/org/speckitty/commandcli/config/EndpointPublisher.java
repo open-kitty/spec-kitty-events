@@ -16,22 +16,41 @@ import org.speckitty.commandcli.domain.service.WriteToken;
  */
 public final class EndpointPublisher {
 
+  /** The contract module the write service serves, as its endpoint file names it (spec-kitty-events#434). */
+  static final String CONTRACT = "mission-write";
+
   private final EndpointFile endpoint;
   private final ServiceIdentity identity;
   private final WriteToken token;
   private final Clock clock;
+  private final String contractVersion;
+  private final String storageDir;
 
-  public EndpointPublisher(EndpointFile endpoint, ServiceIdentity identity, WriteToken token, Clock clock) {
+  /**
+   * @param contractVersion the {@code info.version} of contracts/mission-write, as the build records it
+   * @param storageDir the real path of the storage directory the service bound, with forward slashes
+   */
+  public EndpointPublisher(EndpointFile endpoint, ServiceIdentity identity, WriteToken token, Clock clock, String contractVersion, String storageDir) {
     this.endpoint = endpoint;
     this.identity = identity;
     this.token = token;
     this.clock = clock;
+    this.contractVersion = contractVersion;
+    this.storageDir = storageDir;
   }
 
   public void publish(int port) {
     EndpointDocument document =
         new EndpointDocument(
-            port, token.reveal(), identity.instanceId().value(), ProcessHandle.current().pid(), identity.protocolVersions(), OffsetDateTime.now(clock).toString());
+            port,
+            token.reveal(),
+            identity.instanceId().value(),
+            ProcessHandle.current().pid(),
+            identity.protocolVersions(),
+            OffsetDateTime.now(clock).toString(),
+            CONTRACT,
+            contractVersion,
+            storageDir);
     try {
       endpoint.publish(document);
     } catch (IOException e) {

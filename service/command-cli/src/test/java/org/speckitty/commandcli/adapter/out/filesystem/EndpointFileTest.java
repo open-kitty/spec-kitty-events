@@ -48,7 +48,21 @@ class EndpointFileTest {
   }
 
   private EndpointDocument document(InstanceId id, int port) {
-    return new EndpointDocument(port, token.reveal(), id.value(), ProcessHandle.current().pid(), List.of(1), OffsetDateTime.now().toString());
+    return new EndpointDocument(
+        port, token.reveal(), id.value(), ProcessHandle.current().pid(), List.of(1), OffsetDateTime.now().toString(), "mission-write", "1.0.2-SNAPSHOT", "/repo/kitty-events");
+  }
+
+  /** The keys, in order, both services publish (spec-kitty-events#434): Core reads both endpoint files with one reader. */
+  static final List<String> KEYS =
+      List.of("schema_version", "host", "port", "token", "instance_id", "pid", "protocol_versions", "started_at", "contract", "storage_dir");
+
+  @Test
+  void theKeysAreTheOnesBothServicesPublish() throws Exception {
+    endpoint.publish(document(instance, 51234));
+
+    JsonNode file = mapper.readTree(Files.readAllBytes(endpoint.path()));
+    assertThat(file.propertyNames()).containsExactlyElementsOf(KEYS);
+    assertThat(file.get("contract").propertyNames()).containsExactly("name", "version");
   }
 
   @Test
@@ -71,6 +85,10 @@ class EndpointFileTest {
     assertThat(file.get("protocol_versions").isArray()).isTrue();
     assertThat(file.get("protocol_versions").get(0).asInt()).isEqualTo(1);
     assertThat(OffsetDateTime.parse(file.get("started_at").asString())).isNotNull();
+    // #434: the keys the read service's endpoint file has too, so one reader parses both
+    assertThat(file.get("contract").get("name").asString()).isEqualTo("mission-write");
+    assertThat(file.get("contract").get("version").asString()).isEqualTo("1.0.2-SNAPSHOT");
+    assertThat(file.get("storage_dir").asString()).isEqualTo("/repo/kitty-events");
     assertThat(new String(bytes, StandardCharsets.UTF_8)).endsWith("}\n");
   }
 

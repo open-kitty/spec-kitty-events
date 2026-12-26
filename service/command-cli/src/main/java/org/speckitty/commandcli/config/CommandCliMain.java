@@ -122,6 +122,26 @@ public final class CommandCliMain {
             ProcessExit.bounded(ProcessExit.HALT_AFTER, System::exit, Runtime.getRuntime()::halt)));
   }
 
+  /**
+   * The {@code info.version} of contracts/mission-write the build recorded in META-INF/build-info.properties, which the endpoint file names
+   * (spec-kitty-events#434). A build without it cannot say which contract it serves, so the start fails.
+   */
+  static String contractVersion() {
+    try (java.io.InputStream in = CommandCliMain.class.getClassLoader().getResourceAsStream(CommandCliHints.BUILD_INFO)) {
+      if (in != null) {
+        java.util.Properties properties = new java.util.Properties();
+        properties.load(in);
+        String version = properties.getProperty("build.contract.version");
+        if (version != null && !version.isBlank()) {
+          return version.trim();
+        }
+      }
+    } catch (IOException e) {
+      // falls through to the refusal
+    }
+    throw new IllegalStateException("command-cli: the build records no contract version (META-INF/build-info.properties)");
+  }
+
   /** The build's version from META-INF/build-info.properties (the release passes -PreleaseVersion), or 0.0.0-dev when it has none. */
   static String serviceVersion() {
     try (java.io.InputStream in = CommandCliMain.class.getClassLoader().getResourceAsStream(CommandCliHints.BUILD_INFO)) {

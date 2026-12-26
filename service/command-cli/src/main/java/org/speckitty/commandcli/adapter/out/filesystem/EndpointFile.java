@@ -53,6 +53,11 @@ public final class EndpointFile {
     fields.put("pid", document.pid());
     fields.put("protocol_versions", document.protocolVersions());
     fields.put("started_at", document.startedAt());
+    Map<String, Object> contract = new LinkedHashMap<>();
+    contract.put("name", document.contractName());
+    contract.put("version", document.contractVersion());
+    fields.put("contract", contract);
+    fields.put("storage_dir", document.storageDir());
     return mapper.writeValueAsString(fields) + "\n";
   }
 

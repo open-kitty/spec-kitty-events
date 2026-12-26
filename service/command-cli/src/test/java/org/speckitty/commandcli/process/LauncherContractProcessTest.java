@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.commandcli.adapter.in.http.edge.RawClient;
+import org.speckitty.commandcli.adapter.in.http.operations.ContractSchemas;
 import org.speckitty.commandcli.adapter.out.filesystem.RepositoryIdentity;
 import tools.jackson.databind.JsonNode;
 
@@ -37,6 +38,10 @@ public class LauncherContractProcessTest {
     assertThat(endpoint.get("token").asString()).matches("[A-Za-z0-9_-]{43,}");
     assertThat(endpoint.get("pid").asLong()).isEqualTo(service.process.pid());
     assertThat(endpoint.get("protocol_versions").get(0).asInt()).isEqualTo(1);
+    // #434: the contract the service serves and the storage it bound, as the read service's endpoint file names them
+    assertThat(endpoint.get("contract").get("name").asString()).isEqualTo("mission-write");
+    assertThat(endpoint.get("contract").get("version").asString()).isEqualTo(ContractSchemas.infoVersion());
+    assertThat(endpoint.get("storage_dir").asString()).isEqualTo(service.root.toRealPath().resolve("kitty-events").toString().replace('\\', '/'));
     OffsetDateTime startedAt = OffsetDateTime.parse(endpoint.get("started_at").asString());
     assertThat(startedAt.toInstant()).isAfterOrEqualTo(service.process.info().startInstant().orElseThrow().minusSeconds(1));
 
