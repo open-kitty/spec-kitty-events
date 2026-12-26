@@ -48,6 +48,18 @@
       "verdict": "not-applicable",
       "wp": null
     },
+    "#419": {
+      "evidence_ref": "upstream PR #402 is stacked on or rebases after; owned elsewhere",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "not-applicable",
+      "wp": null
+    },
     "#425": {
       "evidence_ref": "Follow-up: #425 (scoped change feed for Mission rows)",
       "fr": null,
