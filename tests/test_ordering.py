@@ -21,7 +21,6 @@ from spec_kitty_events.status import (
     status_event_sort_key,
 )
 from spec_kitty_events.storage import InMemoryEventStore
-from spec_kitty_events.strict import STRICT_ENVELOPE_KEYS, validate_strict_envelope
 
 
 _STATUS_DEFINITION = {
@@ -164,19 +163,6 @@ def test_status_mixed_stream_reduces_without_type_error() -> None:
     ]
     result = reduce_status_events(events)
     assert result.wp_states["WP01"].current_lane == "claimed"
-
-
-def test_strict_profile_still_requires_lamport_clock() -> None:
-    assert "lamport_clock" in STRICT_ENVELOPE_KEYS
-    base = make_event("01ARZ3NDEKTSV4RRFFQ69G5FA1", 1).model_dump(mode="json")
-
-    def shape_details(record: dict) -> list:  # type: ignore[type-arg]
-        return [e.details for e in validate_strict_envelope(record)]
-
-    assert {"missing": ["lamport_clock"]} not in shape_details(base)
-    absent = {k: v for k, v in base.items() if k != "lamport_clock"}
-    assert {"missing": ["lamport_clock"]} in shape_details(absent)
-    assert {"null": ["lamport_clock"]} in shape_details({**base, "lamport_clock": None})
 
 
 def _cloudevents_row(event: Event) -> dict[str, object]:

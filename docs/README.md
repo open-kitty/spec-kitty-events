@@ -39,7 +39,7 @@ in [`_meta/sections.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/
   concern, each with its event types, payloads, generated schema pages and, where it has
   one, its reducer; the normative envelope is under [The envelope](/api/envelope/).
 - **Integrating as a consumer?** [API & Contracts](/api/) is the envelope, the Python
-  package surface, the lane vocabulary, the versioning policy and the strict profile.
+  package surface, the lane vocabulary and the versioning policy.
 - **Operating or calling the services?** [Service APIs](/api/services/) introduces the read
   and write services and their API reference; [Running the Mission Status Read
   API](/guides/running-the-service/) gets the read service up from a release or from source.
@@ -50,7 +50,7 @@ in [`_meta/sections.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/
 |---|---|
 | [Context](/context/) | What the package is, the Build Kitty line, and how it is produced and consumed. |
 | [Event families](/events/) | The event families the runtime emits, grouped by concern. |
-| [API & Contracts](/api/) | The envelope, the Python package, the lane vocabulary, versioning, the strict profile and the service APIs. |
+| [API & Contracts](/api/) | The envelope, the Python package, the lane vocabulary, versioning and the service APIs. |
 | [Architecture](/architecture/) | The envelope design, total order and reduction, the journal-versus-volatile durability split, and the services. |
 | [Glossary](/glossary/) | The vocabulary of the event contract. |
 | [Decision Records](/adr/) | Architectural decisions, numbered `NNNN-title`. |

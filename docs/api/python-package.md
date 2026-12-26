@@ -1,13 +1,12 @@
 ---
 title: The Python package
-description: The spec_kitty_events import surface — emitting an envelope, validating a payload, gating with the strict profile, reducing a stream, and loading schemas and fixtures.
+description: The spec_kitty_events import surface — emitting an envelope, validating a payload, reducing a stream, and loading schemas and fixtures.
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: API
 kind: Reference
 related:
   - api/envelope
-  - api/strict-profile
   - events/work-and-status
 ---
 
@@ -66,8 +65,7 @@ Every field is explained in [the envelope](/api/envelope/).
 ## Validate a payload
 
 `validate_event` checks one payload against its event type's contract. Pass `strict=True` to
-validate a whole envelope (shape plus payload), and use the dedicated strict profile for the
-fail-closed journal gate.
+validate a whole envelope (shape plus payload).
 
 ```python
 from spec_kitty_events.conformance import validate_event
@@ -79,21 +77,6 @@ assert result.valid
 result = validate_event(event.to_dict(), "WPStatusChanged", strict=True)
 assert result.valid
 ```
-
-## Gate an envelope fail-closed
-
-The strict profile is the deterministic, fail-closed gate for the durable journal and
-TeamSpace ingress. It is intentionally separate from `validate_event`.
-
-```python
-from spec_kitty_events.strict import validate_strict_envelope, STRICT_PROFILE_ID
-
-errors = validate_strict_envelope(event.to_dict())
-assert not errors  # empty list == admitted
-assert STRICT_PROFILE_ID == "journal/v1"
-```
-
-See [the strict profile](/api/strict-profile/) for what it enforces.
 
 ## Reduce a stream into state
 
@@ -123,8 +106,8 @@ and its executor. Their events are still recorded, validated and read as written
 `reduce_mission_next_events` stays, reduced to a factual view of the run's record.
 
 The status-diary reducer that reads the CLI's on-disk `status.events.jsonl` is the standalone
-`spec_kitty_events.diary` module (`parse_diary`, `reduce`, `State`); it is the same fold the
-Team Kitty dossier runs. See [work & status](/events/work-and-status/).
+`spec_kitty_events.diary` module (`parse_diary`, `reduce`, `State`); every reader runs the
+same fold. See [work & status](/events/work-and-status/).
 
 ## Load JSON Schemas and fixtures
 
@@ -173,6 +156,6 @@ event type is canonical and `append_event` never consulted the set. Delete the i
 
 ## See also
 
-- [The envelope](/api/envelope/) · [The strict profile](/api/strict-profile/) ·
+- [The envelope](/api/envelope/) ·
   [Lane vocabulary](/api/lane-vocabulary/)
 - [Event families](/events/) — the payload models each reducer folds.

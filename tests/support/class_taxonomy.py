@@ -1,7 +1,7 @@
 """The one fixture-class lister for ``conformance/fixtures/class_taxonomy/`` (test-only).
 
-``tests/test_fixture_determinism.py``, ``tests/test_conformance_classes.py``,
-``tests/test_envelope_strict_journal_class.py`` and the BDD scenarios under
+``tests/test_fixture_determinism.py``, ``tests/test_conformance_classes.py`` and the BDD
+scenarios under
 ``tests/scenarios/`` all list the class-taxonomy fixtures through
 :func:`list_class_fixtures`, so a fixture added to a class directory is picked up by every one
 of them without a second copy of the listing logic (spec-kitty-events#197).

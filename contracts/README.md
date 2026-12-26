@@ -41,7 +41,7 @@ added in later releases — consult `CHANGELOG.md` and the package's
 
 - **Envelope clock:** `Event.lamport_clock` is optional. Unclocked envelopes sort before
   clocked ones (see [`total-order.md`](./total-order.md)), are never concurrent, and are
-  valid for local ledgers only. The strict profile and `work_replay` still require a clock.
+  valid for local ledgers only.
 - **Glossary family:** the payloads take the shapes core emits, and
   `StepCheckpointedPayload` is added. `SemanticConflictEntry` and its schema are removed.
 - **DecisionPoint family:** a deferred decision can be reopened by a resolve, and the

@@ -32,11 +32,11 @@ This release publishes:
   rows in that form.
 
 The offline sync/cutover surfaces (``spec_kitty_events.sync``, ``legacy``,
-``cutover``) were removed in ``8.0.0``; envelope-level fail-closed gating now
-lives in ``spec_kitty_events.strict.validate_strict_envelope``. The hosted-product
+``cutover``) were removed in ``8.0.0``. The hosted-product
 modules (``zeitgeist_attrs``, ``coordination_message``, ``ops_invocation``,
 ``harness_observation``, ``work_observation``, ``work_replay``, ``connector`` and
-``collaboration``) were removed in ``13.0.0`` (#421).
+``collaboration``), ``build_lifecycle`` and the strict journal profile
+(``spec_kitty_events.strict``) were removed in ``13.0.0`` (#421).
 """
 
 __version__ = "13.0.0"
@@ -141,21 +141,6 @@ from spec_kitty_events.project_lifecycle import (
     TasksCompletedPayload,
     WPCreatedPayload,
     ReviewerSelfApprovalPayload,
-)
-
-# Strict journal profile (F1-T1, 7.0.0): a deterministic, structured
-# envelope validator layered over the existing lenient Event/lifecycle
-# contracts. Opt-in for producers and readers; Event itself stays lenient
-# (decision 3).
-from spec_kitty_events.strict import (
-    STRICT_PROFILE_ID,
-    STRICT_ENVELOPE_KEYS,
-    STRICT_EVENT_TYPES,
-    STRICT_TIMESTAMP_RULES,
-    validate_strict_envelope,
-    SupportRow,
-    SUPPORT_MATRIX,
-    support_matrix_digest,
 )
 
 # Status state model contracts
@@ -679,14 +664,4 @@ __all__ = [
     "FOLLOW_UP_RECORDED",
     "MissionReopenedPayload",
     "FollowUpRecordedPayload",
-    # Machine-readable classification surface.
-    # Strict journal profile (F1-T1, 7.0.0).
-    "STRICT_PROFILE_ID",
-    "STRICT_ENVELOPE_KEYS",
-    "STRICT_EVENT_TYPES",
-    "STRICT_TIMESTAMP_RULES",
-    "validate_strict_envelope",
-    "SupportRow",
-    "SUPPORT_MATRIX",
-    "support_matrix_digest",
 ]

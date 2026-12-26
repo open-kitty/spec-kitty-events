@@ -7,7 +7,6 @@ type: API
 kind: Reference
 related:
   - api/lane-vocabulary
-  - api/strict-profile
 ---
 
 # Versioning & compatibility
@@ -22,12 +21,11 @@ related:
 | Axis | Where it lives | Note |
 |---|---|---|
 | **Package version** | `pyproject.toml` `[project].version`, `spec_kitty_events.__version__` | signals a contract-behaviour change for some role |
-| **On-wire envelope schema version** | `Event.schema_version` (default; required value enforced by the strict profile) | held at `3.0.0` across package majors |
+| **On-wire envelope schema version** | `Event.schema_version` (its default) | held at `3.0.0` across package majors |
 
 They move independently. Conflating them is the most common misreading of this package. A
 major **package** bump does **not** imply a wire-format change — producers keep emitting
-`schema_version="3.0.0"`, and the [strict profile](/api/strict-profile/) rejects anything
-else. `5.0.0`, `6.0.0` and `11.0.0` were major package bumps that left the envelope at
+`schema_version="3.0.0"`. `5.0.0`, `6.0.0` and `11.0.0` were major package bumps that left the envelope at
 `3.0.0`. Likewise the "4.0.0" in Decision Moment V1 is the package release that introduced it
 (spec-kitty-events 4.0.0); its envelope `schema_version` is `3.0.0`.
 
@@ -69,6 +67,6 @@ A row acceptable in one domain is not necessarily acceptable in the other:
 
 - **Local-CLI compatibility** — the CLI reads historical `status.events.jsonl` rows off disk
   permissively, so users never lose their own history. Not weakened by any package bump.
-- **TeamSpace ingress validity** — only canonical envelopes pass; the full fail-closed
-  [strict profile](/api/strict-profile/). Ingress will not accept raw historical rows; a
-  consumer reading locally must not assume its rows have been canonicalized.
+- **Canonical validity** — a writer appends only canonical envelopes
+  ([the ledger write contract](/api/ledger-write-contract/)); raw historical rows are not
+  rewritten, so a consumer reading locally must not assume its rows have been canonicalized.

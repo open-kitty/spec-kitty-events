@@ -17,7 +17,6 @@ from typing import Any
 
 from pytest_bdd import given, parsers, then, when
 
-from spec_kitty_events.strict import validate_strict_envelope
 from tests.support.class_taxonomy import (
     CLASS_TAXONOMY_DIR,
     FIXTURES_ROOT,
@@ -94,22 +93,9 @@ def _eight_class(fixture: ClassFixture, input_obj: Any) -> tuple[bool, list[str]
     return outcome.ok, [] if outcome.error is None else [outcome.error.code.value]
 
 
-def _strict(_fixture: ClassFixture, input_obj: Any) -> tuple[bool, list[str]]:
-    codes = [error.code.value for error in validate_strict_envelope(input_obj)]
-    return not codes, codes
-
-
 @when("each fixture's input is judged as an envelope", target_fixture="verdicts")
 def judged_as_envelope(fixtures: list[ClassFixture]) -> list[Verdict]:
     return _judge(fixtures, _eight_class)
-
-
-@when(
-    "each fixture's input is judged against the strict journal profile",
-    target_fixture="verdicts",
-)
-def judged_against_strict_profile(fixtures: list[ClassFixture]) -> list[Verdict]:
-    return _judge(fixtures, _strict)
 
 
 @then("every fixture is accepted")

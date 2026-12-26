@@ -9,7 +9,6 @@ okf_version: "0.2"
 related:
   - architecture/cloudevents-envelope
   - architecture/ordering-and-reduction
-  - api/strict-profile
 ---
 
 # The envelope
@@ -34,12 +33,12 @@ diagram, properties and source.
 | `timestamp` | `datetime` | Producer-assigned wall-clock occurrence time (ISO-8601 UTC). Consumers preserve it and record receipt time separately. **Not used for ordering.** |
 | `build_id` | `str` | Canonical checkout/worktree identity that produced the event. |
 | `node_id` | `str` | Causal emitter identity; used for Lamport ordering and deterministic tie-breaking. |
-| `lamport_clock` | `int \| None` (≥0) | Optional since 11.0.0. Lamport logical clock; owns ordering together with `node_id` when present. Required by the strict profile. |
+| `lamport_clock` | `int \| None` (≥0) | Optional since 11.0.0. Lamport logical clock; owns ordering together with `node_id` when present. |
 | `causation_id` | `str \| None` | Parent event id (ULID/UUID); `None` for roots. |
 | `project_uuid` | `uuid.UUID` | The project this event belongs to. |
 | `project_slug` | `str \| None` | Human-readable project id. |
 | `correlation_id` | `str` | Correlation id (ULID/UUID) tying related events together. |
-| `schema_version` | `str` | On-wire envelope schema version, default `"3.0.0"`. The strict profile requires exactly `3.0.0`. |
+| `schema_version` | `str` | On-wire envelope schema version, default `"3.0.0"`. Producers emit exactly `3.0.0`. |
 | `data_tier` | `int` (0–4) | Progressive data-sharing tier (0 = local … 4 = telemetry), default `0`. |
 
 `to_dict()` / `from_dict()` move between the model and a plain JSON-ready mapping.
@@ -47,11 +46,10 @@ diagram, properties and source.
 ## Identity and ordering
 
 - **`build_id` is the only canonical build identity.** It is build/checkout scoped, never
-  team scoped; private-versus-team routing is host-product policy and not part of the
-  envelope. See [system context](/context/system-context/).
+  team scoped; routing is not part of the envelope. See [system context](/context/system-context/).
 - **Unclocked envelopes (11.0.0).** `lamport_clock` may be `None` for local ledgers. They
   order before clocked envelopes by `(timestamp, event_id)`, as in ADR 0001's total order, and are never concurrent with
-  another envelope. The durable journal and TeamSpace ingress reject them.
+  another envelope.
 - **Ordering is by `(lamport_clock, node_id)`, not time, for clocked envelopes.** Wall-clock `timestamp` can skew
   between nodes, so it never orders a stream. For the total order over CloudEvents-form rows,
   see [ordering and reduction](/architecture/ordering-and-reduction/).
@@ -66,8 +64,6 @@ major versions. It is **not** the package version. The two move independently; s
 
 - [CloudEvents envelope design](/architecture/cloudevents-envelope/) — the proposed
   CloudEvents 1.0 form and the read-time upcaster.
-- [The strict profile](/api/strict-profile/) — the fail-closed envelope gate and its full key
-  set.
 - The producer contract's CloudEvents profiles (non-normative until 12.0.0):
   [write](/architecture/producer-row-schemas/producer-envelope-write/) ·
   [read](/architecture/producer-row-schemas/producer-envelope-read/).
