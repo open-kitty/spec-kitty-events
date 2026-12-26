@@ -17,8 +17,8 @@ compatibility policy. It is the event-contract repository of the
 and its extension surface.
 
 The Spec Kitty CLI and runtime **produce** these events as a Mission moves through its
-lifecycle. Any other system — the Team Kitty dossier, a dashboard, an analytics job, a SaaS
-ingress — **consumes** them by importing this package to validate, order and reduce the
+lifecycle. Any other system — the Events read service, a dashboard, an analytics job —
+**consumes** them by importing this package to validate, order and reduce the
 stream. Because the contract is a small, dependency-light package with no runtime dependency
 on the CLI, those consumers stay **orthogonal**: they couple to the event contract, never to
 the CLI's internals. [How it interacts with the CLI core](/context/system-context/).

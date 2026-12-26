@@ -64,7 +64,8 @@ jobs:
           # The schematic pages render whole JSON schemas via astro-plantuml, which builds
           # the request as GET <server>/<encoded>; Jetty's default request-line limit of
           # 8192 bytes rejects the largest ones (e.g. work_observation_payload encodes to
-          # 8236 chars -> HTTP 414, verified 2026-11-03). _JAVA_OPTIONS because the image's
+          # 8236 chars -> HTTP 414, verified 2026-11-03; that schema went in 13.0.0, #421, and
+          # the limit stays raised because no remaining schema was measured against it). _JAVA_OPTIONS because the image's
           # jetty.start is baked at build time, so container-time JAVA_OPTIONS is ignored;
           # the JVM honours _JAVA_OPTIONS for its own properties.
           _JAVA_OPTIONS: -Djetty.httpConfig.requestHeaderSize=1048576

@@ -16,7 +16,7 @@ The mission-lifecycle families record the coarse-grained shape of a mission:
 when it is created and closed, which phase it is in, when it is completed,
 cancelled or reopened, and how a single automated run advances through its
 steps. They are emitted by the Spec Kitty CLI and runtime as a mission
-progresses and are consumed by the SaaS journal and the mission dashboard.
+progresses and are consumed by the mission dashboard and the Events read service.
 Events records these occurrences; what they mean for the mission's lifecycle is
 decided by the applicable definition and its executor, not by this package.
 
@@ -55,10 +55,7 @@ No consumer found in this repository or core at `8ac64c4e` folded missions throu
 `ReducedMissionState` (#397). Work-package state is read through
 [`reduce_status_events`](/events/work-and-status/).
 
-**Durability.** These events are journaled. A
-subset — `MissionCreated`, `MissionClosed` and `PhaseEntered` — is also
-projected onto the volatile Zeitgeist relay (`VOLATILE_EVENT_TYPES` in
-`zeitgeist_attrs.py`) as live mission moments.
+**Durability.** These events are journaled.
 
 ## Project and artifact lifecycle — `project_lifecycle.py`
 
@@ -80,8 +77,7 @@ The groupings are `PROJECT_LIFECYCLE_EVENT_TYPES` (`ProjectInitialized`),
 `CANONICAL_LIFECYCLE_EVENT_TYPES`. The artifact phases are enumerated by
 `ArtifactPhase` (`specify`, `plan`, `tasks`).
 
-**Durability.** Journaled. The six artifact-phase start/complete types are also
-projected onto the volatile relay (`VOLATILE_EVENT_TYPES`).
+**Durability.** Journaled.
 
 ## Mission run execution — `mission_next.py`
 
@@ -120,10 +116,7 @@ Since 13.0.0 (#397) the reducer no longer refuses events after a completion
 (`Event before MissionRunStarted`), or a second start of the same run
 (`Duplicate MissionRunStarted`): they are applied in order.
 
-**Durability.** Journaled; `reduce_mission_next_events` gives the factual run view. Every mission-run
-type (`MissionRunStarted`, `NextStepIssued`, `NextStepAutoCompleted`,
-`DecisionInputRequested`, `DecisionInputAnswered`, `MissionRunCompleted`) is
-also projected onto the volatile relay as a live run moment.
+**Durability.** Journaled; `reduce_mission_next_events` gives the factual run view.
 
 ## See also
 

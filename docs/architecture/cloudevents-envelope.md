@@ -114,8 +114,8 @@ way. The `documented-extensions.md` page at v1.0.2 says such attributes "have no
 standing and might be changed, or removed, at any time".
 
 **Aggregate split.** `aggregate_id` for Missions has the form `mission/<mission_id>` or
-`mission/<mission_id>/wp/<WPnn>`, where `<mission_id>` is a ULID. The strict profile does
-not enforce that: fixtures carry slug-like segments (`mission/replay-mission`,
+`mission/<mission_id>/wp/<WPnn>`, where `<mission_id>` is a ULID. The strict profile (retired in
+13.0.0, #421) did not enforce that: fixtures carry slug-like segments (`mission/replay-mission`,
 `mission/M-SJ`, `mission/m-alpha-001`) and unprefixed or other-prefix aggregates (`WP01`,
 `mission-software-dev`, `dp/dp-001`, `connector/conn-github-001`, `audit/mission-010/run-001`).
 The split applies only to a segment that is a ULID; any other segment falls under the
@@ -255,13 +255,14 @@ question 1 (option C):
 
 - The registry is a committed table: legacy `event_type` (A) and diary shape (B) to `type`,
   `dataschema` and payload model. It must cover every type in `STRICT_EVENT_TYPES` (26
-  today) plus the diary lane and annotation rows, and states which payload members are
+  then; the set was retired with the strict profile in 13.0.0, #421) plus the diary lane and annotation rows, and states which payload members are
   lifted (section 3). Shape D types have no entry by default and are passed through; adding
   an entry later is additive and moves that type from pass-through to mapped.
 - `.vN` is the payload major. A payload change that would make a previously valid `data`
   invalid is a new type with `.v(N+1)`; the old type is kept and still validates its
   rows (except where the package no longer reads the old type's rows: `lane.transitioned.v1`
-  was removed in 13.0.0, ADR 0001 amendment of 2026-12-25). Confirmed in ADR 0001 ("Further choices", 2026-10-27); it deliberately replaces the versioning contract's rule that changing or
+  was removed in 13.0.0, ADR 0001 amendment of 2026-12-25, and `decision.resolved.v1` was replaced
+  by `decision.resolved.v2` in 13.0.0, ADR 0001 amendment of 2026-12-26). Confirmed in ADR 0001 ("Further choices", 2026-10-27); it deliberately replaces the versioning contract's rule that changing or
   renaming a typed payload field is major (there it makes the previous shape invalid) with
   new-type versioning: adding the new `.v(N+1)` type is additive (minor), the contract
   text is amended at cutover (section 14, Phase 4b), and emission of any new `.vN` type is
@@ -290,8 +291,8 @@ Five version numbers stay separate:
 | Spec Kitty release line | not carried by an event | The core product's `4.x`/`5.0` line; informs the writer-timing question only (ADR question 3a, decided 2026-10-27). |
 
 The envelope schema (the context attributes) is itself a committed JSON Schema; the strict
-profile gains a CloudEvents validator beside, not inside, today's `validate_strict_envelope`
-until the cutover release (section 14, "Cutover").
+profile gained a CloudEvents validator beside, not inside, `validate_strict_envelope`, which
+13.0.0 retired (#421; see section 14).
 
 ## 9. Upcaster principles
 
@@ -546,8 +547,9 @@ binding says `ce_`.
 When the cutover release lands (section 14, "Cutover"), the change is major on both axes
 (ADR, Consequences). The `4.0.0` value is published in Phases 1-3 (schemas, upcaster output,
 the Phase 3 validator) but those are non-normative: no consumer or producer gates on them,
-and the strict profile only accepts `4.0.0` at 4b. That is what keeps Phases 1-3 additive
-(minor) and makes 4b the accept/reject boundary change. Per `contracts/versioning-and-compatibility.md` the landing change
+and the strict profile was to accept `4.0.0` only at 4b. That is what kept Phases 1-3 additive
+(minor) and made 4b the accept/reject boundary change. 13.0.0 retired the strict profile (#421),
+so which boundary now makes 4b a major is the open question recorded in section 14. Per `contracts/versioning-and-compatibility.md` the landing change
 updates `CHANGELOG.md` (`### Breaking`), `COMPATIBILITY.md`, `pyproject.toml` and
 `__version__`, every `*.schema.json`, and the conformance fixtures.
 
@@ -565,23 +567,31 @@ Planned `COMPATIBILITY.md` content (this document does not edit it):
 
 ## 14. Phased rollout
 
+> **Open question (13.0.0, #421).** Phases 3 to 4b rest on the `3.0.0` pin of the strict profile:
+> 4b is a major because the profile starts accepting `4.0.0`. 13.0.0 retired the strict profile, so
+> the pin now lives only in the versioning contract ("producers must emit `3.0.0`") and in the
+> upcaster, which maps only a `3.0.0` transport envelope. Which boundary makes the cutover release
+> a major (the versioning-contract text, the upcaster, or a writer such as the Events write
+> service) is open; this table keeps the original phases until that is decided.
+
 No implementation code ships with this ADR. Each phase has an exit criterion at decision
 level; later phases are not started until the earlier one's exit holds.
 
 | Phase | Work | Exit criterion |
 |---|---|---|
 | 0. Decide | ADR confirmed on its PR; open questions 1, 2, 3a, 3b and 4 ruled; the two embedded choices of section 4 confirmed; the proposals of the ADR's "Further choices" list (the `.vN` new-type rule and its versioning-contract replacement, the `(source, id)` dedupe key, the `lane.transitioned` type name, the lifted members) confirmed or changed; charter question answered. | Each open question, embedded choice and listed proposal has a recorded ruling. |
-| 1. Schemas and registry | Committed JSON Schemas for the envelope attributes, each registered `data` type, and the registry table. Decide schemas-as-source versus Pydantic-generated (below). | Schema drift check passes; every `STRICT_EVENT_TYPES` entry and the diary rows are registered or listed as excluded with a reason. |
+| 1. Schemas and registry | Committed JSON Schemas for the envelope attributes, each registered `data` type, and the registry table. Decide schemas-as-source versus Pydantic-generated (below). | Schema drift check passes; every `STRICT_EVENT_TYPES` entry (the set was retired in 13.0.0, #421) and the diary rows are registered or listed as excluded with a reason. |
 | 2. Upcaster | The upcaster and its fixtures, per the first implementation mission (section 9), with no reducer change under option A (a sort-key change under B or C is owned here). | Legacy fixtures give their expected result; equal reduced state on a round trip of each diary row (option A: unchanged reducer; under B or C: the state the chosen ordering defines, stated per option); conformance gate green. |
-| 3. CloudEvents validator | Strict-profile validator for CloudEvents rows beside `validate_strict_envelope` (whose `3.0.0` pin is unchanged). | Validator green; additive (minor) release artifacts complete; `test_compatibility_doc` passes. The validator and the `4.0.0` schemas are non-normative until 4b: no consumer or producer is to gate on them. |
-| 4. Consumers | Event-log library and Read API read through the upcaster; ingress stays on the pinned `3.0.0` rule until the 4b package release. The in-package Zeitgeist codec (`zeitgeist_attrs.py`) is settled: it stays on shape A or gains a CloudEvent input. | Downstream consumer tests green against the released package; reducing a diary and its upcast form gives the same snapshot. |
-| 4b. Cutover release (the package release) | The package major: it adds the `4.0.0` CloudEvents profile and keeps `3.0.0` acceptance as a named legacy profile (the pin is two-valued: accepting `4.0.0` is the boundary change that makes this a major). The versioning-contract text "producers must emit `3.0.0`" is rewritten to allow either. No SaaS ingress or CLI-SaaS contract is required: the SaaS is shut down (#420). The 4b release is gated on neither part of open question 3 (3a writer timing, 3b retirement of `3.0.0`). | Major-bump artifacts complete (section 13); both profiles accepted and each pinned by fixtures; contract text rewritten. |
+| 3. CloudEvents validator | A validator for CloudEvents rows (`validate_cloudevent`) beside the `3.0.0` strict profile, `validate_strict_envelope`, whose pin was unchanged by this phase; 13.0.0 retired the strict profile (#421) and kept `validate_cloudevent`. | Validator green; additive (minor) release artifacts complete; `test_compatibility_doc` passes. The validator and the `4.0.0` schemas are non-normative until 4b: no consumer or producer is to gate on them. |
+| 4. Consumers | Event-log library and Read API read through the upcaster; ingress stays on the pinned `3.0.0` rule until the 4b package release. The in-package Zeitgeist codec (`zeitgeist_attrs.py`) was removed in 13.0.0 with the hosted product (#421), so nothing here waits on it. | Downstream consumer tests green against the released package; reducing a diary and its upcast form gives the same snapshot. |
+| 4b. Cutover release (the package release) | The package major: it adds the `4.0.0` CloudEvents profile and keeps `3.0.0` acceptance as a named legacy profile (the pin is two-valued: accepting `4.0.0` is the boundary change that makes this a major). The versioning-contract text "producers must emit `3.0.0`" is rewritten to allow either. No SaaS ingress or CLI-SaaS contract is required: the SaaS is shut down (#420). The 4b release is gated on neither part of open question 3 (3a writer timing, 3b retirement of `3.0.0`). | Major-bump artifacts complete (section 13); both envelope versions accepted at the boundary the section 14 open question settles (the strict profile that was to carry both was retired in 13.0.0, #421), each pinned by fixtures; contract text rewritten. |
 | 5. Writers (CLI releases, only after the 4b package release) | Precondition, owned by core: the merge driver release that accepts CloudEvent rows (an unchanged driver rejects them and conflicts), with fork detection and the sort key reading the upcast form (a partially adopted driver is blind to a concurrent fork), ships first. Then the first command group writes CloudEvents; a project schema bump stops older CLIs appending legacy rows. | Golden byte tests pass; a mixed old/new log merges without rejecting any row the current driver accepts; a log with CloudEvent rows merges with the released driver and does not conflict merely for lacking `event_id`; a concurrent cancel and advance on CloudEvent rows still conflicts; an older CLI refuses the upgraded project. |
 | 6. Streaming | Kafka and Spring spike against the verified libraries. | A round trip of a log line through Kafka and a Spring consumer, recorded; unverified items in section 12 resolved or struck. |
 
 **Cutover (the retirement step is ADR question 3b; decided 2026-10-27: option A, a later major retires `3.0.0`).** The versioning contract
-says producers must emit `3.0.0` and `validate_strict_envelope` requires
-`_REQUIRED_SCHEMA_VERSION = "3.0.0"` (`strict.py`). Phases 2 to 4 are additive and change
+says producers must emit `3.0.0`, and until 13.0.0 `validate_strict_envelope` required
+`_REQUIRED_SCHEMA_VERSION = "3.0.0"` (`strict.py`, retired by #421; the upcaster still maps only
+a `3.0.0` transport envelope). Phases 2 to 4 are additive and change
 neither. Two meanings of "release" are kept apart: the cutover release is a release of
 this package (Phase 4b); the writer releases are releases of the CLI (Phase 5), which
 come only after it. In 4b the package starts accepting `4.0.0` beside `3.0.0`; no live
@@ -589,7 +599,7 @@ come only after it. In 4b the package starts accepting `4.0.0` beside `3.0.0`; n
 decide is the later, separately announced **retirement step**, after Phase 5:
 
 - A. Retire: once every producer has shipped Phase 5, a later package release stops
-  accepting `3.0.0` (saas rejects shape A). That release is a second major by the
+  accepting `3.0.0`. That release is a second major by the
   accept/reject rule and needs its own explicit cutover decision.
 - B. Keep: ingress accepts both indefinitely, or for a stated window; the named legacy
   `3.0.0` path stays and `3.0.0` is rejected only when a later release says so.

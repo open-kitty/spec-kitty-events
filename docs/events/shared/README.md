@@ -14,10 +14,10 @@ related:
 
 # Shared event-model types
 
-The event payloads of the six families compose a set of shared building blocks:
-identity records (`mission_identity`, `session_identity`, `runtime_actor_identity`, …),
-references (`activity_ref`, `content_hash_ref`, `teamspace_ref`, …) and value sets such
-as `lane`. They are not event types themselves and carry no
+The event payloads of the five families compose a set of shared building blocks:
+identity records (`participant_identity`, `runtime_actor_identity`, …),
+references (`content_hash_ref`, `provenance_ref`, …) and value sets such
+as `retrospective_mode`. They are not event types themselves and carry no
 payload of their own; validators and consumers reach them from the payload that
 embeds them.
 

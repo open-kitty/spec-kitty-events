@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: How the spec-kitty-events contract is shaped — the envelope, total order and reduction, the journal-versus-volatile split, the read and write services and the BDD suite.
+description: How the spec-kitty-events contract is shaped — the envelope, total order and reduction, the read and write services and the BDD suite.
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: Architecture
@@ -20,8 +20,6 @@ these documents support live in the [decision records](/adr/).
   → consumer flow. **Read this first.**
 - [Ordering and reduction](/architecture/ordering-and-reduction/) — the Lamport clock, the
   total order over rows, and the deterministic reducer pipeline the families with a reducer share.
-- [Durability and the relay](/architecture/durability-and-relay/) — the journal-versus-volatile
-  split, which families are durable, and the Zeitgeist `attrs` codec for volatile moments.
 - [Services](/architecture/services/) — the Mission Status Read API and the write service
   (`command-cli`): the read-write split, the event-log lock and append, and the write-service
   protocol. The code lives here; the run recipes are in [Guides](/guides/), the rendered
