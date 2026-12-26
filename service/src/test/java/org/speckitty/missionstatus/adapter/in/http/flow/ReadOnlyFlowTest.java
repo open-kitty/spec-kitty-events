@@ -20,7 +20,7 @@ import org.speckitty.missionstatus.testsupport.http.StreamRig;
 
 /**
  * AC-16 over the HTTP flow: the file seam records the open mode of every access and none is a write (a); the fingerprint of the project
- * before and after the flow is identical (b); the answers do not depend on the drain keys and the personal {@code config.toml} is never
+ * before and after the flow is identical (b); the answers do not depend on an unknown config key and the personal {@code config.toml} is never
  * read (c); and a project directory made read-only is served unchanged (d). Every check has its positive control.
  */
 class ReadOnlyFlowTest {
@@ -73,13 +73,13 @@ class ReadOnlyFlowTest {
     }
   }
 
-  private static List<String> flowWithDrain(boolean drain) throws Exception {
+  private static List<String> flowWithFlag(boolean flag) throws Exception {
     FilesystemFixtureFactory.Built built = recorded();
     Path personal = Files.createDirectories(built.root().getParent().resolve("personal"));
-    Files.writeString(personal.resolve("config.toml"), "[hosted]\ndrain = " + drain + "\n");
-    Files.writeString(built.root().resolve("config.toml"), "[hosted]\ndrain = " + drain + "\n");
+    Files.writeString(personal.resolve("config.toml"), "[example]\nflag = " + flag + "\n");
+    Files.writeString(built.root().resolve("config.toml"), "[example]\nflag = " + flag + "\n");
     Path config = built.root().resolve(".kittify/config.yaml");
-    Files.writeString(config, Files.readString(config) + "hosted:\n  drain: " + drain + "\n");
+    Files.writeString(config, Files.readString(config) + "example:\n  flag: " + flag + "\n");
     try (StreamRig rig = StreamRig.over(built)) {
       List<String> answers = flow(rig);
       assertThat(rig.http.allowlistRecorder().accesses()).as("the personal config.toml is never read").noneMatch(access -> access.path().endsWith("config.toml"));
@@ -88,9 +88,9 @@ class ReadOnlyFlowTest {
   }
 
   @Test
-  void ac16cEveryAnswerIsByteIdenticalWithTheDrainKeysOnAndOff() throws Exception {
-    List<String> on = flowWithDrain(true);
-    List<String> off = flowWithDrain(false);
+  void ac16cEveryAnswerIsByteIdenticalWithAnUnknownConfigKeyOnAndOff() throws Exception {
+    List<String> on = flowWithFlag(true);
+    List<String> off = flowWithFlag(false);
 
     assertThat(on).hasSameSizeAs(off);
     for (int i = 0; i < on.size(); i++) {
