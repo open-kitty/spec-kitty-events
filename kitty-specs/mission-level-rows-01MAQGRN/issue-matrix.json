@@ -72,6 +72,18 @@
       "verdict": "deferred-with-followup",
       "wp": null
     },
+    "#426": {
+      "evidence_ref": "upstream PR #402 is stacked on or rebases after; owned elsewhere",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "not-applicable",
+      "wp": null
+    },
     "#427": {
       "evidence_ref": "WP05; Operator ruling 26 Dec, research/operator-rulings-2026-12-25.md section 6",
       "fr": null,
