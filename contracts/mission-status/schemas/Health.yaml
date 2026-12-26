@@ -13,8 +13,14 @@ properties:
     type: string
     pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
     description: The ULID the service minted at start, as in the handshake.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: Health.instance_id
+    x-derived:
+      rule: >-
+        The ULID the read service minted at start, as its handshake and endpoint file name it, in
+        the write service's form. Core's launcher reads the write service with this symbol and does
+        not start the read service yet (read-service is not launchable in Core), so the read service
+        takes the write service's shape by LAUNCHER.md (#434), not Core's reader of it.
+      inputs:
+        - path: src/specify_cli/status/write_service_protocol.py
+          symbol: Health.instance_id
 examples:
   - $ref: ../examples/Health.ready.yaml

@@ -50,13 +50,16 @@ no command-line properties. The service logs to stdout and stderr, which the lau
 
 ### The binding of a state directory
 
-As the write service: the first service started on a state directory records the root and the storage
-directory it serves in `<state-dir>/binding.json` (both real paths; a storage directory that does not exist
-yet is recorded where it will be once links are followed). A later start on the same state directory with
-another root or another storage directory exits **3** and publishes nothing; its first line on stderr names
-the error `STATE_DIR_ROOT_MISMATCH`. This holds while the bound service runs and after it stopped. The read
-service fails closed this way when Core passes it a storage directory its binding disagrees with. To move,
-stop the service, remove `<state-dir>/binding.json`, and start it with the new flags.
+As the write service: the first service started on a state directory records itself (its program name,
+`mission-status-api`), the root and the storage directory it serves in `<state-dir>/binding.json` (both
+real paths; a storage directory that does not exist yet is recorded where it will be once links are
+followed). A later start on the same state directory with another root or another storage directory, or
+of the other service (the write service, `command-cli`), exits **3** and publishes nothing; its first line on
+stderr names the error `STATE_DIR_ROOT_MISMATCH`. So the two services never share a state directory, its
+lock or its endpoint file, even when a launcher names the same one for both. This holds while the bound
+service runs and after it stopped. The read service fails closed this way when Core passes it a storage
+directory its binding disagrees with. To move, stop the service, remove `<state-dir>/binding.json`, and
+start it with the new flags.
 
 ## Exit codes
 
@@ -69,7 +72,7 @@ are the same.
 | `0` | Another instance holds the state directory's lock; or the service stopped after a shutdown request or its idle timeout | Nothing at a refused start; at a stop the endpoint file is removed |
 | `1` | The storage directory or the state directory cannot be prepared or is refused (a link, no directory, a state directory others can reach or inside the storage directory); the bind address is not `127.0.0.1`; the endpoint file cannot be published | Nothing |
 | `2` | The command line is not the form above (a relative path, a `.` or `..` segment in `--storage-dir`, an unknown or repeated flag, an idle timeout that is not a positive whole number of seconds) | Nothing |
-| `3` | `STATE_DIR_ROOT_MISMATCH`: the state directory is bound to another root or storage directory | Nothing |
+| `3` | `STATE_DIR_ROOT_MISMATCH`: the state directory is bound to the other service, or to another root or storage directory | Nothing |
 
 ## Single instance
 
@@ -105,7 +108,8 @@ owner-only ACL on Windows) in the 0700 state directory, published whole by a ren
 ## Authentication
 
 Every request, on every path (an unknown path and the contract document included), must carry exactly one
-`Authorization: Bearer <token>` with the endpoint file's token. Otherwise the service answers 401, the shared
+`Authorization: Bearer <token>` with the endpoint file's token (the scheme name is case-insensitive, as RFC 9110
+has it; the token is not). Otherwise the service answers 401, the shared
 Problem with the code `token_invalid` and `WWW-Authenticate: Bearer`
 ([`responses/TokenInvalid.yaml`](./responses/TokenInvalid.yaml)). The Host/Origin guard runs first (403
 `request_refused`). The token is compared in constant time and never logged or echoed. The event stream takes

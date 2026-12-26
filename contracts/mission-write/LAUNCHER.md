@@ -71,9 +71,10 @@ which the launcher appends to `service.log`.
 
 ### The binding of a state directory
 
-The first service started on a state directory records the root and storage directory it serves in
-`<state-dir>/binding.json` (both real paths). A later start on the same state directory with another
-root or another storage directory exits **3** and publishes nothing; its first line on stderr names the
+The first service started on a state directory records itself (its program name, `command-cli`), the root
+and the storage directory it serves in `<state-dir>/binding.json` (both real paths). A later start on the
+same state directory with another root or another storage directory, or of the read service
+(`mission-status-api`, #434), exits **3** and publishes nothing; its first line on stderr names the
 error `STATE_DIR_ROOT_MISMATCH`. This holds while the bound service runs and after it stopped, so a Core
 that computed another root (a linked worktree's top level, say) learns why instead of waiting for a
 readiness that never comes. The service never rewrites the binding. To serve another root or storage
@@ -86,7 +87,8 @@ new flags: the start records the new binding.
 `0`: another instance holds the state directory's lock (nothing published). `1`: the storage directory or
 the state directory cannot be prepared or is refused (above), a storage directory that is a symbolic link
 included. `2`: the command line is not one of the
-forms above (a `--storage-dir` with a `.` or `..` segment included). `3`: `STATE_DIR_ROOT_MISMATCH`.
+forms above (a `--storage-dir` with a `.` or `..` segment included). `3`: `STATE_DIR_ROOT_MISMATCH` (the
+state directory is bound to the other service, or to another root or storage directory).
 
 ### Every status write goes through the service
 

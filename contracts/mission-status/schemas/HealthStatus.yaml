@@ -7,6 +7,13 @@ type: string
 enum:
   - ready
   - draining
-x-source:
-  path: src/specify_cli/status/write_service_protocol.py
-  symbol: HEALTH_STATUSES
+x-derived:
+  rule: >-
+    The read service's lifecycle state, ready until a shutdown request or its idle timeout and
+    draining after, with the write service's two values. Core's launcher reads the write service
+    with this symbol and does not start the read service yet (read-service is not launchable in
+    Core), so the read service takes the write service's shape by LAUNCHER.md (#434), not Core's
+    reader of it.
+  inputs:
+    - path: src/specify_cli/status/write_service_protocol.py
+      symbol: HEALTH_STATUSES
