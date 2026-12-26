@@ -32,6 +32,11 @@ EXPECTED_MODULES = {
         "service/command-cli",
         "service/command-cli/build/reports/jacoco/test/jacocoTestReport.xml",
     ),
+    (
+        ":service-launcher",
+        "service/launcher",
+        "service/launcher/build/reports/jacoco/test/jacocoTestReport.xml",
+    ),
 }
 
 
