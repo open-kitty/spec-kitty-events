@@ -203,6 +203,25 @@ class StatusReducerTest {
     }
   }
 
+  /**
+   * A stored Mission-level row (#436) belongs to the Mission's own ledger: in the work-package ledger it is an unusable row, as the write
+   * service finds it, never a history record. A flat Mission-level row of the status log keeps deciding nothing until WP04.
+   */
+  @Test
+  void aStoredMissionLevelRowInTheWorkPackageLedgerIsAnUnusableRow() {
+    LedgerLine referenced = line(1, new LineKind.Referenced(move("1", T1, "WP01", null, "claimed")));
+    LedgerLine stored = line(2, new LineKind.Mission(new org.speckitty.missionstatus.domain.model.MissionEvent("01J0000000000000000000G001",
+        "MissionRunStarted", T1, java.util.Map.of("event_id", "01J0000000000000000000G001", "row", java.util.Map.of()), "{}")));
+    LedgerLine flat = line(3, new LineKind.Mission(new org.speckitty.missionstatus.domain.model.MissionEvent(null, "MissionCreated", T1,
+        java.util.Map.of())));
+    assertThat(StatusReducer.refusal(List.of(referenced, stored)))
+        .hasValueSatisfying(error -> {
+          assertThat(error.reason()).isEqualTo(MalformedReason.UNUSABLE_ROW);
+          assertThat(error.lineNumber()).isEqualTo(2);
+        });
+    assertThat(StatusReducer.refusal(List.of(referenced, flat))).isEmpty();
+  }
+
   @Test
   void aMalformedRowOutranksAnEvents12RowBeforeItAndTheFirstEvents12RowNamesAnEvents12Log() {
     // parse_diary raises DiaryError on a malformed row as it meets it, and refuses the Events 12 rows only after reading every row
