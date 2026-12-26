@@ -1,0 +1,135 @@
+{
+  "event_count": 25,
+  "last_event_id": "01MAQZYGPHCKNZVCDEZS1AMX6Q",
+  "materialized_at": "2026-12-26T01:37:51.313797+00:00",
+  "mission_number": "",
+  "mission_slug": "mission-level-rows-01MAQGRN",
+  "mission_type": "software-dev",
+  "schema_version": 2,
+  "summary": {
+    "approved": 4,
+    "blocked": 0,
+    "canceled": 0,
+    "claimed": 0,
+    "done": 0,
+    "for_review": 0,
+    "in_progress": 0,
+    "in_review": 0,
+    "planned": 0
+  },
+  "work_packages": {
+    "WP01": {
+      "actor": "review-squad",
+      "agent": "review-squad:reviewer-renata+debugger-debbie",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 1,
+      "lane": "approved",
+      "last_event_id": "01MAQNS6P48K5N9K5ENEG5EWT7",
+      "last_transition_at": "2026-12-25T22:40:11.460351+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "Forced: WP01's commits (0f6876a..c19f4a5) were made before the lane claim was recorded, so the claim-base check sees none. Java unbuilt locally (Maven Central 429).",
+        "Two-lens review (compatibility, opposed), delegated subagents of this session sharing its model; 2 MAJOR + 5 findings fixed in ee6116f, b718574, 0bd9675, dca960d; conformance 1307 passed verified first-hand. Java unbuilt (Maven 429); CI Gradle is first compile."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "reference": "review-cycle://mission-level-rows-01MAQGRN/WP01-package-mission-level-row-shapes/review-cycle-1.md",
+        "reviewer": "review-squad:reviewer-renata+debugger-debbie",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "subtasks": {
+        "T001": "done",
+        "T002": "done",
+        "T003": "done",
+        "T004": "done"
+      }
+    },
+    "WP02": {
+      "actor": "review-squad",
+      "agent": "review-squad:reviewer-renata+debugger-debbie",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 3,
+      "lane": "approved",
+      "last_event_id": "01MAQZX38R5G9Y4VA01F7BBQ6C",
+      "last_transition_at": "2026-12-26T01:37:04.793030+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "Forced: commits predate the lane claim (implemented by subagent before claims were recorded). Reviewed by two-lens squad (reviewer-renata contract lens, debugger-debbie opposed lens; subagents sharing this session's model); 2 MAJOR + should-fix findings fixed in 7c53413,63ccef7,e48b6fd,9a2bf95,4156734,87aac2f; gates verified first-hand.",
+        "x",
+        "Forced: commits predate the lane claim.",
+        "Reviewed by two-lens squad (reviewer-renata contract lens, debugger-debbie opposed lens; subagents sharing this session's model); 2 MAJOR + should-fix findings fixed in 7c53413,63ccef7,e48b6fd,9a2bf95,4156734,87aac2f; gates verified first-hand."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "reference": "review-cycle://mission-level-rows-01MAQGRN/WP02-write-service-mission-route/review-cycle-1.md",
+        "reviewer": "review-squad:reviewer-renata+debugger-debbie",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "subtasks": {
+        "T005": "done",
+        "T006": "done",
+        "T007": "done",
+        "T008": "done"
+      }
+    },
+    "WP03": {
+      "actor": "review-squad",
+      "agent": "review-squad:reviewer-renata+debugger-debbie",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 2,
+      "lane": "approved",
+      "last_event_id": "01MAQZY1WD4XY9X9AWR2ZSJAYQ",
+      "last_transition_at": "2026-12-26T01:37:36.142006+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "Forced: commits predate the lane claim (implemented by subagent before claims were recorded). Reviewed by two-lens squad (reviewer-renata contract lens, debugger-debbie opposed lens; subagents sharing this session's model); 2 MAJOR + should-fix findings fixed in 7c53413,63ccef7,e48b6fd,9a2bf95,4156734,87aac2f; gates verified first-hand.",
+        "Forced: commits predate the lane claim.",
+        "Reviewed by two-lens squad (subagents sharing this session's model); findings fixed in 9a2bf95,4156734,87aac2f. T011 skipped: deferred to #425 (no consumer)."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "reference": "review-cycle://mission-level-rows-01MAQGRN/WP03-read-service-mission-history-position/review-cycle-1.md",
+        "reviewer": "review-squad:reviewer-renata+debugger-debbie",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "subtasks": {
+        "T009": "done",
+        "T010": "done",
+        "T011": "skipped"
+      }
+    },
+    "WP04": {
+      "actor": "coordinator-session",
+      "agent": "coordinator-session",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 1,
+      "lane": "approved",
+      "last_event_id": "01MAQZYGPHCKNZVCDEZS1AMX6Q",
+      "last_transition_at": "2026-12-26T01:37:51.313797+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "Forced: commit a3c38cc predates the claim. Demonstration 23/23, re-run first-hand.",
+        "Reviewed by the coordinating session: demonstration re-run first-hand as documented, 23/23; implemented by a separate subagent."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "reference": "review-cycle://mission-level-rows-01MAQGRN/WP04-demonstration-compatibility-changelog/review-cycle-1.md",
+        "reviewer": "coordinator-session",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "subtasks": {
+        "T012": "done",
+        "T013": "done",
+        "T014": "done"
+      }
+    }
+  }
+}
