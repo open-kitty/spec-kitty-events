@@ -45,6 +45,8 @@ dependencies {
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.json.schema.validator)
     testImplementation(testFixtures(project(":event-log")))
+    // The JCS conformance data and checks (WireInImageTest runs them in the native test image too).
+    testImplementation(testFixtures(project(":domain-model")))
     testRuntimeOnly(libs.junit.platform.launcher)
     // The launcher's tests tagged @Tag("native"), compiled once in :service-launcher: on the test runtime classpath they are in this
     // module's native test image; nativeTagJvmTest scans them (launcherNativeTests below). This module's `test` does not (#434).
