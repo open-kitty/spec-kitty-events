@@ -106,6 +106,8 @@ is ordered by `missionId` descending, which for ULIDs is newest first.
 
 ### D-4: the service mints every id; a retry names an Idempotency-Key
 
+*Its ordering consequence and its retry rule are amended by [the amendment of 2026-12-26 for #436](#amendment-of-2026-12-26-record-order-retries-and-host-values-436).*
+
 A request row carries no `event_id`. Under the ledger lock, the service mints each row's id as a ULID greater,
 as text, than every id the ledger holds and than the ids minted before it in the same write: the clock's
 millisecond and random bits, or the last id plus one when that would not be greater. A ledger's ids therefore
@@ -203,6 +205,8 @@ refused until the file is fixed by hand.
 
 ### D-8: the #411 members and their redaction
 
+*The redaction below is retired by [the amendment of 2026-12-26 for #436](#amendment-of-2026-12-26-record-order-retries-and-host-values-436): host values are served as written.*
+
 The history and the stream serve a lane row's `evidence`, `review_ref`, whole `review_result` and
 `execution_mode` as written (ruling 5). A secret-shaped value is served as null and the rest of the row is
 served (ruling 6). In `evidence` and `review_result`, which Core populates, a member is left out, at any depth,
@@ -276,6 +280,32 @@ run (`service/launcher`), with its own state directory, `<git common dir>/spec-k
 (`STATE_DIR_ROOT_MISMATCH`). Where this record names `mission-status.storage-dir`, read the read service's
 `--storage-dir`. The storage layout, the addressing and the rest of this decision are unchanged
 ([`contracts/service-launch/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)).
+
+## Amendment of 2026-12-26: record order, retries and host values (#436)
+
+Written for [#436](https://github.com/open-kitty/spec-kitty-events/issues/436) (WP03), on the Architect's
+direction "Events 13.0.0 as a full architectural cut" (wayfinder `612f2bf`) and its appendix rulings
+"By event_id" and "host values", and the Operator's rulings of 26 December 2026 ("Keep it optional"). The
+wire rules are [ADR-0012](./0012-events-13-wire-semantics-record-order-and-factual-projections.md)'s.
+
+- **D-4, the ordering consequence.** The record order is ascending `event_id`, not `(at, event_id)`. The ids
+  still follow append order, so the record order is the order the service recorded the rows in; `at` is the
+  occurrence time the writer asserts and orders nothing. A row with an earlier `at` than the work package's last
+  row is recorded (there is no `at_regressed`, and no check of `at` against the service clock).
+- **D-4, retries.** This text replaces D-4's second paragraph from "A request whose key the ledger holds" to
+  "after the service forces the ledger file and syncs its folder and the storage directory": an
+  `Idempotency-Key` stays optional. A keyed write is recognised from the ledger. Request equivalence compares
+  the stored `row`s under the key with the request's rows as JCS; service-minted members never take part.
+  Equal: no append, the first ids. Prefix: the remainder is appended once. Otherwise: 422. A write without a
+  key is never recognised as a retry: retried after a lost response, it appends its rows again, which is the
+  caller's choice. The acknowledgement is `{eventIds}` only, with no `replayed` or `fsynced` member, so the
+  first answer, the answer that completes a write cut short and the answer to a retry are byte-identical; each is
+  given only after the ledger file, its folder and the storage directory are synced. The Mission-level route
+  keeps its own rule (a prefix is refused) until its rows are re-specified.
+- **D-8, host values.** Host and developer values are served as written: no member is dropped for its name and
+  no value is nulled for its shape, in `evidence`, `review_result` or anywhere else. The redaction D-8 describes
+  is retired; the read service drops it with #436's WP04, and the documentation warns that a ledger is not for
+  publishing.
 
 ## Consequences
 

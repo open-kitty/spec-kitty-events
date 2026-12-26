@@ -23,6 +23,16 @@ This document is the public compatibility policy for consumers of:
 - `spec-kitty`
 
 
+## Known gap (not yet closed) — the package no longer describes the services' wire
+
+Since #436 (WP03) the services read and write the stored rows of the OpenAPI contracts under
+[`contracts/`](contracts/), as JCS lines (RFC 8785) ordered by `event_id`
+([ADR-0012](docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md)). The Python models,
+JSON Schemas and conformance fixtures of this package still describe the earlier flat rows, so a line the
+services write does not validate against them and a line they describe is not read by the services as a
+work-package row. Use the contracts, or the generated clients each service release ships. The gap closes when
+the package retires in 13.0.0 ([ADR-0011](docs/adr/0011-events-becomes-java-only.md)).
+
 ## `13.0.0` — Events records, Core decides: every status row carries `definition`, and Events 12 logs are refused (breaking)
 
 `13.0.0` is a SemVer major under `contracts/versioning-and-compatibility.md`. The envelope
