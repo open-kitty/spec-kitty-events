@@ -2,12 +2,19 @@
   "$id": "spec-kitty-events/raci_role_binding",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Single actor-role binding; ``actor_id`` is required (R2).",
+  "description": "Single actor-role binding; ``actor_id`` is optional and may be null, as core emits it.",
   "properties": {
     "actor_id": {
-      "minLength": 1,
-      "title": "Actor Id",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor Id"
     },
     "actor_type": {
       "enum": [
@@ -20,8 +27,7 @@
     }
   },
   "required": [
-    "actor_type",
-    "actor_id"
+    "actor_type"
   ],
   "title": "RaciRoleBinding",
   "type": "object"

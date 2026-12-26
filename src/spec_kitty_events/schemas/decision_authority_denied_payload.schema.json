@@ -1,0 +1,113 @@
+{
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
+  "$id": "spec-kitty-events/decision_authority_denied_payload",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An actor was denied authority over a decision (``run.decision.denied.v2``).\n\nThe members are those of the type's ``.v1`` data schema, unchanged; ``rationale_linkage``\nis required and may be null, ``raci_source`` and ``override_reason`` are optional.",
+  "properties": {
+    "actor_id": {
+      "minLength": 1,
+      "title": "Actor Id",
+      "type": "string"
+    },
+    "actor_type": {
+      "enum": [
+        "human",
+        "llm",
+        "service"
+      ],
+      "title": "Actor Type",
+      "type": "string"
+    },
+    "authority_role": {
+      "minLength": 1,
+      "title": "Authority Role",
+      "type": "string"
+    },
+    "decision_id": {
+      "minLength": 1,
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
+    "mission_id": {
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
+    },
+    "override_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Override Reason"
+    },
+    "raci_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Raci Source"
+    },
+    "rationale_linkage": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rationale Linkage"
+    },
+    "reason": {
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+    },
+    "run_id": {
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "mission_id",
+    "definition",
+    "decision_id",
+    "actor_type",
+    "actor_id",
+    "authority_role",
+    "rationale_linkage",
+    "reason"
+  ],
+  "title": "DecisionAuthorityDeniedPayload",
+  "type": "object"
+}

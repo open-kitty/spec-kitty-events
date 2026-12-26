@@ -140,11 +140,11 @@ Since 13.0.0 (#397) the reducer no longer refuses events after a completion
 - [Schema: mission_completed_payload](/events/mission-lifecycle/mission_completed_payload/) — Typed payload for MissionCompleted events.
 - [Schema: mission_created_payload](/events/mission-lifecycle/mission_created_payload/) — Typed payload for MissionCreated catalog events.
 - [Schema: mission_reopened_payload](/events/mission-lifecycle/mission_reopened_payload/) — Typed payload for ``MissionReopened`` events.
-- [Schema: mission_run_completed_payload](/events/mission-lifecycle/mission_run_completed_payload/) — Payload for MissionRunCompleted event.
+- [Schema: mission_run_completed_payload](/events/mission-lifecycle/mission_run_completed_payload/) — Payload for MissionRunCompleted event: the final move, from ``from_step``, to no step.
 - [Schema: mission_run_started_payload](/events/mission-lifecycle/mission_run_started_payload/) — Payload for MissionRunStarted event.
 - [Schema: mission_started_payload](/events/mission-lifecycle/mission_started_payload/) — Typed payload for MissionStarted events.
 - [Schema: next_step_auto_completed_payload](/events/mission-lifecycle/next_step_auto_completed_payload/) — Payload for NextStepAutoCompleted event.
-- [Schema: next_step_issued_payload](/events/mission-lifecycle/next_step_issued_payload/) — Payload for NextStepIssued event.
+- [Schema: next_step_issued_payload](/events/mission-lifecycle/next_step_issued_payload/) — Payload for NextStepIssued event: a move from ``from_step`` to ``step_id``.
 - [Schema: phase_entered_payload](/events/mission-lifecycle/phase_entered_payload/) — Typed payload for PhaseEntered events.
 - [Schema: plan_completed_payload](/events/mission-lifecycle/plan_completed_payload/) — Plan phase completed for a mission.
 - [Schema: plan_started_payload](/events/mission-lifecycle/plan_started_payload/) — Plan phase started for a mission.

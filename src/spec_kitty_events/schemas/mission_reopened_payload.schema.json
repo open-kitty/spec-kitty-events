@@ -1,8 +1,12 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/mission_reopened_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for ``MissionReopened`` events.\n\nRecords that a merged/closed mission was returned to an actionable state.\nAppended *each* time (every re-open is a distinct fact \u2014 NOT deduped).\nAttribution is via ``mission_id`` (ULID); ``cleared_merge`` is an optional\nsnapshot of the ``merged_*`` fields removed from ``meta.json`` by the\nre-open command, retained for audit / reversibility.\n\nProducer: ``spec-kitty/src/specify_cli/status/lifecycle_events.py``\n``emit_mission_reopened``. Data-model:\n``mission-lifecycle-dispatch-drg-closeout-01KV0S99/data-model.md``.",
+  "description": "Typed payload for ``MissionReopened`` events.\n\nRecords that a merged/closed mission was returned to an actionable state.\nAppended *each* time (every re-open is a distinct fact \u2014 NOT deduped).\nAttribution is via ``mission_id`` (ULID); ``cleared_merge`` is an optional\nsnapshot of the ``merged_*`` fields removed from ``meta.json`` by the\nre-open command, retained for audit / reversibility.\n\nProducer: ``spec-kitty/src/specify_cli/status/lifecycle_events.py``\n``emit_mission_reopened``. Data-model:\n``mission-lifecycle-dispatch-drg-closeout-01KV0S99/data-model.md``.\n\nSince 13.0.0 (#402) ``mission_id`` is a ULID and the row carries ``definition``; a\nrow without it was written for Events 12.",
   "properties": {
     "cleared_merge": {
       "anyOf": [
@@ -18,9 +22,22 @@
       "description": "Snapshot of the merged_* fields cleared from meta.json (for reversibility/audit); null when no merge metadata was cleared.",
       "title": "Cleared Merge"
     },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
     "mission_id": {
-      "description": "Canonical machine identity (ULID); lookup key.",
+      "description": "Canonical machine identity (ULID); lookup key: the Mission the row is addressed to.",
       "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
       "title": "Mission Id",
       "type": "string"
     },
@@ -52,6 +69,7 @@
   "required": [
     "mission_id",
     "mission_slug",
+    "definition",
     "reason",
     "reopened_by",
     "reopened_at"

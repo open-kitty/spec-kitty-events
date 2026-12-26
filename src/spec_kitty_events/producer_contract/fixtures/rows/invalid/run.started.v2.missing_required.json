@@ -1,0 +1,41 @@
+{
+  "class": "producer_row_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.run.started.v2",
+  "base": "run.started.v2",
+  "violation": "data_missing_required",
+  "expected_error_path": "/data",
+  "expected_keyword": "required",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000F021",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.run.started.v2",
+    "time": "2026-01-01T00:00:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:run.started.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 21,
+    "nodeid": "0123456789ab",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "data": {
+      "mission_type": "software-dev",
+      "actor": {
+        "actor_id": "agent-1",
+        "actor_type": "llm",
+        "display_name": "Agent 1",
+        "provider": null,
+        "model": null,
+        "tool": null
+      },
+      "mission_id": "01J0000000000000000000MSN1",
+      "mission_slug": "041-reducer-unification",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      }
+    }
+  },
+  "notes": "data member run_id is required."
+}

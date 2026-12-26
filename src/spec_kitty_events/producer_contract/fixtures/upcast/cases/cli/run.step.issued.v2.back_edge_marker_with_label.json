@@ -1,0 +1,18 @@
+{
+  "case": "run.step.issued.v2.back_edge_marker_with_label",
+  "group": "cli",
+  "origin": "producer_contract/fixtures/rows/valid/run.step.issued.v2.back_edge_marker_with_label.json",
+  "notes": "The persisted legacy line of a producer fixture.",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000M402\", \"row_version\": 1, \"event_type\": \"NextStepIssued\", \"timestamp\": \"2026-01-01T00:00:00+00:00\", \"payload\": {\"run_id\": \"01J0000000000000000000RUN1\", \"step_id\": \"assess\", \"agent_id\": \"agent-1\", \"actor\": {\"actor_id\": \"agent-1\", \"actor_type\": \"llm\", \"display_name\": \"Agent 1\", \"provider\": null, \"model\": null, \"tool\": null}, \"mission_id\": \"01J0000000000000000000MSN1\", \"mission_slug\": null, \"definition\": {\"marker\": \"user-defined\", \"label\": \"Quarterly audit, as agreed\"}, \"from_step\": \"report\", \"event\": \"revise\"}}",
+  "expected": {
+    "outcome": "mapped",
+    "form": "journal_envelope",
+    "codes": [],
+    "golden": "{\"data\":{\"actor\":{\"actor_id\":\"agent-1\",\"actor_type\":\"llm\",\"display_name\":\"Agent 1\",\"model\":null,\"provider\":null,\"tool\":null},\"agent_id\":\"agent-1\",\"definition\":{\"label\":\"Quarterly audit, as agreed\",\"marker\":\"user-defined\"},\"event\":\"revise\",\"from_step\":\"report\",\"mission_id\":\"01J0000000000000000000MSN1\",\"mission_slug\":null,\"run_id\":\"01J0000000000000000000RUN1\",\"step_id\":\"assess\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:run.step.issued.v2\",\"id\":\"01J0000000000000000000M402\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"org.open-kitty.run.step.issued.v2\"}",
+    "valid": true
+  }
+}

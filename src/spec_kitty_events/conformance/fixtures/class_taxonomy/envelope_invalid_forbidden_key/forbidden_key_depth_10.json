@@ -36,6 +36,10 @@
             }
           }
         }
+      },
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
       }
     },
     "timestamp": "2026-01-01T00:00:00+00:00",

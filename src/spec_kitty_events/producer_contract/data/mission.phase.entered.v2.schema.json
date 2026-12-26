@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:org.open-kitty:schema:mission.phase.entered.v2",
+  "title": "org.open-kitty.mission.phase.entered.v2 data",
+  "additionalProperties": false,
+  "description": "A Mission entered a phase (a phase is no step: the row moves no position). A Mission-level row (13.0.0, #402): it names its Mission and carries the definition it was made under. Derived from the payload model by scripts/generate_mission_row_data_schemas.py.",
+  "properties": {
+    "mission_id": {
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}(?![\\s\\S])",
+      "type": "string"
+    },
+    "definition": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "description": "A reference: the Mission Type definition as frozen at creation, with its fingerprint; the lifecycle is optional. Opaque strings, checked on form only.",
+          "properties": {
+            "definition_ref": {
+              "description": "The Mission Type definition, as frozen at creation",
+              "minLength": 1,
+              "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+              "type": "string"
+            },
+            "revision": {
+              "description": "That definition's fingerprint",
+              "minLength": 1,
+              "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+              "type": "string"
+            },
+            "lifecycle_id": {
+              "description": "The lifecycle's id, when the row names one",
+              "minLength": 1,
+              "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+              "type": "string"
+            }
+          },
+          "required": [
+            "definition_ref",
+            "revision"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared marker for a row with no executable definition, with an optional free label that Events never interprets.",
+          "properties": {
+            "marker": {
+              "description": "Why the row has no executable definition",
+              "enum": [
+                "ungoverned",
+                "user-defined"
+              ],
+              "type": "string"
+            },
+            "label": {
+              "description": "A free label; Events never interprets it",
+              "minLength": 1,
+              "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+              "type": "string"
+            }
+          },
+          "required": [
+            "marker"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)"
+    },
+    "phase_name": {
+      "description": "Phase being entered",
+      "minLength": 1,
+      "type": "string"
+    },
+    "previous_phase": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Phase being exited (None for initial)"
+    },
+    "actor": {
+      "description": "Actor triggering phase transition",
+      "minLength": 1,
+      "type": "string"
+    },
+    "mission_slug": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Canonical mission slug (display/back-compat; mission_id is the identity)"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+      "description": "The idempotency key the client sent with the write that produced the row, stored in the row by the Events write service (spec-kitty-events#418); absent when it sent none."
+    }
+  },
+  "required": [
+    "mission_id",
+    "definition",
+    "phase_name",
+    "actor"
+  ],
+  "type": "object"
+}

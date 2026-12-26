@@ -22,6 +22,10 @@
       "run_id": "01J0000000000000000000DP01",
       "mission_slug": "041-reducer-unification",
       "mission_type": "software-dev",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
       "terminal_outcome": "resolved",
       "final_answer": "files",
       "other_answer": false,
@@ -46,6 +50,10 @@
       "run_id": "01J0000000000000000000DP01",
       "mission_slug": "041-reducer-unification",
       "mission_type": "software-dev",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
       "terminal_outcome": "resolved",
       "final_answer": "files",
       "other_answer": false,

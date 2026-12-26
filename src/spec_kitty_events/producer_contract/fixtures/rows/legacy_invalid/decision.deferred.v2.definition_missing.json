@@ -1,0 +1,27 @@
+{
+  "class": "producer_row_legacy_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.decision.deferred.v2",
+  "base": "decision.deferred.v2",
+  "violation": "definition_missing",
+  "expected_error_path": "/payload",
+  "expected_keyword": "required",
+  "notes": "A stored decision line without definition was written for Events 12.",
+  "input": {
+    "event_id": "01J0000000000000000000F060",
+    "at": "2026-12-26T11:40:00+00:00",
+    "event_type": "DecisionPointDeferred",
+    "payload": {
+      "decision_point_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+      "origin_surface": "planning_interview",
+      "mission_id": "01J0000000000000000000MSN1",
+      "run_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+      "mission_slug": "authored-states-and-asset-guards-01MAPJKZ",
+      "mission_type": "software-dev",
+      "rationale": "Waits for the Events 13.0.0 release",
+      "deferred_by": "claude",
+      "state_entered_at": "2026-12-26T11:40:00+00:00",
+      "recorded_at": "2026-12-26T11:40:00+00:00"
+    }
+  }
+}

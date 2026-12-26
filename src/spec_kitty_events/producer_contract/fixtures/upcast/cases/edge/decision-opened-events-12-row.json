@@ -1,0 +1,20 @@
+{
+  "case": "decision-opened-events-12-row",
+  "group": "edge",
+  "origin": "scripts/generate_upcast_corpus.py",
+  "notes": "A DecisionPointOpened row as Core wrote it for Events 12 (no definition): not mapped (EVENTS_12_LOG, #402, the scope widening of 26 Dec).",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-demo"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000F019\", \"at\": \"2026-01-01T00:00:00+00:00\", \"event_type\": \"DecisionPointOpened\", \"payload\": {\"origin_surface\": \"planning_interview\", \"decision_point_id\": \"01J0000000000000000000DP01\", \"mission_id\": \"01J0000000000000000000MSN1\", \"run_id\": \"01J0000000000000000000DP01\", \"mission_slug\": \"041-reducer-unification\", \"mission_type\": \"software-dev\", \"phase\": \"SPECIFY\", \"origin_flow\": \"specify\", \"question\": \"Which store?\", \"options\": [\"sqlite\", \"files\"], \"input_key\": \"store\", \"step_id\": \"specify-q1\", \"actor_id\": \"claude\", \"actor_type\": \"human\", \"state_entered_at\": \"2026-01-01T00:00:00Z\", \"recorded_at\": \"2026-01-01T00:00:00Z\"}}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "decision_envelope",
+    "codes": [
+      "EVENTS_12_LOG"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

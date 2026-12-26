@@ -14,7 +14,11 @@
       "target_branch": "main",
       "wp_count": 1,
       "purpose_tldr": "Missing required friendly_name.",
-      "purpose_context": "friendly_name is required; absence must trigger PAYLOAD_SCHEMA_FAIL."
+      "purpose_context": "friendly_name is required; absence must trigger PAYLOAD_SCHEMA_FAIL.",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      }
     },
     "timestamp": "2026-01-01T00:00:00+00:00",
     "build_id": "build-2026-01-01-fixture",

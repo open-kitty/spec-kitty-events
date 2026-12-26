@@ -1,8 +1,12 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/wp_created_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for ``WPCreated`` events.\n\nEmitted once per work-package, immediately after the WP task file is\nmaterialized on disk. Establishes the WP aggregate so that subsequent\n``WPStatusChanged`` events have a known parent. Producers emit it before\nthe first status event for the same ``mission_slug`` / ``wp_id`` pair;\nEvents records the order and does not enforce it.",
+  "description": "Typed payload for ``WPCreated`` events.\n\nEmitted once per work-package, immediately after the WP task file is\nmaterialized on disk. Establishes the WP aggregate so that subsequent\n``WPStatusChanged`` events have a known parent. Producers emit it before\nthe first status event for the same ``mission_slug`` / ``wp_id`` pair;\nEvents records the order and does not enforce it.\n\nSince 13.0.0 (#402) the row names its Mission (``mission_id``, a ULID) and carries\n``definition``; a row without them was written for Events 12. Its subject stays the\nwork package (``wp_id``).",
   "properties": {
     "actor": {
       "description": "Actor that created the WP.",
@@ -24,6 +28,18 @@
       "description": "Wall-clock timestamp of WP creation.",
       "title": "Created At"
     },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
     "depends_on": {
       "description": "IDs of work-packages this WP depends on.",
       "items": {
@@ -31,6 +47,13 @@
       },
       "title": "Depends On",
       "type": "array"
+    },
+    "mission_id": {
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (required since 13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
     },
     "mission_number": {
       "anyOf": [
@@ -80,7 +103,9 @@
     }
   },
   "required": [
+    "mission_id",
     "mission_slug",
+    "definition",
     "wp_id",
     "wp_title",
     "actor"

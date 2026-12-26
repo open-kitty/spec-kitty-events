@@ -34,7 +34,7 @@ hand-edit them (C-001). The family hubs that consume them are listed on the
 - [Schema: local_namespace_tuple](/events/shared/local_namespace_tuple/) — Minimum collision-safe key for parity baseline scoping.
 - [Schema: participant_identity](/events/shared/participant_identity/) — A participant in a decision, scoped to its Mission.
 - [Schema: provenance_ref](/events/shared/provenance_ref/) — Source trace connecting an artifact or event to its authoritative origin.
-- [Schema: raci_role_binding](/events/shared/raci_role_binding/) — Single actor-role binding; ``actor_id`` is required (R2).
+- [Schema: raci_role_binding](/events/shared/raci_role_binding/) — Single actor-role binding; ``actor_id`` is optional and may be null, as core emits it.
 - [Schema: resolved_raci_snapshot](/events/shared/resolved_raci_snapshot/) — Fully resolved RACI binding with provenance (core ``ResolvedRACIBinding``).
 - [Schema: retrospective_actor_ref](/events/shared/retrospective_actor_ref/) — Actor reference embedded in runtime retrospective events.
 - [Schema: retrospective_mode](/events/shared/retrospective_mode/) — Resolved retrospective execution mode.

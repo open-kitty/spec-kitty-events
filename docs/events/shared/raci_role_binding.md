@@ -1,8 +1,8 @@
 ---
 title: "Schema: raci_role_binding"
-description: "Single actor-role binding; ``actor_id`` is required (R2)."
+description: "Single actor-role binding; ``actor_id`` is optional and may be null, as core emits it."
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/raci_role_binding.schema.json

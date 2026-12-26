@@ -35,6 +35,13 @@ from spec_kitty_events import (
     WPCreatedPayload,
 )
 
+#: What every row of these types carries since 13.0.0 (#402): the Mission it names and
+#: the definition it was made under.
+_MISSION = {
+    "mission_id": "01J0000000000000000000MSN1",
+    "definition": {"marker": "ungoverned"},
+}
+
 
 class TestEventTypeConstants:
     def test_canonical_set_includes_all_new_events(self) -> None:
@@ -113,16 +120,17 @@ class TestProjectInitializedPayload:
 )
 class TestArtifactPhasePayloads:
     def test_started_minimal(self, started_cls, completed_cls) -> None:
-        p = started_cls(mission_slug="mission-001", actor="claude")
+        p = started_cls(**_MISSION, mission_slug="mission-001", actor="claude")
         assert p.mission_number is None
         assert p.at is None
 
     def test_completed_requires_artifact_path(self, started_cls, completed_cls) -> None:
         with pytest.raises(ValidationError):
-            completed_cls(mission_slug="mission-001", actor="claude")
+            completed_cls(**_MISSION, mission_slug="mission-001", actor="claude")
 
     def test_completed_valid(self, started_cls, completed_cls) -> None:
         kwargs = {
+            **_MISSION,
             "mission_slug": "mission-001",
             "actor": "claude",
             "artifact_path": "kitty-specs/mission-001/artifact.md",
@@ -134,13 +142,14 @@ class TestArtifactPhasePayloads:
 
     def test_extra_keys_forbidden(self, started_cls, completed_cls) -> None:
         with pytest.raises(ValidationError):
-            started_cls(mission_slug="m", actor="a", bogus=1)
+            started_cls(**_MISSION, mission_slug="m", actor="a", bogus=1)
 
 
 class TestTasksCompletedSpecifics:
     def test_wp_count_required(self) -> None:
         with pytest.raises(ValidationError):
             TasksCompletedPayload(
+                **_MISSION,
                 mission_slug="m",
                 actor="a",
                 artifact_path="tasks.md",
@@ -148,6 +157,7 @@ class TestTasksCompletedSpecifics:
 
     def test_wp_count_zero_allowed(self) -> None:
         p = TasksCompletedPayload(
+            **_MISSION,
             mission_slug="m",
             actor="a",
             artifact_path="tasks.md",
@@ -158,6 +168,7 @@ class TestTasksCompletedSpecifics:
     def test_negative_wp_count_rejected(self) -> None:
         with pytest.raises(ValidationError):
             TasksCompletedPayload(
+                **_MISSION,
                 mission_slug="m",
                 actor="a",
                 artifact_path="tasks.md",
@@ -168,6 +179,7 @@ class TestTasksCompletedSpecifics:
 class TestWPCreatedPayload:
     def test_minimal_payload(self) -> None:
         p = WPCreatedPayload(
+            **_MISSION,
             mission_slug="mission-001",
             wp_id="WP01",
             wp_title="Build it",
@@ -179,6 +191,7 @@ class TestWPCreatedPayload:
 
     def test_depends_on_supported(self) -> None:
         p = WPCreatedPayload(
+            **_MISSION,
             mission_slug="m",
             wp_id="WP02",
             wp_title="Second",
@@ -190,6 +203,7 @@ class TestWPCreatedPayload:
     def test_missing_title_rejected(self) -> None:
         with pytest.raises(ValidationError):
             WPCreatedPayload(
+                **_MISSION,
                 mission_slug="m",
                 wp_id="WP01",
                 actor="claude",
@@ -198,6 +212,7 @@ class TestWPCreatedPayload:
     def test_empty_wp_id_rejected(self) -> None:
         with pytest.raises(ValidationError):
             WPCreatedPayload(
+                **_MISSION,
                 mission_slug="m",
                 wp_id="",
                 wp_title="t",
@@ -225,6 +240,7 @@ class TestConformanceValidatorWiring:
 
         result = validate_event(
             {
+                **_MISSION,
                 "mission_slug": "m",
                 "wp_id": "WP01",
                 "wp_title": "Build it",
@@ -239,6 +255,7 @@ class TestConformanceValidatorWiring:
 
         result = validate_event(
             {
+                **_MISSION,
                 "mission_slug": "m",
                 "actor": "claude",
                 "artifact_path": "tasks.md",
@@ -253,6 +270,7 @@ class TestConformanceValidatorWiring:
 
         result = validate_event(
             {
+                **_MISSION,
                 "mission_slug": "m",
                 "wp_id": "WP01",
                 "actor": "claude",
@@ -261,3 +279,53 @@ class TestConformanceValidatorWiring:
         )
         assert not result.valid
         assert any(v.field == "wp_title" for v in result.model_violations)
+
+
+# ── 13.0.0 (#402): every row of the ten lifecycle-envelope types names its Mission ──
+
+_VALID_FIXTURE = {
+    "SpecifyStarted": "specify_started.json",
+    "SpecifyCompleted": "specify_completed.json",
+    "PlanStarted": "plan_started.json",
+    "PlanCompleted": "plan_completed.json",
+    "TasksStarted": "tasks_started.json",
+    "TasksCompleted": "tasks_completed.json",
+    "WPCreated": "wp_created.json",
+    "ReviewerSelfApproval": "reviewer_self_approval.json",
+    "MissionReopened": "mission_reopened.json",
+    "FollowUpRecorded": "follow_up_recorded_commit.json",
+}
+
+
+def _valid_payload(event_type: str) -> dict:  # type: ignore[type-arg]
+    import json
+    from pathlib import Path
+
+    import spec_kitty_events.conformance as conformance
+
+    path = Path(conformance.__file__).parent / "fixtures" / "events" / "valid"
+    return json.loads((path / _VALID_FIXTURE[event_type]).read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("event_type", sorted(_VALID_FIXTURE))
+def test_a_row_names_its_mission_by_ulid_and_carries_a_definition(event_type: str) -> None:
+    from spec_kitty_events.conformance.validators import _EVENT_TYPE_TO_MODEL
+
+    model = _EVENT_TYPE_TO_MODEL[event_type]
+    payload = _valid_payload(event_type)
+    model.model_validate(payload)
+    for marker in ({"marker": "ungoverned"}, {"marker": "user-defined", "label": "house rules"}):
+        model.model_validate(dict(payload, definition=marker))
+    without_definition = {k: v for k, v in payload.items() if k != "definition"}
+    without_mission = {k: v for k, v in payload.items() if k != "mission_id"}
+    for refused in (
+        without_definition,
+        dict(payload, definition=None),
+        dict(payload, definition={"marker": "governed"}),
+        without_mission,
+        dict(payload, mission_id=None),
+        dict(payload, mission_id="mission-001"),
+        dict(payload, mission_id="01KTESTMISSIONID0000000000"),  # I and O are no ULID letters
+    ):
+        with pytest.raises(ValidationError):
+            model.model_validate(refused)

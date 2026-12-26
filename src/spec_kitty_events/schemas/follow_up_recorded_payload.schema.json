@@ -1,8 +1,12 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/follow_up_recorded_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for ``FollowUpRecorded`` events.\n\nRecords a follow-up commit or PR against an already-merged (or any-state)\nmission. ``follow_up_type`` is the discriminator: ``\"commit\"`` requires\n``commit_sha``; ``\"pr\"`` requires ``pr_number``. Attribution is via\n``mission_id``. A commit and the PR that contains it are recorded as\ndistinct facts (no resolved-commit-of-PR lookup).\n\nProducer: ``spec-kitty/src/specify_cli/status/lifecycle_events.py``\n``emit_follow_up_recorded``. Data-model:\n``mission-lifecycle-dispatch-drg-closeout-01KV0S99/data-model.md``.",
+  "description": "Typed payload for ``FollowUpRecorded`` events.\n\nRecords a follow-up commit or PR against an already-merged (or any-state)\nmission. ``follow_up_type`` is the discriminator: ``\"commit\"`` requires\n``commit_sha``; ``\"pr\"`` requires ``pr_number``. Attribution is via\n``mission_id``. A commit and the PR that contains it are recorded as\ndistinct facts (no resolved-commit-of-PR lookup).\n\nProducer: ``spec-kitty/src/specify_cli/status/lifecycle_events.py``\n``emit_follow_up_recorded``. Data-model:\n``mission-lifecycle-dispatch-drg-closeout-01KV0S99/data-model.md``.\n\nSince 13.0.0 (#402) ``mission_id`` is a ULID and the row carries ``definition``; a\nrow without it was written for Events 12.",
   "properties": {
     "commit_sha": {
       "anyOf": [
@@ -18,6 +22,18 @@
       "description": "Commit SHA; required iff follow_up_type == 'commit'.",
       "title": "Commit Sha"
     },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
     "follow_up_type": {
       "description": "Discriminator: 'commit' (requires commit_sha) or 'pr' (requires pr_number).",
       "enum": [
@@ -28,8 +44,9 @@
       "type": "string"
     },
     "mission_id": {
-      "description": "Canonical machine identity (ULID); attribution key.",
+      "description": "Canonical machine identity (ULID); attribution key: the Mission the row is addressed to.",
       "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
       "title": "Mission Id",
       "type": "string"
     },
@@ -69,6 +86,7 @@
   "required": [
     "mission_id",
     "mission_slug",
+    "definition",
     "follow_up_type",
     "recorded_by",
     "recorded_at"

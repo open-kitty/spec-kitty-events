@@ -129,7 +129,7 @@
     },
     "DecisionPointOpenedInterviewPayload": {
       "additionalProperties": false,
-      "description": "V1 interview-origin Opened payload (ask-time).",
+      "description": "Interview-origin Opened payload (ask-time): the ``decision.opened.v2`` shape.\n\nSince 13.0.0 (#402, #427) the row names its Mission (``mission_id``, a ULID) and carries\n``definition``; a row without them was written for Events 12.",
       "properties": {
         "actor_id": {
           "minLength": 1,
@@ -150,13 +150,27 @@
           "title": "Decision Point Id",
           "type": "string"
         },
+        "definition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MissionDefinitionReference"
+            },
+            {
+              "$ref": "#/$defs/MissionDefinitionMarker"
+            }
+          ],
+          "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+          "title": "Definition"
+        },
         "input_key": {
           "minLength": 1,
           "title": "Input Key",
           "type": "string"
         },
         "mission_id": {
+          "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
           "minLength": 1,
+          "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
           "title": "Mission Id",
           "type": "string"
         },
@@ -225,6 +239,7 @@
         "mission_slug",
         "mission_type",
         "phase",
+        "definition",
         "origin_flow",
         "question",
         "options",
@@ -238,6 +253,8 @@
       "title": "DecisionPointOpenedInterviewPayload",
       "type": "object"
     },
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
     "OriginFlow": {
       "description": "Spec-kitty flow that originated the decision point.",
       "enum": [

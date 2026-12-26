@@ -1,5 +1,7 @@
 {
   "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
     "RuntimeActorIdentity": {
       "additionalProperties": false,
       "description": "Identity of a runtime actor (human, LLM, or service).",
@@ -73,7 +75,7 @@
   "$id": "spec-kitty-events/next_step_issued_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Payload for NextStepIssued event.",
+  "description": "Payload for NextStepIssued event: a move from ``from_step`` to ``step_id``.",
   "properties": {
     "actor": {
       "$ref": "#/$defs/RuntimeActorIdentity",
@@ -85,19 +87,45 @@
       "title": "Agent Id",
       "type": "string"
     },
-    "mission_id": {
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker",
+      "title": "Definition"
+    },
+    "event": {
+      "description": "The event that triggered the move, as written (Core writes 'next' by default)",
+      "minLength": 1,
+      "pattern": "^[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
+      "title": "Event",
+      "type": "string"
+    },
+    "from_step": {
       "anyOf": [
         {
           "minLength": 1,
+          "pattern": "^[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
           "type": "string"
         },
         {
           "type": "null"
         }
       ],
-      "default": null,
+      "description": "The step left, as written; null on the Mission's first move (not checked here: the write service's continuity check holds the position)",
+      "title": "From Step"
+    },
+    "mission_id": {
       "description": "Canonical machine-facing mission identity (ULID) the run belongs to",
-      "title": "Mission Id"
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
     },
     "mission_slug": {
       "anyOf": [
@@ -120,8 +148,9 @@
       "type": "string"
     },
     "step_id": {
-      "description": "Step being issued",
+      "description": "Step being issued: the step moved to",
       "minLength": 1,
+      "pattern": "^[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff]+$",
       "title": "Step Id",
       "type": "string"
     }
@@ -130,7 +159,11 @@
     "run_id",
     "step_id",
     "agent_id",
-    "actor"
+    "actor",
+    "mission_id",
+    "definition",
+    "from_step",
+    "event"
   ],
   "title": "NextStepIssuedPayload",
   "type": "object"

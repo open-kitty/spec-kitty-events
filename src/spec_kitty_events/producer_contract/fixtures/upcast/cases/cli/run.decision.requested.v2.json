@@ -1,0 +1,18 @@
+{
+  "case": "run.decision.requested.v2",
+  "group": "cli",
+  "origin": "producer_contract/fixtures/rows/valid/run.decision.requested.v2.json",
+  "notes": "The persisted legacy line of a producer fixture.",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000F024\", \"row_version\": 1, \"event_type\": \"DecisionInputRequested\", \"timestamp\": \"2026-01-01T00:00:00+00:00\", \"payload\": {\"run_id\": \"01J0000000000000000000RUN1\", \"decision_id\": \"d1\", \"step_id\": \"specify\", \"question\": \"Proceed?\", \"options\": [\"yes\", \"no\"], \"input_key\": \"proceed\", \"actor\": {\"actor_id\": \"agent-1\", \"actor_type\": \"llm\", \"display_name\": \"Agent 1\", \"provider\": null, \"model\": null, \"tool\": null}, \"mission_id\": \"01J0000000000000000000MSN1\", \"mission_slug\": null, \"definition\": {\"definition_ref\": \"evidence-review\", \"revision\": \"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"}}}",
+  "expected": {
+    "outcome": "mapped",
+    "form": "journal_envelope",
+    "codes": [],
+    "golden": "{\"data\":{\"actor\":{\"actor_id\":\"agent-1\",\"actor_type\":\"llm\",\"display_name\":\"Agent 1\",\"model\":null,\"provider\":null,\"tool\":null},\"decision_id\":\"d1\",\"definition\":{\"definition_ref\":\"evidence-review\",\"revision\":\"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"},\"input_key\":\"proceed\",\"mission_id\":\"01J0000000000000000000MSN1\",\"mission_slug\":null,\"options\":[\"yes\",\"no\"],\"question\":\"Proceed?\",\"run_id\":\"01J0000000000000000000RUN1\",\"step_id\":\"specify\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:run.decision.requested.v2\",\"id\":\"01J0000000000000000000F024\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"org.open-kitty.run.decision.requested.v2\"}",
+    "valid": true
+  }
+}

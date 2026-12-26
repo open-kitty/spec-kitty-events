@@ -1,0 +1,40 @@
+{
+  "class": "producer_row_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.wp.created.v2",
+  "base": "wp.created.v2",
+  "violation": "mission_id_not_ulid",
+  "expected_error_path": "/data/mission_id",
+  "expected_keyword": "pattern",
+  "notes": "mission_id is a ULID (13.0.0, #402): the schema refuses what the upcaster refuses with INVALID_ID when it lifts it to missionid.",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000F015",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.wp.created.v2",
+    "time": "2026-01-01T00:00:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:wp.created.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 15,
+    "nodeid": "0123456789ab",
+    "subject": "WP01",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "data": {
+      "mission_id": "041-reducer-unification",
+      "mission_slug": "041-reducer-unification",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
+      "mission_number": null,
+      "wp_id": "WP01",
+      "wp_title": "Build it",
+      "wp_path": "tasks/WP01.md",
+      "depends_on": [],
+      "actor": "claude",
+      "created_at": "2026-01-01T00:00:00Z"
+    }
+  }
+}

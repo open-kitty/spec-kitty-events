@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
+    "OriginSurface": {
+      "description": "Surface that originated the decision point.",
+      "enum": [
+        "adr",
+        "planning_interview"
+      ],
+      "title": "OriginSurface",
+      "type": "string"
+    }
+  },
+  "$id": "spec-kitty-events/decision_point_canceled_payload",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A decision was canceled (``decision.canceled.v2``, 13.0.0, #428).",
+  "properties": {
+    "canceled_by": {
+      "minLength": 1,
+      "title": "Canceled By",
+      "type": "string"
+    },
+    "decision_point_id": {
+      "description": "The opened decision this row closes or defers",
+      "minLength": 1,
+      "title": "Decision Point Id",
+      "type": "string"
+    },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
+    "mission_id": {
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
+    },
+    "mission_slug": {
+      "minLength": 1,
+      "title": "Mission Slug",
+      "type": "string"
+    },
+    "mission_type": {
+      "minLength": 1,
+      "title": "Mission Type",
+      "type": "string"
+    },
+    "origin_surface": {
+      "$ref": "#/$defs/OriginSurface"
+    },
+    "rationale": {
+      "minLength": 1,
+      "title": "Rationale",
+      "type": "string"
+    },
+    "recorded_at": {
+      "format": "date-time",
+      "title": "Recorded At",
+      "type": "string"
+    },
+    "run_id": {
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "state_entered_at": {
+      "format": "date-time",
+      "title": "State Entered At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "decision_point_id",
+    "origin_surface",
+    "mission_id",
+    "run_id",
+    "mission_slug",
+    "mission_type",
+    "definition",
+    "rationale",
+    "state_entered_at",
+    "recorded_at",
+    "canceled_by"
+  ],
+  "title": "DecisionPointCanceledPayload",
+  "type": "object"
+}
