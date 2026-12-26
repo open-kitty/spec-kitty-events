@@ -333,27 +333,27 @@ class UnreadableRowIntegrationTest {
   }
 
   @Test
-  void aLogWhoseOwnEventIdsCannotBeOrderedRefusesEveryWriteWithAServerError() throws Exception {
+  void aLogWhoseOwnEventIdsCannotBeOrderedRefusesEveryWriteAsUnparseable() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       String log = planned("null", TIED_AT) + planned("\"" + PRIOR_TIED_ID + "\"", TIED_AT);
       Files.writeString(rig.log(), log);
       RawClient.Reply reply = rig.post("annotation", WriteRig.annotation("WP01", WriteRig.annotationRow(id(950), "WP01", "n")));
-      assertThat(reply.status()).as(reply.text()).isEqualTo(500);
-      assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
+      assertThat(reply.status()).as(reply.text()).isEqualTo(409);
+      assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("LEDGER_UNPARSEABLE");
       assertThat(rig.logText()).isEqualTo(log);
     }
   }
 
   /** #298 case 3: a log whose own row carries a float id is unreadable to both folds, so every write is refused, the log untouched. */
   @Test
-  void aLogWithAFloatEventIdRefusesEveryWriteWithAServerError() throws Exception {
+  void aLogWithAFloatEventIdRefusesEveryWriteAsUnparseable() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       for (String prior : List.of("5.5", "1e16", "5.0")) {
         String log = planned(prior, "2026-11-07T09:00:00+00:00");
         Files.writeString(rig.log(), log);
         RawClient.Reply reply = rig.post("annotation", WriteRig.annotation("WP01", WriteRig.annotationRow(id(960), "WP01", "n")));
-        assertThat(reply.status()).as(prior + ": " + reply.text()).isEqualTo(500);
-        assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
+        assertThat(reply.status()).as(prior + ": " + reply.text()).isEqualTo(409);
+        assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("LEDGER_UNPARSEABLE");
         assertThat(rig.logText()).as(prior).isEqualTo(log);
       }
     }

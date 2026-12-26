@@ -179,7 +179,7 @@ fixed detail that names no step (the client re-reads `missionPosition`). The led
 rule the read service applies to it (`MissionLedgerLine` of `domain-model`): a complete line that
 is no Mission-level row of the Mission answers `409 LEDGER_UNPARSEABLE` and nothing is appended (a client
 routes a `409` on its `code`: `TRANSITION_REJECTED` means re-read and decide again, `LEDGER_UNPARSEABLE`
-needs the line corrected by hand; the WP routes follow in #431). A named
+needs the line corrected by hand; the WP routes answer the status log so too, #431). A named
 `expectedPreviousEventId` that is not the ledger's last `event_id` is `409`
 `stale_previous_event`. Ids, the `Idempotency-Key`, the lock, the single synced append and the
 read-back are `LedgerAppend`'s and the write path's, as for the other routes. No step graph, terminal
@@ -222,8 +222,10 @@ them in this order:
 7. **Read the log.** A row of the log whose `mission_id` is not the request's Mission answers
    `404 MISSION_NOT_FOUND` (the ledger is another Mission's; an empty or absent log has nothing to
    contradict, and a first write creates it). A log that holds a transition row without a `definition` (an Events 12 log)
-   answers `409 EVENTS_12_LOG`; a torn tail, a log the fold cannot reduce, and a read
-   fault answer `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
+   answers `409 EVENTS_12_LOG`. A complete line the fold cannot read (not JSON, no object, a row
+   the status reader refuses) answers `409 LEDGER_UNPARSEABLE` (#431), as the Mission route answers
+   its own ledger: the line is corrected by hand. A torn tail (an unterminated last line, not yet
+   written) and a read fault answer `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
 8. **Ids and the key** (`application.write.LedgerAppend`, #418). With an `Idempotency-Key` the
    ledger holds, the request is a replay when its rows, given those rows' ids and the key, encode to
    exactly the rows stored under the key (`201`, nothing appended), and `422
@@ -266,7 +268,7 @@ them in this order:
   If the log's size is not the one read under the lock, nothing is written and the answer is `500`
   as well. One session permits one append.
 - Writes are LF-only on every OS; a CR before the LF is tolerated on read. A log holding a raw U+0085,
-  U+2028, U+2029, VT, FF, FS, GS or RS is unreducible (`500`), because core's row splitter
+  U+2028, U+2029, VT, FF, FS, GS or RS is unreadable (`409 LEDGER_UNPARSEABLE`, #431), because core's row splitter
   would break on it. JSON nesting is capped at 256 and integers at 4300 digits; floats are
   unbounded, as in Python. The request parser takes the same limits, set on its own token factory
   (not a JVM-wide default), so the edge and the log reader agree. The read-back check (step 10)
@@ -355,12 +357,12 @@ of ADR-0007's surface are removed (#404), and so are `WRITE_LOCATION_UNVERIFIED`
 | `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
 | `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`): re-read the record and decide again; never retry the same row |
 | `EVENTS_12_LOG` | 409 | the Mission's log holds a transition row without a `definition`: it was written for Events 12 |
-| `LEDGER_UNPARSEABLE` | 409 | the Mission's own ledger (#402) holds a complete line that is no Mission-level row of the Mission; fix the line by hand (a re-read or retry changes nothing: route a `409` on its code) |
+| `LEDGER_UNPARSEABLE` | 409 | the ledger written holds a complete line it cannot be read with: in the Mission's own ledger (#402) a line that is no Mission-level row of the Mission, in the status log (#431) a line the status reader cannot read; fix the line by hand (the repair reports `readableAfterRepair: false`; a re-read or retry changes nothing: route a `409` on its code) |
 | `MISSION_NOT_FOUND` | 404 | a repair of a Mission the storage holds no ledger of, or a row of another Mission in either of the Mission's ledgers, whichever one the request writes or repairs |
 | `STATUS_LOCK_HELD` | 409 | the ledger lock was not free within the 10 s budget |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | the `Idempotency-Key` names an earlier write with other rows |
 | `SERVICE_BUSY` | 503 | the in-process turn was not free; `Retry-After: 1` |
-| `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` | 500 | a torn tail, an unreducible log, or a write/sync that was rolled back |
+| `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` | 500 | a torn tail, or a write/sync that was rolled back |
 
 ## Binding notes for core's client
 
@@ -395,7 +397,7 @@ described above; this table is the compact list.
 | Where | Behaviour | Ruling |
 |---|---|---|
 | Log | torn tail refused by every write, repaired only by the explicit repair operation; LF-only writes, a CR before the LF tolerated on read | C-006, decision 10, [#222](https://github.com/open-kitty/spec-kitty-events/issues/222) |
-| Log | a raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreducible (`500`) | R24, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
+| Log | a raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreadable (`409 LEDGER_UNPARSEABLE`, #431) | R24, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
 | Log | JSON nesting capped at 256, integers at 4300 digits, floats unbounded | decision 16, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
 | Request | a row either of core's read paths (`read_events`, `materialize`) or the fold cannot read back (nesting over 256, a structured actor core's `decode_actor` refuses, the five-key `profile_source` actor no writer may emit, a subtask `uninitialized`, a `shell_pid` that is not absent, null, empty, an integer, or 1–4300 ASCII digits with an optional sign (R28), a transition core would skip as non-lane) is `REQUEST_MALFORMED`; an unexpected failure is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`, never a Problem without a code | PR #230 squad, decision 22 |
 | Request | a non-finite number, or a mixed naive/aware session pair, is `REQUEST_MALFORMED` | decision 9, [core #7440](https://github.com/open-kitty/spec-kitty/issues/7440), [#7441](https://github.com/open-kitty/spec-kitty/issues/7441) |

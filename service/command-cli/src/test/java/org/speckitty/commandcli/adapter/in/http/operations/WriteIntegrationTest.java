@@ -139,6 +139,44 @@ class WriteIntegrationTest {
     }
   }
 
+  /**
+   * spec-kitty-events#431: a complete line of the status log that the reader refuses (not JSON, no object, an object of no known kind) is
+   * the Mission route's defined refusal, 409 LEDGER_UNPARSEABLE, on every work-package route, never a 500, and nothing is appended; the
+   * detail echoes no line. The repair leaves such a line where it is and reports the log unreadable: it is corrected by hand. The control:
+   * the same log without the line takes the write. An unterminated last line stays a torn tail (the test above).
+   */
+  @Test
+  void aCompleteUnparseableLineOfTheStatusLogIsRefusedAsUnparseableOnEveryWorkPackageRoute() throws Exception {
+    String unknownKind = "{\"event_id\":\"00000000000000000000000002\",\"kind\":\"unknown\"}";
+    List<String[]> writes = List.of(
+        new String[] {"unit", WriteRig.unit(WriteRig.claimRow(ID1))},
+        new String[] {"batch", WriteRig.batch(WriteRig.unit(WriteRig.claimRow(ID1)))},
+        new String[] {"annotation", WriteRig.annotation("WP01", WriteRig.annotationRow(ID1, "WP01", "note"))},
+        new String[] {"fact", WriteRig.fact("WP01", WriteRig.factRow(ID1, "WP01", "contribution_boundary", "{\"contribution_id\":\"WP01-c2\"}", null))});
+    for (String bad : List.of("{\"event_id\": \"01J6", "[1]", unknownKind)) {
+      try (WriteRig rig = WriteRig.start()) {
+        String damaged = WriteRig.priorPlannedLine() + bad + "\n";
+        Files.writeString(rig.log(), damaged);
+        byte[] before = Files.readAllBytes(rig.log());
+        for (String[] write : writes) {
+          RawClient.Reply reply = rig.post(write[0], write[1]);
+          assertRefusal(reply, 409, "LEDGER_UNPARSEABLE", null);
+          assertThat(JSON.readTree(reply.body()).get("detail").asString()).as(bad).doesNotContain("01J6").doesNotContain("unknown");
+          assertThat(Files.readAllBytes(rig.log())).as(write[0] + ": " + bad).isEqualTo(before);
+        }
+        RawClient.Reply repair = rig.repair();
+        assertThat(repair.status()).as(repair.text()).isEqualTo(200);
+        assertThat(JSON.readTree(repair.body()).get("action").asString()).isEqualTo("none");
+        assertThat(JSON.readTree(repair.body()).get("readableAfterRepair").asBoolean()).isFalse();
+        assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
+
+        Files.writeString(rig.log(), WriteRig.priorPlannedLine());
+        RawClient.Reply control = rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1)));
+        assertThat(control.status()).as(control.text()).isEqualTo(201);
+      }
+    }
+  }
+
   @Test
   void us2ScenarioOneAStaleUnitCarriesItsReasonUrnAndAnyEdgeThatContinuesTheRecordIsWritten() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
@@ -379,8 +417,7 @@ class WriteIntegrationTest {
       for (String malformed : List.of("{bad\n", "{\"event_id\":\"00000000000000000000000002\",\"kind\":\"unknown\"}\n")) {
         Files.writeString(rig.log(), WriteRig.priorPlannedLine() + malformed);
         byte[] before = Files.readAllBytes(rig.log());
-        assertRefusal(rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1))), 500,
-            "STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED", null);
+        assertRefusal(rig.post("unit", WriteRig.unit(WriteRig.claimRow(ID1))), 409, "LEDGER_UNPARSEABLE", null);
         assertThat(Files.readAllBytes(rig.log())).isEqualTo(before);
       }
     }

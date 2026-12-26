@@ -102,10 +102,10 @@ class WriteServiceTest {
   }
 
   @Test
-  void tornOrUnreducibleLogsAndLockTimeoutsAreNotWritten() {
+  void unparseableLogsAndLockTimeoutsAreNotWritten() {
     Ports unreducible = new Ports();
     unreducible.log.log = "{invalid\n".getBytes(StandardCharsets.UTF_8);
-    assertRefusal(unreducible.service().write(validRequest()), RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, null);
+    assertRefusal(unreducible.service().write(validRequest()), RefusalCode.LEDGER_UNPARSEABLE, null);
     assertThat(unreducible.log.appendCalls).isZero();
     Ports held = new Ports();
     held.log.held = true;

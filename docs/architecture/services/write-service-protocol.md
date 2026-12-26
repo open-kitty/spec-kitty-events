@@ -117,8 +117,10 @@ before the append is written:
    (`<ledger>.lock`), both inside one 10 s deadline. The Mission folder is created if absent, and checked without following a link before its lock file is opened and
    again under the lock.
 4. **The log** — a ledger holding a row of another Mission is `404 MISSION_NOT_FOUND`; a log with a
-   transition row without a `definition` is `409 EVENTS_12_LOG`; a torn tail or a log the fold cannot
-   reduce is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
+   transition row without a `definition` is `409 EVENTS_12_LOG`; a complete line the fold cannot read
+   (not JSON, no object, a row the status reader refuses) is `409 LEDGER_UNPARSEABLE`, corrected by hand
+   ([#431](https://github.com/open-kitty/spec-kitty-events/issues/431)); a torn tail (an unterminated
+   last line, not yet written) is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
 5. **Key and ids** — with an `Idempotency-Key` the ledger already holds: a replay when the request's rows,
    given those rows' ids and the key, encode to exactly those rows' bytes, else
    `422 IDEMPOTENCY_KEY_REUSED`. Otherwise each new row gets a minted id, greater than every id of the
@@ -148,7 +150,7 @@ append. Writes are LF-only, and a CR before the LF is tolerated on read. A log w
 LF is a torn tail. Every write refuses it, and no write repairs it. The explicit repair operation
 repairs it under the same lock ([#222](https://github.com/open-kitty/spec-kitty-events/issues/222)); see
 the [status-log repair](#status-log-repair) below. A log holding a raw U+0085, U+2028, U+2029, VT, FF,
-FS, GS or RS is unreducible (R24).
+FS, GS or RS is unreadable, `409 LEDGER_UNPARSEABLE` (R24).
 
 A retry is recognised by its `Idempotency-Key` alone, from the ledger: the rows that carry the key are
 that earlier write. A request with the key and byte-identical rows (`at` included) is a replay: `201`
@@ -219,18 +221,22 @@ longer holds on the events side.
 | `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
 | `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`) |
 | `EVENTS_12_LOG` | 409 | the Mission's log holds a transition row without a `definition` (an Events 12 log) |
+| `LEDGER_UNPARSEABLE` | 409 | the ledger written holds a complete line it cannot be read with; fixed by hand, never by a re-read or retry |
 | `MISSION_NOT_FOUND` | 404 | the ledger holds a row of another Mission, or a repair finds no ledger |
 | `STATUS_LOCK_HELD` | 409 | the ledger lock was not free within the 10 s budget |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | the key names an earlier write with other rows (or only its first rows) |
 | `SERVICE_BUSY` | 503 | the in-process turn was not free; `Retry-After: 1` |
-| `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` | 500 | a torn tail, an unreducible log, or a rolled-back write |
+| `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` | 500 | a torn tail or a rolled-back write |
 
 Of the protocol-only outcomes (C-003), `STATUS_LOCK_HELD` follows the bounded wait,
 `SERVICE_BUSY` a busy turn, `IDEMPOTENCY_KEY_REUSED` a contradictory retry, and
 `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`
-the torn-tail and unreducible-log refusals. A stale `from_lane` is `TRANSITION_REJECTED` with
+the torn-tail refusal. A stale `from_lane` is `TRANSITION_REJECTED` with
 `urn:spec-kitty:write-refusal:stale_from_lane`, an events-side reason with no core equivalent and the
-only reason left. `EVENTS_12_LOG` is protocol-only.
+only reason left on these routes. `EVENTS_12_LOG` and `LEDGER_UNPARSEABLE` are protocol-only. A client
+routes a `409` on its `code`, never its status: `TRANSITION_REJECTED` means re-read the record and
+decide again, `LEDGER_UNPARSEABLE` means the ledger needs a fix by hand (the repair reports
+`readableAfterRepair: false`).
 
 - **Order of checks:** the Host and Origin guard (403), the bearer token (401), a canonical
   request target (400), the protocol header (400), the size cap (413), draining (503), the body's
@@ -253,7 +259,7 @@ Each is a recorded ruling, and each is visible to a client:
   in the storage directory (#418). The service runs no git (#404).
 - **Log.** A torn tail is refused by every write and repaired only by the explicit repair
   operation (C-006; [#222](https://github.com/open-kitty/spec-kitty-events/issues/222)). A
-  raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreducible (R24,
+  raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreadable, `409 LEDGER_UNPARSEABLE` (R24,
   [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439)).
 - **Request.** A non-finite number is `REQUEST_MALFORMED` ([core #7441](https://github.com/open-kitty/spec-kitty/issues/7441)),
   and so is a mixed naive/aware session pair ([core #7440](https://github.com/open-kitty/spec-kitty/issues/7440)).
