@@ -51,8 +51,13 @@ properties:
     type: object
     description: >-
       The row as recorded, member names as written. Each text value inside it is human text: a host path is
-      replaced by `[path]` and an e-mail address by `[email]`, and a value holding a secret refuses the
-      read. Member names are served as written, unredacted (the accepted risk stated for policyMetadata).
+      replaced by `[path]` and an e-mail address by `[email]`, and a value holding a secret is served as
+      null. Member names are served as written (the accepted risk stated for policyMetadata), except inside
+      the open objects Core populates (spec-kitty-events#402): `MissionReopened`'s `cleared_merge`, the
+      `significance_score` of `SignificanceEvaluated` and `DecisionTimeoutExpired`, and each item of
+      `DecisionPointResolved`'s `actual_participants`. There a member whose name holds a secret or denotes a
+      credential is left out, at any depth, as in a lane row's `evidence` (#411); a member the row's form
+      declares keeps its name.
     x-source:
       path: src/spec_kitty_events/diary.py
       symbol: parse_diary

@@ -25,7 +25,8 @@ class AllowlistTest {
 
   @Test
   void theConstantNamesTheLedgerAndTheStorageListingOnly() {
-    assertThat(Allowlist.PATTERNS).containsExactly("<storage>/<mission_id>/status.events.jsonl", "<storage>/ (names only)");
+    assertThat(Allowlist.PATTERNS).containsExactly("<storage>/<mission_id>/status.events.jsonl", "<storage>/<mission_id>/mission.events.jsonl",
+        "<storage>/ (names only)");
   }
 
   @Test
@@ -33,6 +34,8 @@ class AllowlistTest {
     assertThat(classify("")).contains(PathClass.STORAGE_DIR);
     assertThat(classify(ID)).contains(PathClass.MISSION_DIR);
     assertThat(classify(ID + "/status.events.jsonl")).contains(PathClass.LEDGER);
+    assertThat(classify(ID + "/mission.events.jsonl")).contains(PathClass.MISSION_LEDGER);
+    assertThat(classify(ID + "/mission.events.jsonl.lock")).isEmpty();
   }
 
   @Test

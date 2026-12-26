@@ -8,12 +8,14 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
+import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.LedgerLine;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
+import org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.RecordView;
 import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
 
@@ -43,6 +45,21 @@ final class ProjectionCache {
   /** Whether a log is an Events 12 log, judged under a stamp without its record being kept (a stream connect). */
   private record Verdict(LedgerStamp stamp, boolean events12) {}
 
+  /**
+   * What a Mission's own ledger gave under a stamp (spec-kitty-events#402): whether it was read ({@link MissionLedgerState#UNREADABLE} is
+   * never kept, so it is tried again on the next call), the position it records (null: none, or not read), and whether a row of it names
+   * another Mission ({@code foreign}: the Mission is unknown on every route, Operator ruling of 26 December 2026).
+   */
+  record MissionLedgerReading(MissionLedgerState state, MissionPosition position, boolean foreign) {
+
+    MissionLedgerReading {
+      // a position only from a ledger that was read: MissionOverview holds that invariant for what is served
+      java.util.Objects.requireNonNull(state, "state");
+    }
+  }
+
+  private record Positioned(LedgerStamp stamp, MissionLedgerReading reading) {}
+
   /** The Missions a log's rows name ({@code mission_id}), judged under a stamp: whose ledger it is (spec-kitty-events#404). */
   private record Named(LedgerStamp stamp, Set<String> missionIds) {}
 
@@ -50,6 +67,7 @@ final class ProjectionCache {
   private final Map<MissionRef, Keyed> entries = new ConcurrentHashMap<>();
   private final Map<MissionRef, Verdict> verdicts = new ConcurrentHashMap<>();
   private final Map<MissionRef, Named> named = new ConcurrentHashMap<>();
+  private final Map<MissionRef, Positioned> positions = new ConcurrentHashMap<>();
 
   /** The stamp under which a read of the Mission's log last saw a torn tail (an unterminated last line that is not whitespace). */
   private final Map<MissionRef, LedgerStamp> torn = new ConcurrentHashMap<>();
@@ -152,8 +170,23 @@ final class ProjectionCache {
     return stamp.equals(torn.put(ref, stamp));
   }
 
+  /** What the Mission's own ledger gave, kept under this stamp; empty when nothing is kept for it. */
+  Optional<MissionLedgerReading> missionLedger(MissionRef ref, LedgerStamp stamp) {
+    Positioned kept = positions.get(ref);
+    return kept != null && kept.stamp().equals(stamp) ? Optional.of(kept.reading()) : Optional.empty();
+  }
+
+  /** Keeps what the Mission's own ledger gave under the stamp, unless it could not be read, and returns it. */
+  MissionLedgerReading missionLedgerRead(MissionRef ref, LedgerStamp stamp, MissionLedgerReading reading) {
+    if (reading.state() != MissionLedgerState.UNREADABLE) {
+      positions.put(ref, new Positioned(stamp, reading));
+    }
+    return reading;
+  }
+
   /** Forgets every Mission that is not in the set. */
   void retainOnly(Set<MissionRef> live) {
+    positions.keySet().retainAll(live);
     entries.keySet().retainAll(live);
     verdicts.keySet().retainAll(live);
     named.keySet().retainAll(live);

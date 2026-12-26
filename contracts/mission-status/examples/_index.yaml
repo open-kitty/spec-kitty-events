@@ -6,6 +6,8 @@ files:
   - MissionDroppedEvent.events-12.yaml
   - MissionHistory.lifecycle.yaml
   - MissionLevelEvent.mission-created.yaml
+  - MissionOverview.mission-ledger-unparseable.yaml
+  - MissionOverview.mission-ledger-unreadable.yaml
   - MissionOverview.populated.yaml
   - MissionOverview.referenced.yaml
   - MissionOverview.sparse.yaml
