@@ -87,8 +87,8 @@ is tagged, that version is frozen, and any further `src/` change must declare a 
 
 Consumers pin **release tags** (external consumers) or the tag-resolved version (internal
 consumers) — they do not pin mainline SHAs. This is the operator ruling of 2026-10-19 and
-supersedes the earlier main-SHA-pin reading of PROGRAM.md §2; any consumer still pinning a
-mainline SHA must move to release tags.
+supersedes the earlier main-SHA-pin rule; any consumer still pinning a mainline SHA must move
+to release tags.
 
 `scripts/check_version_not_amended.py` enforces exactly this: a `src/` change fails the
 guard only when a `v<version>` tag already exists for the working-tree version. It walks

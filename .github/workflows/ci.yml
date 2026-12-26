@@ -1,9 +1,6 @@
 # The whole suite (`make test-full`: the Python 3.10 floor, lint, every Gradle module and the
-# coverage run), self-contained on a GitHub-hosted runner (#341). Until 2026-12 this ran
-# spec-kitty-planning's bin/ci-run.sh on a Blacksmith runner and posted a `[ci]` verdict comment
-# with the former org's spec-kitty-factory-ci App; that lane depended on a repository, an App and
-# a runner outside open-kitty, and had run nowhere since 2026-12-03. The run's own result is the
-# verdict now.
+# coverage run), self-contained on a GitHub-hosted runner (#341). The run's own result is the
+# verdict.
 name: ci
 
 on:

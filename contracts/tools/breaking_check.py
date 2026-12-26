@@ -35,7 +35,7 @@ Failure codes (exit 1), printed as ``CONTRACT-CHECK breaking_check: <CODE>: <mod
 patch), a release candidate ``1.0.Z-rc.N`` (``N`` a positive integer without leading zeros), or the snapshot
 ``1.0.Z-SNAPSHOT``, together with a heading of the same version in the module CHANGELOG. A version that shipped inside a
 ``service-v*`` pre-release is not rewritten: a change before the first final release opens the next patch snapshot (operator
-ruling of 2026-11-06, spec-kitty/spec-kitty#7284). Service pre-releases ship ``1.0.Z-rc.N`` contracts (Operator decision of
+ruling of 2026-11-06, open-kitty/spec-kitty#7284). Service pre-releases ship ``1.0.Z-rc.N`` contracts (Operator decision of
 2026-12-25, #388). It prints
 ``NO_BASELINE_INITIAL_VERSION`` loudly (and writes the job summary), exits 0, and is counted as ``no_baseline_initial`` in the ``counts:`` line; it is never silent.
 

@@ -152,7 +152,7 @@ for the full specification, plan, and task breakdown.
 ## Service contracts
 
 The OpenAPI modules below (`mission-status`, `mission-write`, `_shared`, with `tools/`, `lint/` and
-their Gradle build) came from `spec-kitty/spec-kitty` with their history
+their Gradle build) came from `open-kitty/spec-kitty` with their history
 ([ADR-0002](../docs/adr/0002-events-domain-owns-its-services.md)). The text that follows is
 core's contracts README as imported; its paths are relative to this `contracts/` directory.
 
@@ -498,7 +498,7 @@ A module's `info.version` is semantic.
   module unchanged since it shipped keeps its version. A snapshot of a candidate
   (`1.0.1-rc.2-SNAPSHOT`) is not a version on this line: neither `breaking_check.py` nor the
   Python client's PEP 440 rule accepts it. The module CHANGELOG states what such a version
-  breaks (operator ruling of 2026-11-06, spec-kitty/spec-kitty#7284; `mission-write`
+  breaks (operator ruling of 2026-11-06, open-kitty/spec-kitty#7284; `mission-write`
   `1.0.1-SNAPSHOT`). The final `1.0.Z` is cut only by an explicit Operator decision, and it ends
   this pre-final line. From the first final release on, the rules above apply unchanged.
 

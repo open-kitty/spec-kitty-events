@@ -2,7 +2,7 @@
 title: Contributing
 description: How a change lands in spec-kitty-events — the one-issue-one-branch-one-PR flow, the tests and conformance gate to run, and a review proportionate to risk.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -11,13 +11,10 @@ related:
 
 # Contributing
 
-`spec-kitty-events` follows the Spec Kitty programme process. `main` is the integration
-branch: every PR targets `main`, nothing deploys on merge, and implementers never merge their
-own work. The binding process is set out in
-[`AGENTS.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/AGENTS.md), which restates
-the rules of the programme constitution (`EXPERIMENTAL-spec-kitty-planning/PROGRAM.md`) this
-repository applies; that repository is not readable from open-kitty, so its section numbers cited
-here are historical references.
+`main` is the integration branch: every PR targets `main`, nothing deploys on merge, and
+implementers never merge their own work. The binding process is set out in
+[`AGENTS.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/AGENTS.md), together with the
+project charter (`.kittify/charter/charter.md`).
 
 ## Pausing CI
 

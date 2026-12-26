@@ -244,7 +244,7 @@ class StatusTransitionPayload(BaseModel):
         None,
         description=(
             "One-line, human-readable gist of this transition for the NOW view "
-            "(spec-kitty/spec-kitty#4327). Producer-supplied and producer-validated "
+            "(open-kitty/spec-kitty#4327). Producer-supplied and producer-validated "
             "(the CLI bounds it to one printable line of at most 240 UTF-8 bytes "
             "at creation). The full note stays in ``reason``."
         ),

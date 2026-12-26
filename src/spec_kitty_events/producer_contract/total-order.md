@@ -6,7 +6,7 @@
 **Reference implementation**: [`spec_kitty_events.total_order`](../src/spec_kitty_events/total_order.py)
 **Fixtures**: [`producer_contract/fixtures/total_order/`](../src/spec_kitty_events/producer_contract/fixtures/total_order/)
 
-> Written for spec-kitty/spec-kitty#6185 and spec-kitty-events#92. It is the ordering
+> Written for open-kitty/spec-kitty#6185 and spec-kitty-events#92. It is the ordering
 > option C of [ADR 0001](../docs/adr/0001-cloudevents-envelope.md) (Accepted 2026-10-15), with
 > the total order that option C requires. The spec-kitty operator ruled option C and the
 > maintainer confirmed it on acceptance of ADR 0001. Nothing here changes what any existing release accepts

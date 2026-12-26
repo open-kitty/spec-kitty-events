@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The two non-Gradle guards of ``.github/workflows/service.yml`` (ported verbatim from spec-kitty/spec-kitty@512567ee, #147) (mission-status-read-api-overview).
+"""The two non-Gradle guards of ``.github/workflows/service.yml`` (ported verbatim from open-kitty/spec-kitty@512567ee, #147) (mission-status-read-api-overview).
 
 ``native-tag-floor``
     Counts the executed ``<testcase>`` entries (a skipped one is not executed) in the JUnit XML that the native test binary wrote
