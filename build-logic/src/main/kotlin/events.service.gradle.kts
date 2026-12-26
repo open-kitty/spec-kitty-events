@@ -29,7 +29,7 @@ tasks.withType<Test>().configureEach {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
     // As in core: the service test tasks run one at a time (timing budgets in perfTest and the stream tests) and always
-    // execute, never replayed from the build cache (kitTest and the lock-interop spike depend on inputs Gradle cannot see).
+    // execute, never replayed from the build cache (kitTest and the process tests depend on inputs Gradle cannot see).
     usesService(serviceTestSlot)
     outputs.doNotCacheIf("service tests always execute, as in core's build") { true }
 }
