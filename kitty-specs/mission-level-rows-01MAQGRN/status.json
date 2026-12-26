@@ -106,6 +106,7 @@
     },
     "WP04": {
       "actor": "coordinator-session",
+      "agent": "coordinator-session",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 1,
@@ -114,7 +115,8 @@
       "last_transition_at": "2026-12-26T01:37:51.313797+00:00",
       "model": "__resolved_model_absent__",
       "notes": [
-        "Forced: commit a3c38cc predates the claim. Demonstration 23/23, re-run first-hand."
+        "Forced: commit a3c38cc predates the claim. Demonstration 23/23, re-run first-hand.",
+        "Reviewed by the coordinating session: demonstration re-run first-hand as documented, 23/23; implemented by a separate subagent."
       ],
       "provider": "__resolved_provider_absent__",
       "review_result": {
