@@ -18,10 +18,12 @@ import org.speckitty.missionstatus.architecture.fixture.ConformingType;
 import org.speckitty.missionstatus.architecture.fixture.FileReadingType;
 
 /**
- * The domain-model boundary (#6192): the module is framework-free and uses no file API. Its classes depend only on the module's own package
- * and on the JDK packages the query service's rule 1b allows the domain (java.lang, java.util but not java.util.concurrent, java.time,
- * java.math, java.security, java.nio.charset). The allowlist keeps out every framework, JSON library, java.io and java.nio.file (it is
- * the root rule's set, so APIs inside those packages, such as java.util.zip, are not singled out).
+ * The domain-model boundary (#6192): the model package is framework-free and uses no file API. Its classes depend only on the module's own
+ * packages and on the JDK packages the query service's rule 1b allows the domain (java.lang, java.util but not java.util.concurrent,
+ * java.time, java.math, java.security, java.nio.charset). The allowlist keeps out every framework, JSON library, java.io and java.nio.file
+ * (it is the root rule's set, so APIs inside those packages, such as java.util.zip, are not singled out). The wire package, the strict
+ * I-JSON reader and the JCS writer (spec-kitty-events#436, FR-023/FR-024), may also use the Jackson 3 tree and the JCS number formatter
+ * ({@code org.erdtman.jcs}), and the {@link java.io.IOException} that formatter declares; no file API.
  *
  * <p>Non-vacuity: the rule imports exactly this module's production classes (the {@code module.mainClasses} property the build sets)
  * and every type in {@link #EXTRACTED_TYPES} must be among them; planted violations prove it fires.
@@ -39,13 +41,24 @@ class DomainModelBoundaryTest {
           "PyText", "StatusSnapshot", "TailClassification", "WpState");
 
   static final String MODEL = "org.speckitty.missionstatus.domain.model..";
+  static final String WIRE = "org.speckitty.missionstatus.domain.wire..";
 
   static final ArchRule BOUNDARY =
-      classes().should().onlyDependOnClassesThat(
+      classes().that().resideOutsideOfPackage(WIRE).should().onlyDependOnClassesThat(
               resideInAnyPackage(MODEL, "java.lang..", "java.util..", "java.time..", "java.math..", "java.security..", "java.nio.charset..")
                   .and(resideOutsideOfPackage("java.util.concurrent..")))
           .as("domain-model depends only on itself and java.lang, java.util (not concurrent), java.time, java.math, java.security,"
               + " java.nio.charset (so no framework, JSON library, java.io or java.nio.file)");
+
+  static final ArchRule WIRE_BOUNDARY =
+      classes().that().resideInAPackage(WIRE).should().onlyDependOnClassesThat(
+              resideInAnyPackage(WIRE, MODEL, "java.lang..", "java.util..", "java.math..", "java.nio.charset..", "java.nio", "java.time..",
+                      "tools.jackson.core..", "tools.jackson.databind..", "org.erdtman.jcs..")
+                  .or(com.tngtech.archunit.base.DescribedPredicate.describe("java.io.IOException",
+                      (com.tngtech.archunit.core.domain.JavaClass type) -> type.getName().equals("java.io.IOException")))
+                  .and(resideOutsideOfPackage("java.util.concurrent..")))
+          .as("domain-model's wire package depends only on domain-model, the domain's JDK packages, the Jackson 3 tree and the JCS number"
+              + " formatter");
 
   static JavaClasses moduleClasses() {
     String path = System.getProperty("module.mainClasses");
@@ -63,6 +76,9 @@ class DomainModelBoundaryTest {
 
     EvaluationResult result = BOUNDARY.evaluate(classes);
     assertThat(result.hasViolation()).as("violations:%n%s", result.getFailureReport()).isFalse();
+    EvaluationResult wire = WIRE_BOUNDARY.evaluate(classes);
+    assertThat(wire.hasViolation()).as("violations:%n%s", wire.getFailureReport()).isFalse();
+    assertThat(classes.contain("org.speckitty.missionstatus.domain.wire.Jcs")).as("the wire package is imported and checked").isTrue();
   }
 
   @Test

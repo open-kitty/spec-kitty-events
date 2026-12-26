@@ -11,6 +11,8 @@
 jackson = "3.2.4"
 # Shared: the binding's schema validator and the service tests' (core's networknt-json-schema entry, same version).
 json-schema-validator = "3.0.8"
+# The JCS writer's number formatting (domain-model's wire package, FR-024): ECMAScript Number::toString of a binary64 value.
+json-canonicalization = "1.1"
 # The Java binding's JUnit BOM. The services use the Boot-managed JUnit.
 junit = "6.1.3"
 slf4j = "2.0.17"
@@ -43,9 +45,11 @@ jakarta-validation-api = { module = "jakarta.validation:jakarta.validation-api" 
 snakeyaml = { module = "org.yaml:snakeyaml" }
 # The streaming parser of the event-log library (#6192); version managed by the Boot BOM, as for the rest of Jackson 3.
 jackson-core = { module = "tools.jackson.core:jackson-core" }
-# Test-only in event-log: the planted data-binding violation of its boundary test. Boot-managed, so a separate entry
-# from the binding's versioned jackson-databind.
+# The services' data-binding tree: domain-model's wire package (the strict I-JSON reader and the JCS writer, FR-023/FR-024) builds
+# on it; test-only in event-log, where its boundary test plants a data-binding violation. Boot-managed, so a separate entry from the
+# binding's versioned jackson-databind.
 jackson-databind-bootmanaged = { module = "tools.jackson.core:jackson-databind" }
+json-canonicalization = { module = "io.github.erdtman:java-json-canonicalization", version.ref = "json-canonicalization" }
 assertj-core = { module = "org.assertj:assertj-core" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 
