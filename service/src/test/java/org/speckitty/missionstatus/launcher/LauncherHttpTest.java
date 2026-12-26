@@ -11,12 +11,15 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.launcher.filesystem.RepositoryIdentity;
+import org.speckitty.missionstatus.adapter.in.http.ActivityFilter;
+import org.speckitty.missionstatus.adapter.in.http.BearerTokenFilter;
 import org.speckitty.missionstatus.config.MissionStatusApplication;
 import org.speckitty.missionstatus.testsupport.http.Bearer;
 import org.speckitty.missionstatus.testsupport.http.RawClient;
 import org.speckitty.missionstatus.testsupport.http.SseClient;
 import org.speckitty.missionstatus.testsupport.http.TestRuntime;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -111,7 +114,7 @@ class LauncherHttpTest {
       for (String path : new String[] {"/api/v1/missions", "/api/v1/missions/01J01000000000000000000001", "/api/v1/events", "/api/v1/openapi.yaml",
           "/api/v1/handshake", "/api/v1/health", "/api/v1/nowhere-at-all"}) {
         for (String[] headers : new String[][] {
-          {"Authorization: Basic eDp5"}, {"Authorization: Bearer wrong-token"}, {"Authorization: Bearer"}, {rig.bearer(), rig.bearer()}, {"Authorization: bearer " + rig.runtime.token()}
+          {"Authorization: Basic eDp5"}, {"Authorization: Bearer wrong-token"}, {"Authorization: Bearer"}, {rig.bearer(), rig.bearer()}, {"Authorization: Bearer " + rig.runtime.token().toUpperCase(java.util.Locale.ROOT)}
         }) {
           RawClient.Reply reply = rig.get(path, headers);
           assertThat(reply.status()).as(path + " with " + String.join(" | ", headers).replace(rig.runtime.token(), "<token>")).isEqualTo(401);
@@ -124,9 +127,38 @@ class LauncherHttpTest {
       assertThat(RawClient.send(rig.port, bare).status()).isEqualTo(401);
 
       assertThat(rig.get("/api/v1/missions", rig.bearer()).status()).isEqualTo(200);
+      for (String scheme : new String[] {"bearer", "BEARER"}) {
+        assertThat(rig.get("/api/v1/missions", "Authorization: " + scheme + " " + rig.runtime.token()).status()).as("the scheme name is case-insensitive").isEqualTo(200);
+      }
       assertThat(rig.get("/api/v1/nowhere-at-all", rig.bearer()).status()).as("with the token, an unknown path is the usual 404").isEqualTo(404);
       RawClient.Reply stranger = RawClient.send(rig.port, "GET /api/v1/missions HTTP/1.1\r\nHost: evil.example:" + rig.port + "\r\nConnection: close\r\n\r\n");
       assertThat(stranger.status()).as("the Host/Origin guard still answers first").isEqualTo(403);
+    }
+  }
+
+  /**
+   * The order of the edge (LAUNCHER.md "Authentication"): the Host/Origin guard first, then the token, then the activity count, so a
+   * stranger is refused 403 before the token is looked at, and a refused request never counts as activity.
+   */
+  @Test
+  @SuppressWarnings("rawtypes")
+  void theHostOriginGuardRunsBeforeTheTokenCheckAndBothBeforeTheActivityCount() throws Exception {
+    try (Rig rig = new Rig(root, Duration.ofSeconds(1800))) {
+      // by bean name: a test context may wrap a registration's filter (EntryCounting does the guard's)
+      java.util.Map<String, FilterRegistrationBean> registrations = rig.context.getBeansOfType(FilterRegistrationBean.class);
+      assertThat(registrations).containsKeys("hostOriginFilter", "bearerTokenFilter", "activityFilter");
+      assertThat(registrations.get("bearerTokenFilter").getFilter()).isInstanceOf(BearerTokenFilter.class);
+      assertThat(registrations.get("activityFilter").getFilter()).isInstanceOf(ActivityFilter.class);
+      int guard = registrations.get("hostOriginFilter").getOrder();
+      int token = registrations.get("bearerTokenFilter").getOrder();
+      int activity = registrations.get("activityFilter").getOrder();
+      assertThat(guard).as("the Host/Origin guard before the token").isLessThan(token);
+      assertThat(token).as("the token before the activity count").isLessThan(activity);
+
+      Bearer.forget(rig.port);
+      RawClient.Reply stranger =
+          RawClient.send(rig.port, "GET /api/v1/missions HTTP/1.1\r\nHost: evil.example:" + rig.port + "\r\nConnection: close\r\n\r\n");
+      assertThat(stranger.status()).as("a stranger without the token is the guard's 403, not the token's 401").isEqualTo(403);
     }
   }
 

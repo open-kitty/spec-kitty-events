@@ -14,10 +14,13 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration(proxyBeanMethods = false)
 class HostOriginRegistration {
 
+  /** First of all: the bearer check ({@link LauncherWiring#TOKEN}) and everything else come after it. */
+  static final int ORDER = Ordered.HIGHEST_PRECEDENCE;
+
   @Bean
   FilterRegistrationBean<HostOriginFilter> hostOriginFilter(OwnPortSource ownPort, JsonMapper mapper) {
     FilterRegistrationBean<HostOriginFilter> registration = new FilterRegistrationBean<>(new HostOriginFilter(ownPort, mapper));
-    registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+    registration.setOrder(ORDER);
     registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ERROR));
     registration.addUrlPatterns("/*");
     return registration;

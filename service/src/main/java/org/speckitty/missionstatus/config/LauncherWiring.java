@@ -23,7 +23,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -36,11 +35,11 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration(proxyBeanMethods = false)
 class LauncherWiring {
 
-  /** Right after the Host/Origin guard (HIGHEST_PRECEDENCE), as in the write service: a request without the token learns nothing. */
-  static final int TOKEN = Ordered.HIGHEST_PRECEDENCE + 1;
+  /** Right after the Host/Origin guard, as in the write service: a request without the token learns nothing. */
+  static final int TOKEN = HostOriginRegistration.ORDER + 1;
 
   /** After the guard and the token, so a refused stranger neither keeps the service alive nor delays its drain. */
-  static final int ACTIVITY = Ordered.HIGHEST_PRECEDENCE + 2;
+  static final int ACTIVITY = TOKEN + 1;
 
   /** The program name the process's threads and stderr lines carry. */
   static final String PROGRAM = MissionStatusApplication.NAME.program();
