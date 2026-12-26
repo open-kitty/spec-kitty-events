@@ -140,6 +140,10 @@ users can reach, is refused; the service never changes the access of a directory
 
 ### D-6: no migration; Core seeds the Missions in progress
 
+*Amended 2026-12-26: Core does not seed; seeding is consumer guidance only. See
+[the amendment below](#amendment-of-2026-12-26-core-does-not-seed-d-6). The text of D-6 stands as decided on
+25 December 2026.*
+
 By Operator decision of 25 December 2026 ("No migration, Core seeds"), there is no migration. Events does not
 read or move the old ledgers under `kitty-specs/<mission>/`; a ledger written before this change stays where it
 was and is not served by either service. Ruling 8 forbids a `missionDirectory` compatibility layer; it is not
@@ -241,6 +245,26 @@ their own, beside the status ledger in the same folder:
   a Mission-level row of the Mission, or a refusal (`LEDGER_UNPARSEABLE` on a write, `ledger_unparseable` on a
   read).
 
+## Amendment of 2026-12-26: Core does not seed (D-6)
+
+By Operator ruling of 26 December 2026, given in Core's S1b-α session ("Ask Events to reword") and relayed to
+Events. It supersedes D-6's "Core seeds" where that describes Core's behaviour; "no migration" stands, and so do
+the record mechanics D-6 states.
+
+- **Core does not seed.** Only `agent mission create` writes a Mission's first row. For a `mission_id` that has
+  no ledger in the storage, Core refuses with its own code (`MISSION_LEDGER_NOT_FOUND`) and writes nothing, so it
+  never starts a ledger by accident. The write service is unchanged: it still creates a ledger on a Mission's
+  first write (D-4, #418), and still accepts a first row from `null`.
+- **The default is to finish open Missions before upgrading** (Operator, 26 December 2026, on #428). Core 4.0
+  closes and keeps a Mission made by an earlier Core (FR-010,
+  [open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)).
+- **Seeding and re-logging are consumer guidance only, never automated.** A consumer that must carry a Mission in
+  progress across the upgrade writes it anew through the service, by D-6's mechanics: one seed row from
+  `from_lane: null` per work package that should stay visible, and, in the Mission's own ledger (the amendment
+  above), a first move with `from_step: null` carrying the Mission's frozen definition reference or a
+  `user-defined` marker. `contracts/mission-write/LAUNCHER.md` ("Missions in progress at the upgrade") holds the
+  guidance.
+
 ## Consequences
 
 ### Positive
@@ -255,7 +279,7 @@ their own, beside the status ledger in the same folder:
 
 - **Writes made before this change are not read.** Status written through the #404 protocol, or by Core
   directly, under `kitty-specs/` is not listed or served. A Mission already in progress has no rows in the
-  storage until Core seeds it (D-6); its record there starts at the seed rows, which record transitions that did
+  storage until Core seeds it (D-6; amended 2026-12-26: Core does not seed, and a consumer may); its record there starts at the seed rows, which record transitions that did
   not happen as such. A repository that needs the earlier history reads the old files itself.
 - **Git operations take no lock.** A checkout, reset, stash, pull or merge that rewrites the storage folder while
   the service writes can lose rows the service already acknowledged. A merge of two branches' ledgers can
