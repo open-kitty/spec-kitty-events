@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The two form rules of a referenced row against the package's own answers ({@code diary.open_state_name} and
- * {@code diary.DefinitionRef.from_dict}, checked with the package for each value below).
+ * {@code diary.DefinitionRef.from_dict} with {@code diary.definition_string}, checked with the package for each value below).
  */
 class OpenNamesTest {
   @Test
@@ -41,12 +41,19 @@ class OpenNamesTest {
     }
   }
 
+  /**
+   * A definition string is exactly the package's {@code DEFINITION_STRING_PATTERN} ({@code diary.definition_string}, 13.0.0, #402; each
+   * value checked with the package): a soft hyphen, a NO-BREAK SPACE or a zero-width character inside it is stored as written, where the
+   * former {@code str.isprintable} rule refused them; surrounding whitespace, a control and a separator are refused.
+   */
   @Test
-  void aDefinitionIsExactlyThreePrintableStringsWithoutSurroundingWhitespace() {
+  void aDefinitionIsExactlyThreeDefinitionStrings() {
     assertThat(OpenNames.definition(definition("r"))).isTrue();
-    assertThat(OpenNames.definition(definition("a b"))).as("inner space").isTrue();
-    for (String revision : List.of("", " r", "r ", "r\u00ad")) {
-      assertThat(OpenNames.definition(definition(revision))).as(revision).isFalse();
+    for (String revision : List.of("a b", "r\u00ad", "a\u00a0b", "r\ufeff", "\u200br", "\u00e9")) {
+      assertThat(OpenNames.definition(definition(revision))).as("accepted by the package: %s", revision).isTrue();
+    }
+    for (String revision : List.of("", " r", "r ", "\u00a0r", "r\u3000", "r\u0085", "a\u0007b", "a\u007fb", "a\u0090b", "a\u2028b")) {
+      assertThat(OpenNames.definition(definition(revision))).as("refused by the package: %s", revision).isFalse();
     }
     Map<String, Object> numeric = definition("r");
     numeric.put("revision", 1);

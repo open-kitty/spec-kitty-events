@@ -63,9 +63,24 @@ class WriteController {
     return write("recordOperationalFact", missionId, idempotencyKey, () -> bodies.parseFact(missionId, body));
   }
 
+  /**
+   * The Mission-level rows of one write, appended to the Mission's own ledger (spec-kitty-events#402): all of them or none, judged by
+   * Mission continuity and the optional expected tail. A refused row is named as {@code #/rows/<index>}.
+   */
+  @PostMapping(path = "/api/v1/missions/{missionId}/mission-rows")
+  ResponseEntity<byte[]> recordMissionRows(@PathVariable("missionId") String missionId,
+      @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey, @RequestBody(required = false) byte[] body) {
+    return write("recordMissionRows", missionId, idempotencyKey, () -> bodies.parseMissionRows(missionId, body), "#/rows/");
+  }
+
   private ResponseEntity<byte[]> write(String operation, String missionId, String idempotencyKey, Supplier<WriteBodies.Parsed> shape) {
+    return write(operation, missionId, idempotencyKey, shape, "#/units/");
+  }
+
+  private ResponseEntity<byte[]> write(String operation, String missionId, String idempotencyKey, Supplier<WriteBodies.Parsed> shape,
+      String pointer) {
     try {
-      return checkedWrite(missionId, idempotencyKey, shape);
+      return checkedWrite(missionId, idempotencyKey, shape, pointer);
     } catch (RuntimeException unexpected) {
       // Errors deliberately remain uncaught and propagate to Spring's default handling.
       LOG.log(System.Logger.Level.WARNING,
@@ -74,7 +89,7 @@ class WriteController {
     }
   }
 
-  private ResponseEntity<byte[]> checkedWrite(String missionId, String idempotencyKey, Supplier<WriteBodies.Parsed> shape) {
+  private ResponseEntity<byte[]> checkedWrite(String missionId, String idempotencyKey, Supplier<WriteBodies.Parsed> shape, String pointer) {
     if (lifecycle.draining()) return refuse(RefusalBody.of(RefusalCode.SERVICE_DRAINING));
     var invalidMission = bodies.missionId(missionId);
     if (invalidMission.isPresent()) return malformed(invalidMission.orElseThrow());
@@ -90,7 +105,7 @@ class WriteController {
     WriteOutcome.Refused refused = (WriteOutcome.Refused) outcome;
     RefusalBody body = RefusalBody.of(refused.code(), refused.detail());
     if (refused.reason() != null) body = body.withType(refused.reason().urn());
-    if (refused.unitIndex() != null) body = body.withInstance("#/units/" + refused.unitIndex());
+    if (refused.unitIndex() != null) body = body.withInstance(pointer + refused.unitIndex());
     return refuse(body);
   }
 

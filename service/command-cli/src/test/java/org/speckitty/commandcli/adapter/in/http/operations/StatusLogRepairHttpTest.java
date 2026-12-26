@@ -399,8 +399,9 @@ class StatusLogRepairHttpTest {
     if (file == null) assertThat(ack.get("quarantinedFile").isNull()).isTrue();
     else assertThat(ack.get("quarantinedFile").asString()).isEqualTo(file);
     assertThat(ack.get("readableAfterRepair").asBoolean()).isEqualTo(readable);
-    assertThat(reply.body()).startsWith("{\"repaired\":");
-    assertThat(List.copyOf(ack.propertyNames())).containsExactly("repaired", "action", "movedBytes", "quarantinedFile", "readableAfterRepair");
+    assertThat(reply.body()).startsWith("{\"ledger\":");
+    assertThat(List.copyOf(ack.propertyNames())).containsExactly("ledger", "repaired", "action", "movedBytes", "quarantinedFile", "readableAfterRepair");
+    assertThat(ack.get("ledger").asString()).as("a request naming no ledger repairs the status log, and says so").isEqualTo("status");
     return ack;
   }
 

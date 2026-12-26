@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.speckitty.commandcli.application.write.LedgerAppend;
 import org.speckitty.commandcli.application.write.WriteRequest;
+import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowDecoder;
 import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
 import tools.jackson.core.JacksonException;
@@ -40,7 +41,12 @@ public final class WriteBodies {
 
   /** Either the caller context of a status-log repair or the shape refusal. */
   public sealed interface ParsedRepair {
-    record Success(WriteRequest.Context context) implements ParsedRepair {}
+    /** {@code ledger}: the ledger the repair names (spec-kitty-events#402), the status ledger when the request names none. */
+    record Success(WriteRequest.Context context, MissionRef.Ledger ledger) implements ParsedRepair {
+      public Success(WriteRequest.Context context) {
+        this(context, MissionRef.Ledger.STATUS);
+      }
+    }
 
     record Failure(Malformed malformed) implements ParsedRepair {}
   }
@@ -52,12 +58,21 @@ public final class WriteBodies {
   private static final Set<String> UNIT_FIELDS = Set.of("wpId", "rows", "context");
   private static final Set<String> BATCH_FIELDS = Set.of("units");
   private static final Set<String> REPAIR_FIELDS = Set.of("context");
+  /** The members a repair may name: its context, and which of the Mission's ledgers it repairs (spec-kitty-events#402). */
+  private static final Set<String> REPAIR_ALLOWED = Set.of("context", "ledger");
   /** The members of a single-row body: a standalone annotation or one operational fact. */
   private static final Set<String> SINGLE_ROW_FIELDS = Set.of("wpId", "row", "context");
+  /** The members of a Mission-level write (spec-kitty-events#402): its rows, the context and the optional expected tail. */
+  private static final Set<String> MISSION_ROWS_REQUIRED = Set.of("rows", "context");
+  private static final Set<String> MISSION_ROWS_FIELDS = Set.of("rows", "context", "expectedPreviousEventId");
+  static final int MAX_MISSION_ROWS = 64;
+  private static final Pattern EVENT_ID = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$");
+
   /** The request context is the actor only (spec-kitty-events#418): the Mission is the path's, and no location travels. */
   private static final Set<String> CONTEXT_FIELDS = Set.of("actor");
 
   private final JsonMapper mapper;
+  private final MissionRowForm missionRowForm;
 
   /**
    * The request parser takes exactly the limits of the log reader (nesting, integer length, unbounded floats), set explicitly on its own
@@ -68,6 +83,7 @@ public final class WriteBodies {
   public WriteBodies() {
     JsonFactory factory = JsonFactory.builder().streamReadConstraints(StatusRowDecoder.readConstraints()).build();
     this.mapper = JsonMapper.builder(factory).enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
+    this.missionRowForm = MissionRowForm.load();
   }
 
   /**
@@ -113,20 +129,100 @@ public final class WriteBodies {
     return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.BATCH, typedUnits, firstContext));
   }
 
-  /** The body of a status-log repair: exactly the member context, parsed with the strictness and the context rules of a write. */
+  /**
+   * The body of a Mission-level write (spec-kitty-events#402): exactly {@code rows} (1 to {@value #MAX_MISSION_ROWS} Mission-level rows,
+   * written together or not at all), {@code context}, and the optional {@code expectedPreviousEventId} (a ULID). A refused row is named by
+   * its JSON pointer, {@code #/rows/<index>}.
+   */
+  public Parsed parseMissionRows(String missionId, byte[] body) {
+    Optional<JsonNode> parsed = parse(body);
+    if (parsed.isEmpty()) {
+      return failure("The body is not one JSON object.");
+    }
+    JsonNode root = parsed.get();
+    if (!onlyFields(root, MISSION_ROWS_REQUIRED, MISSION_ROWS_FIELDS)) {
+      return failure("The Mission-level write must have the members rows and context, and may have expectedPreviousEventId.");
+    }
+    JsonNode rows = root.get("rows");
+    if (!rows.isArray() || rows.isEmpty() || rows.size() > MAX_MISSION_ROWS) {
+      return failure("The Mission-level write must hold 1 to " + MAX_MISSION_ROWS + " rows.");
+    }
+    JsonNode expected = root.get("expectedPreviousEventId");
+    if (expected != null && !(expected.isString() && EVENT_ID.matcher(expected.asString()).matches())) {
+      return failure("The expectedPreviousEventId is not a ULID.");
+    }
+    List<WriteRequest.Row> typedRows = new ArrayList<>(rows.size());
+    for (int i = 0; i < rows.size(); i++) {
+      Optional<Malformed> refused = missionLevelRow(rows.get(i), missionId);
+      if (refused.isPresent()) {
+        return new Parsed.Failure(new Malformed(refused.get().detail(), "#/rows/" + i));
+      }
+      typedRows.add(typedRow(rows.get(i)));
+    }
+    Optional<Malformed> context = context(root.get("context"));
+    if (context.isPresent()) {
+      return new Parsed.Failure(context.get());
+    }
+    WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest(null, typedRows);
+    return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.MISSION_ROWS, List.of(unit), typedContext(root.get("context")),
+        null, expected == null ? null : expected.asString()));
+  }
+
+  /**
+   * One row of a Mission-level write: an object without {@code event_id} or {@code idempotency_key}, of a Mission-level type (a
+   * work-package row is refused here, as the work-package routes refuse a Mission-level row), naming the path's Mission, and of its type's
+   * persisted-row form once the service's {@code event_id} is in place.
+   */
+  private Optional<Malformed> missionLevelRow(JsonNode row, String missionId) {
+    Optional<Malformed> refused = identityFree(row);
+    if (refused.isPresent()) {
+      return refused;
+    }
+    if (!MissionRowForm.isMissionLevel(row.has("event_type") ? jsonValue(row.get("event_type")) : null)) {
+      return bad(NOT_MISSION_LEVEL);
+    }
+    refused = RowSubject.missionLevel(row, missionId);
+    if (refused.isPresent()) {
+      return refused;
+    }
+    return missionRowForm.check(rowValue(checkedForm(row))).map(field -> new Malformed(MISSION_FORM_PREFIX + field + MISSION_FORM_SUFFIX, null));
+  }
+
+  static final String NOT_MISSION_LEVEL = "A row on the Mission-level route must be one of the Mission-level row types (its event_type: MissionCreated, "
+      + "MissionRunStarted, NextStepIssued, NextStepAutoCompleted, DecisionInputRequested, DecisionInputAnswered, MissionRunCompleted, "
+      + "SpecifyStarted, SpecifyCompleted, PlanStarted, PlanCompleted, TasksStarted, TasksCompleted, WPCreated, ReviewerSelfApproval, "
+      + "MissionReopened, FollowUpRecorded, DecisionPointOpened, DecisionPointResolved, DecisionPointDeferred, DecisionPointCanceled, "
+      + "SignificanceEvaluated, DecisionTimeoutExpired, DecisionAuthorityDenied, MissionStarted, MissionClosed, MissionCompleted, "
+      + "MissionCancelled or PhaseEntered).";
+  private static final String MISSION_FORM_PREFIX = "A Mission-level row's member ";
+  private static final String MISSION_FORM_SUFFIX = " does not have the form of the row type's persisted row.";
+
+  /** The ledgers a repair names (StatusLogRepairRequest.ledger): the status ledger, or the Mission's own ledger (spec-kitty-events#402). */
+  private static final Map<String, MissionRef.Ledger> LEDGERS = Map.of("status", MissionRef.Ledger.STATUS, "mission", MissionRef.Ledger.MISSION);
+
+  /**
+   * The body of a status-log repair: the member context, and optionally ledger ({@code status}, the default, or {@code mission}), parsed with
+   * the strictness and the context rules of a write.
+   */
   public ParsedRepair parseRepair(byte[] body) {
     Optional<JsonNode> root = parse(body);
     if (root.isEmpty()) {
       return new ParsedRepair.Failure(new Malformed("The body is not one JSON object.", null));
     }
-    if (!onlyFields(root.get(), REPAIR_FIELDS, REPAIR_FIELDS)) {
-      return new ParsedRepair.Failure(new Malformed("The repair request must have exactly the member context.", null));
+    if (!onlyFields(root.get(), REPAIR_FIELDS, REPAIR_ALLOWED)) {
+      return new ParsedRepair.Failure(new Malformed("The repair request must have the member context and may have the member ledger, and no other.",
+          null));
     }
     Optional<Malformed> invalid = context(root.get().get("context"));
     if (invalid.isPresent()) {
       return new ParsedRepair.Failure(invalid.get());
     }
-    return new ParsedRepair.Success(typedContext(root.get().get("context")));
+    JsonNode ledger = root.get().get("ledger");
+    if (ledger != null && !(ledger.isString() && LEDGERS.containsKey(ledger.asString()))) {
+      return new ParsedRepair.Failure(new Malformed("The ledger of a repair must be \"status\" or \"mission\".", null));
+    }
+    return new ParsedRepair.Success(typedContext(root.get().get("context")),
+        ledger == null ? MissionRef.Ledger.STATUS : LEDGERS.get(ledger.asString()));
   }
 
   public Parsed parseAnnotation(String missionId, byte[] body) {
@@ -202,6 +298,12 @@ public final class WriteBodies {
   }
 
   private static Optional<Malformed> row(JsonNode row, String wpId, String missionId) {
+    Optional<Malformed> refused = identityFree(row);
+    return refused.isPresent() ? refused : RowSubject.workPackage(row, missionId, wpId);
+  }
+
+  /** A request row is an object without the members the service stamps: its {@code event_id} and its {@code idempotency_key}. */
+  private static Optional<Malformed> identityFree(JsonNode row) {
     if (row == null || !row.isObject()) {
       return bad("A row must be a JSON object.");
     }
@@ -212,7 +314,7 @@ public final class WriteBodies {
     if (row.has(LedgerAppend.IDEMPOTENCY_KEY)) {
       return bad("A row must not carry an idempotency_key: send the key in the Idempotency-Key header.");
     }
-    return RowSubject.workPackage(row, missionId, wpId);
+    return Optional.empty();
   }
 
   /** The row as the shape rules check it: with the placeholder {@code event_id} its minted id will replace. */

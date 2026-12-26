@@ -63,6 +63,15 @@ public interface StatusLog {
    */
   boolean holdsLedger(MissionRef mission);
 
+  /**
+   * The ledger's bytes as stored, a torn tail included, read without its lock and never through a link (spec-kitty-events#402): what the
+   * identity check of a Mission's other ledger reads before a write or a repair of one ledger ({@code OtherLedger}). Empty when the ledger
+   * is absent or cannot be read; nothing is created. A store with a single ledger keeps this default.
+   */
+  default byte[] storedBytesOf(MissionRef mission) {
+    return new byte[0];
+  }
+
   <T> LockResult<T> withLock(MissionRef mission, long deadlineNanos, SessionWork<T> work);
 
   /**

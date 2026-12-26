@@ -8,6 +8,8 @@ files:
   - Health.yaml
   - HealthStatus.yaml
   - MissionId.yaml
+  - MissionRow.yaml
+  - MissionRowsRequest.yaml
   - OperationalFactRequest.yaml
   - OperationalFactRow.yaml
   - OperationalFactType.yaml

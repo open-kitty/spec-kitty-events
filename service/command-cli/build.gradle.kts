@@ -52,6 +52,19 @@ dependencies {
 // Jackson 3 service cannot compile; the read service avoids the same by generating only a filtered handful of models.
 // ---------------------------------------------------------------------------------------------------------------------------
 
+// The persisted-row forms of the Mission-level row types (spec-kitty-events#402, #427, #428), read in place from the Python package's
+// producer_contract (the one authoritative representation, as the Java binding reads it): the Mission-level route checks a row against
+// them (MissionRowForm). processResources copies them unchanged; `from` makes them task inputs.
+val missionRowForms: Directory = rootProject.layout.projectDirectory.dir("src/spec_kitty_events/producer_contract/composed/legacy")
+
+tasks.processResources {
+    from(missionRowForms) {
+        include("mission.*.v2.legacy.schema.json", "run.*.v2.legacy.schema.json", "wp.created.v2.legacy.schema.json",
+            "wp.reviewer.selfapproved.v2.legacy.schema.json", "decision.*.v2.legacy.schema.json")
+        into("spec_kitty_events/producer_contract/composed/legacy")
+    }
+}
+
 val contractRoot: String = providers.gradleProperty("contractRoot").orElse(file("../../contracts").path).get()
 
 springBoot {
@@ -87,8 +100,11 @@ val bootJarFile = tasks.bootJar.flatMap { it.archiveFile }
 
 // Every JVM test task can read the split contract (the conformance tests validate responses against its schemas).
 val contractRootPath: String = file(contractRoot).absolutePath
+val producerContractPath: String = missionRowForms.asFile.parentFile.parentFile.absolutePath
 tasks.withType<Test>().configureEach {
     systemProperty("commandCli.contractRoot", contractRootPath)
+    // The package's producer contract: the Mission-level row fixtures the persisted-row form check is held to (spec-kitty-events#402).
+    systemProperty("commandCli.producerContract", producerContractPath)
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 

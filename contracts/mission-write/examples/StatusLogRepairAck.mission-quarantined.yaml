@@ -1,0 +1,6 @@
+ledger: mission
+repaired: true
+action: quarantined
+movedBytes: 31
+quarantinedFile: mission.events.jsonl.torn
+readableAfterRepair: true

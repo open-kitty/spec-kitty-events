@@ -57,7 +57,8 @@ class CatchAllLoggingTest {
         Arguments.of(WriteRequest.Kind.UNIT, "recordWorkPackageTransition"),
         Arguments.of(WriteRequest.Kind.BATCH, "recordWorkPackageTransitionBatch"),
         Arguments.of(WriteRequest.Kind.ANNOTATION, "recordInnerStateAnnotation"),
-        Arguments.of(WriteRequest.Kind.FACT, "recordOperationalFact"));
+        Arguments.of(WriteRequest.Kind.FACT, "recordOperationalFact"),
+        Arguments.of(WriteRequest.Kind.MISSION_ROWS, "recordMissionRows"));
   }
 
   @ParameterizedTest(name = "{1}")
@@ -102,6 +103,7 @@ class CatchAllLoggingTest {
         case BATCH -> controller.recordWorkPackageTransitionBatch(MISSION, null, bytes(writeBody("batch")));
         case ANNOTATION -> controller.recordInnerStateAnnotation(MISSION, null, bytes(writeBody("annotation")));
         case FACT -> controller.recordOperationalFact(MISSION, null, bytes(writeBody("fact")));
+        case MISSION_ROWS -> controller.recordMissionRows(MISSION, null, bytes(writeBody("mission-rows")));
       };
 
       assertCoded500(response);
@@ -113,7 +115,7 @@ class CatchAllLoggingTest {
   void repairControllerLogsExactlyOneContentFreeWarning() {
     MarkerException failure = new MarkerException(markerText());
     StatusLogRepairService repairs = mock(StatusLogRepairService.class);
-    when(repairs.repair(any(), any())).thenThrow(failure);
+    when(repairs.repair(any(), any(), any())).thenThrow(failure);
     StatusLogRepairController controller = new StatusLogRepairController(lifecycle(), repairs, new WriteBodies(), JSON);
     try (LogCapture capture = new LogCapture(repairControllerLogger)) {
       ResponseEntity<byte[]> response = controller.repairStatusLog(MISSION, bytes(repairBody()));
@@ -181,6 +183,7 @@ class CatchAllLoggingTest {
       case "annotation" -> WriteRig.annotation("WP01", WriteRig.annotationRow(EVENT_ID, "WP01", markerText()));
       case "fact" -> WriteRig.fact("WP01", WriteRig.factRow(EVENT_ID, "WP01", "contribution_boundary",
           "{\"contribution_id\":\"" + markerText() + "\"}", null));
+      case "mission-rows" -> MissionRows.body(MissionRows.issued(null, "assess").replace("agent-1", markerText()));
       default -> throw new IllegalArgumentException(surface);
     });
   }

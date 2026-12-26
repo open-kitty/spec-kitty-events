@@ -29,7 +29,9 @@ import org.speckitty.commandcli.domain.service.IdempotencyKey;
  * orders rows of equal {@code at} in the order they were appended. The id's time part is the service's clock, never the row's {@code at}:
  * rows of different {@code at} are ordered by their {@code at}.
  *
- * <p><b>Idempotency key.</b> A key names one write in one Mission's ledger. When the ledger holds no row with the key, the write is new and
+ * <p><b>Idempotency key.</b> A key names one write in one ledger of one Mission, and is scoped to that ledger: a Mission's status ledger
+ * and its own ledger of Mission-level rows (spec-kitty-events#402) are planned separately, so a key sent to the Mission-level route never
+ * replays, or is refused as reused by, a write of the work-package routes, and the reverse. When the ledger holds no row with the key, the write is new and
  * each of its rows carries the key as {@code idempotency_key}. When it does, the rows with the key are that earlier write: if the request's
  * rows, given those rows' ids and the key, encode to exactly those rows' bytes, in order, the request is a replay and is acknowledged with
  * their ids and nothing is appended; any other request with the key is refused. A request without a key is always new. A refusal says
@@ -41,7 +43,10 @@ public final class LedgerAppend {
   /** The row member the service mints. */
   public static final String EVENT_ID = "event_id";
 
-  /** The row member that stores a write's idempotency key. */
+  /**
+   * The row member that stores a write's idempotency key: a top-level member of every row the write appends, beside {@code event_id}, in
+   * the package's persisted forms of the lane, annotation and fact rows and of the Mission-level rows (their {@code legacy.data_members}).
+   */
   public static final String IDEMPOTENCY_KEY = "idempotency_key";
 
   /** The form of an idempotency key: 1 to 128 of the characters {@code A-Z a-z 0-9 . _ : -}, the package's {@code IDEMPOTENCY_KEY_PATTERN}. */

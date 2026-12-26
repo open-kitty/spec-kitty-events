@@ -73,7 +73,7 @@ final class OperationalFactRows {
     return new LineKind.Fact(fact, reports);
   }
 
-  /** {@code DefinitionRef.from_dict}: exactly three non-empty, printable texts without surrounding whitespace; null when it refuses. */
+  /** {@code DefinitionRef.from_dict}: exactly three definition strings ({@code DefinitionString}); null when it refuses. */
   static DefinitionRef definition(Object value) {
     try {
       return definitionRef(OperationalFactReader.definitionMembers(value));
