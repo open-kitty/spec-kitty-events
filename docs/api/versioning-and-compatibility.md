@@ -1,8 +1,8 @@
 ---
 title: Versioning & compatibility
-description: The two version numbers in spec-kitty-events, what makes a change major versus additive, the artifacts a major bump must ship, and the two validity domains.
+description: The one lockstep version of the contracts, what makes a change major versus additive, the artifacts a major bump must ship, and the two validity domains.
 doc_status: active
-updated: 2026-10-18T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: API
 kind: Reference
 related:
@@ -16,18 +16,17 @@ related:
 > and the public policy plus the single declaration of the current package version is
 > [`COMPATIBILITY.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/COMPATIBILITY.md).
 
-## Two version numbers, deliberately distinct
+## One version: full lockstep
 
-| Axis | Where it lives | Note |
-|---|---|---|
-| **Package version** | `pyproject.toml` `[project].version`, `spec_kitty_events.__version__` | signals a contract-behaviour change for some role |
-| **On-wire envelope schema version** | `Event.schema_version` (its default) | held at `3.0.0` across package majors |
+Every contract module under `contracts/` carries exactly the release version as its `info.version`
+(`13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then `13.0.0`); there is no per-module version
+(Operator ruling "Full lockstep", #436). The generated Python clients carry the same version in its
+PEP 440 form. `breaking_check.py` and `release_check.py` refuse a module on another version.
 
-They move independently. Conflating them is the most common misreading of this package. A
-major **package** bump does **not** imply a wire-format change — producers keep emitting
-`schema_version="3.0.0"`. `5.0.0`, `6.0.0` and `11.0.0` were major package bumps that left the envelope at
-`3.0.0`. Likewise the "4.0.0" in Decision Moment V1 is the package release that introduced it
-(spec-kitty-events 4.0.0); its envelope `schema_version` is `3.0.0`.
+**Adds only in a major.** The generated clients refuse an unknown member of a closed response form,
+so a member added to a served closed form is a breaking change and waits for a major release, unless
+it goes into a declared open object. The rule assumes Core installs the clients and the services at
+the same version.
 
 For the current release number, read `COMPATIBILITY.md`'s single declaration rather than any
 figure restated elsewhere.

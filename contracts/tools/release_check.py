@@ -13,6 +13,10 @@ derived for every module. Tag rules, each with its stable code (exit 1), printed
   ``SNAPSHOT_DRY_RUN`` and no release command.
 * ``MODULE_UNKNOWN``: the tag names a module that is not under the root.
 * ``VERSION_MISMATCH``: the tag's semver is not the module's ``info.version``.
+* ``VERSION_NOT_LOCKSTEP``: a module under the root carries another ``info.version`` than the release version (full
+  lockstep, ``contracts/versioning-and-compatibility.md``; spec-kitty-events#436, FR-052). Every contract module carries
+  exactly the release version: the ``--release-version`` when given, else the tag's version, else the one version all modules
+  share. Every module under the root is held to it, whichever module a tag or ``--module`` names.
 * ``CHANGELOG_HEADING_MISSING``: the module ``CHANGELOG.md`` has no heading for that version.
 * ``CHECKSUM_MISMATCH``: the written ``openapi.yaml.sha256`` does not verify (``sha256sum -c`` semantics).
 
@@ -136,6 +140,25 @@ def module_version(module_dir: Path) -> str:
     return str(info.get("version", "")) if isinstance(info, dict) else ""
 
 
+def off_lockstep(modules: Sequence[Path], release_version: str | None) -> str | None:
+    """Why ``modules`` are not in full lockstep on ``release_version``, or ``None`` when they are (FR-052).
+
+    Every contract module carries exactly the release version. Without a release version the modules must at least share one;
+    the detail then lists each module's version, since none of them is the release version by itself.
+    """
+    versions = {module.name: module_version(module) for module in modules}
+    if release_version is not None:
+        others = {name: version for name, version in versions.items() if version != release_version}
+        if not others:
+            return None
+        listed = ", ".join(f"{name} is {version!r}" for name, version in sorted(others.items()))
+        return f"every contract module carries exactly the release version {release_version}, but {listed}"
+    if len(set(versions.values())) <= 1:
+        return None
+    listed = ", ".join(f"{name} {version!r}" for name, version in sorted(versions.items()))
+    return f"every contract module carries exactly the release version, but the modules differ: {listed}"
+
+
 def candidate_tags(modules: Sequence[Path], tag: str | None) -> list[tuple[str, Path | None]]:
     """``(tag, module directory or None)`` pairs: the given tag, or one derived tag per module."""
     if tag is not None:
@@ -224,6 +247,7 @@ def run(argv: Sequence[str] | None = None, *, out: Callable[[str], None] = print
     parser.add_argument("--module", action="append", default=[], help="restrict a tag-less run to this module (repeatable)")
     parser.add_argument("--min-paths", type=int, default=bundle.DEFAULT_MIN_PATHS)
     parser.add_argument("--args-file", default=None, type=Path, help="write the arguments after 'gh release create', one per line (needs --tag)")
+    parser.add_argument("--release-version", default=None, help="the release version every module must carry (full lockstep)")
     args = parser.parse_args(argv)
 
     report = Report()
@@ -237,11 +261,17 @@ def run(argv: Sequence[str] | None = None, *, out: Callable[[str], None] = print
         return blocked("ARGS_FILE_NEEDS_TAG", "--args-file names the release of one tag, so it needs --tag")
     if not args.root.is_dir() or not any(args.root.iterdir()):
         return blocked("MODULE_ROOT_EMPTY", f"{args.root} is absent or empty")
-    modules, _ = bundle.discover_modules(args.root)
-    if args.module:
-        modules = [module for module in modules if module.name in args.module]
+    every_module, _ = bundle.discover_modules(args.root)
+    modules = [module for module in every_module if module.name in args.module] if args.module else every_module
     if not modules:
         return blocked("NO_MODULE", f"no module with a root {bundle.ROOT_DOCUMENT} under {args.root}")
+
+    # Full lockstep (FR-052): every module under the root, not only the one a tag names, carries the release version.
+    tag_match = TAG_PATTERN.match(args.tag) if args.tag is not None else None
+    release_version = args.release_version or (tag_match["version"] if tag_match else None)
+    detail = off_lockstep(every_module, release_version)
+    if detail is not None:
+        report.findings.append(finding("VERSION_NOT_LOCKSTEP", args.tag or str(args.root), detail))
 
     report.modules = 1 if args.tag is not None else len(modules)
     for tag, module_dir in candidate_tags(modules, args.tag):
