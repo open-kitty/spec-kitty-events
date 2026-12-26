@@ -54,9 +54,11 @@ The performers and readers:
 
 ## The record
 
-Run on 2026-12-26 at commit `cf96e30` (branch `issue-402-mission-level-rows`). The jars were built
-from that tree: `command-cli.jar` and `mission-status-api.jar`, JVM, Temurin 25.0.5. The script took
-about 10 seconds and exited 0. Output:
+Run on 2026-12-26 at commit `50c9648` (branch `issue-402-mission-level-rows`), after the landing-pass
+remediation of #428 (the Mission ledger's faults are its own, `missionLedger`, a foreign row makes the
+Mission unknown everywhere; check 2 now also asserts `missionLedger: read`). The jars were built from
+that tree: `command-cli.jar` and `mission-status-api.jar`, JVM, Temurin 25.0.5. The script exited 0.
+Output:
 
 ```text
 PASS 1. the evidence-review Mission is recorded from MissionCreated to MissionRunCompleted, every write as expected
@@ -128,8 +130,12 @@ The final position of the main Mission was
 - **Core itself.** The rows are Core-shaped: they follow the contract's `MissionRow` and the forms in
   `MissionRows.java`. But they are written by this script, not by Core's write client. The S6
   demonstration through Core is Core's.
-- **The four `DecisionPoint*` types.** `DecisionPointOpened`, `Resolved`, `Deferred` and `Canceled`
-  come after the #426 rebase, and are not yet accepted by the route.
+- **Most of the further types.** Of the rows beyond the step progression, only `SpecifyStarted` and
+  `DecisionPointOpened` are written here. The route accepts all 29 types, and
+  `MissionRowsIntegrationTest` and `MissionLedgerRoutesTest` cover the others, the eight of #428
+  included; this script does not write them.
+- **A fault of the Mission's own ledger, or a row of another Mission in it.** `MissionLedgerRoutesTest`
+  covers both; no ledger is touched by hand here.
 - **Other things not shown:**
   - the optional `expectedPreviousEventId` tail check (it is covered by
     `MissionRowsIntegrationTest`);
