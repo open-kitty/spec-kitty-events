@@ -48,6 +48,7 @@
     },
     "WP02": {
       "actor": "review-squad",
+      "agent": "review-squad:reviewer-renata+debugger-debbie",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 3,
@@ -58,7 +59,8 @@
       "notes": [
         "Forced: commits predate the lane claim (implemented by subagent before claims were recorded). Reviewed by two-lens squad (reviewer-renata contract lens, debugger-debbie opposed lens; subagents sharing this session's model); 2 MAJOR + should-fix findings fixed in 7c53413,63ccef7,e48b6fd,9a2bf95,4156734,87aac2f; gates verified first-hand.",
         "x",
-        "Forced: commits predate the lane claim."
+        "Forced: commits predate the lane claim.",
+        "Reviewed by two-lens squad (reviewer-renata contract lens, debugger-debbie opposed lens; subagents sharing this session's model); 2 MAJOR + should-fix findings fixed in 7c53413,63ccef7,e48b6fd,9a2bf95,4156734,87aac2f; gates verified first-hand."
       ],
       "provider": "__resolved_provider_absent__",
       "review_result": {
