@@ -619,7 +619,7 @@ Events does not serve any of the following:
 10. Decide about the row-set guards (§4.2).
 11. Read history in record order (`event_id`).
 12. Fold the decision index and run replay over §4.3 (ruled).
-13. Seed Missions in flight through the generated client (ADR-0010 D-6).
+13. Core does not seed. Re-logging a pre-13 Mission is consumer guidance only, done with the generated client (ADR-0010 D-6 as reworded).
 14. Delete `dossier/events.py`.
 15. Wire `status-log-repairs` into Core's doctor.
 16. Choose the generated or a hand-written launch client (NFR-001).
