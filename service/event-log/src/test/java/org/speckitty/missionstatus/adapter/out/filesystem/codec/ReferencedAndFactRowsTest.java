@@ -28,8 +28,32 @@ class ReferencedAndFactRowsTest {
   private static final String DEFINITION = "{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/044/mission-type/\",\"revision\":\"sha256:ab\"}";
   private static final String ULID = "01JQPFT0000000000000000F01";
 
+  /**
+   * The kind of a row as the ledger stores it since #436 (FR-006): a test writes the row flat, as before, and it is stored nested under its
+   * {@code event_id} (a ULID of the test's when the row's own is not of the form), a lane row with a definition as {@code kind: transition},
+   * a fact's {@code fact_type} and {@code definition} inside its payload (FR-032). A lane row without a definition stays flat, as the
+   * Events 12 row it is.
+   */
+  @SuppressWarnings("unchecked")
   private static LineKind kindOf(String line) {
-    return LedgerLineDecoder.decodeLine(1, (line + "\n").getBytes(StandardCharsets.UTF_8)).kind();
+    Map<String, Object> row = new java.util.LinkedHashMap<>((Map<String, Object>) org.speckitty.missionstatus.domain.wire.WireValues.value(
+        org.speckitty.missionstatus.domain.wire.WireJson.parse(line)));
+    if (row.get("kind") == null && row.get("definition") == null && !row.containsKey("event_type")) {
+      return LedgerLineDecoder.decodeLine(1, (line + "\n").getBytes(StandardCharsets.UTF_8)).kind();
+    }
+    Object id = row.remove("event_id");
+    if (row.get("kind") == null) row.put("kind", "transition");
+    if ("operational_fact".equals(row.get("kind")) && row.get("payload") instanceof Map<?, ?> payload) {
+      Map<String, Object> nested = new java.util.LinkedHashMap<>();
+      if (row.containsKey("fact_type")) nested.put("fact_type", row.remove("fact_type"));
+      nested.putAll((Map<String, Object>) payload);
+      if (row.containsKey("definition")) nested.put("definition", row.remove("definition"));
+      row.put("payload", nested);
+    }
+    Map<String, Object> stored = new java.util.LinkedHashMap<>();
+    stored.put("event_id", id instanceof String text && org.speckitty.missionstatus.domain.wire.EventIds.valid(text) ? text : ULID);
+    stored.put("row", row);
+    return LedgerLineDecoder.decodeLine(1, org.speckitty.missionstatus.domain.wire.WireValues.line(stored)).kind();
   }
 
   private static String lane(String from, String to, String definition) {
@@ -38,7 +62,7 @@ class ReferencedAndFactRowsTest {
   }
 
   private static String fact(String factType, String payload, String extra) {
-    return "{\"kind\":\"operational_fact\",\"event_id\":\"" + ULID + "\",\"mission_id\":\"m\",\"mission_slug\":\"s\",\"wp_id\":\"WP01\","
+    return "{\"kind\":\"operational_fact\",\"event_id\":\"" + ULID + "\",\"mission_id\":\"m\",\"wp_id\":\"WP01\","
         + "\"at\":\"2026-12-24T10:01:01+00:00\",\"actor\":\"claude\",\"fact_type\":\"" + factType + "\",\"payload\":" + payload + extra + "}";
   }
 
@@ -53,7 +77,8 @@ class ReferencedAndFactRowsTest {
     assertThat(event.fromState()).isNull();
     assertThat(event.toState()).isEqualTo("proposed");
     assertThat(event.definition()).isEqualTo(new DefinitionRef("research-inquiry", "kitty-specs/044/mission-type/", "sha256:ab"));
-    assertThat(event.detail().canonicalKey()).contains("\"definition\": {\"definition_ref\": \"kitty-specs/044/mission-type/\"");
+    assertThat(event.detail().canonicalKey()).as("the JCS form of the stored line (FR-025)")
+        .contains("\"definition\":{\"definition_ref\":\"kitty-specs/044/mission-type/\"");
   }
 
   @Test
@@ -117,11 +142,12 @@ class ReferencedAndFactRowsTest {
   }
 
   @Test
-  void aReferencedRowNeedsANonEmptyTextEventIdAndAt() {
-    assertThat(kindOf(lane("null", "\"proposed\"", DEFINITION).replace("\"event_id\":\"E1\"", "\"event_id\":\"\""))).isEqualTo(UNUSABLE);
+  void aReferencedRowNeedsANonEmptyTextAtAndItsMembers() {
     assertThat(kindOf(lane("null", "\"proposed\"", DEFINITION).replace("\"at\":\"2026-12-24T10:00:00+00:00\"", "\"at\":\"\""))).isEqualTo(UNUSABLE);
     assertThat(kindOf(lane("null", "\"proposed\"", DEFINITION).replace("\"wp_id\":\"WP01\"", "\"wp_id\":1"))).isEqualTo(UNUSABLE);
-    assertThat(kindOf(lane("null", "\"proposed\"", DEFINITION).replace("\"execution_mode\":\"worktree\",", ""))).isEqualTo(UNUSABLE);
+    assertThat(kindOf(lane("null", "\"proposed\"", DEFINITION).replace("\"execution_mode\":\"worktree\",", "")))
+        .as("execution_mode is optional since #436").isInstanceOf(LineKind.Referenced.class);
+    assertThat(kindOf(lane("null", "\"proposed\"", DEFINITION).replace("\"force\":false,", ""))).isEqualTo(UNUSABLE);
   }
 
   // ---- operational facts --------------------------------------------------------------------------------------------------
@@ -223,7 +249,7 @@ class ReferencedAndFactRowsTest {
     // json.dumps(sort_keys=True) of read_fact's fact and report, as the package computes them
     assertThat(read.fact().canonicalKey())
         .isEqualTo(
-            "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:01:01+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/044/mission-type/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"sha256:ab\"}, \"event_id\": \"01JQPFT0000000000000000F01\", \"fact_type\": \"progression_outcome\", \"kind\": \"operational_fact\", \"mission_id\": \"m\", \"mission_slug\": \"s\", \"payload\": {\"guard_outcomes\": [{\"guard\": \"g\", \"result\": \"pass\"}, {\"guard\": \"h\", \"result\": \"skipped\"}], \"occurrence\": \"o\", \"result\": \"taken\", \"transition\": {\"event\": \"e\", \"to\": \"x\"}}, \"wp_id\": \"WP01\"}");
+            "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:01:01+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/044/mission-type/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"sha256:ab\"}, \"event_id\": \"01JQPFT0000000000000000F01\", \"fact_type\": \"progression_outcome\", \"kind\": \"operational_fact\", \"mission_id\": \"m\", \"payload\": {\"guard_outcomes\": [{\"guard\": \"g\", \"result\": \"pass\"}, {\"guard\": \"h\", \"result\": \"skipped\"}], \"occurrence\": \"o\", \"result\": \"taken\", \"transition\": {\"event\": \"e\", \"to\": \"x\"}}, \"wp_id\": \"WP01\"}");
     assertThat(read.reports()).singleElement().satisfies(report -> {
       assertThat(report.reason()).isEqualTo(HistoryAnomaly.Reason.VALUE_UNKNOWN);
       assertThat(report.path()).isEqualTo("payload.guard_outcomes.1.result");
@@ -250,7 +276,7 @@ class ReferencedAndFactRowsTest {
       assertThat(report.row()).containsEntry("later", "\u00e9").containsKey("payload");
       assertThat(report.canonicalKey())
           .isEqualTo(
-              "{\"event_id\": \"01JQPFT0000000000000000F01\", \"fact_type\": \"override\", \"reason\": \"fact_type_unknown\", \"row\": {\"actor\": \"claude\", \"at\": \"2026-12-24T10:01:01+00:00\", \"event_id\": \"01JQPFT0000000000000000F01\", \"fact_type\": \"override\", \"kind\": \"operational_fact\", \"later\": \"\\u00e9\", \"mission_id\": \"m\", \"mission_slug\": \"s\", \"payload\": {\"scope\": {\"step\": \"accept\"}}, \"wp_id\": \"WP01\"}, \"wp_id\": \"WP01\"}");
+              "{\"event_id\": \"01JQPFT0000000000000000F01\", \"fact_type\": \"override\", \"reason\": \"fact_type_unknown\", \"row\": {\"actor\": \"claude\", \"at\": \"2026-12-24T10:01:01+00:00\", \"event_id\": \"01JQPFT0000000000000000F01\", \"kind\": \"operational_fact\", \"later\": \"\\u00e9\", \"mission_id\": \"m\", \"payload\": {\"fact_type\": \"override\", \"scope\": {\"step\": \"accept\"}}, \"wp_id\": \"WP01\"}, \"wp_id\": \"WP01\"}");
     });
     assertThat(read(fact("override", "3", "")).fact()).isNull();
     // its common members are still the reader's to check
@@ -261,16 +287,15 @@ class ReferencedAndFactRowsTest {
   void theRowMembersAreTypedAsTheModelTypesThem() {
     String ok = fact("contribution_boundary", "{\"contribution_id\":\"c\"}", "");
     assertThat(kindOf(ok)).isInstanceOf(LineKind.Fact.class);
-    assertThat(kindOf(ok.replace(ULID, "01jqpft0000000000000000f01"))).as("a lower-case ULID").isEqualTo(UNUSABLE);
     assertThat(kindOf(ok.replace("2026-12-24T10:01:01+00:00", "2026-12-24T10:01:01"))).as("an at without an offset").isEqualTo(UNUSABLE);
     assertThat(kindOf(ok.replace("\"actor\":\"claude\"", "\"actor\":\"  \""))).as("a blank actor").isEqualTo(UNUSABLE);
     assertThat(kindOf(ok.replace("\"actor\":\"claude\"", "\"actor\":42"))).as("a number actor is not coerced").isEqualTo(UNUSABLE);
-    assertThat(kindOf(ok.replace("\"mission_slug\":\"s\",", ""))).as("a missing member").isEqualTo(UNUSABLE);
+    assertThat(kindOf(ok.replace("\"mission_id\":\"m\",", ""))).as("a missing member").isEqualTo(UNUSABLE);
     assertThat(kindOf(ok.replace("\"actor\":\"claude\"", "\"actor\":{\"role\":null,\"profile\":null,\"tool\":\"claude\",\"model\":null}"))).isInstanceOf(LineKind.Fact.class);
     assertThat(kindOf(ok.replace("\"actor\":\"claude\"", "\"actor\":{\"tool\":\"claude\"}"))).as("a structured actor of another key set").isEqualTo(UNUSABLE);
     assertThat(kindOf(ok.replace("\"actor\":\"claude\"", "\"actor\":{\"role\":null,\"profile\":\"p\",\"tool\":\"claude\",\"model\":null,\"profile_source\":null}")))
-        .as("profile_source null while profile is not")
-        .isEqualTo(UNUSABLE);
+        .as("profile_source and its pairing with profile are the writer's (FR-002)")
+        .isInstanceOf(LineKind.Fact.class);
   }
 
   @ParameterizedTest

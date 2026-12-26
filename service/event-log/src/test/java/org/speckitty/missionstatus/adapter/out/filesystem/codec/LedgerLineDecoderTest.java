@@ -19,14 +19,17 @@ import org.speckitty.missionstatus.domain.model.DefinitionRef;
 import org.speckitty.missionstatus.domain.model.TailClassification;
 
 /**
- * Framing, hashing, tail classification and the decisions the codec took by reading Python. Test names cite the Python behaviour they
- * pin. Row shapes are in {@link LedgerLineOracleParityTest}. Synthetic ULIDs only.
+ * Framing, hashing, tail classification, and the line rule both services share (#436, T022): a work-package line is a stored row
+ * {@code {event_id, idempotency_key?, row}} read as I-JSON, and a valid line that is not in JCS form is read. Synthetic ULIDs only.
  */
 class LedgerLineDecoderTest {
 
-  private static final String STATUS =
-      "{\"actor\":\"claude\",\"at\":\"2026-02-08T12:00:00+00:00\",\"definition\":{\"lifecycle_id\":\"software-dev\",\"definition_ref\":\"charter:software-dev\",\"revision\":\"1\"},\"event_id\":\"01HXYZ0000000000000000000B\",\"evidence\":null,"
+  private static final String TRANSITION =
+      "{\"kind\":\"transition\",\"mission_id\":\"01HXYZ0000000000000000000M\",\"actor\":\"claude\",\"at\":\"2026-02-08T12:00:00+00:00\","
+          + "\"definition\":{\"lifecycle_id\":\"software-dev\",\"definition_ref\":\"charter:software-dev\",\"revision\":\"1\"},\"evidence\":null,"
           + "\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"planned\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"}";
+  /** A stored work-package line (FR-006): the row nested under its event_id. */
+  private static final String STATUS = "{\"event_id\":\"01HXYZ0000000000000000000B\",\"row\":" + TRANSITION + "}";
   private static final String LIFECYCLE =
       "{\"aggregate_id\":\"x\",\"event_id\":\"01HXYZ0000000000000000000C\",\"event_type\":\"MissionCreated\",\"timestamp\":\"2026-02-08T11:00:00+00:00\"}";
   private static final String IGNORED = "{\"event_type\":\"DecisionPointOpened\"}";
@@ -165,12 +168,15 @@ class LedgerLineDecoderTest {
   // ---- blanks ------------------------------------------------------------------------------------------------------------
 
   @Test
-  void aBlankTerminatedLineIsBlankWhateverPythonStripCallsWhitespace() {
+  void aBlankTerminatedLineHoldsJsonWhitespaceOnly() {
     LedgerLine plain = LedgerLineDecoder.decodeLine(3, bytes("\n"));
     assertThat(plain.kind()).isEqualTo(new LineKind.Blank());
     assertThat(plain.byteLength()).isEqualTo(1);
-    for (String blank : List.of("   ", "\t\r", "\u00a0", "\u3000", "\u0085", "\u001c")) {
+    for (String blank : List.of("   ", "\t\r")) {
       assertThat(kindOf(blank)).as(blank).isEqualTo(new LineKind.Blank());
+    }
+    for (String other : List.of("\u00a0", "\u3000", "\u0085", "\u001c")) {
+      assertThat(kindOf(other)).as("RFC 8259 whitespace only; %s is no JSON", other).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
     }
   }
 
@@ -214,356 +220,70 @@ class LedgerLineDecoderTest {
   // ---- decisions read from Python's json.loads --------------------------------------------------------------------------
 
   @Test
-  void duplicateKeysTheLastOneWinsLikePythonJsonLoads() {
-    String lastIsLifecycle = "{\"event_type\":\"X\",\"event_type\":\"MissionCreated\",\"event_id\":\"e1\",\"timestamp\":\"t1\"}";
-    String firstIsLifecycle = "{\"event_type\":\"MissionCreated\",\"event_type\":\"X\",\"event_id\":\"e1\",\"timestamp\":\"t1\"}";
-    assertThat(missionOf(lastIsLifecycle).eventType()).isEqualTo("MissionCreated");
-    assertThat(missionOf(firstIsLifecycle).eventType()).isEqualTo("X");
-  }
-
-  @Test
-  void nanAndInfinityAreAcceptedLikePythonJsonLoadsButTheOtherSpellingsAreNot() {
-    for (String accepted : List.of("NaN", "Infinity", "-Infinity")) {
-      assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + accepted + "}")).as(accepted).isInstanceOf(LineKind.Mission.class);
+  void aLineThatIsNoIJsonIsNotJson() {
+    for (String line : List.of("{\"a\":1,\"a\":2}", "{\"x\":NaN}", "{\"x\":1e400}", "[\"\\ud800\"]", "{\"x\":9007199254740992}", "{} {}", "{")) {
+      assertThat(kindOf(line)).as(line).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
     }
-    for (String rejected : List.of("+Infinity", "INF", "-INF", "+INF", "nan", "infinity", "-NaN", "+NaN")) {
-      assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + rejected + "}")).as(rejected).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    }
-  }
-
-  /**
-   * C-010: the read service's ledger reading is unchanged. The write path's limits (nesting 256, integers 4300 digits, floats unbounded)
-   * live on the status-row decoder's factory only; the ledger reader keeps Jackson's defaults (Jackson 3: nesting 500, number length 1000).
-   */
-  @Test
-  void theLedgerReaderKeepsJacksonsDefaultLimitsNotTheWritePathsPythonLimits() {
-    var defaults = tools.jackson.core.StreamReadConstraints.defaults();
-    var ledger = PythonJson.ledgerConstraints();
-    assertThat(ledger.getMaxNestingDepth()).isEqualTo(defaults.getMaxNestingDepth());
-    assertThat(ledger.getMaxNumberLength()).isEqualTo(defaults.getMaxNumberLength());
-
-    // Behaviour, through the decoder: nesting 300 reads (the write path refuses it), twice the default does not; a 2000-digit integer or float is
-    // malformed here (the write path accepts it).
-    String deep300 = "[".repeat(300) + "]".repeat(300);
-    int over = 2 * ledger.getMaxNestingDepth();
-    String deepOverDefault = "[".repeat(over) + "]".repeat(over);
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + deep300 + "}")).isInstanceOf(LineKind.Mission.class);
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + deepOverDefault + "}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + "9".repeat(1000) + "}")).isInstanceOf(LineKind.Mission.class);
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + "9".repeat(2000) + "}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":0." + "9".repeat(2000) + "}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-
+    assertThat(kindOf("42")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_OBJECT));
   }
 
   @Test
-  void numberFormsFollowPythonsGrammarAndLargeValuesAreFine() {
-    for (String accepted : List.of("0", "-0", "1e5", "1E+2", "1.5e-3", "123456789012345678901234567890", "1e999", "-1.0")) {
-      assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + accepted + "}")).as(accepted).isInstanceOf(LineKind.Mission.class);
-    }
-    for (String rejected : List.of("01", "1.", ".5", "+1", "0x1", "1e", "--1", "1_0")) {
-      assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + rejected + "}")).as(rejected).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    }
+  void aStoredTransitionIsReadWithItsEventIdAndAValidNonJcsLineIsRead() {
+    LineKind kind = kindOf("{ \"row\" : " + TRANSITION + " , \"idempotency_key\": \"k-1\", \"event_id\": \"01HXYZ0000000000000000000B\" }");
+
+    assertThat(kind).isInstanceOfSatisfying(LineKind.Referenced.class, referenced -> {
+      assertThat(referenced.event().eventId()).isEqualTo("01HXYZ0000000000000000000B");
+      assertThat(referenced.event().fromState()).isEqualTo("planned");
+      assertThat(referenced.event().toState()).isEqualTo("claimed");
+      assertThat(referenced.event().detail().canonicalKey()).as("the JCS form of the stored line (FR-025)")
+          .startsWith("{\"event_id\":\"01HXYZ0000000000000000000B\",\"idempotency_key\":\"k-1\",\"row\":{\"actor\":\"claude\"");
+    });
+    assertThat(LedgerLineDecoder.decodeLine(1, bytes(STATUS + "\n")).missionId()).isEqualTo("01HXYZ0000000000000000000M");
   }
 
   @Test
-  void stringsAcceptEscapedLoneSurrogatesButNotRawControlCharactersLikePythonsStrictMode() {
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\ud800\"}")).isInstanceOf(LineKind.Mission.class);
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\ud83d\\ude00\"}")).isInstanceOf(LineKind.Mission.class);
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\u0000\"}")).isInstanceOf(LineKind.Mission.class);
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\t\"}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\x\"}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    assertThat(kindOf("{\"event_type\":\"X\",\"a\":\"\\u12G4\"}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
+  void aStoredAnnotationCarriesItsDeltaWithNullsAndItsNewMembers() {
+    LineKind kind = kindOf("{\"event_id\":\"01HXYZ0000000000000000000C\",\"row\":{\"kind\":\"annotation\",\"mission_id\":\"m\",\"wp_id\":\"WP01\","
+        + "\"at\":\"2026-02-08T12:00:00+00:00\",\"actor\":{\"role\":\"r\",\"profile\":\"p\",\"tool\":\"t\",\"model\":null,\"profile_source\":\"any\"},"
+        + "\"delta\":{\"agent\":null,\"implementer\":\"claude\",\"shell_pid\":42},\"policy_metadata\":{\"x\":1},"
+        + "\"authority\":{\"kind\":\"operator\",\"basis\":\"asserted\"}}}");
+
+    assertThat(kind).isInstanceOfSatisfying(LineKind.Annotation.class, annotation -> {
+      assertThat(annotation.eventId()).isEqualTo("01HXYZ0000000000000000000C");
+      assertThat(annotation.delta()).containsEntry("agent", null).containsEntry("implementer", "claude");
+    });
   }
 
   @Test
-  void aByteOrderMarkIsNotWhitespaceToPythonSoTheLineIsNotJson() {
-    assertThat(LedgerLineDecoder.decodeLine(1, bytes("\ufeff{\"event_type\":\"X\"}\n")).kind()).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    assertThat(LedgerLineDecoder.decodeLine(1, concat(new byte[] {(byte) 0xef, (byte) 0xbb, (byte) 0xbf}, bytes("{\"event_type\":\"X\"}\n"))).kind())
+  void aStoredFactIsReadWithItsTypeAndDefinitionFromItsPayload() {
+    LineKind kind = kindOf("{\"event_id\":\"01HXYZ0000000000000000000D\",\"row\":{\"kind\":\"operational_fact\",\"mission_id\":\"m\",\"wp_id\":\"WP01\","
+        + "\"at\":\"2026-02-08T12:00:00+00:00\",\"actor\":\"claude\",\"payload\":{\"fact_type\":\"progression_outcome\",\"occurrence\":\"o\","
+        + "\"transition\":{\"to\":\"x\",\"event\":\"e\"},\"result\":\"taken\",\"definition\":{\"lifecycle_id\":\"l\",\"definition_ref\":\"d\",\"revision\":\"r\"}}}}");
+
+    assertThat(kind).isInstanceOfSatisfying(LineKind.Fact.class, fact -> {
+      assertThat(fact.fact().factType()).isEqualTo("progression_outcome");
+      assertThat(fact.fact().definition().lifecycleId()).isEqualTo("l");
+      assertThat(fact.fact().payload()).doesNotContainKeys("fact_type", "definition");
+    });
+  }
+
+  @Test
+  void aStoredRowOfNoKnownKindOrAStoredLineOfAnotherFormIsUnusable() {
+    assertThat(kindOf("{\"event_id\":\"01HXYZ0000000000000000000B\",\"row\":{\"kind\":\"verdict\"}}"))
+        .isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
+    assertThat(kindOf("{\"event_id\":\"01HXYZ0000000000000000000B\",\"row\":" + TRANSITION.replace("\"force\":false,", "") + "}"))
+        .isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
+    assertThat(kindOf("{\"event_id\":\"E1\",\"row\":" + TRANSITION + "}")).as("an event_id not of its form")
         .isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
   }
 
   @Test
-  void aNonObjectJsonValueIsMalformedAsNotObjectAndATextThatIsNoJsonIsNotJson() {
-    for (String value : List.of("[]", "1", "\"s\"", "null", "true", "NaN", "[{}]")) {
-      assertThat(kindOf(value)).as(value).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_OBJECT));
-    }
-    for (String text : List.of("{", "abc", "{'a':1}", "{\"a\":1} x", "{\"a\":1}{\"b\":2}", "{\"a\":1,}")) {
-      assertThat(kindOf(text)).as(text).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-    }
+  void aFlatRowIsAMissionLevelRowOrARowOfAnEarlierRelease() {
+    assertThat(missionOf(LIFECYCLE).eventType()).isEqualTo("MissionCreated");
+    assertThat(kindOf(TRANSITION.replace(",\"definition\":{\"lifecycle_id\":\"software-dev\",\"definition_ref\":\"charter:software-dev\",\"revision\":\"1\"}", "")
+        .replace("\"kind\":\"transition\",", ""))).as("a lane row without a definition: Events 12").isEqualTo(new LineKind.Malformed(MalformedReason.EVENTS_12));
+    assertThat(kindOf(TRANSITION)).as("a flat transition, the form before #436").isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
   }
-
-  @Test
-  void nestingOfAHundredLevelsParses() {
-    String nested = "{\"event_type\":\"X\",\"a\":" + "[".repeat(100) + "]".repeat(100) + "}";
-    assertThat(kindOf(nested)).isInstanceOf(LineKind.Mission.class);
-  }
-
-  @Test
-  void aRidiculouslyDeepNestingIsRefusedNotACrash() {
-    String nested = "{\"event_type\":\"X\",\"a\":" + "[".repeat(5000) + "]".repeat(5000) + "}";
-    assertThat(kindOf(nested)).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-  }
-
-  // ---- what a decoded row carries ---------------------------------------------------------------------------------------
-
-  @Test
-  void aReferencedRowCarriesTheMembersTheReducerReads() {
-    LineKind kind =
-        kindOf(
-            "{\"actor\":\"a\",\"at\":\"2026-02-08T12:00:00+00:00\",\"event_id\":\"E1\",\"execution_mode\":\"worktree\",\"force\":true,"
-                + "\"from_lane\":\"in_review\",\"to_lane\":\"canceled\",\"wp_id\":\"WP02\",\"reason\":\"because\",\"review_ref\":\"feedback://x\","
-                + "\"reason_source\":\"operator\",\"policy_metadata\":{\"agent\":\"claude\"},"
-                + "\"definition\":{\"lifecycle_id\":\"l\",\"definition_ref\":\"d\",\"revision\":\"r\"}}");
-    assertThat(kind)
-        .usingRecursiveComparison()
-        .ignoringFields("event.detail")
-        .isEqualTo(
-            new LineKind.Referenced(
-                new ReferencedEvent(
-                    "E1", "2026-02-08T12:00:00+00:00", "WP02", "in_review", "canceled", new DefinitionRef("l", "d", "r"), true, "because", new Actor("a", null, null), new org.speckitty.missionstatus.domain.model.TransitionDetail(null, null, null))));
-    // what the history serves beyond the fold's members (spec-kitty-events#380)
-    assertThat(((LineKind.Referenced) kind).event().detail().policyMetadata()).containsExactly(java.util.Map.entry("agent", "claude"));
-    assertThat(((LineKind.Referenced) kind).event().detail().reviewVerdict()).isNull();
-  }
-
-  @Test
-  void forceFollowsPythonTruthinessAndTheReasonDefaultsToNull() {
-    String base = STATUS.replace("\"force\":false", "\"force\":%s");
-    for (String truthy : List.of("true", "1", "\"yes\"", "[0]", "1.5", "NaN")) {
-      assertThat(((LineKind.Referenced) kindOf(base.formatted(truthy))).event().force()).as(truthy).isTrue();
-    }
-    for (String falsy : List.of("false", "0", "0.0", "\"\"", "[]", "{}", "null")) {
-      assertThat(((LineKind.Referenced) kindOf(base.formatted(falsy))).event().force()).as(falsy).isFalse();
-    }
-    assertThat(((LineKind.Referenced) kindOf(STATUS)).event().reason()).isNull();
-  }
-
-  @Test
-  void optionalMembersOfTheWrongTypeDoNotRefuseTheLine() {
-    // Python reads them with .get() and accepts any value. Decision D7: a non-text reason, a non-object policy_metadata read as absent.
-    ReferencedEvent event =
-        ((LineKind.Referenced) kindOf(STATUS.replace("\"review_ref\":null", "\"review_ref\":5,\"reason_source\":5,\"policy_metadata\":\"x\"").replace("\"reason\":null", "\"reason\":5")))
-            .event();
-    assertThat(event.reason()).isNull();
-    assertThat(event.detail().policyMetadata()).isNull();
-  }
-
-  @Test
-  void aTimestampThatDoesNotParseIsKeptAsTextLikeParseDiaryDoes() {
-    // DD-79: parse_diary never parses 'at'; the reducer orders it as text and the codec keeps the text.
-    LineKind kind = kindOf(STATUS.replace("2026-02-08T12:00:00+00:00", "not-a-date"));
-    assertThat(((LineKind.Referenced) kind).event().at()).isEqualTo("not-a-date");
-    // a referenced row needs a non-empty text at (the package refuses an empty one)
-    assertThat(kindOf(STATUS.replace("2026-02-08T12:00:00+00:00", ""))).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    assertThat(missionOf(LIFECYCLE.replace("2026-02-08T11:00:00+00:00", "garbage")).at()).isEqualTo("garbage");
-  }
-
-  @Test
-  void aMissionLevelRowIsRecordedWholeWithItsIdTypeAndTimestampReadForAddressing() {
-    MissionEvent created = missionOf(LIFECYCLE);
-    assertThat(created.eventId()).isEqualTo("01HXYZ0000000000000000000C");
-    assertThat(created.eventType()).isEqualTo("MissionCreated");
-    assertThat(created.at()).isEqualTo("2026-02-08T11:00:00+00:00");
-    assertThat(created.row()).containsEntry("aggregate_id", "x").containsEntry("event_type", "MissionCreated").hasSize(4);
-    // every type is recorded: Events keeps no list of Mission-level types
-    for (String type : List.of("MissionCreated", "SpecifyStarted", "TasksCompleted", "WPCreated", "DecisionPointOpened", "SomethingNew")) {
-      assertThat(missionOf(LIFECYCLE.replace("MissionCreated", type)).eventType()).as(type).isEqualTo(type);
-    }
-  }
-
-  @Test
-  void aMissionLevelRowWithoutTextAddressingMembersIsStillRecordedWithThemNull() {
-    MissionEvent bare = missionOf("{\"event_type\":5,\"event_id\":7,\"timestamp\":null}");
-    assertThat(bare.eventId()).isNull();
-    assertThat(bare.eventType()).isNull();
-    assertThat(bare.at()).isNull();
-    assertThat(bare.row()).containsKey("event_type");
-    // the type falls back to type, then event_name; the time to at
-    MissionEvent retro = missionOf("{\"type\":\"RetrospectiveCaptured\",\"event_id\":\"r1\",\"at\":\"2026-02-08T11:00:00+00:00\"}");
-    assertThat(retro.eventType()).isEqualTo("RetrospectiveCaptured");
-    assertThat(retro.at()).isEqualTo("2026-02-08T11:00:00+00:00");
-    assertThat(missionOf("{\"event_name\":\"retrospective.started\"}").eventType()).isEqualTo("retrospective.started");
-    assertThat(missionOf("{\"event_type\":\"A\",\"type\":\"B\",\"timestamp\":\"t\",\"at\":\"u\"}")).extracting(MissionEvent::eventType, MissionEvent::at).containsExactly("A", "t");
-  }
-
-  @Test
-  void anEventTypeRowThatAlsoHasLaneFieldsIsNonLaneToPythonsPartitionAndSoNotAStatusRow() {
-    // parse_diary / the CLI partition skip any row with an 'event_type' key before reading lanes. The oracle's stream builder looks at
-    // 'to_lane' first, so for this odd shape the two halves of Python disagree; the codec follows the reducer's partition.
-    assertThat(kindOf(STATUS.replaceFirst("\\{", "{\"event_type\":\"DecisionPointOpened\","))).isInstanceOf(LineKind.Mission.class);
-    MissionEvent odd = missionOf(STATUS.replaceFirst("\\{", "{\"event_type\":\"MissionCreated\",\"timestamp\":\"t\","));
-    assertThat(odd.eventId()).isEqualTo("01HXYZ0000000000000000000B");
-    assertThat(odd.at()).isEqualTo("t");
-    assertThat(odd.row()).containsEntry("to_lane", "claimed");
-  }
-
-  // ---- annotation rows (operator ruling 2026-10-11) ----------------------------------------------------------------------
-
-  private static String annotation(String wpId, String delta) {
-    return "{\"actor\":\"claude\",\"at\":\"2026-02-08T12:00:01+00:00\",\"delta\":" + delta + ",\"event_id\":\"01HXYZ0000000000000000000A\",\"kind\":\"annotation\",\"wp_id\":" + wpId + "}";
-  }
-
-  @Test
-  void anAnnotationRowIsAKindAnnotationRowRecordedWithItsIdTimeActorAndDelta() {
-    LineKind.Annotation annotation = (LineKind.Annotation) kindOf(annotation("\"WP09\"", "{\"note\":\"hello\"}"));
-    assertThat(annotation.wpId()).isEqualTo("WP09");
-    assertThat(annotation.eventId()).isEqualTo("01HXYZ0000000000000000000A");
-    assertThat(annotation.at()).isEqualTo("2026-02-08T12:00:01+00:00");
-    assertThat(annotation.actor()).isEqualTo(Actor.ofText("claude"));
-    assertThat(annotation.delta()).containsExactly(java.util.Map.entry("note", "hello"));
-    assertThat(kindOf(annotation("\"WP09\"", "{}"))).satisfies(annotationOf("WP09"));
-  }
-
-  @Test
-  void anAnnotationsWpIdMustBeTextAsTheContractTypesIt() {
-    // #298 / #328 (operator re-ruling of 2026-12-01): a non-string wp_id is refused, not str()-coerced.
-    for (String wpId : List.of("5", "null", "true", "false", "1.5", "1e16", "123456789012345678901234567890", "[1]", "{}")) {
-      assertThat(kindOf(annotation(wpId, "{}"))).as(wpId).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-    assertThat(kindOf(annotation("\"5\"", "{}"))).satisfies(annotationOf("5"));
-  }
-
-  @Test
-  void anAnnotationsAtThatIsAJsonFloatIsRefusedAndAnyOtherAtIsNotRead() {
-    // #298 / #328: a float at is refused; Python str()-coerces any other at, and the codec does not read it.
-    for (String at : List.of("1.5", "1e16", "NaN")) {
-      assertThat(kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", at))).as(at).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-    for (String at : List.of("5", "null", "\"not a date\"")) {
-      assertThat(kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", at))).as(at).satisfies(annotationOf("WP09"));
-    }
-    // an at that is not text is recorded as absent: the feed cannot serve it as written
-    assertThat(((LineKind.Annotation) kindOf(annotation("\"WP09\"", "{}").replace("\"2026-02-08T12:00:01+00:00\"", "5"))).at()).isNull();
-  }
-
-  @Test
-  void aKindOnARowThatIsNotAnnotationIsAnUnknownKindWhateverItsType() {
-    for (String kind : List.of("\"decision\"", "\"\"", "\"ANNOTATION\"", "0", "false", "[]", "{}")) {
-      assertThat(kindOf(STATUS.replaceFirst("\\{", "{\"kind\":" + kind + ","))).as(kind).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-    // A null kind is no kind: the row is read as a lane row.
-    assertThat(kindOf(STATUS.replaceFirst("\\{", "{\"kind\":null,"))).isInstanceOf(LineKind.Referenced.class);
-  }
-
-  @Test
-  void anAnnotationEventIdIsAUlidAndPythonsDollarAcceptsOneTrailingNewline() {
-    String ok = annotation("\"WP09\"", "{}");
-    assertThat(kindOf(ok.replace("01HXYZ0000000000000000000A", "01HXYZ0000000000000000000A\\n"))).satisfies(annotationOf("WP09"));
-    for (String bad : List.of("01hxyz0000000000000000000a", "01HXYZ", "01HXYZ0000000000000000000AA", "IIIIIIIIIIIIIIIIIIIIIIIIII", "LLLLLLLLLLLLLLLLLLLLLLLLLL", "OOOOOOOOOOOOOOOOOOOOOOOOOO", "UUUUUUUUUUUUUUUUUUUUUUUUUU", "01HXYZ0000000000000000000A\\n\\n")) {
-      assertThat(kindOf(ok.replace("01HXYZ0000000000000000000A", bad))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-    assertThat(kindOf(ok.replace("\"01HXYZ0000000000000000000A\"", "5"))).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    assertThat(kindOf(ok.replace("\"01HXYZ0000000000000000000A\"", "null"))).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-  }
-
-  @Test
-  void anAnnotationMissingARequiredKeyIsMalformed() {
-    String ok = annotation("\"WP09\"", "{}");
-    for (String key : List.of("actor", "at", "delta", "event_id", "wp_id")) {
-      String without = ok.replace("\"" + key + "\":", "\"" + key + "X\":");
-      assertThat(without).doesNotContain("\"" + key + "\":");
-      assertThat(kindOf(without)).as(key).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-  }
-
-  @Test
-  void anAnnotationActorMustBeAScalarOrAFullStructuredBinding() {
-    String ok = annotation("\"WP09\"", "{}");
-    String full = "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":\"d\"}";
-    assertThat(kindOf(ok.replace("\"claude\"", full))).satisfies(annotationOf("WP09"));
-    assertThat(kindOf(ok.replace("\"claude\"", "{\"role\":null,\"profile\":null,\"tool\":null,\"model\":null}"))).satisfies(annotationOf("WP09"));
-    assertThat(kindOf(ok.replace("\"claude\"", "5"))).satisfies(annotationOf("WP09"));
-    assertThat(kindOf(ok.replace("\"claude\"", "null"))).satisfies(annotationOf("WP09"));
-    for (String bad : List.of("{\"role\":\"a\"}", "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":\"d\",\"x\":\"e\"}", "{\"role\":1,\"profile\":\"b\",\"tool\":\"c\",\"model\":\"d\"}")) {
-      assertThat(kindOf(ok.replace("\"claude\"", bad))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-  }
-
-  /**
-   * {@code decode_actor} of spec-kitty-events 11.5.0 (#263): the four-key binding, or those four plus {@code profile_source}, which is one of
-   * {@code invocation}, {@code flag}, {@code agent_string}, {@code wp_frontmatter} or null, and null exactly when {@code profile} is null. The
-   * conformance fixtures {@code malformed-rows/profile-source-*} pin the same rows against the Python reference (#323).
-   */
-  @Test
-  void aStatusOrAnnotationActorMayCarryAProfileSourceFromTheClosedVocabularyAsDecodeActorAcceptsIt() {
-    String status = STATUS;
-    String annotation = annotation("\"WP09\"", "{}");
-    List<String> accepted = new java.util.ArrayList<>();
-    for (String source : List.of("invocation", "flag", "agent_string", "wp_frontmatter")) {
-      accepted.add("{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":\"" + source + "\"}");
-    }
-    accepted.add("{\"role\":\"a\",\"profile\":null,\"tool\":\"c\",\"model\":\"d\",\"profile_source\":null}");
-    for (String actor : accepted) {
-      assertThat(kindOf(status.replace("\"claude\"", actor))).as(actor).isInstanceOf(LineKind.Referenced.class);
-      assertThat(kindOf(annotation.replace("\"claude\"", actor))).as(actor).satisfies(annotationOf("WP09"));
-    }
-    assertThat(((LineKind.Referenced) kindOf(status.replace("\"claude\"", accepted.getFirst()))).event().actor()).isEqualTo(new Actor("c", "a", "b"));
-
-    List<String> refused =
-        List.of(
-            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":\"guessed\"}",
-            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":\"FLAG\"}",
-            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":null}",
-            "{\"role\":\"a\",\"profile\":null,\"tool\":\"c\",\"model\":null,\"profile_source\":\"flag\"}",
-            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":1}",
-            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"profile_source\":\"flag\"}",
-            "{\"role\":\"a\",\"profile\":\"b\",\"tool\":\"c\",\"model\":null,\"profile_source\":\"flag\",\"x\":null}");
-    for (String actor : refused) {
-      assertThat(kindOf(status.replace("\"claude\"", actor))).as(actor).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-      assertThat(kindOf(annotation.replace("\"claude\"", actor))).as(actor).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-  }
-
-  @Test
-  void anAnnotationDeltaIsValidatedLikeWPInnerStateDeltaFromDict() {
-    for (String ok : List.of("{}", "{\"subtasks\":{\"T001\":\"done\"}}", "{\"subtasks\":{\"T001\":\"finished\",\"T002\":\"drafted\"}}", "{\"subtasks\":null}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\",\"reason\":\"d\"}}", "{\"review\":null}", "{\"review\":{\"at\":null,\"actor\":null,\"wp_id\":null,\"reason\":null}}",
-        "{\"shell_pid\":12}", "{\"shell_pid\":\"12\"}", "{\"shell_pid\":\" +1_2 \"}", "{\"shell_pid\":1.5}", "{\"shell_pid\":true}", "{\"shell_pid\":null}", "{\"shell_pid\":\"\u0661\u0662\"}",
-        "{\"tracker_refs\":[\"a\"]}", "{\"tracker_refs\":\"ab\"}", "{\"tracker_refs\":{\"a\":1}}", "{\"tracker_refs_replace\":[]}", "{\"release_runtime_claim\":true}", "{\"release_runtime_claim\":false}", "{\"release_runtime_claim\":null}", "{\"agent\":5,\"role\":[1],\"model\":{\"a\":1}}", "{\"zzz\":1}")) {
-      assertThat(kindOf(annotation("\"WP09\"", ok))).as(ok).satisfies(annotationOf("WP09"));
-    }
-    // #382: a subtask status is an open name (open_state_name): any non-empty text with no whitespace or non-printable character
-    for (String bad : List.of("{\"subtasks\":{\"T001\":\"\"}}", "{\"subtasks\":{\"T001\":\"in review\"}}", "{\"subtasks\":{\"T001\":\"a\\u0007\"}}", "{\"subtasks\":{\"T001\":5}}", "{\"subtasks\":{\"T001\":null}}", "{\"subtasks\":[\"a\"]}", "{\"subtasks\":\"x\"}", "{\"review\":{}}", "{\"review\":{\"at\":\"a\",\"actor\":\"b\",\"wp_id\":\"c\"}}", "{\"review\":\"x\"}",
-        "{\"shell_pid\":\"abc\"}", "{\"shell_pid\":\"1__2\"}", "{\"shell_pid\":\"_12\"}", "{\"shell_pid\":\"\"}", "{\"shell_pid\":[]}", "{\"shell_pid\":{}}", "{\"shell_pid\":NaN}", "{\"shell_pid\":Infinity}",
-        "{\"tracker_refs\":5}", "{\"tracker_refs\":true}", "{\"tracker_refs_replace\":5}", "{\"tracker_refs\":1.5}", "5", "null", "[]", "\"x\"",
-        // #298 / #328: release_runtime_claim is a boolean or null; anything else is refused, not bool()-coerced.
-        "{\"release_runtime_claim\":\"no\"}", "{\"release_runtime_claim\":1}", "{\"release_runtime_claim\":0}", "{\"release_runtime_claim\":\"\"}")) {
-      assertThat(kindOf(annotation("\"WP09\"", bad))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-  }
-
-  @Test
-  void anAnnotationWithAnEventTypeKeyIsStillAnAnnotationBecauseTheKindIsReadFirst() {
-    assertThat(kindOf(withFirst(annotation("\"WP09\"", "{}"), "\"event_type\":\"MissionCreated\","))).satisfies(annotationOf("WP09"));
-    assertThat(kindOf(withFirst(annotation("\"WP09\"", "{}"), "\"event_name\":\"retrospective.x\","))).satisfies(annotationOf("WP09"));
-  }
-
-  // ---- evidence and review_result of a status row ------------------------------------------------------------------------
-
-  @Test
-  void anEvidenceValueIsValidatedOnlyWhenTruthyLikeStatusEventFromDict() {
-    String review = "{\"review\":{\"reviewer\":\"r\",\"verdict\":\"approved\",\"reference\":\"ref\"}";
-    for (String ok : List.of("null", "{}", "[]", "0", "\"\"", "false", review + "}", review + ",\"repos\":[{\"repo\":\"a\",\"branch\":\"b\",\"commit\":\"c\"}]}", review + ",\"repos\":[]}", review + ",\"repos\":{}}", review + ",\"repos\":\"\"}",
-        review + ",\"verification\":[{\"command\":\"c\",\"result\":\"pass\",\"summary\":\"s\"}]}")) {
-      assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"evidence\":" + ok))).as(ok).isInstanceOf(LineKind.Referenced.class);
-    }
-    for (String bad : List.of("\"x\"", "5", "true", "[1]", "{\"repos\":[]}", "{\"review\":null}", "{\"review\":\"x\"}", "{\"review\":{\"reviewer\":\"r\",\"verdict\":\"v\"}}", review + ",\"repos\":null}", review + ",\"repos\":[{\"repo\":\"a\",\"branch\":\"b\"}]}",
-        review + ",\"repos\":[\"abc\"]}", review + ",\"repos\":{\"a\":1}}", review + ",\"repos\":\"abc\"}", review + ",\"repos\":5}", review + ",\"verification\":[{\"command\":\"c\"}]}", review + ",\"verification\":null}")) {
-      assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"evidence\":" + bad))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-  }
-
-  @Test
-  void aReviewResultIsValidatedOnlyWhenTruthy() {
-    String ok = "{\"reviewer\":\"r\",\"verdict\":\"approved\",\"reference\":\"ref\"}";
-    for (String good : List.of("{}", ok, "{\"reviewer\":\"r\",\"verdict\":\"v\",\"reference\":\"x\",\"feedback_path\":\"p\"}", "null", "0", "[]")) {
-      assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"review_result\":" + good + ",\"evidence\":null"))).as(good).isInstanceOf(LineKind.Referenced.class);
-    }
-    for (String bad : List.of("{\"reviewer\":\"r\"}", "\"x\"", "5", "true", "[1]")) {
-      assertThat(kindOf(STATUS.replace("\"evidence\":null", "\"review_result\":" + bad + ",\"evidence\":null"))).as(bad).isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    }
-  }
-
-  // ---- plumbing ----------------------------------------------------------------------------------------------------------
 
   @Test
   void theDecoderIsAUtilityClass() throws Exception {

@@ -80,7 +80,6 @@ public final class OperationalFactReader {
       throw new Unreadable();
     }
     opaque(row.get("mission_id"));
-    opaque(row.get("mission_slug"));
     String wpId = identifier(row.get("wp_id"));
     if (!FactForm.instant(row.get("at"))) {
       throw new Unreadable();

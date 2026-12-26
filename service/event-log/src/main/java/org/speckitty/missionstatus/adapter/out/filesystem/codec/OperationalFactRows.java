@@ -30,11 +30,29 @@ final class OperationalFactRows {
 
   private OperationalFactRows() {}
 
+  /**
+   * The form the fact reader reads, from a row of the contract's {@code OperationalFactRow} (#436, FR-032): the {@code fact_type} and, on
+   * a progression outcome, the {@code definition} its {@code payload} carries are read beside the payload's other members, as the reader
+   * reads them until #436's WP04 replaces it. A row of another form is passed through, and the reader refuses it. A report keeps the row
+   * as written.
+   */
+  private static Map<String, Object> readerForm(Map<String, Object> row) {
+    if (!(row.get("payload") instanceof Map<?, ?> payload)) return row;
+    Map<String, Object> form = new LinkedHashMap<>(row);
+    Map<String, Object> members = new LinkedHashMap<>();
+    payload.forEach((name, value) -> {
+      if ("fact_type".equals(name) || "definition".equals(name)) form.put((String) name, value);
+      else members.put((String) name, value);
+    });
+    form.put("payload", members);
+    return form;
+  }
+
   /** An operational-fact row as read, or {@link MalformedReason#UNUSABLE_ROW} when the package's reader refuses it. */
   static LineKind classify(Map<String, Object> row) {
     OperationalFactReader.Read read;
     try {
-      read = OperationalFactReader.read(row);
+      read = OperationalFactReader.read(readerForm(row));
     } catch (OperationalFactReader.Unreadable refused) {
       return UNUSABLE_ROW;
     }
@@ -48,7 +66,7 @@ final class OperationalFactRows {
                   HistoryAnomaly.Reason.FACT_TYPE_UNKNOWN, read.eventId(), read.wpId(), read.factType(), null, null, Collections.unmodifiableMap(row), CanonicalKey.dumps(report))));
     }
     Map<String, Object> dict = new LinkedHashMap<>();
-    for (String key : List.of("kind", "event_id", "mission_id", "mission_slug", "wp_id", "at")) {
+    for (String key : List.of("kind", "event_id", "mission_id", "wp_id", "at")) {
       dict.put(key, row.get(key));
     }
     dict.put("actor", read.actor());
