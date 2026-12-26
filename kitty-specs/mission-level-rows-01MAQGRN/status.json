@@ -74,7 +74,10 @@
       "last_transition_at": "2026-12-26T01:35:08.595692+00:00",
       "model": "__resolved_model_absent__",
       "provider": "__resolved_provider_absent__",
-      "role": "implementer"
+      "role": "implementer",
+      "subtasks": {
+        "T009": "done"
+      }
     },
     "WP04": {
       "actor": "finalize-tasks",
