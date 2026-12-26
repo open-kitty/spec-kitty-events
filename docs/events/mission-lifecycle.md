@@ -37,14 +37,12 @@ occurrences its producer reports.
 | `MissionStarted` | `MissionStartedPayload` | The mission was started; carries `mission_id`, `mission_type` and the initial phase. |
 | `MissionCompleted` | `MissionCompletedPayload` | The mission was recorded as completed. |
 | `MissionCancelled` | `MissionCancelledPayload` | The mission was recorded as cancelled, with a reason. |
-| `MissionOriginBound` | `MissionOriginBoundPayload` | The mission is bound to its origin (e.g. an upstream reference). |
 | `PhaseEntered` | `PhaseEnteredPayload` | The mission entered a named phase. |
 | `ReviewRollback` | `ReviewRollbackPayload` | A review sent work back to a target phase. |
 | `MissionReopened` | `MissionReopenedPayload` | The mission was re-opened, with a reason and the cleared merge metadata. |
 | `FollowUpRecorded` | `FollowUpRecordedPayload` | A follow-up is recorded against the mission. |
 
-The nine mission-level types above make up `MISSION_EVENT_TYPES`
-(`MissionOriginBound` is defined as a type but is not a member of that frozenset).
+The nine mission-level types above make up `MISSION_EVENT_TYPES`.
 
 **No reducer (13.0.0).** Up to 12.x, `reduce_lifecycle_events` folded these
 events into a `ReducedMissionState` with a derived `MissionStatus`
@@ -75,14 +73,10 @@ it has no reducer of its own.
 | `PlanStarted` / `PlanCompleted` | `PlanStartedPayload` / `PlanCompletedPayload` | The plan artifact phase opens / closes. |
 | `TasksStarted` / `TasksCompleted` | `TasksStartedPayload` / `TasksCompletedPayload` | The tasks artifact phase opens / closes. |
 | `WPCreated` | `WPCreatedPayload` | A work package is created. |
-| `WPAssigned` | `WPAssignedPayload` | A work package is assigned. |
-| `HistoryAdded` | `HistoryAddedPayload` | A history entry is added to a work package. |
-| `ErrorLogged` | `ErrorLoggedPayload` | An error is logged against a work package. |
-| `DependencyResolved` | `DependencyResolvedPayload` | A work-package dependency is resolved. |
 
 The groupings are `PROJECT_LIFECYCLE_EVENT_TYPES` (`ProjectInitialized`),
 `ARTIFACT_LIFECYCLE_EVENT_TYPES` (the six Specify/Plan/Tasks types) and
-`WP_LIFECYCLE_EVENT_TYPES` (the five WP types); their union is
+`WP_LIFECYCLE_EVENT_TYPES` (`WPCreated` and `ReviewerSelfApproval`); their union is
 `CANONICAL_LIFECYCLE_EVENT_TYPES`. The artifact phases are enumerated by
 `ArtifactPhase` (`specify`, `plan`, `tasks`).
 

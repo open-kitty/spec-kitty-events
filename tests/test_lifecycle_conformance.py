@@ -21,10 +21,9 @@ _INVALID = [c for c in _CASES if not c.expected_valid]
 _FR008_TYPES = frozenset(
     {
         "MissionCreated", "MissionStarted", "MissionClosed", "MissionCompleted",
-        "MissionCancelled", "MissionOriginBound", "PhaseEntered", "ReviewRollback",
+        "MissionCancelled", "PhaseEntered", "ReviewRollback",
         "SpecifyStarted", "SpecifyCompleted", "PlanStarted", "PlanCompleted",
-        "TasksStarted", "TasksCompleted", "WPAssigned", "HistoryAdded",
-        "ErrorLogged", "DependencyResolved",
+        "TasksStarted", "TasksCompleted",
     }
 )  # fmt: skip
 

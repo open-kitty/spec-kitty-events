@@ -1472,84 +1472,12 @@
       "min_version": "3.0.0"
     },
     {
-      "id": "wp-assigned-valid",
-      "path": "events/valid/wp_assigned.json",
-      "expected_result": "valid",
-      "event_type": "WPAssigned",
-      "notes": "Canonical WPAssignedPayload with required fields.",
-      "min_version": "5.2.0"
-    },
-    {
-      "id": "build-registered-valid",
-      "path": "events/valid/build_registered.json",
-      "expected_result": "valid",
-      "event_type": "BuildRegistered",
-      "notes": "Canonical BuildRegisteredPayload with optional repo enrichment.",
-      "min_version": "5.2.0"
-    },
-    {
-      "id": "build-heartbeat-valid",
-      "path": "events/valid/build_heartbeat.json",
-      "expected_result": "valid",
-      "event_type": "BuildHeartbeat",
-      "notes": "Canonical BuildHeartbeatPayload with sync state vs remote.",
-      "min_version": "5.2.0"
-    },
-    {
       "id": "gate-passed-invalid-conclusion",
       "path": "events/invalid/gate_passed_invalid_conclusion.json",
       "expected_result": "invalid",
       "event_type": "GatePassed",
       "notes": "GatePassedPayload with conclusion='failure' (invalid for GatePassed)",
       "min_version": "2.0.0"
-    },
-    {
-      "id": "build-registered-invalid-empty-repo-slug",
-      "path": "events/invalid/build_registered_invalid_empty_repo_slug.json",
-      "expected_result": "invalid",
-      "event_type": "BuildRegistered",
-      "notes": "BuildRegisteredPayload with empty repo_slug (min_length=1)",
-      "min_version": "5.2.0"
-    },
-    {
-      "id": "build-heartbeat-invalid-negative-behind",
-      "path": "events/invalid/build_heartbeat_invalid_negative_behind.json",
-      "expected_result": "invalid",
-      "event_type": "BuildHeartbeat",
-      "notes": "BuildHeartbeatPayload with behind_remote=-1 (ge=0)",
-      "min_version": "5.2.0"
-    },
-    {
-      "id": "history-added-valid",
-      "path": "events/valid/history_added.json",
-      "expected_result": "valid",
-      "event_type": "HistoryAdded",
-      "notes": "Canonical HistoryAddedPayload with required fields.",
-      "min_version": "5.2.0"
-    },
-    {
-      "id": "error-logged-valid",
-      "path": "events/valid/error_logged.json",
-      "expected_result": "valid",
-      "event_type": "ErrorLogged",
-      "notes": "Canonical ErrorLoggedPayload with wp_id and agent_id populated.",
-      "min_version": "5.2.0"
-    },
-    {
-      "id": "dependency-resolved-valid",
-      "path": "events/valid/dependency_resolved.json",
-      "expected_result": "valid",
-      "event_type": "DependencyResolved",
-      "notes": "Canonical DependencyResolvedPayload (merged resolution).",
-      "min_version": "5.2.0"
-    },
-    {
-      "id": "mission-origin-bound-valid",
-      "path": "events/valid/mission_origin_bound.json",
-      "expected_result": "valid",
-      "event_type": "MissionOriginBound",
-      "notes": "Canonical MissionOriginBoundPayload binding a mission to a GitHub issue.",
-      "min_version": "5.2.0"
     },
     {
       "id": "class-taxonomy-envelope-strict-journal-valid-mission-started-with-slug",
@@ -2657,22 +2585,6 @@
       "min_version": "11.1.0"
     },
     {
-      "id": "lifecycle-mission-origin-bound-missing-mission-slug-invalid",
-      "path": "lifecycle/invalid/mission_origin_bound_missing_mission_slug.json",
-      "expected_result": "invalid",
-      "event_type": "MissionOriginBound",
-      "notes": "MissionOriginBound payload without required field mission_slug; refused by the payload model.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-mission-origin-bound-extra-key-invalid",
-      "path": "lifecycle/invalid/mission_origin_bound_extra_key.json",
-      "expected_result": "invalid",
-      "event_type": "MissionOriginBound",
-      "notes": "MissionOriginBound payload carrying an undeclared key; refused because the model forbids extra fields.",
-      "min_version": "11.1.0"
-    },
-    {
       "id": "lifecycle-phase-entered-missing-phase-name-invalid",
       "path": "lifecycle/invalid/phase_entered_missing_phase_name.json",
       "expected_result": "invalid",
@@ -2798,70 +2710,6 @@
       "expected_result": "invalid",
       "event_type": "TasksCompleted",
       "notes": "TasksCompleted payload carrying an undeclared key; refused because the model forbids extra fields.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-wp-assigned-missing-wp-id-invalid",
-      "path": "lifecycle/invalid/wp_assigned_missing_wp_id.json",
-      "expected_result": "invalid",
-      "event_type": "WPAssigned",
-      "notes": "WPAssigned payload without required field wp_id; refused by the payload model.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-wp-assigned-extra-key-invalid",
-      "path": "lifecycle/invalid/wp_assigned_extra_key.json",
-      "expected_result": "invalid",
-      "event_type": "WPAssigned",
-      "notes": "WPAssigned payload carrying an undeclared key; refused because the model forbids extra fields.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-history-added-missing-wp-id-invalid",
-      "path": "lifecycle/invalid/history_added_missing_wp_id.json",
-      "expected_result": "invalid",
-      "event_type": "HistoryAdded",
-      "notes": "HistoryAdded payload without required field wp_id; refused by the payload model.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-history-added-extra-key-invalid",
-      "path": "lifecycle/invalid/history_added_extra_key.json",
-      "expected_result": "invalid",
-      "event_type": "HistoryAdded",
-      "notes": "HistoryAdded payload carrying an undeclared key; refused because the model forbids extra fields.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-error-logged-missing-error-message-invalid",
-      "path": "lifecycle/invalid/error_logged_missing_error_message.json",
-      "expected_result": "invalid",
-      "event_type": "ErrorLogged",
-      "notes": "ErrorLogged payload without required field error_message; refused by the payload model.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-error-logged-extra-key-invalid",
-      "path": "lifecycle/invalid/error_logged_extra_key.json",
-      "expected_result": "invalid",
-      "event_type": "ErrorLogged",
-      "notes": "ErrorLogged payload carrying an undeclared key; refused because the model forbids extra fields.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-dependency-resolved-missing-wp-id-invalid",
-      "path": "lifecycle/invalid/dependency_resolved_missing_wp_id.json",
-      "expected_result": "invalid",
-      "event_type": "DependencyResolved",
-      "notes": "DependencyResolved payload without required field wp_id; refused by the payload model.",
-      "min_version": "11.1.0"
-    },
-    {
-      "id": "lifecycle-dependency-resolved-extra-key-invalid",
-      "path": "lifecycle/invalid/dependency_resolved_extra_key.json",
-      "expected_result": "invalid",
-      "event_type": "DependencyResolved",
-      "notes": "DependencyResolved payload carrying an undeclared key; refused because the model forbids extra fields.",
       "min_version": "11.1.0"
     },
     {
