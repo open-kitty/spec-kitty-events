@@ -7,10 +7,22 @@ description: >-
   targetBranch, createdAt) left the API with MissionIdentity, pending a storage-domain decision
   (Operator ruling of 25 December 2026, "The service's own storage"). This schema closes the result, so a
   record with any other property is invalid. The record members are served only when ledger is read:
-  the condition below holds each of them null when the log was not read (unreadable, events_12).
+  the condition below holds each of them null when the log was not read (unreadable, events_12). Likewise
+  missionPosition is null when the Mission's own ledger was not read (missionLedger unreadable or
+  unparseable).
 type: object
 allOf:
   - $ref: MissionHead.yaml
+  - if:
+      required:
+        - missionLedger
+      properties:
+        missionLedger:
+          const: read
+    else:
+      properties:
+        missionPosition:
+          const: null
 unevaluatedProperties: false
 if:
   required:

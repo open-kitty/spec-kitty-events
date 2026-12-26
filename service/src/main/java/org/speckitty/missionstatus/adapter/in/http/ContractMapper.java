@@ -6,6 +6,7 @@ import org.speckitty.missionstatus.adapter.in.http.model.MissionOverviewPage;
 import org.speckitty.missionstatus.adapter.in.http.model.PageInfo;
 import org.speckitty.missionstatus.adapter.in.http.model.StreamCursor;
 import org.speckitty.missionstatus.adapter.in.http.model.WorkPackageSummary;
+import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
 import org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState;
@@ -34,7 +35,16 @@ final class ContractMapper {
         item.wpTotal(),
         item.lastTransitionEventId(),
         item.transitionCount(),
-        item.streamCursor() == null ? null : new StreamCursor(item.streamCursor().offset(), item.streamCursor().invariant()));
+        item.streamCursor() == null ? null : new StreamCursor(item.streamCursor().offset(), item.streamCursor().invariant()),
+        org.speckitty.missionstatus.adapter.in.http.model.MissionOverview.MissionLedgerEnum.fromValue(item.missionLedger().wire()),
+        position(item.missionPosition()));
+  }
+
+  /** The position the Mission's own ledger records (spec-kitty-events#402), or null. */
+  static org.speckitty.missionstatus.adapter.in.http.model.MissionPosition position(MissionPosition position) {
+    return position == null ? null : new org.speckitty.missionstatus.adapter.in.http.model.MissionPosition(
+        org.speckitty.missionstatus.adapter.in.http.model.MissionPosition.StateEnum.fromValue(position.state().wire()), position.step(),
+        position.event(), position.eventId(), position.at());
   }
 
   static WorkPackageSummary workPackage(WorkPackageState wp) {

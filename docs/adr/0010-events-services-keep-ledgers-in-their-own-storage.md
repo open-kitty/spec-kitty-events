@@ -80,10 +80,12 @@ Mission's ledger is `<storage>/<mission_id>/status.events.jsonl`, and its lock t
 (`mission-status.storage-dir`, same default). Of the repository, the services read and write only the storage
 directory; the write service's own files (`binding.json`, `endpoint.json`, `service.lock`, `service.log`) are
 in its state directory (D-5), which Core's launcher places in the git common dir. Other subjects than work
-packages ([#402](https://github.com/open-kitty/spec-kitty-events/issues/402)) add rows to the same Mission
-ledger, and the subject of a row is checked in one place. (In the current implementation the layout is
-`LedgerLayout` and `LedgerLockPath`, and the subject check `RowSubject`; the decision is the layout and the
-single check, not the class names.)
+packages ([#402](https://github.com/open-kitty/spec-kitty-events/issues/402)) were foreseen here as rows of the
+same Mission ledger; #402 keeps them in a second ledger file of the Mission's folder instead (see
+[Amendment of 2026-12-26](#amendment-of-2026-12-26-a-second-ledger-file-for-mission-level-rows)). The subject
+of a row is checked in one place. (In the current implementation the layout is `LedgerLayout` and
+`LedgerLockPath`, and the subject check `RowSubject`; the decision is the layout and the single check, not the
+class names.)
 
 ### D-2: a Mission is addressed by its id alone
 
@@ -209,6 +211,35 @@ segment or pair counts, so a name in which such a word qualifies another (`token
 therefore not served, though it is no secret by shape. The member names of other recorded objects (a fact's
 payload, `policy_metadata`, a Mission-level row, whose members are not Core's `evidence`) are served as written,
 the writer's vocabulary.
+
+## Amendment of 2026-12-26: a second ledger file for Mission-level rows
+
+Written for [#402](https://github.com/open-kitty/spec-kitty-events/issues/402) (Mission-level rows through the
+ledger services, Operator rulings of 25 December 2026). D-1 foresaw other subjects as rows of the one Mission
+ledger; #402 instead gives the Mission's own rows (the package's 29 Mission-level `.v2` types: `MissionCreated`
+and the step-progression rows, and the further rows of a Mission's history of #427 and #428) a ledger file of
+their own, beside the status ledger in the same folder:
+
+- **The file.** `<storage>/<mission_id>/mission.events.jsonl` (`LedgerLayout.MISSION_LEDGER`), appended by the
+  write service's `POST /missions/{missionId}/mission-rows` only; the work-package routes never write it, and
+  that route never reads or writes `status.events.jsonl`. A Mission may hold either file, or both; a folder with
+  either is a Mission of the storage.
+- **Its lock.** `mission.events.jsonl.lock`, the same per-file rule of D-1 (`LedgerLockPath`): a Mission-level
+  write never waits for a work-package write of the same Mission, and the reverse. Its repair is the same
+  operation with `ledger: mission`, quarantining to `mission.events.jsonl.torn`.
+- **The same storage safety as the status ledger** (D-7): it lives in the Mission folder checked without following
+  a link, it is opened without following a final link, the append that creates it syncs the storage directory
+  first, and a replayed write syncs it as it stands before it is acknowledged.
+- **The read allowlist** gains `MISSION_LEDGER`, `<storage>/<mission_id>/mission.events.jsonl` (read and stat
+  only): the read service serves its rows on `GET /missions/{missionId}/history` and its last move as
+  `missionPosition`. `GET /events` does not carry it yet
+  ([#425](https://github.com/open-kitty/spec-kitty-events/issues/425)).
+- **Ids and keys are per ledger.** D-4's minting and `Idempotency-Key` apply to each file on its own: ids
+  increase within one ledger, and a key names one write in one ledger, so a key sent to the Mission-level
+  route never replays a work-package write and the reverse.
+- **One rule for a line of it.** Both services read a line of the file by `MissionLedgerLine` (`domain-model`):
+  a Mission-level row of the Mission, or a refusal (`LEDGER_UNPARSEABLE` on a write, `ledger_unparseable` on a
+  read).
 
 ## Consequences
 

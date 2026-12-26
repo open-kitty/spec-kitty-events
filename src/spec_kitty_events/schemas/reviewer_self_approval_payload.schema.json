@@ -1,9 +1,25 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/reviewer_self_approval_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for ``ReviewerSelfApproval`` events.\n\nRecords that a work-package's implementing actor fell back to\nself-approving their own work because the intended reviewer was\nunavailable. The event is an auditable fact about the review-gate\nfallback; ``fallback_approved`` captures whether the self-approval was\nactually taken.\n\nThis mirrors the already-committed producer-contract row\n(``producer_contract/fixtures/rows/valid/wp.reviewer.selfapproved.v1.json``\n``data`` object) and core's ``emit`` site\n(``spec-kitty/src/specify_cli/status/lifecycle_events.py``). The field set\nis read from core, never imported (mirror-not-depend); the lifecycle model\nstays self-contained, ``frozen`` and ``extra=\"forbid\"`` like its peers.",
+  "description": "Typed payload for ``ReviewerSelfApproval`` events.\n\nRecords that a work-package's implementing actor fell back to\nself-approving their own work because the intended reviewer was\nunavailable. The event is an auditable fact about the review-gate\nfallback; ``fallback_approved`` captures whether the self-approval was\nactually taken.\n\nThis mirrors the already-committed producer-contract row\n(``producer_contract/fixtures/rows/valid/wp.reviewer.selfapproved.v2.json``\n``data`` object) and core's ``emit`` site\n(``spec-kitty/src/specify_cli/status/lifecycle_events.py``). The field set\nis read from core, never imported (mirror-not-depend); the lifecycle model\nstays self-contained, ``frozen`` and ``extra=\"forbid\"`` like its peers.\n\nSince 13.0.0 (#402) the row names its Mission (``mission_id``, a ULID) and carries\n``definition``; a row without them was written for Events 12. Its subject stays the\nwork package (``wp_id``).",
   "properties": {
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
     "failure_reason": {
       "description": "Why the review fell back to self-approval.",
       "minLength": 1,
@@ -27,6 +43,13 @@
       "title": "Intended Reviewer",
       "type": "string"
     },
+    "mission_id": {
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (required since 13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
+    },
     "mission_slug": {
       "description": "Human handle for the mission.",
       "minLength": 1,
@@ -47,7 +70,9 @@
     }
   },
   "required": [
+    "mission_id",
     "mission_slug",
+    "definition",
     "wp_id",
     "implementing_actor",
     "intended_reviewer",

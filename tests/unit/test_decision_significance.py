@@ -31,6 +31,13 @@ HUM: Dict[str, Any] = {"actor_type": "human", "actor_id": "user-1"}
 LLM: Dict[str, Any] = {"actor_type": "llm", "actor_id": "agent-1"}
 
 
+#: A Mission-level row names its Mission and carries its definition (13.0.0, #402, #428).
+_MISSION: Dict[str, Any] = {
+    "mission_id": "01KTESTM1SS10N1D0000000000",
+    "definition": {"marker": "ungoverned"},
+}
+
+
 def _snapshot(**kw: Any) -> Dict[str, Any]:
     base: Dict[str, Any] = {
         "step_id": "plan",
@@ -47,6 +54,7 @@ def _snapshot(**kw: Any) -> Dict[str, Any]:
 
 def _se(**kw: Any) -> Dict[str, Any]:
     base: Dict[str, Any] = {
+        **_MISSION,
         "run_id": "r1",
         "decision_id": "d1",
         "step_id": "s1",
@@ -61,6 +69,7 @@ def _se(**kw: Any) -> Dict[str, Any]:
 
 def _to(**kw: Any) -> Dict[str, Any]:
     base: Dict[str, Any] = {
+        **_MISSION,
         "run_id": "r1",
         "decision_id": "d1",
         "step_id": "s1",

@@ -19,9 +19,11 @@ files:
   - MissionHead.yaml
   - MissionHistory.yaml
   - MissionId.yaml
+  - MissionLedgerState.yaml
   - MissionLevelEvent.yaml
   - MissionOverview.yaml
   - MissionOverviewPage.yaml
+  - MissionPosition.yaml
   - OperationalFactEvent.yaml
   - OperationalFactRecordHead.yaml
   - PageCursorRefusal.yaml

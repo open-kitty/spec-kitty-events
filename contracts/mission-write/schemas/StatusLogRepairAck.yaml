@@ -1,17 +1,32 @@
 title: StatusLogRepairAck
 description: >-
-  The outcome of an explicit status-log repair. repaired is true if and only if action is not none.
+  The outcome of an explicit status-log repair of the ledger it names (ledger). repaired is true if and only if action is not none.
   movedBytes is greater than 0 only for quarantined. quarantinedFile is non-null if and only if
-  action is quarantined, and is always a fixed file name, never a host path.
+  action is quarantined, and is always a fixed file name, never a host path: the quarantine file of
+  the ledger the request named.
 type: object
 additionalProperties: false
 required:
+  - ledger
   - repaired
   - action
   - movedBytes
   - quarantinedFile
   - readableAfterRepair
 properties:
+  ledger:
+    type: string
+    enum:
+      - status
+      - mission
+    description: >-
+      The ledger the repair acted on, echoed from the request (spec-kitty-events#402): status, the
+      Mission's status log (also when the request named none), or mission, its own ledger of
+      Mission-level rows. The other members describe this ledger only.
+    x-derived:
+      rule: The request's ledger, or status when it names none.
+      inputs:
+        - StatusLogRepairRequest.ledger
   repaired:
     type: boolean
     description: True if and only if the repair changed the log; equivalent to action not being none.
@@ -42,17 +57,25 @@ properties:
     type:
       - string
       - 'null'
-    pattern: '^status\.events\.jsonl\.torn$'
-    description: The fixed quarantine file name when action is quarantined; null otherwise, never a host path.
+    pattern: '^(status|mission)\.events\.jsonl\.torn$'
+    description: >-
+      The fixed quarantine file name when action is quarantined (status.events.jsonl.torn for the
+      status log, mission.events.jsonl.torn for the Mission's own ledger); null otherwise, never a
+      host path.
     x-derived:
-      rule: Return status.events.jsonl.torn exactly when action is quarantined, and null otherwise.
+      rule: >-
+        Return <ledger file>.torn of the ledger the request named exactly when action is quarantined,
+        and null otherwise.
       inputs:
         - action
   readableAfterRepair:
     type: boolean
     description: Whether the log left by the repair decodes and folds as the next write would fold it.
     x-derived:
-      rule: Decode and fold the log selected by the repair context after applying action, as the next write does.
+      rule: >-
+        Decode and fold the log selected by the repair context after applying action, as the next write
+        does; for the Mission's own ledger, read it by the rule both services apply to it (every
+        complete line a Mission-level row of the Mission).
       inputs:
         - StatusLogRepairRequest.context
         - action

@@ -1,8 +1,8 @@
 {
   "class": "producer_row_invalid",
   "expected": "invalid",
-  "type": "org.open-kitty.mission.created.v1",
-  "base": "mission.created.v1.unresolved_mission",
+  "type": "org.open-kitty.mission.created.v2",
+  "base": "mission.created.v2",
   "violation": "missionid_forbidden",
   "expected_error_path": "",
   "expected_keyword": "not",
@@ -10,17 +10,17 @@
     "specversion": "1.0",
     "id": "01J0000000000000000000F008",
     "source": "/spec-kitty/projects/5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11",
-    "type": "org.open-kitty.mission.created.v1",
+    "type": "org.open-kitty.mission.created.v2",
     "time": "2026-01-01T00:00:00+00:00",
     "datacontenttype": "application/json",
-    "dataschema": "urn:org.open-kitty:schema:mission.created.v1",
+    "dataschema": "urn:org.open-kitty:schema:mission.created.v2",
     "schemaversion": "4.0.0",
     "lamportclock": 8,
     "nodeid": "0123456789ab",
     "subject": "041-reducer-unification",
     "missionslug": "041-reducer-unification",
     "data": {
-      "mission_id": null,
+      "mission_id": "01J0000000000000000000MSN1",
       "mission_slug": "041-reducer-unification",
       "mission_number": null,
       "mission_type": "software-dev",
@@ -30,9 +30,13 @@
       "friendly_name": "Reducer unification",
       "purpose_tldr": "Unify the reducers.",
       "purpose_context": "Two reducers ship today.",
-      "created_at": "2026-01-01T00:00:00+00:00"
+      "created_at": "2026-01-01T00:00:00+00:00",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      }
     },
     "missionid": "01J0000000000000000000MSN1"
   },
-  "notes": "The project-scoped fallback has no missionid."
+  "notes": "A project-scoped source carries no missionid; for a Mission-level row (which requires missionid, #402) a project source is refused either way."
 }

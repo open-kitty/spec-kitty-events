@@ -129,7 +129,7 @@
     },
     "DecisionPointResolvedInterviewPayload": {
       "additionalProperties": false,
-      "description": "Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0).",
+      "description": "Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0).\n\n#402 (#427) extends the same ``v2``: the row names its Mission (``mission_id``, a ULID) and\ncarries ``definition``; a row without them was written for Events 12.",
       "properties": {
         "actual_participants": {
           "items": {
@@ -153,20 +153,28 @@
           "title": "Decision Point Id",
           "type": "string"
         },
-        "final_answer": {
+        "definition": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/MissionDefinitionReference"
             },
             {
-              "type": "null"
+              "$ref": "#/$defs/MissionDefinitionMarker"
             }
           ],
-          "default": null,
-          "title": "Final Answer"
+          "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+          "title": "Definition"
+        },
+        "final_answer": {
+          "description": "The answer the decision resolved to",
+          "minLength": 1,
+          "title": "Final Answer",
+          "type": "string"
         },
         "mission_id": {
+          "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
           "minLength": 1,
+          "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
           "title": "Mission Id",
           "type": "string"
         },
@@ -234,7 +242,10 @@
           "default": null
         },
         "terminal_outcome": {
-          "$ref": "#/$defs/TerminalOutcome"
+          "const": "resolved",
+          "description": "Always resolved (13.0.0, #428): a deferral or a cancellation is its own row, DecisionPointDeferred or DecisionPointCanceled",
+          "title": "Terminal Outcome",
+          "type": "string"
         }
       },
       "required": [
@@ -244,7 +255,9 @@
         "run_id",
         "mission_slug",
         "mission_type",
+        "definition",
         "terminal_outcome",
+        "final_answer",
         "resolved_by",
         "state_entered_at",
         "recorded_at"
@@ -252,6 +265,8 @@
       "title": "DecisionPointResolvedInterviewPayload",
       "type": "object"
     },
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
     "ParticipantIdentity": {
       "description": "A participant in a decision, scoped to its Mission.\n\nUnknown members are ignored rather than refused, so a row that carries\nmembers this model no longer names still reads (13.0.0, #421).",
       "properties": {
@@ -347,16 +362,6 @@
         "mission_owner_override"
       ],
       "title": "SummarySource",
-      "type": "string"
-    },
-    "TerminalOutcome": {
-      "description": "Terminal resolution outcome for a decision point.",
-      "enum": [
-        "resolved",
-        "deferred",
-        "canceled"
-      ],
-      "title": "TerminalOutcome",
       "type": "string"
     }
   },

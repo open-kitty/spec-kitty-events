@@ -181,7 +181,10 @@ def legacy_row_form_schema(type_or_name: str) -> Dict[str, Any]:
     shape's constants go back into the one object, a data member the lifted actor replaces
     is removed, and the data schema's ``allOf`` conditions are kept.
     For a ``payload_envelope`` shape (lifecycle, decision and run-journal rows) the data
-    schema becomes the ``payload`` member of the shape's envelope.
+    schema becomes the ``payload`` member of the shape's envelope, except the data members
+    the entry names in ``legacy.data_members``: those are optional members of the envelope,
+    beside ``event_id``, with their data schema (the Mission-level rows' ``idempotency_key``,
+    which the Events write service stores in the row; #418, #402), and not of the payload.
 
     Raises:
         RegistryError: If the type is unregistered or has no CLI legacy form (a type read
@@ -232,6 +235,11 @@ def legacy_row_form_schema(type_or_name: str) -> Dict[str, Any]:
         "type": "string",
         "const": legacy["discriminator_value"],
     }
+    for name in legacy.get("data_members", []):
+        # a data member the persisted line carries in its envelope, never in its payload
+        if name in data.get("required", []):
+            raise RegistryError(f"an envelope data member must be optional: {name!r}")
+        members[name] = data["properties"].pop(name)
     members[shape["payload_member"]] = data
     return {
         **meta,

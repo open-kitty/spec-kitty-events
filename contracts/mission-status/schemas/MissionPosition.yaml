@@ -1,0 +1,66 @@
+title: MissionPosition
+description: >-
+  Where a Mission's own ledger records it (spec-kitty-events#402): the position its last
+  position-moving row records, as written, read from the Mission's ledger of Mission-level rows and
+  never from its work packages. Exactly two row types move it: NextStepIssued puts the Mission at its
+  step_id (state at), and MissionRunCompleted records that it ended from its from_step (state ended).
+  A record, not a status: Events derives no next action, legality or completion from it, and knows no
+  step graph. A later move after an end is recorded like any other and is the position. An ended
+  position still counts as the step it ended from: the write service checks the next move's
+  from_step against step whether state is at or ended. This is ruled semantics (Operator, 25 and 26
+  December 2026; option (a), agreed with Core S1b), with no reserved step value for the end.
+type: object
+additionalProperties: false
+required:
+  - state
+  - step
+  - event
+  - eventId
+  - at
+properties:
+  state:
+    type: string
+    enum:
+      - at
+      - ended
+    description: at for a NextStepIssued, ended for a MissionRunCompleted.
+    x-derived:
+      rule: The event_type of the last position-moving row of the Mission's ledger.
+      inputs:
+        - path: src/spec_kitty_events/mission_next.py
+          symbol: NextStepIssuedPayload
+  step:
+    type:
+      - string
+      - 'null'
+    description: >-
+      The step: a NextStepIssued's step_id, or the from_step a MissionRunCompleted ended from (never
+      null in the row: a Mission always ends from a step, Operator ruling of 2026-12-26). A value shaped
+      like a host path, an address or a secret is served as null.
+    x-source:
+      path: src/spec_kitty_events/mission_next.py
+      symbol: NextStepIssuedPayload.step_id
+  event:
+    type:
+      - string
+      - 'null'
+    description: The row's event, the trigger of the move, as written (null only when not servable).
+    x-source:
+      path: src/spec_kitty_events/mission_next.py
+      symbol: NextStepIssuedPayload.event
+  eventId:
+    type:
+      - string
+      - 'null'
+    description: The event_id of the row that set the position; null when it is not a ULID.
+    x-source:
+      path: src/spec_kitty_events/mission_next.py
+      symbol: event_id
+  at:
+    type:
+      - string
+      - 'null'
+    description: The row's timestamp, as written.
+    x-source:
+      path: src/spec_kitty_events/mission_next.py
+      symbol: timestamp

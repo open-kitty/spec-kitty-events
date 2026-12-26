@@ -8,6 +8,7 @@ payloads (Opened/Discussing/Resolved) and Overridden extension.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Callable, Union
 
 import pytest
 from pydantic import ValidationError
@@ -35,6 +36,8 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointOverriddenPayload,
     DecisionPointResolvedAdrPayload,
     DecisionPointResolvedInterviewPayload,
+    DecisionPointDeferredPayload,
+    DecisionPointCanceledPayload,
     DecisionPointResolvedPayload,
 )
 
@@ -57,9 +60,11 @@ class TestConstants:
                 "DecisionPointDiscussing",
                 "DecisionPointResolved",
                 "DecisionPointOverridden",
+                "DecisionPointDeferred",
+                "DecisionPointCanceled",
             }
         )
-        assert len(DECISION_POINT_EVENT_TYPES) == 4
+        assert len(DECISION_POINT_EVENT_TYPES) == 6
 
     def test_schema_version(self) -> None:
         assert DECISIONPOINT_SCHEMA_VERSION == "3.0.0"
@@ -118,12 +123,17 @@ def _valid_payload_dict() -> dict:
     return d
 
 
+_MISSION_ID = "01J0000000000000000000MSN1"
+_DEFINITION = {"marker": "ungoverned"}
+
+
 def _valid_interview_opened_dict() -> dict:
     """Return a valid interview-origin Opened payload dict."""
     return {
         "origin_surface": "planning_interview",
         "decision_point_id": "dp-001",
-        "mission_id": "m-001",
+        "mission_id": _MISSION_ID,
+        "definition": _DEFINITION,
         "run_id": "run-001",
         "mission_slug": "mission-x",
         "mission_type": "software-dev",
@@ -406,7 +416,8 @@ def _valid_resolved_interview_base() -> dict:
     return {
         "origin_surface": "planning_interview",
         "decision_point_id": "dp-001",
-        "mission_id": "m-001",
+        "mission_id": _MISSION_ID,
+        "definition": _DEFINITION,
         "run_id": "run-001",
         "mission_slug": "mission-x",
         "mission_type": "software-dev",
@@ -445,33 +456,24 @@ class TestResolvedDiscriminatedUnion:
         assert payload.other_answer is True
         assert payload.final_answer == "Custom free-form answer"
 
-    def test_interview_deferred_outcome_succeeds(self) -> None:
+    @pytest.mark.parametrize("outcome", ["deferred", "canceled"])
+    def test_a_deferral_or_cancellation_is_no_resolved_row(self, outcome: str) -> None:
+        # 13.0.0 (#428): decision.resolved.v2 means resolved only; a deferral or a
+        # cancellation is its own row (DecisionPointDeferred, DecisionPointCanceled)
         data = {
             **_valid_resolved_interview_base(),
-            "terminal_outcome": "deferred",
+            "terminal_outcome": outcome,
             "rationale": "Need more info before deciding",
         }
-        payload = DecisionPointResolvedInterviewPayload.model_validate(data)
-        assert payload.terminal_outcome == TerminalOutcome.DEFERRED
-        assert payload.final_answer is None
-        assert payload.rationale == "Need more info before deciding"
-
-    def test_interview_canceled_outcome_succeeds(self) -> None:
-        data = {
-            **_valid_resolved_interview_base(),
-            "terminal_outcome": "canceled",
-            "rationale": "Decision no longer relevant",
-        }
-        payload = DecisionPointResolvedInterviewPayload.model_validate(data)
-        assert payload.terminal_outcome == TerminalOutcome.CANCELED
-        assert payload.final_answer is None
+        with pytest.raises(ValidationError, match="terminal_outcome"):
+            DecisionPointResolvedInterviewPayload.model_validate(data)
 
     # Cross-field validator (exhaustive)
 
     def test_resolved_without_final_answer_fails(self) -> None:
         """terminal=resolved requires final_answer."""
         data = {**_valid_resolved_interview_base(), "terminal_outcome": "resolved"}
-        with pytest.raises(ValidationError, match="final_answer is required"):
+        with pytest.raises(ValidationError, match="final_answer\n  Field required"):
             DecisionPointResolvedInterviewPayload.model_validate(data)
 
     def test_resolved_with_empty_final_answer_fails(self) -> None:
@@ -481,46 +483,7 @@ class TestResolvedDiscriminatedUnion:
             "terminal_outcome": "resolved",
             "final_answer": "",
         }
-        with pytest.raises(ValidationError, match="final_answer is required"):
-            DecisionPointResolvedInterviewPayload.model_validate(data)
-
-    def test_deferred_with_final_answer_fails(self) -> None:
-        """terminal=deferred must NOT have final_answer."""
-        data = {
-            **_valid_resolved_interview_base(),
-            "terminal_outcome": "deferred",
-            "final_answer": "some answer",
-            "rationale": "reason",
-        }
-        with pytest.raises(ValidationError, match="final_answer must be absent"):
-            DecisionPointResolvedInterviewPayload.model_validate(data)
-
-    def test_canceled_without_rationale_fails(self) -> None:
-        """terminal=canceled requires rationale."""
-        data = {**_valid_resolved_interview_base(), "terminal_outcome": "canceled"}
-        with pytest.raises(ValidationError, match="rationale is required"):
-            DecisionPointResolvedInterviewPayload.model_validate(data)
-
-    def test_deferred_with_other_answer_true_fails(self) -> None:
-        """terminal=deferred must have other_answer=False."""
-        data = {
-            **_valid_resolved_interview_base(),
-            "terminal_outcome": "deferred",
-            "rationale": "reason",
-            "other_answer": True,
-        }
-        with pytest.raises(ValidationError, match="other_answer must be False"):
-            DecisionPointResolvedInterviewPayload.model_validate(data)
-
-    def test_canceled_with_other_answer_true_fails(self) -> None:
-        """terminal=canceled must have other_answer=False."""
-        data = {
-            **_valid_resolved_interview_base(),
-            "terminal_outcome": "canceled",
-            "rationale": "reason",
-            "other_answer": True,
-        }
-        with pytest.raises(ValidationError, match="other_answer must be False"):
+        with pytest.raises(ValidationError, match="final_answer\n  String should have at least 1"):
             DecisionPointResolvedInterviewPayload.model_validate(data)
 
 
@@ -552,3 +515,156 @@ class TestOverriddenPayload:
         data["origin_surface"] = "invalid_value"
         with pytest.raises(ValidationError):
             DecisionPointOverriddenPayload.model_validate(data)
+
+
+# ── #402 (#427): the interview Opened and Resolved rows name their Mission and carry definition ──
+
+_InterviewRow = Union[DecisionPointOpenedInterviewPayload, DecisionPointResolvedInterviewPayload]
+
+
+def _resolved_interview_resolved() -> dict:
+    return {**_valid_resolved_interview_base(), "terminal_outcome": "resolved", "final_answer": "A"}
+
+
+def _validate_interview(data: dict) -> _InterviewRow:
+    if "question" in data:
+        return DecisionPointOpenedInterviewPayload.model_validate(data)
+    return DecisionPointResolvedInterviewPayload.model_validate(data)
+
+
+@pytest.mark.parametrize("base", [_valid_interview_opened_dict, _resolved_interview_resolved])
+class TestInterviewRowsAreMissionLevel:
+    def test_definition_is_required(self, base: Callable[[], dict]) -> None:
+        data = base()
+        del data["definition"]
+        with pytest.raises(ValidationError, match="definition"):
+            _validate_interview(data)
+
+    def test_mission_id_is_a_ulid(self, base: Callable[[], dict]) -> None:
+        for bad in ("m-001", None, "01J0000000000000000000MSNI"):
+            with pytest.raises(ValidationError, match="mission_id"):
+                _validate_interview(dict(base(), mission_id=bad))
+
+    def test_a_reference_or_a_marker_is_accepted(self, base: Callable[[], dict]) -> None:
+        reference = {"definition_ref": "evidence-review", "revision": "sha256:" + "0" * 64}
+        for definition in (reference, {"marker": "user-defined", "label": "house checklist"}):
+            row = _validate_interview(dict(base(), definition=definition))
+            assert row.model_dump(mode="json")["definition"] == definition
+
+
+# ── #428: a deferral and a cancellation are their own rows (Core S1b's shape) ──
+
+
+def _closed(by: str) -> dict:
+    return {
+        "decision_point_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+        "origin_surface": "planning_interview",
+        "mission_id": _MISSION_ID,
+        "run_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+        "mission_slug": "authored-states",
+        "mission_type": "software-dev",
+        "definition": _DEFINITION,
+        "rationale": "Waits for the Events 13.0.0 release",
+        by: "claude",
+        "state_entered_at": _NOW.isoformat(),
+        "recorded_at": _NOW.isoformat(),
+    }
+
+
+_CLOSED = [
+    (DecisionPointDeferredPayload, "deferred_by"),
+    (DecisionPointCanceledPayload, "canceled_by"),
+]
+
+
+@pytest.mark.parametrize("model, by", _CLOSED)
+class TestDeferredAndCanceled:
+    def test_the_s1b_row_validates(self, model: type, by: str) -> None:
+        assert getattr(model.model_validate(_closed(by)), by) == "claude"
+
+    @pytest.mark.parametrize(
+        "member", ["definition", "mission_id", "decision_point_id", "rationale", "recorded_at"]
+    )
+    def test_a_required_member_is_required(self, model: type, by: str, member: str) -> None:
+        data = _closed(by)
+        del data[member]
+        with pytest.raises(ValidationError, match=member):
+            model.model_validate(data)
+
+    def test_the_actor_is_required(self, model: type, by: str) -> None:
+        data = _closed(by)
+        del data[by]
+        with pytest.raises(ValidationError, match=by):
+            model.model_validate(data)
+
+    def test_rationale_is_never_empty_and_mission_id_is_a_ulid(self, model: type, by: str) -> None:
+        with pytest.raises(ValidationError, match="rationale"):
+            model.model_validate(dict(_closed(by), rationale=""))
+        with pytest.raises(ValidationError, match="mission_id"):
+            model.model_validate(dict(_closed(by), mission_id="authored-states"))
+
+    @pytest.mark.parametrize(
+        "member",
+        [
+            "deferred_until",
+            "summary",
+            "actual_participants",
+            "closure_message",
+            "terminal_outcome",
+            "final_answer",
+        ],
+    )
+    def test_no_outcome_or_widening_member(self, model: type, by: str, member: str) -> None:
+        with pytest.raises(ValidationError, match=member):
+            model.model_validate(dict(_closed(by), **{member: None}))
+
+
+# ── #402: a Mission-level decision row's times have the persisted form's RFC 3339 shape ──
+
+_MISSION_LEVEL_DECISION_ROWS: list[Callable[[], dict]] = [
+    _valid_interview_opened_dict,
+    _resolved_interview_resolved,
+    lambda: _closed("deferred_by"),
+    lambda: _closed("canceled_by"),
+]
+
+
+def _validate_mission_level(data: dict) -> object:
+    if "deferred_by" in data:
+        return DecisionPointDeferredPayload.model_validate(data)
+    if "canceled_by" in data:
+        return DecisionPointCanceledPayload.model_validate(data)
+    return _validate_interview(data)
+
+
+@pytest.mark.parametrize("base", _MISSION_LEVEL_DECISION_ROWS)
+@pytest.mark.parametrize("member", ["state_entered_at", "recorded_at"])
+class TestMissionLevelDecisionTimes:
+    """The model refuses what the data schema's date-time pattern refuses (squad finding on #428):
+    pydantic alone would take a date, a naive time or epoch seconds."""
+
+    @pytest.mark.parametrize(
+        "value",
+        ["2026-01-01T00:00:00Z", "2026-01-01t00:00:00.123456789+02:00", _NOW],
+    )
+    def test_an_rfc_3339_time_is_accepted(
+        self, base: Callable[[], dict], member: str, value: object
+    ) -> None:
+        _validate_mission_level(dict(base(), **{member: value}))
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "2026-01-01",
+            "2026-01-01T00:00:00",
+            "2026-01-01 00:00:00+00:00",
+            "2026-01-01T00:00:00Z\n",
+            1767225600,
+            datetime(2026, 1, 1),
+        ],
+    )
+    def test_anything_else_is_refused(
+        self, base: Callable[[], dict], member: str, value: object
+    ) -> None:
+        with pytest.raises(ValidationError, match=member):
+            _validate_mission_level(dict(base(), **{member: value}))

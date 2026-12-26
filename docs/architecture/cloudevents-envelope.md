@@ -2,7 +2,7 @@
 title: CloudEvents envelope design
 description: 'CloudEvents 1.0 envelope design: field mapping from the 3.0.0 envelope and status-diary row, the upcaster contract, and a phased rollout.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -166,6 +166,43 @@ a new type; and because 13.0.0 reads no Events 12 row (#396), `v1` was removed f
 registry in the same release rather than kept beside `v2` (ADR 0001, amendment of 2026-12-25;
 rows of `v1` are read with a 12.x release).
 
+The Mission-level rows (`mission.created` and the run-journal types `run.started`,
+`run.step.issued`, `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered`,
+`run.completed`) moved to `.v2` in 13.0.0 by the same rule and ruling (#402): their `data`
+requires a non-null `mission_id` and a `definition` (a reference or a declared marker), and the
+two moves record `from_step` and `event`. Their data schemas are derived from the payload models
+(`scripts/generate_mission_row_data_schemas.py`). A row of one of them without `definition` is
+not mapped (`EVENTS_12_LOG`), as a lane row is not. Their payload `mission_id` is lifted to
+`missionid` and kept in `data` (`keep_in_data`), and they require `missionid`: such a row names
+its Mission, no project-scoped fallback applies, and a disagreeing context or aggregate is
+`MISSION_ID_CONFLICT`.
+
+The ten lifecycle-envelope rows of a Mission's history (`mission.specify.started`,
+`mission.specify.completed`, `mission.plan.started`, `mission.plan.completed`,
+`mission.tasks.started`, `mission.tasks.completed`, `wp.created`, `wp.reviewer.selfapproved`,
+`mission.reopened`, `mission.followup.recorded`) followed on 26 December 2026 (#402, #427): `.v2`,
+`data` requiring `definition` and a ULID `mission_id`, the same lift, the same `missionid`
+requirement. `wp.created.v2` and `wp.reviewer.selfapproved.v2` keep the work package as their
+`subject`.
+
+The decision-envelope rows Core writes (`decision.opened`, replacing `.v1` with `.v2`, and the
+same `decision.resolved.v2` that #421 minted) followed with #428 (#402, #427): `data` requires
+`definition` and a ULID `mission_id`, and the payload `mission_id` is lifted to `missionid` and
+required. The decision envelope carries no aggregate, so before 13.0.0 a decision row's Mission came
+from the context alone; now it comes from the row, and a disagreeing context is
+`MISSION_ID_CONFLICT`. A stored `DecisionPointResolved` (or `DecisionPointOpened`) row without
+`definition`, as Core wrote it, is not mapped (`EVENTS_12_LOG`). The same change registers
+`decision.deferred.v2` and `decision.canceled.v2` (until then deferred kinds, passed through
+unmapped): a deferral and a cancellation are their own rows, and `decision.resolved.v2`'s
+`terminal_outcome` takes only `resolved`, one representation per fact.
+
+Eight more Mission-scope types followed with #428 by the same rule (Operator ruling of 26 December
+2026, "Bring into #428"): `run.significance.evaluated`, `run.decision.timeoutexpired` and
+`run.decision.denied` (run journal), and `mission.started`, `mission.closed`, `mission.completed`,
+`mission.cancelled` and `mission.phase.entered`, which were read from the 3.0.0 transport envelope
+only and now also have the lifecycle envelope as their persisted form. 29 Mission-level types are
+`.v2`; none of the further 22 moves the Mission's position.
+
 ## 4. Attribute mapping: diary row `StatusEvent` (shape B)
 
 All fifteen fields (checked against `StatusEvent`). The diary row has no envelope-level
@@ -260,9 +297,18 @@ question 1 (option C):
   an entry later is additive and moves that type from pass-through to mapped.
 - `.vN` is the payload major. A payload change that would make a previously valid `data`
   invalid is a new type with `.v(N+1)`; the old type is kept and still validates its
-  rows (except where the package no longer reads the old type's rows: `lane.transitioned.v1`
-  was removed in 13.0.0, ADR 0001 amendment of 2026-12-25, and `decision.resolved.v1` was replaced
-  by `decision.resolved.v2` in 13.0.0, ADR 0001 amendment of 2026-12-26). Confirmed in ADR 0001 ("Further choices", 2026-10-27); it deliberately replaces the versioning contract's rule that changing or
+  rows (except where the package no longer reads the old type's rows. In 13.0.0:
+  `lane.transitioned.v1` was removed, ADR 0001 amendment of 2026-12-25; `decision.resolved.v1` was
+  replaced by `decision.resolved.v2`, ADR 0001 amendment of 2026-12-26; and the `.v1` of every
+  Mission-level type that became `.v2` was removed, ADR 0001 amendments of 2026-12-25 and
+  2026-12-26 for #402, #427 and #428: `mission.created`, `run.started`, `run.step.issued`,
+  `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered`, `run.completed`,
+  `mission.specify.started`, `mission.specify.completed`, `mission.plan.started`,
+  `mission.plan.completed`, `mission.tasks.started`, `mission.tasks.completed`, `wp.created`,
+  `wp.reviewer.selfapproved`, `mission.reopened`, `mission.followup.recorded`, `decision.opened`,
+  `run.significance.evaluated`, `run.decision.timeoutexpired`, `run.decision.denied`,
+  `mission.started`, `mission.closed`, `mission.completed`, `mission.cancelled` and
+  `mission.phase.entered`; `decision.deferred` and `decision.canceled` start at `.v2`). Confirmed in ADR 0001 ("Further choices", 2026-10-27); it deliberately replaces the versioning contract's rule that changing or
   renaming a typed payload field is major (there it makes the previous shape invalid) with
   new-type versioning: adding the new `.v(N+1)` type is additive (minor), the contract
   text is amended at cutover (section 14, Phase 4b), and emission of any new `.vN` type is

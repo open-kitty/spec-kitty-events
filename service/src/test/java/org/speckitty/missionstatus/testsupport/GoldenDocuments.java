@@ -52,6 +52,22 @@ public final class GoldenDocuments {
     out.put("lastTransitionEventId", item.lastTransitionEventId());
     out.put("transitionCount", item.transitionCount() == null ? null : number(item.transitionCount()));
     out.put("streamCursor", cursor);
+    out.put("missionLedger", item.missionLedger().wire());
+    out.put("missionPosition", position(item.missionPosition()));
+    return out;
+  }
+
+  /** The contract's {@code MissionPosition} document (spec-kitty-events#402), or null. */
+  private static Map<String, Object> position(org.speckitty.missionstatus.domain.model.MissionPosition position) {
+    if (position == null) {
+      return null;
+    }
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("state", position.state().wire());
+    out.put("step", position.step());
+    out.put("event", position.event());
+    out.put("eventId", position.eventId());
+    out.put("at", position.at());
     return out;
   }
 

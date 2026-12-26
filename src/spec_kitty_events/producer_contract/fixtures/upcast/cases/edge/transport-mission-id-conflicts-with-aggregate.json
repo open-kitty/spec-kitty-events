@@ -1,0 +1,17 @@
+{
+  "case": "transport-mission-id-conflicts-with-aggregate",
+  "group": "edge",
+  "origin": "scripts/generate_upcast_corpus.py",
+  "notes": "A transport payload's mission_id and its mission aggregate disagree: MISSION_ID_CONFLICT (#402).",
+  "context": {},
+  "line": "{\"event_id\": \"01J0000000000000000000F021\", \"event_type\": \"MissionRunStarted\", \"aggregate_id\": \"mission/01J0000000000000000000MSN1\", \"payload\": {\"run_id\": \"01J0000000000000000000RUN1\", \"mission_type\": \"software-dev\", \"actor\": {\"actor_id\": \"agent-1\", \"actor_type\": \"llm\", \"display_name\": \"Agent 1\", \"provider\": null, \"model\": null, \"tool\": null}, \"mission_id\": \"01J0000000000000000000MSN2\", \"mission_slug\": \"041-reducer-unification\", \"definition\": {\"definition_ref\": \"evidence-review\", \"revision\": \"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"}}, \"timestamp\": \"2026-01-01T00:00:00+00:00\", \"build_id\": \"build-1\", \"node_id\": \"0123456789ab\", \"lamport_clock\": 21, \"causation_id\": null, \"project_uuid\": \"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\", \"project_slug\": \"demo\", \"correlation_id\": \"01J0000000000000000000C001\", \"schema_version\": \"3.0.0\", \"data_tier\": 0}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "transport_envelope",
+    "codes": [
+      "MISSION_ID_CONFLICT"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

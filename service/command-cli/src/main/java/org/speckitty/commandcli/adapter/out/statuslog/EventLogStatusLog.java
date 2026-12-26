@@ -18,7 +18,8 @@ import org.speckitty.missionstatus.adapter.out.statuslog.TailRepair;
 
 /**
  * The status log store of the configured storage directory (spec-kitty-events#418): a Mission's ledger is
- * {@code <storage>/<missionId>/status.events.jsonl} ({@link LedgerLayout}), and its lock the ledger's own ({@code <ledger>.lock}). The
+ * {@code <storage>/<missionId>/status.events.jsonl} ({@link LedgerLayout}), its own ledger of Mission-level rows
+ * {@code <storage>/<missionId>/mission.events.jsonl} (spec-kitty-events#402), and each ledger's lock its own ({@code <ledger>.lock}). The
  * path is computed here from the Mission's id; the id has passed the strict grammar of {@link LedgerLayout#isMissionId}, so it is one
  * safe segment. It translates the event-log lock and persistence failures into the port's outcomes.
  *
@@ -63,7 +64,7 @@ public final class EventLogStatusLog implements StatusLog {
   private boolean ledgerPresent(MissionRef mission) {
     try {
       BasicFileAttributes ledger =
-          Files.readAttributes(LedgerLayout.statusLedger(storage, mission.missionId()), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+          Files.readAttributes(ledgerPath(mission), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
       // a ledger that is a link or no regular file is still there: the locked session refuses to read it, rather than a write creating it
       return ledger != null;
     } catch (IOException absent) {
@@ -82,7 +83,7 @@ public final class EventLogStatusLog implements StatusLog {
     try {
       createFolder(folder);
       requireOwnFolder(folder);
-      return appender.withLedgerLock(folder, deadlineNanos, abandon, locked -> {
+      return appender.withLedgerLock(folder, ledgerName(mission), deadlineNanos, abandon, locked -> {
         requireOwnFolder(folder);
         return new LockResult.Completed<>(work.run(new Session() {
           @Override
@@ -145,6 +146,15 @@ public final class EventLogStatusLog implements StatusLog {
     } catch (IOException | LogIOException failure) {
       return new LockResult.PersistenceFailed<>();
     }
+  }
+
+  /** The file the reference names in the Mission's folder: the status ledger, or the Mission's own ledger (spec-kitty-events#402). */
+  private static String ledgerName(MissionRef mission) {
+    return mission.ledger() == MissionRef.Ledger.MISSION ? LedgerLayout.MISSION_LEDGER : LedgerLayout.STATUS_LEDGER;
+  }
+
+  private Path ledgerPath(MissionRef mission) {
+    return LedgerLayout.missionFolder(storage, mission.missionId()).resolve(ledgerName(mission));
   }
 
   /**

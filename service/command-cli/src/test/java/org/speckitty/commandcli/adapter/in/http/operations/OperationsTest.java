@@ -246,7 +246,7 @@ class OperationsTest {
   @Test
   void anUnexpectedFailureOnTheRepairPathStillAnswersAContractRefusalWithAFixedDetail() throws Exception {
     StatusLogRepairService repairs = mock(StatusLogRepairService.class);
-    when(repairs.repair(any(), any())).thenThrow(new IllegalStateException("secret-row-value /tmp/path"));
+    when(repairs.repair(any(), any(), any())).thenThrow(new IllegalStateException("secret-row-value /tmp/path"));
     StatusLogRepairController controller = new StatusLogRepairController(new ServiceLifecycle(Clock.systemUTC(), () -> { }), repairs,
         new WriteBodies(), JSON);
 

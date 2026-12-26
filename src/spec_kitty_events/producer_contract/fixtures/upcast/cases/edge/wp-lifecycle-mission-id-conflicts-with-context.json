@@ -1,0 +1,20 @@
+{
+  "case": "wp-lifecycle-mission-id-conflicts-with-context",
+  "group": "edge",
+  "origin": "scripts/generate_upcast_corpus.py",
+  "notes": "A work-package row names its Mission too (#402): payload mission_id and the context's Mission disagree: MISSION_ID_CONFLICT; its subject stays the work package.",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-demo"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000F015\", \"event_type\": \"WPCreated\", \"aggregate_id\": \"WP01\", \"aggregate_type\": \"WorkPackage\", \"schema_version\": \"5.0.0\", \"timestamp\": \"2026-01-01T00:00:00+00:00\", \"payload\": {\"mission_id\": \"01J0000000000000000000MSN2\", \"mission_slug\": \"041-reducer-unification\", \"definition\": {\"definition_ref\": \"evidence-review\", \"revision\": \"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"}, \"mission_number\": null, \"wp_id\": \"WP01\", \"wp_title\": \"Build it\", \"wp_path\": \"tasks/WP01.md\", \"depends_on\": [], \"actor\": \"claude\", \"created_at\": \"2026-01-01T00:00:00Z\"}, \"project_uuid\": \"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\", \"project_slug\": \"demo\"}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "lifecycle_envelope",
+    "codes": [
+      "MISSION_ID_CONFLICT"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

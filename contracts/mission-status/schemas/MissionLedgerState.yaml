@@ -1,0 +1,25 @@
+title: MissionLedgerState
+description: >-
+  Whether a Mission's position was read from its own ledger of Mission-level rows,
+  <storage>/<missionId>/mission.events.jsonl (spec-kitty-events#402). read: the ledger was read (an
+  absent ledger reads as one with no row), so a null missionPosition means no position-moving row is
+  recorded. unreadable: the ledger is there and could not be read (a link, no regular file, a file that
+  cannot be opened or read, or one over the size cap). unparseable: it holds a complete line that is no
+  Mission-level row of the Mission. In both, missionPosition is null because nothing was read, not
+  because nothing is recorded; a diagnostic is written, GET /missions/{missionId}/history refuses with
+  the same fault (500 ledger_unreadable or ledger_unparseable), and the status log's members are served
+  as ledger says. A consumer that meets another value treats it as unknown and does not fail.
+type: string
+enum:
+  - read
+  - unreadable
+  - unparseable
+x-derived:
+  rule: >-
+    read when the Mission's own ledger was read or is absent and each complete line of it is a
+    Mission-level row of the Mission; unreadable when it is there and cannot be read; unparseable when a
+    complete line of it is no Mission-level row of the Mission (MissionLedgerLine, the rule the write
+    service applies to the same ledger).
+  inputs:
+    - path: src/spec_kitty_events/mission_next.py
+      symbol: MISSION_NEXT_EVENT_TYPES

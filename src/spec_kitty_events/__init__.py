@@ -144,7 +144,13 @@ from spec_kitty_events.project_lifecycle import (
 )
 
 # Status state model contracts
-from spec_kitty_events.definition_reference import DefinitionReference
+from spec_kitty_events.definition_reference import (
+    MISSION_DEFINITION_MARKERS,
+    DefinitionReference,
+    MissionDefinition,
+    MissionDefinitionMarker,
+    MissionDefinitionReference,
+)
 from spec_kitty_events.diary import EVENTS_12_LOG, Events12LogError
 from spec_kitty_events.status import (
     ExecutionMode,
@@ -229,6 +235,7 @@ from spec_kitty_events.mission_next import (
 from spec_kitty_events.decision_significance import (
     SIGNIFICANCE_EVALUATED,
     DECISION_TIMEOUT_EXPIRED,
+    DECISION_AUTHORITY_DENIED,
     DECISION_SIGNIFICANCE_EVENT_TYPES,
     HUMAN_IN_CHARGE_ACTOR_ID,
     UNKNOWN_ACTOR_ID,
@@ -236,6 +243,7 @@ from spec_kitty_events.decision_significance import (
     ResolvedRaciSnapshot,
     SignificanceEvaluatedPayload,
     DecisionTimeoutExpiredPayload,
+    DecisionAuthorityDeniedPayload,
 )
 
 # Analytics event contracts
@@ -297,6 +305,8 @@ from spec_kitty_events.decisionpoint import (
     DECISION_POINT_DISCUSSING as DECISION_POINT_DISCUSSING,
     DECISION_POINT_RESOLVED as DECISION_POINT_RESOLVED,
     DECISION_POINT_OVERRIDDEN as DECISION_POINT_OVERRIDDEN,
+    DECISION_POINT_DEFERRED as DECISION_POINT_DEFERRED,
+    DECISION_POINT_CANCELED as DECISION_POINT_CANCELED,
     DECISION_POINT_EVENT_TYPES as DECISION_POINT_EVENT_TYPES,
     DecisionAuthorityRole as DecisionAuthorityRole,
     DecisionPointOpenedPayload as DecisionPointOpenedPayload,
@@ -309,6 +319,8 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointResolvedAdrPayload as DecisionPointResolvedAdrPayload,
     DecisionPointResolvedInterviewPayload as DecisionPointResolvedInterviewPayload,
     DecisionPointOverriddenPayload as DecisionPointOverriddenPayload,
+    DecisionPointDeferredPayload as DecisionPointDeferredPayload,
+    DecisionPointCanceledPayload as DecisionPointCanceledPayload,
 )
 
 # Decision Moment V1 shared models (4.0.0)
@@ -440,6 +452,10 @@ __all__ = [
     "ReviewVerdict",
     "DoneEvidence",
     "DefinitionReference",
+    "MissionDefinition",
+    "MissionDefinitionMarker",
+    "MissionDefinitionReference",
+    "MISSION_DEFINITION_MARKERS",
     "StatusTransitionPayload",
     "TransitionError",
     "Events12LogError",
@@ -532,6 +548,7 @@ __all__ = [
     # Decision-significance (RACI) event contracts
     "SIGNIFICANCE_EVALUATED",
     "DECISION_TIMEOUT_EXPIRED",
+    "DECISION_AUTHORITY_DENIED",
     "DECISION_SIGNIFICANCE_EVENT_TYPES",
     "HUMAN_IN_CHARGE_ACTOR_ID",
     "UNKNOWN_ACTOR_ID",
@@ -539,6 +556,7 @@ __all__ = [
     "ResolvedRaciSnapshot",
     "SignificanceEvaluatedPayload",
     "DecisionTimeoutExpiredPayload",
+    "DecisionAuthorityDeniedPayload",
     # Analytics event contracts
     "TOKEN_USAGE_RECORDED",
     "DIFF_SUMMARY_RECORDED",
@@ -588,12 +606,16 @@ __all__ = [
     "MissionAuditFailedPayload",
     # DecisionPoint Lifecycle Contracts (4.0.0 / V1)
     "DECISIONPOINT_SCHEMA_VERSION",
+    "DECISION_POINT_CANCELED",
+    "DECISION_POINT_DEFERRED",
     "DECISION_POINT_DISCUSSING",
     "DECISION_POINT_EVENT_TYPES",
     "DECISION_POINT_OPENED",
     "DECISION_POINT_OVERRIDDEN",
     "DECISION_POINT_RESOLVED",
     "DecisionAuthorityRole",
+    "DecisionPointCanceledPayload",
+    "DecisionPointDeferredPayload",
     "DecisionPointDiscussingAdrPayload",
     "DecisionPointDiscussingInterviewPayload",
     "DecisionPointDiscussingPayload",

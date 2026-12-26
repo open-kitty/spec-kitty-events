@@ -5,7 +5,10 @@ description: >-
   Optional. A key the client chooses for this write, so that a retry of it is recognised
   (spec-kitty-events#418): 1 to 128 of the characters A-Z a-z 0-9 . _ : -, sent once (the name
   and meaning of draft-ietf-httpapi-idempotency-key-header; the value is the key itself, not a
-  quoted structured-field string). A key names one write in the Mission's ledger: the service
+  quoted structured-field string). A key names one write in one ledger of the Mission and is
+  scoped to that ledger: the work-package routes write the status ledger and the mission-rows route
+  the Mission's own ledger (spec-kitty-events#402), so a key on one never replays, or is refused as
+  reused by, a write on the other. The service
   stores it as the idempotency_key of every row the write appends, so the ledger alone recognises a
   retry, after a restart and in a clone of the storage. A request whose key the ledger already
   holds is answered with the first write's acknowledgement (201, replayed true, the same eventIds)

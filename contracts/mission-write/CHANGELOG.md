@@ -5,6 +5,81 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.2-SNAPSHOT
 
+### Mission-level rows through the write service (#402)
+
+By the Operator's rulings of 25 December 2026 for #402 ("Events is a simple ledger"; continuity is
+state-valued and per Mission; the expected tail is optional). Still within `1.0.2-SNAPSHOT`. **Breaking for
+a generated client**: the shared response enums `WriteRefusalReason` and `WriteRefusalCode` gain values every
+route can now answer with, and a value a client was generated without is a change to a closed response. The
+work-package routes keep refusing Mission-level rows:
+
+- **`POST /missions/{missionId}/mission-rows` (new, `recordMissionRows`, tag `Missions`).** Body
+  `MissionRowsRequest`: `rows` (1 to 64 `MissionRow`s, written together or not at all), `context`, and
+  an optional `expectedPreviousEventId`. The rows go to the Mission's own ledger,
+  `<storage>/<missionId>/mission.events.jsonl`, with its own lock, never to the status ledger. The answer
+  is one `DurabilityAck` naming the minted ids in row order; the `Idempotency-Key` works as on the other
+  routes. A refused row is named as `#/rows/<index>`.
+- **`MissionRow` (new):** one of the 29 Mission-level row types in the package's `.v2` persisted-row
+  form without `event_id` (the journal envelope for the six step-progression rows, the lifecycle envelope
+  for `MissionCreated`, and the further rows below); `MissionNextInvoked`, any other `event_type` and every work-package row are
+  `REQUEST_MALFORMED`. The payload's `mission_id` (and `MissionCreated`'s `aggregate_id`) must be the
+  path's; the `timestamp` is gated as a transition row's `at`.
+- **`WriteRefusalReason` gains `stale_from_step`** (a `NextStepIssued` or `MissionRunCompleted` whose
+  `from_step` is not the Mission's recorded position; the detail is fixed text and names no step, so the
+  client re-reads `missionPosition`) **and `stale_previous_event`** (an `expectedPreviousEventId` that is not
+  the ledger's last `event_id`), both under `TRANSITION_REJECTED` (409). The reason enum is shared by every
+  route (`WriteRefusalReason`, the `WriteRefusal.type` URNs): **a generated client's enum gains the two values**.
+- **The status-log repair reaches the Mission's own ledger.** `StatusLogRepairRequest` gains the optional
+  `ledger` (`status`, the default, or `mission`): with `mission` the repair acts on
+  `<storage>/<missionId>/mission.events.jsonl` under its own lock, completing a tail that is one Mission-level
+  row of the Mission and quarantining any other to `mission.events.jsonl.torn`
+  (`StatusLogRepairAck.quarantinedFile` now matches `^(status|mission)\.events\.jsonl\.torn$`). One request
+  repairs one ledger. A torn tail of the Mission's ledger refused every Mission-level write (500) and the repair
+  reached only the status log, so such a Mission was blocked for good. A request without `ledger` repairs the
+  status log, as before.
+- **`StatusLogRepairAck.ledger` (new, required: `status` or `mission`) echoes the ledger the repair acted on**
+  (Operator ruling of 26 December 2026), `status` when the request named none: the ack's other members describe
+  that ledger only. **A client that validates the closed ack must accept the member.**
+- **`WriteRefusalCode` gains `LEDGER_UNPARSEABLE` (409, protocol-only):** the Mission's own ledger holds a
+  complete line that is no Mission-level row of the Mission (not JSON, `{}`, a row of another `event_type`,
+  without its Mission, or an unreadable move). Nothing is written, and the detail echoes no line. The read
+  service refuses the same ledger by the same rule (`ledger_unparseable`). It was a bare `500
+  STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`; **a generated client's code enum gains the value**. A client
+  routes a 409 on its `code`, not its status (Operator ruling of 26 December 2026): `TRANSITION_REJECTED` means
+  re-read the record and decide again; `LEDGER_UNPARSEABLE` needs a correction by hand, and retrying or
+  re-reading changes nothing. The WP routes answer the same condition of the status log with this code in
+  [#431](https://github.com/open-kitty/spec-kitty-events/issues/431), not yet.
+- **`MissionRow.event_type` gains the ten lifecycle-envelope rows of a Mission's history** (Operator rulings
+  of 26 December 2026, #427): `SpecifyStarted`, `SpecifyCompleted`, `PlanStarted`, `PlanCompleted`,
+  `TasksStarted`, `TasksCompleted`, `WPCreated`, `ReviewerSelfApproval`, `MissionReopened` and
+  `FollowUpRecorded`, each in the package's `.v2` persisted-row form (it requires `definition` and the
+  Mission's ULID `mission_id`). Form checks only: none moves the position. Their `aggregate_id` must be
+  the path's `missionId`, except on `WPCreated` and `ReviewerSelfApproval`, whose `aggregate_id` stays
+  their work package. **A generated client's enum gains the ten values.** The `DecisionPoint*` rows
+  are below.
+- **`MissionRow.event_type` gains the four decision-envelope rows** (#427, #428): `DecisionPointOpened`,
+  `DecisionPointResolved`, `DecisionPointDeferred` and `DecisionPointCanceled`, each in the package's `.v2`
+  persisted-row form (`decision.opened.v2`, `decision.resolved.v2`, `decision.deferred.v2`,
+  `decision.canceled.v2`; `definition` and the Mission's ULID `mission_id` required). A deferral and a
+  cancellation are their own rows: `decision.resolved.v2` means resolved only (Operator ruling, 26 December
+  2026, "One form: own rows"). They are written in the decision envelope (`at`, `event_type`, `payload`), so
+  **`MissionRow` no longer requires `timestamp`**: a row names its time in exactly one of `timestamp` and `at`,
+  and a decision row's `at` is checked as `timestamp` is. Form checks only: no decision ordering, resolve-once
+  rule or finality, and none moves the position. **A generated client's enum gains the four values.**
+- **`MissionRow.event_type` gains eight further Mission-scope rows** (#428; Operator ruling of 26 December
+  2026, "Bring into #428"): `SignificanceEvaluated`, `DecisionTimeoutExpired` and `DecisionAuthorityDenied` in
+  the journal envelope (`run.significance.evaluated.v2`, `run.decision.timeoutexpired.v2`,
+  `run.decision.denied.v2`), and `MissionStarted`, `MissionClosed`, `MissionCompleted`, `MissionCancelled` and
+  `PhaseEntered` in the lifecycle envelope (`mission.started.v2`, `mission.closed.v2`, `mission.completed.v2`,
+  `mission.cancelled.v2`, `mission.phase.entered.v2`), each requiring `definition` and the Mission's ULID
+  `mission_id`; the lifecycle rows' `aggregate_id` must be the path's `missionId`. Form checks only: none
+  moves the position (`PhaseEntered` records a phase, not a step). **A generated client's enum gains the eight
+  values**; with them the route takes 29 types.
+- **Missions in flight at the upgrade** (Operator ruling of 26 December 2026): finish a Mission's open work
+  before upgrading; a Mission whose history was written for Events 12 is not re-logged by the service. A
+  consumer that must carry one across may log it again through this route, as guidance only (see
+  `LAUNCHER.md`).
+
 ### The service mints `event_id`; retries name an `Idempotency-Key` (#418)
 
 By the Operator's rulings of 25 December 2026 relayed on #402 and #418 ("IDs aren't minted by the client, but

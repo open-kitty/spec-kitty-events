@@ -3,7 +3,7 @@
 Registry-driven: which members become which attributes, the projections and the payload
 member all come from ``producer_contract/registry.json``. The only mappings stated here
 are the fixed attribute set of the 3.0.0 transport envelope (design section 3) and the
-Events 12 refusal of a lane row without ``definition`` (#396, #382). Deterministic and
+Events 12 refusal of a lane or Mission-level row without ``definition`` (#396, #382, #402). Deterministic and
 inventive of nothing: no minted id or time, no defaulted member, no state name rewritten;
 the input row is never mutated.
 """
@@ -82,11 +82,20 @@ _LANE_TYPE = "lane.transitioned.v2"
 _EVENTS_12_MARKER = "definition"
 
 
+@lru_cache(maxsize=None)
+def _requires_definition(name: str) -> bool:
+    """Whether the type's ``data`` requires ``definition`` (13.0.0): the lane row (#382)
+    and the Mission-level rows (#402). Read from the data schema, the one place it is
+    stated; a row of such a type without it was written for Events 12."""
+    return _EVENTS_12_MARKER in pc.data_schema(name).get("required", [])
+
+
 def _refuse_events_12(entry: Dict[str, Any], row: Any) -> None:
-    if entry["name"] == _LANE_TYPE and isinstance(row, dict) and row.get(_EVENTS_12_MARKER) is None:
+    name = entry["name"]
+    if isinstance(row, dict) and row.get(_EVENTS_12_MARKER) is None and _requires_definition(name):
         _fail(
             IssueCode.EVENTS_12_LOG,
-            "a lane row without definition was written for Events 12; "
+            f"a {name} row without definition was written for Events 12; "
             "spec-kitty-events 13 does not read it (read the log with a 12.x release)",
         )
 
@@ -357,7 +366,10 @@ def _map_transport(
     payload = _object(row.get("payload"), "payload")
     transport = entry["transport"]
     for item in transport["lifted"]:
-        value = payload.pop(item["member"], None)
+        if item.get("keep_in_data"):
+            value = payload.get(item["member"])
+        else:
+            value = payload.pop(item["member"], None)
         if value is not None:
             draft.lift(item, value)
     draft.data.update(payload)
@@ -391,16 +403,35 @@ def _map_envelope(
 ) -> Dict[str, Any]:
     shape = _header()["legacy_shapes"][form]
     payload_member = shape["payload_member"]
-    _no_strays(row, set(shape["members"]) | {shape["discriminator_member"], payload_member})
+    # data members the persisted line carries in its envelope (the Mission-level rows' stored
+    # idempotency_key, #418/#402): they become members of data
+    in_data = tuple(entry["legacy"].get("data_members", ()))
+    _no_strays(
+        row, set(shape["members"]) | {shape["discriminator_member"], payload_member, *in_data}
+    )
     _require(row, tuple(shape["required"]))
+    _refuse_events_12(entry, row[payload_member])
     draft = _Draft(entry, context)
-    lifted = {item["member"] for item in entry["lifted"]}
+    lifted = {item["member"] for item in entry["lifted"] if not item.get("keep_in_data")}
+    payload = row[payload_member]
     for item in entry["lifted"]:
-        draft.lift(item, row.get(item["member"]))
-    draft.data = _object(row[payload_member], payload_member)
+        if not item.get("keep_in_data"):
+            draft.lift(item, row.get(item["member"]))
+        elif isinstance(payload, dict) and payload.get(item["member"]) is not None:
+            # a data member that also names an attribute (the Mission-level rows'
+            # mission_id, #402): it stays in data, and must agree with the other ids
+            draft.lift(item, payload[item["member"]])
+    draft.data = _object(payload, payload_member)
+    for member in in_data:
+        if row.get(member) is None:
+            continue
+        if member in draft.data:
+            _fail(IssueCode.UNEXPECTED_MEMBER, f"{member} is in both the envelope and the payload")
+        draft.data[member] = _string(row[member], member)
     for member, value in row.items():
         if (
-            member in lifted
+            member in in_data
+            or member in lifted
             or member in _IMPLIED_BY_TYPE
             or member == payload_member
             or value is None
@@ -480,10 +511,11 @@ def upcast(
     so ingress that must reject such members has to also call :func:`validate_cloudevent`
     on the result.
 
-    A lane row (or ``WPStatusChanged`` payload) without ``definition`` was written for
-    Events 12 and is never mapped (13.0.0, #382): strict raises :class:`UpcastError` with
-    code ``EVENTS_12_LOG``, and permissive returns the row unchanged with that issue, as
-    for any row it cannot map.
+    A row of any type whose ``data`` schema requires ``definition`` (the lane row and its
+    ``WPStatusChanged`` payload, #382; every Mission-level row, #402), read from the registry,
+    without ``definition`` was written for Events 12 and is never mapped (13.0.0): strict
+    raises :class:`UpcastError` with code ``EVENTS_12_LOG``, and permissive returns the row
+    unchanged with that issue, as for any row it cannot map.
     """
     ctx = context if context is not None else UpcastContext()
     detection = detect(row)

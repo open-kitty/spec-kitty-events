@@ -16,6 +16,7 @@ from typing import Any, Dict, Iterator, List, Tuple
 import pytest
 from jsonschema import Draft202012Validator
 
+from spec_kitty_events import decision_significance as ds
 from spec_kitty_events import decisionpoint as dp
 from spec_kitty_events import lifecycle as lc
 from spec_kitty_events import mission_next as mn
@@ -38,40 +39,44 @@ EXPECTED_NAMES = {
     "wp.innerstate.changed.v1",
     "wp.fact.recorded.v1",
     "project.initialized.v1",
-    "mission.created.v1",
-    "mission.specify.started.v1",
-    "mission.plan.started.v1",
-    "mission.tasks.started.v1",
-    "mission.specify.completed.v1",
-    "mission.plan.completed.v1",
-    "mission.tasks.completed.v1",
-    "wp.created.v1",
-    "wp.reviewer.selfapproved.v1",
-    "mission.reopened.v1",
-    "mission.followup.recorded.v1",
-    "decision.opened.v1",
+    "mission.created.v2",
+    "mission.specify.started.v2",
+    "mission.plan.started.v2",
+    "mission.tasks.started.v2",
+    "mission.specify.completed.v2",
+    "mission.plan.completed.v2",
+    "mission.tasks.completed.v2",
+    "wp.created.v2",
+    "wp.reviewer.selfapproved.v2",
+    "mission.reopened.v2",
+    "mission.followup.recorded.v2",
+    "decision.opened.v2",
     "decision.resolved.v2",
-    "run.started.v1",
-    "run.step.issued.v1",
-    "run.step.autocompleted.v1",
-    "run.decision.requested.v1",
-    "run.decision.answered.v1",
-    "run.completed.v1",
-    "run.significance.evaluated.v1",
-    "run.decision.timeoutexpired.v1",
-    "run.decision.denied.v1",
+    "decision.deferred.v2",
+    "decision.canceled.v2",
+    "run.started.v2",
+    "run.step.issued.v2",
+    "run.step.autocompleted.v2",
+    "run.decision.requested.v2",
+    "run.decision.answered.v2",
+    "run.completed.v2",
+    "run.significance.evaluated.v2",
+    "run.decision.timeoutexpired.v2",
+    "run.decision.denied.v2",
+    "mission.started.v2",
+    "mission.completed.v2",
+    "mission.cancelled.v2",
+    "mission.closed.v2",
+    "mission.phase.entered.v2",
     "retrospective.captured.v1",
     "retrospective.capturefailed.v1",
     "retrospective.skipped.v1",
 }
 # spec-kitty-events#92: the strict types without a CLI legacy form, read from the 3.0.0
-# transport envelope only (registry ``legacy: null``).
+# transport envelope only (registry ``legacy: null``). The five Mission rows that were (started,
+# completed, cancelled, closed, phase entered) are Mission-level rows since 13.0.0 (#428): their
+# persisted form is the lifecycle envelope.
 TRANSPORT_ONLY = {
-    "mission.started.v1",
-    "mission.completed.v1",
-    "mission.cancelled.v1",
-    "mission.closed.v1",
-    "mission.phase.entered.v1",
     "wp.review.rolledback.v1",
 }
 EXPECTED_NAMES = EXPECTED_NAMES | TRANSPORT_ONLY
@@ -104,7 +109,7 @@ def _valid_fixtures() -> List[Dict[str, Any]]:
 def test_registry_holds_exactly_the_producer_types() -> None:
     registry = pc.load_registry()
     assert {t["name"] for t in registry["types"]} == EXPECTED_NAMES
-    assert len(registry["types"]) == len(EXPECTED_NAMES) == 35
+    assert len(registry["types"]) == len(EXPECTED_NAMES) == 37
     assert pc.registered_types() == tuple(t["type"] for t in registry["types"])
 
 
@@ -166,6 +171,45 @@ def test_every_transport_event_type_has_exactly_one_entry() -> None:
         assert pc.get_entry(name)["transport"] is not None, name
 
 
+#: The Mission-level row types (13.0.0, #402).
+_MISSION_LEVEL = (
+    "mission.created.v2",
+    "run.started.v2",
+    "run.step.issued.v2",
+    "run.step.autocompleted.v2",
+    "run.decision.requested.v2",
+    "run.decision.answered.v2",
+    "run.completed.v2",
+    # the ten lifecycle-envelope types of the scope widening of 26 Dec (#427)
+    "mission.specify.started.v2",
+    "mission.specify.completed.v2",
+    "mission.plan.started.v2",
+    "mission.plan.completed.v2",
+    "mission.tasks.started.v2",
+    "mission.tasks.completed.v2",
+    "wp.created.v2",
+    "wp.reviewer.selfapproved.v2",
+    "mission.reopened.v2",
+    "mission.followup.recorded.v2",
+    # the decision-envelope types of the scope widening (#427); they have no transport form
+    "decision.opened.v2",
+    "decision.resolved.v2",
+    "decision.deferred.v2",
+    "decision.canceled.v2",
+    # the eight further Mission-scope types brought into #428 (Operator ruling of 26 Dec): three
+    # in the run journal (no transport form), five in the lifecycle envelope
+    "run.significance.evaluated.v2",
+    "run.decision.timeoutexpired.v2",
+    "run.decision.denied.v2",
+    "mission.started.v2",
+    "mission.closed.v2",
+    "mission.completed.v2",
+    "mission.cancelled.v2",
+    "mission.phase.entered.v2",
+)
+_MISSION_ID_KEPT = {"member": "mission_id", "attribute": "missionid", "keep_in_data": True}
+
+
 def test_lane_transport_lifts_the_repeated_members_and_rewrites_no_state_name() -> None:
     transport = pc.get_entry("lane.transitioned.v2")["transport"]
     assert [(item["member"], item["attribute"]) for item in transport["lifted"]] == [
@@ -182,7 +226,10 @@ def test_lane_transport_lifts_the_repeated_members_and_rewrites_no_state_name() 
     for entry in pc.load_registry()["types"]:
         if entry["transport"] is not None:
             assert "lane_aliases" not in entry["transport"]
-            if entry["name"] != "lane.transitioned.v2":
+            if entry["name"] in _MISSION_LEVEL:
+                # 13.0.0 (#402): mission_id names the Mission and stays in data
+                assert entry["transport"]["lifted"] == [_MISSION_ID_KEPT]
+            elif entry["name"] != "lane.transitioned.v2":
                 assert entry["transport"]["lifted"] == []
 
 
@@ -217,7 +264,7 @@ def test_loaders_return_copies() -> None:
     pc.get_entry("lane.transitioned.v2")["lifted"].clear()
     pc.data_schema("lane.transitioned.v2")["properties"].clear()
     pc.envelope_schema()["properties"].clear()
-    assert len(pc.registered_types()) == 35
+    assert len(pc.registered_types()) == 37
     assert pc.get_entry("lane.transitioned.v2")["lifted"]
     assert pc.data_schema("lane.transitioned.v2")["properties"]
     assert pc.envelope_schema()["properties"]
@@ -231,7 +278,9 @@ def test_every_schema_file_is_registered() -> None:
 
 def test_deferred_rows_are_named() -> None:
     deferred = {item["legacy"] for item in pc.load_registry()["deferred"]}
-    assert {"DecisionPointWidened", "DecisionPointDeferred", "DecisionPointCanceled"} <= deferred
+    assert "DecisionPointWidened" in deferred
+    # 13.0.0 (#428): a deferral and a cancellation are registered types, no longer deferred kinds
+    assert not {"DecisionPointDeferred", "DecisionPointCanceled"} & deferred
     assert any("glossary" in item for item in deferred)
 
 
@@ -436,35 +485,44 @@ def test_a_lane_row_without_definition_is_not_a_lane_row() -> None:
 # same members as the model, so the two cannot drift apart without a test failing.
 _MODELS: Dict[str, Any] = {
     "project.initialized.v1": pl.ProjectInitializedPayload,
-    "mission.created.v1": lc.MissionCreatedPayload,
-    "mission.specify.started.v1": pl.SpecifyStartedPayload,
-    "mission.plan.started.v1": pl.PlanStartedPayload,
-    "mission.tasks.started.v1": pl.TasksStartedPayload,
-    "mission.specify.completed.v1": pl.SpecifyCompletedPayload,
-    "mission.plan.completed.v1": pl.PlanCompletedPayload,
-    "mission.tasks.completed.v1": pl.TasksCompletedPayload,
-    "wp.created.v1": pl.WPCreatedPayload,
-    "mission.reopened.v1": lc.MissionReopenedPayload,
-    "mission.followup.recorded.v1": lc.FollowUpRecordedPayload,
-    "decision.opened.v1": dp.DecisionPointOpenedInterviewPayload,
+    "mission.created.v2": lc.MissionCreatedPayload,
+    "mission.specify.started.v2": pl.SpecifyStartedPayload,
+    "mission.plan.started.v2": pl.PlanStartedPayload,
+    "mission.tasks.started.v2": pl.TasksStartedPayload,
+    "mission.specify.completed.v2": pl.SpecifyCompletedPayload,
+    "mission.plan.completed.v2": pl.PlanCompletedPayload,
+    "mission.tasks.completed.v2": pl.TasksCompletedPayload,
+    "wp.created.v2": pl.WPCreatedPayload,
+    "wp.reviewer.selfapproved.v2": pl.ReviewerSelfApprovalPayload,
+    "mission.reopened.v2": lc.MissionReopenedPayload,
+    "mission.followup.recorded.v2": lc.FollowUpRecordedPayload,
+    "decision.opened.v2": dp.DecisionPointOpenedInterviewPayload,
     "decision.resolved.v2": dp.DecisionPointResolvedInterviewPayload,
-    "run.started.v1": mn.MissionRunStartedPayload,
-    "run.step.issued.v1": mn.NextStepIssuedPayload,
-    "run.step.autocompleted.v1": mn.NextStepAutoCompletedPayload,
-    "run.decision.requested.v1": mn.DecisionInputRequestedPayload,
-    "run.decision.answered.v1": mn.DecisionInputAnsweredPayload,
-    "run.completed.v1": mn.MissionRunCompletedPayload,
-    "mission.started.v1": lc.MissionStartedPayload,
-    "mission.completed.v1": lc.MissionCompletedPayload,
-    "mission.cancelled.v1": lc.MissionCancelledPayload,
-    "mission.closed.v1": lc.MissionClosedPayload,
-    "mission.phase.entered.v1": lc.PhaseEnteredPayload,
+    "decision.deferred.v2": dp.DecisionPointDeferredPayload,
+    "decision.canceled.v2": dp.DecisionPointCanceledPayload,
+    "run.started.v2": mn.MissionRunStartedPayload,
+    "run.step.issued.v2": mn.NextStepIssuedPayload,
+    "run.step.autocompleted.v2": mn.NextStepAutoCompletedPayload,
+    "run.decision.requested.v2": mn.DecisionInputRequestedPayload,
+    "run.decision.answered.v2": mn.DecisionInputAnsweredPayload,
+    "run.completed.v2": mn.MissionRunCompletedPayload,
+    "run.significance.evaluated.v2": ds.SignificanceEvaluatedPayload,
+    "run.decision.timeoutexpired.v2": ds.DecisionTimeoutExpiredPayload,
+    "run.decision.denied.v2": ds.DecisionAuthorityDeniedPayload,
+    "mission.started.v2": lc.MissionStartedPayload,
+    "mission.completed.v2": lc.MissionCompletedPayload,
+    "mission.cancelled.v2": lc.MissionCancelledPayload,
+    "mission.closed.v2": lc.MissionClosedPayload,
+    "mission.phase.entered.v2": lc.PhaseEnteredPayload,
     "wp.review.rolledback.v1": lc.ReviewRollbackPayload,
 }
 _LOCAL_ONLY = {
-    "mission.specify.started.v1": {"artifact_path"},
-    "mission.plan.started.v1": {"artifact_path"},
-    "mission.tasks.started.v1": {"artifact_path"},
+    # the Events write service's stored key (#418), an envelope member of the persisted line and
+    # a data member of the CloudEvent, never a payload member (#402)
+    **{name: {"idempotency_key"} for name in _MISSION_LEVEL},
+    "mission.specify.started.v2": {"artifact_path", "idempotency_key"},
+    "mission.plan.started.v2": {"artifact_path", "idempotency_key"},
+    "mission.tasks.started.v2": {"artifact_path", "idempotency_key"},
 }
 
 
@@ -502,7 +560,12 @@ def _independent_projection(entry: Dict[str, Any], legacy: Dict[str, Any]) -> Di
     """The data a legacy row yields: written separately from the fixture generator."""
     legacy_shape = pc.load_registry()["legacy_shapes"][entry["legacy"]["shape"]]
     if legacy_shape["form"] == "payload_envelope":
-        return copy.deepcopy(legacy["payload"])
+        data = copy.deepcopy(legacy["payload"])
+        # the envelope members that are data (the Mission-level rows' stored idempotency_key)
+        for member in entry["legacy"].get("data_members", []):
+            if member in legacy:
+                data[member] = legacy[member]
+        return data
     lifted_members = {item["member"] for item in entry["lifted"]}
     constants = set(entry["legacy"]["constants"])
     data = {k: copy.deepcopy(v) for k, v in legacy.items() if k not in lifted_members | constants}
@@ -590,6 +653,17 @@ def _fixture(name: str) -> Dict[str, Any]:
     return json.loads((_ROWS / "valid" / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def _project_fallback(name: str) -> Dict[str, Any]:
+    """A mission-scoped row on the project-scoped fallback source: no missionid, the
+    aggregate as subject. Built from the type's fixture: since 13.0.0 (#402) no fixture
+    holds one (MissionCreated, whose unresolved-Mission fixture it was, names its Mission)."""
+    row = copy.deepcopy(_fixture(name)["input"])
+    row.pop("missionid")
+    row["source"] = "/spec-kitty/projects/5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11"
+    row["subject"] = "041-reducer-unification"
+    return row
+
+
 def test_row_schema_subject_and_missionid_rules() -> None:
     lane = _validator(pc.row_schema("lane.transitioned.v2"))
     row = _fixture("lane.transitioned.v2")["input"]
@@ -597,14 +671,18 @@ def test_row_schema_subject_and_missionid_rules() -> None:
     without_subject = {k: v for k, v in row.items() if k != "subject"}
     assert not lane.is_valid(without_subject)
 
-    created = _validator(pc.row_schema("mission.created.v1"))
-    mission_level = _fixture("mission.created.v1")["input"]
+    created = _validator(pc.row_schema("mission.created.v2"))
+    mission_level = _fixture("mission.created.v2")["input"]
     assert created.is_valid(mission_level)
     assert not created.is_valid(dict(mission_level, subject="WP01"))
     assert not created.is_valid({k: v for k, v in mission_level.items() if k != "missionid"})
-    fallback = _fixture("mission.created.v1.unresolved_mission")["input"]
-    assert created.is_valid(fallback)
-    assert not created.is_valid(dict(fallback, missionid=mission_level["missionid"]))
+    rollback = _validator(pc.row_schema("wp.review.rolledback.v1"))
+    fallback = _project_fallback("wp.review.rolledback.v1")
+    assert rollback.is_valid(fallback)
+    assert not rollback.is_valid(dict(fallback, missionid=mission_level["missionid"]))
+    # 13.0.0 (#428): MissionClosed names its Mission, so it has no project-scoped fallback
+    closed = _validator(pc.row_schema("mission.closed.v2"))
+    assert not closed.is_valid(_project_fallback("mission.closed.v2"))
 
     project = _validator(pc.row_schema("project.initialized.v1"))
     init = _fixture("project.initialized.v1")["input"]
@@ -614,11 +692,11 @@ def test_row_schema_subject_and_missionid_rules() -> None:
 
 
 def test_row_schema_pins_type_and_dataschema() -> None:
-    schema = pc.row_schema("wp.created.v1")
-    entry = pc.get_entry("wp.created.v1")
+    schema = pc.row_schema("wp.created.v2")
+    entry = pc.get_entry("wp.created.v2")
     assert schema["properties"]["type"] == {"type": "string", "const": entry["type"]}
     assert schema["properties"]["dataschema"] == {"type": "string", "const": entry["dataschema"]}
-    other = _fixture("wp.reviewer.selfapproved.v1")["input"]
+    other = _fixture("wp.reviewer.selfapproved.v2")["input"]
     assert not _validator(schema).is_valid(other)
 
 
@@ -646,14 +724,17 @@ def test_legacy_form_constants_and_discriminators() -> None:
     assert annotation["properties"]["kind"] == {"const": "annotation"}
     retro = pc.legacy_row_form_schema("retrospective.skipped.v1")
     assert retro["properties"]["type"] == {"const": "RetrospectiveSkipped"}
-    life = pc.legacy_row_form_schema("mission.created.v1")
+    life = pc.legacy_row_form_schema("mission.created.v2")
     assert life["properties"]["event_type"] == {"type": "string", "const": "MissionCreated"}
+    data = pc.data_schema("mission.created.v2")
+    key = data["properties"].pop("idempotency_key")
     assert life["properties"]["payload"] == {
-        k: v
-        for k, v in pc.data_schema("mission.created.v1").items()
-        if k not in ("$schema", "$id", "title")
+        k: v for k, v in data.items() if k not in ("$schema", "$id", "title")
     }
-    journal = pc.legacy_row_form_schema("run.completed.v1")
+    # the stored key (#418, #402) is an optional envelope member beside event_id, not a payload one
+    assert life["properties"]["idempotency_key"] == key
+    assert "idempotency_key" not in life["required"]
+    journal = pc.legacy_row_form_schema("run.completed.v2")
     assert (
         journal["properties"]["row_version"]["const"] == 1 and "row_version" in journal["required"]
     )
@@ -730,32 +811,6 @@ EXPECTED_REQUIRED: Dict[str, List[str]] = {
     "lane.transitioned.v2": ["definition", "from_lane", "to_lane"],
     "wp.innerstate.changed.v1": ["delta"],
     "wp.fact.recorded.v1": ["fact_type", "payload"],
-    "wp.reviewer.selfapproved.v1": [
-        "mission_slug",
-        "wp_id",
-        "implementing_actor",
-        "intended_reviewer",
-        "failure_reason",
-        "fallback_approved",
-        "timestamp",
-    ],
-    "run.significance.evaluated.v1": [
-        "run_id",
-        "decision_id",
-        "step_id",
-        "significance_score",
-        "effective_band",
-        "actor",
-    ],
-    "run.decision.denied.v1": [
-        "run_id",
-        "decision_id",
-        "actor_type",
-        "actor_id",
-        "authority_role",
-        "rationale_linkage",
-        "reason",
-    ],
     "retrospective.captured.v1": _COMMON_RETRO
     + [
         "findings_status",
@@ -807,8 +862,10 @@ EXPECTED_LIFTED: Dict[str, List[str]] = {
     "retrospective.captured.v1": ["id", "time", "actor", "missionid", "missionslug"],
     "retrospective.capturefailed.v1": ["id", "time", "actor", "missionid", "missionslug"],
     "retrospective.skipped.v1": ["id", "time", "actor", "missionid", "missionslug"],
-    "wp.created.v1": _LIFE + ["subject"],
-    "wp.reviewer.selfapproved.v1": _LIFE + ["subject"],
+    **{name: _LIFE + ["missionid"] for name in _MISSION_LEVEL},
+    # a work-package subject stays the subject (#402): the aggregate, beside the Mission's id
+    "wp.created.v2": _LIFE + ["subject", "missionid"],
+    "wp.reviewer.selfapproved.v2": _LIFE + ["subject", "missionid"],
     **{name: [] for name in TRANSPORT_ONLY},
 }
 
@@ -887,6 +944,39 @@ def test_the_fact_data_schema_is_the_one_the_fact_models_give() -> None:
     assert pc.data_schema("wp.fact.recorded.v1") == module.build()
 
 
+def test_the_mission_level_data_schemas_are_the_ones_their_models_give() -> None:
+    # One authoritative representation: the payload models (#402), as for the fact row.
+    import importlib.util
+
+    script = (
+        Path(__file__).resolve().parents[1] / "scripts" / "generate_mission_row_data_schemas.py"
+    )
+    spec = importlib.util.spec_from_file_location("generate_mission_row_data_schemas", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert set(module.TYPES) == set(_MISSION_LEVEL)
+    for name in module.TYPES:
+        assert pc.data_schema(name) == module.build(name), name
+
+
+def test_a_mission_level_row_names_its_mission_and_carries_a_definition() -> None:
+    # 13.0.0 (#402): mission_id non-null and definition required on every Mission-level
+    # row; a move also records from_step (key present; null only on a step issue, never on
+    # the final move: ruling of 26 Dec 2026) and event.
+    for name in _MISSION_LEVEL:
+        validator = _validator(pc.data_schema(name))
+        data = next(f for f in _valid_fixtures() if f["type"].endswith("." + name))["input"]["data"]
+        assert validator.is_valid(data), name
+        assert not validator.is_valid(dict(data, mission_id=None)), name
+        assert not validator.is_valid({k: v for k, v in data.items() if k != "definition"}), name
+        if name in ("run.step.issued.v2", "run.completed.v2"):
+            ends = name == "run.completed.v2"
+            assert validator.is_valid(dict(data, from_step=None)) is not ends, name
+            assert not validator.is_valid({k: v for k, v in data.items() if k != "from_step"})
+            assert not validator.is_valid(dict(data, event=None)), name
+
+
 def test_the_legacy_fact_form_agrees_with_the_strict_fact_model() -> None:
     # A fact row the strict model accepts is a valid legacy line, and one it refuses is not
     # (the replay also holds rows only the tolerant reader takes: unknown members, values
@@ -962,7 +1052,7 @@ def test_every_date_time_has_a_pattern_that_rejects_non_timestamps() -> None:
                 ):
                     assert not re.search(node["pattern"], bad), bad
     assert seen > 20
-    created = pc.data_schema("wp.created.v1")
+    created = pc.data_schema("wp.created.v2")
     bad_row = {
         "mission_slug": "m",
         "wp_id": "WP01",
@@ -991,17 +1081,26 @@ def test_time_fraction_is_bounded_to_nine_digits() -> None:
 
 
 def test_mission_scoped_types_on_a_project_source_need_the_fallback_shape() -> None:
-    created = _validator(pc.row_schema("mission.created.v1"))
-    fallback = _fixture("mission.created.v1.unresolved_mission")["input"]
-    assert created.is_valid(fallback)
-    assert not created.is_valid({k: v for k, v in fallback.items() if k != "subject"})
-    wp = _validator(pc.row_schema("wp.created.v1"))
-    row = copy.deepcopy(_fixture("wp.created.v1")["input"])
+    rollback = _validator(pc.row_schema("wp.review.rolledback.v1"))
+    fallback = _project_fallback("wp.review.rolledback.v1")
+    assert rollback.is_valid(fallback)
+    assert not rollback.is_valid({k: v for k, v in fallback.items() if k != "subject"})
+    wp = _validator(pc.row_schema("wp.innerstate.changed.v1"))
+    row = copy.deepcopy(_fixture("wp.innerstate.changed.v1")["input"])
     row.pop("missionid")
     row["source"] = "/spec-kitty/projects/P1"
     assert wp.is_valid(row)
     row.pop("subject")
     assert not wp.is_valid(row)
+    # 13.0.0 (#402): a Mission-level row of a work-package subject names its Mission too, so it
+    # has no project-scoped fallback; its subject stays the work package
+    created = _validator(pc.row_schema("wp.created.v2"))
+    row = copy.deepcopy(_fixture("wp.created.v2")["input"])
+    assert created.is_valid(row)
+    assert not created.is_valid({k: v for k, v in row.items() if k != "subject"})
+    row.pop("missionid")
+    row["source"] = "/spec-kitty/projects/P1"
+    assert not created.is_valid(row)
 
 
 def test_composed_schemas_on_disk_equal_what_the_functions_return() -> None:
@@ -1017,7 +1116,7 @@ def test_composed_schemas_on_disk_equal_what_the_functions_return() -> None:
         assert on_disk("legacy", f"{name}.legacy.schema.json") == pc.legacy_row_form_schema(name), (
             name
         )
-    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 35 + 29
+    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 37 + 36
 
 
 def test_the_packaged_total_order_contract_is_a_copy_of_the_contract() -> None:

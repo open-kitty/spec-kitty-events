@@ -2,12 +2,16 @@
   "input_kind": "dict",
   "input": {
     "event_type": "FollowUpRecorded",
-    "mission_id": "01KTESTMISSIONID0000000000",
+    "mission_id": "01KTESTM1SS10N1D0000000000",
     "mission_slug": "mission-001",
+    "definition": {
+      "definition_ref": "evidence-review",
+      "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+    },
     "follow_up_type": "pr",
     "pr_number": 42,
     "recorded_by": "claude",
     "recorded_at": "2026-01-01T00:00:00+00:00"
   },
-  "expected_line": "{\"event_type\": \"FollowUpRecorded\", \"follow_up_type\": \"pr\", \"mission_id\": \"01KTESTMISSIONID0000000000\", \"mission_slug\": \"mission-001\", \"pr_number\": 42, \"recorded_at\": \"2026-01-01T00:00:00+00:00\", \"recorded_by\": \"claude\"}\n"
+  "expected_line": "{\"definition\": {\"definition_ref\": \"evidence-review\", \"revision\": \"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"}, \"event_type\": \"FollowUpRecorded\", \"follow_up_type\": \"pr\", \"mission_id\": \"01KTESTM1SS10N1D0000000000\", \"mission_slug\": \"mission-001\", \"pr_number\": 42, \"recorded_at\": \"2026-01-01T00:00:00+00:00\", \"recorded_by\": \"claude\"}\n"
 }

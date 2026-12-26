@@ -525,7 +525,8 @@ public final class Upcaster {
         ObjectNode payload = object(row.get("payload"), "payload");
         JsonNode transport = entry.get("transport");
         for (JsonNode item : transport.get("lifted")) {
-            JsonNode value = payload.remove(item.get("member").asString());
+            String name = item.get("member").asString();
+            JsonNode value = keepInData(item) ? payload.get(name) : payload.remove(name);
             if (!absent(value)) {
                 draft.lift(item, value);
             }
@@ -562,21 +563,47 @@ public final class Upcaster {
         Set<String> allowed = new LinkedHashSet<>(shape.get("members").propertyNames());
         allowed.add(shape.get("discriminator_member").asString());
         allowed.add(payloadMember);
+        // data members the persisted line carries in its envelope (the Mission-level rows' stored idempotency_key, #418/#402):
+        // they become members of data
+        List<String> inData = new ArrayList<>();
+        JsonNode dataMembers = entry.get("legacy").get("data_members");
+        if (dataMembers != null) {
+            dataMembers.forEach(member -> inData.add(member.asString()));
+        }
+        allowed.addAll(inData);
         noStrays(row, allowed);
         List<String> required = new ArrayList<>();
         shape.get("required").forEach(r -> required.add(r.asString()));
         require(row, required);
+        refuseEvents12(entry, row.get(payloadMember));
         Draft draft = new Draft(entry, context);
         Set<String> lifted = new LinkedHashSet<>();
+        JsonNode payload = row.get(payloadMember);
         for (JsonNode item : entry.get("lifted")) {
-            lifted.add(item.get("member").asString());
-            draft.lift(item, row.get(item.get("member").asString()));
+            String name = item.get("member").asString();
+            if (!keepInData(item)) {
+                lifted.add(name);
+                draft.lift(item, row.get(name));
+            } else if (payload != null && payload.isObject() && !absent(payload.get(name))) {
+                // a data member that also names an attribute (the Mission-level rows' mission_id, #402):
+                // it stays in data, and must agree with the other ids
+                draft.lift(item, payload.get(name));
+            }
         }
-        draft.data = object(row.get(payloadMember), payloadMember);
+        draft.data = object(payload, payloadMember);
+        for (String name : inData) {
+            if (absent(row.get(name))) {
+                continue;
+            }
+            if (draft.data.has(name)) {
+                throw fail(IssueCode.UNEXPECTED_MEMBER, name + " is in both the envelope and the payload");
+            }
+            draft.data.put(name, string(row.get(name), name));
+        }
         for (Map.Entry<String, JsonNode> member : row.properties()) {
             String name = member.getKey();
             JsonNode value = member.getValue();
-            if (lifted.contains(name) || IMPLIED_BY_TYPE.contains(name) || name.equals(payloadMember) || absent(value)) {
+            if (inData.contains(name) || lifted.contains(name) || IMPLIED_BY_TYPE.contains(name) || name.equals(payloadMember) || absent(value)) {
                 continue;
             }
             switch (name) {
@@ -598,13 +625,32 @@ public final class Upcaster {
         return finish(draft);
     }
 
+    private static boolean keepInData(JsonNode item) {
+        JsonNode keep = item.get("keep_in_data");
+        return keep != null && keep.isBoolean() && keep.booleanValue();
+    }
+
     private static void refuseEvents12(JsonNode entry, JsonNode row) {
-        if (LANE_TYPE.equals(entry.get("name").asString()) && row != null && row.isObject()
-                && absent(row.get(EVENTS_12_MARKER))) {
+        if (row != null && row.isObject() && absent(row.get(EVENTS_12_MARKER)) && requiresDefinition(entry)) {
             throw fail(IssueCode.EVENTS_12_LOG,
-                    "a lane row without definition was written for Events 12; spec-kitty-events 13 does not read it"
-                            + " (read the log with a 12.x release)");
+                    "a " + entry.get("name").asString() + " row without definition was written for Events 12;"
+                            + " spec-kitty-events 13 does not read it (read the log with a 12.x release)");
         }
+    }
+
+    // Whether the type's data requires definition (13.0.0): the lane row (#382) and the Mission-level
+    // rows (#402). Read from the data schema, the one place it is stated.
+    private static boolean requiresDefinition(JsonNode entry) {
+        JsonNode required = Contract.file(entry.get("schema").asString()).get("required");
+        if (required == null) {
+            return false;
+        }
+        for (JsonNode member : required) {
+            if (EVENTS_12_MARKER.equals(member.asString())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static JsonNode mapFlat(JsonNode entry, ObjectNode row, UpcastContext context) {

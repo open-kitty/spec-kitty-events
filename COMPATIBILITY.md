@@ -180,8 +180,9 @@ longer reads.
   whitespace) and carries `from_lane` (an open state name or `null`) and `to_lane` (an open state
   name: non-empty, no whitespace). The schema patterns approximate the model's form rules
   (`diary.open_state_name`, `diary.DefinitionRef.from_dict`) and are looser than them: they accept
-  some characters the models refuse (for example U+00AD, U+200B in `definition`, unassigned and
-  private-use code points), pending #386. Whitespace is the set `str.isspace` accepts, spelled out
+  some characters the models refuse (for example U+00AD in a state name, unassigned and
+  private-use code points), pending #386; since #402 the `definition` pattern is exactly the
+  model's rule (`diary.definition_string`). Whitespace is the set `str.isspace` accepts, spelled out
   in the pattern, so the Python and Java bindings agree on every row with a non-ASCII space (no
   `\s`, which Java reads as ASCII only). Every other member is as in `v1`. The type is new because the
   repository's versioning rule makes a `data` change that invalidates previously valid `data` a new
@@ -288,6 +289,413 @@ longer reads.
 - **A consumer of the sync lanes** maps state names itself; no projection is published.
 - **A strict ingress** that upcasts and then validates gets `EVENTS_12_LOG` for a 12.x row, before
   validation.
+
+### Also in `13.0.0`: Mission-level rows name their Mission and carry `definition`; the moves record their source and event (breaking contract, API and reader boundary; spec-kitty-events#402)
+
+Ruled by the Operator on 25 December 2026: every row carries `definition`, Mission-level rows
+included; a row with no executable definition carries a declared marker; the existing Mission-level
+rows are extended, not replaced; and, for their versioning, "Remove v1, ship v2", as for the lane row
+(ADR 0001, amendment of 2026-12-25 for #402). `MissionCreated` requires a non-null `mission_id`:
+the unresolved-Mission fallback is dropped from its persisted form. Every item below is an
+**intentional change**, not preserved compatibility.
+
+**What changed: the package API**
+
+- **New `MissionDefinition`** (`spec_kitty_events.definition_reference`, exported at the top level
+  with `MissionDefinitionReference`, `MissionDefinitionMarker` and `MISSION_DEFINITION_MARKERS`):
+  exactly one of a reference `{definition_ref, revision, lifecycle_id?}` (the Mission Type as frozen
+  at creation, with its fingerprint; the lifecycle is optional here) or a marker
+  `{marker: "ungoverned" | "user-defined", label?}`. Both are closed. Form only: each string is
+  non-empty, neither starts nor ends with whitespace (`str.isspace`) and holds no C0 or C1 control
+  character, DEL, LINE SEPARATOR or PARAGRAPH SEPARATOR; an optional member is absent, not `null`.
+  Everything else is stored as written (a NO-BREAK SPACE inside a `label` is valid). Events never
+  interprets `definition_ref`, `revision` or `label`.
+- **`diary.definition_string`, one rule for every definition string** (the string rule
+  `DefinitionRef.from_dict` applied, now shared). It is exactly `DEFINITION_STRING_PATTERN`, so the
+  model, the schemas and the Java binding agree. This **widens the lane `definition`** of #382
+  (unreleased within `13.0.0`): `str.isprintable` refused, for example, an inner NO-BREAK SPACE,
+  U+200B or a BOM that the schemas accepted; the models now accept them too.
+- **The six `mission_next` payloads and `MissionCreatedPayload`** require `definition` and a
+  non-null `mission_id` (it was optional and nullable). `NextStepIssuedPayload` and
+  `MissionRunCompletedPayload` also require `from_step` (the step left; the key is required) and
+  `event` (never `null`; Core writes `next` when no declared event applies).
+  `NextStepIssuedPayload.step_id` is the step moved to; `MissionRunCompletedPayload` has no to-step.
+  Only `NextStepIssuedPayload.from_step` may be `null` (`str | None`), and only on the Mission's
+  first move; which move is the first the package does not check (it holds no position), the
+  write service's continuity check does. `MissionRunCompletedPayload.from_step` is never `null`
+  (`str`): the final move always leaves a step (Operator ruling of 2026-12-26, "from_step required
+  on end"), so a Mission cannot end from no step and "ended from X counts as X" always names a step. Every step name (`step_id` on
+  `NextStepIssued`, `NextStepAutoCompleted` and `DecisionInputRequested`, and `from_step`) and
+  `event` have the form of an open state name (`diary.open_state_name`: no whitespace, no control
+  character), so a stray space cannot pass as another step. `mission_id` is a ULID (either case,
+  `MISSION_ID_PATTERN`), the rule the upcaster applies when it lifts it. Their published payload
+  schemas follow.
+- **`reduce_mission_next_events`** is unchanged, and validates each row with these models: a row
+  written for Events 12 (no `definition` or `mission_id`) is now an `Invalid … payload` anomaly and
+  is not applied. Events 12 journals are read with a `12.x` release.
+
+**What changed: the producer contract** (`producer_contract/`; `registry_version` stays `2.0.0`,
+unpublished before this release)
+
+- **`.v2` replaces `.v1`** for `mission.created`, `run.started`, `run.step.issued`,
+  `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered` and `run.completed`:
+  `data` requires `definition` and a non-null `mission_id`, and `run.step.issued.v2` and
+  `run.completed.v2` also `from_step` (present: a string or `null` on `run.step.issued.v2`, a
+  string on `run.completed.v2`) and `event` (string). Every step
+  name and `event` carry the open-name pattern, and `mission_id` the ULID pattern, so the schema,
+  the models and both upcasters refuse the same values. Every other member is as in `v1`.
+- **The row names its Mission, and only that Mission.** The seven entries lift `mission_id` to
+  `missionid` and keep it in `data` (`lifted[].keep_in_data`, in `lifted` and in
+  `transport.lifted`), and require `missionid` (`required_attributes`). So a project-`source` form
+  (the project-scoped fallback) is refused for them, and the row's `mission_id` must agree with
+  every other mission id the row or its context gives. The `.v1` types, their `data`, composed and legacy schemas and pages are
+  removed (`get_entry("run.step.issued.v1")` raises `RegistryError`). Their data schemas are now
+  derived from the payload models by `scripts/generate_mission_row_data_schemas.py` (`--check`; a
+  test pins them).
+- **A keyed row keeps its key.** The Events write service stores a write's `Idempotency-Key` as
+  `idempotency_key` in every row it appends, a top-level member beside `event_id` (#418). The seven
+  persisted forms (journal and lifecycle envelope) take it as an optional envelope member, never in
+  the payload (registry `legacy.data_members`), with the form of `diary.IDEMPOTENCY_KEY_PATTERN`;
+  the seven data schemas take it as an optional `data` member, as `lane.transitioned.v2` does, and
+  both upcasters carry it into `data` (`UNEXPECTED_MEMBER` when the payload holds one too,
+  `INVALID_MEMBER` when it is no text). The payload models do not carry it.
+- Events checks form only. No step graph, terminal set or transition legality is stated: a back-edge
+  move (`report` → `assess`) is a valid row.
+
+**What changed: the upcaster** (Python `spec_kitty_events.cloudevents` and the Java binding)
+
+- **A Mission-level row without `definition` is not mapped** (`EVENTS_12_LOG`), in the lifecycle and
+  run-journal legacy forms and in the 3.0.0 transport envelope, as a lane row is not. Which types
+  need it is read from each type's data schema (`definition` required), in both bindings.
+- **Payload `mission_id` is a mission id source**, kept in `data`: it must be a ULID
+  (`INVALID_ID`), a disagreement with the context or a mission `aggregate_id` is
+  `MISSION_ID_CONFLICT`, and a row with no context resolves its Mission from itself (it was
+  `MISSION_ID_MISSING` for a run-journal row). A mission aggregate must then be accounted for by
+  that Mission: the conformance case `aggregate_prefix_feature.MissionCreated.006`
+  (aggregate `feature/123`; numbered `.019`/`.023` before #421 removed the strict fixtures) is
+  now `AGGREGATE_UNMAPPABLE` instead of a project-scoped row.
+
+**Fixtures**
+
+- Producer rows: `*.v1.*` of the seven types become `*.v2.*` with the new members; removed
+  `valid/mission.created.v1.unresolved_mission`; new `valid/run.step.issued.v2.back_edge_marker_with_label`,
+  `valid/run.started.v2.ungoverned_marker`, `valid/mission.created.v2.reference_with_lifecycle`,
+  `invalid/run.step.issued.v2.{definition_missing,definition_marker_and_reference,mission_id_null,event_null}`,
+  `invalid/run.started.v2.definition_marker_unknown`, `invalid/mission.created.v2.mission_id_null`,
+  `invalid/run.completed.v2.from_step_missing`, `invalid/run.completed.v2.from_step_null`,
+  `legacy_invalid/run.completed.v2.from_step_null`, `invalid/run.step.issued.v2.from_step_whitespace`,
+  `valid/{run.step.issued,mission.created}.v2.with_idempotency_key`,
+  `invalid/run.step.issued.v2.idempotency_key_malformed`,
+  `legacy_invalid/run.step.issued.v2.{idempotency_key_malformed,idempotency_key_in_payload}`,
+  `invalid/mission.created.v2.project_source`, `invalid/run.started.v2.mission_id_not_ulid` and `legacy_invalid/run.step.issued.v2.definition_missing`.
+- Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
+  `edge/journal-events-12-row` and `edge/lifecycle-events-12-row` (`EVENTS_12_LOG`, rows as Core
+  wrote them for Events 12), `edge/journal-mission-from-the-row`, and the `MISSION_ID_CONFLICT`
+  cases `edge/journal-mission-id-conflicts-with-context`,
+  `edge/lifecycle-mission-id-conflicts-with-aggregate` and
+  `edge/transport-mission-id-conflicts-with-aggregate`; and the stored-key cases
+  `edge/journal-key-in-envelope-and-payload` (`UNEXPECTED_MEMBER`) and `edge/journal-key-not-text`
+  (`INVALID_MEMBER`).
+- Conformance: every `MissionCreated` and `mission_next` fixture (payload, envelope and replay)
+  carries `definition` and a `mission_id`, and the moves `from_step` and `event`; the
+  `MissionCreated` envelopes name the 26-character ULID `01J0000000000000000000MSN1` (they had a
+  25-character id), the `MissionCreated` payload fixtures and replay `01KTESTM1SS10N1D0000000000`
+  (they had `01KTESTMISSIONID0000000000`, with I and O, which are not Crockford base32), and the
+  `mission_next` replay carries the `mission_slug` its aggregate names.
+
+**Migration**
+
+- **Core** writes `definition` (its frozen Mission Type reference, or a marker) and its `mission_id`
+  on `MissionCreated` and every `mission_next` row, and `from_step`/`event` on `NextStepIssued` and
+  `MissionRunCompleted`. Its current `null` `mission_id` on the progression rows is not accepted.
+- **A reader of producer rows** reads the `.v2` types; a `.v1` row is not a `13.0.0` row.
+- **Missions in flight at the upgrade** (Operator ruling of 26 December 2026: "both, the default
+  being: 'finish your open work before upgrading'. The 'log them again' path being documented, as
+  consumer guidance, but not automated"). This applies to every Mission-level row type of this
+  release (the 29 of this and the next three entries).
+  - **The default: finish open Missions before upgrading.** A Mission whose history was written
+    for Events 12 stays readable with a `12.x` release; `13.0.0` refuses its rows (`EVENTS_12_LOG`).
+  - **The alternative, as guidance only: log the Mission again.** A consumer that must carry a
+    pre-13 Mission across the upgrade writes it anew through the Mission route
+    (`POST /missions/{missionId}/mission-rows`): its first move is a `NextStepIssued` with
+    `from_step: null` and `step_id` the step the Mission is at, carrying the frozen definition
+    reference if the Mission has one, otherwise a `user-defined` marker whose `label` says the
+    Mission was re-logged. The pre-13 rows are not copied: the new ledger starts at that move.
+  - **Nothing automates either.** Events ships no migration of pre-13 Mission rows, and the
+    services do not convert or re-log them.
+
+### Also in `13.0.0`: the ten lifecycle-envelope rows of a Mission's history name their Mission and carry `definition` (breaking contract, API and reader boundary; spec-kitty-events#402, #427)
+
+Ruled by the Operator on 26 December 2026 (scope widening, #427): the Mission route also takes the
+rows Core writes to a Mission's history, and every one of them becomes a `.v2` type with a required
+`definition` and a ULID `mission_id`, as the seven above did. This entry covers the ten in the
+lifecycle envelope; the four `DecisionPoint*` types follow in the next entry. Every item below is an
+**intentional change**, not preserved compatibility.
+
+**What changed: the package API**
+
+- **`SpecifyStartedPayload`, `SpecifyCompletedPayload`, `PlanStartedPayload`, `PlanCompletedPayload`,
+  `TasksStartedPayload`, `TasksCompletedPayload`, `WPCreatedPayload`, `ReviewerSelfApprovalPayload`,
+  `MissionReopenedPayload` and `FollowUpRecordedPayload`** require `definition` (`MissionDefinition`:
+  a reference or a declared marker) and `mission_id`, a ULID (`MISSION_ID_PATTERN`). The first eight
+  had no `mission_id`; on `MissionReopenedPayload` and `FollowUpRecordedPayload` it was any non-empty
+  text and is now a ULID. Form only: none of them moves the Mission position, and no phase order or
+  lifecycle legality is stated. `WPCreatedPayload` and `ReviewerSelfApprovalPayload` keep their
+  `wp_id` subject. Their published payload schemas follow.
+
+**What changed: the producer contract** (`registry_version` stays `2.0.0`)
+
+- **`.v2` replaces `.v1`** for `mission.specify.started`, `mission.specify.completed`,
+  `mission.plan.started`, `mission.plan.completed`, `mission.tasks.started`,
+  `mission.tasks.completed`, `wp.created`, `wp.reviewer.selfapproved`, `mission.reopened` and
+  `mission.followup.recorded`: `data` requires `definition` and a ULID `mission_id`. Their data
+  schemas are derived from the payload models by `scripts/generate_mission_row_data_schemas.py`,
+  which keeps what the `.v1` schemas stated beyond the models: the `Started` rows' local-only
+  `artifact_path`, and the RFC 3339 pattern on every date-time member (`at`, `created_at`, and
+  `wp.reviewer.selfapproved`'s `timestamp`). Every other member is as in `v1`. The `.v1` types, their
+  schemas and pages are removed.
+- **The row names its Mission.** Each entry lifts `mission_id` to `missionid`, keeps it in `data`
+  (`keep_in_data`, also in `transport.lifted`) and requires `missionid`: no project-scoped fallback,
+  and a disagreeing context or mission aggregate is `MISSION_ID_CONFLICT`. `wp.created.v2` and
+  `wp.reviewer.selfapproved.v2` keep their subject rule (the `aggregate_id`, the work package, is the
+  `subject`), beside the Mission's id. A keyed row keeps its key (`legacy.data_members`
+  `idempotency_key`), as on the seven.
+
+**What changed: the upcaster** (Python and Java; no code change, both are registry-driven)
+
+- A row of these types without `definition` is not mapped (`EVENTS_12_LOG`); its payload
+  `mission_id` is a mission id source, as on the seven.
+
+**Known gap: `mission.followup.recorded.v2`'s conditional members.** The model requires
+`commit_sha` when `follow_up_type` is `commit` and `pr_number` when it is `pr` (a
+`model_validator`); the data schema derived from it states neither condition, so a stored row
+`{"follow_up_type": "commit"}` without `commit_sha` validates against the schema and is accepted by
+the write service, though `validate_event` refuses it. JSON Schema can state it (`if`/`then`), but
+the write service's persisted-row reader (`MissionRowForm`) does not read `if`/`then` and fails
+closed at load on a schema that uses it, so stating it would take the Mission route down. Until that
+reader takes conditionals, the condition is the model's only.
+
+**Fixtures**
+
+- Producer rows: `*.v1.*` of the ten types become `*.v2.*` with the new members (a Mission-subject
+  row's `aggregate_id` is its `mission_id`); new `invalid/<type>.v2.{definition_missing,mission_id_null,mission_id_not_ulid}`
+  for each, `invalid/{mission.specify.started,wp.created}.v2.project_source`,
+  `valid/mission.reopened.v2.user_defined_marker` and `valid/wp.created.v2.with_idempotency_key`;
+  the generic `invalid/data_wrong_type` is a `wp.created.v2` row.
+- Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
+  `edge/wp-lifecycle-events-12-row` (`EVENTS_12_LOG`), `edge/wp-lifecycle-mission-id-conflicts-with-context`
+  (`MISSION_ID_CONFLICT`) and `edge/wp-lifecycle-mission-from-the-row`.
+- Conformance: every payload, ledger-append and lifecycle fixture of these types carries
+  `definition` and a `mission_id`; `01KTESTMISSIONID0000000000` becomes `01KTESTM1SS10N1D0000000000`.
+
+**Migration**
+
+- **Core** writes `definition` and the Mission's `mission_id` on each of the ten rows, and, on the
+  Mission route, the Mission's `mission_id` as the `aggregate_id` of every row but `WPCreated` and
+  `ReviewerSelfApproval`, whose `aggregate_id` stays the work package (today Core writes the
+  Mission's slug as the `aggregate_id` of the artifact-phase rows).
+- **A reader of producer rows** reads the `.v2` types; a `.v1` row of these types is not a `13.0.0`
+  row and is read with a `12.x` release.
+
+### Also in `13.0.0`: the four decision-envelope rows of a Mission's history name their Mission and carry `definition`; a deferral and a cancellation are their own rows (breaking contract, API and reader boundary; spec-kitty-events#402, #427, #428)
+
+Ruled by the Operator on 26 December 2026: the decision rows Core writes become `.v2` with a
+required `definition` and a ULID `mission_id`, as the seventeen above did (scope widening, #427;
+"one `v2`, `v1` removed" for `decision.resolved`); `DecisionPointDeferred` and
+`DecisionPointCanceled` are new `.v2` types ("Define new v2 types"), in the shape Core S1b gives
+them. The Operator ruled "One form: own rows" and confirmed it first-hand to this repository on
+26 December 2026 ("Confirm resolved-only"): a deferral and a cancellation are their own rows, and
+`decision.resolved.v2` means resolved only. **One representation per fact.**
+`decision.resolved.v2` changes in place, with no `v3`, because the `v2` of #421 (above it in this
+release) has never been released: a type is versioned against the last release, and `12.x` had
+only `decision.resolved.v1`. The two new types start at `.v2` so that every Mission-level type of
+`13.0.0` has one version, `.v2`, the version at which a Mission-level row names its Mission and
+carries `definition`; there is no `.v1` of them to read. With these four the Mission route takes
+21 Mission-level types; with the eight of the next entry, **29**. Every item below is an
+**intentional change**, not preserved compatibility.
+
+**What changed: the package API**
+
+- **`DecisionPointOpenedInterviewPayload` and `DecisionPointResolvedInterviewPayload`** require
+  `definition` (`MissionDefinition`) and a ULID `mission_id` (`MISSION_ID_PATTERN`; it was any
+  non-empty text). So `validate_event` refuses an interview `DecisionPointOpened` or
+  `DecisionPointResolved` payload without them.
+- **`DecisionPointResolvedInterviewPayload.terminal_outcome` takes only `resolved`.** The member
+  stays, with one value; `deferred` and `canceled` are refused by form, and so is a stored row
+  carrying them. The cross-field rules that served those two outcomes are gone; `final_answer` is
+  required and non-empty, now as a plain required member (`str`, `min_length=1`), so the data
+  schema derived from the model requires it too (it was optional there, a gap a stored row without
+  an answer passed).
+- **`state_entered_at` and `recorded_at`** of the four interview rows (opened, resolved, deferred,
+  canceled) refuse in the model what their data schema refuses: text that is no RFC 3339
+  date-time with an offset, a datetime without an offset, or a number. Pydantic alone took a bare
+  date, a naive time or epoch seconds.
+- **New `DecisionPointDeferredPayload` and `DecisionPointCanceledPayload`** (exported, with
+  `DECISION_POINT_DEFERRED` and `DECISION_POINT_CANCELED`; `DECISION_POINT_EVENT_TYPES` has six
+  members): one shared payload, closed, of `decision_point_id` (the opened decision, the only
+  reference member), `origin_surface`, `mission_id` (ULID), `run_id`, `mission_slug`,
+  `mission_type`, `definition`, `rationale` (non-empty), `state_entered_at`, `recorded_at`, and
+  `deferred_by` or `canceled_by`. No `deferred_until`, `summary`, `actual_participants`,
+  `closure_message`, `terminal_outcome` or `final_answer`. `validate_event` validates both event
+  types; their payload schemas are published (`decision_point_deferred_payload`,
+  `decision_point_canceled_payload`).
+- The ADR-origin variants, `DecisionPointDiscussing` and `DecisionPointOverridden` are not rows
+  Core writes to a Mission's history and are unchanged.
+- **No decision logic.** Form only: no open-before-resolve ordering, no "resolve once" rule and no
+  finality. Core enforces "deferred may be followed by resolved; canceled is final"; Events records
+  any sequence.
+
+**What changed: the producer contract** (`registry_version` stays `2.0.0`; 37 registered types)
+
+- **`decision.opened.v2` replaces `decision.opened.v1`**; **`decision.resolved.v2` gains the same
+  members** (no `v3`; the narrowing #421 made stays) and its `terminal_outcome` is `const`
+  `resolved`; **`decision.deferred.v2` and `decision.canceled.v2` are new** (discriminators
+  `DecisionPointDeferred` and `DecisionPointCanceled`, moved out of the registry's `deferred`
+  list). Each `data` requires `definition` and a ULID `mission_id`. The four data schemas are
+  derived from the payload models by `scripts/generate_mission_row_data_schemas.py`. The `.v1`
+  type, its data, composed and legacy schemas and its page are removed.
+- **The row names its Mission.** All four lift `mission_id` to `missionid`, keep it in `data` and
+  require `missionid`: no project-scoped fallback, and a disagreeing context is
+  `MISSION_ID_CONFLICT`. The decision envelope has no aggregate, so the row's own `mission_id` now
+  gives the Mission where only the context did. They have no transport form. A keyed row keeps
+  its key (`legacy.data_members` `idempotency_key`), as on the seventeen.
+
+**What changed: the upcaster** (Python and Java; no code change, both are registry-driven)
+
+- **The Events 12 refusal for stored decision rows.** A `DecisionPointOpened` or
+  `DecisionPointResolved` row without `definition`, which is every decision row Core wrote before
+  13.0.0, is not mapped (`EVENTS_12_LOG`). Until this change such a `DecisionPointResolved` row was
+  mapped to `decision.resolved.v2`. Core handles it on its side as `MISSION_CLOSED_EVENTS_12`
+  (close-and-keep, [open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)).
+- A `DecisionPointDeferred` or `DecisionPointCanceled` row is mapped (it passed through unmapped
+  before); a stored `DecisionPointResolved` with `terminal_outcome` `deferred` or `canceled` and a
+  `definition` is mapped but its `data` is invalid.
+
+**Fixtures**
+
+- Producer rows: `decision.opened.v1.*` become `decision.opened.v2.*`, and every `decision.*` row
+  carries `definition`; new valid `decision.{deferred,canceled}.v2` (Core S1b's example rows, with
+  `definition` and `mission_id`), `valid/decision.deferred.v2.user_defined_marker` and
+  `valid/decision.resolved.v2.ungoverned_marker`; new invalid, per decision type,
+  `definition_missing`, `mission_id_null` and `mission_id_not_ulid`, and for the two new types
+  `data_missing_required`, `data_unknown_member` and `rationale_empty`, with
+  `decision.deferred.v2.deferred_until` and `decision.canceled.v2.terminal_outcome`;
+  `invalid/decision.resolved.v2.{project_source,terminal_outcome_deferred,terminal_outcome_canceled}`;
+  `legacy_invalid/decision.{resolved,deferred,canceled}.v2.definition_missing`,
+  `legacy_invalid/decision.resolved.v2.terminal_outcome_canceled` and the new types'
+  `unknown_member`.
+- Upcast corpus: the `cli` cases follow; new `edge/decision-events-12-row` and
+  `edge/decision-opened-events-12-row` (`EVENTS_12_LOG`),
+  `edge/decision-mission-id-conflicts-with-context` and
+  `edge/decision-deferred-mission-id-conflicts-with-context` (`MISSION_ID_CONFLICT`),
+  `edge/decision-mission-from-the-row` and `edge/decision-resolved-canceled-row` (mapped, invalid).
+- Conformance: every interview `DecisionPointOpened` and `DecisionPointResolved` fixture (payload,
+  ledger append and replay) carries `definition`, and their non-ULID mission ids (`m-1`,
+  `m-interview-004` and the like) become ULIDs (`01J0000000000000000000DM01` and the like); the
+  ledger-append `expected_line`s follow. Every interview `DecisionPointResolved` with a `deferred`
+  or `canceled` outcome in the replays becomes a `DecisionPointDeferred` or `DecisionPointCanceled`
+  row of the same decision; `valid/v1_resolved_interview_{deferred,canceled}.json` become
+  `invalid/v2_resolved_interview_{deferred,canceled}.json`, beside new
+  `valid/v2_{deferred,canceled}_interview.json`.
+
+**Migration**
+
+- **Core** writes `definition` and the Mission's ULID `mission_id` on each decision row, writes a
+  deferral or cancellation as its own row, and writes them through the Mission route, which mints
+  `event_id`; it stops minting decision `event_id`s.
+- **A reader of producer rows** reads the four `.v2` decision types; a stored decision row without
+  `definition`, or a resolved row with another outcome, is read with a `12.x` release.
+
+### Also in `13.0.0`: eight further Mission-scope rows name their Mission and carry `definition` (breaking contract, API and reader boundary; spec-kitty-events#402, #428)
+
+Ruled by the Operator on 26 December 2026 ("Bring into #428"): the eight Mission-scope types still at
+`.v1`, `run.significance.evaluated`, `run.decision.timeoutexpired`, `run.decision.denied`,
+`mission.started`, `mission.closed`, `mission.completed`, `mission.cancelled` and
+`mission.phase.entered`, become `.v2` with a required `definition` and a ULID `mission_id`, as the
+21 above did; `.v1` is removed. The Mission route takes all 29. **None of the eight moves the
+Mission's position**: only `NextStepIssued` and `MissionRunCompleted` do (the earlier ruling), and
+`PhaseEntered`'s `phase_name`/`previous_phase` record a phase, which is not a step. Every item below
+is an **intentional change**, not preserved compatibility.
+
+**What changed: the package API**
+
+- **`SignificanceEvaluatedPayload`, `DecisionTimeoutExpiredPayload`, `MissionStartedPayload`,
+  `MissionClosedPayload`, `MissionCompletedPayload`, `MissionCancelledPayload` and
+  `PhaseEnteredPayload`** require `definition` (`MissionDefinition`) and a ULID `mission_id`
+  (`MISSION_ID_PATTERN`). The two decision-significance payloads had no `mission_id`; on
+  `MissionClosedPayload` it was optional, on the other four any non-empty text. Their published
+  payload schemas follow, and `validate_event` refuses a payload without them.
+- **New `DecisionAuthorityDeniedPayload`** (exported, with `DECISION_AUTHORITY_DENIED`;
+  `validate_event` takes `DecisionAuthorityDenied`; payload schema
+  `decision_authority_denied_payload`): the model of `run.decision.denied`, whose members are those
+  of its `.v1` data schema (`rationale_linkage` required and nullable; `raci_source` and
+  `override_reason` optional), plus `mission_id` and `definition`. It was the one Mission-level row
+  with no model; the data schema is derived from it like the others'.
+  `DECISION_SIGNIFICANCE_EVENT_TYPES` is unchanged.
+- `DecisionTimeoutExpiredPayload.timeout_configured_seconds` is stated as `ge=1` instead of `gt=0`:
+  the same integers, as the `minimum` the write service's persisted-row reader checks.
+
+**What changed: the producer contract** (`registry_version` stays `2.0.0`; 37 registered types)
+
+- **`.v2` replaces `.v1`** for the eight. Each lifts `mission_id` to `missionid`, keeps it in `data`
+  (`keep_in_data`, also in `transport.lifted` where the type has a transport form), requires
+  `missionid` and takes a stored `idempotency_key` (`legacy.data_members`). Their data schemas are
+  derived from the payload models by `scripts/generate_mission_row_data_schemas.py`; the `.v1`
+  types, their data, composed and legacy schemas and their pages are removed.
+- **A persisted form for the five lifecycle rows.** `mission.started`, `mission.closed`,
+  `mission.completed`, `mission.cancelled` and `mission.phase.entered` were read from the 3.0.0
+  transport envelope only (`legacy: null`). As Mission-level rows they are written to a Mission's
+  ledger, so each `.v2` has the lifecycle envelope as its persisted form (`legacy.shape`
+  `lifecycle_envelope`, discriminators `MissionStarted`, `MissionClosed`, `MissionCompleted`,
+  `MissionCancelled`, `PhaseEntered`), the envelope of `MissionCreated` and the other lifecycle rows
+  of `spec_kitty_events.lifecycle`; their transport form maps as before. So 36 types have a
+  persisted form (31 before), and only `wp.review.rolledback.v1` is transport-only.
+- **Tighter than `.v1`, because the schema is now the model's.** On `run.significance.evaluated.v2`
+  and `run.decision.timeoutexpired.v2`, `actor_id` of every RACI binding is required and non-empty
+  in the row, as it already was in the package (ruling R2; the `.v1` row let it be null or absent,
+  mirroring Core); a producer maps an unattributed binding to `HUMAN_IN_CHARGE_ACTOR_ID` or
+  `UNKNOWN_ACTOR_ID` before it writes. `raci_snapshot` is the structured `ResolvedRaciSnapshot`, not
+  any object. On `mission.closed.v2`, `mission_id` is required (it was optional).
+
+**What changed: the upcaster** (Python and Java; no code change, both are registry-driven)
+
+- A row of these types without `definition` is not mapped (`EVENTS_12_LOG`), in the journal, the
+  lifecycle and the transport form; its `mission_id` gives its Mission and must agree with the
+  context and a mission aggregate (`MISSION_ID_CONFLICT`). A `ReviewRollback` replaces
+  `MissionStarted` as the corpus's example of a Mission-scope transport row that lifts nothing.
+
+**Known gaps** (the data schemas state less than the models)
+
+- `run.decision.timeoutexpired.v2`'s `raci_snapshot` provenance rules (`explicit` needs an
+  `override_reason`; `inferred` needs an `inferred_rule` and no `override_reason`) are the model's
+  `model_validator`; the data schema does not state them, for the reason given for
+  `mission.followup.recorded.v2` above.
+
+**Fixtures**
+
+- Producer rows: the eight `*.v1.*` become `*.v2.*` with the new members, the five lifecycle rows
+  with a `legacy_row` in the lifecycle envelope in place of their `transport_row`; new, per type,
+  `invalid/<type>.v2.{definition_missing,mission_id_null,mission_id_not_ulid}` and
+  `legacy_invalid/<type>.v2.definition_missing`, and `legacy_invalid/<type>.v2.unknown_member` for
+  the five.
+- Upcast corpus: the `cli` and `transport` cases follow; new `edge/significance-events-12-row` and
+  `edge/mission-started-events-12-row` (`EVENTS_12_LOG`) and
+  `edge/phase-entered-mission-id-conflicts-with-aggregate` (`MISSION_ID_CONFLICT`);
+  `edge/transport-other-prefix` is a `ReviewRollback` row and
+  `edge/transport-wp-aggregate-mission-type` carries `definition`.
+- Conformance: every payload, envelope, lifecycle and replay fixture of these types carries
+  `definition` and a ULID `mission_id`; the two `MissionClosed` class-taxonomy envelopes name the
+  Mission `01J0000000000000000000MSN1` in their aggregate and payload (their aggregate had a
+  25-character id).
+
+**Migration**
+
+- **Core** writes `definition` and the Mission's ULID `mission_id` on each of the eight rows, writes
+  them through the Mission route, and writes the five lifecycle rows in the lifecycle envelope with
+  the Mission's `mission_id` as `aggregate_id`. A RACI binding with no actor id is written with a
+  sentinel, not `null`.
+- **A reader of producer rows** reads the `.v2` types; a `.v1` row of these types is read with a
+  `12.x` release. Missions in flight: as in "Mission-level rows name their Mission", above.
 
 ### Also in `13.0.0`: review rejections need no force; the status fold judges continuity, not lifecycle (spec-kitty#8177, spec-kitty-events#331)
 
@@ -1185,7 +1593,8 @@ connector reducer that #397 already removed. Charter was not checked.
   `envelope_invalid_payload_schema` class fixtures keep it as their class label, which the in-repo
   class verdict assigns.
 
-**Changed membership.** `DECISION_POINT_EVENT_TYPES` has four members (no `DecisionPointWidened`);
+**Changed membership.** `DECISION_POINT_EVENT_TYPES` loses `DecisionPointWidened` (four members at
+#421; six in `13.0.0`, with #428's `DecisionPointDeferred` and `DecisionPointCanceled`);
 `WP_LIFECYCLE_EVENT_TYPES` is `{WPCreated, ReviewerSelfApproval}` (it loses `WPAssigned`,
 `HistoryAdded`, `ErrorLogged` and `DependencyResolved`), and `CANONICAL_LIFECYCLE_EVENT_TYPES`
 with it.
@@ -1197,7 +1606,8 @@ with it.
 `MissionOriginBound`, `BuildRegistered` and `BuildHeartbeat`. Their JSON Schemas and schema pages
 are removed (the docs' collaboration family goes), and `persistence.append_event` refuses them as
 unregistered. The producer registry drops `harness.observed.v1` and `work.observed.v1` and replaces
-`decision.resolved.v1` with `v2` (35 types).
+`decision.resolved.v1` with `v2` (35 types at #421; 37 in `13.0.0`, with #428's
+`decision.deferred.v2` and `decision.canceled.v2`).
 
 **Reading old rows.** A stored row of a removed type is read as written: the upcaster passes it
 through unmapped (`UNREGISTERED_TYPE`; strict use raises it) and the status-diary reader and the
@@ -1215,14 +1625,15 @@ produced either: it always wrote `summary: null`, `actual_participants: []`,
 stays a boolean because Core still writes it.
 
 What a stored decision row meets depends on its form. Core wrote decision rows in the legacy form
-(`{event_id, at, event_type: "DecisionPointResolved", payload}`), without `definition`; the
-upcaster maps such a row to `decision.resolved.v2`. A row already in CloudEvents form with `type`
+(`{event_id, at, event_type: "DecisionPointResolved", payload}`), without `definition`; at #421 the
+upcaster mapped such a row to `decision.resolved.v2`, and in `13.0.0` it refuses it (below). A row
+already in CloudEvents form with `type`
 `org.open-kitty.decision.resolved.v1` is not refused by the upcaster, which passes it through as
-`ALREADY_CLOUDEVENT`, but `validate_cloudevent` reports it `UNREGISTERED_TYPE`. With #428 (planned,
-landing after this change in 13.0.0) the same `v2` gains a required `definition` and a ULID
-`mission_id`, and stored legacy `DecisionPointResolved` rows without `definition` (what Core wrote)
-are refused under the Events 12 refusal (`EVENTS_12_LOG`); that refusal is not in place until #428
-lands. This package records no migration of those rows; Core's handling is close-and-keep for
+`ALREADY_CLOUDEVENT`, but `validate_cloudevent` reports it `UNREGISTERED_TYPE`. With #428 (#402, in
+this release: "the four decision-envelope rows", above) the same `v2` gains a required `definition`
+and a ULID `mission_id`, and stored legacy `DecisionPointResolved` rows without `definition` (what
+Core wrote) are refused under the Events 12 refusal (`EVENTS_12_LOG`), so such a row is no longer
+mapped to `v2`. This package records no migration of those rows; Core's handling is close-and-keep for
 pre-S1b Missions ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)),
 and Core's 13.0.0 adoption is expected to write `v2` only, through the service.
 

@@ -248,16 +248,18 @@ def test_transport_ids_are_normalized_and_nulls_omitted() -> None:
 
 
 def test_slug_and_unprefixed_aggregates_take_the_project_source() -> None:
-    payload = {"actor": "u", "initial_phase": "specify", "mission_id": "M-R1", "mission_type": "sd"}
+    # ReviewRollback: a Mission-scope type that lifts nothing (MissionStarted names its Mission
+    # since 13.0.0, #428, so it is no longer the example)
+    payload = {"actor": "u", "mission_id": "M-R1", "review_ref": "PR-1", "target_phase": "plan"}
     slug = upcast(
-        _transport_row(event_type="MissionStarted", aggregate_id="mission/M-R1", payload=payload)
+        _transport_row(event_type="ReviewRollback", aggregate_id="mission/M-R1", payload=payload)
     )
     assert slug.row["source"] == f"/spec-kitty/projects/{PRJ}"
     assert slug.row["subject"] == "mission/M-R1" and "missionid" not in slug.row
     assert slug.row["data"] == payload  # a slug is never presented as a mission id
     session = upcast(
         _transport_row(
-            event_type="MissionStarted",
+            event_type="ReviewRollback",
             aggregate_id="session/sess-1",
             payload=payload,
         )
@@ -280,7 +282,13 @@ def test_aggregate_and_payload_disagreements_are_named() -> None:
     mission_level = _transport_row(
         event_type="MissionStarted",
         aggregate_id=f"mission/{MSN}/wp/WP01",
-        payload={"actor": "u", "initial_phase": "specify", "mission_id": MSN, "mission_type": "sd"},
+        payload={
+            "actor": "u",
+            "initial_phase": "specify",
+            "mission_id": MSN,
+            "definition": {"marker": "ungoverned"},
+            "mission_type": "sd",
+        },
     )
     assert upcast(mission_level).codes == (IssueCode.AGGREGATE_UNMAPPABLE,)
     foreign = _transport_row(aggregate_id="mission/some-other/wp/WP01")
@@ -336,12 +344,14 @@ def test_lifecycle_envelope_uses_the_ulid_aggregate_and_keeps_the_project() -> N
         "timestamp": "2026-01-01T00:00:00+00:00",
         "project_uuid": PRJ,
         "project_slug": None,
-        "payload": {"anything": 1},
+        # since 13.0.0 (#402) a MissionReopened row carries definition; the upcaster checks no
+        # other data member
+        "payload": {"anything": 1, "definition": {"marker": "ungoverned"}},
     }
     result = upcast(row)
     assert result.form == "lifecycle_envelope"
     assert result.row["missionid"] == MSN and result.row["projectuuid"] == PRJ
-    assert "projectslug" not in result.row and result.row["data"] == {"anything": 1}
+    assert "projectslug" not in result.row and result.row["data"] == row["payload"]
     assert upcast(dict(row, zz=1)).codes == (IssueCode.UNEXPECTED_MEMBER,)
     assert upcast(dict(row, event_type="GlossaryTermAdded")).codes == (IssueCode.UNREGISTERED_TYPE,)
 
@@ -351,19 +361,62 @@ def test_decision_and_journal_envelopes_need_the_mission_from_context() -> None:
         "event_id": "01J0000000000000000000F019",
         "at": "2026-01-01T00:00:00+00:00",
         "event_type": "DecisionPointOpened",
-        "payload": {"x": 1},
+        "payload": {"x": 1, "definition": {"marker": "ungoverned"}},
     }
     assert upcast(decision).codes == (IssueCode.MISSION_ID_MISSING,)
-    assert upcast(decision, CTX).row["type"] == "org.open-kitty.decision.opened.v1"
+    assert upcast(decision, CTX).row["type"] == "org.open-kitty.decision.opened.v2"
     journal = {
+        "event_id": "01J0000000000000000000F021",
+        "row_version": 1,
+        "event_type": "MissionRunStarted",
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "payload": {"y": 2, "definition": {"marker": "ungoverned"}},
+    }
+    result = upcast(journal, CTX)
+    assert result.form == "journal_envelope" and "row_version" not in json.dumps(result.row)
+
+
+@pytest.mark.parametrize("definition", [None, "absent"])
+def test_a_mission_level_row_without_definition_is_an_events_12_row(definition: Any) -> None:
+    # 13.0.0 (#402): the Mission-level rows require definition, as the lane row does (#382).
+    journal: Dict[str, Any] = {
         "event_id": "01J0000000000000000000F021",
         "row_version": 1,
         "event_type": "MissionRunStarted",
         "timestamp": "2026-01-01T00:00:00+00:00",
         "payload": {"y": 2},
     }
+    if definition is None:
+        journal["payload"]["definition"] = None
     result = upcast(journal, CTX)
-    assert result.form == "journal_envelope" and "row_version" not in json.dumps(result.row)
+    assert result.outcome == "passthrough" and result.codes == (IssueCode.EVENTS_12_LOG,)
+    with pytest.raises(UpcastError):
+        upcast(journal, CTX, strict=True)
+    journal["payload"]["definition"] = {"marker": "ungoverned"}
+    assert upcast(journal, CTX).outcome == "mapped"
+
+
+@pytest.mark.parametrize("event_type", ["DecisionPointOpened", "DecisionPointResolved"])
+@pytest.mark.parametrize("definition", [None, "absent"])
+def test_a_decision_row_without_definition_is_an_events_12_row(
+    event_type: str, definition: Any
+) -> None:
+    # #402 (#427): decision.opened.v2 and decision.resolved.v2 require definition, so a stored
+    # decision line as Core wrote it for Events 12 is refused, not mapped.
+    decision: Dict[str, Any] = {
+        "event_id": "01J0000000000000000000F019",
+        "at": "2026-01-01T00:00:00+00:00",
+        "event_type": event_type,
+        "payload": {"x": 1},
+    }
+    if definition is None:
+        decision["payload"]["definition"] = None
+    result = upcast(decision, CTX)
+    assert result.outcome == "passthrough" and result.codes == (IssueCode.EVENTS_12_LOG,)
+    with pytest.raises(UpcastError):
+        upcast(decision, CTX, strict=True)
+    decision["payload"]["definition"] = {"marker": "ungoverned"}
+    assert upcast(decision, CTX).outcome == "mapped"
 
 
 # ------------------------------------------------------------------ pass-through
@@ -502,3 +555,86 @@ def test_a_fact_with_a_structured_actor_keeps_the_binding_whole() -> None:
 def test_a_fact_row_without_its_mission_is_named() -> None:
     row = {k: v for k, v in _fact_row().items() if k != "mission_id"}
     assert upcast(row, CTX).codes == (IssueCode.MISSING_MEMBER,)
+
+
+def _journal_step(mission_id: Any = MSN) -> Dict[str, Any]:
+    """A NextStepIssued run-journal row as Core writes it for 13.0.0 (#402)."""
+    return {
+        "event_id": "01J0000000000000000000F022",
+        "row_version": 1,
+        "event_type": "NextStepIssued",
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "payload": {
+            "run_id": "run-1",
+            "step_id": "report",
+            "agent_id": "claude",
+            "actor": {"actor_id": "claude", "actor_type": "llm"},
+            "mission_id": mission_id,
+            "mission_slug": None,
+            "definition": {"marker": "ungoverned"},
+            "from_step": "assess",
+            "event": "sufficient",
+        },
+    }
+
+
+def test_a_mission_level_row_names_its_mission_and_keeps_it_in_data() -> None:
+    # #402: payload mission_id gives missionid and the source; no context is needed.
+    from spec_kitty_events.cloudevents import validate_cloudevent
+
+    result = upcast(_journal_step())
+    assert result.outcome == "mapped", result.codes
+    assert result.row["missionid"] == MSN
+    assert result.row["source"] == f"/spec-kitty/missions/{MSN}"
+    assert result.row["data"]["mission_id"] == MSN
+    assert validate_cloudevent(result.row, profile="read") == []
+
+
+def test_payload_mission_id_must_agree_with_the_context() -> None:
+    assert upcast(_journal_step(), CTX).outcome == "mapped"
+    other = UpcastContext(missionid="01J0000000000000000000MSN2")
+    result = upcast(_journal_step(), other)
+    assert result.codes == (IssueCode.MISSION_ID_CONFLICT,)
+
+
+def test_payload_mission_id_must_agree_with_the_aggregate() -> None:
+    created: Dict[str, Any] = {
+        "event_id": "01J0000000000000000000F007",
+        "event_type": "MissionCreated",
+        "aggregate_id": MSN,
+        "aggregate_type": "Mission",
+        "schema_version": "5.0.0",
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "payload": {"mission_id": MSN, "definition": {"marker": "ungoverned"}},
+    }
+    assert upcast(created).outcome == "mapped"
+    created["payload"]["mission_id"] = "01J0000000000000000000MSN2"
+    assert upcast(created).codes == (IssueCode.MISSION_ID_CONFLICT,)
+
+
+def test_a_mission_level_row_has_no_project_scoped_fallback() -> None:
+    # An Events 12-style null mission_id and no context: a run-journal row has no aggregate
+    # to fall back to, so it is not mapped; the persisted form requires missionid anyway.
+    result = upcast(_journal_step(mission_id=None), UpcastContext(projectuuid=PRJ))
+    assert result.codes == (IssueCode.MISSION_ID_MISSING,)
+
+
+def _decision_resolved(mission_id: Any = MSN) -> Dict[str, Any]:
+    return {
+        "event_id": "01J0000000000000000000F020",
+        "at": "2026-01-01T00:00:00+00:00",
+        "event_type": "DecisionPointResolved",
+        "payload": {"mission_id": mission_id, "definition": {"marker": "ungoverned"}},
+    }
+
+
+def test_a_decision_row_names_its_mission_and_it_must_agree_with_the_context() -> None:
+    # #402 (#427): the decision envelope carries no aggregate, so before 13.0.0 the Mission came
+    # from the context alone; the payload's mission_id is now lifted to missionid, kept in data.
+    result = upcast(_decision_resolved())
+    assert result.outcome == "mapped", result.codes
+    assert result.row["missionid"] == MSN and result.row["data"]["mission_id"] == MSN
+    assert upcast(_decision_resolved(), CTX).outcome == "mapped"
+    other = UpcastContext(missionid="01J0000000000000000000MSN2")
+    assert upcast(_decision_resolved(), other).codes == (IssueCode.MISSION_ID_CONFLICT,)
+    assert upcast(_decision_resolved("not-a-ulid"), CTX).codes == (IssueCode.INVALID_ID,)

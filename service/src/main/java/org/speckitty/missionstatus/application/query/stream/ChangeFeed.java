@@ -15,7 +15,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import org.speckitty.missionstatus.application.query.MissionStatusQueryService;
 import org.speckitty.missionstatus.application.query.port.in.dto.Change;
 import org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch;
@@ -90,7 +90,7 @@ public final class ChangeFeed {
   private final Consumer<Diagnostic> diagnostics;
   private final ScheduledExecutorService executor;
   private final StreamSettings settings;
-  private final Predicate<MissionRef> events12;
+  private final Function<MissionRef, Optional<DiagnosticCode>> unwatched;
 
   private final ReentrantLock lock = new ReentrantLock();
   private final Map<MissionRef, Watch> watches = new LinkedHashMap<>();
@@ -103,12 +103,15 @@ public final class ChangeFeed {
   private boolean listingFailed;
 
   /**
-   * @param events12 whether a Mission's log is an Events 12 log: the verdict the query service keeps per state of the log, so a new watch
+   * @param unwatched why a Mission is not watched, if it is not: its log is an Events 12 log ({@code events_12_log}), or a ledger of it
+   *     holds a row of another Mission ({@code mission_id_mismatch}, spec-kitty-events#402); the verdicts the query service keeps per state
+   *     of the Mission, so a new watch
    *     reads no log the service has judged already ({@link SourceFault} when the log cannot be read)
    */
   public ChangeFeed(
-      MissionEventSource source, Clock clock, Consumer<Diagnostic> diagnostics, ScheduledExecutorService executor, StreamSettings settings, Predicate<MissionRef> events12) {
-    this.events12 = events12;
+      MissionEventSource source, Clock clock, Consumer<Diagnostic> diagnostics, ScheduledExecutorService executor, StreamSettings settings,
+      Function<MissionRef, Optional<DiagnosticCode>> unwatched) {
+    this.unwatched = unwatched;
     this.source = source;
     this.clock = clock;
     this.diagnostics = diagnostics;
@@ -265,9 +268,10 @@ public final class ChangeFeed {
     try {
       // Judged once, when the watch is created (the verdict the query service keeps, read from the log only if it has none): an Events 12
       // log is not watched at all, so a stream never forwards the rows appended to one, as the history routes and the scoped stream
-      // refuse it.
-      if (events12.test(ref)) {
-        throw new Skipped(new Diagnostic(DiagnosticCode.EVENTS_12_LOG, watch.mid8, null));
+      // refuse it; nor is a Mission whose own ledger holds a row of another Mission, which every route takes for an unknown Mission.
+      Optional<DiagnosticCode> refused = unwatched.apply(ref);
+      if (refused.isPresent()) {
+        throw new Skipped(new Diagnostic(refused.get(), watch.mid8, null));
       }
       if (!fromStart) {
         LedgerEnd end = source.ledgerEnd(ref);

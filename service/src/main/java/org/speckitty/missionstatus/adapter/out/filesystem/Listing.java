@@ -48,7 +48,9 @@ public final class Listing {
     }
     List<String> missions = new ArrayList<>();
     for (String entry : entries) {
-      if (LedgerLayout.isMissionId(entry) && files.statNoFollow(LedgerLayout.statusLedger(storage, entry)).isPresent()) {
+      // a Mission is a folder that holds either of its ledgers: a Mission without work packages has only its own (#402)
+      if (LedgerLayout.isMissionId(entry) && (files.statNoFollow(LedgerLayout.statusLedger(storage, entry)).isPresent()
+          || files.statNoFollow(LedgerLayout.missionLedger(storage, entry)).isPresent())) {
         missions.add(entry);
       }
     }

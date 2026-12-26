@@ -198,6 +198,9 @@ for idempotency.
 <!-- BEGIN GENERATED: schemas -->
 ## Schemas
 
+- [Schema: decision_authority_denied_payload](/events/review-audit-decisions/decision_authority_denied_payload/) — An actor was denied authority over a decision (``run.decision.denied.v2``).
+- [Schema: decision_point_canceled_payload](/events/review-audit-decisions/decision_point_canceled_payload/) — A decision was canceled (``decision.canceled.v2``, 13.0.0, #428).
+- [Schema: decision_point_deferred_payload](/events/review-audit-decisions/decision_point_deferred_payload/) — A decision was deferred (``decision.deferred.v2``, 13.0.0, #428).
 - [Schema: decision_point_discussing_payload](/events/review-audit-decisions/decision_point_discussing_payload/) — Payload schema for `DecisionPointDiscussing` events.
 - [Schema: decision_point_opened_payload](/events/review-audit-decisions/decision_point_opened_payload/) — Payload schema for `DecisionPointOpened` events.
 - [Schema: decision_point_overridden_payload](/events/review-audit-decisions/decision_point_overridden_payload/) — Payload for DecisionPointOverridden events.

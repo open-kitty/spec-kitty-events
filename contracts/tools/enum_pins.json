@@ -1,6 +1,7 @@
 {
   "mission-status": {
     "LedgerState": ["read", "unreadable", "events_12"],
+    "MissionLedgerState": ["read", "unreadable", "unparseable"],
     "HistoryAnomalyReason": ["discontinuous", "duplicate_event_id_disagrees", "lane_event_id_unknown", "taken_without_lane_event_id", "refused_with_lane_event_id", "event_id_shared_with_lane_row", "fact_type_unknown", "value_unknown"]
   },
   "mission-write": {

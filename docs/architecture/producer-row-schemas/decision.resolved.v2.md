@@ -1,6 +1,6 @@
 ---
 title: "Schema: decision.resolved v2 (producer row)"
-description: "A planning-interview decision point reached a terminal outcome (resolved, deferred or canceled)."
+description: "A planning-interview decision point was resolved (since #428 resolved only: a deferral or a cancellation is its own row)."
 doc_status: active
 updated: 2026-12-26T00:00:00Z
 type: Architecture

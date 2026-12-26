@@ -3,14 +3,20 @@ package org.speckitty.commandcli.domain.authority;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
-import org.speckitty.missionstatus.domain.model.PyText;
+import org.speckitty.missionstatus.domain.model.DefinitionString;
 
 /**
  * The two form rules of a referenced row (spec-kitty-events#377, 13.0.0), as the package states them: an open state name
- * ({@code diary.open_state_name}) and a definition reference ({@code diary.DefinitionRef.from_dict}). Events checks the form only: a
- * name is never checked against a lifecycle (wayfinder ADR-0008 §3, §4, §7).
+ * ({@code diary.open_state_name}) and a definition reference ({@code diary.DefinitionRef.from_dict}, whose strings follow
+ * {@code diary.definition_string}). Events checks the form only: a name is never checked against a lifecycle (wayfinder ADR-0008 §3, §4,
+ * §7).
  *
- * <p>Python's {@code str.isprintable} refuses every code point of the Unicode categories Other (Cc, Cf, Cs, Co, Cn) and Separator (Zl,
+ * <p>A definition string is exactly {@code definition_reference.DEFINITION_STRING_PATTERN} (13.0.0, #402): non-empty, neither starting nor
+ * ending with a character {@code str.isspace} accepts, and holding no C0 or C1 control, no DEL and no line or paragraph separator (U+2028,
+ * U+2029). Anything else is stored as written, a NO-BREAK SPACE or a format character inside a free label included: the package, its
+ * schemas, the Java binding and both services accept the same strings ({@link DefinitionString}, which the read codec applies too).
+ *
+ * <p>For a state name, Python's {@code str.isprintable} refuses every code point of the Unicode categories Other (Cc, Cf, Cs, Co, Cn) and Separator (Zl,
  * Zp, Zs) except the ASCII space, and every code point {@code str.isspace} accepts lies in those categories too. The categories are the
  * JVM's (a newer Unicode version than an older CPython's), so a code point assigned after the reader's Unicode version is accepted here
  * and refused by that reader; no such name is known to be in use.
@@ -35,7 +41,10 @@ public final class OpenNames {
     return value instanceof String name && !name.isEmpty() && !WHITESPACE.matcher(name).find() && name.codePoints().allMatch(OpenNames::printable);
   }
 
-  /** {@code DefinitionRef.from_dict}: an object of exactly the three keys, each a non-empty, printable string without surrounding whitespace. */
+  /**
+   * {@code DefinitionRef.from_dict}: an object of exactly the three keys, each a definition string ({@code diary.definition_string}: non-empty,
+   * without surrounding whitespace, and without a control or separator character).
+   */
   public static boolean definition(Object value) {
     if (!(value instanceof Map<?, ?> map) || map.size() != DEFINITION_KEYS.size() || !map.keySet().containsAll(DEFINITION_KEYS)) {
       return false;
@@ -43,9 +52,9 @@ public final class OpenNames {
     return DEFINITION_KEYS.stream().allMatch(key -> definitionString(map.get(key)));
   }
 
-  private static boolean definitionString(Object value) {
-    return value instanceof String text && !text.isEmpty() && PyText.strip(text).equals(text)
-        && text.codePoints().allMatch(OpenNames::printable);
+  /** {@code diary.definition_string}, as {@code DEFINITION_STRING_PATTERN} states it: the one rule ({@link DefinitionString}). */
+  static boolean definitionString(Object value) {
+    return DefinitionString.test(value);
   }
 
   /** Python's {@code str.isprintable} for one code point. */

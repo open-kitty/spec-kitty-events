@@ -1,9 +1,11 @@
 title: WriteRefusalReason
 description: >-
-  Why the service refused a transition row, as a URN carried in the refusal's type. Only a refusal
-  whose code is TRANSITION_REJECTED carries one. The one reason is the ledger's own check, record
-  continuity (Operator ruling "Ledger checks only", 25 December 2026; wayfinder ADR-0008 section 3).
-  No reason judges a lifecycle; legality is the CLI's.
+  Why the service refused a transition row or a Mission-level write, as a URN carried in the
+  refusal's type. Only a refusal whose code is TRANSITION_REJECTED carries one. Each reason is a
+  ledger check of the service's own (Operator ruling "Ledger checks only", 25 December 2026; wayfinder
+  ADR-0008 section 3): record continuity of a work package, Mission continuity, and the optional
+  expected tail of a Mission's ledger (spec-kitty-events#402). No reason judges a lifecycle; legality
+  is the CLI's.
 type: string
 oneOf:
   - const: 'urn:spec-kitty:write-refusal:stale_from_lane'
@@ -13,6 +15,20 @@ oneOf:
       package's last transition row in (at, event_id) order. No force or actor is exempt. Nothing
       was written. Another writer moved the record after the caller read it, so the client re-reads
       the record and decides again; it never retries the same row (it would be refused the same way).
+  - const: 'urn:spec-kitty:write-refusal:stale_from_step'
+    description: >-
+      A NextStepIssued or MissionRunCompleted row does not continue the Mission (spec-kitty-events#402):
+      its from_step is not the position the Mission's ledger records (a NextStepIssued's null standing for
+      none held; a MissionRunCompleted always names a step), the
+      last move's step_id, or the step an ended Mission ended from. The detail is fixed text and names
+      no step (the body never echoes row content); the client re-reads missionPosition. No
+      actor is exempt and no step graph is consulted. Nothing was written. Another writer moved the
+      Mission after the caller read it, so the client re-reads the Mission and decides again.
+  - const: 'urn:spec-kitty:write-refusal:stale_previous_event'
+    description: >-
+      A Mission-level write named an expectedPreviousEventId that is not the event_id of the last row of
+      the Mission's ledger (spec-kitty-events#402). Nothing was written. The client re-reads the
+      Mission and decides again.
 x-source:
   path: src/specify_cli/status/write_service_protocol.py
   symbol: WriteRefusalReason

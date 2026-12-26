@@ -1,5 +1,5 @@
 description: >-
-  The transition row does not continue the record (TRANSITION_REJECTED), the Mission's log was written for Events 12 (EVENTS_12_LOG), or the ledger lock is held (409). Nothing was written.
+  The transition row does not continue the record (TRANSITION_REJECTED), the Mission's log was written for Events 12 (EVENTS_12_LOG), the Mission's own ledger holds a line that is no Mission-level row of it (LEDGER_UNPARSEABLE), or the ledger lock is held (STATUS_LOCK_HELD) (409). Nothing was written. A client routes on the code, never on the status alone: the four call for different actions. TRANSITION_REJECTED means the record moved on, so re-read it and decide again; LEDGER_UNPARSEABLE needs the ledger corrected by hand, and no re-read or retry changes it; EVENTS_12_LOG needs the Events 12 release; STATUS_LOCK_HELD may be retried.
 content:
   application/problem+json:
     schema:

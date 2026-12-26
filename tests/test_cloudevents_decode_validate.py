@@ -83,7 +83,7 @@ def test_diary_row_inverts_the_operational_fact_mapping() -> None:
 
 def test_diary_row_refuses_other_types() -> None:
     with pytest.raises(ValueError):
-        diary_row({"type": "org.open-kitty.mission.created.v1"})
+        diary_row({"type": "org.open-kitty.mission.created.v2"})
 
 
 def test_validator_profiles_and_codes() -> None:
@@ -110,7 +110,7 @@ def test_validator_profiles_and_codes() -> None:
 
 
 def test_a_work_package_type_without_its_work_package_is_named() -> None:
-    envelope = json.loads((_VALID / "mission.started.v1.json").read_text(encoding="utf-8"))
+    envelope = json.loads((_VALID / "wp.review.rolledback.v1.json").read_text(encoding="utf-8"))
     definition = _lane_row()["definition"]
     row = dict(
         envelope["transport_row"],

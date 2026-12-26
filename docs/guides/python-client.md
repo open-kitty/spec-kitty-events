@@ -123,9 +123,9 @@ one in these points, and nothing else:
 - `EventRow` and `OperationalFactRow` have no `event_id` field, and the contract refuses a row that carries
   `event_id` or `idempotency_key` (`400 REQUEST_MALFORMED`). Read each row's id from `DurabilityAck.event_ids`
   (per unit for a batch); an operational fact's `lane_event_id` is the id answered for that lane row.
-- The four write methods (`record_work_package_transition`, `record_work_package_transition_batch`,
-  `record_inner_state_annotation`, `record_operational_fact`) take an optional keyword `idempotency_key`
-  (the `Idempotency-Key` header). A retry with the same key and the same rows answers the first
+- The five write methods (`record_work_package_transition`, `record_work_package_transition_batch`,
+  `record_inner_state_annotation`, `record_operational_fact` and, since #402, `record_mission_rows`) take
+  an optional keyword `idempotency_key` (the `Idempotency-Key` header). A retry with the same key and the same rows answers the first
   acknowledgement (`replayed` true, the same `event_ids`, nothing appended); the key with other rows raises a
   422 whose `WriteRefusal.code` is `IDEMPOTENCY_KEY_REUSED`. Without a key a retry appends again.
   **Send a key with every write to make retries safe**, and retry with byte-identical rows: a replay is
@@ -136,6 +136,52 @@ one in these points, and nothing else:
   the ledger as it stands.
 - `WriteRefusal.code` no longer takes `WRITE_LOCATION_UNVERIFIED`, `EVENT_ID_CONFLICT` or
   `BOOKKEEPING_DOUBLE_EVENT_ID`, and takes `IDEMPOTENCY_KEY_REUSED`.
+
+**Mission-level rows (#402, #427, #428).** `MissionsApi.record_mission_rows(mission_id, 1,
+request, idempotency_key=...)` takes a `MissionRowsRequest`: `rows` (1 to 64 `MissionRow`s, written
+together or not at all), `context` and an optional `expected_previous_event_id`. Each row is one of the 29
+Mission-level row types in the package's `.v2` persisted-row form without `event_id` (`MissionCreated`,
+the step-progression rows `MissionRunStarted`, `NextStepIssued`, `NextStepAutoCompleted`,
+`DecisionInputRequested`, `DecisionInputAnswered` and `MissionRunCompleted`, and the further rows of a
+Mission's history), and names the path's Mission in `payload.mission_id`. The rows go to the Mission's own
+ledger, never the work-package status ledger; `DurabilityAck.event_ids` names the minted ids in row order.
+
+```python
+from openkitty_events_mission_write_client.models.mission_rows_request import MissionRowsRequest
+
+request = MissionRowsRequest.from_dict(
+    {"rows": [next_step_issued_row], "context": {"actor": "claude"}}
+)
+ack = client.MissionsApi(api_client).record_mission_rows(
+    mission_id, 1, request, idempotency_key="<a key for this write>"
+)
+```
+
+- **The position.** Only `NextStepIssued` (to its `step_id`) and `MissionRunCompleted` (ended, from its
+  `from_step`) move the Mission; an ended position counts as the step it ended from. The read client
+  serves it as `mission_position` on a Mission overview and listing item (`MissionPosition`: `state` `at` or
+  `ended`, `step`, `event`, `event_id`, `at`; `None` when no move is recorded or the ledger cannot be read).
+- **`stale_from_step` (409, `TRANSITION_REJECTED`).** A move whose `from_step` is not the Mission's recorded
+  position. The detail is fixed text and deliberately names no step (a refusal never echoes row content), so
+  re-read `mission_position` with the read client, decide again, and write a new move; never retry the same
+  row.
+- **`stale_previous_event` (409, `TRANSITION_REJECTED`).** An `expected_previous_event_id` that is not the
+  Mission ledger's last `event_id`. The check is optional: a request without one is not checked.
+- **`LEDGER_UNPARSEABLE` (409).** The Mission's own ledger holds a complete line that is no Mission-level row
+  of the Mission; nothing is written. It is not repaired automatically: correct the line by hand.
+- **The repair's `ledger`.** `WorkPackagesApi.repair_status_log` takes a `StatusLogRepairRequest` whose
+  optional `ledger` is `status` (the default) or `mission`; with `mission` it completes or quarantines a torn
+  last line of the Mission's own ledger (to `mission.events.jsonl.torn`). A torn tail of that ledger refuses
+  every Mission-level write until it is repaired.
+
+**Missions in flight at the upgrade: their Mission-level rows.** The Operator ruled on 26 December 2026:
+"both, the default being: 'finish your open work before upgrading'. The 'log them again' path being
+documented, as consumer guidance, but not automated." So finish a Mission's open work before upgrading. A
+consumer that must carry a pre-13 Mission across may log it again through `record_mission_rows`: its first
+move is a `NextStepIssued` with `from_step: None` and `step_id` the step the Mission is at, with the
+Mission's frozen definition reference if it has one, otherwise `{"marker": "user-defined", "label": ...}` with a
+label saying it was re-logged. Neither path is automated
+([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#missions-in-flight-at-the-upgrade-their-mission-level-rows)).
 
 **Missions in progress at the upgrade: Core seeds them.** There is no migration (Operator decision of
 25 December 2026, "No migration, Core seeds"). Events does not read or move the ledgers under

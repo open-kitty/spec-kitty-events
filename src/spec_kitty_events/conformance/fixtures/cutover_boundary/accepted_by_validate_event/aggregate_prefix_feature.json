@@ -3,7 +3,7 @@
   "event_type": "MissionCreated",
   "aggregate_id": "feature/123",
   "payload": {
-    "mission_id": "01J0000000000000000000MS1",
+    "mission_id": "01J0000000000000000000MSN1",
     "mission_slug": "fixture-mission",
     "mission_number": 1,
     "mission_type": "software-dev",
@@ -11,7 +11,11 @@
     "wp_count": 3,
     "friendly_name": "Fixture Mission",
     "purpose_tldr": "Boundary fixture: forbidden legacy aggregate prefix feature/.",
-    "purpose_context": "Identical to the envelope_valid_canonical MissionCreated baseline except that aggregate_id uses the legacy 'feature' prefix. The prefix check shipped with the cutover artifact and was removed from validate_event in 8.0.0, so validate_event accepts this envelope. The strict profile that rejected it was retired in 13.0.0 (#421)."
+    "purpose_context": "Identical to the envelope_valid_canonical MissionCreated baseline except that aggregate_id uses the legacy 'feature' prefix. The prefix check shipped with the cutover artifact and was removed from validate_event in 8.0.0, so validate_event accepts this envelope. The strict profile that rejected it was retired in 13.0.0 (#421).",
+    "definition": {
+      "definition_ref": "evidence-review",
+      "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+    }
   },
   "timestamp": "2026-01-01T00:00:00+00:00",
   "build_id": "build-2026-01-01-fixture",

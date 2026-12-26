@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
  * directories are listed or stat-ed, plus the classification of a path into one of those classes. A path that is in no class is not on
  * the allowlist; a mode that is not read-only is on it for no class. The service reads the ledgers of its configured storage directory
  * (spec-kitty-events#418): it lists the storage directory for the Missions it holds, stats and resolves each Mission's folder, and reads
- * each Mission's status ledger, {@code <storage>/<mission_id>/status.events.jsonl}. It opens nothing else: never a {@code meta.json},
+ * each Mission's status ledger, {@code <storage>/<mission_id>/status.events.jsonl}, and its own ledger of Mission-level rows,
+ * {@code <storage>/<mission_id>/mission.events.jsonl} (spec-kitty-events#402). It opens nothing else: never a {@code meta.json},
  * {@code kitty-specs/}, {@code tasks/*.md}, {@code spec.md}, {@code plan.md}, artifacts, WP frontmatter, {@code status.json},
  * {@code lanes.json}, a coordination worktree or the personal {@code config.toml}. It resolves nothing of Core's layout.
  *
@@ -48,7 +49,9 @@ public final class Allowlist {
     /** A Mission's folder, named by its id: stat-ed and resolved only. */
     MISSION_DIR(EnumSet.of(OpenMode.STAT, OpenMode.REALPATH)),
     /** The Mission's status ledger {@code status.events.jsonl}. */
-    LEDGER(EnumSet.of(OpenMode.READ, OpenMode.STAT));
+    LEDGER(EnumSet.of(OpenMode.READ, OpenMode.STAT)),
+    /** The Mission's own ledger of Mission-level rows {@code mission.events.jsonl} (spec-kitty-events#402). */
+    MISSION_LEDGER(EnumSet.of(OpenMode.READ, OpenMode.STAT));
 
     private final Set<OpenMode> modes;
 
@@ -70,6 +73,7 @@ public final class Allowlist {
   public static final List<Entry> ENTRIES =
       List.of(
           new Entry(PathClass.LEDGER, "<storage>/<mission_id>/status.events.jsonl", "the status ledger of a Mission"),
+          new Entry(PathClass.MISSION_LEDGER, "<storage>/<mission_id>/mission.events.jsonl", "the ledger of a Mission's Mission-level rows"),
           new Entry(PathClass.STORAGE_DIR, "<storage>/ (names only)", "the Missions whose ledger the storage directory holds"));
 
   /** The path patterns of {@link #ENTRIES}, in order: the form the README parity test compares. */
@@ -80,6 +84,7 @@ public final class Allowlist {
       List.of(
           new ClassPattern(PathClass.STORAGE_DIR, ""),
           new ClassPattern(PathClass.LEDGER, ID + "/status\\.events\\.jsonl"),
+          new ClassPattern(PathClass.MISSION_LEDGER, ID + "/mission\\.events\\.jsonl"),
           new ClassPattern(PathClass.MISSION_DIR, ID));
 
   private static final String OUTSIDE = "<outside>/";

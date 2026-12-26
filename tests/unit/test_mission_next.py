@@ -26,6 +26,15 @@ from spec_kitty_events.mission_next import (
     RuntimeActorIdentity,
 )
 
+# The members every Mission-level row carries since 13.0.0 (#402), and a move's.
+_ML: dict[str, object] = {
+    "mission_id": "01J0000000000000000000MSN1",
+    "definition": {"definition_ref": "evidence-review", "revision": "sha256:00ff"},
+}
+_MOVE: dict[str, object] = {"from_step": None, "event": "next"}
+# The final move always leaves a step: its from_step is never null (ruling of 26 Dec 2026).
+_END: dict[str, object] = {"from_step": "s1", "event": "next"}
+
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -137,25 +146,25 @@ class TestMissionRunStartedPayload:
 
     def test_valid(self) -> None:
         p = MissionRunStartedPayload(
-            run_id="run-1", mission_type="software-dev", actor=_make_actor()
+            **_ML, run_id="run-1", mission_type="software-dev", actor=_make_actor()
         )
         assert p.run_id == "run-1"
         assert p.mission_type == "software-dev"
 
     def test_missing_run_id(self) -> None:
         with pytest.raises(PydanticValidationError):
-            MissionRunStartedPayload(mission_type="software-dev", actor=_make_actor())  # type: ignore[call-arg]
+            MissionRunStartedPayload(**_ML, mission_type="software-dev", actor=_make_actor())  # type: ignore[call-arg]
 
     def test_frozen(self) -> None:
         p = MissionRunStartedPayload(
-            run_id="run-1", mission_type="software-dev", actor=_make_actor()
+            **_ML, run_id="run-1", mission_type="software-dev", actor=_make_actor()
         )
         with pytest.raises(Exception):
             p.run_id = "new"  # type: ignore[misc]
 
     def test_round_trip(self) -> None:
         p = MissionRunStartedPayload(
-            run_id="run-1", mission_type="software-dev", actor=_make_actor()
+            **_ML, run_id="run-1", mission_type="software-dev", actor=_make_actor()
         )
         data = p.model_dump()
         p2 = MissionRunStartedPayload(**data)
@@ -166,13 +175,17 @@ class TestNextStepIssuedPayload:
     """Tests for NextStepIssuedPayload."""
 
     def test_valid(self) -> None:
-        p = NextStepIssuedPayload(run_id="run-1", step_id="s1", agent_id="a1", actor=_make_actor())
+        p = NextStepIssuedPayload(
+            **_ML, **_MOVE, run_id="run-1", step_id="s1", agent_id="a1", actor=_make_actor()
+        )
         assert p.step_id == "s1"
         assert p.agent_id == "a1"
 
     def test_missing_step_id(self) -> None:
         with pytest.raises(PydanticValidationError):
-            NextStepIssuedPayload(run_id="run-1", agent_id="a1", actor=_make_actor())  # type: ignore[call-arg]
+            NextStepIssuedPayload(
+                **_ML, **_MOVE, run_id="run-1", agent_id="a1", actor=_make_actor()
+            )  # type: ignore[call-arg]
 
 
 class TestNextStepAutoCompletedPayload:
@@ -180,14 +193,19 @@ class TestNextStepAutoCompletedPayload:
 
     def test_valid(self) -> None:
         p = NextStepAutoCompletedPayload(
-            run_id="run-1", step_id="s1", agent_id="a1", result="success", actor=_make_actor()
+            **_ML,
+            run_id="run-1",
+            step_id="s1",
+            agent_id="a1",
+            result="success",
+            actor=_make_actor(),
         )
         assert p.result == "success"
 
     def test_missing_result(self) -> None:
         with pytest.raises(PydanticValidationError):
             NextStepAutoCompletedPayload(
-                run_id="run-1", step_id="s1", agent_id="a1", actor=_make_actor()
+                **_ML, run_id="run-1", step_id="s1", agent_id="a1", actor=_make_actor()
             )  # type: ignore[call-arg]
 
 
@@ -196,6 +214,7 @@ class TestDecisionInputRequestedPayload:
 
     def test_valid(self) -> None:
         p = DecisionInputRequestedPayload(
+            **_ML,
             run_id="run-1",
             decision_id="d1",
             step_id="s1",
@@ -209,17 +228,23 @@ class TestDecisionInputRequestedPayload:
     def test_missing_question(self) -> None:
         with pytest.raises(PydanticValidationError):
             DecisionInputRequestedPayload(
-                run_id="run-1", decision_id="d1", step_id="s1", actor=_make_actor()
+                **_ML, run_id="run-1", decision_id="d1", step_id="s1", actor=_make_actor()
             )  # type: ignore[call-arg]
 
     def test_optional_input_key(self) -> None:
         p = DecisionInputRequestedPayload(
-            run_id="run-1", decision_id="d1", step_id="s1", question="Q?", actor=_make_actor()
+            **_ML,
+            run_id="run-1",
+            decision_id="d1",
+            step_id="s1",
+            question="Q?",
+            actor=_make_actor(),
         )
         assert p.input_key is None
 
     def test_with_input_key(self) -> None:
         p = DecisionInputRequestedPayload(
+            **_ML,
             run_id="run-1",
             decision_id="input:pw",
             step_id="s1",
@@ -235,6 +260,7 @@ class TestDecisionInputAnsweredPayload:
 
     def test_valid(self) -> None:
         p = DecisionInputAnsweredPayload(
+            **_ML,
             run_id="run-1",
             decision_id="d1",
             answer="pg",
@@ -244,7 +270,9 @@ class TestDecisionInputAnsweredPayload:
 
     def test_missing_answer(self) -> None:
         with pytest.raises(PydanticValidationError):
-            DecisionInputAnsweredPayload(run_id="run-1", decision_id="d1", actor=_make_actor())  # type: ignore[call-arg]
+            DecisionInputAnsweredPayload(
+                **_ML, run_id="run-1", decision_id="d1", actor=_make_actor()
+            )  # type: ignore[call-arg]
 
 
 class TestMissionRunCompletedPayload:
@@ -252,14 +280,130 @@ class TestMissionRunCompletedPayload:
 
     def test_valid(self) -> None:
         p = MissionRunCompletedPayload(
-            run_id="run-1", mission_type="software-dev", actor=_make_actor()
+            **_ML, **_END, run_id="run-1", mission_type="software-dev", actor=_make_actor()
         )
         assert p.run_id == "run-1"
         assert p.mission_type == "software-dev"
 
     def test_missing_mission_type(self) -> None:
         with pytest.raises(PydanticValidationError):
-            MissionRunCompletedPayload(run_id="run-1", actor=_make_actor())  # type: ignore[call-arg]
+            MissionRunCompletedPayload(**_ML, **_END, run_id="run-1", actor=_make_actor())  # type: ignore[call-arg]
+
+
+# ── Mission-level members (13.0.0, #402) ─────────────────────────────────────
+
+_ALL_PAYLOADS = (
+    (MissionRunStartedPayload, {"run_id": "run-1", "mission_type": "software-dev"}),
+    (NextStepIssuedPayload, {"run_id": "run-1", "step_id": "s1", "agent_id": "a1", **_MOVE}),
+    (
+        NextStepAutoCompletedPayload,
+        {"run_id": "run-1", "step_id": "s1", "agent_id": "a1", "result": "success"},
+    ),
+    (
+        DecisionInputRequestedPayload,
+        {"run_id": "run-1", "decision_id": "d1", "step_id": "s1", "question": "Go?"},
+    ),
+    (DecisionInputAnsweredPayload, {"run_id": "run-1", "decision_id": "d1", "answer": "yes"}),
+    (MissionRunCompletedPayload, {"run_id": "run-1", "mission_type": "software-dev", **_END}),
+)
+
+
+def _row(own: dict[str, object], **changes: object) -> dict[str, object]:
+    row = {**_ML, **own, "actor": {"actor_id": "a1", "actor_type": "llm"}}
+    row.update(changes)
+    return {k: v for k, v in row.items() if v is not _ABSENT}
+
+
+_ABSENT = object()
+
+
+@pytest.mark.parametrize("model, own", _ALL_PAYLOADS, ids=lambda v: getattr(v, "__name__", ""))
+class TestEveryMissionLevelRow:
+    """Each row names its Mission and carries a definition (form only)."""
+
+    def test_accepted_with_either_definition_form(self, model: type, own: dict) -> None:  # type: ignore[type-arg]
+        assert model(**_row(own)).mission_id == _ML["mission_id"]
+        marker = model(**_row(own, definition={"marker": "user-defined", "label": "My flow"}))
+        assert marker.definition.label == "My flow"
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"definition": _ABSENT},
+            {"definition": None},
+            {"definition": {"marker": "governed"}},
+            {"definition": {"marker": "ungoverned", "definition_ref": "x", "revision": "y"}},
+            {"mission_id": _ABSENT},
+            {"mission_id": None},
+            {"mission_id": ""},
+            {"mission_id": "mission-demo"},  # a ULID, as the upcaster lifts it
+            {"mission_id": "01J0000000000000000000MSNI"},  # I is not Crockford base32
+        ],
+    )
+    def test_refused(self, model: type, own: dict, change: dict) -> None:  # type: ignore[type-arg]
+        model(**_row(own))  # the baseline is accepted: the refusal is the change's
+        with pytest.raises(PydanticValidationError):
+            model(**_row(own, **change))
+
+
+@pytest.mark.parametrize("model", [NextStepIssuedPayload, MissionRunCompletedPayload])
+class TestAMoveRecordsItsSourceAndEvent:
+    """from_step is present; null only on a NextStepIssued (the Mission's first move: the
+    package does not check which move is first, the write service's continuity does),
+    never on the final move (ruling of 26 Dec 2026); event is never null."""
+
+    def _own(self, model: type) -> dict[str, object]:
+        return dict(next(own for m, own in _ALL_PAYLOADS if m is model))
+
+    def test_only_a_step_issue_may_leave_no_step(self, model: type) -> None:
+        own = self._own(model)
+        if model is MissionRunCompletedPayload:
+            # a Mission that ends was at a step: ending from no step is refused
+            with pytest.raises(PydanticValidationError):
+                model(**_row(own, from_step=None))
+
+    def test_the_to_step_has_the_same_form(self, model: type) -> None:
+        if model is NextStepIssuedPayload:
+            with pytest.raises(PydanticValidationError):
+                model(**_row(self._own(model), step_id="re port"))
+
+    def test_first_move_and_back_edge_are_recorded_as_written(self, model: type) -> None:
+        own = self._own(model)
+        if model is NextStepIssuedPayload:
+            assert model(**_row(own, from_step=None)).from_step is None
+        back = model(**_row(own, from_step="report", event="revise"))
+        assert (back.from_step, back.event) == ("report", "revise")
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"from_step": _ABSENT},
+            {"from_step": ""},
+            {"event": _ABSENT},
+            {"event": None},
+            {"event": ""},
+            # step names and the event have the open-state-name form (no whitespace), so a
+            # stray space cannot pass as another step (it would be a 409 at the service)
+            {"from_step": "assess "},
+            {"from_step": "as sess"},
+            {"event": "next\u00a0"},
+            {"event": "ne\txt"},
+        ],
+    )
+    def test_refused(self, model: type, change: dict) -> None:  # type: ignore[type-arg]
+        own = self._own(model)
+        model(**_row(own))
+        with pytest.raises(PydanticValidationError):
+            model(**_row(own, **change))
+
+
+@pytest.mark.parametrize("model", [NextStepAutoCompletedPayload, DecisionInputRequestedPayload])
+def test_every_step_name_has_the_open_name_form(model: type) -> None:
+    own = dict(next(own for m, own in _ALL_PAYLOADS if m is model))
+    assert model(**_row(own)).step_id == "s1"
+    for bad in ("s 1", "s1 ", "s\u00a01"):
+        with pytest.raises(PydanticValidationError):
+            model(**_row(own, step_id=bad))
 
 
 # ── Anomaly Model ────────────────────────────────────────────────────────────

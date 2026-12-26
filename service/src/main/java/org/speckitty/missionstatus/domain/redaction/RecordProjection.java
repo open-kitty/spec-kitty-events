@@ -116,9 +116,20 @@ public final class RecordProjection {
   }
 
   /**
+   * The open objects of Mission-level rows, by {@code event_type}: the payload members whose content the row's persisted form leaves open
+   * and Core populates (spec-kitty-events#402, #428), {@code MissionReopened}'s {@code cleared_merge} and the {@code significance_score} of
+   * {@code SignificanceEvaluated} and {@code DecisionTimeoutExpired}. Inside them a credential-named member is left out, as inside a lane
+   * row's {@code evidence} and {@code review_result}; every member the forms declare keeps its name.
+   */
+  private static final Map<String, String> CORE_OBJECTS = Map.of("MissionReopened", "cleared_merge", "SignificanceEvaluated",
+      "significance_score", "DecisionTimeoutExpired", "significance_score");
+
+  /**
    * A Mission-level row: its id, type and time are nullable strict, the row itself human, and redacted value by value: a text value that a
    * secret is left in after the host paths and addresses are replaced is served as null, so one such value never refuses the whole
    * history or drops the row. The rows of a work package follow the same rule (Operator ruling of 25 December 2026, "Redact the value").
+   * The open object a row's form leaves to Core ({@link #CORE_OBJECTS}) is served as {@link #coreObject}: a member whose name holds a secret
+   * or denotes a credential is left out, at any depth (the rule of #411, applied to the Mission's own ledger by #402).
    */
   public MissionEvent missionEvent(MissionEvent event) {
     String eventId = projector.strict(event.eventId(), "eventId", true);
@@ -126,7 +137,20 @@ public final class RecordProjection {
         eventId != null && eventId.length() > MAX_ID_LENGTH ? null : eventId,
         projector.strict(event.eventType(), "eventType", true),
         projector.strict(event.at(), "at", true),
-        object(event.row(), "row", true, false));
+        missionRow(event.row()));
+  }
+
+  @SuppressWarnings("unchecked")
+  private Map<String, Object> missionRow(Map<String, Object> row) {
+    String open = row.get("event_type") instanceof String type ? CORE_OBJECTS.get(type) : null;
+    if (open == null || !(row.get("payload") instanceof Map<?, ?> payload) || !(payload.get(open) instanceof Map<?, ?> core)) {
+      return object(row, "row", true, false);
+    }
+    Map<String, Object> out = new LinkedHashMap<>(object(row, "row", true, false));
+    Map<String, Object> served = new LinkedHashMap<>((Map<String, Object>) out.get("payload"));
+    served.put(open, coreObject((Map<String, Object>) core, "row"));
+    out.put("payload", Collections.unmodifiableMap(served));
+    return Collections.unmodifiableMap(out);
   }
 
   /** A served event id: strict, and at most the contract's 64 characters. */
@@ -181,7 +205,7 @@ public final class RecordProjection {
    * A lane row's {@code evidence} or {@code review_result}, which Core populates (spec-kitty-events#411): as {@link #object}, except that a
    * member whose name holds a secret or denotes a credential ({@link CredentialNames}) is left out, at any depth (Operator decisions of 25
    * December 2026, "Drop secret-named members", and of 26 December 2026, "Also drop secret-ish names"). A Mission-level row keeps every
-   * member name: its members are not Core's {@code evidence}.
+   * member name its form declares; the open object its form leaves to Core is served by this rule ({@link #missionEvent}).
    */
   public Map<String, Object> coreObject(Map<String, Object> value, String field) {
     return object(value, field, true, true);

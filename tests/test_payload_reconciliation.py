@@ -58,12 +58,18 @@ def _baseline_mission_created() -> Dict[str, Any]:
         "purpose_tldr": "Demonstrate the canonical MissionCreated payload.",
         "purpose_context": "WP04 reconciliation test fixture.",
         "created_at": "2026-05-01T10:00:00Z",
+        "definition": {
+            "definition_ref": "evidence-review",
+            "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+        },
     }
 
 
 def _baseline_mission_closed() -> Dict[str, Any]:
     """Known-good MissionClosedPayload shape."""
     return {
+        "mission_id": "01KTESTM1SS10N1D0000000000",
+        "definition": {"marker": "ungoverned"},
         "mission_slug": "demo-mission-01KQHDE4",
         "mission_number": 42,
         "mission_type": "software-dev",
