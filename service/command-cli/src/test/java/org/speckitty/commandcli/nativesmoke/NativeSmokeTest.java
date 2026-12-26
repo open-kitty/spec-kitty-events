@@ -73,7 +73,7 @@ class NativeSmokeTest {
   }
 
   /**
-   * The launcher's file safety, single instance and binding in the built binary (contracts/mission-write/LAUNCHER.md; the launcher's unit
+   * The launcher's file safety, single instance and binding in the built binary (contracts/service-launch/LAUNCHER.md; the launcher's unit
    * tests run in this module's native test image too, #434): the state directory the binary creates is owner-only (0700, or an ACL
    * granting its owner alone on Windows) and so is its endpoint file (0600); a second start on the held state directory exits 0 and leaves
    * the endpoint file alone; a start with another root on the bound state directory exits 3 with {@code STATE_DIR_ROOT_MISMATCH}.

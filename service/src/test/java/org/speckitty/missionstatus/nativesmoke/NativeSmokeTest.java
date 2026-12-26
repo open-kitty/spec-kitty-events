@@ -48,7 +48,7 @@ class NativeSmokeTest {
   }
 
   /**
-   * The launcher's file safety, single instance and binding in the built binary (contracts/mission-status/LAUNCHER.md; the launcher's unit
+   * The launcher's file safety, single instance and binding in the built binary (contracts/service-launch/LAUNCHER.md; the launcher's unit
    * tests run in command-cli's native test image, #434): the state directory the binary creates is owner-only (0700, or an ACL granting
    * its owner alone on Windows) and so is its endpoint file (0600); a second start on the held state directory exits 0 and leaves the
    * endpoint file alone; a start with another root on the bound state directory exits 3 with {@code STATE_DIR_ROOT_MISMATCH}.
@@ -103,7 +103,7 @@ class NativeSmokeTest {
   }
 
   /**
-   * The binary as a child process, started as core's launcher starts it (contracts/mission-status/LAUNCHER.md, spec-kitty-events#434):
+   * The binary as a child process, started as core's launcher starts it (contracts/service-launch/LAUNCHER.md, spec-kitty-events#434):
    * {@code serve --root <project root> --state-dir <a temporary state directory>}. Its port and token are read from the endpoint file it
    * publishes once bound. Output goes to a log file that is only ever shown path-free, after a failure.
    */

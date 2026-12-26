@@ -1,0 +1,27 @@
+post:
+  operationId: shutdown
+  summary: Ask the service to drain and exit.
+  description: >-
+    The service drains and exits (LAUNCHER.md, "Stop"). It answers 202 before it exits; a shutdown
+    while it already drains is answered 202 and starts nothing new. Health then reads draining. The
+    write service refuses a new write or repair with SERVICE_DRAINING; a write or repair still waiting
+    for the turn or the ledger lock when draining begins answers 503 SERVICE_DRAINING and writes
+    nothing, and one already holding the lock finishes. The read service finishes the reads it holds
+    and ends its open event streams. Either service finishes what it holds within 5 s, removes its
+    endpoint file while it still names this instance and exits 0. The write service takes the
+    Spec-Kitty-Write-Protocol header here as on every write (400 without it); the read service takes
+    no protocol header (settled when command-cli was built, open-kitty/spec-kitty-events#156, and for
+    the read service by spec-kitty-events#434).
+  tags:
+    - Service
+  parameters:
+    - $ref: ../parameters/WriteProtocolVersion.yaml
+  responses:
+    '202':
+      description: The service drains and exits.
+    '400':
+      $ref: ../responses/ProtocolVersionRefused.yaml
+    '401':
+      $ref: ../responses/TokenInvalid.yaml
+    '403':
+      $ref: ../responses/RequestRefused.yaml

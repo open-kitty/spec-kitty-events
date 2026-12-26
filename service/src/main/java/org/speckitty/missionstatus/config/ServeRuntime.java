@@ -7,7 +7,7 @@ import org.speckitty.launcher.domain.ServiceToken;
 import org.speckitty.launcher.process.Launch;
 
 /**
- * What {@link MissionStatusApplication#main} establishes before the application starts (contracts/mission-status/LAUNCHER.md; the write
+ * What {@link MissionStatusApplication#main} establishes before the application starts (contracts/service-launch/LAUNCHER.md; the write
  * service's {@code ServeRuntime}, spec-kitty-events#434): the prepared start of the shared launcher (options, state directory, held lock, storage, the root's
  * identity), the instance, the token, the version and the way the process exits. The application's bean definitions are fixed at build
  * time for the native image (Spring AOT), so the per-process values reach them through this holder, installed once before the run.

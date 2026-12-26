@@ -1,0 +1,10 @@
+name: Spec-Kitty-Write-Protocol
+in: header
+required: false
+description: >-
+  The write-service protocol major the client negotiated through GET /handshake. The write service
+  requires it on POST /shutdown, as on every write, and refuses a missing header, a value that is not
+  an integer or a major it does not speak with 400 PROTOCOL_VERSION_UNSUPPORTED. The read service
+  takes no protocol header and ignores it.
+schema:
+  $ref: ../../_shared/schemas/ProtocolVersion.yaml

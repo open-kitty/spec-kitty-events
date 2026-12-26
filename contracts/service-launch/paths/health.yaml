@@ -1,8 +1,10 @@
 get:
   operationId: getHealth
-  summary: Report whether the service accepts writes.
+  summary: Report whether the service serves requests or drains.
   description: >-
-    Liveness for the launcher (#6676): ready or draining, and the instance id. Like the handshake it needs the bearer token but not the Spec-Kitty-Write-Protocol header, so a launcher can probe a service before it negotiates. It writes nothing.
+    Liveness for the launcher: ready or draining, and the instance id, in the same shape from both
+    services. Like the handshake it needs the bearer token but no protocol header, so a launcher can
+    probe a service before it negotiates. It writes and reads no ledger.
   tags:
     - Service
   responses:

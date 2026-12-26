@@ -39,7 +39,7 @@ SERVICE_JOBS = [
 ]
 DEPLOYABLES = ["mission-status-api", "command-cli"]
 # The contract modules, each with its published Python client wheel (#388).
-MODULES = ["mission-status", "mission-write"]
+MODULES = ["mission-status", "mission-write", "service-launch"]
 
 
 def _wheel_tool():  # type: ignore[no-untyped-def]
@@ -492,7 +492,7 @@ def test_release_calls_the_service_build_with_the_version() -> None:
 
 def _adr_assets(ver: str, pep440: dict[str, str]) -> list[str]:
     """The backticked asset names of the ADR 0003 'Release assets' table, for <ver> and each
-    module's PEP 440 contract version (<mission-status-pep440>, <mission-write-pep440>)."""
+    module's PEP 440 contract version (<mission-status-pep440>, <mission-write-pep440>, <service-launch-pep440>)."""
     section = ADR.read_text(encoding="utf-8").split("### Release assets", 1)[1]
     names = re.findall(r"^\| `([^`]+)` \|", section, flags=re.MULTILINE)
     assert names, "no asset table found in ADR 0003"
@@ -524,8 +524,12 @@ def test_script_asset_list_equals_the_adr_table() -> None:
 
 # The fake bundles' contract versions, released as a release requires: a final and a release
 # candidate, and their PEP 440 forms.
-FAKE_CONTRACT_VERSIONS = {"mission-status": "2.1.0", "mission-write": "1.4.0-rc.2"}
-FAKE_PEP440 = {"mission-status": "2.1.0", "mission-write": "1.4.0rc2"}
+FAKE_CONTRACT_VERSIONS = {
+    "mission-status": "2.1.0",
+    "mission-write": "1.4.0-rc.2",
+    "service-launch": "3.0.0-rc.1",
+}
+FAKE_PEP440 = {"mission-status": "2.1.0", "mission-write": "1.4.0rc2", "service-launch": "3.0.0rc1"}
 
 
 def _fake_wheel(base: Path, module: str, contract: Path, out: Path) -> Path:
@@ -573,7 +577,7 @@ def _fake_tree(base: Path, ver: str) -> tuple[Path, Path, Path]:
         (svc / rel).parent.mkdir(parents=True, exist_ok=True)
         (svc / rel).write_text(text + "\n")
     bundle_out = base / "bundle-out"
-    for module in ("mission-status", "mission-write"):
+    for module in MODULES:
         (bundle_out / "bundle" / module).mkdir(parents=True)
         (bundle_out / "bundle" / module / "openapi.yaml").write_text(
             f"openapi: 3.1.0 # {module}\ninfo:\n  title: {module}\n"
@@ -728,9 +732,23 @@ def _check_contracts(repo: Path) -> subprocess.CompletedProcess[str]:
 @pytest.mark.parametrize(
     ("versions", "refused"),
     [
-        ({"mission-status": "1.0.0", "mission-write": "1.0.1-rc.1"}, []),
-        ({"mission-status": "1.0.0-SNAPSHOT", "mission-write": "1.0.1-rc.1"}, ["mission-status"]),
-        ({"mission-status": "1.0.0-SNAPSHOT", "mission-write": "1.0.1-SNAPSHOT"}, MODULES),
+        ({"mission-status": "1.0.0", "mission-write": "1.0.1-rc.1", "service-launch": "1.0.0"}, []),
+        (
+            {
+                "mission-status": "1.0.0-SNAPSHOT",
+                "mission-write": "1.0.1-rc.1",
+                "service-launch": "1.0.0",
+            },
+            ["mission-status"],
+        ),
+        (
+            {
+                "mission-status": "1.0.0-SNAPSHOT",
+                "mission-write": "1.0.1-SNAPSHOT",
+                "service-launch": "1.0.0-SNAPSHOT",
+            },
+            MODULES,
+        ),
     ],
 )
 def test_the_release_gate_takes_only_released_contract_versions(

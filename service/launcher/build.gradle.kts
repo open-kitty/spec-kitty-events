@@ -2,7 +2,7 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin
 import java.util.Properties
 import javax.xml.parsers.DocumentBuilderFactory
 
-// service-launcher: the launcher contract both services run under (LAUNCHER.md of contracts/mission-write and contracts/mission-status;
+// service-launcher: the launcher contract both services run under (contracts/service-launch/LAUNCHER.md;
 // spec-kitty-events#434, Operator ruling of 26 December 2026, "Mirror write launcher"). The command line, the state directory, its binding,
 // the single-instance lock, the endpoint file, the token, the lifecycle (drain, idle exit) and the end of the process, with the exit codes;
 // extracted from command-cli so the read service runs the same code. It is framework-free: the JDK, Jackson for the endpoint and binding

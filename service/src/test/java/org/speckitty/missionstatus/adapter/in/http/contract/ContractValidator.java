@@ -70,6 +70,16 @@ public final class ContractValidator {
     return new ContractValidator(JSON.valueToTree(loaded));
   }
 
+  /** The validator over a document whose every {@code $ref} is already inlined (the split service-launch module, {@link LaunchContract}). */
+  static ContractValidator fromTree(JsonNode document) {
+    return new ContractValidator(document);
+  }
+
+  /** Whether the contract maps {@code path} (a path key, without the {@code /api/v1} prefix). */
+  public boolean hasPath(String path) {
+    return document.path("paths").has(path);
+  }
+
   /** The schema node of {@code path} {@code GET} for a status key and a media type; fails when the contract has none. */
   public JsonNode responseSchema(String path, String status, String mediaType) {
     JsonNode node = document.path("paths").path(path).path("get").path("responses").path(status).path("content").path(mediaType).path("schema");

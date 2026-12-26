@@ -1,5 +1,5 @@
 // Stages the build inputs the docsite reads from outside docs/ (run as `predev` and `prebuild`).
-//   1. $SKE_CONTRACT_BUNDLES_DIR/{mission-status,mission-write}/openapi.yaml -> site/openapi/
+//   1. $SKE_CONTRACT_BUNDLES_DIR/{mission-status,mission-write,service-launch}/openapi.yaml -> site/openapi/
 //      plus a sha256sum-format sidecar per file (read by the `openapi` option in astro.config.mjs).
 //   2. the in-scope schemas -> site/schemas/  (the `kind: Schematic` pages' schematic_path):
 //      src/spec_kitty_events/schemas/*.schema.json        -> site/schemas/<name>
@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 
 const bundlesDir = process.env.SKE_CONTRACT_BUNDLES_DIR ?? join(process.env.RUNNER_TEMP ?? '/tmp', 'bundle-out', 'bundle');
-const modules = ['mission-status', 'mission-write'];
+const modules = ['mission-status', 'mission-write', 'service-launch'];
 const bundleRecipe =
   'export SKE_CONTRACT_BUNDLES_DIR="$(mktemp -d)/bundle-out/bundle"; ' +
   'uv run --frozen --no-sync python contracts/tools/bundle.py --root contracts ' +

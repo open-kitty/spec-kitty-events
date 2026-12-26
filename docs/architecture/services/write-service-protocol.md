@@ -14,7 +14,7 @@ kind: Explanation
 > service keeps each Mission's ledger in its own storage, `<storage>/<mission_id>/status.events.jsonl`
 > (`--storage-dir`, by default `<root>/kitty-events`), a request names its Mission in the path only, and the
 > service mints every row's `event_id`. It runs no git and commits nothing (#404). The process contract is
-> [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md).
+> [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md).
 
 > **Where this code lives.** The contract described here lives in this repository, under
 > [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write),
@@ -311,7 +311,7 @@ sequenceDiagram
 **Agreed 2026-10-29; recorded in the contract at cutover; `/shutdown` and `draining` settled
 when `command-cli` was built (#156).** The operator accepted this contract between core's launcher (#6676)
 and the write service on 2026-10-29. It is now recorded in the contract as
-[`contracts/mission-write/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md), which
+[`contracts/service-launch/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md), which
 is the normative text; the summary below follows it. Parts of it already stood in core
 ADR 2026-10-27-1 (D-2, open question 6) and the OpenAPI document.
 

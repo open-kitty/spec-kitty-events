@@ -159,16 +159,6 @@
         "reason": "response: a durable batch"
       },
       {
-        "schema": "Handshake",
-        "example": "Handshake.example.yaml",
-        "reason": "response: identity and version negotiation"
-      },
-      {
-        "schema": "Health",
-        "example": "Health.ready.yaml",
-        "reason": "response: health"
-      },
-      {
         "schema": "WriteRefusal",
         "example": "WriteRefusal.stale-from-lane.yaml",
         "reason": "refusal: a continuity refusal with a reason URN"
@@ -187,6 +177,18 @@
         "schema": "WriteRefusal",
         "example": "WriteRefusal.batch-unit.yaml",
         "reason": "refusal: a batch names the failing unit"
+      }
+    ],
+    "service-launch": [
+      {
+        "schema": "Handshake",
+        "example": "Handshake.example.yaml",
+        "reason": "response: identity and version negotiation"
+      },
+      {
+        "schema": "Health",
+        "example": "Health.ready.yaml",
+        "reason": "response: health"
       }
     ]
   }

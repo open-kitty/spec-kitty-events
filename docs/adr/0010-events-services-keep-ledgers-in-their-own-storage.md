@@ -263,7 +263,7 @@ the record mechanics D-6 states.
   progress across the upgrade writes it anew through the service, by D-6's mechanics: one seed row from
   `from_lane: null` per work package that should stay visible, and, in the Mission's own ledger (the amendment
   above), a first move with `from_step: null` carrying the Mission's frozen definition reference or a
-  `user-defined` marker. `contracts/mission-write/LAUNCHER.md` ("Missions in progress at the upgrade") holds the
+  `user-defined` marker. `contracts/service-launch/LAUNCHER.md` ("Missions in progress at the upgrade") holds the
   guidance.
 
 ## Amendment of 2026-12-26: the read service's launcher (#434)
@@ -275,7 +275,7 @@ run (`service/launcher`), with its own state directory, `<git common dir>/spec-k
 `binding.json`. Core passes both services the same `--storage-dir`; a read service whose binding disagrees exits 3
 (`STATE_DIR_ROOT_MISMATCH`). Where this record names `mission-status.storage-dir`, read the read service's
 `--storage-dir`. The storage layout, the addressing and the rest of this decision are unchanged
-([`contracts/mission-status/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md)).
+([`contracts/service-launch/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)).
 
 ## Consequences
 

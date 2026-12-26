@@ -4,15 +4,17 @@
 #
 #   scripts/ci/python-client/check.sh <mission-status-api.jar> <command-cli.jar> <wheel-dir>
 #
-# <wheel-dir> holds the two wheels scripts/release/python-client-wheel.py packed
-# (openkitty_events_mission_status_client-*.whl, openkitty_events_mission_write_client-*.whl).
+# <wheel-dir> holds the three wheels scripts/release/python-client-wheel.py packed
+# (openkitty_events_mission_status_client-*.whl, openkitty_events_mission_write_client-*.whl and, since #436,
+# openkitty_events_service_launch_client-*.whl, the handshake, health and shutdown both services serve).
 #
 # requirements.txt is installed with --require-hashes, wheels only; each client wheel is then installed with
 # --no-index, so pip refuses it unless the pinned set meets its Requires-Dist, and nothing is fetched unpinned.
 # exercise.py then makes real calls through each installed package. Both services are started as core's launcher
 # starts them (#404, #434): on the same root of a throwaway Events 13 project, each with its own state directory, the
 # siblings <common>/spec-kitty-write-service and <common>/spec-kitty-read-service, and the same --storage-dir
-# (kitty-events/, #418), which holds one Mission. Against the write service, one transition row with its definition is
+# (kitty-events/, #418), which holds one Mission. Each service is checked and stopped through the launch client (#436). Against
+# the write service, one transition row with its definition is
 # written under an Idempotency-Key, its retry is replayed and a reuse of the key for other rows is refused; against the
 # read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
 # wrote is read back from the work package's history, a call without the read service's token is refused, and the
@@ -32,7 +34,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 status_jar=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 write_jar=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 wheels=()
-for distribution in openkitty_events_mission_status_client openkitty_events_mission_write_client; do
+for distribution in openkitty_events_mission_status_client openkitty_events_mission_write_client openkitty_events_service_launch_client; do
   found=("$3"/"$distribution"-*-py3-none-any.whl)
   [[ ${#found[@]} -eq 1 && -f "${found[0]}" ]] || could_not_run "expected one $distribution wheel in $3"
   wheels+=("${found[0]}")
@@ -79,7 +81,7 @@ printf '%s\n' '{"actor": "python-client-check", "at": "2026-11-07T09:00:00+00:00
 
 dump_logs() { for log in "$work"/*.log; do [[ -f "$log" ]] && { echo "--- $log" >&2; cat "$log" >&2; }; done; return 0; }
 
-# Both services as the launcher starts them (contracts/mission-write/LAUNCHER.md, contracts/mission-status/LAUNCHER.md):
+# Both services as the launcher starts them (contracts/service-launch/LAUNCHER.md):
 # the same root and storage directory, sibling state directories under one common directory (Core's is the git common dir),
 # each ready once its endpoint.json exists. Neither runs git (#404).
 common="$work/common"
@@ -114,4 +116,4 @@ if kill -0 "$write_pid" 2>/dev/null; then dump_logs; echo "probe failed: the wri
 "$work/venv/bin/python" -I "$here/exercise.py" status "$status_endpoint" "$mission_id" "$storage" || { rc=$?; dump_logs; exit "$rc"; }
 for _ in $(seq 1 100); do kill -0 "$status_pid" 2>/dev/null || break; sleep 0.1; done
 if kill -0 "$status_pid" 2>/dev/null; then dump_logs; echo "probe failed: the read service did not exit after /shutdown" >&2; exit 1; fi
-echo "python-client check: both wheels installed offline and answered their services"
+echo "python-client check: the three wheels installed offline and answered their services"

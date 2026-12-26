@@ -8,8 +8,8 @@ import org.speckitty.launcher.filesystem.StateBinding;
 import org.speckitty.launcher.filesystem.StateDirectoryRefused;
 
 /**
- * The start of a service's process before its application runs, and its exit codes (LAUNCHER.md of contracts/mission-write and
- * contracts/mission-status, one table for both): {@value #EXIT_USAGE} for a command line that is not the launcher's,
+ * The start of a service's process before its application runs, and its exit codes (contracts/service-launch/LAUNCHER.md,
+ * one table for both services): {@value #EXIT_USAGE} for a command line that is not the launcher's,
  * {@value #EXIT_FAILURE} for a storage or state directory that cannot be prepared or is refused, {@value #EXIT_ROOT_MISMATCH}
  * ({@value #ROOT_MISMATCH}) for a state directory bound to the other service or to another root or storage directory, and {@value #EXIT_OK} when another instance
  * holds the lock (nothing published). The first line on stderr names the case; it never carries a value the command line gave.

@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code <state dir>/endpoint.json}: where the launcher finds a running service (LAUNCHER.md "Single instance", contracts/mission-write and contracts/mission-status). It is published by
+ * {@code <state dir>/endpoint.json}: where the launcher finds a running service (LAUNCHER.md "Single instance", contracts/service-launch). It is published by
  * writing a temporary file (exclusive create, owner-only), forcing it to disk and renaming it into place, so a reader sees the old file or
  * the whole new one. It is removed at exit only while it still names this instance, so a newer instance's file is never deleted.
  */

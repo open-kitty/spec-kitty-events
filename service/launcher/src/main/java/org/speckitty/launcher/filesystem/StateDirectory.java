@@ -8,8 +8,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 
 /**
- * A service's own directory, the one the launcher names with {@code --state-dir} (LAUNCHER.md of contracts/mission-write and
- * contracts/mission-status; core's launcher names {@code <gcd>/spec-kitty-write-service/} and {@code <gcd>/spec-kitty-read-service/}). The
+ * A service's own directory, the one the launcher names with {@code --state-dir} (contracts/service-launch/LAUNCHER.md;
+ * core's launcher names {@code <gcd>/spec-kitty-write-service/} and {@code <gcd>/spec-kitty-read-service/}). The
  * service gives the path no meaning beyond this: it does not derive it from, or read, any git directory (spec-kitty-events#404). It holds
  * {@code service.lock}, {@code endpoint.json} (the bearer token), the binding to the root and storage directory it serves
  * ({@link StateBinding}) and the launcher's {@code service.log}.

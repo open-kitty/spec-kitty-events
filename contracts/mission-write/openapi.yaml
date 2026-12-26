@@ -20,14 +20,14 @@ info:
     dependency gate. Every refusal carries a code from WriteRefusalCode. A unit is acknowledged only
     after it is appended in one write and synced. The service checks a request in this order and
     answers the first refusal: the Host and Origin guard (403), the bearer token (401), the protocol
-    header (400), the size cap (413), the body's shape (400), then the domain (404, 409). This
-    file holds the document header, the security scheme and the map from each path to the file
-    that defines it.
+    header (400), the size cap (413), the body's shape (400), then the domain (404, 409). The
+    service's handshake, health and shutdown, and the process contract that starts and stops it
+    (LAUNCHER.md), are the service-launch contract's, which the read service shares
+    (spec-kitty-events#436); this contract carries the ledger routes only. This file holds the
+    document header, the security scheme and the map from each path to the file that defines it.
 servers:
   - url: /api/v1
 tags:
-  - name: Service
-    description: Identity, version negotiation, health and shutdown.
   - name: WorkPackages
     description: Work package transitions, annotations and operational facts.
   - name: Missions
@@ -43,10 +43,6 @@ components:
 security:
   - writeToken: []
 paths:
-  /handshake:
-    $ref: paths/handshake.yaml
-  /health:
-    $ref: paths/health.yaml
   /missions/{missionId}/work-package-transitions:
     $ref: paths/missions_missionId_work-package-transitions.yaml
   /missions/{missionId}/work-package-transitions/batch:
@@ -59,5 +55,3 @@ paths:
     $ref: paths/missions_missionId_mission-rows.yaml
   /missions/{missionId}/status-log-repairs:
     $ref: paths/missions_missionId_status-log-repairs.yaml
-  /shutdown:
-    $ref: paths/shutdown.yaml

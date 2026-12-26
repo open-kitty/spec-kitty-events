@@ -37,7 +37,7 @@ The protocol was first set by core
 [ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/e1ff192fa07e67ff972a08590b149716cbac3e97/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
 and written down in
 [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write),
-whose [launcher contract](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md)
+whose [launcher contract](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)
 records the process lifecycle. The
 [write-service protocol](../architecture/services/write-service-protocol.md) page explains
 it, including the launcher process contract the operator accepted on 2026-10-29 (start,
@@ -67,7 +67,7 @@ are skipped: an owner-only ACL is the service's duty. The refusal codes name the
 `WRITE_SERVICE_ENDPOINT_MALFORMED`, `WRITE_SERVICE_ENDPOINT_MISSING`.
 
 The read service has the same launcher contract since #434
-([`contracts/mission-status/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md)):
+([`contracts/service-launch/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)):
 its endpoint file is `$gcd/spec-kitty-read-service/endpoint.json`, with the same keys and file-safety rules,
 so one reader parses both. Both files also carry `contract` (the contract's name and version) and
 `storage_dir` (the storage directory the service bound); Core passes both services the same

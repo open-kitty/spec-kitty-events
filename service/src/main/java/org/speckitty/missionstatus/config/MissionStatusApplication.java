@@ -17,7 +17,7 @@ import org.springframework.context.annotation.ImportRuntimeHints;
 /**
  * Entry point of the Mission Status API service, started by core's launcher as
  * {@code mission-status-api serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]}
- * (contracts/mission-status/LAUNCHER.md; spec-kitty-events#434). The start before the application, its order and its exit codes are the
+ * (contracts/service-launch/LAUNCHER.md; spec-kitty-events#434). The start before the application, its order and its exit codes are the
  * write service's, run by the shared launcher ({@link Launcher}, service-launcher): the command line (exit 2), the storage directory and
  * the state directory (exit 1), the binding (exit 3, {@code STATE_DIR_ROOT_MISMATCH}) and the single-instance lock (held: exit 0, nothing
  * published). The read service never creates the storage directory ({@link StorageRole#READ_ONLY}). Then the instance and the token are
