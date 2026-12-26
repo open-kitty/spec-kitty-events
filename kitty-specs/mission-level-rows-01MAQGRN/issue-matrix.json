@@ -47,6 +47,18 @@
       "title": "<fill at WP-implementation time>",
       "verdict": "not-applicable",
       "wp": null
+    },
+    "#425": {
+      "evidence_ref": "https://github.com/open-kitty/spec-kitty-events/issues/425",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "deferred-with-followup",
+      "wp": null
     }
   },
   "schema_version": 1
