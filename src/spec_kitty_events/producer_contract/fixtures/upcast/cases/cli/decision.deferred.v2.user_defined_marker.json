@@ -1,0 +1,18 @@
+{
+  "case": "decision.deferred.v2.user_defined_marker",
+  "group": "cli",
+  "origin": "producer_contract/fixtures/rows/valid/decision.deferred.v2.user_defined_marker.json",
+  "notes": "The persisted legacy line of a producer fixture.",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "authored-states-and-asset-guards-01MAPJKZ"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000M407\", \"at\": \"2026-12-26T11:40:00+00:00\", \"event_type\": \"DecisionPointDeferred\", \"payload\": {\"decision_point_id\": \"01MARVPZ0C3D5F7H9K1M3P5R7T\", \"origin_surface\": \"planning_interview\", \"mission_id\": \"01J0000000000000000000MSN1\", \"run_id\": \"01MARVPZ0C3D5F7H9K1M3P5R7T\", \"mission_slug\": \"authored-states-and-asset-guards-01MAPJKZ\", \"mission_type\": \"software-dev\", \"definition\": {\"marker\": \"user-defined\", \"label\": \"house release checklist\"}, \"rationale\": \"Waits for the Events 13.0.0 release\", \"deferred_by\": \"claude\", \"state_entered_at\": \"2026-12-26T11:40:00+00:00\", \"recorded_at\": \"2026-12-26T11:40:00+00:00\"}}",
+  "expected": {
+    "outcome": "mapped",
+    "form": "decision_envelope",
+    "codes": [],
+    "golden": "{\"data\":{\"decision_point_id\":\"01MARVPZ0C3D5F7H9K1M3P5R7T\",\"deferred_by\":\"claude\",\"definition\":{\"label\":\"house release checklist\",\"marker\":\"user-defined\"},\"mission_id\":\"01J0000000000000000000MSN1\",\"mission_slug\":\"authored-states-and-asset-guards-01MAPJKZ\",\"mission_type\":\"software-dev\",\"origin_surface\":\"planning_interview\",\"rationale\":\"Waits for the Events 13.0.0 release\",\"recorded_at\":\"2026-12-26T11:40:00+00:00\",\"run_id\":\"01MARVPZ0C3D5F7H9K1M3P5R7T\",\"state_entered_at\":\"2026-12-26T11:40:00+00:00\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:decision.deferred.v2\",\"id\":\"01J0000000000000000000M407\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"authored-states-and-asset-guards-01MAPJKZ\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"time\":\"2026-12-26T11:40:00+00:00\",\"type\":\"org.open-kitty.decision.deferred.v2\"}",
+    "valid": true
+  }
+}

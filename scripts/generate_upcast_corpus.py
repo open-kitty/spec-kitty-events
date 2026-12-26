@@ -653,6 +653,27 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "context, payload mission_id gives the source and missionid, and stays in data.",
     ),
     (
+        "decision-resolved-canceled-row",
+        _json_line(
+            _legacy_row(
+                "decision.resolved.v2",
+                terminal_outcome="canceled",
+                final_answer=None,
+                rationale="out of scope",
+            )
+        ),
+        CTX,
+        "decision.resolved.v2 means resolved only (#428): a stored DecisionPointResolved with "
+        "terminal_outcome canceled does not have the form; a cancellation is its own row.",
+    ),
+    (
+        "decision-deferred-mission-id-conflicts-with-context",
+        _json_line(_legacy_row("decision.deferred.v2", mission_id="01J0000000000000000000MSN2")),
+        CTX,
+        "A deferral names its Mission (#428): payload mission_id and the context's Mission "
+        "disagree: MISSION_ID_CONFLICT.",
+    ),
+    (
         "lane-open-state-names",
         _json_line(_lane(from_lane=None, to_lane="proposed")),
         CTX,

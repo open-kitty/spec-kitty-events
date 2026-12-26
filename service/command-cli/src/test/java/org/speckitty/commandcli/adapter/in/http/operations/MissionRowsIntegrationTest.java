@@ -281,18 +281,20 @@ class MissionRowsIntegrationTest {
   }
 
   /**
-   * The two decision-envelope rows of a Mission's history (#427), under a reference and under a marker: each is recorded in the Mission's
-   * own ledger as sent, with its {@code at} and a minted {@code event_id}, and neither moves the position: a move from the step held before
-   * them is still the next move. No decision rule is applied: a decision resolved twice, or resolved before it is opened, is recorded.
+   * The four decision-envelope rows of a Mission's history (#427, #428), under a reference and under a marker: each is recorded in the
+   * Mission's own ledger as sent, with its {@code at} and a minted {@code event_id}, and none moves the position: a move from the step held
+   * before them is still the next move. No decision rule is applied (Core enforces "deferred may be followed by resolved; canceled is
+   * final"): a decision canceled and then resolved, deferred after its cancellation, or resolved before it is opened, is recorded.
    */
   @Test
-  void theTwoDecisionEnvelopeRowsAreRecordedAndMoveNothing() throws Exception {
+  void theFourDecisionEnvelopeRowsAreRecordedAndMoveNothing() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       byte[] status = Files.readAllBytes(rig.log());
       acked(rig.post("mission-rows", MissionRows.body(MissionRows.created(), MissionRows.issued(null, "assess"))), 2);
       String resolved = MissionRows.decision("DecisionPointResolved", MissionRows.DEFINITION);
       acked(rig.post("mission-rows", MissionRows.body(resolved, MissionRows.decision("DecisionPointOpened", MissionRows.UNGOVERNED),
-          resolved)), 3);
+          MissionRows.decision("DecisionPointCanceled", MissionRows.DEFINITION), resolved,
+          MissionRows.decision("DecisionPointDeferred", MissionRows.UNGOVERNED))), 5);
       acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 1);
       List<String> lines = Files.readAllLines(rig.missionLedger());
       List<String> types = new ArrayList<>();
@@ -300,7 +302,7 @@ class MissionRowsIntegrationTest {
         types.add(JSON.readTree(line).get("event_type").asString());
       }
       assertThat(types).containsExactly("MissionCreated", "NextStepIssued", "DecisionPointResolved", "DecisionPointOpened",
-          "DecisionPointResolved", "NextStepIssued");
+          "DecisionPointCanceled", "DecisionPointResolved", "DecisionPointDeferred", "NextStepIssued");
       JsonNode opened = JSON.readTree(lines.get(3));
       assertThat(opened.get("at").asString()).isEqualTo(MissionRows.AT);
       assertThat(opened.has("timestamp")).isFalse();
@@ -311,7 +313,7 @@ class MissionRowsIntegrationTest {
   }
 
   /**
-   * Each decision-envelope row is refused, and appends nothing, without its definition or with an undeclared marker, with a null or a
+   * Each of the four decision-envelope rows is refused, and appends nothing, without its definition or with an undeclared marker, with a null or a
    * non-ULID mission_id, naming another Mission, with an unknown payload member, with its time named timestamp instead of at, or with an
    * at ahead of the service clock. A work-package route refuses each of them.
    */
@@ -342,6 +344,14 @@ class MissionRowsIntegrationTest {
         assertRefusal(rig.post("unit", "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + WriteRig.context() + "}"), 400,
             "REQUEST_MALFORMED", null);
       }
+      // #428: a resolved row means resolved only; a deferral or a cancellation is its own row
+      String resolved = MissionRows.decision("DecisionPointResolved", MissionRows.DEFINITION);
+      for (String outcome : List.of("deferred", "canceled")) {
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(resolved.replace("\"terminal_outcome\":\"resolved\",\"final_answer\":\"survey\"",
+            "\"terminal_outcome\":\"" + outcome + "\",\"final_answer\":null"))))).as(outcome).contains("payload.terminal_outcome");
+      }
+      assertThat(detail(rig.post("mission-rows", MissionRows.body(MissionRows.decision("DecisionPointDeferred", MissionRows.DEFINITION)
+          .replace("\"payload\":{", "\"payload\":{\"deferred_until\":\"" + MissionRows.AT + "\","))))).contains("payload.deferred_until");
       assertThat(rig.missionLedger()).doesNotExist();
       assertThat(Files.readAllBytes(rig.log())).isEqualTo(status);
     }

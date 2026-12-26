@@ -51,6 +51,8 @@ EXPECTED_NAMES = {
     "mission.followup.recorded.v2",
     "decision.opened.v2",
     "decision.resolved.v2",
+    "decision.deferred.v2",
+    "decision.canceled.v2",
     "run.started.v2",
     "run.step.issued.v2",
     "run.step.autocompleted.v2",
@@ -104,7 +106,7 @@ def _valid_fixtures() -> List[Dict[str, Any]]:
 def test_registry_holds_exactly_the_producer_types() -> None:
     registry = pc.load_registry()
     assert {t["name"] for t in registry["types"]} == EXPECTED_NAMES
-    assert len(registry["types"]) == len(EXPECTED_NAMES) == 35
+    assert len(registry["types"]) == len(EXPECTED_NAMES) == 37
     assert pc.registered_types() == tuple(t["type"] for t in registry["types"])
 
 
@@ -189,6 +191,8 @@ _MISSION_LEVEL = (
     # the decision-envelope types of the scope widening (#427); they have no transport form
     "decision.opened.v2",
     "decision.resolved.v2",
+    "decision.deferred.v2",
+    "decision.canceled.v2",
 )
 _MISSION_ID_KEPT = {"member": "mission_id", "attribute": "missionid", "keep_in_data": True}
 
@@ -247,7 +251,7 @@ def test_loaders_return_copies() -> None:
     pc.get_entry("lane.transitioned.v2")["lifted"].clear()
     pc.data_schema("lane.transitioned.v2")["properties"].clear()
     pc.envelope_schema()["properties"].clear()
-    assert len(pc.registered_types()) == 35
+    assert len(pc.registered_types()) == 37
     assert pc.get_entry("lane.transitioned.v2")["lifted"]
     assert pc.data_schema("lane.transitioned.v2")["properties"]
     assert pc.envelope_schema()["properties"]
@@ -261,7 +265,9 @@ def test_every_schema_file_is_registered() -> None:
 
 def test_deferred_rows_are_named() -> None:
     deferred = {item["legacy"] for item in pc.load_registry()["deferred"]}
-    assert {"DecisionPointWidened", "DecisionPointDeferred", "DecisionPointCanceled"} <= deferred
+    assert "DecisionPointWidened" in deferred
+    # 13.0.0 (#428): a deferral and a cancellation are registered types, no longer deferred kinds
+    assert not {"DecisionPointDeferred", "DecisionPointCanceled"} & deferred
     assert any("glossary" in item for item in deferred)
 
 
@@ -479,6 +485,8 @@ _MODELS: Dict[str, Any] = {
     "mission.followup.recorded.v2": lc.FollowUpRecordedPayload,
     "decision.opened.v2": dp.DecisionPointOpenedInterviewPayload,
     "decision.resolved.v2": dp.DecisionPointResolvedInterviewPayload,
+    "decision.deferred.v2": dp.DecisionPointDeferredPayload,
+    "decision.canceled.v2": dp.DecisionPointCanceledPayload,
     "run.started.v2": mn.MissionRunStartedPayload,
     "run.step.issued.v2": mn.NextStepIssuedPayload,
     "run.step.autocompleted.v2": mn.NextStepAutoCompletedPayload,
@@ -1106,7 +1114,7 @@ def test_composed_schemas_on_disk_equal_what_the_functions_return() -> None:
         assert on_disk("legacy", f"{name}.legacy.schema.json") == pc.legacy_row_form_schema(name), (
             name
         )
-    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 35 + 29
+    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 37 + 31
 
 
 def test_the_packaged_total_order_contract_is_a_copy_of_the_contract() -> None:

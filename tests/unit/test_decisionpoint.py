@@ -36,6 +36,8 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointOverriddenPayload,
     DecisionPointResolvedAdrPayload,
     DecisionPointResolvedInterviewPayload,
+    DecisionPointDeferredPayload,
+    DecisionPointCanceledPayload,
     DecisionPointResolvedPayload,
 )
 
@@ -58,9 +60,11 @@ class TestConstants:
                 "DecisionPointDiscussing",
                 "DecisionPointResolved",
                 "DecisionPointOverridden",
+                "DecisionPointDeferred",
+                "DecisionPointCanceled",
             }
         )
-        assert len(DECISION_POINT_EVENT_TYPES) == 4
+        assert len(DECISION_POINT_EVENT_TYPES) == 6
 
     def test_schema_version(self) -> None:
         assert DECISIONPOINT_SCHEMA_VERSION == "3.0.0"
@@ -452,26 +456,17 @@ class TestResolvedDiscriminatedUnion:
         assert payload.other_answer is True
         assert payload.final_answer == "Custom free-form answer"
 
-    def test_interview_deferred_outcome_succeeds(self) -> None:
+    @pytest.mark.parametrize("outcome", ["deferred", "canceled"])
+    def test_a_deferral_or_cancellation_is_no_resolved_row(self, outcome: str) -> None:
+        # 13.0.0 (#428): decision.resolved.v2 means resolved only; a deferral or a
+        # cancellation is its own row (DecisionPointDeferred, DecisionPointCanceled)
         data = {
             **_valid_resolved_interview_base(),
-            "terminal_outcome": "deferred",
+            "terminal_outcome": outcome,
             "rationale": "Need more info before deciding",
         }
-        payload = DecisionPointResolvedInterviewPayload.model_validate(data)
-        assert payload.terminal_outcome == TerminalOutcome.DEFERRED
-        assert payload.final_answer is None
-        assert payload.rationale == "Need more info before deciding"
-
-    def test_interview_canceled_outcome_succeeds(self) -> None:
-        data = {
-            **_valid_resolved_interview_base(),
-            "terminal_outcome": "canceled",
-            "rationale": "Decision no longer relevant",
-        }
-        payload = DecisionPointResolvedInterviewPayload.model_validate(data)
-        assert payload.terminal_outcome == TerminalOutcome.CANCELED
-        assert payload.final_answer is None
+        with pytest.raises(ValidationError, match="terminal_outcome"):
+            DecisionPointResolvedInterviewPayload.model_validate(data)
 
     # Cross-field validator (exhaustive)
 
@@ -489,45 +484,6 @@ class TestResolvedDiscriminatedUnion:
             "final_answer": "",
         }
         with pytest.raises(ValidationError, match="final_answer is required"):
-            DecisionPointResolvedInterviewPayload.model_validate(data)
-
-    def test_deferred_with_final_answer_fails(self) -> None:
-        """terminal=deferred must NOT have final_answer."""
-        data = {
-            **_valid_resolved_interview_base(),
-            "terminal_outcome": "deferred",
-            "final_answer": "some answer",
-            "rationale": "reason",
-        }
-        with pytest.raises(ValidationError, match="final_answer must be absent"):
-            DecisionPointResolvedInterviewPayload.model_validate(data)
-
-    def test_canceled_without_rationale_fails(self) -> None:
-        """terminal=canceled requires rationale."""
-        data = {**_valid_resolved_interview_base(), "terminal_outcome": "canceled"}
-        with pytest.raises(ValidationError, match="rationale is required"):
-            DecisionPointResolvedInterviewPayload.model_validate(data)
-
-    def test_deferred_with_other_answer_true_fails(self) -> None:
-        """terminal=deferred must have other_answer=False."""
-        data = {
-            **_valid_resolved_interview_base(),
-            "terminal_outcome": "deferred",
-            "rationale": "reason",
-            "other_answer": True,
-        }
-        with pytest.raises(ValidationError, match="other_answer must be False"):
-            DecisionPointResolvedInterviewPayload.model_validate(data)
-
-    def test_canceled_with_other_answer_true_fails(self) -> None:
-        """terminal=canceled must have other_answer=False."""
-        data = {
-            **_valid_resolved_interview_base(),
-            "terminal_outcome": "canceled",
-            "rationale": "reason",
-            "other_answer": True,
-        }
-        with pytest.raises(ValidationError, match="other_answer must be False"):
             DecisionPointResolvedInterviewPayload.model_validate(data)
 
 
@@ -594,3 +550,70 @@ class TestInterviewRowsAreMissionLevel:
         for definition in (reference, {"marker": "user-defined", "label": "house checklist"}):
             row = _validate_interview(dict(base(), definition=definition))
             assert row.model_dump(mode="json")["definition"] == definition
+
+
+# ── #428: a deferral and a cancellation are their own rows (Core S1b's shape) ──
+
+
+def _closed(by: str) -> dict:
+    return {
+        "decision_point_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+        "origin_surface": "planning_interview",
+        "mission_id": _MISSION_ID,
+        "run_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+        "mission_slug": "authored-states",
+        "mission_type": "software-dev",
+        "definition": _DEFINITION,
+        "rationale": "Waits for the Events 13.0.0 release",
+        by: "claude",
+        "state_entered_at": _NOW.isoformat(),
+        "recorded_at": _NOW.isoformat(),
+    }
+
+
+_CLOSED = [
+    (DecisionPointDeferredPayload, "deferred_by"),
+    (DecisionPointCanceledPayload, "canceled_by"),
+]
+
+
+@pytest.mark.parametrize("model, by", _CLOSED)
+class TestDeferredAndCanceled:
+    def test_the_s1b_row_validates(self, model: type, by: str) -> None:
+        assert getattr(model.model_validate(_closed(by)), by) == "claude"
+
+    @pytest.mark.parametrize(
+        "member", ["definition", "mission_id", "decision_point_id", "rationale", "recorded_at"]
+    )
+    def test_a_required_member_is_required(self, model: type, by: str, member: str) -> None:
+        data = _closed(by)
+        del data[member]
+        with pytest.raises(ValidationError, match=member):
+            model.model_validate(data)
+
+    def test_the_actor_is_required(self, model: type, by: str) -> None:
+        data = _closed(by)
+        del data[by]
+        with pytest.raises(ValidationError, match=by):
+            model.model_validate(data)
+
+    def test_rationale_is_never_empty_and_mission_id_is_a_ulid(self, model: type, by: str) -> None:
+        with pytest.raises(ValidationError, match="rationale"):
+            model.model_validate(dict(_closed(by), rationale=""))
+        with pytest.raises(ValidationError, match="mission_id"):
+            model.model_validate(dict(_closed(by), mission_id="authored-states"))
+
+    @pytest.mark.parametrize(
+        "member",
+        [
+            "deferred_until",
+            "summary",
+            "actual_participants",
+            "closure_message",
+            "terminal_outcome",
+            "final_answer",
+        ],
+    )
+    def test_no_outcome_or_widening_member(self, model: type, by: str, member: str) -> None:
+        with pytest.raises(ValidationError, match=member):
+            model.model_validate(dict(_closed(by), **{member: None}))

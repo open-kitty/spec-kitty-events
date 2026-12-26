@@ -1,0 +1,40 @@
+{
+  "class": "producer_row_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.decision.deferred.v2",
+  "base": "decision.deferred.v2",
+  "violation": "rationale_empty",
+  "expected_error_path": "/data/rationale",
+  "expected_keyword": "minLength",
+  "notes": "A deferral or cancellation states its rationale: never empty.",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000F060",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.decision.deferred.v2",
+    "time": "2026-12-26T11:40:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:decision.deferred.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 60,
+    "nodeid": "0123456789ab",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "authored-states-and-asset-guards-01MAPJKZ",
+    "data": {
+      "decision_point_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+      "origin_surface": "planning_interview",
+      "mission_id": "01J0000000000000000000MSN1",
+      "run_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+      "mission_slug": "authored-states-and-asset-guards-01MAPJKZ",
+      "mission_type": "software-dev",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
+      "rationale": "",
+      "deferred_by": "claude",
+      "state_entered_at": "2026-12-26T11:40:00+00:00",
+      "recorded_at": "2026-12-26T11:40:00+00:00"
+    }
+  }
+}

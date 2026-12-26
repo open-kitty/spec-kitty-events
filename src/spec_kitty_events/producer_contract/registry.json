@@ -1294,6 +1294,82 @@
       "transport": null
     },
     {
+      "type": "org.open-kitty.decision.deferred.v2",
+      "name": "decision.deferred.v2",
+      "dataschema": "urn:org.open-kitty:schema:decision.deferred.v2",
+      "schema": "data/decision.deferred.v2.schema.json",
+      "scope": "mission",
+      "subject": "none",
+      "required_attributes": [
+        "missionid"
+      ],
+      "legacy": {
+        "shape": "decision_envelope",
+        "discriminator_value": "DecisionPointDeferred",
+        "data_members": [
+          "idempotency_key"
+        ]
+      },
+      "lifted": [
+        {
+          "member": "event_id",
+          "attribute": "id"
+        },
+        {
+          "member": "at",
+          "attribute": "time"
+        },
+        {
+          "member": "event_type",
+          "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
+        }
+      ],
+      "transport": null
+    },
+    {
+      "type": "org.open-kitty.decision.canceled.v2",
+      "name": "decision.canceled.v2",
+      "dataschema": "urn:org.open-kitty:schema:decision.canceled.v2",
+      "schema": "data/decision.canceled.v2.schema.json",
+      "scope": "mission",
+      "subject": "none",
+      "required_attributes": [
+        "missionid"
+      ],
+      "legacy": {
+        "shape": "decision_envelope",
+        "discriminator_value": "DecisionPointCanceled",
+        "data_members": [
+          "idempotency_key"
+        ]
+      },
+      "lifted": [
+        {
+          "member": "event_id",
+          "attribute": "id"
+        },
+        {
+          "member": "at",
+          "attribute": "time"
+        },
+        {
+          "member": "event_type",
+          "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
+        }
+      ],
+      "transport": null
+    },
+    {
       "type": "org.open-kitty.run.started.v2",
       "name": "run.started.v2",
       "dataschema": "urn:org.open-kitty:schema:run.started.v2",
@@ -2034,14 +2110,6 @@
     {
       "legacy": "DecisionPointWidened",
       "reason": "retired with the hosted widening flow (13.0.0, #421); a row passes through unmapped"
-    },
-    {
-      "legacy": "DecisionPointDeferred",
-      "reason": "registered kind with no emitter; outcomes travel as DecisionPointResolved"
-    },
-    {
-      "legacy": "DecisionPointCanceled",
-      "reason": "registered kind with no emitter; outcomes travel as DecisionPointResolved"
     }
   ]
 }

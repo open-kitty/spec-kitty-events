@@ -96,14 +96,14 @@ class MissionLedgerRoutesTest {
   }
 
   /**
-   * The two decision-envelope rows of a Mission's history (#427) are rows of its own ledger: served in the history as recorded, in ledger
-   * order, their {@code at} as the record's time, and neither moves the position.
+   * The four decision-envelope rows of a Mission's history (#427, #428) are rows of its own ledger: served in the history as recorded, in
+   * ledger order, their {@code at} as the record's time, and none moves the position.
    */
   @Test
-  void theTwoDecisionEnvelopeRowsAreServedInTheHistoryAndMoveNothing() throws IOException {
+  void theFourDecisionEnvelopeRowsAreServedInTheHistoryAndMoveNothing() throws IOException {
     FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
     StringBuilder ledger = new StringBuilder(issued("01J0000000000000000000G003", null, "assess"));
-    List<String> types = List.of("DecisionPointOpened", "DecisionPointResolved");
+    List<String> types = List.of("DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled");
     List<String> ids = new ArrayList<>(List.of("01J0000000000000000000G003"));
     for (int i = 0; i < types.size(); i++) {
       String id = "01J0000000000000000000H0" + (30 + i);
@@ -124,6 +124,9 @@ class MissionLedgerRoutesTest {
       assertThat(records.get(1).get("at").asString()).isEqualTo("2026-09-02T11:00:00+00:00");
       assertThat(records.get(2).get("eventType").asString()).isEqualTo("DecisionPointResolved");
       assertThat(records.get(2).get("at").asString()).isEqualTo("2026-09-02T11:01:00+00:00");
+      assertThat(records.get(3).get("eventType").asString()).isEqualTo("DecisionPointDeferred");
+      assertThat(records.get(4).get("eventType").asString()).isEqualTo("DecisionPointCanceled");
+      assertThat(records.get(4).get("at").asString()).isEqualTo("2026-09-02T11:03:00+00:00");
     }
   }
 

@@ -415,7 +415,7 @@ unpublished before this release)
 Ruled by the Operator on 26 December 2026 (scope widening, #427): the Mission route also takes the
 rows Core writes to a Mission's history, and every one of them becomes a `.v2` type with a required
 `definition` and a ULID `mission_id`, as the seven above did. This entry covers the ten in the
-lifecycle envelope; two of the four `DecisionPoint*` types follow in the next entry. Every item below is an
+lifecycle envelope; the four `DecisionPoint*` types follow in the next entry. Every item below is an
 **intentional change**, not preserved compatibility.
 
 **What changed: the package API**
@@ -474,16 +474,15 @@ lifecycle envelope; two of the four `DecisionPoint*` types follow in the next en
 - **A reader of producer rows** reads the `.v2` types; a `.v1` row of these types is not a `13.0.0`
   row and is read with a `12.x` release.
 
-### Also in `13.0.0`: the two decision-envelope rows of a Mission's history name their Mission and carry `definition` (breaking contract, API and reader boundary; spec-kitty-events#402, #427, #428)
+### Also in `13.0.0`: the four decision-envelope rows of a Mission's history name their Mission and carry `definition`; a deferral and a cancellation are their own rows (breaking contract, API and reader boundary; spec-kitty-events#402, #427, #428)
 
-Ruled by the Operator on 26 December 2026 (scope widening, #427; "one `v2`, `v1` removed" for
-`decision.resolved`): the decision rows Core writes become `.v2` with a required `definition` and a
-ULID `mission_id`, as the seventeen above did. This entry covers `DecisionPointOpened` and
-`DecisionPointResolved`; with them the Mission route takes **19 Mission-level types**.
-`DecisionPointDeferred` and `DecisionPointCanceled` follow: the Operator ruled "Define new v2 types"
-for them, and their shapes come from Core S1b first (Core writes neither today; its deferral and
-cancellation travel as `DecisionPointResolved` with `terminal_outcome`). Until then they stay
-deferred kinds in the registry and pass through unmapped. Every item below is an **intentional
+Ruled by the Operator on 26 December 2026: the decision rows Core writes become `.v2` with a
+required `definition` and a ULID `mission_id`, as the seventeen above did (scope widening, #427;
+"one `v2`, `v1` removed" for `decision.resolved`); `DecisionPointDeferred` and
+`DecisionPointCanceled` are new `.v2` types ("Define new v2 types"), in the shape Core S1b gives
+them, where the Operator ruled "One form: own rows": a deferral and a cancellation are their own
+rows, and `decision.resolved.v2` means resolved only. **One representation per fact.** With these
+four the Mission route takes **21 Mission-level types**. Every item below is an **intentional
 change**, not preserved compatibility.
 
 **What changed: the package API**
@@ -491,23 +490,40 @@ change**, not preserved compatibility.
 - **`DecisionPointOpenedInterviewPayload` and `DecisionPointResolvedInterviewPayload`** require
   `definition` (`MissionDefinition`) and a ULID `mission_id` (`MISSION_ID_PATTERN`; it was any
   non-empty text). So `validate_event` refuses an interview `DecisionPointOpened` or
-  `DecisionPointResolved` payload without them. The ADR-origin variants, `DecisionPointDiscussing`
-  and `DecisionPointOverridden` are not rows Core writes to a Mission's history and are unchanged.
-  Form only: no open-before-resolve ordering and no "resolve once" rule is checked. The published
-  payload schemas follow.
+  `DecisionPointResolved` payload without them.
+- **`DecisionPointResolvedInterviewPayload.terminal_outcome` takes only `resolved`.** The member
+  stays, with one value; `deferred` and `canceled` are refused by form, and so is a stored row
+  carrying them. The cross-field rules that served those two outcomes are gone; `final_answer` is
+  still required.
+- **New `DecisionPointDeferredPayload` and `DecisionPointCanceledPayload`** (exported, with
+  `DECISION_POINT_DEFERRED` and `DECISION_POINT_CANCELED`; `DECISION_POINT_EVENT_TYPES` has six
+  members): one shared payload, closed, of `decision_point_id` (the opened decision, the only
+  reference member), `origin_surface`, `mission_id` (ULID), `run_id`, `mission_slug`,
+  `mission_type`, `definition`, `rationale` (non-empty), `state_entered_at`, `recorded_at`, and
+  `deferred_by` or `canceled_by`. No `deferred_until`, `summary`, `actual_participants`,
+  `closure_message`, `terminal_outcome` or `final_answer`. `validate_event` validates both event
+  types; their payload schemas are published (`decision_point_deferred_payload`,
+  `decision_point_canceled_payload`).
+- The ADR-origin variants, `DecisionPointDiscussing` and `DecisionPointOverridden` are not rows
+  Core writes to a Mission's history and are unchanged.
+- **No decision logic.** Form only: no open-before-resolve ordering, no "resolve once" rule and no
+  finality. Core enforces "deferred may be followed by resolved; canceled is final"; Events records
+  any sequence.
 
-**What changed: the producer contract** (`registry_version` stays `2.0.0`)
+**What changed: the producer contract** (`registry_version` stays `2.0.0`; 37 registered types)
 
-- **`decision.opened.v2` replaces `decision.opened.v1`**, and **`decision.resolved.v2` gains the
-  same members** (no `v3`; the narrowing #421 made stays): `data` requires `definition` and a ULID
-  `mission_id`. Their data schemas are now derived from the payload models by
-  `scripts/generate_mission_row_data_schemas.py`. The `.v1` type, its data, composed and legacy
-  schemas and its page are removed.
-- **The row names its Mission.** Both entries lift `mission_id` to `missionid`, keep it in `data`
-  and require `missionid`: no project-scoped fallback, and a disagreeing context is
+- **`decision.opened.v2` replaces `decision.opened.v1`**; **`decision.resolved.v2` gains the same
+  members** (no `v3`; the narrowing #421 made stays) and its `terminal_outcome` is `const`
+  `resolved`; **`decision.deferred.v2` and `decision.canceled.v2` are new** (discriminators
+  `DecisionPointDeferred` and `DecisionPointCanceled`, moved out of the registry's `deferred`
+  list). Each `data` requires `definition` and a ULID `mission_id`. The four data schemas are
+  derived from the payload models by `scripts/generate_mission_row_data_schemas.py`. The `.v1`
+  type, its data, composed and legacy schemas and its page are removed.
+- **The row names its Mission.** All four lift `mission_id` to `missionid`, keep it in `data` and
+  require `missionid`: no project-scoped fallback, and a disagreeing context is
   `MISSION_ID_CONFLICT`. The decision envelope has no aggregate, so the row's own `mission_id` now
-  gives the Mission where only the context did. They have no transport form. A keyed row keeps its
-  key (`legacy.data_members` `idempotency_key`), as on the seventeen.
+  gives the Mission where only the context did. They have no transport form. A keyed row keeps
+  its key (`legacy.data_members` `idempotency_key`), as on the seventeen.
 
 **What changed: the upcaster** (Python and Java; no code change, both are registry-driven)
 
@@ -516,27 +532,43 @@ change**, not preserved compatibility.
   13.0.0, is not mapped (`EVENTS_12_LOG`). Until this change such a `DecisionPointResolved` row was
   mapped to `decision.resolved.v2`. Core handles it on its side as `MISSION_CLOSED_EVENTS_12`
   (close-and-keep, [open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)).
+- A `DecisionPointDeferred` or `DecisionPointCanceled` row is mapped (it passed through unmapped
+  before); a stored `DecisionPointResolved` with `terminal_outcome` `deferred` or `canceled` and a
+  `definition` is mapped but its `data` is invalid.
 
 **Fixtures**
 
 - Producer rows: `decision.opened.v1.*` become `decision.opened.v2.*`, and every `decision.*` row
-  carries `definition`; new `invalid/{decision.opened,decision.resolved}.v2.{definition_missing,mission_id_null,mission_id_not_ulid}`,
-  `invalid/decision.resolved.v2.project_source`, `legacy_invalid/decision.resolved.v2.definition_missing`
-  and `valid/decision.resolved.v2.ungoverned_marker`.
+  carries `definition`; new valid `decision.{deferred,canceled}.v2` (Core S1b's example rows, with
+  `definition` and `mission_id`), `valid/decision.deferred.v2.user_defined_marker` and
+  `valid/decision.resolved.v2.ungoverned_marker`; new invalid, per decision type,
+  `definition_missing`, `mission_id_null` and `mission_id_not_ulid`, and for the two new types
+  `data_missing_required`, `data_unknown_member` and `rationale_empty`, with
+  `decision.deferred.v2.deferred_until` and `decision.canceled.v2.terminal_outcome`;
+  `invalid/decision.resolved.v2.{project_source,terminal_outcome_deferred,terminal_outcome_canceled}`;
+  `legacy_invalid/decision.{resolved,deferred}.v2.definition_missing`,
+  `legacy_invalid/decision.resolved.v2.terminal_outcome_canceled` and the new types'
+  `unknown_member`.
 - Upcast corpus: the `cli` cases follow; new `edge/decision-events-12-row` (`EVENTS_12_LOG`),
-  `edge/decision-mission-id-conflicts-with-context` (`MISSION_ID_CONFLICT`) and
-  `edge/decision-mission-from-the-row`.
+  `edge/decision-mission-id-conflicts-with-context` and
+  `edge/decision-deferred-mission-id-conflicts-with-context` (`MISSION_ID_CONFLICT`),
+  `edge/decision-mission-from-the-row` and `edge/decision-resolved-canceled-row` (mapped, invalid).
 - Conformance: every interview `DecisionPointOpened` and `DecisionPointResolved` fixture (payload,
   ledger append and replay) carries `definition`, and their non-ULID mission ids (`m-1`,
   `m-interview-004` and the like) become ULIDs (`01J0000000000000000000DM01` and the like); the
-  ledger-append `expected_line`s follow.
+  ledger-append `expected_line`s follow. Every interview `DecisionPointResolved` with a `deferred`
+  or `canceled` outcome in the replays becomes a `DecisionPointDeferred` or `DecisionPointCanceled`
+  row of the same decision; `valid/v1_resolved_interview_{deferred,canceled}.json` become
+  `invalid/v2_resolved_interview_{deferred,canceled}.json`, beside new
+  `valid/v2_{deferred,canceled}_interview.json`.
 
 **Migration**
 
-- **Core** writes `definition` and the Mission's ULID `mission_id` on each decision row and writes
-  it through the Mission route, which mints `event_id`; it stops minting decision `event_id`s.
-- **A reader of producer rows** reads `decision.opened.v2` and `decision.resolved.v2`; a stored
-  decision row without `definition` is read with a `12.x` release.
+- **Core** writes `definition` and the Mission's ULID `mission_id` on each decision row, writes a
+  deferral or cancellation as its own row, and writes them through the Mission route, which mints
+  `event_id`; it stops minting decision `event_id`s.
+- **A reader of producer rows** reads the four `.v2` decision types; a stored decision row without
+  `definition`, or a resolved row with another outcome, is read with a `12.x` release.
 
 ### Also in `13.0.0`: review rejections need no force; the status fold judges continuity, not lifecycle (spec-kitty#8177, spec-kitty-events#331)
 
@@ -1468,7 +1500,7 @@ What a stored decision row meets depends on its form. Core wrote decision rows i
 upcaster maps such a row to `decision.resolved.v2`. A row already in CloudEvents form with `type`
 `org.open-kitty.decision.resolved.v1` is not refused by the upcaster, which passes it through as
 `ALREADY_CLOUDEVENT`, but `validate_cloudevent` reports it `UNREGISTERED_TYPE`. With #428 (#402, in
-this release: "the two decision-envelope rows", above) the same `v2` gains a required `definition`
+this release: "the four decision-envelope rows", above) the same `v2` gains a required `definition`
 and a ULID `mission_id`, and stored legacy `DecisionPointResolved` rows without `definition` (what
 Core wrote) are refused under the Events 12 refusal (`EVENTS_12_LOG`), so such a row is no longer
 mapped to `v2`. This package records no migration of those rows; Core's handling is close-and-keep for

@@ -385,8 +385,9 @@ def test_the_committed_tree_has_no_drift_and_115_pages() -> None:
     assert sp.main(["--check", "--root", str(_REPO_ROOT)]) == 0
     pages, _ = sp.build_plan(_REPO_ROOT)
     # 13.0.0: -2 sync-lane pages, +1 wp.fact.recorded.v1 (#382); -1 lane (#380);
-    # -51 with the hosted-product schemas (#421)
-    assert len(pages) == 115
+    # -51 with the hosted-product schemas (#421); +4 decision.deferred/canceled.v2 rows and
+    # their payload schemas (#428)
+    assert len(pages) == 119
 
 
 def test_every_read_envelope_page_comes_from_the_read_schema() -> None:

@@ -303,6 +303,8 @@ from spec_kitty_events.decisionpoint import (
     DECISION_POINT_DISCUSSING as DECISION_POINT_DISCUSSING,
     DECISION_POINT_RESOLVED as DECISION_POINT_RESOLVED,
     DECISION_POINT_OVERRIDDEN as DECISION_POINT_OVERRIDDEN,
+    DECISION_POINT_DEFERRED as DECISION_POINT_DEFERRED,
+    DECISION_POINT_CANCELED as DECISION_POINT_CANCELED,
     DECISION_POINT_EVENT_TYPES as DECISION_POINT_EVENT_TYPES,
     DecisionAuthorityRole as DecisionAuthorityRole,
     DecisionPointOpenedPayload as DecisionPointOpenedPayload,
@@ -315,6 +317,8 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointResolvedAdrPayload as DecisionPointResolvedAdrPayload,
     DecisionPointResolvedInterviewPayload as DecisionPointResolvedInterviewPayload,
     DecisionPointOverriddenPayload as DecisionPointOverriddenPayload,
+    DecisionPointDeferredPayload as DecisionPointDeferredPayload,
+    DecisionPointCanceledPayload as DecisionPointCanceledPayload,
 )
 
 # Decision Moment V1 shared models (4.0.0)
@@ -598,12 +602,16 @@ __all__ = [
     "MissionAuditFailedPayload",
     # DecisionPoint Lifecycle Contracts (4.0.0 / V1)
     "DECISIONPOINT_SCHEMA_VERSION",
+    "DECISION_POINT_CANCELED",
+    "DECISION_POINT_DEFERRED",
     "DECISION_POINT_DISCUSSING",
     "DECISION_POINT_EVENT_TYPES",
     "DECISION_POINT_OPENED",
     "DECISION_POINT_OVERRIDDEN",
     "DECISION_POINT_RESOLVED",
     "DecisionAuthorityRole",
+    "DecisionPointCanceledPayload",
+    "DecisionPointDeferredPayload",
     "DecisionPointDiscussingAdrPayload",
     "DecisionPointDiscussingInterviewPayload",
     "DecisionPointDiscussingPayload",

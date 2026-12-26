@@ -14,10 +14,12 @@ description: >-
   missionId of the request path (and so must the aggregate_id of a lifecycle-envelope row, except
   WPCreated's and ReviewerSelfApproval's, whose aggregate_id is their work package), and carries its
   definition: a reference to the frozen Mission Type definition, or a declared marker with an
-  optional label. The two decision rows (DecisionPointOpened, DecisionPointResolved; #427) use the
-  decision envelope (at, event_type, payload): their time is at, not timestamp, and they carry no
-  aggregate_id. The ten further rows and the two decision rows are checked on form only and move
-  nothing: no decision ordering or resolve-once rule is applied. NextStepIssued
+  optional label. The four decision rows (DecisionPointOpened, DecisionPointResolved,
+  DecisionPointDeferred, DecisionPointCanceled; #427, #428) use the decision envelope (at,
+  event_type, payload): their time is at, not timestamp, and they carry no aggregate_id. A
+  DecisionPointResolved is resolved only; a deferral or a cancellation is its own row. The ten
+  further rows and the four decision rows are checked on form only and move nothing: no decision
+  ordering, resolve-once rule or finality is applied. NextStepIssued
   moves the Mission from its from_step to its step_id, triggered by its event; MissionRunCompleted
   ends it from its from_step. The service validates the row against the package's form, refuses any
   other row (a work-package row, MissionNextInvoked, any other event_type) as REQUEST_MALFORMED, and
@@ -62,6 +64,8 @@ properties:
       - FollowUpRecorded
       - DecisionPointOpened
       - DecisionPointResolved
+      - DecisionPointDeferred
+      - DecisionPointCanceled
     description: The Mission-level row type; the contract's set of row forms, which encodes no lifecycle.
     x-source:
       path: src/spec_kitty_events/producer_contract/registry.json

@@ -38,6 +38,13 @@ and a ULID ``mission_id``. The producer contract's ``decision.opened.v2`` (repla
 ``definition`` was written for Events 12 and is not read. The ADR-origin variants,
 ``Discussing`` and ``Overridden`` are not Mission-level rows Core writes and are
 unchanged. Form only: no decision ordering or "resolve once" rule is checked.
+
+#428 also gives a deferral and a cancellation their own rows (Core S1b's shapes; Operator
+ruling, "One form: own rows"): ``DecisionPointDeferred`` and ``DecisionPointCanceled``
+(``decision.deferred.v2``, ``decision.canceled.v2``), one shared payload. So
+``decision.resolved.v2`` means resolved only: its ``terminal_outcome`` keeps the member
+with the one value ``resolved``, and a stored row with ``deferred`` or ``canceled`` is
+refused by form. One representation per fact. Events checks no order or finality.
 """
 
 from __future__ import annotations
@@ -83,6 +90,8 @@ DECISION_POINT_OPENED: str = "DecisionPointOpened"
 DECISION_POINT_DISCUSSING: str = "DecisionPointDiscussing"
 DECISION_POINT_RESOLVED: str = "DecisionPointResolved"
 DECISION_POINT_OVERRIDDEN: str = "DecisionPointOverridden"
+DECISION_POINT_DEFERRED: str = "DecisionPointDeferred"
+DECISION_POINT_CANCELED: str = "DecisionPointCanceled"
 
 DECISION_POINT_EVENT_TYPES: FrozenSet[str] = frozenset(
     {
@@ -90,6 +99,8 @@ DECISION_POINT_EVENT_TYPES: FrozenSet[str] = frozenset(
         DECISION_POINT_DISCUSSING,
         DECISION_POINT_RESOLVED,
         DECISION_POINT_OVERRIDDEN,
+        DECISION_POINT_DEFERRED,
+        DECISION_POINT_CANCELED,
     }
 )
 
@@ -372,7 +383,16 @@ class DecisionPointResolvedInterviewPayload(BaseModel):
         description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
     )
 
-    terminal_outcome: TerminalOutcome = Field(...)
+    # One representation per fact (#402, #428; Operator ruling in Core S1b, 26 Dec 2026: "One
+    # form: own rows"): a resolved row is resolved only; a deferral or cancellation is its own
+    # row, DecisionPointDeferred or DecisionPointCanceled. The member stays, with one value.
+    terminal_outcome: Literal[TerminalOutcome.RESOLVED] = Field(
+        ...,
+        description=(
+            "Always resolved (13.0.0, #428): a deferral or a cancellation is its own row, "
+            "DecisionPointDeferred or DecisionPointCanceled"
+        ),
+    )
     final_answer: Optional[str] = None
     other_answer: bool = False
     rationale: Optional[str] = None
@@ -390,23 +410,63 @@ class DecisionPointResolvedInterviewPayload(BaseModel):
 
     @model_validator(mode="after")
     def _enforce_outcome_fields(self) -> "DecisionPointResolvedInterviewPayload":
-        if self.terminal_outcome == TerminalOutcome.RESOLVED:
-            if self.final_answer is None or len(self.final_answer) == 0:
-                raise ValueError("final_answer is required when terminal_outcome=resolved")
-        else:
-            if self.final_answer is not None:
-                raise ValueError(
-                    f"final_answer must be absent when terminal_outcome={self.terminal_outcome.value}"
-                )
-            if self.rationale is None or len(self.rationale) == 0:
-                raise ValueError(
-                    f"rationale is required when terminal_outcome={self.terminal_outcome.value}"
-                )
-            if self.other_answer:
-                raise ValueError(
-                    f"other_answer must be False when terminal_outcome={self.terminal_outcome.value}"
-                )
+        if self.final_answer is None or len(self.final_answer) == 0:
+            raise ValueError("final_answer is required when terminal_outcome=resolved")
         return self
+
+
+# ── 5d': DecisionPointDeferred and DecisionPointCanceled (13.0.0, #402, #428) ─
+
+
+class _DecisionPointClosedWithoutAnswerPayload(BaseModel):
+    """The one payload of a deferral and a cancellation (13.0.0, #402, #428).
+
+    Core S1b's shape (Operator ruling in its session, 26 Dec 2026: "One form: own rows"): a
+    deferral or a cancellation is its own row, never a ``DecisionPointResolved`` with a
+    ``terminal_outcome``. ``decision_point_id`` names the opened decision and is the only
+    reference member. Like every Mission-level row it names its Mission (``mission_id``, a
+    ULID) and carries ``definition``. Form only: Events checks no order or finality (Core
+    enforces "deferred may be followed by resolved; canceled is final").
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    decision_point_id: str = Field(
+        ..., min_length=1, description="The opened decision this row closes or defers"
+    )
+    origin_surface: OriginSurface = Field(...)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (13.0.0, #402)"
+        ),
+    )
+    run_id: str = Field(..., min_length=1)
+    mission_slug: str = Field(..., min_length=1)
+    mission_type: str = Field(..., min_length=1)
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
+    rationale: str = Field(..., min_length=1)
+
+    state_entered_at: datetime
+    recorded_at: datetime
+
+
+class DecisionPointDeferredPayload(_DecisionPointClosedWithoutAnswerPayload):
+    """A decision was deferred (``decision.deferred.v2``, 13.0.0, #428)."""
+
+    deferred_by: str = Field(..., min_length=1)
+
+
+class DecisionPointCanceledPayload(_DecisionPointClosedWithoutAnswerPayload):
+    """A decision was canceled (``decision.canceled.v2``, 13.0.0, #428)."""
+
+    canceled_by: str = Field(..., min_length=1)
 
 
 _DecisionPointResolvedUnion = Annotated[

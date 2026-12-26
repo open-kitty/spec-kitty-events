@@ -92,12 +92,14 @@ final class MissionRows {
     };
   }
 
-  /** The {@code event_type}s of the two decision-envelope rows of a Mission's history (#427), in the order {@link #decision} builds them. */
-  static final List<String> DECISION_TYPES = List.of("DecisionPointOpened", "DecisionPointResolved");
+  /** The {@code event_type}s of the four decision-envelope rows of a Mission's history (#427, #428). */
+  static final List<String> DECISION_TYPES = List.of("DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred",
+      "DecisionPointCanceled");
 
   /**
-   * One of the two decision-envelope rows of a Mission's history (#427), of {@code type}, as Core's {@code decisions/emit.py} writes the
-   * interview decision, with its Mission's id and {@code definition}: {@code at}, {@code event_type} and {@code payload}, no aggregate.
+   * One of the four decision-envelope rows of a Mission's history (#427, #428), of {@code type}, as Core writes the interview decision
+   * (a deferral and a cancellation in Core S1b's shape), with its Mission's id and {@code definition}: {@code at}, {@code event_type} and
+   * {@code payload}, no aggregate.
    */
   static String decision(String type, String definition) {
     String common = "\"origin_surface\":\"planning_interview\",\"decision_point_id\":\"01J0000000000000000000DP01\",\"mission_id\":\"" + MISSION
@@ -111,6 +113,8 @@ final class MissionRows {
       case "DecisionPointResolved" -> common + ",\"terminal_outcome\":\"resolved\",\"final_answer\":\"survey\",\"other_answer\":false,"
           + "\"rationale\":null,\"summary\":null,\"actual_participants\":[],\"resolved_by\":\"java-jenny\","
           + "\"closed_locally_while_widened\":false,\"closure_message\":null" + times;
+      case "DecisionPointDeferred" -> common + ",\"rationale\":\"Waits for the Events 13.0.0 release\",\"deferred_by\":\"java-jenny\"" + times;
+      case "DecisionPointCanceled" -> common + ",\"rationale\":\"Superseded\",\"canceled_by\":\"java-jenny\"" + times;
       default -> throw new IllegalArgumentException(type);
     };
     return "{\"at\":\"" + AT + "\",\"event_type\":\"" + type + "\",\"payload\":{" + payload + "}}";

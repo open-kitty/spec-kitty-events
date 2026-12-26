@@ -22,8 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
  * The persisted-row form of the Mission-level row types (spec-kitty-events#402, 13.0.0), checked against the package's own schemas:
  * {@code composed/legacy/<type>.legacy.schema.json} of {@code spec_kitty_events/producer_contract}, the persisted line of each type (the
  * journal envelope of the six step-progression rows; the lifecycle envelope of {@code MissionCreated} and of the ten further rows of a
- * Mission's history, the scope widening of 26 December 2026, #427; the decision envelope of {@code DecisionPointOpened} and
- * {@code DecisionPointResolved}, of the same widening), which the build copies into the classpath unchanged. The package is the one authoritative representation of these forms; nothing of them is restated here.
+ * Mission's history, the scope widening of 26 December 2026, #427; the decision envelope of {@code DecisionPointOpened},
+ * {@code DecisionPointResolved}, {@code DecisionPointDeferred} and {@code DecisionPointCanceled}, of the same widening), which the build copies into the classpath unchanged. The package is the one authoritative representation of these forms; nothing of them is restated here.
  *
  * <p>The schemas use a small subset of JSON Schema 2020-12, and this reads exactly that subset: {@code type}, {@code const}, {@code enum},
  * {@code pattern}, {@code minLength}, {@code minimum}, {@code properties}, {@code required}, {@code additionalProperties} (false or a
@@ -62,9 +62,12 @@ final class MissionRowForm {
       Map.entry("ReviewerSelfApproval", "wp.reviewer.selfapproved.v2"),
       Map.entry("MissionReopened", "mission.reopened.v2"),
       Map.entry("FollowUpRecorded", "mission.followup.recorded.v2"),
-      // the two decision-envelope rows of the same widening (#427): form checks only, no decision rule, neither moves the position
+      // the four decision-envelope rows of the same widening (#427, #428): form checks only, no decision rule (no order, no finality),
+      // none moves the position
       Map.entry("DecisionPointOpened", "decision.opened.v2"),
-      Map.entry("DecisionPointResolved", "decision.resolved.v2"));
+      Map.entry("DecisionPointResolved", "decision.resolved.v2"),
+      Map.entry("DecisionPointDeferred", "decision.deferred.v2"),
+      Map.entry("DecisionPointCanceled", "decision.canceled.v2"));
 
   /** Where the build puts the package's persisted-row schemas in the classpath. */
   static final String RESOURCE_DIRECTORY = "spec_kitty_events/producer_contract/composed/legacy/";

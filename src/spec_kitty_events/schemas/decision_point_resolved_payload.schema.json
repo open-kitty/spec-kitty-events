@@ -248,7 +248,10 @@
           "default": null
         },
         "terminal_outcome": {
-          "$ref": "#/$defs/TerminalOutcome"
+          "const": "resolved",
+          "description": "Always resolved (13.0.0, #428): a deferral or a cancellation is its own row, DecisionPointDeferred or DecisionPointCanceled",
+          "title": "Terminal Outcome",
+          "type": "string"
         }
       },
       "required": [
@@ -364,16 +367,6 @@
         "mission_owner_override"
       ],
       "title": "SummarySource",
-      "type": "string"
-    },
-    "TerminalOutcome": {
-      "description": "Terminal resolution outcome for a decision point.",
-      "enum": [
-        "resolved",
-        "deferred",
-        "canceled"
-      ],
-      "title": "TerminalOutcome",
       "type": "string"
     }
   },

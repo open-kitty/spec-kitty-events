@@ -185,13 +185,16 @@ The ten lifecycle-envelope rows of a Mission's history (`mission.specify.started
 requirement. `wp.created.v2` and `wp.reviewer.selfapproved.v2` keep the work package as their
 `subject`.
 
-The two decision-envelope rows Core writes (`decision.opened`, replacing `.v1` with `.v2`, and the
+The decision-envelope rows Core writes (`decision.opened`, replacing `.v1` with `.v2`, and the
 same `decision.resolved.v2` that #421 minted) followed with #428 (#402, #427): `data` requires
 `definition` and a ULID `mission_id`, and the payload `mission_id` is lifted to `missionid` and
 required. The decision envelope carries no aggregate, so before 13.0.0 a decision row's Mission came
 from the context alone; now it comes from the row, and a disagreeing context is
 `MISSION_ID_CONFLICT`. A stored `DecisionPointResolved` (or `DecisionPointOpened`) row without
-`definition`, as Core wrote it, is not mapped (`EVENTS_12_LOG`).
+`definition`, as Core wrote it, is not mapped (`EVENTS_12_LOG`). The same change registers
+`decision.deferred.v2` and `decision.canceled.v2` (until then deferred kinds, passed through
+unmapped): a deferral and a cancellation are their own rows, and `decision.resolved.v2`'s
+`terminal_outcome` takes only `resolved`, one representation per fact.
 
 ## 4. Attribute mapping: diary row `StatusEvent` (shape B)
 

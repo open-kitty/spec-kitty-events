@@ -42,6 +42,8 @@
     "review-audit-decisions": {
       "hub": "docs/events/review-audit-decisions.md",
       "schemas": [
+        "decision_point_canceled_payload.schema.json",
+        "decision_point_deferred_payload.schema.json",
         "decision_point_discussing_payload.schema.json",
         "decision_point_opened_payload.schema.json",
         "decision_point_overridden_payload.schema.json",

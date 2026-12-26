@@ -1,0 +1,47 @@
+{
+  "class": "producer_row_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.decision.resolved.v2",
+  "base": "decision.resolved.v2",
+  "violation": "terminal_outcome_canceled",
+  "expected_error_path": "/data/terminal_outcome",
+  "expected_keyword": "const",
+  "notes": "decision.resolved.v2 means resolved only (#428): a canceled decision is its own row, decision.canceled.v2.",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000F020",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.decision.resolved.v2",
+    "time": "2026-01-01T00:00:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:decision.resolved.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 20,
+    "nodeid": "0123456789ab",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "data": {
+      "origin_surface": "planning_interview",
+      "decision_point_id": "01J0000000000000000000DP01",
+      "mission_id": "01J0000000000000000000MSN1",
+      "run_id": "01J0000000000000000000DP01",
+      "mission_slug": "041-reducer-unification",
+      "mission_type": "software-dev",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
+      "terminal_outcome": "canceled",
+      "final_answer": null,
+      "other_answer": false,
+      "rationale": "out of scope",
+      "summary": null,
+      "actual_participants": [],
+      "resolved_by": "claude",
+      "closed_locally_while_widened": false,
+      "closure_message": null,
+      "state_entered_at": "2026-01-01T00:00:00Z",
+      "recorded_at": "2026-01-01T00:00:00Z"
+    }
+  }
+}

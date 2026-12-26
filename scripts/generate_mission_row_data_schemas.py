@@ -109,8 +109,16 @@ TYPES: Dict[str, Tuple[Type[BaseModel], str]] = {
     ),
     "decision.resolved.v2": (
         dp.DecisionPointResolvedInterviewPayload,
-        "A planning-interview decision point reached a terminal outcome (resolved, deferred or "
-        "canceled).",
+        "A planning-interview decision point was resolved (since #428 resolved only: a deferral "
+        "or a cancellation is its own row).",
+    ),
+    "decision.deferred.v2": (
+        dp.DecisionPointDeferredPayload,
+        "A decision point was deferred: its own row since #428 (one representation per fact).",
+    ),
+    "decision.canceled.v2": (
+        dp.DecisionPointCanceledPayload,
+        "A decision point was canceled: its own row since #428 (one representation per fact).",
     ),
 }
 

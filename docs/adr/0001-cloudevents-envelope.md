@@ -84,15 +84,18 @@ Missions ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/
 Core's 13.0.0 adoption is expected to write `v2` only, through the service.
 
 **Amended 2026-12-26 for #428 ([#402](https://github.com/open-kitty/spec-kitty-events/issues/402),
-[#427](https://github.com/open-kitty/spec-kitty-events/issues/427)):** the two decision-envelope
-rows Core writes to a Mission's history follow the same ruling. `decision.opened` moves to `.v2`
-and its `.v1` is removed; `decision.resolved.v2`, as #421 narrowed it, gains the same members rather
-than a `v3`. Both require `definition` and a ULID `mission_id` in `data`, lifted to `missionid`.
-Operator decisions, 2026-12-26: "Yes, all become .v2" and one `decision.resolved.v2`. Stored legacy
+[#427](https://github.com/open-kitty/spec-kitty-events/issues/427)):** the four decision-envelope
+rows of a Mission's history follow the same ruling. `decision.opened` moves to `.v2` and its `.v1`
+is removed; `decision.resolved.v2`, as #421 narrowed it, gains the same members rather than a `v3`;
+`decision.deferred.v2` and `decision.canceled.v2` are new (Operator ruling, 2026-12-26: "Define new
+v2 types"), in the shape Core S1b gives them. All four require `definition` and a ULID
+`mission_id` in `data`, lifted to `missionid`. Operator decisions, 2026-12-26: "Yes, all become
+.v2" and one `decision.resolved.v2`. **One representation per fact** (Operator ruling in Core S1b,
+2026-12-26: "One form: own rows"): a deferral and a cancellation are their own rows, so
+`decision.resolved.v2` means resolved only; its `terminal_outcome` keeps the member with the one
+value `resolved`, and a stored row with `deferred` or `canceled` is refused by form. Stored legacy
 `DecisionPointOpened` and `DecisionPointResolved` rows without `definition` are refused with
-`EVENTS_12_LOG`, in both upcasters. `DecisionPointDeferred` and `DecisionPointCanceled` become new
-`.v2` types (Operator ruling, 2026-12-26: "Define new v2 types") once Core S1b gives their shapes;
-until then they stay deferred kinds and pass through unmapped.
+`EVENTS_12_LOG`, in both upcasters. Events states no order or finality among these rows.
 
 **Open question (13.0.0, #421):** the Versioning consequence below makes the cutover release the
 major because the strict profile, pinned to `3.0.0`, starts accepting `4.0.0`. With the strict

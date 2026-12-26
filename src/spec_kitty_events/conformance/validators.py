@@ -85,6 +85,8 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointDiscussingPayload,
     DecisionPointResolvedPayload,
     DecisionPointOverriddenPayload,
+    DecisionPointDeferredPayload,
+    DecisionPointCanceledPayload,
 )
 from spec_kitty_events.profile_invocation import (
     ProfileInvocationStartedPayload,
@@ -193,6 +195,8 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     "DecisionPointDiscussing": DecisionPointDiscussingPayload,
     "DecisionPointResolved": DecisionPointResolvedPayload,
     "DecisionPointOverridden": DecisionPointOverriddenPayload,
+    "DecisionPointDeferred": DecisionPointDeferredPayload,
+    "DecisionPointCanceled": DecisionPointCanceledPayload,
     # Profile invocation contracts (3.1.0)
     "ProfileInvocationStarted": ProfileInvocationStartedPayload,
     # Retrospective contracts (4.1.0)
@@ -283,6 +287,8 @@ _EVENT_TYPE_TO_SCHEMA: Dict[str, str] = {
     "DecisionPointDiscussing": "decision_point_discussing_payload",
     "DecisionPointResolved": "decision_point_resolved_payload",
     "DecisionPointOverridden": "decision_point_overridden_payload",
+    "DecisionPointDeferred": "decision_point_deferred_payload",
+    "DecisionPointCanceled": "decision_point_canceled_payload",
     # Profile invocation contracts (3.1.0)
     "ProfileInvocationStarted": "profile_invocation_started_payload",
     # Retrospective contracts (4.1.0)

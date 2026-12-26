@@ -52,14 +52,18 @@ _V1_VALID_IDS = [
     "decisionpoint-v1-discussing-interview-valid",
     "decisionpoint-v1-resolved-interview-resolved-valid",
     "decisionpoint-v1-resolved-interview-resolved-other-valid",
-    "decisionpoint-v1-resolved-interview-deferred-valid",
-    "decisionpoint-v1-resolved-interview-canceled-valid",
+    # 13.0.0 (#428): a deferral and a cancellation are their own rows, not a Resolved outcome
+    "decisionpoint-v2-deferred-interview-valid",
+    "decisionpoint-v2-canceled-interview-valid",
 ]
 
 _V1_INVALID_IDS = [
     "decisionpoint-v1-resolved-missing-terminal-outcome",
     "decisionpoint-v1-opened-interview-missing-origin-flow",
     "decisionpoint-v1-resolved-interview-deferred-with-final-answer",
+    # 13.0.0 (#428): decision.resolved.v2 means resolved only
+    "decisionpoint-v2-resolved-interview-deferred-refused",
+    "decisionpoint-v2-resolved-interview-canceled-refused",
 ]
 
 _V1_VALID_CASES = [c for c in _VALID_CASES if c.id in _V1_VALID_IDS]
@@ -132,9 +136,9 @@ def test_v1_valid_fixture_count() -> None:
 
 
 def test_v1_invalid_fixture_count() -> None:
-    """Must have exactly 3 V1 invalid fixture cases."""
-    assert len(_V1_INVALID_CASES) == 3, (
-        f"Expected 3 V1 invalid fixtures, got {len(_V1_INVALID_CASES)}: "
+    """Must have exactly 5 V1 invalid fixture cases."""
+    assert len(_V1_INVALID_CASES) == 5, (
+        f"Expected 5 V1 invalid fixtures, got {len(_V1_INVALID_CASES)}: "
         f"{[c.id for c in _V1_INVALID_CASES]}"
     )
 

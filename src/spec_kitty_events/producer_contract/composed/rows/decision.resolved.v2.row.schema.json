@@ -70,7 +70,7 @@
     },
     "data": {
       "additionalProperties": false,
-      "description": "A planning-interview decision point reached a terminal outcome (resolved, deferred or canceled). A Mission-level row (13.0.0, #402): it names its Mission and carries the definition it was made under. Derived from the payload model by scripts/generate_mission_row_data_schemas.py.",
+      "description": "A planning-interview decision point was resolved (since #428 resolved only: a deferral or a cancellation is its own row). A Mission-level row (13.0.0, #402): it names its Mission and carries the definition it was made under. Derived from the payload model by scripts/generate_mission_row_data_schemas.py.",
       "properties": {
         "origin_surface": {
           "const": "planning_interview",
@@ -157,12 +157,8 @@
           "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)"
         },
         "terminal_outcome": {
-          "description": "Terminal resolution outcome for a decision point.",
-          "enum": [
-            "resolved",
-            "deferred",
-            "canceled"
-          ],
+          "const": "resolved",
+          "description": "Always resolved (13.0.0, #428): a deferral or a cancellation is its own row, DecisionPointDeferred or DecisionPointCanceled",
           "type": "string"
         },
         "final_answer": {

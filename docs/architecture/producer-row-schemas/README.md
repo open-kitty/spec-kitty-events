@@ -1,6 +1,6 @@
 ---
 title: Producer row schemas and the total order
-description: The per-row-kind data schemas (35 types), the producer registry, the conformance fixtures and the total-order comparator — accepted, and shipped since 11.3.0.
+description: The per-row-kind data schemas (37 types), the producer registry, the conformance fixtures and the total-order comparator — accepted, and shipped since 11.3.0.
 doc_status: active
 updated: 2026-12-26T00:00:00Z
 type: Architecture
@@ -40,7 +40,7 @@ against; #92 says the same set must be shared, not duplicated. The slice carries
 
 | Piece | Where |
 |---|---|
-| One `data` JSON Schema per emitted row kind (35 types since 13.0.0: `lane.transitioned.v2` in place of `v1` and the operational-fact type `wp.fact.recorded.v1`, #382; `decision.resolved.v2` in place of `v1`, and `harness.observed.v1` and `work.observed.v1` removed, #421; the 19 Mission-level types `.v2` in place of `v1`, #402, #427; the rest `v1`) | `src/spec_kitty_events/producer_contract/data/<name>.schema.json` |
+| One `data` JSON Schema per emitted row kind (37 types since 13.0.0: `lane.transitioned.v2` in place of `v1` and the operational-fact type `wp.fact.recorded.v1`, #382; `decision.resolved.v2` in place of `v1`, and `harness.observed.v1` and `work.observed.v1` removed, #421; the Mission-level types `.v2` in place of `v1`, #402, #427, and the new `decision.deferred.v2` and `decision.canceled.v2`, #428: 37 types; the rest `v1`) | `src/spec_kitty_events/producer_contract/data/<name>.schema.json` |
 | The registry: type, scope, `subject` rule, lifted members, legacy shape, schema file, `dataschema` URI | `src/spec_kitty_events/producer_contract/registry.json` |
 | The minimal envelope subset (attribute rules for rows the producer writes) | `src/spec_kitty_events/producer_contract/envelope.schema.json` |
 | Python loaders, and the two composed schemas (full CloudEvent row; legacy-row form) | `src/spec_kitty_events/producer_contract/__init__.py` |
@@ -80,10 +80,10 @@ choices", adopted by the operator and confirmed on 2026-10-27.
 - New-type versioning (`.vN`): this slice adds `v1` only. The first `.v2`, `lane.transitioned.v2`
   (`definition` and open state names), replaced `v1` in 13.0.0 (#382). In the same release the
   Mission-level rows a Mission's ledger records moved to `.v2`, each requiring `definition` and a
-  ULID `mission_id` (#402, #427): 19 types, `mission.created`, the six `run.*` journal rows, the
-  ten lifecycle-envelope rows of a Mission's history, `decision.opened` and `decision.resolved`
-  (the `v2` #421 minted, extended rather than replaced). `DecisionPointDeferred` and
-  `DecisionPointCanceled` are to follow as new `.v2` types once Core gives their shapes.
+  ULID `mission_id` (#402, #427, #428): 21 types, `mission.created`, the six `run.*` journal
+  rows, the ten lifecycle-envelope rows of a Mission's history, `decision.opened`,
+  `decision.resolved` (the `v2` #421 minted, extended rather than replaced, and resolved only),
+  and the new `decision.deferred.v2` and `decision.canceled.v2`.
 - Ids: a producer writes a 26-character upper-case ULID only. The comparator normalises
   legacy UUID spellings with `normalize_event_id`, so readers keep accepting them.
 - Ordering option C, with the total order of section 4.
@@ -93,7 +93,7 @@ choices", adopted by the operator and confirmed on 2026-10-27.
 One schema file per type, JSON Schema 2020-12, `additionalProperties: false`, no `$ref`
 and no `$defs` (a consumer in any language loads one file and nothing else; a test pins
 that). A `data` member that the persisted row can hold as `null` allows `null`. The schema
-is the contract for non-Python producers; for the 19 types that already have a typed
+is the contract for non-Python producers; for the 28 types that already have a typed
 payload model in this package, a test pins the schema's member set to that model's, so the
 two cannot drift apart silently.
 
@@ -179,8 +179,10 @@ consumer, as the versioning contract already says for new event types.
 <!-- BEGIN GENERATED: schemas -->
 ## Schemas
 
+- [Schema: decision.canceled v2 (producer row)](/architecture/producer-row-schemas/decision.canceled.v2/) — A decision point was canceled: its own row since #428 (one representation per fact).
+- [Schema: decision.deferred v2 (producer row)](/architecture/producer-row-schemas/decision.deferred.v2/) — A decision point was deferred: its own row since #428 (one representation per fact).
 - [Schema: decision.opened v2 (producer row)](/architecture/producer-row-schemas/decision.opened.v2/) — A planning-interview decision point was opened.
-- [Schema: decision.resolved v2 (producer row)](/architecture/producer-row-schemas/decision.resolved.v2/) — A planning-interview decision point reached a terminal outcome (resolved, deferred or canceled).
+- [Schema: decision.resolved v2 (producer row)](/architecture/producer-row-schemas/decision.resolved.v2/) — A planning-interview decision point was resolved (since #428 resolved only: a deferral or a cancellation is its own row).
 - [Schema: lane.transitioned v2 (producer row)](/architecture/producer-row-schemas/lane.transitioned.v2/) — Lane transition of a work package, recorded under the lifecycle definition it was made under (13.0.0, #382).
 - [Schema: mission.cancelled v1 (producer row)](/architecture/producer-row-schemas/mission.cancelled.v1/) — A Mission was cancelled.
 - [Schema: mission.closed v1 (producer row)](/architecture/producer-row-schemas/mission.closed.v1/) — A Mission was closed.

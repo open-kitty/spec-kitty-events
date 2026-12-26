@@ -993,20 +993,36 @@
       "min_version": "4.0.0"
     },
     {
-      "id": "decisionpoint-v1-resolved-interview-deferred-valid",
-      "path": "decisionpoint/valid/v1_resolved_interview_deferred.json",
+      "id": "decisionpoint-v2-resolved-interview-deferred-refused",
+      "path": "decisionpoint/invalid/v2_resolved_interview_deferred.json",
       "event_type": "DecisionPointResolved",
-      "expected_result": "valid",
-      "notes": "V1 interview Resolved: terminal_outcome=deferred, rationale=need security review, no final_answer, no summary",
+      "expected_result": "invalid",
+      "notes": "Interview Resolved with terminal_outcome=deferred: refused by form since 13.0.0 (#428). decision.resolved.v2 means resolved only; a deferred decision is its own row, DecisionPointDeferred",
       "min_version": "4.0.0"
     },
     {
-      "id": "decisionpoint-v1-resolved-interview-canceled-valid",
-      "path": "decisionpoint/valid/v1_resolved_interview_canceled.json",
-      "event_type": "DecisionPointResolved",
+      "id": "decisionpoint-v2-deferred-interview-valid",
+      "path": "decisionpoint/valid/v2_deferred_interview.json",
+      "event_type": "DecisionPointDeferred",
       "expected_result": "valid",
-      "notes": "V1 interview Resolved: terminal_outcome=canceled, rationale=out of scope, no final_answer",
+      "notes": "DecisionPointDeferred (13.0.0, #428; Core S1b's shape): the deferred decision as its own row, the same decision as the refused Resolved(deferred) fixture",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "decisionpoint-v2-resolved-interview-canceled-refused",
+      "path": "decisionpoint/invalid/v2_resolved_interview_canceled.json",
+      "event_type": "DecisionPointResolved",
+      "expected_result": "invalid",
+      "notes": "Interview Resolved with terminal_outcome=canceled: refused by form since 13.0.0 (#428). decision.resolved.v2 means resolved only; a canceled decision is its own row, DecisionPointCanceled",
       "min_version": "4.0.0"
+    },
+    {
+      "id": "decisionpoint-v2-canceled-interview-valid",
+      "path": "decisionpoint/valid/v2_canceled_interview.json",
+      "event_type": "DecisionPointCanceled",
+      "expected_result": "valid",
+      "notes": "DecisionPointCanceled (13.0.0, #428; Core S1b's shape): the canceled decision as its own row, the same decision as the refused Resolved(canceled) fixture",
+      "min_version": "13.0.0"
     },
     {
       "id": "decisionpoint-v1-resolved-missing-terminal-outcome",
@@ -2138,7 +2154,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "3 unclocked events: Opened, Resolved(deferred), Resolved(resolved). Recorded events only since 13.0.0 (#397): which Resolved stands is decided by the decision's executor, not by Events",
+      "notes": "3 unclocked events: Opened, Deferred, Resolved(resolved). Recorded events only since 13.0.0 (#397): which Resolved stands is decided by the decision's executor, not by Events; since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2156,7 +2172,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "A deferred and a resolved Resolved, then an Overridden. Recorded events only since 13.0.0 (#397)",
+      "notes": "A Deferred and a Resolved, then an Overridden. Recorded events only since 13.0.0 (#397); since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2174,7 +2190,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "A Discussing recorded after the deferred Resolved and before the resolving one. Recorded events only since 13.0.0 (#397)",
+      "notes": "A Discussing recorded after the Deferred and before the resolving one. Recorded events only since 13.0.0 (#397); since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2183,7 +2199,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Resolved deferred + canceled + resolved for one decision. Recorded events only since 13.0.0 (#397); Events no longer calls the combination unfoldable",
+      "notes": "Deferred + Canceled + Resolved for one decision. Recorded events only since 13.0.0 (#397); Events no longer calls the combination unfoldable; since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2192,7 +2208,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Two Resolved(deferred) events with different ids for one decision. Recorded events only since 13.0.0 (#397)",
+      "notes": "Two Deferred events with different ids for one decision. Recorded events only since 13.0.0 (#397); since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2201,7 +2217,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Resolved deferred + canceled for one decision. Recorded events only since 13.0.0 (#397)",
+      "notes": "Deferred + Canceled for one decision. Recorded events only since 13.0.0 (#397); since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2219,7 +2235,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "V1 interview decision with terminal_outcome=deferred. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "notes": "V1 interview decision with a DecisionPointDeferred row. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer; since #428 a deferral or cancellation is its own row",
       "min_version": "4.0.0"
     },
     {
@@ -2228,7 +2244,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "V1 interview decision with terminal_outcome=canceled. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "notes": "V1 interview decision with a DecisionPointCanceled row. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer; since #428 a deferral or cancellation is its own row",
       "min_version": "4.0.0"
     },
     {

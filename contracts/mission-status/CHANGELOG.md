@@ -32,9 +32,9 @@ Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of 
   `SpecifyStarted`, `SpecifyCompleted`, `PlanStarted`, `PlanCompleted`, `TasksStarted`, `TasksCompleted`,
   `WPCreated`, `ReviewerSelfApproval`, `MissionReopened`, `FollowUpRecorded`): rows of the ledger by the same
   rule, served in the history, and none moves `missionPosition`.
-- **And the two decision-envelope rows** (#427: `DecisionPointOpened`, `DecisionPointResolved`, the package's
-  `.v2` forms): rows of the ledger by the same rule, served in the history with their `at` as the record's
-  time, and neither moves `missionPosition`.
+- **And the four decision-envelope rows** (#427, #428: `DecisionPointOpened`, `DecisionPointResolved`,
+  `DecisionPointDeferred`, `DecisionPointCanceled`, the package's `.v2` forms): rows of the ledger by the same
+  rule, served in the history with their `at` as the record's time, and none moves `missionPosition`.
 - **Not yet:** `GET /events` does not carry the Mission ledger's rows. A stream cursor is a position in one
   log, so carrying a second ledger is a cursor decision, deferred to
   [#425](https://github.com/open-kitty/spec-kitty-events/issues/425).
