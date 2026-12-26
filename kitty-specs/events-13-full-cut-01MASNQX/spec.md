@@ -205,7 +205,7 @@ The "Source" column traces each requirement to a consumer need (Core inventory, 
 
 | ID | Requirement |
 |---|---|
-| NFR-001 | **Every slice leaves `main` working.** Each WP is one PR; after each, the required checks `acceptance`, `service-gate` and `docs-build` pass under unchanged names, `./gradlew verifyAll` passes, and both services run. Nothing is moved only to be deleted later. |
+| NFR-001 | **Every slice leaves the tree working.** The cut is one PR (C-004); after each WP's commits, the required checks `acceptance`, `service-gate` and `docs-build` pass under unchanged names, `./gradlew verifyAll` passes, and both services run. Nothing is moved only to be deleted later. |
 | NFR-002 | **The existing performance gates hold.** The read service's NFR-001 (overview over ≥ 500 Missions) and NFR-004 (connections and appends) budgets in `PerfBudgets.java` keep passing on the JVM and native legs, with the one fold and the new projections; a ceiling changes only by a new measurement (ADR 2026-10-05-2). |
 | NFR-003 | **Native images build.** Both services build as GraalVM native images on linux-x64, linux-arm64 and windows-x64 and pass their native smoke tests, with JSON Schema validation and the JCS writer inside the image (the WP01 spike proves this first). |
 | NFR-004 | **No compatibility machinery.** No transitional package, adapter, duplicate reducer or writer, fallback reader, upcaster, parity test, Events 12 reader or migration path is added or kept. |

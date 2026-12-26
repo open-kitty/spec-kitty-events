@@ -193,7 +193,7 @@ Checkpoint G - governance and records
   amendment-log row (C-002).
 - **T024 - Package notice and fragments**: FR-060's interim banner in `README.md` and the
   `COMPATIBILITY.md` note that the unreleased package no longer describes the service wire.
-  **Pending plan.md Q-3**: if the Operator drops that sentence of FR-060, skip this part.
+  Settled by plan.md Q-3: the Operator ruled "Keep it", so add the banner here; WP05 removes it.
   Fragments `docs/changelog/unreleased-service/436-wire-rules-typed-rows.md` (every break, marked
   breaking) and, if the banner is kept, `docs/changelog/unreleased/436-package-no-longer-wire.md`.
 - **T025 - Verification and the compatibility review**: run the commands below and record them.

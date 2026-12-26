@@ -372,25 +372,6 @@ One is added:
 
 Brought back to the coordinator; none is decided here.
 
-- **Q-1 (Operator): WP07 inside one PR.** C-004 puts every WP in one PR, but WP07's version steps
-  are tied to tags: `13.0.0-SNAPSHOT` -> `13.0.0-rc.N` -> `13.0.0`, with Core integrating between rc
-  and final, and `collect` belongs to "the release PR" (CLAUDE.md). The recommendation: the cut PR
-  carries WP07's release machinery (`v*` ownership, assets, audit expectations, governance, the
-  `collect` tooling change) with versions left at `13.0.0-SNAPSHOT`; each tag (`v13.0.0-rc.1`, ...,
-  `v13.0.0`) is then prepared by a small release PR that sets the version and runs `collect`, as the
-  house release practice already does.
-- **Q-2 (Operator or coordinator): #434 is not on `main`.** The spec requires #434 "unchanged,
-  before this work". It exists only as the local branch `issue-434-read-service-launcher`
-  (`e96ef18f`, four commits on `2c1b8976`); issue #434 is open and there is no PR. The
-  recommendation: push it and land it as its own PR before WP02, then rebase the Mission branch.
-  Fallback, if the Operator prefers: carry its four commits unchanged at the base of the Mission
-  branch, so the one PR also closes #434.
-- **Q-3 (Operator): the interim banner (FR-060, second sentence).** The banner and the interim
-  `COMPATIBILITY.md` note existed to warn `main`'s users during a WP03-WP05 window that one PR
-  removes. Adding them in WP03 only to delete them in WP05 is the "moved only to be deleted" pattern
-  NFR-001 forbids. The recommendation: drop that sentence of FR-060 and the interim banner; WP06's
-  `COMPATIBILITY.md` carries every break. Until ruled, WP03 includes the banner (T-numbered as
-  optional, `tasks/WP03-*.md`).
-- **Spec wording (no ruling needed):** NFR-001 still says "Each WP is one PR"; under C-004 it reads
-  "each WP's commits leave the tree working". `research/mission-plan.md` "Scope" likewise. The spec
-  owner may want to align the text.
+- **Q-1: settled.** The Operator ruled on 26 Dec, first-hand: "Machinery in cut PR". The cut PR carries WP07's release machinery (`v*` ownership, assets, audit expectations, governance, the `collect` tooling change), with versions left at `13.0.0-SNAPSHOT`. Each tag then gets a small release PR that sets the version and runs `collect`: one for rc.1, one for the final release.
+- **Q-2: #434.** It lands as its own PR before WP02. The coordinator pushes it after its rework, and the Mission branch is rebased onto it.
+- **Q-3: settled.** The Operator ruled on 26 Dec, first-hand: "Keep it". The interim banner of FR-060 is added in WP03 (T024) and removed in WP05.
