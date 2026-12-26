@@ -19,10 +19,6 @@ from spec_kitty_events.decision_significance import (
     DecisionTimeoutExpiredPayload,
     SignificanceEvaluatedPayload,
 )
-from spec_kitty_events.build_lifecycle import (
-    BuildHeartbeatPayload,
-    BuildRegisteredPayload,
-)
 from spec_kitty_events.gates import GateFailedPayload, GatePassedPayload
 from spec_kitty_events.lifecycle import (
     FollowUpRecordedPayload,
@@ -30,7 +26,6 @@ from spec_kitty_events.lifecycle import (
     MissionCancelledPayload,
     MissionCompletedPayload,
     MissionCreatedPayload,
-    MissionOriginBoundPayload,
     MissionReopenedPayload,
     MissionStartedPayload,
     PhaseEnteredPayload,
@@ -38,9 +33,6 @@ from spec_kitty_events.lifecycle import (
 )
 from spec_kitty_events.models import Event
 from spec_kitty_events.project_lifecycle import (
-    DependencyResolvedPayload,
-    ErrorLoggedPayload,
-    HistoryAddedPayload,
     PlanCompletedPayload,
     PlanStartedPayload,
     ProjectInitializedPayload,
@@ -49,7 +41,6 @@ from spec_kitty_events.project_lifecycle import (
     SpecifyStartedPayload,
     TasksCompletedPayload,
     TasksStartedPayload,
-    WPAssignedPayload,
     WPCreatedPayload,
 )
 from spec_kitty_events.status import StatusTransitionPayload
@@ -216,17 +207,6 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     # Legacy retrospective terminal contracts (3.1.0)
     "RetrospectiveCompleted": RetrospectiveCompletedPayload,
     "RetrospectiveSkipped": RetrospectiveSkippedPayload,
-    # Seven event types contracted in 5.2.0 (mission
-    # canonical-producer-contracts-legacy-envelope-01KS7JM3). Their only
-    # producer, Core's sync emitter, was removed with the hosted product
-    # (spec-kitty#6164); no maintained producer emits them (#421).
-    "WPAssigned": WPAssignedPayload,
-    "BuildRegistered": BuildRegisteredPayload,
-    "BuildHeartbeat": BuildHeartbeatPayload,
-    "HistoryAdded": HistoryAddedPayload,
-    "ErrorLogged": ErrorLoggedPayload,
-    "DependencyResolved": DependencyResolvedPayload,
-    "MissionOriginBound": MissionOriginBoundPayload,
     # Post-mission lifecycle events (mission
     # mission-lifecycle-dispatch-drg-closeout-01KV0S99). Producer call sites:
     # spec-kitty/src/specify_cli/status/lifecycle_events.py

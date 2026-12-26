@@ -100,7 +100,6 @@ from spec_kitty_events.lifecycle import (
     MISSION_STARTED,
     MISSION_COMPLETED,
     MISSION_CANCELLED,
-    MISSION_ORIGIN_BOUND,
     MISSION_REOPENED,
     FOLLOW_UP_RECORDED,
     PHASE_ENTERED,
@@ -111,7 +110,6 @@ from spec_kitty_events.lifecycle import (
     MissionStartedPayload,
     MissionCompletedPayload,
     MissionCancelledPayload,
-    MissionOriginBoundPayload,
     MissionReopenedPayload,
     FollowUpRecordedPayload,
     PhaseEnteredPayload,
@@ -128,10 +126,6 @@ from spec_kitty_events.project_lifecycle import (
     TASKS_STARTED,
     TASKS_COMPLETED,
     WP_CREATED,
-    WP_ASSIGNED,
-    HISTORY_ADDED,
-    ERROR_LOGGED,
-    DEPENDENCY_RESOLVED,
     REVIEWER_SELF_APPROVAL,
     PROJECT_LIFECYCLE_EVENT_TYPES,
     ARTIFACT_LIFECYCLE_EVENT_TYPES,
@@ -146,21 +140,7 @@ from spec_kitty_events.project_lifecycle import (
     TasksStartedPayload,
     TasksCompletedPayload,
     WPCreatedPayload,
-    WPAssignedPayload,
-    HistoryAddedPayload,
-    ErrorLoggedPayload,
-    DependencyResolvedPayload,
     ReviewerSelfApprovalPayload,
-)
-
-# Build-aggregate event contracts (shipped by mission
-# canonical-producer-contracts-legacy-envelope-01KS7JM3).
-from spec_kitty_events.build_lifecycle import (
-    BUILD_REGISTERED,
-    BUILD_HEARTBEAT,
-    BUILD_LIFECYCLE_EVENT_TYPES,
-    BuildRegisteredPayload,
-    BuildHeartbeatPayload,
 )
 
 # Strict journal profile (F1-T1, 7.0.0): a deterministic, structured
@@ -691,31 +671,14 @@ __all__ = [
     "RetrospectiveCompletedPayload",
     "RetrospectiveSkippedPayload",
     "TriggerSourceT",
-    # Seven canonical contracts shipped by
-    # canonical-producer-contracts-legacy-envelope-01KS7JM3 (5.2.0).
-    "WP_ASSIGNED",
-    "HISTORY_ADDED",
-    "ERROR_LOGGED",
-    "DEPENDENCY_RESOLVED",
     "REVIEWER_SELF_APPROVAL",
-    "WPAssignedPayload",
-    "HistoryAddedPayload",
-    "ErrorLoggedPayload",
-    "DependencyResolvedPayload",
     "ReviewerSelfApprovalPayload",
-    "MISSION_ORIGIN_BOUND",
-    "MissionOriginBoundPayload",
     # Post-mission lifecycle events
     # (mission-lifecycle-dispatch-drg-closeout-01KV0S99).
     "MISSION_REOPENED",
     "FOLLOW_UP_RECORDED",
     "MissionReopenedPayload",
     "FollowUpRecordedPayload",
-    "BUILD_REGISTERED",
-    "BUILD_HEARTBEAT",
-    "BUILD_LIFECYCLE_EVENT_TYPES",
-    "BuildRegisteredPayload",
-    "BuildHeartbeatPayload",
     # Machine-readable classification surface.
     # Strict journal profile (F1-T1, 7.0.0).
     "STRICT_PROFILE_ID",
