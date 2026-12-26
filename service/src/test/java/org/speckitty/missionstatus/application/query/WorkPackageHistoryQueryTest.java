@@ -58,6 +58,28 @@ class WorkPackageHistoryQueryTest {
 
   // ---- the fold and the overview ------------------------------------------------------------------------------------------
 
+  /**
+   * T080 (#436, FR-003): an annotation's policy_metadata and authority are recorded as written and project into no slot, also on a
+   * terminal work package: the Mission reads the same with and without the annotation.
+   */
+  @Test
+  void anAnnotationsPolicyMetadataAndAuthorityOnACanceledWorkPackageLeaveTheProjectionUnchanged() {
+    String history = referenced(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", null, "proposed", "")
+        + referenced(Rows.id(2), "2026-12-24T10:01:00Z", "WP01", "proposed", "canceled", "");
+    String attestation = Rows.stored(Rows.id(3), "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:02:00Z\",\"authority\":{\"basis\":\"verified\","
+        + "\"kind\":\"operator\",\"source\":\"https://example.invalid/issues/429\"},\"delta\":{\"note\":\"Superseded by WP03.\"},"
+        + "\"kind\":\"annotation\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"policy_metadata\":{\"attestation\":\"canceled_superseded\"},"
+        + "\"wp_id\":\"WP01\"}");
+
+    MissionOverview without = overview(fx(history));
+    MissionOverview with = overview(fx(history + attestation));
+
+    assertThat(with.workPackages()).extracting(WorkPackageState::wpId, WorkPackageState::state).containsExactly(tuple("WP01", "canceled"));
+    assertThat(with.workPackages()).isEqualTo(without.workPackages());
+    assertThat(with.stateCounts()).isEqualTo(without.stateCounts());
+    assertThat(with.transitionCount()).isEqualTo(without.transitionCount());
+  }
+
   @Test
   void eachWorkPackageIsServedWithItsRecordedStateAndDefinitionAndCountedByName() {
     String ledger =
