@@ -671,7 +671,11 @@ class TestMissionReopenedPayload:
 
     def _valid(self, **overrides: object) -> dict:  # type: ignore[type-arg]
         payload: dict = {  # type: ignore[type-arg]
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "reason": "Operator requested re-open to land follow-up fix",
             "reopened_by": "stijn",
@@ -682,7 +686,7 @@ class TestMissionReopenedPayload:
 
     def test_valid_construction(self) -> None:
         p = MissionReopenedPayload(**self._valid())
-        assert p.mission_id == "01KTESTMISSIONID0000000000"
+        assert p.mission_id == "01KTESTM1SS10N1D0000000000"
         assert p.mission_slug == "mission-reopen-followup"
         assert p.reason.startswith("Operator")
         assert p.reopened_by == "stijn"
@@ -747,7 +751,11 @@ class TestFollowUpRecordedPayload:
 
     def _commit(self, **overrides: object) -> dict:  # type: ignore[type-arg]
         payload: dict = {  # type: ignore[type-arg]
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "follow_up_type": "commit",
             "commit_sha": "a" * 40,
@@ -760,7 +768,11 @@ class TestFollowUpRecordedPayload:
 
     def _pr(self, **overrides: object) -> dict:  # type: ignore[type-arg]
         payload: dict = {  # type: ignore[type-arg]
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "follow_up_type": "pr",
             "commit_sha": None,
@@ -847,7 +859,11 @@ class TestPostMissionRegistryPresence:
         from spec_kitty_events.conformance import validate_event
 
         reopened = {
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "reason": "land follow-up",
             "reopened_by": "stijn",
@@ -858,7 +874,11 @@ class TestPostMissionRegistryPresence:
         assert not result.model_violations
 
         follow_up = {
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "follow_up_type": "pr",
             "commit_sha": None,
@@ -873,7 +893,11 @@ class TestPostMissionRegistryPresence:
         from spec_kitty_events.conformance import validate_event
 
         bad = {
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "follow_up_type": "commit",
             "commit_sha": None,

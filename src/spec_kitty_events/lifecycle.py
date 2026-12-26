@@ -238,14 +238,24 @@ class MissionReopenedPayload(BaseModel):
     Producer: ``spec-kitty/src/specify_cli/status/lifecycle_events.py``
     ``emit_mission_reopened``. Data-model:
     ``mission-lifecycle-dispatch-drg-closeout-01KV0S99/data-model.md``.
+
+    Since 13.0.0 (#402) ``mission_id`` is a ULID and the row carries ``definition``; a
+    row without it was written for Events 12.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     mission_id: str = Field(
-        ..., min_length=1, description="Canonical machine identity (ULID); lookup key."
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description="Canonical machine identity (ULID); lookup key: the Mission the row is addressed to.",
     )
     mission_slug: str = Field(..., min_length=1, description="Human handle (display).")
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     reason: str = Field(..., min_length=1, description="Audit reason for the re-open (non-empty).")
     reopened_by: str = Field(
         ..., min_length=1, description="Detected actor who re-opened the mission."
@@ -270,14 +280,24 @@ class FollowUpRecordedPayload(BaseModel):
     Producer: ``spec-kitty/src/specify_cli/status/lifecycle_events.py``
     ``emit_follow_up_recorded``. Data-model:
     ``mission-lifecycle-dispatch-drg-closeout-01KV0S99/data-model.md``.
+
+    Since 13.0.0 (#402) ``mission_id`` is a ULID and the row carries ``definition``; a
+    row without it was written for Events 12.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     mission_id: str = Field(
-        ..., min_length=1, description="Canonical machine identity (ULID); attribution key."
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description="Canonical machine identity (ULID); attribution key: the Mission the row is addressed to.",
     )
     mission_slug: str = Field(..., min_length=1, description="Human handle (display).")
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     follow_up_type: Literal["commit", "pr"] = Field(
         ...,
         description="Discriminator: 'commit' (requires commit_sha) or 'pr' (requires pr_number).",

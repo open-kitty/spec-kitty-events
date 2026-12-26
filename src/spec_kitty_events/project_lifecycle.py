@@ -53,6 +53,8 @@ from typing import FrozenSet, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from spec_kitty_events.definition_reference import MISSION_ID_PATTERN, MissionDefinition
+
 
 # Event type string constants
 
@@ -151,14 +153,31 @@ class ProjectInitializedPayload(BaseModel):
 
 
 class _ArtifactPhasePayloadBase(BaseModel):
-    """Shared fields for artifact-phase lifecycle payloads."""
+    """Shared fields for artifact-phase lifecycle payloads.
+
+    Since 13.0.0 (#402) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (required since 13.0.0, #402)"
+        ),
+    )
     mission_slug: str = Field(
         ...,
         min_length=1,
         description="Canonical mission slug.",
+    )
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
     )
     mission_number: Optional[int] = Field(
         None,
@@ -247,14 +266,31 @@ class WPCreatedPayload(BaseModel):
     ``WPStatusChanged`` events have a known parent. Producers emit it before
     the first status event for the same ``mission_slug`` / ``wp_id`` pair;
     Events records the order and does not enforce it.
+
+    Since 13.0.0 (#402) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12. Its subject stays the
+    work package (``wp_id``).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (required since 13.0.0, #402)"
+        ),
+    )
     mission_slug: str = Field(
         ...,
         min_length=1,
         description="Canonical mission slug owning this WP.",
+    )
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
     )
     mission_number: Optional[int] = Field(
         None,
@@ -306,11 +342,28 @@ class ReviewerSelfApprovalPayload(BaseModel):
     (``spec-kitty/src/specify_cli/status/lifecycle_events.py``). The field set
     is read from core, never imported (mirror-not-depend); the lifecycle model
     stays self-contained, ``frozen`` and ``extra="forbid"`` like its peers.
+
+    Since 13.0.0 (#402) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12. Its subject stays the
+    work package (``wp_id``).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (required since 13.0.0, #402)"
+        ),
+    )
     mission_slug: str = Field(..., min_length=1, description="Human handle for the mission.")
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     wp_id: str = Field(..., min_length=1, description="Work-package identifier (e.g. ``WP01``).")
     implementing_actor: str = Field(
         ..., min_length=1, description="Actor who implemented the work-package."
