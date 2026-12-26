@@ -29,7 +29,8 @@ Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of 
 - **A Mission is a storage folder that holds either ledger:** one recorded only through its own ledger is
   listed and served, its status log read as empty.
 - **Not yet:** `GET /events` does not carry the Mission ledger's rows. A stream cursor is a position in one
-  log, so carrying a second ledger is a cursor decision, left open.
+  log, so carrying a second ledger is a cursor decision, deferred to
+  [#425](https://github.com/open-kitty/spec-kitty-events/issues/425).
 
 ### Ledgers addressed by `mission_id` in the service's own storage; #411 members; value redaction (#418, #411)
 

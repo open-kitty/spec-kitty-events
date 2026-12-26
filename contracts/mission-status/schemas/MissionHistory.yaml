@@ -20,13 +20,21 @@ properties:
         - MissionHead.missionId
   records:
     type: array
-    description: The Mission-level rows of the log in file order; empty when the log holds none or is absent.
+    description: >-
+      The Mission-level rows of the Mission: those of its status log in file order, then the rows of its
+      own ledger (mission.events.jsonl) in ledger order; empty when neither holds any or both are absent.
     items:
       $ref: MissionEventRecord.yaml
     x-derived:
-      rule: The rows of the status log that parse_diary skips as non-lane rows, in file order.
+      rule: >-
+        The rows of the status log that parse_diary skips as non-lane rows, in file order, followed by
+        every line of the Mission's own ledger, each a Mission-level row of the Mission (one of the seven
+        Mission-level .v2 types naming the Mission; any other line refuses the history,
+        ledger_unparseable), in ledger order. An unterminated last line of either is not yet written.
       inputs:
         - path: src/spec_kitty_events/diary.py
           symbol: _is_non_lane_row
+        - path: src/spec_kitty_events/mission_next.py
+          symbol: MISSION_NEXT_EVENT_TYPES
 examples:
   - $ref: ../examples/MissionHistory.lifecycle.yaml

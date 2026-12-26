@@ -24,8 +24,7 @@ properties:
         Name one of the two ledger files the write service keeps in a Mission's folder; absent names
         the status log, as before the Mission's own ledger existed.
       inputs:
-        - path: service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/statuslog/LedgerLayout.java
-          symbol: MISSION_LEDGER
+        - MissionRowsRequest.rows
   context:
     $ref: RequestContext.yaml
     description: The request context of the repair, the actor.
