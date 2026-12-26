@@ -63,7 +63,9 @@ The native binary takes the same arguments. That is the whole command line
 - `--idle-timeout` is a positive number of seconds. The default is 1800.
 - Anything else exits 2 and publishes nothing.
 
-Startup runs in this order:
+Startup runs in this order. Steps 1 and 2, the exit codes, the endpoint file and the lifecycle below are the shared launcher's
+([`../launcher/`](../launcher/), `:service-launcher`, #434), which the read service runs too; the write service's own part is
+that it creates the storage directory under the lock:
 
 1. **State directory.** The service prepares the `--state-dir` directory with owner-only
    access (0700, or an owner-only ACL on Windows) when it creates it.
@@ -474,6 +476,7 @@ launches it today.
 | Command | What it runs |
 |---|---|
 | `./gradlew :command-cli:check` | the JVM tests, the `@Tag("native")` twin run, the launcher-contract process tests against the boot jar, and the JaCoCo gates |
+| `./gradlew :service-launcher:check` | the shared launcher's unit tests (options, state directory, binding, lock, endpoint file, lifecycle, exit codes), its boundary rules and its JaCoCo gates |
 | `./gradlew :command-cli:nativeCompile :command-cli:nativeTest` | the native image and the tagged tests in it (GraalVM 25 as `JAVA_HOME`) |
 | `./gradlew :command-cli:nativeSmoke -PnativeBinary=<path>` | the launcher contract against a built binary |
 | `./gradlew :command-cli:benchmarkTest` | NFR-001: 50 acknowledged units against a Mission log holding exactly 10,000 rows |

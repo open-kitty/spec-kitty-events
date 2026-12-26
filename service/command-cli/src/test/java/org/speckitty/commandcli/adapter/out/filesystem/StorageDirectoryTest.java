@@ -1,5 +1,6 @@
 package org.speckitty.commandcli.adapter.out.filesystem;
 
+import org.speckitty.launcher.filesystem.StateDirectoryRefused;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;

@@ -42,3 +42,7 @@ project(":command-cli").projectDir = file("service/command-cli")
 // contracts and, driven by contracts/tools/bundle.py and client_smoke.py, the bundle; `check` validates the split roots.
 include(":contracts")
 project(":contracts").projectDir = file("contracts")
+// The launcher contract both services run under (spec-kitty-events#434): the command line, the state directory, its binding and lock,
+// the endpoint file, the token, the lifecycle and the end of the process, extracted from command-cli into one library both use.
+include(":service-launcher")
+project(":service-launcher").projectDir = file("service/launcher")

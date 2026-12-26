@@ -1,21 +1,26 @@
 package org.speckitty.commandcli.config;
 
+import org.speckitty.launcher.process.EndpointPublisher;
+import org.speckitty.launcher.process.ProcessHooks;
+import org.speckitty.launcher.process.ProcessShutdown;
+import org.speckitty.launcher.process.IdleTicker;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.function.LongSupplier;
-import org.speckitty.commandcli.adapter.out.filesystem.EndpointFile;
+import org.speckitty.launcher.filesystem.EndpointFile;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogStatusLog;
-import org.speckitty.commandcli.application.lifecycle.IdleWatch;
-import org.speckitty.commandcli.application.lifecycle.ServiceIdentity;
-import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
+import org.speckitty.launcher.lifecycle.IdleWatch;
+import org.speckitty.launcher.lifecycle.ServiceIdentity;
+import org.speckitty.launcher.lifecycle.ServiceLifecycle;
 import org.speckitty.commandcli.application.repair.StatusLogRepairService;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.application.write.WriteService;
 import org.speckitty.commandcli.application.write.WriteTurn;
 import org.speckitty.commandcli.domain.authority.Authority;
-import org.speckitty.commandcli.domain.service.WriteToken;
+import org.speckitty.commandcli.domain.service.ProtocolSupport;
+import org.speckitty.launcher.domain.ServiceToken;
 import org.speckitty.missionstatus.adapter.out.statuslog.StatusLogAppender;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.web.server.context.WebServerInitializedEvent;
@@ -33,6 +38,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration(proxyBeanMethods = false)
 class ServiceWiring {
 
+  /** The contract module the write service serves, as its endpoint file names it (spec-kitty-events#434). */
+  static final String CONTRACT = "mission-write";
+
   @Bean
   ServeRuntime serveRuntime() {
     return ServeRuntime.current();
@@ -44,13 +52,13 @@ class ServiceWiring {
   }
 
   @Bean
-  WriteToken writeToken(ServeRuntime runtime) {
+  ServiceToken writeToken(ServeRuntime runtime) {
     return runtime.token();
   }
 
   @Bean
   ServiceIdentity serviceIdentity(ServeRuntime runtime) {
-    return new ServiceIdentity(runtime.instance(), runtime.repository(), runtime.serviceVersion());
+    return new ServiceIdentity(runtime.instance(), runtime.repository(), runtime.serviceVersion(), ProtocolSupport.SUPPORTED);
   }
 
   @Bean
@@ -60,7 +68,7 @@ class ServiceWiring {
 
   @Bean
   ProcessShutdown processShutdown(ServeRuntime runtime, EndpointFile endpoint, ApplicationContext context) {
-    return new ProcessShutdown(endpoint, runtime.instance(), runtime.lock(), () -> SpringApplication.exit(context), runtime.exit());
+    return new ProcessShutdown(CommandCliMain.NAME.program(), endpoint, runtime.instance(), runtime.lock(), () -> SpringApplication.exit(context), runtime.exit());
   }
 
   @Bean
@@ -118,20 +126,20 @@ class ServiceWiring {
   }
 
   @Bean
-  EndpointPublisher endpointPublisher(EndpointFile endpoint, ServiceIdentity identity, WriteToken token, Clock clock, ServeRuntime runtime)
+  EndpointPublisher endpointPublisher(EndpointFile endpoint, ServiceIdentity identity, ServiceToken token, Clock clock, ServeRuntime runtime)
       throws java.io.IOException {
     String storage = runtime.options().storageDirectory().toRealPath().toString().replace('\\', '/');
-    return new EndpointPublisher(endpoint, identity, token, clock, CommandCliMain.contractVersion(), storage);
+    return new EndpointPublisher(CommandCliMain.NAME.program(), endpoint, identity, token, clock, CONTRACT, CommandCliMain.contractVersion(), storage);
   }
 
   @Bean
   IdleTicker idleTicker(IdleWatch watch, ServiceLifecycle lifecycle) {
-    return new IdleTicker(watch, lifecycle);
+    return new IdleTicker(CommandCliMain.NAME.program(), watch, lifecycle);
   }
 
   @Bean
   ProcessHooks processHooks(EndpointPublisher publisher, ProcessShutdown shutdown, IdleTicker ticker) {
-    return new ProcessHooks(publisher, shutdown, ticker);
+    return new ProcessHooks(CommandCliMain.NAME.program(), publisher, shutdown, ticker);
   }
 
   /** Once the server is bound: publish the endpoint file, then hook the signal path and start the idle watch. */

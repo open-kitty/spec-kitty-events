@@ -2,7 +2,7 @@ package org.speckitty.commandcli.adapter.in.http.edge;
 
 import jakarta.servlet.DispatcherType;
 import java.util.EnumSet;
-import org.speckitty.commandcli.domain.service.WriteToken;
+import org.speckitty.launcher.domain.ServiceToken;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,7 +31,7 @@ class EdgeFilters {
   }
 
   @Bean
-  FilterRegistrationBean<BearerTokenFilter> bearerTokenFilter(WriteToken token, JsonMapper mapper) {
+  FilterRegistrationBean<BearerTokenFilter> bearerTokenFilter(ServiceToken token, JsonMapper mapper) {
     return register(new BearerTokenFilter(token, mapper), TOKEN, true);
   }
 

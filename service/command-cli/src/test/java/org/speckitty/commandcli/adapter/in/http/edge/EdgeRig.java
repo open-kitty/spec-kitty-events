@@ -9,14 +9,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
-import org.speckitty.commandcli.adapter.out.filesystem.RepositoryIdentity;
-import org.speckitty.commandcli.adapter.out.filesystem.ServiceLock;
-import org.speckitty.commandcli.adapter.out.filesystem.StateDirectory;
+import org.speckitty.launcher.filesystem.RepositoryIdentity;
+import org.speckitty.launcher.filesystem.ServiceLock;
+import org.speckitty.launcher.filesystem.StateDirectory;
 import org.speckitty.commandcli.config.CommandCliApplication;
-import org.speckitty.commandcli.config.ServeOptions;
+import org.speckitty.launcher.process.ServeOptions;
 import org.speckitty.commandcli.config.ServeRuntime;
-import org.speckitty.commandcli.domain.service.InstanceId;
-import org.speckitty.commandcli.domain.service.WriteToken;
+import org.speckitty.launcher.domain.InstanceId;
+import org.speckitty.launcher.domain.ServiceToken;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
@@ -29,7 +29,7 @@ public final class EdgeRig implements AutoCloseable {
 
   public final Path root;
   public final ServeRuntime runtime;
-  public final WriteToken token;
+  public final ServiceToken token;
   public final List<Integer> exits = new CopyOnWriteArrayList<>();
   private final ConfigurableApplicationContext context;
 
@@ -39,12 +39,12 @@ public final class EdgeRig implements AutoCloseable {
     StateDirectory directory;
     try {
       directory = StateDirectory.prepare(root.resolve("spec-kitty-write-service"));
-    } catch (org.speckitty.commandcli.adapter.out.filesystem.StateDirectoryRefused e) {
+    } catch (org.speckitty.launcher.filesystem.StateDirectoryRefused e) {
       throw new IOException(e.getMessage());
     }
     ServiceLock lock = ServiceLock.tryAcquire(directory).orElseThrow();
     SecureRandom random = new SecureRandom();
-    token = WriteToken.mint(random);
+    token = ServiceToken.mint(random);
     runtime =
         new ServeRuntime(
             new ServeOptions(root, root.resolve("spec-kitty-write-service"), idleTimeout),

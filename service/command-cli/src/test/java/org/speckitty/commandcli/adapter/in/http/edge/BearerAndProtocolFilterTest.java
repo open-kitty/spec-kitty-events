@@ -11,7 +11,7 @@ import java.security.SecureRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.speckitty.commandcli.domain.service.WriteToken;
+import org.speckitty.launcher.domain.ServiceToken;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Tag("native")
 class BearerAndProtocolFilterTest {
 
-  private final WriteToken token = WriteToken.mint(new SecureRandom());
+  private final ServiceToken token = ServiceToken.mint(new SecureRandom());
   private final JsonMapper mapper = JsonMapper.builder().build();
 
   private record Outcome(int status, boolean passed, String body, String authenticate) {}

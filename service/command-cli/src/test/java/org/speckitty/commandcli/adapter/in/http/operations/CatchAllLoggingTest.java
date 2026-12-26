@@ -21,7 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.speckitty.commandcli.application.diagnostics.FailureRecord;
-import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
+import org.speckitty.launcher.lifecycle.ServiceLifecycle;
 import org.speckitty.commandcli.application.repair.RepairOutcome;
 import org.speckitty.commandcli.application.repair.StatusLogRepairService;
 import org.speckitty.commandcli.application.write.WriteOutcome;

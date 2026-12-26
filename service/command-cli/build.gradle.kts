@@ -36,6 +36,8 @@ val serviceVersion: String = providers.gradleProperty("releaseVersion").orElse("
 dependencies {
     implementation(project(":domain-model"))
     implementation(project(":event-log"))
+    // The launcher contract both services run under (spec-kitty-events#434).
+    implementation(project(":service-launcher"))
     implementation(libs.spring.boot.starter.web)
     implementation(libs.snakeyaml)
     testImplementation(libs.spring.boot.starter.test)
