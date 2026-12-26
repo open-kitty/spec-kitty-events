@@ -6,7 +6,7 @@
     "2. every row carries the ULID mission_id and the definition reference": true,
     "2. missionPosition is null, then at each step in turn, then ended from report": true,
     "2. no status ledger was created for the Mission without work packages": true,
-    "2. the artifact-phase row SpecifyStarted is in the history": true,
+    "2. the artifact-phase row SpecifyStarted and the decision row DecisionPointOpened are in the history": true,
     "2. the ended position names the row that set it": true,
     "2. the history serves every row, in ledger order, with the minted ids": true,
     "2. the overview serves no work package and no derived status": true,
@@ -29,12 +29,12 @@
     "records": [
       {
         "at": "2026-12-26T00:00:00+00:00",
-        "eventId": "01MAQZQ3C64VBNKFVC2K6W6KNC",
+        "eventId": "01MAS39S37R27HF22C9D308M0E",
         "eventType": "MissionCreated",
         "row": {
           "aggregate_id": "01KTE5R3V1EWEV1DENCE0000A1",
           "aggregate_type": "Mission",
-          "event_id": "01MAQZQ3C64VBNKFVC2K6W6KNC",
+          "event_id": "01MAS39S37R27HF22C9D308M0E",
           "event_type": "MissionCreated",
           "idempotency_key": "ev-1",
           "payload": {
@@ -62,10 +62,10 @@
       },
       {
         "at": "2026-12-26T00:01:00+00:00",
-        "eventId": "01MAQZQ3EAM4HBQVTF7WVEVC3K",
+        "eventId": "01MAS39S52V5745YYSMA8B6Q88",
         "eventType": "MissionRunStarted",
         "row": {
-          "event_id": "01MAQZQ3EAM4HBQVTF7WVEVC3K",
+          "event_id": "01MAS39S52V5745YYSMA8B6Q88",
           "event_type": "MissionRunStarted",
           "idempotency_key": "ev-2",
           "payload": {
@@ -92,10 +92,10 @@
       },
       {
         "at": "2026-12-26T00:01:00+00:00",
-        "eventId": "01MAQZQ3EB72GA3QVHG3BW28VK",
+        "eventId": "01MAS39S53HVZVETFXDJ2YTD43",
         "eventType": "NextStepIssued",
         "row": {
-          "event_id": "01MAQZQ3EB72GA3QVHG3BW28VK",
+          "event_id": "01MAS39S53HVZVETFXDJ2YTD43",
           "event_type": "NextStepIssued",
           "idempotency_key": "ev-2",
           "payload": {
@@ -125,12 +125,12 @@
       },
       {
         "at": "2026-12-26T00:02:00+00:00",
-        "eventId": "01MAQZQ3F13M21HKF5WVTBR7CV",
+        "eventId": "01MAS39S5JGF5YAXRXQ6ZNY5SX",
         "eventType": "SpecifyStarted",
         "row": {
           "aggregate_id": "01KTE5R3V1EWEV1DENCE0000A1",
           "aggregate_type": "Mission",
-          "event_id": "01MAQZQ3F13M21HKF5WVTBR7CV",
+          "event_id": "01MAS39S5JGF5YAXRXQ6ZNY5SX",
           "event_type": "SpecifyStarted",
           "idempotency_key": "ev-3",
           "payload": {
@@ -152,11 +152,47 @@
         }
       },
       {
+        "at": "2026-12-26T00:02:00+00:00",
+        "eventId": "01MAS39S5JGF5YAXRXQ6ZNY5SY",
+        "eventType": "DecisionPointOpened",
+        "row": {
+          "at": "2026-12-26T00:02:00+00:00",
+          "event_id": "01MAS39S5JGF5YAXRXQ6ZNY5SY",
+          "event_type": "DecisionPointOpened",
+          "idempotency_key": "ev-3",
+          "payload": {
+            "actor_id": "claude",
+            "actor_type": "llm",
+            "decision_point_id": "01J0000000000000000000DP01",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "input_key": "evidence_scope",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": "evidence-review",
+            "mission_type": "evidence-review",
+            "options": [
+              "primary",
+              "secondary"
+            ],
+            "origin_flow": "specify",
+            "origin_surface": "planning_interview",
+            "phase": "assess",
+            "question": "Which evidence counts?",
+            "recorded_at": "2026-12-26T00:02:00+00:00",
+            "run_id": "01J0000000000000000000RUN1",
+            "state_entered_at": "2026-12-26T00:02:00+00:00",
+            "step_id": "assess"
+          }
+        }
+      },
+      {
         "at": "2026-12-26T00:03:00+00:00",
-        "eventId": "01MAQZQ3FEQW021AV3XENFECSK",
+        "eventId": "01MAS39S5VMW5F6Z1W6389BCKS",
         "eventType": "DecisionInputRequested",
         "row": {
-          "event_id": "01MAQZQ3FEQW021AV3XENFECSK",
+          "event_id": "01MAS39S5VMW5F6Z1W6389BCKS",
           "event_type": "DecisionInputRequested",
           "idempotency_key": "ev-4",
           "payload": {
@@ -190,10 +226,10 @@
       },
       {
         "at": "2026-12-26T00:04:00+00:00",
-        "eventId": "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
+        "eventId": "01MAS39S60FFBC1FVM3B13C8BH",
         "eventType": "DecisionInputAnswered",
         "row": {
-          "event_id": "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
+          "event_id": "01MAS39S60FFBC1FVM3B13C8BH",
           "event_type": "DecisionInputAnswered",
           "idempotency_key": "ev-5",
           "payload": {
@@ -221,10 +257,10 @@
       },
       {
         "at": "2026-12-26T00:04:00+00:00",
-        "eventId": "01MAQZQ3FQXFWCHACHW9HWGRSN",
+        "eventId": "01MAS39S60FFBC1FVM3B13C8BJ",
         "eventType": "NextStepAutoCompleted",
         "row": {
-          "event_id": "01MAQZQ3FQXFWCHACHW9HWGRSN",
+          "event_id": "01MAS39S60FFBC1FVM3B13C8BJ",
           "event_type": "NextStepAutoCompleted",
           "idempotency_key": "ev-5",
           "payload": {
@@ -253,10 +289,10 @@
       },
       {
         "at": "2026-12-26T00:04:00+00:00",
-        "eventId": "01MAQZQ3FQXZ4DJXYSBM9S7FCH",
+        "eventId": "01MAS39S60T4EK2P7EXXEZF9W2",
         "eventType": "NextStepIssued",
         "row": {
-          "event_id": "01MAQZQ3FQXZ4DJXYSBM9S7FCH",
+          "event_id": "01MAS39S60T4EK2P7EXXEZF9W2",
           "event_type": "NextStepIssued",
           "idempotency_key": "ev-5",
           "payload": {
@@ -286,10 +322,10 @@
       },
       {
         "at": "2026-12-26T00:06:00+00:00",
-        "eventId": "01MAQZQ5Z46RCG42HWJWS7MG5F",
+        "eventId": "01MAS39V5D1J4762WM9JX4E1CE",
         "eventType": "DecisionInputRequested",
         "row": {
-          "event_id": "01MAQZQ5Z46RCG42HWJWS7MG5F",
+          "event_id": "01MAS39V5D1J4762WM9JX4E1CE",
           "event_type": "DecisionInputRequested",
           "idempotency_key": "ev-6",
           "payload": {
@@ -323,10 +359,10 @@
       },
       {
         "at": "2026-12-26T00:07:00+00:00",
-        "eventId": "01MAQZQ5ZEBWZX7HKQ34CQDYKV",
+        "eventId": "01MAS39V5KFFDSTAV5SJ2Y89ST",
         "eventType": "DecisionInputAnswered",
         "row": {
-          "event_id": "01MAQZQ5ZEBWZX7HKQ34CQDYKV",
+          "event_id": "01MAS39V5KFFDSTAV5SJ2Y89ST",
           "event_type": "DecisionInputAnswered",
           "idempotency_key": "ev-7",
           "payload": {
@@ -354,10 +390,10 @@
       },
       {
         "at": "2026-12-26T00:07:00+00:00",
-        "eventId": "01MAQZQ5ZEBWZX7HKQ34CQDYKW",
+        "eventId": "01MAS39V5KRZ9WS196GWSAAXWN",
         "eventType": "NextStepAutoCompleted",
         "row": {
-          "event_id": "01MAQZQ5ZEBWZX7HKQ34CQDYKW",
+          "event_id": "01MAS39V5KRZ9WS196GWSAAXWN",
           "event_type": "NextStepAutoCompleted",
           "idempotency_key": "ev-7",
           "payload": {
@@ -386,10 +422,10 @@
       },
       {
         "at": "2026-12-26T00:07:00+00:00",
-        "eventId": "01MAQZQ5ZEFYXMCRYJTP6J5M0H",
+        "eventId": "01MAS39V5M71PEE329GRFJZ5Q8",
         "eventType": "NextStepIssued",
         "row": {
-          "event_id": "01MAQZQ5ZEFYXMCRYJTP6J5M0H",
+          "event_id": "01MAS39V5M71PEE329GRFJZ5Q8",
           "event_type": "NextStepIssued",
           "idempotency_key": "ev-7",
           "payload": {
@@ -419,10 +455,10 @@
       },
       {
         "at": "2026-12-26T00:09:00+00:00",
-        "eventId": "01MAQZQ66FAZDJS86NXV48R7VE",
+        "eventId": "01MAS39VAC1AW5BYA3GP3C9Y30",
         "eventType": "DecisionInputAnswered",
         "row": {
-          "event_id": "01MAQZQ66FAZDJS86NXV48R7VE",
+          "event_id": "01MAS39VAC1AW5BYA3GP3C9Y30",
           "event_type": "DecisionInputAnswered",
           "idempotency_key": "ev-b-2",
           "payload": {
@@ -450,10 +486,10 @@
       },
       {
         "at": "2026-12-26T00:09:00+00:00",
-        "eventId": "01MAQZQ66FAZDJS86NXV48R7VF",
+        "eventId": "01MAS39VAC21PMJFE9YWBGM18A",
         "eventType": "NextStepAutoCompleted",
         "row": {
-          "event_id": "01MAQZQ66FAZDJS86NXV48R7VF",
+          "event_id": "01MAS39VAC21PMJFE9YWBGM18A",
           "event_type": "NextStepAutoCompleted",
           "idempotency_key": "ev-b-2",
           "payload": {
@@ -482,10 +518,10 @@
       },
       {
         "at": "2026-12-26T00:09:00+00:00",
-        "eventId": "01MAQZQ66FGQ8H5SEYYWWQ1MW3",
+        "eventId": "01MAS39VACW6WCWTN35FX4P5WM",
         "eventType": "NextStepIssued",
         "row": {
-          "event_id": "01MAQZQ66FGQ8H5SEYYWWQ1MW3",
+          "event_id": "01MAS39VACW6WCWTN35FX4P5WM",
           "event_type": "NextStepIssued",
           "idempotency_key": "ev-b-2",
           "payload": {
@@ -515,10 +551,10 @@
       },
       {
         "at": "2026-12-26T00:10:00+00:00",
-        "eventId": "01MAQZQ67445WPD4Q49BGE8QBC",
+        "eventId": "01MAS39VAYHT7M513WSBJQ06KW",
         "eventType": "DecisionInputAnswered",
         "row": {
-          "event_id": "01MAQZQ67445WPD4Q49BGE8QBC",
+          "event_id": "01MAS39VAYHT7M513WSBJQ06KW",
           "event_type": "DecisionInputAnswered",
           "idempotency_key": "ev-8",
           "payload": {
@@ -546,10 +582,10 @@
       },
       {
         "at": "2026-12-26T00:10:00+00:00",
-        "eventId": "01MAQZQ675RF40V4Y01QS5HFNG",
+        "eventId": "01MAS39VAYPJNRSDHQ5V8ZBSBS",
         "eventType": "NextStepAutoCompleted",
         "row": {
-          "event_id": "01MAQZQ675RF40V4Y01QS5HFNG",
+          "event_id": "01MAS39VAYPJNRSDHQ5V8ZBSBS",
           "event_type": "NextStepAutoCompleted",
           "idempotency_key": "ev-8",
           "payload": {
@@ -578,10 +614,10 @@
       },
       {
         "at": "2026-12-26T00:10:00+00:00",
-        "eventId": "01MAQZQ675RF40V4Y01QS5HFNH",
+        "eventId": "01MAS39VAZJXWRJWPAYNSAKMAB",
         "eventType": "NextStepIssued",
         "row": {
-          "event_id": "01MAQZQ675RF40V4Y01QS5HFNH",
+          "event_id": "01MAS39VAZJXWRJWPAYNSAKMAB",
           "event_type": "NextStepIssued",
           "idempotency_key": "ev-8",
           "payload": {
@@ -611,10 +647,10 @@
       },
       {
         "at": "2026-12-26T00:11:00+00:00",
-        "eventId": "01MAQZQ67KAWEGCZPZZ0EQDH4M",
+        "eventId": "01MAS39VBBXMK8X8B3DDVX88PR",
         "eventType": "MissionRunCompleted",
         "row": {
-          "event_id": "01MAQZQ67KAWEGCZPZZ0EQDH4M",
+          "event_id": "01MAS39VBBXMK8X8B3DDVX88PR",
           "event_type": "MissionRunCompleted",
           "idempotency_key": "ev-9",
           "payload": {
@@ -647,7 +683,7 @@
     {
       "aggregate_id": "01KTE5R3V1EWEV1DENCE0000A1",
       "aggregate_type": "Mission",
-      "event_id": "01MAQZQ3C64VBNKFVC2K6W6KNC",
+      "event_id": "01MAS39S37R27HF22C9D308M0E",
       "event_type": "MissionCreated",
       "idempotency_key": "ev-1",
       "payload": {
@@ -673,7 +709,7 @@
       "timestamp": "2026-12-26T00:00:00+00:00"
     },
     {
-      "event_id": "01MAQZQ3EAM4HBQVTF7WVEVC3K",
+      "event_id": "01MAS39S52V5745YYSMA8B6Q88",
       "event_type": "MissionRunStarted",
       "idempotency_key": "ev-2",
       "payload": {
@@ -698,7 +734,7 @@
       "timestamp": "2026-12-26T00:01:00+00:00"
     },
     {
-      "event_id": "01MAQZQ3EB72GA3QVHG3BW28VK",
+      "event_id": "01MAS39S53HVZVETFXDJ2YTD43",
       "event_type": "NextStepIssued",
       "idempotency_key": "ev-2",
       "payload": {
@@ -728,7 +764,7 @@
     {
       "aggregate_id": "01KTE5R3V1EWEV1DENCE0000A1",
       "aggregate_type": "Mission",
-      "event_id": "01MAQZQ3F13M21HKF5WVTBR7CV",
+      "event_id": "01MAS39S5JGF5YAXRXQ6ZNY5SX",
       "event_type": "SpecifyStarted",
       "idempotency_key": "ev-3",
       "payload": {
@@ -749,7 +785,38 @@
       "timestamp": "2026-12-26T00:02:00+00:00"
     },
     {
-      "event_id": "01MAQZQ3FEQW021AV3XENFECSK",
+      "at": "2026-12-26T00:02:00+00:00",
+      "event_id": "01MAS39S5JGF5YAXRXQ6ZNY5SY",
+      "event_type": "DecisionPointOpened",
+      "idempotency_key": "ev-3",
+      "payload": {
+        "actor_id": "claude",
+        "actor_type": "llm",
+        "decision_point_id": "01J0000000000000000000DP01",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "input_key": "evidence_scope",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": "evidence-review",
+        "mission_type": "evidence-review",
+        "options": [
+          "primary",
+          "secondary"
+        ],
+        "origin_flow": "specify",
+        "origin_surface": "planning_interview",
+        "phase": "assess",
+        "question": "Which evidence counts?",
+        "recorded_at": "2026-12-26T00:02:00+00:00",
+        "run_id": "01J0000000000000000000RUN1",
+        "state_entered_at": "2026-12-26T00:02:00+00:00",
+        "step_id": "assess"
+      }
+    },
+    {
+      "event_id": "01MAS39S5VMW5F6Z1W6389BCKS",
       "event_type": "DecisionInputRequested",
       "idempotency_key": "ev-4",
       "payload": {
@@ -781,7 +848,7 @@
       "timestamp": "2026-12-26T00:03:00+00:00"
     },
     {
-      "event_id": "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
+      "event_id": "01MAS39S60FFBC1FVM3B13C8BH",
       "event_type": "DecisionInputAnswered",
       "idempotency_key": "ev-5",
       "payload": {
@@ -807,7 +874,7 @@
       "timestamp": "2026-12-26T00:04:00+00:00"
     },
     {
-      "event_id": "01MAQZQ3FQXFWCHACHW9HWGRSN",
+      "event_id": "01MAS39S60FFBC1FVM3B13C8BJ",
       "event_type": "NextStepAutoCompleted",
       "idempotency_key": "ev-5",
       "payload": {
@@ -834,7 +901,7 @@
       "timestamp": "2026-12-26T00:04:00+00:00"
     },
     {
-      "event_id": "01MAQZQ3FQXZ4DJXYSBM9S7FCH",
+      "event_id": "01MAS39S60T4EK2P7EXXEZF9W2",
       "event_type": "NextStepIssued",
       "idempotency_key": "ev-5",
       "payload": {
@@ -862,7 +929,7 @@
       "timestamp": "2026-12-26T00:04:00+00:00"
     },
     {
-      "event_id": "01MAQZQ5Z46RCG42HWJWS7MG5F",
+      "event_id": "01MAS39V5D1J4762WM9JX4E1CE",
       "event_type": "DecisionInputRequested",
       "idempotency_key": "ev-6",
       "payload": {
@@ -894,7 +961,7 @@
       "timestamp": "2026-12-26T00:06:00+00:00"
     },
     {
-      "event_id": "01MAQZQ5ZEBWZX7HKQ34CQDYKV",
+      "event_id": "01MAS39V5KFFDSTAV5SJ2Y89ST",
       "event_type": "DecisionInputAnswered",
       "idempotency_key": "ev-7",
       "payload": {
@@ -920,7 +987,7 @@
       "timestamp": "2026-12-26T00:07:00+00:00"
     },
     {
-      "event_id": "01MAQZQ5ZEBWZX7HKQ34CQDYKW",
+      "event_id": "01MAS39V5KRZ9WS196GWSAAXWN",
       "event_type": "NextStepAutoCompleted",
       "idempotency_key": "ev-7",
       "payload": {
@@ -947,7 +1014,7 @@
       "timestamp": "2026-12-26T00:07:00+00:00"
     },
     {
-      "event_id": "01MAQZQ5ZEFYXMCRYJTP6J5M0H",
+      "event_id": "01MAS39V5M71PEE329GRFJZ5Q8",
       "event_type": "NextStepIssued",
       "idempotency_key": "ev-7",
       "payload": {
@@ -975,7 +1042,7 @@
       "timestamp": "2026-12-26T00:07:00+00:00"
     },
     {
-      "event_id": "01MAQZQ66FAZDJS86NXV48R7VE",
+      "event_id": "01MAS39VAC1AW5BYA3GP3C9Y30",
       "event_type": "DecisionInputAnswered",
       "idempotency_key": "ev-b-2",
       "payload": {
@@ -1001,7 +1068,7 @@
       "timestamp": "2026-12-26T00:09:00+00:00"
     },
     {
-      "event_id": "01MAQZQ66FAZDJS86NXV48R7VF",
+      "event_id": "01MAS39VAC21PMJFE9YWBGM18A",
       "event_type": "NextStepAutoCompleted",
       "idempotency_key": "ev-b-2",
       "payload": {
@@ -1028,7 +1095,7 @@
       "timestamp": "2026-12-26T00:09:00+00:00"
     },
     {
-      "event_id": "01MAQZQ66FGQ8H5SEYYWWQ1MW3",
+      "event_id": "01MAS39VACW6WCWTN35FX4P5WM",
       "event_type": "NextStepIssued",
       "idempotency_key": "ev-b-2",
       "payload": {
@@ -1056,7 +1123,7 @@
       "timestamp": "2026-12-26T00:09:00+00:00"
     },
     {
-      "event_id": "01MAQZQ67445WPD4Q49BGE8QBC",
+      "event_id": "01MAS39VAYHT7M513WSBJQ06KW",
       "event_type": "DecisionInputAnswered",
       "idempotency_key": "ev-8",
       "payload": {
@@ -1082,7 +1149,7 @@
       "timestamp": "2026-12-26T00:10:00+00:00"
     },
     {
-      "event_id": "01MAQZQ675RF40V4Y01QS5HFNG",
+      "event_id": "01MAS39VAYPJNRSDHQ5V8ZBSBS",
       "event_type": "NextStepAutoCompleted",
       "idempotency_key": "ev-8",
       "payload": {
@@ -1109,7 +1176,7 @@
       "timestamp": "2026-12-26T00:10:00+00:00"
     },
     {
-      "event_id": "01MAQZQ675RF40V4Y01QS5HFNH",
+      "event_id": "01MAS39VAZJXWRJWPAYNSAKMAB",
       "event_type": "NextStepIssued",
       "idempotency_key": "ev-8",
       "payload": {
@@ -1137,7 +1204,7 @@
       "timestamp": "2026-12-26T00:10:00+00:00"
     },
     {
-      "event_id": "01MAQZQ67KAWEGCZPZZ0EQDH4M",
+      "event_id": "01MAS39VBBXMK8X8B3DDVX88PR",
       "event_type": "MissionRunCompleted",
       "idempotency_key": "ev-9",
       "payload": {
@@ -1174,7 +1241,7 @@
       {
         "at": "2026-12-26T00:01:00+00:00",
         "event": "start",
-        "eventId": "01MAQZQ3EB72GA3QVHG3BW28VK",
+        "eventId": "01MAS39S53HVZVETFXDJ2YTD43",
         "state": "at",
         "step": "assess"
       }
@@ -1184,7 +1251,7 @@
       {
         "at": "2026-12-26T00:04:00+00:00",
         "event": "next",
-        "eventId": "01MAQZQ3FQXZ4DJXYSBM9S7FCH",
+        "eventId": "01MAS39S60T4EK2P7EXXEZF9W2",
         "state": "at",
         "step": "gather"
       }
@@ -1194,7 +1261,7 @@
       {
         "at": "2026-12-26T00:07:00+00:00",
         "event": "next",
-        "eventId": "01MAQZQ5ZEFYXMCRYJTP6J5M0H",
+        "eventId": "01MAS39V5M71PEE329GRFJZ5Q8",
         "state": "at",
         "step": "report"
       }
@@ -1204,7 +1271,7 @@
       {
         "at": "2026-12-26T00:09:00+00:00",
         "event": "revise",
-        "eventId": "01MAQZQ66FGQ8H5SEYYWWQ1MW3",
+        "eventId": "01MAS39VACW6WCWTN35FX4P5WM",
         "state": "at",
         "step": "gather"
       }
@@ -1214,7 +1281,7 @@
       {
         "at": "2026-12-26T00:10:00+00:00",
         "event": "next",
-        "eventId": "01MAQZQ675RF40V4Y01QS5HFNH",
+        "eventId": "01MAS39VAZJXWRJWPAYNSAKMAB",
         "state": "at",
         "step": "report"
       }
@@ -1224,21 +1291,21 @@
       {
         "at": "2026-12-26T00:11:00+00:00",
         "event": "next",
-        "eventId": "01MAQZQ67KAWEGCZPZZ0EQDH4M",
+        "eventId": "01MAS39VBBXMK8X8B3DDVX88PR",
         "state": "ended",
         "step": "report"
       }
     ]
   ],
   "with_work_packages_overview": {
-    "lastTransitionEventId": "01MAQZQ6CYR1F2DB33HQBSXHH1",
+    "lastTransitionEventId": "01MAS39VFT5NZX2TM1P7A9E99T",
     "ledger": "read",
     "mid8": "01KTE5R3",
     "missionId": "01KTE5R3V1EWW0RKPACKA6EA03",
     "missionPosition": {
       "at": "2026-12-26T00:31:00+00:00",
       "event": "start",
-      "eventId": "01MAQZQ6B6TWEE71YRJ8TYKYY8",
+      "eventId": "01MAS39VEP9Q7FM35K76KW0JKQ",
       "state": "at",
       "step": "assess"
     },
@@ -1246,7 +1313,7 @@
       "done": 2
     },
     "streamCursor": {
-      "invariant": "07479a91bf1928eb8c203e1fd0dec652776789d624c406372fab309d642ebf83",
+      "invariant": "c9986848736b9fc427f61548f9eb322498fe4105bcab99cc808039019eb70cf6",
       "offset": 3368
     },
     "transitionCount": 6,
@@ -1257,7 +1324,7 @@
           "lifecycleId": "evidence-review-wp",
           "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
         },
-        "lastEventId": "01MAQZQ6CC2YYTBDXZ8N1WDRBK",
+        "lastEventId": "01MAS39VFF496V07EV7GCVT0QS",
         "lastTransitionAt": "2026-12-26T00:34:00+00:00",
         "state": "done",
         "wpId": "WP01"
@@ -1268,7 +1335,7 @@
           "lifecycleId": "evidence-review-wp",
           "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
         },
-        "lastEventId": "01MAQZQ6CYR1F2DB33HQBSXHH1",
+        "lastEventId": "01MAS39VFT5NZX2TM1P7A9E99T",
         "lastTransitionAt": "2026-12-26T00:37:00+00:00",
         "state": "done",
         "wpId": "WP02"
@@ -1281,7 +1348,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ3C64VBNKFVC2K6W6KNC"
+          "01MAS39S37R27HF22C9D308M0E"
         ],
         "fsynced": true,
         "replayed": false
@@ -1300,8 +1367,8 @@
       "answer": {
         "appendedLines": 2,
         "eventIds": [
-          "01MAQZQ3EAM4HBQVTF7WVEVC3K",
-          "01MAQZQ3EB72GA3QVHG3BW28VK"
+          "01MAS39S52V5745YYSMA8B6Q88",
+          "01MAS39S53HVZVETFXDJ2YTD43"
         ],
         "fsynced": true,
         "replayed": false
@@ -1319,28 +1386,30 @@
     },
     {
       "answer": {
-        "appendedLines": 1,
+        "appendedLines": 2,
         "eventIds": [
-          "01MAQZQ3F13M21HKF5WVTBR7CV"
+          "01MAS39S5JGF5YAXRXQ6ZNY5SX",
+          "01MAS39S5JGF5YAXRXQ6ZNY5SY"
         ],
         "fsynced": true,
         "replayed": false
       },
       "event_types": [
-        "SpecifyStarted"
+        "SpecifyStarted",
+        "DecisionPointOpened"
       ],
       "expected": 201,
       "idempotency_key": "ev-3",
       "mission": "01KTE5R3V1EWEV1DENCE0000A1",
       "route": "mission-rows",
       "status": 201,
-      "step": "SpecifyStarted (artifact phase, .v2)"
+      "step": "SpecifyStarted (artifact phase, .v2) and DecisionPointOpened (decision envelope, .v2)"
     },
     {
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ3FEQW021AV3XENFECSK"
+          "01MAS39S5VMW5F6Z1W6389BCKS"
         ],
         "fsynced": true,
         "replayed": false
@@ -1359,9 +1428,9 @@
       "answer": {
         "appendedLines": 3,
         "eventIds": [
-          "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
-          "01MAQZQ3FQXFWCHACHW9HWGRSN",
-          "01MAQZQ3FQXZ4DJXYSBM9S7FCH"
+          "01MAS39S60FFBC1FVM3B13C8BH",
+          "01MAS39S60FFBC1FVM3B13C8BJ",
+          "01MAS39S60T4EK2P7EXXEZF9W2"
         ],
         "fsynced": true,
         "replayed": false
@@ -1382,9 +1451,9 @@
       "answer": {
         "appendedLines": 0,
         "eventIds": [
-          "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
-          "01MAQZQ3FQXFWCHACHW9HWGRSN",
-          "01MAQZQ3FQXZ4DJXYSBM9S7FCH"
+          "01MAS39S60FFBC1FVM3B13C8BH",
+          "01MAS39S60FFBC1FVM3B13C8BJ",
+          "01MAS39S60T4EK2P7EXXEZF9W2"
         ],
         "fsynced": true,
         "replayed": true
@@ -1422,7 +1491,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ5Z46RCG42HWJWS7MG5F"
+          "01MAS39V5D1J4762WM9JX4E1CE"
         ],
         "fsynced": true,
         "replayed": false
@@ -1441,9 +1510,9 @@
       "answer": {
         "appendedLines": 3,
         "eventIds": [
-          "01MAQZQ5ZEBWZX7HKQ34CQDYKV",
-          "01MAQZQ5ZEBWZX7HKQ34CQDYKW",
-          "01MAQZQ5ZEFYXMCRYJTP6J5M0H"
+          "01MAS39V5KFFDSTAV5SJ2Y89ST",
+          "01MAS39V5KRZ9WS196GWSAAXWN",
+          "01MAS39V5M71PEE329GRFJZ5Q8"
         ],
         "fsynced": true,
         "replayed": false
@@ -1485,9 +1554,9 @@
       "answer": {
         "appendedLines": 3,
         "eventIds": [
-          "01MAQZQ66FAZDJS86NXV48R7VE",
-          "01MAQZQ66FAZDJS86NXV48R7VF",
-          "01MAQZQ66FGQ8H5SEYYWWQ1MW3"
+          "01MAS39VAC1AW5BYA3GP3C9Y30",
+          "01MAS39VAC21PMJFE9YWBGM18A",
+          "01MAS39VACW6WCWTN35FX4P5WM"
         ],
         "fsynced": true,
         "replayed": false
@@ -1508,9 +1577,9 @@
       "answer": {
         "appendedLines": 3,
         "eventIds": [
-          "01MAQZQ67445WPD4Q49BGE8QBC",
-          "01MAQZQ675RF40V4Y01QS5HFNG",
-          "01MAQZQ675RF40V4Y01QS5HFNH"
+          "01MAS39VAYHT7M513WSBJQ06KW",
+          "01MAS39VAYPJNRSDHQ5V8ZBSBS",
+          "01MAS39VAZJXWRJWPAYNSAKMAB"
         ],
         "fsynced": true,
         "replayed": false
@@ -1531,7 +1600,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ67KAWEGCZPZZ0EQDH4M"
+          "01MAS39VBBXMK8X8B3DDVX88PR"
         ],
         "fsynced": true,
         "replayed": false
@@ -1550,7 +1619,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ69Y3KNG6PQTGB9EHAAA"
+          "01MAS39VDFCWY310CTCF6CDBRP"
         ],
         "fsynced": true,
         "replayed": false
@@ -1569,8 +1638,8 @@
       "answer": {
         "appendedLines": 2,
         "eventIds": [
-          "01MAQZQ6A5R066HQBR64YN7B4M",
-          "01MAQZQ6A5R066HQBR64YN7B4N"
+          "01MAS39VDMAG5W5ADB50A6GP8V",
+          "01MAS39VDMAG5W5ADB50A6GP8W"
         ],
         "fsynced": true,
         "replayed": false
@@ -1590,7 +1659,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ6AZ73RNGE44CKK9M5AK"
+          "01MAS39VEC6KH60CW7N7MSE19P"
         ],
         "fsynced": true,
         "replayed": false
@@ -1609,8 +1678,8 @@
       "answer": {
         "appendedLines": 2,
         "eventIds": [
-          "01MAQZQ6B6TWEE71YRJ8TYKYY7",
-          "01MAQZQ6B6TWEE71YRJ8TYKYY8"
+          "01MAS39VEN19PK2E40VZTEQMPK",
+          "01MAS39VEP9Q7FM35K76KW0JKQ"
         ],
         "fsynced": true,
         "replayed": false
@@ -1630,7 +1699,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ6BT9K8B89E9N1EW3FJT"
+          "01MAS39VF6A73QHNFZ3GM20JXR"
         ],
         "fsynced": true,
         "replayed": false
@@ -1645,7 +1714,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ6C61WN6MW7JTW5XG5NM"
+          "01MAS39VFBKF8FYDDS71ZJCA5A"
         ],
         "fsynced": true,
         "replayed": false
@@ -1660,7 +1729,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ6CC2YYTBDXZ8N1WDRBK"
+          "01MAS39VFF496V07EV7GCVT0QS"
         ],
         "fsynced": true,
         "replayed": false
@@ -1675,7 +1744,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ6CJDZPK1HB9D3VYFE93"
+          "01MAS39VFJFK6YW8FAEBEWFJBY"
         ],
         "fsynced": true,
         "replayed": false
@@ -1690,7 +1759,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ6CRT6QHHB2VJ15M1T5T"
+          "01MAS39VFPDGQXEPTXA1HWPQFB"
         ],
         "fsynced": true,
         "replayed": false
@@ -1705,7 +1774,7 @@
       "answer": {
         "appendedLines": 1,
         "eventIds": [
-          "01MAQZQ6CYR1F2DB33HQBSXHH1"
+          "01MAS39VFT5NZX2TM1P7A9E99T"
         ],
         "fsynced": true,
         "replayed": false

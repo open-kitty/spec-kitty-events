@@ -35,7 +35,8 @@ The Missions:
   - It is written in this order:
     1. `MissionCreated`;
     2. `MissionRunStarted` and the first `NextStepIssued` (`from_step: null`, to `assess`);
-    3. `SpecifyStarted` (`.v2`, an artifact-phase row);
+    3. `SpecifyStarted` (`.v2`, an artifact-phase row) and `DecisionPointOpened` (`.v2`, a decision
+       row in the decision envelope: `at`, no aggregate), in one write;
     4. `DecisionInputRequested`;
     5. the advances, each as one write (`DecisionInputAnswered`, `NextStepAutoCompleted`,
        `NextStepIssued` with `from_step` and `event`): `assess → gather → report → gather` (a
@@ -53,7 +54,7 @@ The performers and readers:
 
 ## The record
 
-Run on 2026-12-26 at commit `6216ebe` (branch `issue-402-mission-level-rows`). The jars were built
+Run on 2026-12-26 at commit `cf96e30` (branch `issue-402-mission-level-rows`). The jars were built
 from that tree: `command-cli.jar` and `mission-status-api.jar`, JVM, Temurin 25.0.5. The script took
 about 10 seconds and exited 0. Output:
 
@@ -64,7 +65,7 @@ PASS 2. each served row is the ledger's row as recorded
 PASS 2. each recorded row is the row sent, plus its event_id and idempotency_key
 PASS 2. the service minted every id, distinct and increasing in append order
 PASS 2. every row carries the ULID mission_id and the definition reference
-PASS 2. the artifact-phase row SpecifyStarted is in the history
+PASS 2. the artifact-phase row SpecifyStarted and the decision row DecisionPointOpened are in the history
 PASS 2. missionPosition is null, then at each step in turn, then ended from report
 PASS 2. the ended position names the row that set it
 PASS 2. the overview serves no work package and no derived status
@@ -92,7 +93,7 @@ move, the main Mission's history and ledger, and the third Mission's overview ar
 |---|---|
 | 201 | `MissionCreated` |
 | 201 | run started, first step issued (`null → assess`) |
-| 201 | `SpecifyStarted` (artifact phase, `.v2`) |
+| 201 | `SpecifyStarted` (artifact phase, `.v2`) and `DecisionPointOpened` (decision envelope, `.v2`) |
 | 201 | decision requested at `assess` |
 | 201 | advance `assess → gather` (key `ev-5`) |
 | 201, `replayed: true` | retry of the advance under key `ev-5` |
