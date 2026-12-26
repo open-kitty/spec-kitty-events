@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import org.speckitty.missionstatus.domain.model.CodePoints;
 import org.speckitty.missionstatus.domain.model.MissionId;
+import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.WpState;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
@@ -27,7 +28,15 @@ public final class OverviewDeriver {
 
   /** The overview: the Mission's id, and the record members only when the log was read ({@code record} is null otherwise). */
   public static MissionOverview derive(MissionId missionId, LedgerState ledger, RecordView record) {
-    return new MissionOverview(missionId, missionId.mid8(), ledger, record);
+    return derive(missionId, ledger, record, null);
+  }
+
+  /**
+   * The overview with the position the Mission's own ledger records (spec-kitty-events#402; null: none), taken as written from its last
+   * position-moving row: no fold of any other kind, and nothing of the work packages.
+   */
+  public static MissionOverview derive(MissionId missionId, LedgerState ledger, RecordView record, MissionPosition missionPosition) {
+    return new MissionOverview(missionId, missionId.mid8(), ledger, record, missionPosition);
   }
 
   /** The overview of a Mission whose log was read, from its reduction. */

@@ -61,3 +61,9 @@ transitionCount: 41
 streamCursor:
   offset: 5120
   invariant: 3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b
+missionPosition:
+  state: at
+  step: review
+  event: next
+  eventId: 01JZAB3C4D5E6F7G8H9JKMNQ02
+  at: '2026-09-24T16:41:00+00:00'

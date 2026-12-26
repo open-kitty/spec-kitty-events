@@ -7,3 +7,4 @@ wpTotal: null
 lastTransitionEventId: null
 transitionCount: null
 streamCursor: null
+missionPosition: null

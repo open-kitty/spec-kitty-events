@@ -94,12 +94,14 @@ The Mission status reads (the overview page, the per-Mission routes and the stre
 
 ```
 <storage>/<mission_id>/status.events.jsonl
+<storage>/<mission_id>/mission.events.jsonl
 <storage>/ (names only)
 ```
 
 What each line is read for:
 
 - `status.events.jsonl` is the Mission's status log. Its rows' `mission_id` is the Mission's identity: a row naming another Mission refuses the Mission.
+- `mission.events.jsonl` is the Mission's own ledger of Mission-level rows (#402), which the write service's `mission-rows` route appends: the history route serves its rows after the status log's Mission-level rows, and the overview's `missionPosition` is its last `NextStepIssued` or `MissionRunCompleted`, as written. A Mission folder that holds only this ledger is a Mission, its status log read as empty. The change stream does not carry its rows yet.
 - The listing gives the names of the Mission folders only, for the listing and the unscoped stream (Operator ruling of 25 December 2026, "The service's own storage").
 
 ### Threat note

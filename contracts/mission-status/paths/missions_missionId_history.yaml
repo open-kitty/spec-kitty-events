@@ -13,7 +13,12 @@ get:
     (spec-kitty-events#418), and no location is named. A log that cannot be read whole is refused with 500, as the Mission overview is,
     and a log written for Events 12 (a lane row without a definition) with 422 EVENTS_12_LOG. An unterminated last
     line is not yet written: the rows before it are served; a torn tail that persists is reported as a ledger_torn_tail
-    diagnostic, as on the Mission overview.
+    diagnostic, as on the Mission overview. The rows of the Mission's own ledger
+    (<storage>/<missionId>/mission.events.jsonl, spec-kitty-events#402: MissionCreated and the
+    step-progression rows the write service's mission-rows route records) follow, as recorded and in
+    ledger order, read the same way: a line of it that is no Mission-level row refuses the read (500
+    ledger_unparseable), and an unterminated last line is not yet written. A Mission recorded only
+    through that ledger is known by it.
   tags:
     - Missions
   parameters:

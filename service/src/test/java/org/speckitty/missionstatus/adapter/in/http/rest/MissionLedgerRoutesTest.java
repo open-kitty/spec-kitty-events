@@ -1,0 +1,175 @@
+package org.speckitty.missionstatus.adapter.in.http.rest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.speckitty.missionstatus.adapter.in.http.contract.ContractValidator;
+import org.speckitty.missionstatus.domain.model.DiagnosticCode;
+import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
+import org.speckitty.missionstatus.testsupport.Rows;
+import org.speckitty.missionstatus.testsupport.http.HttpHarness;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The Mission's own ledger on the read routes (spec-kitty-events#402): {@code <storage>/<missionId>/mission.events.jsonl}. A Mission that
+ * holds only it is listed and served; its history is served as recorded, in ledger order; {@code missionPosition} is the last
+ * position-moving row as written, and nothing of the work packages moves it.
+ */
+class MissionLedgerRoutesTest {
+
+  private static final ContractValidator CONTRACT = ContractValidator.fromClasspath();
+  private static final String GAMMA = Rows.GAMMA_ID;
+  private static final String DEFINITION = "{\"definition_ref\": \"field-survey\", \"revision\": \"sha256:0f1e\"}";
+
+  /** US1: a Mission without work packages, recorded only through its own ledger, from its creation to its end. */
+  @Test
+  void aMissionWithoutWorkPackagesIsListedWithItsHistoryAndItsPosition() throws IOException {
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+    Path ledger = missionLedger(built, GAMMA);
+    write(ledger, created("01J0000000000000000000G001") + started("01J0000000000000000000G002") + issued("01J0000000000000000000G003", null,
+        "assess") + answered("01J0000000000000000000G004") + issued("01J0000000000000000000G005", "assess", "report"));
+    try (HttpHarness server = HttpHarness.start(built)) {
+      JsonNode one = overview(server, GAMMA);
+      assertThat(one.get("ledger").asString()).isEqualTo("read");
+      assertThat(one.get("wpTotal").asInt()).isZero();
+      assertThat(one.get("workPackages")).isEmpty();
+      assertPosition(one.get("missionPosition"), "at", "report", "01J0000000000000000000G005");
+      JsonNode listed = null;
+      for (JsonNode item : RouteSupport.tree(server.get("/api/v1/missions")).get("items")) {
+        if (item.get("missionId").asString().equals(GAMMA)) listed = item;
+      }
+      assertThat(listed).as("the listing holds the Mission that has only its own ledger").isEqualTo(one);
+
+      HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
+      assertThat(history.status()).isEqualTo(200);
+      assertConforms("/missions/{missionId}/history", history);
+      assertThat(eventIds(RouteSupport.tree(history))).containsExactly("01J0000000000000000000G001", "01J0000000000000000000G002",
+          "01J0000000000000000000G003", "01J0000000000000000000G004", "01J0000000000000000000G005");
+
+      // the end: ended, from the step it ended from; the position follows the ledger, not a cache of the status log
+      append(ledger, completed("01J0000000000000000000G006", "report"));
+      assertPosition(overview(server, GAMMA).get("missionPosition"), "ended", "report", "01J0000000000000000000G006");
+      // a move after the end (Events applies no graph) is the position again
+      append(ledger, issued("01J0000000000000000000G007", "report", "assess"));
+      assertPosition(overview(server, GAMMA).get("missionPosition"), "at", "assess", "01J0000000000000000000G007");
+    }
+  }
+
+  /** US4: the position is the Mission ledger's alone; a Mission with work packages and no Mission ledger has none. */
+  @Test
+  void thePositionIsNeverDerivedFromTheWorkPackages() throws IOException {
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 2)
+        + Rows.status(Rows.id(9), "2026-09-01T11:00:00Z", "WP01", "claimed", "done"));
+    try (HttpHarness server = HttpHarness.start(built)) {
+      assertThat(overview(server, Rows.ALPHA_ID).get("missionPosition").isNull()).isTrue();
+      write(missionLedger(built, Rows.ALPHA_ID), issued("01J0000000000000000000G003", null, "assess").replace(GAMMA, Rows.ALPHA_ID));
+      JsonNode alpha = overview(server, Rows.ALPHA_ID);
+      assertPosition(alpha.get("missionPosition"), "at", "assess", "01J0000000000000000000G003");
+      assertThat(alpha.get("wpTotal").asInt()).isEqualTo(2);
+      // its history: the status log's Mission-level rows (none here), then the Mission ledger's
+      assertThat(eventIds(RouteSupport.tree(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history"))))
+          .containsExactly("01J0000000000000000000G003");
+    }
+  }
+
+  /** A partial last line is not yet written: neither served in the history nor taken as the position. */
+  @Test
+  void anUnterminatedLastLineIsNotYetWritten() throws IOException {
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+    String torn = issued("01J0000000000000000000G004", "assess", "report");
+    write(missionLedger(built, GAMMA), issued("01J0000000000000000000G003", null, "assess") + torn.substring(0, torn.length() - 1));
+    try (HttpHarness server = HttpHarness.start(built)) {
+      assertPosition(overview(server, GAMMA).get("missionPosition"), "at", "assess", "01J0000000000000000000G003");
+      assertThat(eventIds(RouteSupport.tree(server.get("/api/v1/missions/" + GAMMA + "/history"))))
+          .containsExactly("01J0000000000000000000G003");
+    }
+  }
+
+  /** A line of the Mission ledger that is no Mission-level row: the history is refused, and no position is served from part of it. */
+  @Test
+  void aMalformedMissionLedgerIsRefusedNotServedInPart() throws IOException {
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+    write(missionLedger(built, GAMMA), issued("01J0000000000000000000G003", null, "assess") + "not json\n");
+    try (HttpHarness server = HttpHarness.start(built)) {
+      assertThat(overview(server, GAMMA).get("missionPosition").isNull()).isTrue();
+      assertThat(built.handles().diagnostics()).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.LEDGER_UNPARSEABLE);
+      RouteSupport.assertProblem(server.get("/api/v1/missions/" + GAMMA + "/history"), 500, "ledger_unparseable", built);
+    }
+  }
+
+  private static JsonNode overview(HttpHarness server, String missionId) {
+    HttpHarness.Response response = server.get("/api/v1/missions/" + missionId);
+    assertThat(response.status()).as(new String(response.body(), StandardCharsets.UTF_8)).isEqualTo(200);
+    assertConforms("/missions/{missionId}", response);
+    return RouteSupport.tree(response);
+  }
+
+  private static void assertPosition(JsonNode position, String state, String step, String eventId) {
+    assertThat(position.get("state").asString()).isEqualTo(state);
+    assertThat(position.get("step").asString()).isEqualTo(step);
+    assertThat(position.get("event").asString()).isEqualTo("next");
+    assertThat(position.get("eventId").asString()).isEqualTo(eventId);
+    assertThat(position.get("at").asString()).isEqualTo("2026-09-02T10:00:00+00:00");
+  }
+
+  private static List<String> eventIds(JsonNode history) {
+    List<String> ids = new ArrayList<>();
+    history.get("records").forEach(record -> ids.add(record.get("eventId").asString()));
+    return ids;
+  }
+
+  private static void assertConforms(String path, HttpHarness.Response response) {
+    String text = new String(response.body(), StandardCharsets.UTF_8);
+    assertThat(CONTRACT.validate(CONTRACT.responseSchema(path, "200", "application/json"), text)).as(path).isEmpty();
+  }
+
+  private static Path missionLedger(FilesystemFixtureFactory.Built built, String missionId) throws IOException {
+    Path folder = Files.createDirectories(FilesystemFixtureFactory.storage(built.root()).resolve(missionId));
+    return folder.resolve("mission.events.jsonl");
+  }
+
+  private static void write(Path ledger, String text) throws IOException {
+    Files.writeString(ledger, text);
+  }
+
+  private static void append(Path ledger, String text) throws IOException {
+    Files.writeString(ledger, text, StandardOpenOption.APPEND);
+  }
+
+  private static String created(String id) {
+    return "{\"aggregate_id\": \"" + GAMMA + "\", \"event_id\": \"" + id + "\", \"event_type\": \"MissionCreated\", \"payload\": {\"definition\": "
+        + DEFINITION + ", \"mission_id\": \"" + GAMMA + "\"}, \"timestamp\": \"2026-09-02T10:00:00+00:00\"}\n";
+  }
+
+  private static String started(String id) {
+    return journal(id, "MissionRunStarted", "");
+  }
+
+  private static String answered(String id) {
+    return journal(id, "DecisionInputAnswered", ", \"answer\": \"yes\"");
+  }
+
+  private static String issued(String id, String from, String to) {
+    return journal(id, "NextStepIssued", ", \"event\": \"next\", \"from_step\": " + text(from) + ", \"step_id\": \"" + to + "\"");
+  }
+
+  private static String completed(String id, String from) {
+    return journal(id, "MissionRunCompleted", ", \"event\": \"next\", \"from_step\": " + text(from));
+  }
+
+  private static String journal(String id, String type, String members) {
+    return "{\"event_id\": \"" + id + "\", \"event_type\": \"" + type + "\", \"payload\": {\"definition\": " + DEFINITION + ", \"mission_id\": \""
+        + GAMMA + "\"" + members + "}, \"row_version\": 1, \"timestamp\": \"2026-09-02T10:00:00+00:00\"}\n";
+  }
+
+  private static String text(String value) {
+    return value == null ? "null" : "\"" + value + "\"";
+  }
+}

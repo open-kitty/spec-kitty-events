@@ -164,7 +164,7 @@ class ComparatorCompletenessTest {
 
   @Test
   void theMemberSetsAreTheDocumentedOnes() {
-    assertThat(servedMembers()).hasSize(9);
+    assertThat(servedMembers()).hasSize(10);
     Map<String, Object> shape = new LinkedHashMap<>();
     shape.put("overview", servedMembers());
     assertThat(shape).containsKey("overview");

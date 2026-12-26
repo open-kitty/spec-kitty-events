@@ -3,6 +3,13 @@ package org.speckitty.missionstatus.adapter.out.filesystem;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Supplier;
+import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
+import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
+import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault.Kind;
+import org.speckitty.missionstatus.domain.model.TailClassification;
+import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerEnd;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerRead;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
@@ -17,7 +24,8 @@ import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
  * {@link SourceFault} that names its kind and never a path.
  *
  * <p>A Mission's status log is {@code <storage>/<missionId>/status.events.jsonl} ({@code LedgerLayout}), the place the write service keeps
- * it; nothing else decides where it is read, and nothing of Core's layout is read ({@code kitty-specs/}, {@code meta.json}, a checkout).
+ * it, and its own ledger of Mission-level rows {@code <storage>/<missionId>/mission.events.jsonl} beside it (spec-kitty-events#402): a
+ * Mission is a folder that holds either, one without work packages having only the second, and its status log then reads as empty; nothing else decides where it is read, and nothing of Core's layout is read ({@code kitty-specs/}, {@code meta.json}, a checkout).
  * The cost of a {@link #stampLedger stamp} is the folder check plus one stat and a backward scan of the final physical lines (bounded by
  * the length of the last line, not by the size of the ledger; a ledger that is one enormous line is scanned whole).
  *
@@ -68,28 +76,75 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
     return listing.missionIds().stream().map(MissionRef::new).toList();
   }
 
+  /** The stamp of the Mission: its status log's and its own ledger's (spec-kitty-events#402), so it changes when either changes. */
   @Override
   public LedgerStamp stampLedger(MissionRef ref) {
-    return ledger.stamp(ledgerPath(ref));
+    return ledgerEnd(ref).stamp();
   }
 
   @Override
   public LedgerEnd ledgerEnd(MissionRef ref) {
-    return ledger.end(ledgerPath(ref));
+    Path folder = listing.missionDir(ref.missionId());
+    Optional<LedgerEnd> own = optional(() -> ledger.end(folder.resolve(LedgerLayout.MISSION_LEDGER)));
+    Optional<LedgerEnd> status = optional(() -> ledger.end(folder.resolve(FilesystemMissionEventSourceLedger.FILE)));
+    if (status.isEmpty() && own.isEmpty()) {
+      throw new SourceFault(Kind.VANISHED);
+    }
+    // the status log's parts first, then the Mission ledger's: one flat identity that changes when either ledger does
+    List<Object> parts = new java.util.ArrayList<>(status.map(end -> end.stamp().parts()).orElse(List.of(ABSENT)));
+    parts.addAll(own.map(end -> end.stamp().parts()).orElse(List.of(ABSENT)));
+    LedgerStamp stamp = new LedgerStamp(parts);
+    return status.map(end -> new LedgerEnd(end.offset(), end.invariant(), stamp)).orElseGet(() -> new LedgerEnd(0, EMPTY.invariant(), stamp));
   }
 
   @Override
   public LedgerRead readLedger(MissionRef ref, LedgerStamp stamp) {
-    return ledger.read(ledgerPath(ref));
+    Path folder = listing.missionDir(ref.missionId());
+    return readOrEmpty(folder, () -> ledger.read(folder.resolve(FilesystemMissionEventSourceLedger.FILE)),
+        () -> new LedgerRead(List.of(), TailClassification.NONE));
   }
 
   @Override
   public LedgerWindow readLedgerFrom(MissionRef ref, long offset) {
-    return ledger.window(ledgerPath(ref), offset);
+    Path folder = listing.missionDir(ref.missionId());
+    return readOrEmpty(folder, () -> ledger.window(folder.resolve(FilesystemMissionEventSourceLedger.FILE), offset),
+        () -> new LedgerWindow(0, offset == 0, EMPTY.invariant(), List.of(), TailClassification.NONE));
   }
 
-  /** The status log in the folder of the Mission the reference names. */
-  private Path ledgerPath(MissionRef ref) {
-    return listing.missionDir(ref.missionId()).resolve(FilesystemMissionEventSourceLedger.FILE);
+  /** The Mission's own ledger (spec-kitty-events#402), read whole; empty when the Mission has none. */
+  @Override
+  public LedgerRead readMissionLedger(MissionRef ref) {
+    Path folder = listing.missionDir(ref.missionId());
+    return optional(() -> ledger.read(folder.resolve(LedgerLayout.MISSION_LEDGER))).orElseGet(() -> new LedgerRead(List.of(),
+        TailClassification.NONE));
   }
+
+  /** The status log's read, or {@code empty} for a Mission that holds only its own ledger; a Mission with neither has vanished. */
+  private <T> T readOrEmpty(Path folder, Supplier<T> read, Supplier<T> empty) {
+    Optional<T> value = optional(read);
+    if (value.isPresent()) {
+      return value.get();
+    }
+    if (optional(() -> ledger.end(folder.resolve(LedgerLayout.MISSION_LEDGER))).isEmpty()) {
+      throw new SourceFault(Kind.VANISHED);
+    }
+    return empty.get();
+  }
+
+  /** The value, or empty when the file it reads is absent ({@link Kind#VANISHED}); every other fault is passed on. */
+  private static <T> Optional<T> optional(Supplier<T> read) {
+    try {
+      return Optional.of(read.get());
+    } catch (SourceFault fault) {
+      if (fault.kind() == Kind.VANISHED) {
+        return Optional.empty();
+      }
+      throw fault;
+    }
+  }
+
+  /** The stamp part of a ledger the Mission does not hold. */
+  private static final String ABSENT = "absent";
+
+  private static final StreamCursor EMPTY = StreamCursor.start();
 }

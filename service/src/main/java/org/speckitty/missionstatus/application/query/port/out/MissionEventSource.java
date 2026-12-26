@@ -18,7 +18,9 @@ public interface MissionEventSource {
 
   /**
    * Every Mission whose ledger the configured storage holds (spec-kitty-events#418): each folder named by a Mission id that holds a status
-   * ledger, sorted by the source in id order. No {@code meta.json} is read and no {@code kitty-specs/} is listed.
+   * ledger or the Mission's own ledger of Mission-level rows (spec-kitty-events#402), sorted by the source in id order. No {@code meta.json}
+   * is read and no {@code kitty-specs/} is listed. A Mission that holds only its own ledger has a status log with no row: the operations
+   * below read it as empty, and its stamp changes when either ledger does.
    */
   List<MissionRef> listMissions();
 
@@ -36,4 +38,12 @@ public interface MissionEventSource {
 
   /** The ledger from a byte offset on. */
   LedgerWindow readLedgerFrom(MissionRef ref, long offset);
+
+  /**
+   * The Mission's own ledger of Mission-level rows (spec-kitty-events#402), whole and decoded, with what follows its last newline; empty
+   * when the Mission has none. A source without Mission ledgers keeps this default.
+   */
+  default LedgerRead readMissionLedger(MissionRef ref) {
+    return new LedgerRead(java.util.List.of(), org.speckitty.missionstatus.domain.model.TailClassification.NONE);
+  }
 }

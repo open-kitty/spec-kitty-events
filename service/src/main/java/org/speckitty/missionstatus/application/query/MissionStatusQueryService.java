@@ -35,6 +35,7 @@ import org.speckitty.missionstatus.domain.model.LineKind;
 import org.speckitty.missionstatus.domain.model.MalformedReason;
 import org.speckitty.missionstatus.domain.model.MissionEvent;
 import org.speckitty.missionstatus.domain.model.MissionId;
+import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.TailClassification;
 import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
@@ -247,9 +248,37 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         events.add(mission.event());
       }
     }
+    events.addAll(missionLedgerRows(resolved));
     // Each value is redacted on its own (a secret-shaped text is served as null): one such value does not refuse the whole history.
     RecordProjection projection = new RecordProjection(new Projector(leaks));
     return events.stream().map(projection::missionEvent).toList();
+  }
+
+  /**
+   * The rows of the Mission's own ledger (spec-kitty-events#402), as recorded and in ledger order. It is refused as the status log is: a line
+   * that is no Mission-level row ({@code ledger_unparseable}), or a ledger that cannot be read; an unterminated last line is not yet written
+   * and is not served. A Mission with no own ledger has none.
+   */
+  private List<MissionEvent> missionLedgerRows(Resolved resolved) {
+    LedgerRead read;
+    try {
+      read = source.readMissionLedger(resolved.ref());
+    } catch (SourceFault fault) {
+      throw switch (fault.kind()) {
+        case VANISHED -> new MissionHistoryNotFound();
+        case DIR_UNREADABLE -> refuse(DiagnosticCode.MISSION_DIR_UNREADABLE, resolved.mid8(), null);
+        case PATH_REFUSED, LEDGER_UNREADABLE -> refuse(DiagnosticCode.LEDGER_UNREADABLE, resolved.mid8(), null);
+      };
+    }
+    List<MissionEvent> rows = new ArrayList<>();
+    for (LedgerLine line : read.lines()) {
+      switch (line.kind()) {
+        case LineKind.Mission mission -> rows.add(mission.event());
+        case LineKind.Blank blank -> { }
+        default -> throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8(), (int) Math.min(line.lineNumber(), Integer.MAX_VALUE));
+      }
+    }
+    return rows;
   }
 
   /**
@@ -482,8 +511,62 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
 
   /** The overview of a Mission, its identity checked against the rows the ledger names. */
   private MissionOverview overviewOf(Resolved resolved) {
-    ProjectionCache.Entry entry = ledger(resolved.ref(), resolved.missionId(), resolved.mid8());
-    return OverviewDeriver.derive(resolved.missionId(), entry.ledger(), entry.view());
+    Stamped stamped = ledger(resolved.ref(), resolved.missionId(), resolved.mid8());
+    MissionPosition position = position(resolved, stamped.stamp());
+    return OverviewDeriver.derive(resolved.missionId(), stamped.entry().ledger(), stamped.entry().view(), position);
+  }
+
+  /** The overview's entry for the status log, and the stamp it was read under (null when the stamp could not be taken). */
+  private record Stamped(LedgerStamp stamp, ProjectionCache.Entry entry) {}
+
+  /**
+   * The position the Mission's own ledger records (spec-kitty-events#402), projected for serving: its last position-moving row's, as
+   * written, kept under the Mission's stamp (which changes with either ledger), so an unchanged Mission is not read again for it. Nothing of
+   * the work packages is read for it. A ledger that cannot be read, or holds a line that is no row or a move that cannot be read, has no
+   * position to serve: null, with one diagnostic, never a position from part of it.
+   */
+  private MissionPosition position(Resolved resolved, LedgerStamp stamp) {
+    if (stamp != null) {
+      Optional<Optional<MissionPosition>> kept = cache.position(resolved.ref(), stamp);
+      if (kept.isPresent()) {
+        return kept.get().orElse(null);
+      }
+    }
+    MissionPosition position;
+    try {
+      position = projectedPosition(recordedPosition(source.readMissionLedger(resolved.ref()).lines()), resolved.mid8());
+    } catch (SourceFault fault) {
+      note(DiagnosticCode.LEDGER_UNREADABLE, resolved.mid8());
+      return null;
+    } catch (IllegalArgumentException unreadable) {
+      note(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8());
+      return null;
+    }
+    return stamp == null ? position : cache.positioned(resolved.ref(), stamp, position);
+  }
+
+  /** The last position-moving row's position, in ledger order; an unterminated last line is not yet written and is not among the lines. */
+  private static MissionPosition recordedPosition(List<LedgerLine> lines) {
+    MissionPosition held = null;
+    for (LedgerLine line : lines) {
+      switch (line.kind()) {
+        case LineKind.Mission mission -> held = MissionPosition.of(mission.event().row()).orElse(held);
+        case LineKind.Blank blank -> { }
+        default -> throw new IllegalArgumentException("a line of the Mission ledger is no Mission-level row");
+      }
+    }
+    return held;
+  }
+
+  /** The position's text, each value served clean or as null (a value shaped like a host path, an address or a secret is not served). */
+  private MissionPosition projectedPosition(MissionPosition position, String mid8) {
+    if (position == null) {
+      return null;
+    }
+    Projector projector = new Projector(leaks);
+    String eventId = projector.strict(position.eventId(), "missionPosition.eventId", true, EVENT_ID);
+    return new MissionPosition(position.state(), projector.strict(position.step(), "missionPosition.step", true),
+        projector.strict(position.event(), "missionPosition.event", true), eventId, projector.strict(position.at(), "missionPosition.at", true));
   }
 
   /** The ledger of a listed Mission holds a row of another Mission: it is left out (one diagnostic is written). */
@@ -510,8 +593,8 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
    * read log is reduced and its record members projected once per stamp; an Events 12 log is judged once per stamp, and its diagnostic is
    * written once, when it is judged. An unreadable log is answered as such and never kept, so it is tried again on the next call.
    */
-  private ProjectionCache.Entry ledger(MissionRef ref, MissionId id, String mid8) {
-    LedgerStamp stamp;
+  private Stamped ledger(MissionRef ref, MissionId id, String mid8) {
+    LedgerStamp stamp = null;
     LedgerRead read;
     try {
       stamp = source.stampLedger(ref);
@@ -521,7 +604,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         if (cache.tornBefore(ref, stamp)) {
           note(DiagnosticCode.LEDGER_TORN_TAIL, mid8);
         }
-        return hit.get();
+        return new Stamped(stamp, hit.get());
       }
       read = source.readLedger(ref, stamp);
       // the Missions its rows name, so that a scoped route on the unchanged log does not read it again (#404); they must be this one (#418)
@@ -534,7 +617,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       // (PATH_REFUSED, left out by the listing)
       if (fault.kind() == SourceFault.Kind.LEDGER_UNREADABLE) {
         note(DiagnosticCode.LEDGER_UNREADABLE, mid8);
-        return new ProjectionCache.Entry(LedgerState.UNREADABLE, null);
+        return new Stamped(null, new ProjectionCache.Entry(LedgerState.UNREADABLE, null));
       }
       throw fault;
     }
@@ -544,7 +627,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       if (malformed.reason() == MalformedReason.EVENTS_12) {
         // the Mission is listed by its identity and says why nothing of its log is served; the listing stays whole
         diagnostics.accept(new Diagnostic(DiagnosticCode.EVENTS_12_LOG, mid8, lineOf(malformed.reason(), malformed.lineNumber())));
-        return cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.EVENTS_12, null));
+        return new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.EVENTS_12, null)));
       }
       throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, lineOf(malformed.reason(), malformed.lineNumber()));
     }
@@ -552,7 +635,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     // tail that persists under an unchanged stamp was reported above
     StatusSnapshot snapshot = cache.reduce(read.lines());
     RecordView view = projected(OverviewDeriver.view(snapshot, ProjectionCache.cursorOf(read.lines())), mid8);
-    return cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, view));
+    return new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, view)));
   }
 
   /** A ledger whose rows name another Mission than the folder's id is no ledger of this Mission: one diagnostic, then {@link Mismatch}. */

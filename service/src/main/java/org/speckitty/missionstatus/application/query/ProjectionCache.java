@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
+import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.LedgerLine;
@@ -43,6 +44,9 @@ final class ProjectionCache {
   /** Whether a log is an Events 12 log, judged under a stamp without its record being kept (a stream connect). */
   private record Verdict(LedgerStamp stamp, boolean events12) {}
 
+  /** The position a Mission's own ledger records (null: none), read under a stamp (spec-kitty-events#402). */
+  private record Positioned(LedgerStamp stamp, MissionPosition position) {}
+
   /** The Missions a log's rows name ({@code mission_id}), judged under a stamp: whose ledger it is (spec-kitty-events#404). */
   private record Named(LedgerStamp stamp, Set<String> missionIds) {}
 
@@ -50,6 +54,7 @@ final class ProjectionCache {
   private final Map<MissionRef, Keyed> entries = new ConcurrentHashMap<>();
   private final Map<MissionRef, Verdict> verdicts = new ConcurrentHashMap<>();
   private final Map<MissionRef, Named> named = new ConcurrentHashMap<>();
+  private final Map<MissionRef, Positioned> positions = new ConcurrentHashMap<>();
 
   /** The stamp under which a read of the Mission's log last saw a torn tail (an unterminated last line that is not whitespace). */
   private final Map<MissionRef, LedgerStamp> torn = new ConcurrentHashMap<>();
@@ -152,8 +157,21 @@ final class ProjectionCache {
     return stamp.equals(torn.put(ref, stamp));
   }
 
+  /** The Mission's recorded position kept under this stamp (an empty inner value: none recorded); empty when none is kept for it. */
+  Optional<Optional<MissionPosition>> position(MissionRef ref, LedgerStamp stamp) {
+    Positioned kept = positions.get(ref);
+    return kept != null && kept.stamp().equals(stamp) ? Optional.of(Optional.ofNullable(kept.position())) : Optional.empty();
+  }
+
+  /** Keeps the position read under the stamp (null: none recorded) and returns it. */
+  MissionPosition positioned(MissionRef ref, LedgerStamp stamp, MissionPosition position) {
+    positions.put(ref, new Positioned(stamp, position));
+    return position;
+  }
+
   /** Forgets every Mission that is not in the set. */
   void retainOnly(Set<MissionRef> live) {
+    positions.keySet().retainAll(live);
     entries.keySet().retainAll(live);
     verdicts.keySet().retainAll(live);
     named.keySet().retainAll(live);

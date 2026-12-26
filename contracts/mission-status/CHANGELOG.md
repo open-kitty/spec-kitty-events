@@ -5,6 +5,24 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.1-SNAPSHOT
 
+### The Mission's own ledger: history and position (#402)
+
+By the Operator's rulings of 25 December 2026 for #402 (Events is a ledger: factual projections only).
+Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of the closed `MissionOverview`:
+
+- **`MissionHead.missionPosition` (new, required, nullable), schema `MissionPosition` (new):**
+  `{state: at|ended, step, event, eventId, at}` from the last `NextStepIssued` (at its `step_id`) or
+  `MissionRunCompleted` (ended, from its `from_step`) of the Mission's own ledger
+  `<storage>/<missionId>/mission.events.jsonl`, as written; null when none is recorded or that ledger cannot
+  be read. Served on `GET /missions` items and `GET /missions/{missionId}`; nothing else is folded, and no
+  work-package state is read for it.
+- **`GET /missions/{missionId}/history`** serves the Mission ledger's rows after the status log's Mission-level
+  rows, as recorded and in ledger order.
+- **A Mission is a storage folder that holds either ledger:** one recorded only through its own ledger is
+  listed and served, its status log read as empty.
+- **Not yet:** `GET /events` does not carry the Mission ledger's rows. A stream cursor is a position in one
+  log, so carrying a second ledger is a cursor decision, left open.
+
 ### Ledgers addressed by `mission_id` in the service's own storage; #411 members; value redaction (#418, #411)
 
 [spec-kitty-events#418](https://github.com/open-kitty/spec-kitty-events/issues/418) and

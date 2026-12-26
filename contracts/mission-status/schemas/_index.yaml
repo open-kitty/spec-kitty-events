@@ -22,6 +22,7 @@ files:
   - MissionLevelEvent.yaml
   - MissionOverview.yaml
   - MissionOverviewPage.yaml
+  - MissionPosition.yaml
   - OperationalFactEvent.yaml
   - OperationalFactRecordHead.yaml
   - PageCursorRefusal.yaml

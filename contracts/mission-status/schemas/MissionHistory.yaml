@@ -1,7 +1,8 @@
 title: MissionHistory
 description: >-
   The Mission-level records of one Mission: every Mission-level row of its status log, as recorded and
-  in the order of the log. Events does not fold, deduplicate, rank or interpret them, and serves no
+  in the order of the log, then every row of the Mission's own ledger of Mission-level rows
+  (spec-kitty-events#402), as recorded and in ledger order. Events does not fold, deduplicate, rank or interpret them, and serves no
   status derived from them. The dates Core keeps only in meta.json (accepted, merged, discarded) are not
   records and are not here.
 type: object

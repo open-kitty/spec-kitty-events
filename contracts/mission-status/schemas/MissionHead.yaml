@@ -37,6 +37,7 @@ required:
   - lastTransitionEventId
   - transitionCount
   - streamCursor
+  - missionPosition
 properties:
   missionId:
     $ref: MissionId.yaml
@@ -155,3 +156,19 @@ properties:
     x-source:
       path: src/specify_cli/status/tail_reader.py
       symbol: TailCursor
+  missionPosition:
+    oneOf:
+      - $ref: MissionPosition.yaml
+      - type: 'null'
+    description: >-
+      Where the Mission's own ledger of Mission-level rows records it (spec-kitty-events#402): the
+      position its last NextStepIssued or MissionRunCompleted records, as written; null when no such
+      row is recorded, or when that ledger cannot be read (a diagnostic is written). It is read from
+      the Mission's ledger, not the status log, so it is served whatever ledger says, and it never
+      reflects the work packages: a Mission whose work packages are all done keeps its position until a
+      Mission-level row moves it.
+    x-derived:
+      rule: The last row of the Mission's ledger whose event_type is NextStepIssued or MissionRunCompleted, in ledger order.
+      inputs:
+        - path: src/spec_kitty_events/mission_next.py
+          symbol: NextStepIssuedPayload
