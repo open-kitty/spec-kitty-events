@@ -12,12 +12,17 @@ the protocol and writes one TransitionUnitRequest (#436): a transition carrying 
 claim recorded by its annotation, under an Idempotency-Key. The service mints both rows' ids and answers them in the
 DurabilityAck; the retry under the same key is answered byte for byte as the first write and appends nothing
 (FR-037), the key reused for another request is refused IDEMPOTENCY_KEY_REUSED, and an annotation releasing the claim
-sends its members as null, which the client must send, not drop (a null clear). It then stops the service. The read probe
+sends its members as null, which the client must send, not drop (a null clear). Through the Mission route (#436, FR-004),
+it then writes two typed Mission-level rows (a first NextStepIssued and a FollowUpRecorded pull request) under a key: its
+retry is answered byte for byte and appends nothing, the key reused for other rows is refused, a further unkeyed row is
+appended, and a retired type (MissionNextInvoked) is no row the client builds. It then stops the service. The read probe
 (#434: the read service runs beside the write service on the same root and storage) reads its endpoint file, which has
 the write service's keys and the contract and storage it bound, is refused without the token the client sends from
 that file, checks the handshake and the health, lists the Mission with that row as its latest transition, reads the
 Mission and the work package by their ids alone (#418: no location parameter), finds the row in the work package's
-history with the members #411 serves, and stops the service. Each
+history with the members #411 serves, reads the Mission's position and history from its own ledger, and stops the
+service; every line of that ledger then reads as a StoredMissionRow, keyed and unkeyed, and is written back by the
+client as the same JCS bytes (FR-006, SC-010). Each
 probe also decodes an answer carrying an enum value the client does not know: a WriteRefusal code, an open enum
 (x-enum-open), is kept as written (the _missing_ of the template change); a Mission's ledger state, a closed enum, is
 refused (FR-039, #436). Exit 0 when every probe answers as expected, 1 when one does not.
@@ -33,6 +38,7 @@ import sys
 SEEDED = "00000000000000000000000001"
 ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 KEY = "python-client-check.claim-1"
+MISSION_KEY = "python-client-check.advance-1"
 # The definition both rows are made under, as check.sh seeds it.
 DEFINITION = {
     "lifecycle_id": "python-client-check",
@@ -193,13 +199,106 @@ def write(endpoint_file: str, mission_id: str) -> None:
             len(released.event_ids) == 1 and released.event_ids[0] > ack.event_ids[1],
             f"the release was acknowledged as {released.event_ids}",
         )
+        mission_ids = mission_rows(client, api_client, mission_id)
     stop(endpoint, WRITE_PROTOCOL)
     print(
         f"write probe: handshake, health, one transition with its definition and its claim annotation, minted"
         f" {ack.event_ids}, its retry under the same Idempotency-Key answered byte for byte and appended nothing, the"
-        " key reused for another request refused 422, the claim released with null members, and shutdown answered;"
-        " an unknown refusal code is kept as written"
+        " key reused for another request refused 422, the claim released with null members; Mission rows"
+        f" {mission_ids} written, their keyed retry answered byte for byte, the key reused refused 422, MissionNextInvoked"
+        " no row; shutdown answered; an unknown refusal code is kept as written"
     )
+
+
+def mission_row(mission_id: str, event_type: str, payload: dict[str, object]) -> dict[str, object]:
+    """A Mission-level row (FR-004): the envelope and the typed payload of its variant; no event_id, which the service mints."""
+    return {
+        "event_type": event_type,
+        "mission_id": mission_id,
+        "at": "2026-11-07T10:10:00+00:00",
+        "definition": {"definition_ref": "python-client-check", "revision": "sha256:0"},
+        "payload": payload,
+    }
+
+
+ACTOR = {"actor_id": "python-client-check", "actor_type": "service"}
+
+
+def mission_rows(client, api_client, mission_id: str) -> list[str]:
+    """The Mission route through the generated client (#436): typed rows, a keyed retry, a reused key, an unkeyed row."""
+    from openkitty_events_mission_write_client.models.durability_ack import DurabilityAck
+    from openkitty_events_mission_write_client.models.mission_row import MissionRow
+    from openkitty_events_mission_write_client.models.mission_rows_request import MissionRowsRequest
+    from openkitty_events_mission_write_client.models.write_refusal import WriteRefusal
+
+    issued = mission_row(
+        mission_id,
+        "NextStepIssued",
+        {
+            "run_id": "run-1",
+            "step_id": "assess",
+            "agent_id": "python-client-check",
+            "actor": ACTOR,
+            "from_step": None,
+            "event": "next",
+        },
+    )
+    follow_up = mission_row(
+        mission_id,
+        "FollowUpRecorded",
+        {
+            "follow_up_type": "pr",
+            "pr_number": 441,
+            "mission_slug": "python-client-check",
+            "recorded_by": "python-client-check",
+            "recorded_at": "2026-11-07T10:10:00+00:00",
+        },
+    )
+    request = MissionRowsRequest.from_dict(
+        {"rows": [issued, follow_up], "context": {"actor": "python-client-check"}}
+    )
+    check(
+        request.to_dict()["rows"] == [issued, follow_up],
+        f"the client changed the rows it sends: {request.to_dict()['rows']}",
+    )
+    missions = client.MissionsApi(api_client)
+    first = missions.record_mission_rows_without_preload_content(
+        mission_id, WRITE_PROTOCOL, request, idempotency_key=MISSION_KEY
+    )
+    check(first.status == 201, f"the Mission write answered {first.status}: {first.data!r}")
+    ids = DurabilityAck.from_json(first.data.decode("utf-8")).event_ids
+    check(len(ids) == 2 and ids[0] < ids[1], f"the Mission rows were acknowledged as {ids}")
+    again = missions.record_mission_rows_without_preload_content(
+        mission_id, WRITE_PROTOCOL, request, idempotency_key=MISSION_KEY
+    )
+    check(
+        again.status == 201 and again.data == first.data,
+        f"the Mission retry answered {again.status}: {again.data!r}, not {first.data!r}",
+    )
+    other = MissionRowsRequest.from_dict(
+        {"rows": [follow_up], "context": {"actor": "python-client-check"}}
+    )
+    try:
+        missions.record_mission_rows(mission_id, WRITE_PROTOCOL, other, idempotency_key=MISSION_KEY)
+        check(False, "a reused Idempotency-Key with other Mission rows was acknowledged")
+    except client.ApiException as refused:
+        check(refused.status == 422, f"the reused Mission key answered {refused.status}")
+        check(
+            WriteRefusal.from_json(refused.body).code == "IDEMPOTENCY_KEY_REUSED",
+            f"the Mission refusal reads {refused.body}",
+        )
+    unkeyed = missions.record_mission_rows(mission_id, WRITE_PROTOCOL, other)
+    check(
+        len(unkeyed.event_ids) == 1 and unkeyed.event_ids[0] > ids[1],
+        f"the unkeyed row was acknowledged as {unkeyed.event_ids}",
+    )
+    # FR-047: MissionNextInvoked is retired; the client builds no such row.
+    try:
+        MissionRow.from_dict(dict(issued, event_type="MissionNextInvoked"))
+        check(False, "the client built a MissionNextInvoked row")
+    except ValueError:
+        pass
+    return ids + unkeyed.event_ids
 
 
 # The keys both services' endpoint files carry (#434), so one reader parses both.
@@ -248,6 +347,7 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         one = missions.get_mission(mission_id)
         work_package = missions.get_work_package(mission_id, "WP01")
         history = missions.get_work_package_history(mission_id, "WP01")
+        mission_history = missions.get_mission_history(mission_id)
     stop(endpoint, None)
 
     listed = {mission.mission_id: mission for mission in page.items}
@@ -302,12 +402,42 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         f"the written row's definition reads {served}",
     )
     check(history.anomalies == [], f"the history reports anomalies: {history.anomalies}")
+
+    # The Mission's own ledger (#436): the position the written NextStepIssued records, its three rows in the history,
+    # and each stored line read and written back by the generated client as the same JCS bytes.
+    position = one.mission_position
+    check(
+        position is not None and position.state == "at" and position.step == "assess",
+        f"the Mission's position reads {position}",
+    )
+    served = [record.event_id for record in mission_history.records]
+    check(len(served) == 3, f"the Mission's history holds {served}")
+    stored_round_trip(os.path.join(storage_dir, mission_id, "mission.events.jsonl"), served)
     print(
         f"status probe: the endpoint has both services' keys, a call without the token is refused 401, handshake and"
         f" health; Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
-        " read by its id, and WP01's history holds the row with its definition and executionMode; an unknown ledger"
-        " state is refused (a closed enum); shutdown answered"
+        " read by its id, and WP01's history holds the row with its definition and executionMode; the Mission's"
+        " position and history read from its own ledger, whose stored rows round-trip through StoredMissionRow; an"
+        " unknown ledger state is refused (a closed enum); shutdown answered"
     )
+
+
+def stored_round_trip(ledger: str, served: list[str]) -> None:
+    """Every stored Mission row reads as a StoredMissionRow and is written back unchanged (FR-006, SC-010)."""
+    from openkitty_events_mission_write_client.models.stored_mission_row import StoredMissionRow
+
+    with open(ledger, encoding="utf-8") as handle:
+        lines = [line for line in handle.read().split("\n") if line]
+    check([json.loads(line)["event_id"] for line in lines] == served, f"the ledger holds {lines}")
+    keyed = 0
+    for line in lines:
+        stored = StoredMissionRow.from_json(line)
+        written = json.dumps(
+            stored.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+        check(written == line, f"the stored row {line} is written back as {written}")
+        keyed += stored.idempotency_key is not None
+    check(keyed == 2, f"{keyed} of the stored rows carry the key, not 2")
 
 
 def main(argv: list[str]) -> None:

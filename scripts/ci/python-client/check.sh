@@ -16,10 +16,12 @@
 # (kitty-events/, #418), which holds one Mission. Each service is checked and stopped through the launch client (#436). Against
 # the write service, one transition with its definition and its claim annotation is
 # written under an Idempotency-Key, its retry is answered byte for byte and appends nothing, a reuse of the key for
-# another request is refused, and the claim is released with null members (#436); against the
+# another request is refused, and the claim is released with null members (#436); typed Mission-level rows are written
+# through the Mission route under a key, retried byte for byte, refused under a reused key and appended unkeyed (#436); against the
 # read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
-# wrote is read back from the work package's history, a call without the read service's token is refused, and the
-# service is stopped.
+# wrote is read back from the work package's history, the Mission's position and history are read from its own ledger,
+# whose stored rows round-trip through the generated StoredMissionRow, a call without the read service's token is
+# refused, and the service is stopped.
 # Exit 0 when every probe answers as expected; 1 when one does not; 2 when the check could not run.
 set -euo pipefail
 
