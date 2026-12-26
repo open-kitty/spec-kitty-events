@@ -80,3 +80,15 @@ Answer: mission.events.jsonl (Recommended)
 Question: Your ruling: every row carries `definition`, Mission-level rows included. None of these 14 carries it today; adding it makes each a new .v2 type (ADR 0001), as with the seven. Apply it?
 Answer: Yes, all become .v2 (Recommended)
 ```
+
+## 7. The two decision kinds with no Events type (26 Dec, about 11:30 UTC)
+
+`DecisionPointDeferred` and `DecisionPointCanceled` were found to have no model, schema or v1. Core emitted deferral and cancellation as `DecisionPointResolved` with a `terminal_outcome`.
+
+```text
+Question: #402/#427: DecisionPointDeferred and DecisionPointCanceled are not Events types — no model, no schema, no v1; the registry lists them as kinds with no emitter, and Core (main d6be4e70) emits only Opened and Resolved, with deferral/cancellation travelling as DecisionPointResolved + terminal_outcome. Your earlier ruling put all 14 types (incl. these two) in #402. What should #402 do with them?
+Options offered: "Drop them (Recommended)" | "Accept via resolved" | "Define new v2 types" — Mint decision.deferred.v2 and decision.canceled.v2 with new payload shapes; someone (Core S1b) must specify the shape first.
+Answer: Define new v2 types
+```
+
+**Relayed, not seen first-hand here.** Core S1b reports a further ruling the Operator gave first-hand in S1b's own session: "One form: own rows". Deferral and cancellation are their own rows, and `decision.resolved.v2` means resolved only. S1b supplied the payload shape; it is implemented in `cf96e30`.
