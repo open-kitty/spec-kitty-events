@@ -600,7 +600,7 @@ TOKEN="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"
 # The token goes in on stdin as a curl config, so it never appears in the process list.
 printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" | curl -sS --config - -X POST \
   "http://127.0.0.1:$PORT/api/v1/missions/$MISSION_ID/status-log-repairs" \
-  -H "Spec-Kitty-Write-Protocol: 1" \
+  -H "Spec-Kitty-Write-Protocol: 2" \
   -H "Content-Type: application/json" \
   -d '{"context": {"actor": "<your-actor>"}}'
 unset TOKEN

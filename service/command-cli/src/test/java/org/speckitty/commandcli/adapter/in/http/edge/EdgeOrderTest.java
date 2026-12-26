@@ -81,7 +81,7 @@ class EdgeOrderTest {
     List<String> headers = new ArrayList<>();
     headers.add(c.badHost() ? "Host: evil.example:" + server.port() : server.host());
     headers.add(c.badToken() ? "Authorization: Bearer not-the-token" : server.bearer());
-    headers.add(c.badProtocol() ? "Spec-Kitty-Write-Protocol: 2" : "Spec-Kitty-Write-Protocol: 1");
+    headers.add(c.badProtocol() ? "Spec-Kitty-Write-Protocol: 1" : "Spec-Kitty-Write-Protocol: 2");
     headers.add("Content-Type: application/json");
     String body = c.oversized() ? "{\"pad\":\"" + "x".repeat(BodySizeFilter.MAX_BYTES) + "\"}" : "{}";
 
@@ -115,7 +115,7 @@ class EdgeOrderTest {
   @MethodSource("badTokens")
   void everyOperationAndUnknownPathNeedsTheToken(String name, String[] tokenHeaders) {
     for (String target : List.of("GET /api/v1/handshake", "GET /api/v1/health", "POST /api/v1/shutdown", "POST " + WRITE, "POST " + REPAIR, "GET /api/v1/nowhere-at-all")) {
-      List<String> headers = new ArrayList<>(List.of(server.host(), "Spec-Kitty-Write-Protocol: 1"));
+      List<String> headers = new ArrayList<>(List.of(server.host(), "Spec-Kitty-Write-Protocol: 2"));
       for (String header : tokenHeaders) {
         headers.add(header.formatted(server.token.reveal()));
       }
@@ -127,7 +127,8 @@ class EdgeOrderTest {
   }
 
   static Stream<String> badProtocols() {
-    return Stream.of("", "0", "2", "01", "+1", "1.0", "one", "1, 1");
+    // "1": the protocol major before the Events 13 wire (spec-kitty-events#436, FR-052) is refused, as is every other value but 2.
+    return Stream.of("", "0", "1", "3", "02", "+2", "2.0", "two", "2, 2");
   }
 
   @ParameterizedTest(name = "protocol ''{0}''")
@@ -139,7 +140,7 @@ class EdgeOrderTest {
       assertThat(reply.status()).as(target).isEqualTo(400);
       JsonNode problem = JSON.readTree(reply.body());
       assertThat(problem.get("code").asString()).isEqualTo("PROTOCOL_VERSION_UNSUPPORTED");
-      assertThat(problem.get("detail").asString()).isEqualTo("Supported protocol versions: 1.");
+      assertThat(problem.get("detail").asString()).isEqualTo("Supported protocol versions: 2.");
     }
   }
 
@@ -147,7 +148,7 @@ class EdgeOrderTest {
   void aMissingOrRepeatedProtocolHeaderIsRefused() {
     RawClient.Reply missing = server.request("POST /api/v1/shutdown HTTP/1.1", "", server.host(), server.bearer());
     RawClient.Reply twice =
-        server.request("POST /api/v1/shutdown HTTP/1.1", "", server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 1", "Spec-Kitty-Write-Protocol: 1");
+        server.request("POST /api/v1/shutdown HTTP/1.1", "", server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 2", "Spec-Kitty-Write-Protocol: 2");
     assertThat(missing.status()).isEqualTo(400);
     assertThat(twice.status()).isEqualTo(400);
   }
@@ -167,7 +168,7 @@ class EdgeOrderTest {
             .append(server.host())
             .append("\r\n")
             .append(server.bearer())
-            .append("\r\nSpec-Kitty-Write-Protocol: 1\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n");
+            .append("\r\nSpec-Kitty-Write-Protocol: 2\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n");
     int chunk = 64 * 1024;
     for (int sent = 0; sent <= BodySizeFilter.MAX_BYTES; sent += chunk) {
       request.append(Integer.toHexString(chunk)).append("\r\n").append("x".repeat(chunk)).append("\r\n");

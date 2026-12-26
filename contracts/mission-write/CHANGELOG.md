@@ -5,6 +5,14 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### The write protocol's major is `2` (#436)
+
+**Breaking.** The `Spec-Kitty-Write-Protocol` header's major moves from `1` to `2` (FR-052): this contract
+describes the Events 13 wire, on which a client of major `1` must not write. The service speaks major `2`
+only: its handshake and endpoint file list `[2]`, and a write, repair or shutdown with major `1` is refused
+with `400 PROTOCOL_VERSION_UNSUPPORTED`, whose detail lists the supported majors. A client negotiates `2`
+from the handshake and sends it. The read service's major stays `1`.
+
 ### The launch routes move to `service-launch` (#436)
 
 **Breaking for a generated client.** `GET /handshake`, `GET /health` and `POST /shutdown`, with `Handshake`,

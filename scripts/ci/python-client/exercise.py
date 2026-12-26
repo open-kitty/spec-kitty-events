@@ -39,7 +39,7 @@ DEFINITION = {
     "revision": "sha256:0",
 }
 # The protocol major the write probe negotiates and sends in Spec-Kitty-Write-Protocol.
-WRITE_PROTOCOL = 1
+WRITE_PROTOCOL = 2
 # Enum values no contract version defines.
 UNKNOWN_CODE = "A_CODE_FROM_A_LATER_CONTRACT"
 UNKNOWN_LEDGER = "a_ledger_state_from_a_later_contract"

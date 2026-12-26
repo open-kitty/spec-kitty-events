@@ -56,7 +56,7 @@ class NativeSmokeTest {
       RawClient.Reply write = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
-          "Spec-Kitty-Write-Protocol: 1", "Content-Type: application/json", "Idempotency-Key: native-1");
+          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json", "Idempotency-Key: native-1");
       assertThat(write.status()).as(write.text()).isEqualTo(201);
       assertThat(ContractSchemas.violations("DurabilityAck", write.body())).isEmpty();
       // the service minted the row's id (a SecureRandom in the native image) and stored the key (#418)
