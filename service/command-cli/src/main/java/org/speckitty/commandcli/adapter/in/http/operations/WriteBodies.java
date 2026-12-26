@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.speckitty.commandcli.application.write.LedgerAppend;
 import org.speckitty.commandcli.application.write.WriteRequest;
+import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowDecoder;
 import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
 import tools.jackson.core.JacksonException;
@@ -40,7 +41,12 @@ public final class WriteBodies {
 
   /** Either the caller context of a status-log repair or the shape refusal. */
   public sealed interface ParsedRepair {
-    record Success(WriteRequest.Context context) implements ParsedRepair {}
+    /** {@code ledger}: the ledger the repair names (spec-kitty-events#402), the status ledger when the request names none. */
+    record Success(WriteRequest.Context context, MissionRef.Ledger ledger) implements ParsedRepair {
+      public Success(WriteRequest.Context context) {
+        this(context, MissionRef.Ledger.STATUS);
+      }
+    }
 
     record Failure(Malformed malformed) implements ParsedRepair {}
   }
@@ -52,6 +58,8 @@ public final class WriteBodies {
   private static final Set<String> UNIT_FIELDS = Set.of("wpId", "rows", "context");
   private static final Set<String> BATCH_FIELDS = Set.of("units");
   private static final Set<String> REPAIR_FIELDS = Set.of("context");
+  /** The members a repair may name: its context, and which of the Mission's ledgers it repairs (spec-kitty-events#402). */
+  private static final Set<String> REPAIR_ALLOWED = Set.of("context", "ledger");
   /** The members of a single-row body: a standalone annotation or one operational fact. */
   private static final Set<String> SINGLE_ROW_FIELDS = Set.of("wpId", "row", "context");
   /** The members of a Mission-level write (spec-kitty-events#402): its rows, the context and the optional expected tail. */
@@ -185,20 +193,32 @@ public final class WriteBodies {
   private static final String MISSION_FORM_PREFIX = "A Mission-level row's member ";
   private static final String MISSION_FORM_SUFFIX = " does not have the form of the row type's persisted row.";
 
-  /** The body of a status-log repair: exactly the member context, parsed with the strictness and the context rules of a write. */
+  /** The ledgers a repair names (StatusLogRepairRequest.ledger): the status ledger, or the Mission's own ledger (spec-kitty-events#402). */
+  private static final Map<String, MissionRef.Ledger> LEDGERS = Map.of("status", MissionRef.Ledger.STATUS, "mission", MissionRef.Ledger.MISSION);
+
+  /**
+   * The body of a status-log repair: the member context, and optionally ledger ({@code status}, the default, or {@code mission}), parsed with
+   * the strictness and the context rules of a write.
+   */
   public ParsedRepair parseRepair(byte[] body) {
     Optional<JsonNode> root = parse(body);
     if (root.isEmpty()) {
       return new ParsedRepair.Failure(new Malformed("The body is not one JSON object.", null));
     }
-    if (!onlyFields(root.get(), REPAIR_FIELDS, REPAIR_FIELDS)) {
-      return new ParsedRepair.Failure(new Malformed("The repair request must have exactly the member context.", null));
+    if (!onlyFields(root.get(), REPAIR_FIELDS, REPAIR_ALLOWED)) {
+      return new ParsedRepair.Failure(new Malformed("The repair request must have the member context and may have the member ledger, and no other.",
+          null));
     }
     Optional<Malformed> invalid = context(root.get().get("context"));
     if (invalid.isPresent()) {
       return new ParsedRepair.Failure(invalid.get());
     }
-    return new ParsedRepair.Success(typedContext(root.get().get("context")));
+    JsonNode ledger = root.get().get("ledger");
+    if (ledger != null && !(ledger.isString() && LEDGERS.containsKey(ledger.asString()))) {
+      return new ParsedRepair.Failure(new Malformed("The ledger of a repair must be \"status\" or \"mission\".", null));
+    }
+    return new ParsedRepair.Success(typedContext(root.get().get("context")),
+        ledger == null ? MissionRef.Ledger.STATUS : LEDGERS.get(ledger.asString()));
   }
 
   public Parsed parseAnnotation(String missionId, byte[] body) {

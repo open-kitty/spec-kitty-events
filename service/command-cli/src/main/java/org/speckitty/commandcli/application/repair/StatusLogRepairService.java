@@ -15,21 +15,29 @@ import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.Events12Log;
 import org.speckitty.commandcli.domain.authority.LedgerIdentity;
 import org.speckitty.commandcli.domain.authority.LogLine;
+import org.speckitty.commandcli.domain.authority.MissionContinuity;
 import org.speckitty.commandcli.domain.authority.WriteFold;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 
 /**
- * The explicit, operator-invoked repair of a Mission's torn status log (#222). It is never part of a write. It finds the Mission's ledger
+ * The explicit, operator-invoked repair of a Mission's torn status log (#222), or of the Mission's own ledger of Mission-level rows
+ * ({@code mission.events.jsonl}, spec-kitty-events#402) when the request names {@link MissionRef.Ledger#MISSION}. It is never part of a write. It finds the Mission's ledger
  * by its id as a write does (a Mission with no ledger is not found, and nothing is created), takes the same in-process turn and the same Mission lock under the same budget, lets the log store repair the tail,
  * and reports what was done and whether the log it left reads and folds as the next write would.
  *
  * <p>The tail is completed only when the fragment is exactly one status row that folds after the log's prefix, with an {@code event_id}
- * no earlier row has; any other fragment is quarantined, so a repair never leaves the log LF-terminated but unfoldable. Everything the
+ * no earlier row has; any other fragment is quarantined, so a repair never leaves the log LF-terminated but unfoldable. For the Mission's
+ * own ledger the same holds with the Mission ledger's reading in place of the fold: the fragment must be one Mission-level row of the
+ * Mission and the prefix followed by it must give the Mission's position ({@link MissionContinuity#held}, the rule both services read that
+ * ledger by); the quarantine file is {@code mission.events.jsonl.torn}. A complete line that is no row of the Mission is not repaired: it is
+ * reported ({@code readableAfterRepair} false) and corrected by hand. Everything the
  * repair does after the store has acted (the readability check) is reported, never refused: a repair already done is not a 500.
  */
 public final class StatusLogRepairService {
   private static final System.Logger LOG = System.getLogger(StatusLogRepairService.class.getName());
   private static final String NO_LEDGER_DETAIL = "The Mission has no status event log in the service's storage.";
+  private static final String NO_MISSION_LEDGER_DETAIL = "The Mission has no ledger of Mission-level rows in the service's storage.";
+  private static final String MISSION_LEDGER_IDENTITY_DETAIL = "The Mission's ledger holds rows of another Mission.";
   private static final String LOCK_HELD_DETAIL = "The Mission status lock is still held.";
   private static final String BUSY_DETAIL = "Another write is still in progress.";
   private static final String PERSISTENCE_DETAIL = "The status event log could not be repaired; no byte of it was lost, and the repair may have taken effect, so re-run it.";
@@ -63,10 +71,18 @@ public final class StatusLogRepairService {
   }
 
 
-  /** Never answers with anything but a coded outcome; the turn and the Mission lock are released before an unexpected failure is mapped. */
+  /** The repair of the Mission's status log; see {@link #repair(String, MissionRef.Ledger, WriteRequest.Context)}. */
   public RepairOutcome repair(String missionId, WriteRequest.Context context) {
+    return repair(missionId, MissionRef.Ledger.STATUS, context);
+  }
+
+  /**
+   * The repair of the Mission's {@code ledger}. Never answers with anything but a coded outcome; the turn and the ledger's lock are released
+   * before an unexpected failure is mapped.
+   */
+  public RepairOutcome repair(String missionId, MissionRef.Ledger ledger, WriteRequest.Context context) {
     try {
-      return checkedRepair(missionId, context);
+      return checkedRepair(new MissionRef(missionId, ledger));
     } catch (RuntimeException unexpected) {
       return unexpectedFailure(unexpected);
     }
@@ -79,11 +95,16 @@ public final class StatusLogRepairService {
     return new RepairOutcome.Refused(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, UNEXPECTED_DETAIL);
   }
 
-  private RepairOutcome checkedRepair(String missionId, WriteRequest.Context context) {
-    MissionRef mission = new MissionRef(missionId);
+  private RepairOutcome checkedRepair(MissionRef mission) {
     // a Mission with no ledger has nothing to repair, and a repair never creates one (spec-kitty-events#418)
-    if (!statusLog.holdsLedger(mission)) return new RepairOutcome.Refused(RefusalCode.MISSION_NOT_FOUND, NO_LEDGER_DETAIL);
+    if (!statusLog.holdsLedger(mission)) {
+      return new RepairOutcome.Refused(RefusalCode.MISSION_NOT_FOUND, isMissionLedger(mission) ? NO_MISSION_LEDGER_DETAIL : NO_LEDGER_DETAIL);
+    }
     return lockedRepair(mission);
+  }
+
+  private static boolean isMissionLedger(MissionRef mission) {
+    return mission.ledger() == MissionRef.Ledger.MISSION;
   }
 
   private RepairOutcome lockedRepair(MissionRef mission) {
@@ -93,7 +114,8 @@ public final class StatusLogRepairService {
     if (!(acquisition instanceof WriteTurn.Acquired acquired)) return new RepairOutcome.Refused(RefusalCode.SERVICE_BUSY, BUSY_DETAIL);
     try (WriteTurn.Turn ignored = acquired.turn()) {
       StatusLog.LockResult<RepairOutcome> result =
-          statusLog.withLock(mission, deadline, draining, session -> insideLock(mission.missionId(), session));
+          statusLog.withLock(mission, deadline, draining,
+              session -> isMissionLedger(mission) ? insideMissionLedgerLock(mission.missionId(), session) : insideLock(mission.missionId(), session));
       return switch (result) {
         case StatusLog.LockResult.Completed<RepairOutcome> completed -> completed.value();
         case StatusLog.LockResult.LockHeld<RepairOutcome> held ->
@@ -117,6 +139,56 @@ public final class StatusLogRepairService {
     }
     StatusLog.RepairResult result = session.repairTail(this::isCompleteRow);
     return new RepairOutcome.Repaired(result.action(), result.movedBytes(), readable(result));
+  }
+
+  /**
+   * The repair of the Mission's own ledger (spec-kitty-events#402), under its lock: a ledger holding a row of another Mission is not this
+   * Mission's to repair; otherwise the tail is completed when the fragment is one Mission-level row the ledger reads with, and quarantined
+   * else. There are no Events 12 rows in this ledger: the write service creates it with Events 13 rows only.
+   */
+  private RepairOutcome insideMissionLedgerLock(String missionId, StatusLog.Session session) {
+    if (holdsAnotherMissionLevel(session.storedBytes(), missionId)) {
+      return new RepairOutcome.Refused(RefusalCode.MISSION_NOT_FOUND, MISSION_LEDGER_IDENTITY_DETAIL);
+    }
+    StatusLog.RepairResult result = session.repairTail((prefix, fragment) -> isCompleteMissionRow(prefix, fragment, missionId));
+    return new RepairOutcome.Repaired(result.action(), result.movedBytes(), readableMissionLedger(result, missionId));
+  }
+
+  private boolean holdsAnotherMissionLevel(byte[] stored, String missionId) {
+    try {
+      return LedgerIdentity.holdsAnotherMissionLevel(codec.decode(stored).values(), missionId);
+    } catch (RuntimeException undecodable) {
+      return false;
+    }
+  }
+
+  /** Whether the Mission ledger the repair left reads as the next write reads it; any failure of the check is {@code false}. */
+  private boolean readableMissionLedger(StatusLog.RepairResult result, String missionId) {
+    if (result.action() == StatusLog.RepairResult.Action.COMPLETED) return true;
+    try {
+      MissionContinuity.held(codec.decode(result.bytesAfter()).values(), missionId);
+      return true;
+    } catch (RuntimeException unreadable) {
+      return false;
+    }
+  }
+
+  /**
+   * True iff {@code fragment} plus a LF decodes to exactly one row, the {@code prefix} decodes, no row of the prefix has the row's
+   * {@code event_id}, and the prefix followed by the row reads as the Mission's ledger ({@link MissionContinuity#held}). False on any doubt.
+   */
+  boolean isCompleteMissionRow(byte[] prefix, byte[] fragment, String missionId) {
+    try {
+      LogLine.Value row = singleRow(fragment);
+      if (row == null) return false;
+      List<LogLine> lines = new ArrayList<>(codec.decode(prefix).values());
+      if (repeatsAnEventId(lines, row)) return false;
+      lines.add(row);
+      MissionContinuity.held(lines, missionId);
+      return true;
+    } catch (RuntimeException unfit) {
+      return false;
+    }
   }
 
   /** Whether the stored log holds a row of another Mission (its decodable lines only). */

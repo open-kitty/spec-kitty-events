@@ -104,7 +104,7 @@ Every path is under `/api/v1`, the contract's server prefix
 | `POST /api/v1/missions/{missionId}/inner-state-annotations` | `201` `DurabilityAck` after one synced append, or a refusal |
 | `POST /api/v1/missions/{missionId}/operational-facts` | `201` `DurabilityAck` after one synced append of one operational fact, checked for structure only (#380), or a refusal |
 | `POST /api/v1/missions/{missionId}/mission-rows` | `201` `DurabilityAck` after one synced append of 1 to 64 Mission-level rows to the Mission's own ledger (#402; a bad row is named as `#/rows/<i>`), or a refusal |
-| `POST /api/v1/missions/{missionId}/status-log-repairs` | `200` `StatusLogRepairAck` (`action` `none`, `completed` or `quarantined`), or a refusal; explicit and operator-invoked, never part of a write (#222) |
+| `POST /api/v1/missions/{missionId}/status-log-repairs` | `200` `StatusLogRepairAck` (`action` `none`, `completed` or `quarantined`), or a refusal; explicit and operator-invoked, never part of a write (#222); `ledger: mission` repairs the Mission's own ledger (#402) |
 
 The service reads and writes Events 13 logs only (Operator ruling of 25 December 2026: "Require
 definition, we will not support 12.x versions anymore"). Every transition row gets the same ledger
@@ -283,6 +283,14 @@ status log. It is never part of a write:
   step that removes bytes from the log.
 - `readableAfterRepair` says whether the log, as it now stands, decodes and folds as the next write
   would. A repair that leaves it `false` is still answered `200`.
+- **The Mission's own ledger (#402).** With `"ledger": "mission"` in the request (the default is
+  `"status"`) the repair acts on `mission.events.jsonl` under its own lock instead, the same way: a
+  tail that is exactly one Mission-level row of the Mission, with a new `event_id`, which the ledger
+  reads with (`MissionContinuity.held`, the `MissionLedgerLine` rule) is `completed`; any other tail
+  is quarantined to `mission.events.jsonl.torn`. A torn tail of that ledger refuses every
+  Mission-level write (`500`) until it is repaired. A complete line that is no row of the Mission
+  (`409 LEDGER_UNPARSEABLE` on a write) is not a torn tail: the repair answers `none` with
+  `readableAfterRepair: false`, and the line is corrected by hand.
 
 ### Ids and idempotency (#418)
 

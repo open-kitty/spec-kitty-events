@@ -1,8 +1,15 @@
 post:
   operationId: repairStatusLog
-  summary: Explicitly repair a Mission's torn status log.
+  summary: Explicitly repair a Mission's torn status log, or its own ledger of Mission-level rows.
   description: >-
-    Explicit and operator-invoked: the write path never repairs (#222). The operation takes the
+    Explicit and operator-invoked: the write path never repairs (#222). The request's ledger names
+    which of the Mission's ledgers it repairs: the status log (status, the default), or the Mission's
+    own ledger of Mission-level rows (mission, spec-kitty-events#402), whose torn tail otherwise
+    refuses every Mission-level write; one request repairs one ledger, under that ledger's lock. For
+    the Mission's own ledger a fragment is completed only when it is one Mission-level row of the
+    Mission that the ledger reads with, else quarantined to mission.events.jsonl.torn; a complete
+    line that is no row of the Mission (the write's LEDGER_UNPARSEABLE) is not repaired but reported
+    (readableAfterRepair false), and is corrected by hand. The operation takes the
     same in-process turn and ledger lock as a write, under the same shared budget, and finds the
     Mission's ledger by its missionId as a write does. A Mission with no ledger has nothing to repair
     and is not found (MISSION_NOT_FOUND; nothing is created), and a log holding rows of another Mission

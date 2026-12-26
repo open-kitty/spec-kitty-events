@@ -270,6 +270,101 @@ class MissionRowsIntegrationTest {
     }
   }
 
+  /**
+   * A torn last line of the Mission's ledger (review must-fix 2): a write is refused and changes nothing, as on the status log; the repair
+   * with ledger mission (the default still repairs the status log) quarantines the fragment beside the Mission's ledger, and the next write
+   * succeeds. Before the fix the repair reached only the status log, so the Mission was blocked for good.
+   */
+  @Test
+  void aTornTailOfTheMissionLedgerIsRepairedAndTheNextWriteSucceeds() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      rig.replaceMission(WriteRig.MISSION, null);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, "assess"))), 1);
+      String whole = Files.readString(rig.missionLedger());
+      String fragment = "{\"event_id\": \"01J6XW9KQT7M0YB3";
+      Files.writeString(rig.missionLedger(), whole + fragment);
+      byte[] before = Files.readAllBytes(rig.missionLedger());
+
+      assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 500,
+          "STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED", null);
+      assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(before);
+      // the status log is not the Mission's ledger: the default repair does not reach it (this Mission has no status log)
+      assertRefusal(rig.repair(), 404, "MISSION_NOT_FOUND", null);
+
+      RawClient.Reply repair = rig.postRepair(WriteRig.MISSION, repairOf("mission"));
+      JsonNode ack = repairAck(repair);
+      assertThat(ack.get("action").asString()).isEqualTo("quarantined");
+      assertThat(ack.get("movedBytes").asLong()).isEqualTo(fragment.length());
+      assertThat(ack.get("quarantinedFile").asString()).isEqualTo("mission.events.jsonl.torn");
+      assertThat(ack.get("readableAfterRepair").asBoolean()).isTrue();
+      assertThat(Files.readString(rig.missionLedger())).isEqualTo(whole);
+      assertThat(Files.readString(rig.missionDirectory.resolve("mission.events.jsonl.torn"))).isEqualTo(fragment + "\n");
+
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 1);
+      assertThat(repairAck(rig.postRepair(WriteRig.MISSION, repairOf("mission"))).get("action").asString()).isEqualTo("none");
+    }
+  }
+
+  /** A whole Mission-level row without its LF is completed, not quarantined: it is a row of the Mission the ledger reads with. */
+  @Test
+  void aWholeRowWithoutItsLineFeedIsCompleted() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      rig.replaceMission(WriteRig.MISSION, null);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, "assess"), MissionRows.issued("assess", "report"))), 2);
+      String whole = Files.readString(rig.missionLedger());
+      Files.writeString(rig.missionLedger(), whole.substring(0, whole.length() - 1));
+      JsonNode ack = repairAck(rig.postRepair(WriteRig.MISSION, repairOf("mission")));
+      assertThat(ack.get("action").asString()).isEqualTo("completed");
+      assertThat(ack.get("quarantinedFile").isNull()).isTrue();
+      assertThat(Files.readString(rig.missionLedger())).isEqualTo(whole);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued("report", "close"))), 1);
+    }
+  }
+
+  /**
+   * A complete line that is no row of the Mission is no torn tail: the write is the defined refusal LEDGER_UNPARSEABLE, and the repair
+   * leaves the ledger as it is and reports it unreadable, the documented path being a correction by hand.
+   */
+  @Test
+  void aCompleteUnreadableLineIsReportedByTheRepairNotRepaired() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      rig.replaceMission(WriteRig.MISSION, null);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, "assess"))), 1);
+      Files.writeString(rig.missionLedger(), Files.readString(rig.missionLedger()) + "{}\n");
+      byte[] before = Files.readAllBytes(rig.missionLedger());
+      assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 409, "LEDGER_UNPARSEABLE", null);
+      JsonNode ack = repairAck(rig.postRepair(WriteRig.MISSION, repairOf("mission")));
+      assertThat(ack.get("action").asString()).isEqualTo("none");
+      assertThat(ack.get("readableAfterRepair").asBoolean()).isFalse();
+      assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(before);
+    }
+  }
+
+  /** The repair's ledger is status or mission: any other value is malformed, and nothing is touched. */
+  @Test
+  void aRepairOfAnUnknownLedgerIsMalformed() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      for (String ledger : List.of("\"events\"", "\"MISSION\"", "1", "null")) {
+        assertRefusal(rig.postRepair(WriteRig.MISSION, "{\"context\":" + WriteRig.context() + ",\"ledger\":" + ledger + "}"), 400,
+            "REQUEST_MALFORMED", null);
+      }
+      assertThat(rig.missionLedger()).doesNotExist();
+      // a Mission with no own ledger has none to repair, and the repair creates none
+      assertRefusal(rig.postRepair(WriteRig.MISSION, repairOf("mission")), 404, "MISSION_NOT_FOUND", null);
+      assertThat(rig.missionLedger()).doesNotExist();
+    }
+  }
+
+  private static String repairOf(String ledger) {
+    return "{\"context\":" + WriteRig.context() + ",\"ledger\":\"" + ledger + "\"}";
+  }
+
+  private static JsonNode repairAck(RawClient.Reply reply) throws Exception {
+    assertThat(reply.status()).as(reply.text()).isEqualTo(200);
+    assertThat(ContractSchemas.violations("StatusLogRepairAck", reply.body())).isEmpty();
+    return JSON.readTree(reply.body());
+  }
+
   private static List<String> acked(RawClient.Reply reply, int rows) throws Exception {
     assertThat(reply.status()).as(reply.text()).isEqualTo(201);
     JsonNode ack = JSON.readTree(reply.body());

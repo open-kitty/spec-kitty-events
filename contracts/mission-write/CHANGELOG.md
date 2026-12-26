@@ -27,6 +27,13 @@ the work-package routes, which keep refusing Mission-level rows:
   client re-reads `missionPosition`) **and `stale_previous_event`** (an `expectedPreviousEventId` that is not
   the ledger's last `event_id`), both under `TRANSITION_REJECTED` (409). The reason enum is shared by every
   route (`WriteRefusalReason`, the `WriteRefusal.type` URNs): **a generated client's enum gains the two values**.
+- **The status-log repair reaches the Mission's own ledger.** `StatusLogRepairRequest` gains the optional
+  `ledger` (`status`, the default, or `mission`): with `mission` the repair acts on
+  `<storage>/<missionId>/mission.events.jsonl` under its own lock, completing a tail that is one Mission-level
+  row of the Mission and quarantining any other to `mission.events.jsonl.torn`
+  (`StatusLogRepairAck.quarantinedFile` now matches `^(status|mission)\.events\.jsonl\.torn$`). One request
+  repairs one ledger. A torn tail of the Mission's ledger refused every Mission-level write (500) and the repair
+  reached only the status log, so such a Mission was blocked for good. A request without `ledger` is unchanged.
 - **`WriteRefusalCode` gains `LEDGER_UNPARSEABLE` (409, protocol-only):** the Mission's own ledger holds a
   complete line that is no Mission-level row of the Mission (not JSON, `{}`, a row of another `event_type`,
   without its Mission, or an unreadable move). Nothing is written, and the detail echoes no line. The read

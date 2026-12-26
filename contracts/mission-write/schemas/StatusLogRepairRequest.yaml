@@ -1,12 +1,31 @@
 title: StatusLogRepairRequest
 description: >-
-  An explicit, operator-invoked request to repair the status log of the Mission named by the path.
+  An explicit, operator-invoked request to repair a ledger of the Mission named by the path: its
+  status log, or, with ledger mission, its own ledger of Mission-level rows (spec-kitty-events#402).
   It carries the same caller context as a transition unit (the actor), and no row content.
 type: object
 additionalProperties: false
 required:
   - context
 properties:
+  ledger:
+    type: string
+    enum:
+      - status
+      - mission
+    default: status
+    description: >-
+      Which of the Mission's ledgers to repair: status (the default when absent), the work-package
+      status log <storage>/<missionId>/status.events.jsonl; or mission, the Mission's own ledger of
+      Mission-level rows <storage>/<missionId>/mission.events.jsonl (spec-kitty-events#402), under its
+      own lock. One request repairs one ledger.
+    x-derived:
+      rule: >-
+        Name one of the two ledger files the write service keeps in a Mission's folder; absent names
+        the status log, as before the Mission's own ledger existed.
+      inputs:
+        - path: service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/statuslog/LedgerLayout.java
+          symbol: MISSION_LEDGER
   context:
     $ref: RequestContext.yaml
     description: The request context of the repair, the actor.

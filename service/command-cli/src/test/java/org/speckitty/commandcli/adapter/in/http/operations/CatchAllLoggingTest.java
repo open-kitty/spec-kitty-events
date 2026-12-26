@@ -115,7 +115,7 @@ class CatchAllLoggingTest {
   void repairControllerLogsExactlyOneContentFreeWarning() {
     MarkerException failure = new MarkerException(markerText());
     StatusLogRepairService repairs = mock(StatusLogRepairService.class);
-    when(repairs.repair(any(), any())).thenThrow(failure);
+    when(repairs.repair(any(), any(), any())).thenThrow(failure);
     StatusLogRepairController controller = new StatusLogRepairController(lifecycle(), repairs, new WriteBodies(), JSON);
     try (LogCapture capture = new LogCapture(repairControllerLogger)) {
       ResponseEntity<byte[]> response = controller.repairStatusLog(MISSION, bytes(repairBody()));

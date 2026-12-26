@@ -9,6 +9,7 @@ import org.speckitty.commandcli.application.diagnostics.FailureRecord;
 import org.speckitty.commandcli.application.lifecycle.ServiceLifecycle;
 import org.speckitty.commandcli.application.repair.RepairOutcome;
 import org.speckitty.commandcli.application.repair.StatusLogRepairService;
+import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.StatusLog.RepairResult.Action;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 import org.springframework.http.HttpHeaders;
@@ -22,14 +23,16 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The explicit status-log repair edge (contracts/mission-write StatusLogRepairRequest and StatusLogRepairAck): after the unchanged edge
- * filters, a draining check, the typed shape check and the repair service. The answer is an ordered map, never a bean, so it needs no
+ * filters, a draining check, the typed shape check and the repair service, for the ledger the request names (the status ledger by default,
+ * or the Mission's own ledger, spec-kitty-events#402). The answer is an ordered map, never a bean, so it needs no
  * native hints.
  */
 @RestController
 class StatusLogRepairController {
   private static final System.Logger LOG = System.getLogger(StatusLogRepairController.class.getName());
-  /** The fixed name of the quarantine file beside the log; the answer never carries a host path. */
-  private static final String QUARANTINE_FILE = "status.events.jsonl.torn";
+  /** The fixed name of the quarantine file beside each ledger; the answer never carries a host path. */
+  private static final Map<MissionRef.Ledger, String> QUARANTINE_FILE = Map.of(MissionRef.Ledger.STATUS, "status.events.jsonl.torn",
+      MissionRef.Ledger.MISSION, "mission.events.jsonl.torn");
   /** Fixed, and never the message of the failure. */
   private static final String UNEXPECTED_DETAIL = "The repair failed unexpectedly; no byte of the log was lost, so re-run it.";
 
@@ -62,25 +65,27 @@ class StatusLogRepairController {
     if (invalidMission.isPresent()) return malformed(invalidMission.orElseThrow());
     WriteBodies.ParsedRepair parsed = bodies.parseRepair(body);
     if (parsed instanceof WriteBodies.ParsedRepair.Failure failure) return malformed(failure.malformed());
-    RepairOutcome outcome = repairs.repair(missionId, ((WriteBodies.ParsedRepair.Success) parsed).context());
+    WriteBodies.ParsedRepair.Success request = (WriteBodies.ParsedRepair.Success) parsed;
+    RepairOutcome outcome = repairs.repair(missionId, request.ledger(), request.context());
     if (outcome instanceof RepairOutcome.Refused refused) return refuse(RefusalBody.of(refused.code(), refused.detail()));
-    return acknowledge((RepairOutcome.Repaired) outcome);
+    return acknowledge((RepairOutcome.Repaired) outcome, request.ledger());
   }
 
-  private ResponseEntity<byte[]> acknowledge(RepairOutcome.Repaired repaired) {
-    return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(bytes(repaired));
+  private ResponseEntity<byte[]> acknowledge(RepairOutcome.Repaired repaired, MissionRef.Ledger ledger) {
+    return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(bytes(repaired, ledger));
   }
 
-  private byte[] bytes(RepairOutcome.Repaired repaired) {
-    return (mapper.writeValueAsString(members(repaired)) + "\n").getBytes(StandardCharsets.UTF_8);
+  private byte[] bytes(RepairOutcome.Repaired repaired, MissionRef.Ledger ledger) {
+    return (mapper.writeValueAsString(members(repaired, ledger)) + "\n").getBytes(StandardCharsets.UTF_8);
   }
 
-  static Map<String, Object> members(RepairOutcome.Repaired repaired) {
+  /** The acknowledgement of a repair of {@code ledger}: its quarantine file, when it quarantined, is that ledger's. */
+  static Map<String, Object> members(RepairOutcome.Repaired repaired, MissionRef.Ledger ledger) {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("repaired", repaired.action() != Action.NONE);
     body.put("action", repaired.action().name().toLowerCase(Locale.ROOT));
     body.put("movedBytes", repaired.movedBytes());
-    body.put("quarantinedFile", repaired.action() == Action.QUARANTINED ? QUARANTINE_FILE : null);
+    body.put("quarantinedFile", repaired.action() == Action.QUARANTINED ? QUARANTINE_FILE.get(ledger) : null);
     body.put("readableAfterRepair", repaired.readableAfterRepair());
     return body;
   }
