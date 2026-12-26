@@ -91,7 +91,7 @@
 | `at` | Written `YYYY-MM-DDTHH:MM:SS[.f{1,9}]+00:00`: upper-case `T`, offset `+00:00` only, every field range-checked, at most 5 minutes ahead of the service clock. Compared as an instant. | `PyIsoDateTime`; text order (`HistoryTransitionRecord.yaml:58-66`) |
 | Ids | `event_id` is minted by the service (D-4) and matches `^[0-9A-HJKMNP-TV-Z]{26}$` exactly. A request row that carries one is refused. | `ULID \n?\z` (`StatusRowShape.java:42`) |
 | Closed forms | §3.0 states the single policy. | — |
-| Host and developer values | **Never stripped, redacted or refused for what they are**, at any depth. This covers `machine_name`, `hostname`, `workspace_path`, `developer_name` and `developer_email`. What a writer sends is the writer's responsibility (ruled: "refusal/redacting is over-compensation"). Inside an open object (§3.0) they are stored and served as sent. The forms single out no member name: a closed form refuses an undeclared member whatever it is called, so a writer that wants such a value recorded puts it in an open object. `session_started_at` and `session_ended_at` are not members of any form, and the service computes no `session_duration_s`. A writer that wants to record them puts them in `policy_metadata`, where they are stored as sent. | `StatusRowSanitizer` stripping and rewriting (`StatusRowSanitizer.java:14-27, 74`) |
+| Host and developer values | **Never stripped, redacted or refused for what they are**, at any depth. This covers `machine_name`, `hostname`, `workspace_path`, `developer_name` and `developer_email`. What a writer sends is the writer's responsibility (ruled: "refusal/redacting is over-compensation"). Inside an open object (§3.0) they are stored and served as sent. The forms single out no member name: a closed form refuses an undeclared member whatever it is called, so a writer that wants such a value recorded puts it in an open object. `session_started_at` and `session_ended_at` are not members of any form, and the service computes no `session_duration_s`. No Core writer sends them (Core owner, 26 Dec), so the closed forms refuse them. | `StatusRowSanitizer` stripping and rewriting (`StatusRowSanitizer.java:14-27, 74`) |
 | Absent and `null` in an annotation delta | An absent member means "no change". A member set to `null` clears the slot. | `release_runtime_claim`; the `ReviewOverride` sentinel; `""` as a no-op (`diary.py:1274-1342`) |
 | Idempotency | As D-4. A replay must repeat the rows exactly, compared by JCS. | — |
 | Redaction | None, on any route (ruled, "Unredacted"). Ledgers are not to be published, and the docs say so. | D-8 redaction, and `domain/redaction/*` |
@@ -312,7 +312,7 @@ RetrospectiveSkippedPayload: {required: [mission_id, definition, skip_reason, sk
 - **#432 (`FollowUpRecorded`).** The payload is a discriminated `oneOf` on the follow-up kind: the `commit` variant requires `commit_sha`, and the `pr` variant requires `pr_number`. The `anyOf` workaround (choice D1) existed only because of `MissionRowForm`'s limits, and it is gone. The upcaster fix is moot because the upcasters are retired.
 - **Not in the set:**
   - **`ProjectInitialized`** is a project-level row, written to `.kittify/canonical-events.jsonl` (`status/lifecycle_events.py::emit_project_initialized`). No Mission route serves it. Its retirement is **Core S1b's decision**, on S1b-α's statement; it is not an Operator ruling.
-  - **`MissionNextInvoked`** has its retirement **to be confirmed with the Core owner.** It was retired as Core S1b's call, but Core's inventory lists readers for it (§1(c)): display (`status.py::_read_mission_events`), audit (`classify_mission_events_jsonl`) and the merge union (`consolidation/drivers.py::_union_mission_event_rows`). If Core keeps those readers, it becomes a 33rd variant.
+  - **`MissionNextInvoked`** is **retired.** The Operator ruled "Retire it" first-hand in Core S1b-α's session on 26 Dec (Core DM 01MASGC2E0CR4T75DPBNMESCCK). Core removes its display, audit and merge-union readers in S1b WP15 T090.
 - **Position checks are unchanged** (`stale_from_step`).
 
 ### 3.5 Refusal codes and other enums
@@ -586,7 +586,7 @@ Events does not serve any of the following:
 |---|---|---|
 | Dossier rows, models, schemas and `reduce_mission_dossier` | none (inventory §3) | retired (ruling: retire unless a consumer exists) |
 | `ProjectInitialized` | project-level; no Mission route | retired (Core S1b's decision) |
-| `MissionNextInvoked` | Core's display, audit and merge-union readers (inventory §1(c)) | **to confirm with the Core owner** (§3.4) |
+| `MissionNextInvoked` | None after Core S1b WP15 T090 | **Retired** (Operator, in Core's session, 26 Dec) |
 | Operational facts | none today | **kept** (ruled): third row kind, hand-written payloads, F11 to F13 |
 | 10 Mission-level types with no writer | none today | **kept** (ruled): typed variants |
 | CloudEvents envelope and registry | none today | **kept** as a convention (ruled; §6) |
@@ -613,8 +613,8 @@ Events does not serve any of the following:
 4. Send `kind` on every row (accepted); stop sending `mission_slug`; send `shell_pid` as an integer.
 5. Move retrospective rows to the Mission route; drop `lamport` and the `retrospective.*` block.
 6. Drop `tracker_refs` and `release_runtime_claim`.
-7. Confirm `MissionNextInvoked` (§3.4).
-8. Confirm whether any writer sends `session_started_at`/`session_ended_at` at the top level; if so, put them in `policy_metadata`.
+7. ~~Confirm `MissionNextInvoked`~~: settled. It is retired, and Core removes its readers in S1b WP15 T090.
+8. ~~Session timestamps~~: settled. No Core writer sends them.
 9. Keep the `profile_source` invariants Core-side.
 10. Decide about the row-set guards (§4.2).
 11. Read history in record order (`event_id`).
