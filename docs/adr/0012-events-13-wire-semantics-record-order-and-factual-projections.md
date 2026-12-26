@@ -1,0 +1,96 @@
+---
+title: 'ADR-0012: Events 13 wire semantics, record order and factual projections'
+description: 'Accepted: I-JSON requests, JCS ledger lines, nested stored rows, event_id as the record order, at as occurrence time, host values as sent, projections that state facts.'
+doc_status: active
+updated: 2026-12-26T00:00:00Z
+type: ADR
+kind: ADR
+authors:
+  - human:stijn
+related:
+  - adr/0010-events-services-keep-ledgers-in-their-own-storage
+  - adr/0011-events-becomes-java-only
+---
+
+# ADR-0012: Events 13 wire semantics, record order and factual projections
+
+**Status:** Accepted. The wire rules and the record order are in force from #436's WP03 on; the one fold that
+implements the projections below lands with #436's WP04.
+
+**Date:** 2026-12-26
+
+**Deciders:** operator stijn-dejongh, on the Architect's direction "Events 13.0.0 as a full architectural cut"
+([wayfinder `612f2bf`](https://github.com/open-kitty/wayfinder/blob/612f2bf/docs/context/architect-ruling-2026-12-26-events-full-cut.md),
+wayfinder#169), its appendix rulings "By event_id" and "host values", and the Operator's rulings of
+26 December 2026 recorded in the Mission's spec (`kitty-specs/events-13-full-cut-01MASNQX/spec.md`). Written for
+[#436](https://github.com/open-kitty/spec-kitty-events/issues/436).
+
+## Context
+
+[ADR-0011](./0011-events-becomes-java-only.md) makes the OpenAPI contracts authoritative and the Java services
+the only implementation. The rules of the wire, until now, were the Python package's: rows encoded as its
+`json.dumps` wrote them, a canonical key that normalised rows before comparing them, records ordered by
+`(at, event_id)`, a write refused when its `at` ran ahead of the service clock or behind the work package's last
+row, and host values redacted or refused for what they were. None of those is stated in a contract a client can
+be generated from, and several of them made the record depend on line position or on a clock.
+
+## Decision
+
+### D-1: the wire
+
+- **Requests are I-JSON** (RFC 7493): a duplicate member name, a non-finite number, an unpaired surrogate, an
+  integer beyond ±(2^53−1) or bytes that are not UTF-8 are `400 REQUEST_MALFORMED`. Every request is validated
+  against the contract's schemas before the ledger is touched.
+- **Every form is closed** (`additionalProperties: false`) except the named open objects
+  (`x-open: writer-vocabulary`: `policy_metadata`, `evidence`, `review_result`, `review`), which hold the
+  writer's own vocabulary. A closed form refuses an undeclared member whatever its name; the generated clients
+  refuse one too, so a member added to a served closed form waits for a major release.
+- **A ledger line is JCS** (RFC 8785) of a stored row. A work-package line is
+  `{event_id, idempotency_key?, row}`, where `row` is the request's `WorkPackageRow` (a transition, an annotation
+  or an operational fact, discriminated by `kind`) unchanged. Both services read a line by one rule
+  (`domain-model`'s `StoredLine`): a valid line that is not in JCS form is read, and lines are compared by
+  their JCS form.
+- **`event_id` is a ULID** the service mints (ADR-0010 D-4); a request carries none.
+- **Host values are accepted and served as sent.** Events strips, redacts or refuses no host or developer value
+  for what it is, at any depth; an actor's `profile_source` and its pairing with `profile` are the writer's own
+  rules. The documentation warns that a ledger is not for publishing. (The read service's redaction is removed
+  by #436's WP04; ADR-0010 D-8 is amended to match.)
+
+### D-2: record order and time
+
+- **The record order is ascending `event_id`**, the order the service recorded the rows in. Every fold, the
+  write service's continuity check included, folds in that order; no rule depends on line position, so the same
+  lines in any order give the same result. Lines that share an `event_id` and are JCS-equal are one row; lines
+  that share one and differ are a conflicting identity, of which none folds and none is chosen by position.
+- **`at` is the occurrence time the writer asserts.** It is checked for its form (RFC 3339 with an offset) and
+  never compared with another row's `at` or with the service clock: a delayed observation (an earlier `at`
+  reported later) is recorded, and folds in `event_id` order. `at_regressed` and the clock-ahead check are
+  gone.
+
+### D-3: projections state facts
+
+The read projections report what the record holds and judge nothing: F0–F14 of the Mission's interface design
+(§4.1), as the spec restates them (FR-010 to FR-021), implemented once in `domain-model` by #436's WP04 and
+used by the write service's continuity check and every read route alike. In short: one line reader (F0);
+`event_id` order (F1); duplicates fold once and disagreements are reported (F2); a transition applies when its
+`from_lane` names the state held, else it is reported as discontinuous (F3); the applied transition, force
+count, review result, claim slots, subtasks and review are projected from rows in record order (F4–F9) in one
+pass (F10); facts are kept as written and their consistency is reported, never refused (F11–F13); the Mission
+aggregates count what was recorded (F14).
+
+## Consequences
+
+- The ledger's bytes change: lines written by 12.x and the flat lines of earlier 13.0.0 snapshots are not read
+  as work-package rows; no upcaster is provided (ADR-0011).
+- A retry is decided from the ledger alone (ADR-0010 D-4, amended): the acknowledgement carries the row ids and
+  nothing that tells a first answer from a replay.
+- Two services that disagree about a line are impossible by construction: both read it by `StoredLine`.
+- Core's projections that ordered by `(at, event_id)` read `event_id` order from 13.0.0 on; the ids follow append
+  order (ADR-0010 D-4), so an append-order reader is unaffected.
+
+## Confirmation
+
+The write service's tests over HTTP (`WorkPackageJourneysHttpTest`: a delayed observation, a ledger out of
+`event_id` order, #438's two lines that only JCS tells apart, the keyed retry, the write cut short), the RFC 8785
+vectors on the JVM and in the native image (`JcsTest`, `WireInImageTest`), and the tolerance check
+(`ToleranceAgreementTest`) confirm D-1 and D-2. #436's WP04 confirms D-3.

@@ -5,6 +5,44 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Typed work-package rows, nested stored rows and the Events 13 wire (#436)
+
+**Breaking.** The work-package routes take and store typed, closed rows (FR-001 to FR-006, ADR-0012):
+
+- **One row form, `WorkPackageRow`**, a `oneOf` of `TransitionRow`, `AnnotationRow` and `OperationalFactRow`
+  discriminated by a `kind` tag (`{type: string, const: ...}`, no `discriminator` keyword). Every form is closed
+  except the named open objects (`x-open: writer-vocabulary`): `policy_metadata`, `evidence`, `review_result` and
+  `review`. `EventRow`, `TransitionUnit`, `AnnotationRequest`, `OperationalFactRequest`, `OperationalFactType` and
+  `_shared`'s `WpWindow*` are removed.
+- **The stored form is `StoredWorkPackageRow`**, `{event_id, idempotency_key?, row}`, closed, `row` the request's
+  row unchanged; the ledger holds it as one JCS line (RFC 8785).
+- **`POST .../work-package-transitions` takes `TransitionUnitRequest`** `{transition, annotation?}`: a claim is
+  recorded only by the annotation, written after the transition with its `mission_id`, `wp_id`, `at` and `actor`;
+  a transition has no claim member (FR-038). The batch takes `{units: [TransitionUnitRequest]}`.
+- **Operational facts** carry `payload: OperationalFactPayload`, a `oneOf` of `AdmissionFact`,
+  `ContributionBoundaryFact`, `LandingFact` and `ProgressionOutcomeFact` on `fact_type`; a progression outcome
+  requires its `definition`. Their values are closed.
+- **`AnnotationRow` gains `policy_metadata` and `authority`** (FR-003): recorded as written, projected into no slot,
+  accepted on a terminal work package. `AuthorityRecord` is a `oneOf` of `AssertedAuthority` and
+  `VerifiedAuthority` (which names its `source`); `AuthorityBasis` is removed.
+- **Requests are I-JSON and validated against these schemas**: a duplicate member, a non-finite number, an unpaired
+  surrogate, an undeclared member or a request row with an `event_id` is `400 REQUEST_MALFORMED`.
+- **`at` is the occurrence time** (`Instant`, RFC 3339 with an offset), never compared with the service clock or
+  another row's: the `at_regressed` reason and the clock-ahead check are gone. Continuity folds in `event_id`
+  order (`stale_from_lane`).
+- **Retries (FR-037).** `Idempotency-Key` stays optional. A keyed write is recognised from the ledger: equal rows
+  under the key append nothing and answer the first ids; a strict prefix (a write cut short) appends the
+  remainder once; otherwise `422 IDEMPOTENCY_KEY_REUSED`. A write without a key appends again.
+- **`DurabilityAck` is `{eventIds}`** and `BatchDurabilityAck` `{units}`: `fsynced`, `appendedLines` and
+  `replayed` are removed, so every answer to the same keyed write is byte-identical.
+- **`WriteRefusal`** carries the reason in a `reason` member (`WriteRefusalReason`: `stale_from_lane`,
+  `stale_from_step`, `stale_previous_event`), not in the `type`. `WriteRefusalCode` and `WriteRefusalReason` are
+  open enums (`x-enum-open`): a client keeps a value it does not know. `EVENTS_12_LOG` is removed and
+  `SERVICE_FAULT` (500, a defect) added. `_shared`'s `Problem` gains the optional `reason`.
+- **Status-log repair** always quarantines a torn tail to `<ledger>.torn`; it never completes a torn line.
+- The generated Python client refuses an unknown member of a closed form and an unknown value of a closed enum,
+  and keeps absent apart from `null` in a delta.
+
 ### The write protocol's major is `2` (#436)
 
 **Breaking.** The `Spec-Kitty-Write-Protocol` header's major moves from `1` to `2` (FR-052): this contract
