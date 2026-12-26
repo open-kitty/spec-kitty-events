@@ -65,3 +65,18 @@ Question: #402 continuity edge (review finding): a Mission's first-ever move cou
 Options offered: "from_step required on end (Recommended)" — Form rule: MissionRunCompleted must carry a non-null from_step (it always leaves a step). The collision can't arise; null from_step exists only on a first NextStepIssued. | "Ended counts as held" | "Keep as is, state it"
 Answer: from_step required on end (Recommended)
 ```
+
+## 6. Core's other Mission-level rows: scope, ledger and `definition` (26 Dec, about 00:30 UTC)
+
+This followed a correction relayed from the #418 session ("the 'deferred' answer was a misclick"). The scope was confirmed first-hand here. Core S1b's list is from Core main `05e5bdcb`, `AUTHORITATIVE_NON_LANE_EVENT_TYPES`.
+
+```text
+Question: Relayed from the #418 session as your correction: #402's Mission route must also accept Core's other Mission-level rows in 13.0.0 — DecisionPointOpened/Resolved/Deferred/Canceled and SpecifyStarted/Completed, PlanStarted/Completed, TasksStarted/Completed, WPCreated, ReviewerSelfApproval, MissionReopened, FollowUpRecorded (14 types, Core S1b's list). Confirm for #402?
+Answer: Yes, all 14 in #402
+
+Question: Which ledger file holds these 14 types once written through the service? Today they live in status.events.jsonl; #402's run/mission rows go to mission.events.jsonl beside it.
+Answer: mission.events.jsonl (Recommended)
+
+Question: Your ruling: every row carries `definition`, Mission-level rows included. None of these 14 carries it today; adding it makes each a new .v2 type (ADR 0001), as with the seven. Apply it?
+Answer: Yes, all become .v2 (Recommended)
+```
