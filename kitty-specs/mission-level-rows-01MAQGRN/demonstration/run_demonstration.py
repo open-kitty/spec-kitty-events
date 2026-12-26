@@ -608,6 +608,7 @@ def main() -> int:
             checks["2. the overview serves no work package and no derived status"] = (
                 overview["workPackages"] == []
                 and overview["wpTotal"] == 0
+                and overview["missionLedger"] == "read"
                 and not any(
                     k in overview for k in ("progress", "lifecycleStatus", "nextAction", "status")
                 )
