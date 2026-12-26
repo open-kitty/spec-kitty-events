@@ -110,21 +110,24 @@ rules:
                       maxProperties: 1
 
   # no property carries a name that exposes a local path (any spelling, case, underscore or hyphen ignored).
+  # record_path is not matched (#436): it is a member of Core's Retrospective rows, recorded as Core sends them
+  # (FR-027), as contracts/tools/leak_patterns.py states.
   forbidden-property-name:
-    description: No property is named like a local path (a worktree, a feedback or record path, a project path).
+    description: No property is named like a local path (a worktree, a feedback or prompt path, a project path).
     severity: error
     given: $..properties[*]~
     then:
       function: pattern
       functionOptions:
-        notMatch: "(?i)^(feedback[_-]?path|record[_-]?path|prompt[_-]?path|feature[_-]?dir|worktree([_-]?path)?|project[_-]?path)$"
+        notMatch: "(?i)^(feedback[_-]?path|prompt[_-]?path|feature[_-]?dir|worktree([_-]?path)?|project[_-]?path)$"
 
   # enum values are snake_case words, PascalCase names (the lifecycle event type names) or UPPER_SNAKE codes (the
   # refusal codes, WriteRefusalCode, a named open enum since #436); integers and null are allowed.
-  # One hyphenated value is allowed by name, not by pattern: built-in, the built-in pack tier, whose single spelling is
-  # kernel.pack_tiers.BUILT_IN (ADR 2026-10-11-2, decision 2; #6402). Other kebab-case values still fail.
+  # Two hyphenated values are allowed by name, not by pattern: built-in, the built-in pack tier, whose single spelling is
+  # kernel.pack_tiers.BUILT_IN (ADR 2026-10-11-2, decision 2; #6402), and user-defined, Core's spelling of the
+  # definition marker of a Mission-level row (DefinitionMarker, #436). Other kebab-case values still fail.
   enum-case:
-    description: Enum values are snake_case, PascalCase or UPPER_SNAKE strings; built-in (the pack tier, kernel.pack_tiers) is the one hyphenated value.
+    description: Enum values are snake_case, PascalCase or UPPER_SNAKE strings; built-in (the pack tier, kernel.pack_tiers) and user-defined (Core's definition marker) are the hyphenated values.
     severity: error
     given: $..enum
     then:
@@ -138,6 +141,7 @@ rules:
               - type: string
                 pattern: "^([a-z][a-z0-9]*(_[a-z0-9]+)*|[A-Z][A-Za-z0-9]*|[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)$"
               - const: built-in
+              - const: user-defined
               - type: integer
               - type: "null"
 

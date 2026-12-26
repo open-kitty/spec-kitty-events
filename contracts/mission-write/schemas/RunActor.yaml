@@ -1,0 +1,60 @@
+title: RunActor
+description: >-
+  The actor of a run-journal row as Core writes it: its id and category, and the optional display name, provider,
+  model and tool. Closed; each value is Core's own vocabulary, recorded as sent.
+type: object
+additionalProperties: false
+required:
+  - actor_id
+  - actor_type
+properties:
+  actor_id:
+    type: string
+    minLength: 1
+    description: The actor's id.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  actor_type:
+    type: string
+    enum:
+      - human
+      - llm
+      - service
+    description: The actor's category. Closed.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  display_name:
+    type: string
+    description: A name to display.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  provider:
+    type:
+      - string
+      - 'null'
+    description: The provider behind the actor, or null.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  model:
+    type:
+      - string
+      - 'null'
+    description: The model behind the actor, or null.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  tool:
+    type:
+      - string
+      - 'null'
+    description: The tool that acted, or null.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

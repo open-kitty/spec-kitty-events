@@ -9,9 +9,10 @@ info:
     bearer token, to an endpoint file in the state directory its launcher names. It keeps each Mission's
     ledgers in the storage directory it was started with, at a place it computes from the Mission's id, and
     runs no git. The service is a ledger: it records, and does not adjudicate. Every work-package row is a
-    closed, kind-discriminated form (WorkPackageRow) defined once; the ledger stores it unchanged under row,
-    beside the event_id the service mints and the write's Idempotency-Key (StoredWorkPackageRow), as one JCS
-    line (RFC 8785). Requests are I-JSON (RFC 7493) and are validated against this contract's schemas. A
+    closed, kind-discriminated form (WorkPackageRow) defined once, and every Mission-level row a closed,
+    event_type-discriminated form of 32 variants (MissionRow); the ledger stores each unchanged under row,
+    beside the event_id the service mints and the write's Idempotency-Key (StoredWorkPackageRow,
+    StoredMissionRow), as one JCS line (RFC 8785). Requests are I-JSON (RFC 7493) and are validated against this contract's schemas. A
     transition is checked for its form, its Mission and continuity of its from_lane against the state the
     record holds, folded in event_id order; at is the occurrence time the writer asserts and is never
     compared with the service clock. Host and developer values are accepted and served as sent: a closed
@@ -30,11 +31,14 @@ tags:
   - name: Missions
     description: The Mission-level rows of a Mission's own ledger (spec-kitty-events#402).
 components:
-  # The stored form of a work-package row (FR-006): no route of this contract serves it, so it is named here,
-  # where the bundle and the generated client carry it. It nests the one request definition (WorkPackageRow).
+  # The stored forms of the rows (FR-006): no route of this contract serves them, so they are named here, where
+  # the bundle and the generated client carry them. Each nests the one request definition (WorkPackageRow,
+  # MissionRow).
   schemas:
     StoredWorkPackageRow:
       $ref: schemas/StoredWorkPackageRow.yaml
+    StoredMissionRow:
+      $ref: schemas/StoredMissionRow.yaml
   securitySchemes:
     writeToken:
       type: http

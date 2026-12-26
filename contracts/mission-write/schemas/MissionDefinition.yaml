@@ -1,0 +1,11 @@
+title: MissionDefinition
+description: >-
+  The definition a Mission-level row was made under: a reference to the Mission Type definition as Core froze it
+  at creation, or a declared marker for a row with no executable definition. Each form is closed, and they share
+  no member, so exactly one matches. Events checks the form only and never consults Charter.
+oneOf:
+  - $ref: MissionDefinitionReference.yaml
+  - $ref: DefinitionMarker.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

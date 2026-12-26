@@ -1,0 +1,37 @@
+title: RetrospectiveActor
+description: The actor of a Retrospective row as Core writes it. Closed.
+type: object
+additionalProperties: false
+required:
+  - kind
+  - id
+  - display
+properties:
+  kind:
+    type: string
+    enum:
+      - human
+      - agent
+      - runtime
+    description: The kind of actor. Closed.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  id:
+    type: string
+    minLength: 1
+    description: The actor's id.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  display:
+    type:
+      - string
+      - 'null'
+    description: A name to display, or null.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

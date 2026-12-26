@@ -1,0 +1,15 @@
+event_type: TasksCompleted
+mission_id: 01J0000000000000000000MSN1
+at: '2026-01-01T00:00:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  mission_slug: 041-reducer-unification
+  mission_number: null
+  actor: claude
+  at: '2026-01-01T00:00:00Z'
+  artifact_path: kitty-specs/041-reducer-unification/tasks.md
+  wp_count: 3
+  summary: Done.
+aggregate_id: 01J0000000000000000000MSN1

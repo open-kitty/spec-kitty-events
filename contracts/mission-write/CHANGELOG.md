@@ -5,6 +5,32 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Typed Mission-level rows, one envelope (#436, #432)
+
+**Breaking.** `POST .../mission-rows` takes typed, closed Mission-level rows (FR-004 to FR-007, FR-033,
+FR-045, FR-047):
+
+- **One row form, `MissionRow`**, a `oneOf` of 32 closed variants (`<Type>Row`) discriminated by an `event_type`
+  tag (`{type: string, const: ...}`, no `discriminator` keyword). Each variant is the envelope `event_type`,
+  `mission_id`, `at` (`Instant`), `definition` (`MissionDefinition`: a `MissionDefinitionReference` or a
+  `DefinitionMarker`) and its own closed `payload`, hand-written from the package's `.v2` payloads with
+  `mission_id` and `definition` moved to the envelope. The journal, lifecycle and decision envelopes go:
+  `row_version`, `timestamp`, `aggregate_id`, `aggregate_type`, `schema_version`, `project_uuid` and
+  `project_slug` are refused. The 29 types of 13.0.0's Mission ledger are kept (the 10 with no Core writer
+  as enablers) and `RetrospectiveCaptured`, `RetrospectiveCaptureFailed` and `RetrospectiveSkipped` are added,
+  their payloads the `.v1` members without `lamport`, `wp_id`, `force`, `execution_mode` and
+  `schema_version`. `MissionNextInvoked` and `ProjectInitialized` are no variant: refused as unknown types.
+- **`FollowUpRecorded`'s payload** is a `oneOf` of `FollowUpCommit` (requires `commit_sha`) and
+  `FollowUpPullRequest` (requires `pr_number`) on `follow_up_type` (#432).
+- **Open objects** (`x-open: writer-vocabulary`): `MissionReopened`'s `cleared_merge`, the `significance_score`
+  of `SignificanceEvaluated` and `DecisionTimeoutExpired`, each item of `DecisionPointResolved`'s
+  `actual_participants`, and the Retrospective rows' `policy_source`. Everything else is closed:
+  `DecisionTimeoutExpired`'s `raci_snapshot` is the typed `ResolvedRaciSnapshot`.
+- **The stored form is `StoredMissionRow`**, `{event_id, idempotency_key?, row}`, closed, `row` the request's row
+  unchanged; the Mission ledger holds it as one JCS line (RFC 8785), as the work-package ledger does.
+- **Retries** on the mission-rows route follow FR-037 as the work-package routes do: a strict prefix under the key
+  is completed, not refused.
+
 ### Typed work-package rows, nested stored rows and the Events 13 wire (#436)
 
 **Breaking.** The work-package routes take and store typed, closed rows (FR-001 to FR-006, ADR-0012):

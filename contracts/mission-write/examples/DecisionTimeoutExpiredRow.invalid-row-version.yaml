@@ -1,0 +1,35 @@
+row_version: 1
+event_type: DecisionTimeoutExpired
+mission_id: 01J0000000000000000000MSN1
+at: '2026-01-01T00:00:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  run_id: run-001
+  decision_id: dec-001
+  step_id: step-review
+  significance_score:
+    total: 11
+    band: high
+  effective_band: high
+  timeout_configured_seconds: 900
+  escalation_targets:
+  - actor_type: human
+    actor_id: operator-1
+  raci_snapshot:
+    step_id: step-review
+    responsible:
+      actor_type: llm
+      actor_id: claude
+    accountable:
+      actor_type: human
+      actor_id: operator-1
+    consulted: []
+    informed: []
+    source: inferred
+    inferred_rule: default
+    override_reason: null
+  actor:
+    actor_type: service
+    actor_id: runtime

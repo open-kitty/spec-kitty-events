@@ -1,0 +1,69 @@
+title: MissionCancelledRow
+description: 'A Mission was cancelled. A Mission-level row (FR-004): one variant of MissionRow, told apart by its event_type,
+  closed. Kept as an enabler: Core has no writer of it (FR-033).'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: MissionCancelled
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: MissionCancelledPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - reason
+    - actor
+    properties:
+      reason:
+        description: Reason for cancellation (required)
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actor:
+        description: Actor who cancelled the mission
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      cancelled_wp_ids:
+        description: WP IDs affected by cancellation
+        type: array
+        items:
+          type: string
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/MissionCancelledRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/MissionCancelledRow.invalid-aggregate-id.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436

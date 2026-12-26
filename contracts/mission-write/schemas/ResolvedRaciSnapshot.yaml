@@ -1,0 +1,69 @@
+title: ResolvedRaciSnapshot
+description: >-
+  The RACI binding resolved for a step, with its provenance, in the typed form of Core's resolved binding. Closed:
+  FR-039 names no reason to keep it open. Events records it and checks no rule between its members (for example
+  that an explicit binding carries an override_reason); those rules are Core's.
+type: object
+additionalProperties: false
+required:
+  - step_id
+  - responsible
+  - accountable
+  - source
+properties:
+  step_id:
+    type: string
+    description: The step the binding is for.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  responsible:
+    $ref: RaciRoleBinding.yaml
+    description: Who is responsible.
+  accountable:
+    $ref: RaciRoleBinding.yaml
+    description: Who is accountable.
+  consulted:
+    type: array
+    items:
+      $ref: RaciRoleBinding.yaml
+    description: Who is consulted.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  informed:
+    type: array
+    items:
+      $ref: RaciRoleBinding.yaml
+    description: Who is informed.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  source:
+    type: string
+    enum:
+      - inferred
+      - explicit
+    description: Whether the binding was inferred or set explicitly. Closed.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  inferred_rule:
+    type:
+      - string
+      - 'null'
+    description: The rule an inferred binding came from, or null.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  override_reason:
+    type:
+      - string
+      - 'null'
+    description: Why an explicit binding overrides the inferred one, or null.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

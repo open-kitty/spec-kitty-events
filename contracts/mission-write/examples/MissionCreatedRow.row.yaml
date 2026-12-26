@@ -1,0 +1,17 @@
+event_type: MissionCreated
+mission_id: 01J0000000000000000000MSN1
+at: '2026-01-01T00:00:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  mission_slug: 041-reducer-unification
+  mission_number: null
+  mission_type: software-dev
+  target_branch: main
+  wp_count: 0
+  actor: claude
+  friendly_name: Reducer unification
+  purpose_tldr: Unify the reducers.
+  purpose_context: Two reducers ship today.
+  created_at: '2026-01-01T00:00:00+00:00'
