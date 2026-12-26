@@ -1,20 +1,20 @@
 {
-  "event_count": 24,
-  "last_event_id": "01MAQZYFKT8QB2DGZ7KRR8WEF6",
-  "materialized_at": "2026-12-26T01:37:50.203013+00:00",
+  "event_count": 25,
+  "last_event_id": "01MAQZYGPHCKNZVCDEZS1AMX6Q",
+  "materialized_at": "2026-12-26T01:37:51.313797+00:00",
   "mission_number": "",
   "mission_slug": "mission-level-rows-01MAQGRN",
   "mission_type": "software-dev",
   "schema_version": 2,
   "summary": {
-    "approved": 3,
+    "approved": 4,
     "blocked": 0,
     "canceled": 0,
     "claimed": 0,
     "done": 0,
     "for_review": 0,
     "in_progress": 0,
-    "in_review": 1,
+    "in_review": 0,
     "planned": 0
   },
   "work_packages": {
@@ -109,14 +109,19 @@
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 1,
-      "lane": "in_review",
-      "last_event_id": "01MAQZYFKT8QB2DGZ7KRR8WEF6",
-      "last_transition_at": "2026-12-26T01:37:50.203013+00:00",
+      "lane": "approved",
+      "last_event_id": "01MAQZYGPHCKNZVCDEZS1AMX6Q",
+      "last_transition_at": "2026-12-26T01:37:51.313797+00:00",
       "model": "__resolved_model_absent__",
       "notes": [
         "Forced: commit a3c38cc predates the claim. Demonstration 23/23, re-run first-hand."
       ],
       "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "reference": "review-cycle://mission-level-rows-01MAQGRN/WP04-demonstration-compatibility-changelog/review-cycle-1.md",
+        "reviewer": "coordinator-session",
+        "verdict": "approved"
+      },
       "role": "reviewer",
       "subtasks": {
         "T012": "done",
