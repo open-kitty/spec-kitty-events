@@ -44,7 +44,7 @@ access to core was not granted. Core's code, ADRs and plan were read from a clon
     annotations) and an opaque `write_contract`.
   - The emitter half, `RuntimeEventEmitter` (events.py:73-95), has no operation in protocol major 1
     (core ADR 2026-10-27-1 D-3). The client can satisfy it with a no-op.
-  - Plan §4 step 7 (core `docs/plans/events-domain-move/plan.md:145`): "`command-cli` write
+  - Plan §4 step 7 (core [`docs/plans/events-domain-move/plan.md:145`](https://github.com/open-kitty/spec-kitty/blob/d75e0bc5fe/docs/plans/events-domain-move/plan.md#L145), retired from Core in Operation Alexandria): "`command-cli` write
     service released → core bumps the write-service pin → #6195 binds `bind_event_bridge` to the
     client". That binding is out of scope here.
 - **Wire shapes.** Core `src/specify_cli/status/write_service_protocol.py`:
