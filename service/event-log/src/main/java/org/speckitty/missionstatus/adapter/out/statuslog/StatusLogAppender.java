@@ -22,8 +22,6 @@ import org.speckitty.missionstatus.adapter.out.ledger.LedgerLocks;
  */
 public final class StatusLogAppender {
 
-  private static final Path LOG_NAME = Path.of(LedgerLayout.STATUS_LEDGER);
-
   private final LedgerLock lock;
   private final FileOps files;
   private final LongSupplier nanoClock;
@@ -68,7 +66,20 @@ public final class StatusLogAppender {
    */
   public <T> T withLedgerLock(Path missionFolder, long deadlineNanos, BooleanSupplier abandon, SessionWork<T> work)
       throws IOException {
-    Path ledger = missionFolder.toAbsolutePath().resolve(LOG_NAME);
+    return withLedgerLock(missionFolder, LedgerLayout.STATUS_LEDGER, deadlineNanos, abandon, work);
+  }
+
+  /**
+   * As above, for the ledger {@code ledgerName} of the Mission's folder ({@link LedgerLayout#STATUS_LEDGER} or
+   * {@link LedgerLayout#MISSION_LEDGER}, spec-kitty-events#402): its own lock, {@code <missionFolder>/<ledgerName>.lock}, and one session for
+   * {@code <missionFolder>/<ledgerName>}. Two ledgers of one Mission never share a lock.
+   */
+  public <T> T withLedgerLock(Path missionFolder, String ledgerName, long deadlineNanos, BooleanSupplier abandon, SessionWork<T> work)
+      throws IOException {
+    if (!LedgerLayout.STATUS_LEDGER.equals(ledgerName) && !LedgerLayout.MISSION_LEDGER.equals(ledgerName)) {
+      throw new IllegalArgumentException("not a ledger of the layout");
+    }
+    Path ledger = missionFolder.toAbsolutePath().resolve(ledgerName);
     Path lockPath = LedgerLockPath.of(ledger);
     long remaining = Math.max(0L, deadlineNanos - nanoClock.getAsLong());
     try (LedgerLock.Held held = acquire(lockPath, remaining, abandon)) {
@@ -79,6 +90,18 @@ public final class StatusLogAppender {
         session.close();
       }
     }
+  }
+
+  /**
+   * The ledger {@code ledgerName} of the Mission's folder as stored, a torn tail included, read without its lock and never through a link
+   * (spec-kitty-events#402): what the write service reads of a Mission's other ledger to find a row of another Mission before it writes or
+   * repairs one ledger. Empty when the ledger is absent from an existing folder; any other fault is thrown.
+   */
+  public byte[] storedBytes(Path missionFolder, String ledgerName) throws IOException {
+    if (!LedgerLayout.STATUS_LEDGER.equals(ledgerName) && !LedgerLayout.MISSION_LEDGER.equals(ledgerName)) {
+      throw new IllegalArgumentException("not a ledger of the layout");
+    }
+    return files.read(missionFolder.toAbsolutePath().resolve(ledgerName));
   }
 
   /**

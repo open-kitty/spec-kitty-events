@@ -268,13 +268,15 @@ class WriteBodiesTest {
   void everyContractExampleWithRowsPassesTheNewRules() throws Exception {
     try (Stream<Path> files = Files.list(ContractSchemas.root().resolve("examples"))) {
       List<Path> examples = files.filter(path -> path.toString().endsWith(".yaml")).filter(WriteBodiesTest::carriesRows).sorted().toList();
-      assertThat(examples).hasSize(7);
+      assertThat(examples).hasSize(8);
       for (Path example : examples) {
         JsonNode root = ContractSchemas.yaml(example);
         byte[] body = OperationsTest.body(example, MISSION).getBytes(StandardCharsets.UTF_8);
         boolean fact = root.has("row") && "operational_fact".equals(root.get("row").path("kind").asString());
+        boolean missionLevel = root.has("rows") && !root.has("wpId");
         WriteBodies.Parsed parsed = root.has("units") ? bodies.parseBatch(MISSION, body)
-            : fact ? bodies.parseFact(MISSION, body) : root.has("row") ? bodies.parseAnnotation(MISSION, body) : bodies.parseUnit(MISSION, body);
+            : fact ? bodies.parseFact(MISSION, body) : root.has("row") ? bodies.parseAnnotation(MISSION, body)
+            : missionLevel ? bodies.parseMissionRows(MISSION, body) : bodies.parseUnit(MISSION, body);
         assertThat(parsed).as(example.getFileName().toString()).isInstanceOf(WriteBodies.Parsed.Success.class);
       }
     }

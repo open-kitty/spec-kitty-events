@@ -103,7 +103,8 @@ Every path is under `/api/v1`, the contract's server prefix
 | `POST /api/v1/missions/{missionId}/work-package-transitions/batch` | `201` `BatchDurabilityAck` after one synced append (1 to 64 units; a bad unit is named as `#/units/<i>`), or a refusal |
 | `POST /api/v1/missions/{missionId}/inner-state-annotations` | `201` `DurabilityAck` after one synced append, or a refusal |
 | `POST /api/v1/missions/{missionId}/operational-facts` | `201` `DurabilityAck` after one synced append of one operational fact, checked for structure only (#380), or a refusal |
-| `POST /api/v1/missions/{missionId}/status-log-repairs` | `200` `StatusLogRepairAck` (`action` `none`, `completed` or `quarantined`), or a refusal; explicit and operator-invoked, never part of a write (#222) |
+| `POST /api/v1/missions/{missionId}/mission-rows` | `201` `DurabilityAck` after one synced append of 1 to 64 Mission-level rows to the Mission's own ledger (#402; a bad row is named as `#/rows/<i>`), or a refusal |
+| `POST /api/v1/missions/{missionId}/status-log-repairs` | `200` `StatusLogRepairAck` (`action` `none`, `completed` or `quarantined`), or a refusal; explicit and operator-invoked, never part of a write (#222); `ledger: mission` repairs the Mission's own ledger (#402) |
 
 The service reads and writes Events 13 logs only (Operator ruling of 25 December 2026: "Require
 definition, we will not support 12.x versions anymore"). Every transition row gets the same ledger
@@ -147,7 +148,8 @@ every other refusal omits it.
 
 ## The write path
 
-Four operations append to the status log `<storage>/<missionId>/status.events.jsonl`:
+Four operations append to the status log `<storage>/<missionId>/status.events.jsonl` (a fifth, the
+Mission-level route, appends to the Mission's own ledger beside it; see below):
 
 | Operation | Body | What it writes |
 |---|---|---|
@@ -155,6 +157,33 @@ Four operations append to the status log `<storage>/<missionId>/status.events.js
 | a batch | `TransitionBatch`, 1 to 64 units | the same, for several work packages, in one write |
 | a standalone annotation | `AnnotationRequest` | one `kind: annotation` row |
 | an operational fact | `OperationalFactRequest` | one `kind: operational_fact` row |
+
+### Mission-level rows (#402)
+
+`POST /missions/{missionId}/mission-rows` (`MissionRowsRequest`: `rows`, `context`, optional
+`expectedPreviousEventId`) appends the Mission's own rows, `MissionCreated` and the six
+step-progression rows of the package's `.v2` forms, to `<storage>/<missionId>/mission.events.jsonl`,
+under its own lock `mission.events.jsonl.lock`; it never writes the status ledger (it reads it only for a row of
+another Mission, which answers `404 MISSION_NOT_FOUND`, check 2), and the
+work-package routes keep refusing a row with an `event_type`. Each row is checked against the
+package's persisted-row schema of its type (`MissionRowForm`, which reads
+`producer_contract/composed/legacy/<type>.legacy.schema.json`, copied into the classpath by the
+build), must name the path's Mission in `payload.mission_id` (and `aggregate_id`), and has its
+`timestamp` gated as a transition row's `at`. The authority then holds the Mission as a subject
+(`MissionContinuity`, beside `RecordContinuity` and the shared `MissionPosition` of `domain-model`):
+the last `NextStepIssued` (at its `step_id`) or `MissionRunCompleted` (ended from its `from_step`)
+of the ledger is the recorded position, and a new move must name it as its `from_step` (a
+`NextStepIssued`'s null only when none is held; a `MissionRunCompleted` always names a step);
+otherwise `409 TRANSITION_REJECTED` with `type` `urn:spec-kitty:write-refusal:stale_from_step`, a
+fixed detail that names no step (the client re-reads `missionPosition`). The ledger is read by the
+rule the read service applies to it (`MissionLedgerLine` of `domain-model`): a complete line that
+is no Mission-level row of the Mission answers `409 LEDGER_UNPARSEABLE` and nothing is appended (a client
+routes a `409` on its `code`: `TRANSITION_REJECTED` means re-read and decide again, `LEDGER_UNPARSEABLE`
+needs the line corrected by hand; the WP routes follow in #431). A named
+`expectedPreviousEventId` that is not the ledger's last `event_id` is `409`
+`stale_previous_event`. Ids, the `Idempotency-Key`, the lock, the single synced append and the
+read-back are `LedgerAppend`'s and the write path's, as for the other routes. No step graph, terminal
+set or legal move is known.
 
 A unit has exactly the members `wpId`, `rows` and `context`. The body checks in
 `adapter.in.http.operations.WriteBodies` are written against the contract's schemas and add the
@@ -179,6 +208,11 @@ them in this order:
 2. **The Mission.** The path's `missionId` is an upper-case ULID, and every row names it
    (`400 REQUEST_MALFORMED` otherwise, #418). When the storage holds no ledger for it, the write is
    judged against the empty record first; a refusal there creates nothing (no folder, no lock file).
+   Before that, and before the turn, the Mission's other ledger (`OtherLedger`: the Mission's own
+   ledger for a work-package write, the status ledger for a `mission-rows` write) is read without its
+   lock; a complete row of it naming another Mission answers `404 MISSION_NOT_FOUND`, as the read
+   service answers 404 for the Mission on every route (Operator ruling of 26 December 2026, "Write
+   routes too"). An absent other ledger, or one that cannot be read, has nothing to contradict.
 3. *(retired: the surface, Mission lookup and location checks of ADR-0007, `meta.json` and #404's
    `missionDirectory`)*
 4. *(retired)*
@@ -245,8 +279,9 @@ status log. It is never part of a write:
 
 - It finds the Mission's ledger in the storage as a write does; a Mission the storage holds no
   ledger of is `404 MISSION_NOT_FOUND`, and nothing is created. It takes the same in-process turn
-  and the same ledger lock under the same 10 s budget. A log holding a row of another Mission is not
-  repaired (`404 MISSION_NOT_FOUND`).
+  and the same ledger lock under the same 10 s budget. A Mission with a row of another Mission in
+  either of its ledgers, the one repaired or the other, is not repaired (`404 MISSION_NOT_FOUND`;
+  Operator ruling of 26 December 2026, "Write routes too").
 - An Events 12 log (one that holds a transition row without a `definition`) is not repaired: the
   answer is `409 EVENTS_12_LOG` and no byte changes.
 - It answers one of three actions. An empty or LF-terminated log is `none`, and nothing is
@@ -257,6 +292,15 @@ status log. It is never part of a write:
   step that removes bytes from the log.
 - `readableAfterRepair` says whether the log, as it now stands, decodes and folds as the next write
   would. A repair that leaves it `false` is still answered `200`.
+- **The Mission's own ledger (#402).** With `"ledger": "mission"` in the request (the default is
+  `"status"`) the repair acts on `mission.events.jsonl` under its own lock instead, the same way: a
+  tail that is exactly one Mission-level row of the Mission, with a new `event_id`, which the ledger
+  reads with (`MissionContinuity.held`, the `MissionLedgerLine` rule) is `completed`; any other tail
+  is quarantined to `mission.events.jsonl.torn`. A torn tail of that ledger refuses every
+  Mission-level write (`500`) until it is repaired. A complete line that is no row of the Mission
+  (`409 LEDGER_UNPARSEABLE` on a write) is not a torn tail: the repair answers `none` with
+  `readableAfterRepair: false`, and the line is corrected by hand. The acknowledgement's `ledger`
+  echoes the ledger the repair acted on (`status` when the request named none).
 
 ### Ids and idempotency (#418)
 
@@ -311,7 +355,8 @@ of ADR-0007's surface are removed (#404), and so are `WRITE_LOCATION_UNVERIFIED`
 | `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
 | `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`): re-read the record and decide again; never retry the same row |
 | `EVENTS_12_LOG` | 409 | the Mission's log holds a transition row without a `definition`: it was written for Events 12 |
-| `MISSION_NOT_FOUND` | 404 | a repair of a Mission the storage holds no ledger of, or a ledger holding a row of another Mission |
+| `LEDGER_UNPARSEABLE` | 409 | the Mission's own ledger (#402) holds a complete line that is no Mission-level row of the Mission; fix the line by hand (a re-read or retry changes nothing: route a `409` on its code) |
+| `MISSION_NOT_FOUND` | 404 | a repair of a Mission the storage holds no ledger of, or a row of another Mission in either of the Mission's ledgers, whichever one the request writes or repairs |
 | `STATUS_LOCK_HELD` | 409 | the ledger lock was not free within the 10 s budget |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | the `Idempotency-Key` names an earlier write with other rows |
 | `SERVICE_BUSY` | 503 | the in-process turn was not free; `Retry-After: 1` |

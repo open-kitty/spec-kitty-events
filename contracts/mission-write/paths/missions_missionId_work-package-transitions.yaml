@@ -7,7 +7,8 @@ post:
     continuity against the state the record holds for the work package; legality is the CLI's. Every row
     names the Mission of the path in mission_id (REQUEST_MALFORMED otherwise). The service finds the
     Mission's ledger by its missionId in the storage it was started with, takes the ledger's own lock,
-    checks that the ledger's rows are this Mission's (MISSION_NOT_FOUND otherwise), then persists the
+    checks that the ledger's rows are this Mission's (MISSION_NOT_FOUND otherwise, as for a row of another
+    Mission in the Mission's own ledger of Mission-level rows, spec-kitty-events#402), then persists the
     unit's rows in one O_APPEND write of full JSON lines, synced, and answers 201 once they are
     durable. The first write of a Mission creates its ledger; a first write that is refused creates
     nothing (spec-kitty-events#418). The service runs no git and commits nothing (spec-kitty-events#404).

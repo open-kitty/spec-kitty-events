@@ -198,7 +198,7 @@ public final class OperationalFactReader {
   // ---- members --------------------------------------------------------------------------------------------------------------
 
   /**
-   * {@code DefinitionRef.from_dict}: an object of exactly the three keys, each a non-empty, printable text without surrounding whitespace.
+   * {@code DefinitionRef.from_dict}: an object of exactly the three keys, each a definition string ({@link DefinitionString}).
    * The lane row's rule (#377); a fact's {@code definition} is first narrowed to the three keys, as the model ignores the others.
    */
   public static Map<String, Object> definitionMembers(Object value) {
@@ -207,10 +207,10 @@ public final class OperationalFactReader {
     }
     Map<String, Object> out = new LinkedHashMap<>();
     for (String key : DEFINITION_KEYS) {
-      if (!(map.get(key) instanceof String text) || text.isEmpty() || !text.equals(PyText.strip(text)) || !text.codePoints().allMatch(PyText::isPrintable)) {
+      if (!DefinitionString.test(map.get(key))) {
         throw new Unreadable();
       }
-      out.put(key, text);
+      out.put(key, map.get(key));
     }
     return out;
   }

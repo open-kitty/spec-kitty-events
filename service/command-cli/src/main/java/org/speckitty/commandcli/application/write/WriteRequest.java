@@ -10,15 +10,22 @@ import java.util.Objects;
 /**
  * One validated write request, with JSON values in the shape Python's {@code json.loads} produces. All containers are deeply immutable.
  * Its rows carry no {@code event_id}: the service mints them ({@link LedgerAppend}, spec-kitty-events#418). {@code idempotencyKey} is the
- * client's {@code Idempotency-Key}, or null when it sent none.
+ * client's {@code Idempotency-Key}, or null when it sent none. {@code expectedPreviousEventId} is the optional expected tail of a
+ * Mission-level write (spec-kitty-events#402), or null.
  */
-public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey) {
+public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey,
+    String expectedPreviousEventId) {
 
   public WriteRequest {
     Objects.requireNonNull(missionId, "missionId");
     Objects.requireNonNull(kind, "kind");
     Objects.requireNonNull(context, "context");
     units = List.copyOf(Objects.requireNonNull(units, "units"));
+  }
+
+  /** A request without an expected tail (every request but a Mission-level one, spec-kitty-events#402). */
+  public WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey) {
+    this(missionId, kind, units, context, idempotencyKey, null);
   }
 
   /** A request without an idempotency key. */
@@ -28,7 +35,7 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
 
   /** The same request under the client's idempotency key (null: none). */
   public WriteRequest withIdempotencyKey(String key) {
-    return new WriteRequest(missionId, kind, units, context, key);
+    return new WriteRequest(missionId, kind, units, context, key, expectedPreviousEventId);
   }
 
   public enum Kind {
@@ -36,13 +43,20 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
     BATCH,
     ANNOTATION,
     /** One operational fact (spec-kitty-events#379): recorded with structure checks only, never judged. */
-    FACT
+    FACT,
+    /**
+     * The Mission-level rows of one write to the Mission's own ledger (spec-kitty-events#402): one unit, of no work package, whose rows land
+     * together or not at all, judged by Mission continuity.
+     */
+    MISSION_ROWS
   }
 
-  /** One work package's rows: a transition and its annotations, a standalone annotation, or an operational fact. */
+  /**
+   * One work package's rows: a transition and its annotations, a standalone annotation, or an operational fact. The Mission-level rows of a
+   * {@link Kind#MISSION_ROWS} request are one unit of no work package: {@code wpId} is null for it, and for no other.
+   */
   public record UnitRequest(String wpId, List<Row> rows) {
     public UnitRequest {
-      Objects.requireNonNull(wpId, "wpId");
       rows = List.copyOf(Objects.requireNonNull(rows, "rows"));
     }
   }

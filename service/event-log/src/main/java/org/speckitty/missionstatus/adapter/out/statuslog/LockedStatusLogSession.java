@@ -9,7 +9,8 @@ import java.util.Objects;
 /** Session state, the one-write durability protocol and the one-shot tail repair for one lock hold. */
 final class LockedStatusLogSession implements StatusLogSession {
 
-  private static final Path TORN_NAME = Path.of("status.events.jsonl.torn");
+  /** The quarantine file's suffix: beside the ledger, {@code <ledger>.torn} ({@code status.events.jsonl.torn} for the status ledger). */
+  private static final String TORN_SUFFIX = ".torn";
 
   private final Path log;
   private final FileOps files;
@@ -166,7 +167,7 @@ final class LockedStatusLogSession implements StatusLogSession {
    * rolled back), and a failure after it leaves the fragment durable in quarantine.
    */
   private TailRepair quarantine(FileOps.AppendChannel logChannel, byte[] bytes, int lastLf) throws IOException {
-    Path torn = log.resolveSibling(TORN_NAME);
+    Path torn = log.resolveSibling(log.getFileName() + TORN_SUFFIX);
     // Residual risk (accepted): the JDK has no non-blocking open, so a FIFO swapped in between this check and the open below
     // would block the open while the Mission lock is held. The check closes every non-racing case.
     if (!files.regularOrAbsent(torn)) {

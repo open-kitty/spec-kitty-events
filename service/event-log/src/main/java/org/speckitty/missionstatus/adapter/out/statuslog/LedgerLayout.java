@@ -6,8 +6,9 @@ import java.util.regex.Pattern;
 /**
  * Where the services keep a Mission's ledgers in the storage directory they are configured with (spec-kitty-events#418, Operator rulings
  * of 25 December 2026, "Land #416, follow up" and "Repository folder for now"): one folder per Mission, named by its {@code mission_id},
- * with the Mission's work-package status ledger in it, {@code <storage>/<mission_id>/status.events.jsonl}. The folder leaves room for
- * another ledger of the same Mission beside it; each ledger file has its own lock ({@link LedgerLockPath}).
+ * with the Mission's work-package status ledger in it, {@code <storage>/<mission_id>/status.events.jsonl}, and beside it the Mission's own
+ * ledger of Mission-level rows, {@code <storage>/<mission_id>/mission.events.jsonl} (spec-kitty-events#402). Each ledger file has its own
+ * lock ({@link LedgerLockPath}), so a write to one never waits for the other.
  *
  * <p>The write and the read service share this one rule, so a ledger one writes is the ledger the other reads. The path is computed by
  * the service from the Mission's id alone: no caller names a path, and nothing of Core's layout ({@code kitty-specs/}, {@code meta.json},
@@ -25,6 +26,12 @@ public final class LedgerLayout {
 
   /** The file name of a Mission's work-package status ledger in its folder. */
   public static final String STATUS_LEDGER = "status.events.jsonl";
+
+  /**
+   * The file name of a Mission's ledger of Mission-level rows in its folder (spec-kitty-events#402): the rows that record the Mission
+   * itself ({@code MissionCreated} and the step-progression rows), kept apart from the work-package status ledger.
+   */
+  public static final String MISSION_LEDGER = "mission.events.jsonl";
 
   private static final Pattern MISSION_ID = Pattern.compile("[0-9A-HJKMNP-TV-Z]{26}");
 
@@ -55,5 +62,10 @@ public final class LedgerLayout {
   /** The Mission's work-package status ledger, {@code <storage>/<missionId>/status.events.jsonl}. */
   public static Path statusLedger(Path storage, String missionId) {
     return missionFolder(storage, missionId).resolve(STATUS_LEDGER);
+  }
+
+  /** The Mission's ledger of Mission-level rows, {@code <storage>/<missionId>/mission.events.jsonl} (spec-kitty-events#402). */
+  public static Path missionLedger(Path storage, String missionId) {
+    return missionFolder(storage, missionId).resolve(MISSION_LEDGER);
   }
 }
