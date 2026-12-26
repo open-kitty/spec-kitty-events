@@ -2,7 +2,7 @@
 
 This package holds the machine-readable contract that a Spec Kitty event producer
 (Java, Python or any other language) writes against for CloudEvents 1.0 structured-JSON
-rows (spec-kitty/spec-kitty#6185, spec-kitty-events#92). The committed JSON files are the
+rows (open-kitty/spec-kitty#6185, spec-kitty-events#92). The committed JSON files are the
 source of truth:
 
 * ``registry.json``: one entry per type (type string, ``dataschema`` URN, schema file,

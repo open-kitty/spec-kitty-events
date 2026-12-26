@@ -21,7 +21,7 @@ each with a generated schema page in the list this page stands on. The note reco
 [the envelope design](/architecture/cloudevents-envelope/): the `ai.spec-kitty` prefix
 (`org.open-kitty` since the 2026-12-15 amendment),
 ordering option C, ULID-only new ids, the `source` tie-break and the interim data-model
-choices from spec-kitty/spec-kitty#6185.
+choices from open-kitty/spec-kitty#6185.
 
 **Reader:** anyone consuming or contributing to the producer row contract, and the
 author of the Java producer in spec-kitty#6185, which consumes the released artifact.

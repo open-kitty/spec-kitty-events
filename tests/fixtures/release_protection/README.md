@@ -1,7 +1,7 @@
 # Release-protection audit fixtures
 
 Offline fixtures for `tests/test_release_protection_audit.py`. They are raw responses captured from the
-GitHub REST API on 2026-11-11 for `spec-kitty/spec-kitty-events`. `env_service_release.json` was refreshed on
+GitHub REST API on 2026-11-11 for `spec-kitty/spec-kitty-events` (the repository's slug before its transfer to open-kitty). `env_service_release.json` was refreshed on
 2026-12-13 for the sole-maintainer posture (#329); only `can_admins_bypass` and `prevent_self_review` changed, so
 its ids and timestamps stay sanitised as before.
 
@@ -21,7 +21,7 @@ response does not change the result.
 ## Refreshing
 
 ```bash
-R=spec-kitty/spec-kitty-events
+R=open-kitty/spec-kitty-events
 gh api repos/$R/environments > live/environments.json
 gh api repos/$R/environments/service-release > live/env_service_release.json
 gh api repos/$R/environments/service-release/deployment-branch-policies > live/deployment_branch_policies.json

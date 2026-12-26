@@ -1,16 +1,16 @@
 # Launcher contract
 
-The process contract between the launcher (core's CLI launcher, spec-kitty/spec-kitty#6676)
+The process contract between the launcher (core's CLI launcher, open-kitty/spec-kitty#6676)
 and the write service this module describes: how the service is started, how the launcher
 knows it is ready, and how it is stopped. It is prose, not OpenAPI: it binds the process
 around the HTTP contract in [`openapi.yaml`](./openapi.yaml), and it moves with this
 module's `info.version` and its [`CHANGELOG.md`](./CHANGELOG.md).
 
 **Status.** The operator accepted this contract on 2026-10-29. It is recorded here at the
-cutover (spec-kitty/spec-kitty-events#147). Parts of it already stood in core
+cutover (open-kitty/spec-kitty-events#147). Parts of it already stood in core
 ADR 2026-10-27-1 (D-2, open question 6) and in this module. `/shutdown` and the `draining`
 health status were provisional until `command-cli` was built; they were settled with it
-(spec-kitty/spec-kitty-events#156, operator rulings of 2026-10-31), and the
+(open-kitty/spec-kitty-events#156, operator rulings of 2026-10-31), and the
 [`CHANGELOG.md`](./CHANGELOG.md) records the change. The service in this repository,
 `service/command-cli`, implements this contract; the canonical writer (#160) and the lane
 authority (#161) are built, so its writes are served. Since
@@ -22,7 +22,7 @@ rulings of 25 December 2026, "Land #416, follow up" and "Repository folder for n
 
 Every path below is under the contract's server prefix `/api/v1` (`GET /api/v1/handshake`,
 `GET /api/v1/health`, `POST /api/v1/shutdown`). Core's launcher client calls the prefixed paths
-since spec-kitty/spec-kitty#6910.
+since open-kitty/spec-kitty#6910.
 
 ## Start
 

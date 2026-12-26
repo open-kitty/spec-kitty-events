@@ -3,7 +3,7 @@ description: >-
   The value of policy_metadata.wp_window on a status-transition row: where a work package's
   review window opens (core contract
   kitty-specs/consolidation-window-provenance-01M6Y84D/contracts/status-event-wp-window.md,
-  schema_version 1; spec-kitty/spec-kitty-events#229). Exactly one of open_sha (the lane head
+  schema_version 1; open-kitty/spec-kitty-events#229). Exactly one of open_sha (the lane head
   commit at the move, equal to the row's policy_metadata.lane_head) or gap (why none was
   recorded). Written on every non-migration move of a lane-mapped work package into claimed or
   in_progress, from the same lane-head reading as lane_head; a move into blocked writes nothing.

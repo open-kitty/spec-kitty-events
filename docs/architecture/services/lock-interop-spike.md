@@ -8,7 +8,7 @@ kind: Reference
 ---
 # Lock-interop spike (#6193)
 
-> **Where this page comes from.** This report was written in core (`spec-kitty/spec-kitty`) and
+> **Where this page comes from.** This report was written in core (`open-kitty/spec-kitty`) and
 > copied here from core at `824fdca1cd9d6f7d8e714942f6dae259afe0c6f9`, without its history (#207). Its evidence was recorded in
 > core's CI, before cutover. File paths under `src/`, `scripts/` and `tests/` are core paths,
 > and bare issue numbers are core issues. The ADR it cites is core's
