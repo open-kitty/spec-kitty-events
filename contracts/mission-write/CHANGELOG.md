@@ -5,6 +5,15 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.2-SNAPSHOT
 
+### `LAUNCHER.md`: the endpoint file names its contract and storage (#434)
+
+No schema changes. The write service's `endpoint.json` gains two keys after `started_at`: `contract`
+(`{"name": "mission-write", "version": <info.version>}`) and `storage_dir` (the real path of the storage
+directory the service bound, with forward slashes). The read service's endpoint file has the same keys, so one
+reader parses both ([`../mission-status/LAUNCHER.md`](../mission-status/LAUNCHER.md)). A reader that refuses
+unknown keys must accept the two new ones. The launcher code moves to the shared `service/launcher` module; the
+write service's command line, exit codes and other endpoint keys do not change.
+
 ### `LAUNCHER.md`: Core does not seed Missions in progress
 
 Documentation only; no schema changes. By the Operator's ruling of 26 December 2026 ("Ask Events to reword"),
