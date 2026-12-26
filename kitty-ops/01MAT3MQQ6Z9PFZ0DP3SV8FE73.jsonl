@@ -1,0 +1,3 @@
+{"event": "started", "invocation_id": "01MAT3MQQ6Z9PFZ0DP3SV8FE73", "profile_id": "designer-dagmar", "action": "synthesize", "request_text": "Fix the docs-site workflow test on PR 444: the diagram cache key test pins the toolkit version and must follow the 0.9.1 bump", "actor": "claude", "mode_of_work": "task_execution", "governance_context_hash": "4afd29a13d388ba6", "governance_context_available": true, "started_at": "2026-12-26T21:20:57.387755+00:00"}
+{"event": "completed", "invocation_id": "01MAT3MQQ6Z9PFZ0DP3SV8FE73", "completed_at": "2026-12-26T21:21:11.688606+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "commit_link", "invocation_id": "01MAT3MQQ6Z9PFZ0DP3SV8FE73", "at": "2026-12-26T21:21:11.694776+00:00", "sha": "f7c6227"}
