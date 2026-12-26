@@ -88,6 +88,7 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T069 | Retried requests (optional key; equal, prefix or 422 from the ledger; no `replayed`); ADR-0010 D-4 amended | WP03 | |
 | T070 | Tolerance agreement, work-package side | WP03 | |
 | T071 | Claim only in an annotation; transition-plus-claim journeys | WP03 | |
+| T080 | Annotation `policy_metadata` and `authority`, served as written (FR-003) | WP03 | |
 | T072 | Mission request and stored rows from one definition | WP08 | |
 | T073 | Retried Mission writes | WP08 | |
 | T074 | Tolerance agreement, Mission side | WP08 | |

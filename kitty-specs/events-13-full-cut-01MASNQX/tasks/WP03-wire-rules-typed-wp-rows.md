@@ -61,6 +61,7 @@ subtasks:
 - T069
 - T070
 - T071
+- T080
 phase: Phase 2 - Contracts and services
 history:
 - at: '2026-12-26T18:00:00Z'
@@ -288,6 +289,11 @@ Checkpoint F - the read decoder
 
 Checkpoint G - governance and records
 
+- **T080 - Annotation `policy_metadata` and `authority`** (FR-003): `AnnotationRow` gains the
+  optional open `policy_metadata` (writer vocabulary, untyped) and the optional `authority` record
+  (the same `AuthorityRecord` as transitions). Both are stored and served as written, project into
+  no slot, and are accepted on a terminal WP. Tests: write and read back on a canceled WP; the
+  projection is unchanged by them; a malformed `authority` is refused.
 - **T023 - Governance** (citing wayfinder `612f2bf`, Appendix "By event_id" and host values): charter
   Language Bindings bullet 1 becomes "The published OpenAPI contracts under `contracts/` are the single
   source of truth for the event contract. Clients are generated from them, or tested against them.";
