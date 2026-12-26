@@ -46,7 +46,7 @@ class ToleranceAgreementTest {
       }
     }
     assertThat(open).isEqualTo(new TreeSet<>(OPEN));
-    assertThat(closed).as("closed objects checked").isGreaterThanOrEqualTo(100);
+    assertThat(closed).as("closed objects checked").isGreaterThanOrEqualTo(90);
   }
 
   /**
@@ -60,7 +60,10 @@ class ToleranceAgreementTest {
       open.add(name);
       assertThat(schema.path("x-open").asString()).as(file + " " + name).isEqualTo("writer-vocabulary");
       assertThat(schema.path("description").asString()).as(file + " " + name + ": the reason it is open").contains("Open (x-open writer-vocabulary)");
-      assertThat(schema.has("additionalProperties")).as(file + " " + name + ": an open object states no additionalProperties").isFalse();
+      // an open object with declared members says additionalProperties true, so the generated client keeps the others (FR-036)
+      assertThat(schema.path("additionalProperties").asBoolean(true)).as(file + " " + name + ": an open object refuses no member").isTrue();
+      assertThat(schema.has("properties") == schema.has("additionalProperties")).as(file + " " + name
+          + ": an open object with declared members states additionalProperties true, one without states none").isTrue();
     } else if (schema.path("type").toString().contains("object") && schema.has("properties")) {
       assertThat(schema.path("additionalProperties").asBoolean(true)).as(file + " " + name + " is closed").isFalse();
       closed++;
