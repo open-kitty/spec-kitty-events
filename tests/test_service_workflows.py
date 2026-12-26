@@ -34,7 +34,6 @@ SERVICE_JOBS = [
     "contract-bundle",
     "native",
     "native-command-cli",
-    "lock-interop",
     "fromisoformat-vectors",
 ]
 DEPLOYABLES = ["mission-status-api", "command-cli"]
@@ -191,50 +190,11 @@ def test_gradle_job_replays_the_golden_set_against_the_read_service_jar() -> Non
     assert steps[replay]["if"] == "needs.detect.outputs.service == 'true'"
 
 
-def _lock_interop_legs(event: str, tmp_path: Path) -> dict[str, dict]:
-    """Run detect's "Choose the lock-interop legs" step; the legs it outputs, keyed by os."""
-    import json
-
-    steps = _load(SERVICE)["jobs"]["detect"]["steps"]
-    step = next(s for s in steps if s.get("name") == "Choose the lock-interop legs")
-    out = tmp_path / "github_output"
-    out.write_text("", encoding="utf-8")
-    script = tmp_path / "step.sh"
-    script.write_text(step["run"], encoding="utf-8")
-    env = {
-        **os.environ,
-        "EVENT": event,
-        "GITHUB_OUTPUT": str(out),
-        "GITHUB_STEP_SUMMARY": os.devnull,
-    }
-    subprocess.run(["bash", "--noprofile", "--norc", "-e", str(script)], env=env, check=True)
-    line = next(
-        ln
-        for ln in out.read_text(encoding="utf-8").splitlines()
-        if ln.startswith("lock-interop-legs=")
-    )
-    return {leg["os"]: leg for leg in json.loads(line.split("=", 1)[1])}
-
-
 # The events this workflow runs on; a service-release call runs with the tag push's event.
 EVENTS = ["pull_request", "push", "workflow_dispatch"]
 needs_bash_and_jq = pytest.mark.skipif(
     shutil.which("bash") is None or shutil.which("jq") is None, reason="bash or jq missing"
 )
-
-
-@needs_bash_and_jq
-@pytest.mark.parametrize("event", EVENTS)
-def test_lock_interop_runs_linux_and_windows_on_every_event(event: str, tmp_path: Path) -> None:
-    # Java's lock must exclude core's Python writers on the OSes CI qualifies. Since #407 (the
-    # Operator, 2026-12-25; ADR-0009, amendment 2026-12-25) those are Linux and Windows, on every
-    # event: no leg depends on a macOS runner being acquired.
-    legs = _lock_interop_legs(event, tmp_path)
-    assert set(legs) == {"linux", "windows"}
-    assert legs["linux"]["runner"].startswith("ubuntu-")
-    assert legs["windows"]["runner"].startswith("windows-")
-    # The result count the job requires per OS: two Java locks on POSIX, one on Windows.
-    assert (legs["linux"]["results"], legs["windows"]["results"]) == (2, 1)
 
 
 @needs_bash_and_jq
@@ -248,9 +208,6 @@ def test_nothing_service_gate_needs_runs_on_macos(event: str, tmp_path: Path) ->
     jobs = _load(SERVICE)["jobs"]
     matrix_runners = {
         "native-targets": {runner for _, runner, _ in _native_targets(event, tmp_path)},
-        "lock-interop-legs": {
-            leg["runner"] for leg in _lock_interop_legs(event, tmp_path).values()
-        },
     }
     required: set[str] = set()
     pending = ["service-gate"]
@@ -260,7 +217,7 @@ def test_nothing_service_gate_needs_runs_on_macos(event: str, tmp_path: Path) ->
             if name not in required:
                 required.add(name)
                 pending.append(name)
-    assert {"gradle", "native", "lock-interop"} <= required
+    assert {"gradle", "native"} <= required
     runners: dict[str, set[str]] = {}
     for name in required:
         job = jobs[name]
@@ -285,38 +242,24 @@ def test_dispatched_runs_do_not_queue_with_main_pushes() -> None:
     assert "github.event_name" in workflow["concurrency"]["group"]
 
 
-def test_lock_interop_takes_its_legs_from_detect() -> None:
-    jobs = _load(SERVICE)["jobs"]
-    job = jobs["lock-interop"]
-    assert jobs["detect"]["outputs"]["lock-interop-legs"] == (
-        "${{ steps.lock-legs.outputs.lock-interop-legs }}"
-    )
-    assert job["strategy"]["matrix"]["include"] == (
-        "${{ fromJSON(needs.detect.outputs.lock-interop-legs) }}"
-    )
-    steps = job["steps"]
-    # Non-vacuous: the spike runs only with the Python peer set, and a missing result fails the job.
-    run_step = next(s for s in steps if "*LockInteropSpikeTest" in s.get("run", ""))
-    assert run_step["env"]["SPEC_KITTY_LOCK_INTEROP_PYTHON"]
-    guard = next(s for s in steps if s.get("name") == "Require one recorded result per Java lock")
-    assert "lock-interop" in guard["run"] and "exit 1" in guard["run"]
-    # The status-log interop test is retired (#404): the write service takes the ledger's own lock, not
-    # core's status lock, so it no longer excludes core's status writer and nothing tests that it does.
-    assert "StatusLogInteropTest" not in "\n".join(s.get("run", "") for s in steps)
-
-
 def _checks_out_core(job: dict) -> bool:
     return any(s.get("with", {}).get("path") == "core" for s in job.get("steps", []))
 
 
-def test_only_lock_interop_runs_core_and_never_in_a_release() -> None:
-    # Byte-level core-vs-Java parity is retired (Operator rulings of 2026-12-23 and 2026-12-24,
-    # #389): lock interop is the one peer left that executes core. It runs core's Python at the
-    # pinned SHA, so a release run must not run it: a compromised peer cannot touch the artifacts
-    # the release attests.
-    jobs = _load(SERVICE)["jobs"]
-    assert [name for name, job in jobs.items() if _checks_out_core(job)] == ["lock-interop"]
-    assert "inputs.release-version == ''" in jobs["lock-interop"]["if"]
+def test_no_job_runs_core_and_nothing_reads_a_core_pin() -> None:
+    # Lock-interop is retired (#436, FR-042; the Operator's ruling "Retire it"): the services have no
+    # test-time coupling to Core (ADR-0002 D4 as amended), so no job checks out core, no core pin is
+    # read, and service-gate, the required check, needs no lock-interop job. The Events-owned ledger
+    # lock across two processes (LedgerLockProcessTest) runs in the gradle job's verifyAll.
+    workflow = _load(SERVICE)
+    jobs = workflow["jobs"]
+    assert [name for name, job in jobs.items() if _checks_out_core(job)] == []
+    assert "lock-interop" not in jobs
+    assert "lock-interop" not in jobs["service-gate"]["needs"]
+    assert "core-pin" not in SERVICE.read_text(encoding="utf-8").split("jobs:", 1)[1]
+    assert not (ROOT / "service" / "core-pin.json").exists()
+    detect = jobs["detect"]
+    assert not {"core-sha", "core-repository", "lock-interop-legs"} & set(detect["outputs"])
 
 
 def test_fromisoformat_vectors_are_checked_on_cpython_311_without_core() -> None:
