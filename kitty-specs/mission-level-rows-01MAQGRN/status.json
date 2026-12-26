@@ -93,7 +93,8 @@
       "role": "implementer",
       "subtasks": {
         "T009": "done",
-        "T010": "done"
+        "T010": "done",
+        "T011": "skipped"
       }
     },
     "WP04": {
