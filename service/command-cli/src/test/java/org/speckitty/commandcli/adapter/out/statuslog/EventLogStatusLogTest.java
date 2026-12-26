@@ -198,4 +198,70 @@ class EventLogStatusLogTest {
 
     assertThat(result).isInstanceOf(StatusLog.LockResult.PersistenceFailed.class);
   }
+
+  /**
+   * #402 with #419: the append that creates the Mission's own ledger syncs the storage directory first, also when the folder and its status
+   * ledger are already there, and writes nothing to the status ledger.
+   */
+  @Test
+  void theAppendThatCreatesTheMissionLedgerSyncsTheStorageDirectory() throws Exception {
+    Path storage = Files.createTempDirectory("event-log-mission-ledger-sync").toRealPath();
+    Path folder = Files.createDirectories(storage.resolve(ID));
+    Files.writeString(folder.resolve("status.events.jsonl"), "status\n");
+    java.util.List<Path> synced = new java.util.ArrayList<>();
+    EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), storage, synced::add);
+    MissionRef ref = new MissionRef(ID, MissionRef.Ledger.MISSION);
+    assertThat(log.holdsLedger(ref)).as("the status ledger is not the Mission's own").isFalse();
+    StatusLog.SessionWork<Object> append = session -> {
+      session.appendAndSync("row\n".getBytes(StandardCharsets.UTF_8));
+      return null;
+    };
+
+    log.withLock(ref, System.nanoTime() + Duration.ofSeconds(2).toNanos(), append);
+    assertThat(synced).containsExactly(storage);
+    log.withLock(ref, System.nanoTime() + Duration.ofSeconds(2).toNanos(), append);
+    assertThat(synced).as("an append to the existing Mission ledger syncs no storage directory").containsExactly(storage);
+
+    assertThat(folder.resolve("mission.events.jsonl")).hasContent("row\nrow");
+    assertThat(folder.resolve("status.events.jsonl")).hasContent("status");
+  }
+
+  /** #402 with #419: a replay's sync of the Mission's own ledger syncs the storage directory too, as the status ledger's does. */
+  @Test
+  void syncingTheStoredMissionLedgerAlsoSyncsTheStorageDirectory() throws Exception {
+    Path storage = Files.createTempDirectory("event-log-mission-stored-sync").toRealPath();
+    Path folder = Files.createDirectories(storage.resolve(ID));
+    Files.writeString(folder.resolve("mission.events.jsonl"), "row\n");
+    java.util.List<Path> synced = new java.util.ArrayList<>();
+    EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), storage, synced::add);
+
+    var result = log.withLock(new MissionRef(ID, MissionRef.Ledger.MISSION), System.nanoTime() + Duration.ofSeconds(2).toNanos(), session -> {
+      session.syncStored();
+      return "synced";
+    });
+
+    assertThat(result).isInstanceOf(StatusLog.LockResult.Completed.class);
+    assertThat(synced).containsExactly(storage);
+    assertThat(folder.resolve("status.events.jsonl")).doesNotExist();
+  }
+
+  /** #402 with #418/#419: the Mission's own ledger is not followed when it is a link, as the status ledger is not. */
+  @Test
+  void theStoredBytesOfAMissionLedgerThatIsALinkAreRefused() throws Exception {
+    Path storage = Files.createTempDirectory("event-log-linked-mission-ledger").toRealPath();
+    Path target = Files.createTempFile("event-log-mission-target", ".jsonl");
+    Files.writeString(target, "{\"secret\": true}\n");
+    Path folder = Files.createDirectories(storage.resolve(ID));
+    try {
+      Files.createSymbolicLink(folder.resolve("mission.events.jsonl"), target);
+    } catch (UnsupportedOperationException | java.io.IOException noLinks) {
+      org.junit.jupiter.api.Assumptions.abort("symbolic links are not available here");
+    }
+    EventLogStatusLog log = new EventLogStatusLog(new StatusLogAppender(), storage);
+
+    var result = log.withLock(new MissionRef(ID, MissionRef.Ledger.MISSION), System.nanoTime() + Duration.ofSeconds(2).toNanos(),
+        StatusLog.Session::storedBytes);
+
+    assertThat(result).isInstanceOf(StatusLog.LockResult.PersistenceFailed.class);
+  }
 }
