@@ -5,6 +5,17 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.2-SNAPSHOT
 
+### `LAUNCHER.md`: Core does not seed Missions in progress
+
+Documentation only; no schema changes. By the Operator's ruling of 26 December 2026 ("Ask Events to reword"),
+the section on Missions in progress at the upgrade no longer says Core seeds them. Only `agent mission create`
+writes a Mission's first row (Core refuses a `mission_id` with no ledger with its own
+`MISSION_LEDGER_NOT_FOUND` and writes nothing); the default is to finish open Missions before upgrading, and
+Core 4.0 closes and keeps a Mission made by an earlier Core
+([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)). Seeding work packages
+from `null` and re-logging Mission-level rows are consumer guidance only, never automated. The 25 December
+decision "No migration, Core seeds" is superseded where it describes Core's behaviour.
+
 ### `LEDGER_UNPARSEABLE` on the work-package routes (#431)
 
 By the Operator's ruling of 26 December 2026 on #428 ("Keep, make consistent"). Still within
@@ -187,7 +198,8 @@ below is an intentional break**, read against the #404 state of this SNAPSHOT:
   link exits 1; the service writes a `.gitignore` (`*.lock`, `*.torn`) into the storage when it has none;
   the user's ordinary commits carry the storage folder, neither Core nor the service (this replaces #404's
   "committing the log is the caller's", below); there is no migration, and Core seeds a Mission in
-  progress with one row from `null` per work package in progress; the git hazards of the folder and the
+  progress with one row from `null` per work package in progress (superseded 26 December 2026: Core does
+  not seed; seeding is consumer guidance only, `LAUNCHER.md`); the git hazards of the folder and the
   standing rule that mitigates them; clients send an `Idempotency-Key` to make retries safe.
 
 ### The caller names the ledger; no Git commit or publication (#404)

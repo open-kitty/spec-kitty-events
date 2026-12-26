@@ -185,26 +185,35 @@ move is a `NextStepIssued` with `from_step: None` and `step_id` the step the Mis
 Mission's frozen definition reference if it has one, otherwise `{"marker": "user-defined", "label": ...}` with a
 label saying it was re-logged. Neither path is automated
 ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#missions-in-flight-at-the-upgrade-their-mission-level-rows)).
-Together, a Mission carried across the upgrade has its work packages seeded in its status ledger (below,
-#418) and its Mission-level rows logged again in its own ledger, and a Mission Core does not carry across is
-closed and kept by Core ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)).
+Together, a Mission a consumer carries across the upgrade has its work packages seeded in its status ledger
+(below) and its Mission-level rows logged again in its own ledger, both by the consumer, and a Mission that is
+not carried across is closed and kept by Core ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)).
 The limit: logging the Mission-level rows again does not help while the Mission's `status.events.jsonl` in
 the storage still holds Events 12 rows, because its history then answers `EVENTS_12_LOG` whatever its own
 ledger holds.
 
-**Missions in progress at the upgrade: Core seeds them.** There is no migration (Operator decision of
-25 December 2026, "No migration, Core seeds"). Events does not read or move the ledgers under
-`kitty-specs/`, and the read service does not serve them. After the upgrade, a Mission already in progress
-has no rows in the storage, and the first transition of a work package that is already moving is refused
-(409, `stale_from_lane`). Core continues the Mission by writing, through the write client, one seed row per
-work package in progress: a lane transition from `from_lane: None` to the state the work package is in,
-which the service accepts for a work package with no rows. The seed records a transition that did not
-happen as such; it marks where the work package's record starts in the new storage.
+**Missions in progress at the upgrade: finish them first; Core does not seed.** There is no migration.
+Events does not read or move the ledgers under `kitty-specs/`, and the read service does not serve them.
+The default is to finish open Missions before upgrading (Operator, 26 December 2026, on #428); Core 4.0
+closes and keeps a Mission made by an earlier Core (FR-010,
+[open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)). Core does not seed:
+only `agent mission create` writes a Mission's first row, and for a `mission_id` with no ledger Core
+refuses with its own code (`MISSION_LEDGER_NOT_FOUND`) and writes nothing. (The decision of 25 December
+2026, "No migration, Core seeds", is superseded where it describes Core's behaviour, by the Operator's
+ruling of 26 December 2026, "Ask Events to reword".) After the upgrade, a Mission already in progress has
+no rows in the storage, and the first transition of a work package that is already moving is refused (409,
+`stale_from_lane`).
+
+Seeding is consumer guidance only, never automated. A consumer that must carry such a Mission across,
+outside Core, writes, through the write client, one seed row per work package in progress: a lane
+transition from `from_lane: None` to the state the work package is in, which the service accepts for a
+work package with no rows. The seed records a transition that did not happen as such; it marks where the
+work package's record starts in the new storage.
 
 - Seed every work package that should stay visible, settled ones (`done`) included. An unseeded work
   package is absent from the read service's model, and a later transition from the state it had (a reopen,
   say) raises the 409.
-- Give the seed `at` the time of seeding (now), `actor` the actor performing the migration, and `reason` a
+- Give the seed `at` the time of seeding (now), `actor` the actor performing the seeding, and `reason` a
   fixed text such as `seeded at the 13.0.0 upgrade`. A seed is indistinguishable from a real transition
   except by that `reason`.
 - An operational fact's `lane_event_id` names the seed's id (from the seed's `DurabilityAck.event_ids`) or

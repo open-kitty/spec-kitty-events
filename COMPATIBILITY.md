@@ -423,9 +423,11 @@ unpublished before this release)
     Mission was re-logged. The pre-13 rows are not copied: the new ledger starts at that move.
   - **Nothing automates either.** Events ships no migration of pre-13 Mission rows, and the
     services do not convert or re-log them.
-  - **The three stories together.** A Mission carried across the upgrade has its work packages
-    seeded in its status ledger (#418, "Core seeds them") and its Mission-level rows logged again
-    in its own ledger, and a Mission Core does not carry across is closed and kept by Core
+  - **The three stories together.** A Mission a consumer carries across the upgrade has its work
+    packages seeded in its status ledger and its Mission-level rows logged again in its own ledger,
+    both by the consumer as guidance only (#418's "Core seeds them" is superseded: Core does not
+    seed, Operator ruling of 26 December 2026), and a Mission that is not carried across is closed
+    and kept by Core
     ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)). The limit:
     logging the Mission-level rows again does not help while the Mission's `status.events.jsonl`
     in the storage still holds Events 12 rows, because its history then answers `EVENTS_12_LOG`

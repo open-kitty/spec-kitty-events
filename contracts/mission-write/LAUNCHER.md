@@ -99,24 +99,40 @@ must therefore go through the service before a Core that writes these ledgers sh
 service enforces that order**. The ledgers live in the storage directory, not in `kitty-specs/`, so Core's
 former direct writer of `kitty-specs/<mission>/status.events.jsonl` does not touch them.
 
-### Missions in progress at the upgrade: Core seeds them
+### Missions in progress at the upgrade: finish them first; Core does not seed
 
-There is no migration (Operator decision of 25 December 2026, "No migration, Core seeds"). Events does not
-read or move the ledgers under `kitty-specs/` (Core's own, or ones #404's protocol wrote); they are not
-listed or served by either service. After the upgrade, a Mission already in progress has no rows in the
-storage, and the first transition of a work package that is already moving would be refused with
-`409 TRANSITION_REJECTED` (`stale_from_lane`). Core continues such a Mission by writing, through the
-service, one **seed row** per work package in progress: a lane transition from `from_lane: null` to the
-state the work package is in. The service accepts it, because a work package with no rows holds no state.
-The seed records a transition that did not happen as such; it marks where the work package's record starts
-in the new storage, and the next transition continues from it.
+There is no migration, and Core does not seed. Events does not read or move the ledgers under `kitty-specs/`
+(Core's own, or ones #404's protocol wrote); they are not listed or served by either service. **The default is
+to finish open Missions before upgrading** (Operator, 26 December 2026, on #428). A Mission made by an earlier
+Core is closed and kept by Core 4.0 (FR-010,
+[open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)), not carried into the
+storage. (The Operator decision of 25 December 2026, "No migration, Core seeds", is superseded where it
+describes Core's behaviour: Operator ruling of 26 December 2026 in Core's S1b-α session, "Ask Events to reword".
+Its "no migration" stands.)
+
+- **Only `agent mission create` writes a Mission's first row.** For a `mission_id` that has no ledger in the
+  storage, Core refuses with its own code (`MISSION_LEDGER_NOT_FOUND`) and writes nothing, so it never starts
+  a ledger by accident. The service itself still creates a ledger on a Mission's first write (#418); Core's
+  refusal is what keeps any other Core command from doing so.
+- **After the upgrade, a Mission already in progress has no rows in the storage.** Core does not continue
+  it, and a write that did would meet an empty record: the first transition of a work package that is
+  already moving is refused with `409 TRANSITION_REJECTED` (`stale_from_lane`).
+
+**Seeding is consumer guidance only, never automated.** Neither Core nor the service seeds or re-logs a
+Mission. A consumer that must carry a Mission in progress across the upgrade, outside Core, writes it anew
+through the service: its Mission-level rows as the next section says (a first move with `from_step: null`,
+carrying the Mission's frozen definition reference or a `user-defined` marker), and one **seed row** per work
+package: a lane transition from `from_lane: null` to the state the work package is in. The service accepts
+it, because a work package with no rows holds no state. The seed records a transition that did not happen as
+such; it marks where the work package's record starts in the new storage, and the next transition continues
+from it.
 
 - **Seed every work package that should stay visible**, settled ones (`done`) included. A work package with
   no seed has no rows in the storage: it is absent from the read service's model, and a later transition
   from the state it had (a reopen of a `done` work package, say) is refused with `409`
   (`stale_from_lane`).
 - **`at`**: the time of seeding (now), within the service's five-minute clock gate. **`actor`**: the actor
-  performing the migration. **`reason`**: a fixed text, such as `seeded at the 13.0.0 upgrade`
+  performing the seeding. **`reason`**: a fixed text, such as `seeded at the 13.0.0 upgrade`
   (`reason` is an optional member of a transition row, recorded as written).
 - A seed is indistinguishable from a real transition except by that `reason`.
 - An operational fact's `lane_event_id` names the seed's id or a later one, taken from the
@@ -141,11 +157,11 @@ consumer guidance, but not automated."
   ...}` whose label says the Mission was re-logged (the label is recorded as written and never
   interpreted). The pre-13 rows are not copied: the new ledger starts at that move, and its later moves
   continue from it.
-- **Nothing automates either.** The service does not convert, seed or re-log Mission-level rows, and the
-  package ships no migration of them.
-- **The three stories together.** A Mission carried across the upgrade has its work packages seeded in its
-  status ledger (above, #418) and its Mission-level rows logged again in its own ledger, and a Mission Core
-  does not carry across is closed and kept by Core
+- **Nothing automates either.** Neither the service nor Core converts, seeds or re-logs Mission-level rows,
+  and the package ships no migration of them.
+- **The three stories together.** A Mission a consumer carries across the upgrade has its work packages
+  seeded in its status ledger (above) and its Mission-level rows logged again in its own ledger, both by
+  the consumer, and a Mission that is not carried across is closed and kept by Core
   ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)). The limit: logging
   the Mission-level rows again does not help while the Mission's `status.events.jsonl` in the storage still
   holds Events 12 rows, because its history then answers `EVENTS_12_LOG` whatever its own ledger holds.

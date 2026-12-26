@@ -206,7 +206,8 @@ class WriteIntegrationTest {
   }
 
   /**
-   * #418 continuity (Operator decision of 25 December 2026, "No migration, Core seeds"): a work package with no row in the storage takes a
+   * #418 continuity (Operator decision of 25 December 2026, "No migration, Core seeds"; since 26 December Core does not seed and seeding
+   * is consumer guidance, LAUNCHER.md): a work package with no row in the storage takes a
    * seed row from {@code null} to the state it is in, and the next transition continues from it; a seed for a work package that already
    * has rows is stale.
    */
