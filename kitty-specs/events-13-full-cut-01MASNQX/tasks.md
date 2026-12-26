@@ -215,7 +215,7 @@ Verification: V-SITE, V-LINT, the docs tooling tests.
 
 ## WP07 - The single v13.0.0 release line
 
-Prompt: [tasks/WP07-single-v13-release-line.md](./tasks/WP07-single-v13-release-line.md). Size M. Phase 6. Profile: java-jenny. Scope pending plan Q-1; Operator's settings acts (C-006) are preconditions of the first tag, not part of this WP.
+Prompt: [tasks/WP07-single-v13-release-line.md](./tasks/WP07-single-v13-release-line.md). Size M. Phase 6. Profile: java-jenny. Scope per plan Q-1 (settled: release machinery in the cut PR; per-tag release PRs set the version and run collect). Operator's settings acts (C-006) are preconditions of the first tag, not part of this WP.
 
 **Dependencies**: WP05, WP06
 
@@ -224,7 +224,7 @@ wheels with sha256 and provenance at one version, no macOS; workflow tests and r
 expectations follow; `changelog.py collect` folds both fragment folders into one 13.0.0 section;
 ADR-0004 and ADR-0003's `service-v*` part superseded; charter Services, Deployment Constraints and
 Branch Strategy amended. Versions stay `13.0.0-SNAPSHOT`; rc and final versions and `collect` go in
-per-tag release PRs (recommended answer to Q-1).
+per-tag release PRs (Q-1, settled by the Operator).
 
 Owned: `service-release.yml`, `service.yml`, `release-protection-audit.yml`, `scripts/release/**`, `scripts/changelog.py`, the workflow, changelog and release-protection tests and fixtures, `docs/changelog/unreleased/README.md`, ADR-0003, ADR-0004, the charter, one fragment.
 Acceptance: FR-050 to FR-053, SC-007, SC-008, NFR-001, C-002, C-005 to C-007.
