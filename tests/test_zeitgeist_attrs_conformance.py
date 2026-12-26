@@ -190,7 +190,7 @@ def test_fixtures_sharing_a_mission_slug_share_their_mission_id(
 ) -> None:
     """A ``mission_slug`` maps to exactly one ``mission_id`` corpus-wide.
 
-    The corpus demonstrates the cross-family join planning#1012 authorised
+    The corpus demonstrates the authorised cross-family join
     (``mission_slug``-keyed families joined to ``mission_id``-keyed families
     for one mission aggregate). Two fixtures pairing the same
     ``mission_slug`` with two different ``mission_id`` values would show a

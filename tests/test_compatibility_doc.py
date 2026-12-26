@@ -124,7 +124,7 @@ def test_readme_version_matches_package() -> None:
 
 # ---------------------------------------------------------------------------
 # COMPATIBILITY.md's `8.0.0` migration recipe, executed against the
-# cutover_boundary fixtures (planning#95, MINOR from PR #84 pass 2).
+# cutover_boundary fixtures (MINOR from PR #84 pass 2).
 #
 # COMPATIBILITY.md documents an executable contract for callers whose event
 # type is outside `strict.STRICT_EVENT_TYPES` (`validate_strict_envelope`
@@ -358,8 +358,7 @@ def test_documented_recipe_does_not_raise_on_non_string_aggregate_id(
 ) -> None:
     """A wire record with a present-but-non-string `aggregate_id` must not raise.
 
-    planning#93 / EXPERIMENTAL-spec-kitty-events#93 (MINOR from PR #84 pass 2):
-    the recipe previously used `record.get("aggregate_id", "").split(...)`,
+    MINOR from PR #84 pass 2: the recipe previously used `record.get("aggregate_id", "").split(...)`,
     whose default only applies when the key is *absent* -- a record carrying
     `aggregate_id: null` (or any other non-string) still returns that stored
     value, so `.split` raised `AttributeError` instead of mirroring

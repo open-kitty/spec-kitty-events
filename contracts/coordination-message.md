@@ -6,7 +6,7 @@ module**: `spec_kitty_events.coordination_message` (vocabulary, rules),
 open-kitty/spec-kitty-events#54
 
 > This document governs the smallest shared coordination-message contract
-> the planning#2163 spike demonstrated was needed, carried through the
+> an earlier design spike found was needed, carried through the
 > **existing** Zeitgeist event transport (the volatile `zeitgeist_attrs`
 > codec). It is the payload contract only: the CLI send wrapper
 > (open-kitty/spec-kitty#4269, "live authored messages over the relay") is
@@ -14,17 +14,14 @@ open-kitty/spec-kitty-events#54
 > anything here. No relay chat database, no durable delivery receipts, no
 > ratification inferred from source.
 
-## 0. Authority basis (planning#2188, resolved)
+## 0. Authority basis (resolved)
 
-planning#2188 asked for the standing-authorization and disclosure policy
-before any publish tool ships. It is supplied by the Live Work owner record
-`HIC-LIVE-WORK-DURABLE-ZEITGEIST-2026-09-13.md` §"Standing authorization"
-(recorded in `docs/LIVE-WORK.md` §8's authority reconciliation ledger in
-the planning repo): agents publish authored communication within the
+A standing-authorization and disclosure policy was required before any
+publish tool ships. The Live Work owner decision of 2026-09-13 supplies it:
+agents publish authored communication within the
 authorized team/repo/mission scope without per-message human approval,
 superseding the human-outbox-only constraint for this programme. The
-2026-09-14 amendment (`HIC-ZEITGEIST-NOW-GIT-DONE-2026-09-14.md`) supersedes
-only the *durable* half of that record — authored messages continue as live
+2026-09-14 amendment supersedes only the *durable* half of that decision — authored messages continue as live
 relay frames, which is exactly the transport this contract uses. Two
 bindings travel with that authorization:
 
@@ -82,9 +79,8 @@ any of them is invalid at construction.
 ## 3. Sender identity: user account vs logical agent
 
 `sender_agent_id` is the *logical agent* — the agent that authored the
-message — deliberately distinct from the user account it ran under
-(planning#2163: "do not equate another agent using the same account with
-the sender itself"). The account↔agent binding is service-side; the relay
+message — deliberately distinct from the user account it ran under: another
+agent using the same account is not the sender itself. The account↔agent binding is service-side; the relay
 attests the authenticated actor from the credential and this package never
 broadcasts a producer-asserted identity breakdown (the codec's Actor
 narrowing doctrine: a plain opaque label rides, nothing structured).

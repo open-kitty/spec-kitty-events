@@ -2139,7 +2139,7 @@ corrected outcome for consumers that verify against the conformance suite.
 
 `10.3.0` (open-kitty/spec-kitty-events#54) adds one volatile event type,
 `CoordinationMessage`, to the `zeitgeist_attrs` vocabulary: the bounded
-cross-mission message contract the planning#2163 spike demonstrated, over
+cross-mission message contract an earlier design spike found was needed, over
 the existing relay transport. Additive for every existing consumer: no
 existing event type, payload field, or frame shape changes, and consumers
 that do not know the new type treat it exactly as they treat any
@@ -2208,7 +2208,7 @@ unknown Ops Invocation contract version.
 
 `10.0.5` contains no compatibility-boundary changes. It retires the "known gap"
 framing for the encode-side control-character rejection now that
-EXPERIMENTAL-spec-kitty-events#104 has shipped, recording that behavior once as a
+the encode-side check has shipped, recording that behavior once as a
 dated `8.2.1` entry, and carries the repository formatting the version-amendment
 guard requires. Consumers need no action.
 
@@ -2411,15 +2411,13 @@ populate the field.
   while any live consumer is still pinned `<9.0.0` causes that consumer's
   `from_zeitgeist_attrs` call to raise on decode, silently dropping the
   moment.
-- `EXPERIMENTAL-spec-kitty-events#69` closes with this artifact set;
-  `EXPERIMENTAL-spec-kitty-events#197`/`#198` track the two MINOR
+- The originating issue closes with this artifact set; two MINOR
   documentation/conformance-coverage follow-ups the squad also filed
-  against the originating PR.
+  against the originating PR are tracked separately.
 
 ## `8.2.1` — forbidden attrs rejected in every dot segment (breaking boundary shipped without a major bump)
 
-PR `EXPERIMENTAL-spec-kitty-events#139`
-widened `_forbidden_key_hits` on both `to_zeitgeist_attrs` encode and
+A pull request widened `_forbidden_key_hits` on both `to_zeitgeist_attrs` encode and
 `from_zeitgeist_attrs` decode. The old predicate rejected an exact forbidden
 key and a forbidden trailing segment, but missed the same name in a prefix or
 middle segment. Consequently `token.sub`, `url.href`, `team.name`, and
@@ -2453,9 +2451,9 @@ do not bypass or weaken the guard. Consumers already pinned to current
 ## `8.2.1` — `to_zeitgeist_attrs` rejects control characters on encode, matching decode
 
 `from_zeitgeist_attrs` rejects an attrs value carrying a non-printable
-character on decode (`str.isprintable()`, EXPERIMENTAL-spec-kitty-events#25,
-then widened by #63). `to_zeitgeist_attrs` now runs the same check on
-encode (EXPERIMENTAL-spec-kitty-events#64, closed by PR #104): a producer
+character on decode (`str.isprintable()`,
+later widened). `to_zeitgeist_attrs` now runs the same check on
+encode: a producer
 whose `actor`/`review_ref`/id field carries a control character now fails
 closed at encode time with `ZeitgeistAttrsControlCharacterError`, instead
 of successfully broadcasting a value that a consumer's decode would later

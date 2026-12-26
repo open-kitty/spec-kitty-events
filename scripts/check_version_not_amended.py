@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Fail if this checkout changes ``src/`` while reusing an already-*released* version.
 
-PROGRAM.md §2: "a shared package's version number is spent once — an
-in-place amendment to an already-adopted version is forbidden ... bump the
-patch number the moment [a consumer has adopted it]." Issue #170 found
+A package version is spent once: a released version is never amended in
+place (``contracts/versioning-and-compatibility.md``). Issue #170 found
 ``8.2.0`` declared at two distinct trees on ``main`` because a later commit
 changed ``from_zeitgeist_attrs``'s decode behaviour under ``src/`` without
 bumping the version — this script is the follow-up CI check issue #170 asked
@@ -109,8 +108,8 @@ def check() -> str | None:
         f"src/ changed ({len(changed)} file(s)) but pyproject.toml's version "
         f"({head_version!r}) is already released — tag v{head_version} exists. "
         "A released version is frozen; declare a new version. "
-        "PROGRAM.md §2: consumers pin release tags, not main SHAs. Changed files:\n  "
-        + "\n  ".join(changed)
+        "Consumers pin release tags, not main SHAs "
+        "(contracts/versioning-and-compatibility.md). Changed files:\n  " + "\n  ".join(changed)
     )
 
 

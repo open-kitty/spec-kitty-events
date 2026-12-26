@@ -1,6 +1,6 @@
 """WorkObservation: the durable live-work vocabulary (spec-kitty-events#55).
 
-Normative ownership (planning#2268 "Zeitgeist Live Work"): this module is
+Normative ownership (Zeitgeist Live Work): this module is
 the *single* owner of the durable work-observation vocabulary — the closed
 :class:`WorkKind` set, the per-kind field matrix, the identity sub-models
 (:class:`ProducerIdentity`, :class:`SessionIdentity`, :class:`ActorIdentity`,
@@ -197,8 +197,8 @@ WORK_OBSERVATION_PAYLOAD_IDS: frozenset[str] = frozenset(PAYLOAD_ID_BY_KIND.valu
 """The 25 payload ID strings consumers pin against (support-matrix rows)."""
 
 
-# Server-owned fields (planning#2268 LW-10: "caller fields never grant
-# authority", same shape as F1's decision 7). The authenticated
+# Server-owned fields (caller fields never grant authority, the same
+# shape as F1's decision 7). The authenticated
 # principal/team binding, admitted-repository generation, server receipt
 # time, and committed cursor are all derived at ingestion from the
 # credential — a client-supplied copy of any of them is not evidence and
@@ -1214,7 +1214,7 @@ def negotiate_work_contract(
     *consumer's* newest same-major version (the producer emits v1-shaped
     payloads and the consumer reads them with its v1.x validator).
 
-    Version/package pins follow actual compatibility (planning#2268): never
+    Version/package pins follow actual compatibility: never
     an equal-major-number requirement across packages — this negotiation is
     over the work-contract lineage, not the package version.
     """

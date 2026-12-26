@@ -221,14 +221,13 @@ def test_no_declared_field_name_is_forbidden() -> None:
     :data:`zeitgeist_attrs._ALLOWED_KEYS_BY_EVENT_TYPE` — the production
     derivation's own output — rather than a second, hand-written copy of its
     skip / projected / nested walk. A prior version of this guard
-    (EXPERIMENTAL-spec-kitty-events#21, then EXPERIMENTAL-spec-kitty-events#87)
     re-implemented that walk to reach nested-model fields, which is the exact
-    hazard #21 was about one level up: the guard could go stale the moment
+    hazard of a hand-written copy one level up: the guard could go stale the moment
     the real walk changed (a new union spelling, a second nesting level, a
-    projection target that is not a scalar) while the copy kept passing
-    (EXPERIMENTAL-spec-kitty-events#134). Splitting every key on ``.`` rather
+    projection target that is not a scalar) while the copy kept passing.
+    Splitting every key on ``.`` rather
     than checking only the trailing segment also covers a forbidden name in
-    a non-trailing position (EXPERIMENTAL-spec-kitty-events#133)."""
+    a non-trailing position."""
     for event_type, keys in zeitgeist_attrs._ALLOWED_KEYS_BY_EVENT_TYPE.items():
         for key in keys:
             for segment in key.split("."):
@@ -261,8 +260,7 @@ def test_reachable_nested_model_collision_fails_the_structural_guard(
     collides with a forbidden name is caught; the identical field on a
     *skipped* nested model (mirroring ``ClosureMessageRef.url`` under
     ``DecisionPointResolved``'s ``closure_message``, which is unreachable
-    today only because it is skipped) is correctly left alone
-    (EXPERIMENTAL-spec-kitty-events#21)."""
+    today only because it is skipped) is correctly left alone."""
 
     class _Nested(BaseModel):
         url: str
@@ -280,7 +278,7 @@ def test_reachable_nested_model_collision_fails_the_structural_guard(
 
 
 def test_schema_keys_unwrap_optional_nested_models() -> None:
-    """Regression pin (EXPERIMENTAL-spec-kitty-events#21): the decode schema
+    """Regression pin: the decode schema
     builder must nest into a subfield typed ``Optional[BaseModel]`` (both the
     ``typing.Optional[X]`` and the PEP 604 ``X | None`` spelling) exactly as
     it does for a required nested model — matching what :func:`_encode_fields`
@@ -624,7 +622,7 @@ def test_forbidden_key_hits_catches_every_segment_position(
 ) -> None:
     """``_forbidden_key_hits`` must catch a forbidden name in the prefix or
     middle segment of a dotted key, not just an exact match or the trailing
-    segment (EXPERIMENTAL-spec-kitty-events#133)."""
+    segment."""
     monkeypatch.setattr(zeitgeist_attrs, "FORBIDDEN_ATTR_KEYS", frozenset({"token"}))
     assert zeitgeist_attrs._forbidden_key_hits(["actor.token"]) == ["actor.token"]
     assert zeitgeist_attrs._forbidden_key_hits(["token.sub"]) == ["token.sub"]
@@ -638,8 +636,7 @@ def test_emit_refuses_a_forbidden_name_under_a_nested_dotted_key(
 ) -> None:
     """A nested one-level projection (``<field>.<sub>``) leaking a forbidden
     name under its trailing segment is refused even though the full dotted
-    string is never itself added to ``FORBIDDEN_ATTR_KEYS``
-    (EXPERIMENTAL-spec-kitty-events#21)."""
+    string is never itself added to ``FORBIDDEN_ATTR_KEYS``."""
     real_encode_fields = zeitgeist_attrs._encode_fields
     monkeypatch.setattr(
         zeitgeist_attrs,
@@ -851,7 +848,7 @@ def test_mission_scoped_families_are_joinable_via_shared_mission_id() -> None:
     carries mission_id in attrs so a consumer can join one of their moments
     against a PhaseEntered moment — whose frame ref *is* mission_id — for
     the same mission aggregate (spec-kitty-events#69,
-    planning#1012 Option 2)."""
+    Option 2)."""
     shared_mission_id = "mission-demo"
 
     phase_entered = PhaseEnteredPayload(
@@ -1516,7 +1513,7 @@ def test_decode_forbidden_guard_catches_a_nested_dotted_key(
 ) -> None:
     """Symmetric with the encode-side check: an inbound dotted key whose
     trailing segment is forbidden is refused even if the closed schema for
-    the kind admits the full dotted string (EXPERIMENTAL-spec-kitty-events#21)."""
+    the kind admits the full dotted string."""
     monkeypatch.setitem(
         zeitgeist_attrs._ALLOWED_KEYS_BY_EVENT_TYPE, "MissionClosed", frozenset({"actor.token"})
     )

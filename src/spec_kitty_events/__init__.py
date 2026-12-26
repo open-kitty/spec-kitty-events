@@ -35,14 +35,14 @@ This release publishes:
   transport. The payload contract only: the CLI send wrapper
   (spec-kitty#4269) is the future producer and nothing here advertises a
   runtime tool. Standing team-scoped publish authorization per the Live
-  Work ADR (planning#2188); received prose never overrides task authority.
+  Work owner decision; received prose never overrides task authority.
 - Durable live-work contracts (``spec_kitty_events.work_observation``,
   ``spec_kitty_events.work_replay``): the ``WorkObservation`` event type —
   25 kinds across lifecycle/session/action/narrative/message/coverage
   families with identity sub-models (producer/session/actor/mission/
   repository), artifact references, source provenance, typed rejections,
   schema negotiation, and the duplicate/conflict/late/gap replay semantics
-  (spec-kitty-events#55, planning#2268). Durable: it feeds the SaaS durable
+  (spec-kitty-events#55). Durable: it feeds the SaaS durable
   journal (saas#1814), relay fan-out (zeitgeist#304), and the
   People/Missions/Repositories projections (saas#1816) — never the volatile
   ``zeitgeist_attrs`` codec.

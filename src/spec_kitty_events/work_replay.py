@@ -1,6 +1,6 @@
 """Durable work stream semantics: duplicates, conflicts, gaps, replay order.
 
-spec-kitty-events#55 (planning#2268 LW-08/LW-10): the durable work journal
+spec-kitty-events#55: the durable work journal
 consumers (saas#1814 ingestion, saas#1816 projections, saas#1818 history)
 must decide, machine-testably and identically across consumers:
 
@@ -24,7 +24,7 @@ must decide, machine-testably and identically across consumers:
 Replay order (:func:`replay_order_key`) is ``(lamport_clock, node_id,
 sequence, event_id)`` — the Event envelope's causal semantics plus the
 producer's monotonic sequence. **No client timestamp ever establishes
-authoritative total order** (planning#2268): ``timestamp`` is
+authoritative total order**: ``timestamp`` is
 producer-occurrence presentation, exactly as the ``Event`` docstring
 already requires.
 """

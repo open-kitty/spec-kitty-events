@@ -148,8 +148,8 @@ that mirror zeitgeist ``FIELD_MAX``). :func:`to_zeitgeist_attrs` refuses to
 emit any of them, checking both the exact key and, for a one-level nested
 key (``<field>.<sub>``), its trailing dot-segment — so a future nested
 field named e.g. ``token`` cannot leak past the guard under a dotted key
-just because the dotted string itself was never added to the forbidden set
-(EXPERIMENTAL-spec-kitty-events#21). :func:`from_zeitgeist_attrs` applies
+just because the dotted string itself was never added to the forbidden set.
+:func:`from_zeitgeist_attrs` applies
 the identical check on the way in, for the same reason.
 
 Mirrored from zeitgeist commit ``85be771f`` (``zeitgeist/capabilities.py``,
@@ -379,15 +379,15 @@ class UnknownContractVersionError(ZeitgeistAttrsError):
 #: The event families the Ephemeral Team Status design moves to ``volatile``
 #: (design page "The vocabulary"; epic E2). Mirrored by the support matrix.
 #:
-#: ``DecisionPointOpened``/``DecisionPointResolved`` (decision-point moments;
-#: EXPERIMENTAL-spec-kitty-events#77) and the six artifact-lifecycle beats
+#: ``DecisionPointOpened``/``DecisionPointResolved`` (decision-point
+#: moments) and the six artifact-lifecycle beats
 #: (``Specify``/``Plan``/``Tasks`` × ``Started``/``Completed``) joined the
 #: vocabulary in 8.2.0. ``DecisionPointWidened``/``Discussing``/``Overridden``
-#: are deliberately absent: the MVP moment vocabulary is Opened/Resolved only
-#: (planning#235's "Decisions as moments" bullet); the Slack-widening states
+#: are deliberately absent: the MVP moment vocabulary is Opened/Resolved only;
+#: the Slack-widening states
 #: are a separate, not-yet-scoped concern. ``OpsInvocationStarted``/
-#: ``OpsInvocationCompleted`` (Ops/Invocation moments;
-#: EXPERIMENTAL-spec-kitty-events#78) joined the vocabulary in 8.3.0 — their
+#: ``OpsInvocationCompleted`` (Ops/Invocation
+#: moments) joined the vocabulary in 8.3.0 — their
 #: own family, so Ops shares this timeline without reusing a mission kind.
 #: ``CoordinationMessage`` (bounded cross-mission messages, events#54) joined
 #: in 10.3.0 — one event type whose payload ``kind`` field carries the
@@ -561,8 +561,8 @@ SUMMARY_SOURCE_EVENT_TYPES: frozenset[str] = frozenset(
 
 #: Syntax for an opaque ``detail_ref`` attr: a moment can carry this
 #: alongside ``summary`` so a post-MVP read service can resolve the full
-#: local detail behind a bounded projection (planning#235 lists that service
-#: as post-MVP). Syntax: ``"<event_type>:<event_id>"`` — the pair a consumer
+#: local detail behind a bounded projection (that service is post-MVP).
+#: Syntax: ``"<event_type>:<event_id>"`` — the pair a consumer
 #: already has on every decoded :class:`VolatileMoment` (``kind`` and
 #: ``attrs["event_id"]``), so no new identifier scheme is needed; a future
 #: read service resolves it by looking up that event in the local journal.
@@ -837,8 +837,7 @@ def _encode_fields(
 def _reject_control_characters(subject: str, value: str) -> None:
     """Refuse a value carrying any non-printable character.
 
-    This is the decode-seam hardening EXPERIMENTAL-spec-kitty-events#25
-    asks for, widened by EXPERIMENTAL-spec-kitty-events#63 to full parity
+    This is the decode-seam hardening, widened to full parity
     with zeitgeist's own ``editor.clean_field`` doctrine: an inbound attrs
     mapping is opaque wire data from a relay a hostile teammate or hostile
     relay frame can shape, and free-text keys (the actor label,
@@ -877,8 +876,7 @@ def _forbidden_key_hits(keys: Sequence[str]) -> list[str]:
     can carry a forbidden name under either segment (e.g. ``actor.token`` or
     ``token.sub``) without the full dotted string itself ever being added to
     :data:`FORBIDDEN_ATTR_KEYS` — an exact-match-or-trailing-segment check
-    would miss the prefix position (EXPERIMENTAL-spec-kitty-events#21,
-    widened by EXPERIMENTAL-spec-kitty-events#133). Attr-key segments
+    would miss the prefix position. Attr-key segments
     originate from pydantic field names, which are Python identifiers and
     can never contain a literal ``.``, so scanning every segment carries no
     false-positive risk: a key with no dot splits to itself, subsuming the

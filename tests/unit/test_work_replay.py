@@ -185,8 +185,7 @@ def test_replay_order_is_lamport_node_sequence_event() -> None:
 def test_client_timestamps_never_reorder_replay() -> None:
     """Two streams identical except for client timestamps classify to the
     same accepted order — a skewed producer clock cannot reorder durable
-    history (planning#2268: no client timestamp establishes authoritative
-    total order)."""
+    history (no client timestamp establishes authoritative total order)."""
     early = [
         item(E("AA01"), sequence=0, lamport=0, timestamp="2026-01-01T00:00:00Z"),
         item(E("AA02"), sequence=1, lamport=1, timestamp="2026-01-01T00:00:01Z"),

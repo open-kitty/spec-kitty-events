@@ -13,7 +13,7 @@ zeitgeist code.
 
 Skips (does not fail) when no sibling zeitgeist checkout is available:
 ``$SK_HOME`` defaults to ``/work``, matching the sibling-checkout layout
-every sk-* VM in this programme uses (planning's ``bin/ci-run.sh``), but
+the programme's sk-* VMs used, but
 that layout is not guaranteed for every consumer of this package.
 """
 

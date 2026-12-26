@@ -298,7 +298,7 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     # HarnessObservation vocabulary (F1-T1, 7.0.0). F1 is the single owner
     # of this vocabulary; see spec_kitty_events.harness_observation.
     HARNESS_OBSERVATION: HarnessObservationPayload,
-    # Durable live-work vocabulary (spec-kitty-events#55, planning#2268).
+    # Durable live-work vocabulary (spec-kitty-events#55).
     # spec_kitty_events.work_observation is the single owner of it.
     WORK_OBSERVATION: WorkObservationPayload,
 }

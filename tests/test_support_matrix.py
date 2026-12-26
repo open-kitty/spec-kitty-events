@@ -450,7 +450,7 @@ def test_old_consumer_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Durable live-work rows (spec-kitty-events#55, planning#2268)
+# Durable live-work rows (spec-kitty-events#55)
 # ---------------------------------------------------------------------------
 
 

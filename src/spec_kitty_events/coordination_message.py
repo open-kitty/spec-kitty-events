@@ -8,22 +8,18 @@ store, or delivery layer. Generic event publishing is transport plumbing;
 this module is the vocabulary that makes one published frame a *message*
 another agent can act on.
 
-Authority basis (planning#2188, resolved)
------------------------------------------
-planning#2188 asked for the standing-authorization and disclosure policy
-before any publish tool ships. It is supplied by the Live Work owner record
-``HIC-LIVE-WORK-DURABLE-ZEITGEIST-2026-09-13.md`` §"Standing authorization"
-(recorded in ``docs/LIVE-WORK.md`` §8's authority reconciliation ledger):
+Authority basis (resolved)
+--------------------------
+A standing-authorization and disclosure policy was required before any
+publish tool ships. The Live Work owner decision of 2026-09-13 supplies it:
 agents publish authored communication within the authorized team/repo/
 mission scope without per-message human approval, superseding the
-human-outbox-only constraint for this programme. The 2026-09-14 amendment
-(``HIC-ZEITGEIST-NOW-GIT-DONE-2026-09-14.md``) supersedes only the *durable*
-half of that record; authored messages continue as live relay frames
+human-outbox-only constraint for this programme. The 2026-09-14 amendment supersedes only
+the *durable* half of that decision; authored messages continue as live relay frames
 (spec-kitty#4269 re-scoped to "live authored messages over the relay").
 Nothing here infers ratification from shipped receiving code, and nothing
-here re-opens the prose question: inline prose is bounded per
-``HIC-TEAM-TRUST-BOUNDARY-BOUNDED-PROSE-2026-09-14.md`` — a team is a trust
-boundary; a moment may carry producer-supplied, bounded, one-line prose
+here re-opens the prose question: inline prose is bounded by the 2026-09-14
+owner decision on bounded prose — a team is a trust boundary; a moment may carry producer-supplied, bounded, one-line prose
 within the relay's 240-UTF-8-byte per-attr bound, validated at creation
 with an error rather than silent truncation.
 
@@ -39,9 +35,8 @@ authority" decision as HarnessObservation decision 7 and WorkObservation's
 ``SERVER_OWNED_FIELDS``).
 
 ``sender_agent_id`` is the **logical agent** identity — the agent that
-authored the message, distinct from the user account it ran under
-(planning#2163: "do not equate another agent using the same account with
-the sender itself"). The account↔agent binding is service-side; across
+authored the message, distinct from the user account it ran under: another
+agent using the same account is not the sender itself. The account↔agent binding is service-side; across
 command/reader processes a reader filtering its own messages (zeitgeist#295
 ``filterOwn``) keys on the server-attested identity, never on this field:
 two agents sharing one account are distinct senders, and the same

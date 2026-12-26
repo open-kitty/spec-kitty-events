@@ -1,4 +1,4 @@
-"""Ops/Invocation moment contracts (E2 post-MVP, planning#235, events#78).
+"""Ops/Invocation moment contracts (E2 post-MVP, events#78).
 
 Operations tooling (CLI-driven admin actions, service-to-service calls,
 anything invoked outside a mission run) needs to share the same Team Kitty

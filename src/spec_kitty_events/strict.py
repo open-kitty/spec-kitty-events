@@ -269,7 +269,7 @@ def _observation_row(kind: ObservationKind) -> SupportRow:
 
 
 def _work_row(kind: WorkKind) -> SupportRow:
-    """A durable live-work row (spec-kitty-events#55, planning#2268).
+    """A durable live-work row (spec-kitty-events#55).
 
     Durable, unlike the volatile harness/mission-run rows: these enter the
     durable journal (saas#1814), fan out with recoverable cursors
@@ -497,7 +497,7 @@ SUPPORT_MATRIX: Tuple[SupportRow, ...] = (
         strict_since=_E2_STRICT_SINCE,
     ),
     *(_observation_row(kind) for kind in ObservationKind),
-    # Durable live-work vocabulary (spec-kitty-events#55, planning#2268):
+    # Durable live-work vocabulary (spec-kitty-events#55):
     # one row per WorkKind — the machine-readable answer to "which durable
     # observations can this package validate", pinned by the ingestion
     # (saas#1814), relay (zeitgeist#304), and projection (saas#1816)

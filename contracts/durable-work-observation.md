@@ -3,7 +3,7 @@
 **Status**: durable · **Introduced**: 10.1.0 · **Owner module**:
 `spec_kitty_events.work_observation` (vocabulary, identity, matrix),
 `spec_kitty_events.work_replay` (stream semantics) · **Issue**:
-open-kitty/spec-kitty-events#55 (planning#2268 "Zeitgeist Live Work")
+open-kitty/spec-kitty-events#55 ("Zeitgeist Live Work")
 
 > This document governs the durable live-work contract — the versioned,
 > typed work observation shared by the CLI, SaaS and Zeitgeist. It rides
@@ -136,7 +136,7 @@ golden fixtures (`work_observation/replay/*.jsonl`):
 ## 5. Replay order
 
 `replay_order_key` = `(lamport_clock, node_id, sequence, event_id)`. **No
-client timestamp establishes authoritative total order** (planning#2268):
+client timestamp establishes authoritative total order**:
 a producer on a skewed clock must not be able to reorder durable history,
 and the `Event` contract already reserves ordering for the Lamport clock
 and `node_id`.
@@ -172,7 +172,7 @@ target (the issue's "an enum alone cannot satisfy capture coverage"):
 | Relay fan-out, recoverable cursors | zeitgeist#304 | saas#1817 SSE catch-up |
 | People/Missions/Repositories projections | saas#1816 | saas#1820–1822 views |
 | Conversations, history, temporal replay | saas#1815, saas#1818 | saas#1823, saas#1824 |
-| Factory job/attempt/agent binding | planning#2270 | e2e#452 |
+| Factory job/attempt/agent binding | — | e2e#452 |
 
 Known capture limitations at introduction (recorded, not hidden): the
 current CLI bridge (`specify_cli/status/zeitgeist_bridge.py`) is

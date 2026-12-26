@@ -8,3 +8,5 @@ section: Changed
   `open-kitty/spec-kitty-events` instead of the former `spec-kitty` org, and drop the citations of
   the former org's private planning tracker. Descriptions only; every contract is still at its
   `-SNAPSHOT` version, so no released bundle digest changes (#341).
+- `coordination-message.md` and `durable-work-observation.md` state their authority basis and
+  ordering rules without citing the former private planning tracker or its records (#341).
