@@ -1,0 +1,27 @@
+{
+  "class": "producer_row_legacy_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.mission.completed.v2",
+  "base": "mission.completed.v2",
+  "violation": "definition_missing",
+  "expected_error_path": "/payload",
+  "expected_keyword": "required",
+  "notes": "A stored MissionCompleted line without definition was written for Events 12 (13.0.0, #402, #428).",
+  "input": {
+    "event_id": "01J0000000000000000000T001",
+    "event_type": "MissionCompleted",
+    "aggregate_id": "01J0000000000000000000MSN1",
+    "aggregate_type": "Mission",
+    "schema_version": "5.0.0",
+    "timestamp": "2026-01-01T00:00:00+00:00",
+    "payload": {
+      "mission_id": "01J0000000000000000000MSN1",
+      "mission_type": "software-dev",
+      "final_phase": "accept",
+      "actor": "user-1",
+      "mission_slug": "041-reducer-unification"
+    },
+    "project_uuid": "5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11",
+    "project_slug": "demo"
+  }
+}

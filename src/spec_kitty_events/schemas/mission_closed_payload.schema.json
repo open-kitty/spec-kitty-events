@@ -1,8 +1,12 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/mission_closed_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for MissionClosed catalog events.\n\n``actor`` (8.0.0) mirrors ``MissionCreatedPayload.actor`` \u2014 the opaque\nidentifier of whoever closed the mission \u2014 optional for the same\nback-compat reason.",
+  "description": "Typed payload for MissionClosed catalog events.\n\n``actor`` (8.0.0) mirrors ``MissionCreatedPayload.actor`` \u2014 the opaque\nidentifier of whoever closed the mission \u2014 optional for the same\nback-compat reason.\n\nSince 13.0.0 (#402, #428) the row names its Mission (``mission_id``, a ULID) and carries\n``definition``; a row without them was written for Events 12. It moves no Mission position.",
   "properties": {
     "actor": {
       "anyOf": [
@@ -18,19 +22,24 @@
       "description": "Opaque actor identifier of who closed the mission (broadcast under the moment's ``actor`` key)",
       "title": "Actor"
     },
-    "mission_id": {
+    "definition": {
       "anyOf": [
         {
-          "minLength": 1,
-          "type": "string"
+          "$ref": "#/$defs/MissionDefinitionReference"
         },
         {
-          "type": "null"
+          "$ref": "#/$defs/MissionDefinitionMarker"
         }
       ],
-      "default": null,
-      "description": "Canonical machine-facing mission identity (ULID); optional, rides alongside mission_slug so a consumer can join this moment against PhaseEntered (whose frame ref is mission_id) for the same mission aggregate (spec-kitty-events#69)",
-      "title": "Mission Id"
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
+    "mission_id": {
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
     },
     "mission_number": {
       "description": "Canonical mission number",
@@ -52,7 +61,9 @@
     }
   },
   "required": [
+    "mission_id",
     "mission_slug",
+    "definition",
     "mission_number",
     "mission_type"
   ],

@@ -1,4 +1,8 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/specify_started_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
@@ -24,6 +28,25 @@
       "description": "Wall-clock timestamp for the phase transition.",
       "title": "At"
     },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
+    "mission_id": {
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (required since 13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
+    },
     "mission_number": {
       "anyOf": [
         {
@@ -46,7 +69,9 @@
     }
   },
   "required": [
+    "mission_id",
     "mission_slug",
+    "definition",
     "actor"
   ],
   "title": "SpecifyStartedPayload",

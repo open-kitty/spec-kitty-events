@@ -29,10 +29,27 @@ skips it like any other non-lane row. A resolved interview decision keeps its
 writer still emits them, always as ``false`` and ``null``; the producer contract's
 ``decision.resolved.v2`` (which replaces ``v1``) narrows ``closure_message`` to
 ``null``.
+
+13.0.0 (#402, #427) makes the two interview rows Core writes Mission-level rows:
+``DecisionPointOpenedInterviewPayload`` and ``DecisionPointResolvedInterviewPayload``
+require ``definition`` (:data:`MissionDefinition`, a reference or a declared marker)
+and a ULID ``mission_id``. The producer contract's ``decision.opened.v2`` (replacing
+``v1``) and the same ``decision.resolved.v2`` carry them; a stored row without
+``definition`` was written for Events 12 and is not read. The ADR-origin variants,
+``Discussing`` and ``Overridden`` are not Mission-level rows Core writes and are
+unchanged. Form only: no decision ordering or "resolve once" rule is checked.
+
+#428 also gives a deferral and a cancellation their own rows (Core S1b's shapes; Operator
+ruling, "One form: own rows"): ``DecisionPointDeferred`` and ``DecisionPointCanceled``
+(``decision.deferred.v2``, ``decision.canceled.v2``), one shared payload. So
+``decision.resolved.v2`` means resolved only: its ``terminal_outcome`` keeps the member
+with the one value ``resolved``, and a stored row with ``deferred`` or ``canceled`` is
+refused by form. One representation per fact. Events checks no order or finality.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from enum import Enum
 from typing import (
@@ -48,10 +65,10 @@ from typing import (
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     TypeAdapter,
-    model_validator,
 )
 
 from spec_kitty_events.decision_moment import (
@@ -62,6 +79,7 @@ from spec_kitty_events.decision_moment import (
     SummaryBlock,
     TerminalOutcome,
 )
+from spec_kitty_events.definition_reference import MISSION_ID_PATTERN, MissionDefinition
 
 # ── Section 1: Schema Version ─────────────────────────────────────────────────
 
@@ -73,6 +91,8 @@ DECISION_POINT_OPENED: str = "DecisionPointOpened"
 DECISION_POINT_DISCUSSING: str = "DecisionPointDiscussing"
 DECISION_POINT_RESOLVED: str = "DecisionPointResolved"
 DECISION_POINT_OVERRIDDEN: str = "DecisionPointOverridden"
+DECISION_POINT_DEFERRED: str = "DecisionPointDeferred"
+DECISION_POINT_CANCELED: str = "DecisionPointCanceled"
 
 DECISION_POINT_EVENT_TYPES: FrozenSet[str] = frozenset(
     {
@@ -80,8 +100,38 @@ DECISION_POINT_EVENT_TYPES: FrozenSet[str] = frozenset(
         DECISION_POINT_DISCUSSING,
         DECISION_POINT_RESOLVED,
         DECISION_POINT_OVERRIDDEN,
+        DECISION_POINT_DEFERRED,
+        DECISION_POINT_CANCELED,
     }
 )
+
+#: The RFC 3339 form of a Mission-level decision row's times (13.0.0, #402): the persisted
+#: form's ``date-time`` pattern (the lifecycle envelope's ``timestamp`` rule, which
+#: ``scripts/generate_mission_row_data_schemas.py`` gives every ``date-time`` member): a
+#: date, ``T``, a time with at most nine fractional digits, and ``Z`` or a numeric offset.
+_RFC3339_RE = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})"
+)
+
+
+def _rfc3339(value: Any) -> Any:
+    """Refuse a time the persisted form refuses: text that is no RFC 3339 date-time with an
+    offset, a datetime without one, or any other kind (a number, say). Pydantic alone takes
+    more (a date, epoch seconds, a naive time), which the data schema would refuse."""
+    if isinstance(value, str):
+        if _RFC3339_RE.fullmatch(value) is None:
+            raise ValueError("must be an RFC 3339 date-time with an offset")
+        return value
+    if isinstance(value, datetime):
+        if value.utcoffset() is None:
+            raise ValueError("must carry an offset")
+        return value
+    raise ValueError("must be an RFC 3339 date-time")
+
+
+#: A Mission-level decision row's ``state_entered_at`` and ``recorded_at`` (13.0.0, #402):
+#: the model refuses what the data schema refuses.
+_RowTime = Annotated[datetime, BeforeValidator(_rfc3339)]
 
 # ── Section 3: Enums (FR-001) ────────────────────────────────────────────────
 
@@ -126,18 +176,35 @@ class DecisionPointOpenedAdrPayload(BaseModel):
 
 
 class DecisionPointOpenedInterviewPayload(BaseModel):
-    """V1 interview-origin Opened payload (ask-time)."""
+    """Interview-origin Opened payload (ask-time): the ``decision.opened.v2`` shape.
+
+    Since 13.0.0 (#402, #427) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     origin_surface: Literal[OriginSurface.PLANNING_INTERVIEW] = Field(...)
 
     decision_point_id: str = Field(..., min_length=1)
-    mission_id: str = Field(..., min_length=1)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
     run_id: str = Field(..., min_length=1)
     mission_slug: str = Field(..., min_length=1)
     mission_type: str = Field(..., min_length=1)
     phase: str = Field(..., min_length=1)
+
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
 
     origin_flow: OriginFlow = Field(...)
     question: str = Field(..., min_length=1)
@@ -148,8 +215,8 @@ class DecisionPointOpenedInterviewPayload(BaseModel):
     actor_id: str = Field(..., min_length=1)
     actor_type: Literal["human", "llm", "service"] = Field(...)
 
-    state_entered_at: datetime
-    recorded_at: datetime
+    state_entered_at: _RowTime
+    recorded_at: _RowTime
 
 
 # The discriminated union type (for TypeAdapter and type annotations)
@@ -316,20 +383,48 @@ class DecisionPointResolvedAdrPayload(BaseModel):
 
 
 class DecisionPointResolvedInterviewPayload(BaseModel):
-    """Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0)."""
+    """Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0).
+
+    #402 (#427) extends the same ``v2``: the row names its Mission (``mission_id``, a ULID) and
+    carries ``definition``; a row without them was written for Events 12.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     origin_surface: Literal[OriginSurface.PLANNING_INTERVIEW] = Field(...)
 
     decision_point_id: str = Field(..., min_length=1)
-    mission_id: str = Field(..., min_length=1)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
     run_id: str = Field(..., min_length=1)
     mission_slug: str = Field(..., min_length=1)
     mission_type: str = Field(..., min_length=1)
 
-    terminal_outcome: TerminalOutcome = Field(...)
-    final_answer: Optional[str] = None
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
+
+    # One representation per fact (#402, #428; Operator ruling in Core S1b, 26 Dec 2026: "One
+    # form: own rows"): a resolved row is resolved only; a deferral or cancellation is its own
+    # row, DecisionPointDeferred or DecisionPointCanceled. The member stays, with one value.
+    terminal_outcome: Literal[TerminalOutcome.RESOLVED] = Field(
+        ...,
+        description=(
+            "Always resolved (13.0.0, #428): a deferral or a cancellation is its own row, "
+            "DecisionPointDeferred or DecisionPointCanceled"
+        ),
+    )
+    # A resolved decision has its answer: required and non-empty, in the model and so in the
+    # data schema derived from it (one statement of the rule).
+    final_answer: str = Field(..., min_length=1, description="The answer the decision resolved to")
     other_answer: bool = False
     rationale: Optional[str] = None
     summary: Optional[SummaryBlock] = None
@@ -341,28 +436,62 @@ class DecisionPointResolvedInterviewPayload(BaseModel):
     closed_locally_while_widened: bool = False
     closure_message: None = None
 
-    state_entered_at: datetime
-    recorded_at: datetime
+    state_entered_at: _RowTime
+    recorded_at: _RowTime
 
-    @model_validator(mode="after")
-    def _enforce_outcome_fields(self) -> "DecisionPointResolvedInterviewPayload":
-        if self.terminal_outcome == TerminalOutcome.RESOLVED:
-            if self.final_answer is None or len(self.final_answer) == 0:
-                raise ValueError("final_answer is required when terminal_outcome=resolved")
-        else:
-            if self.final_answer is not None:
-                raise ValueError(
-                    f"final_answer must be absent when terminal_outcome={self.terminal_outcome.value}"
-                )
-            if self.rationale is None or len(self.rationale) == 0:
-                raise ValueError(
-                    f"rationale is required when terminal_outcome={self.terminal_outcome.value}"
-                )
-            if self.other_answer:
-                raise ValueError(
-                    f"other_answer must be False when terminal_outcome={self.terminal_outcome.value}"
-                )
-        return self
+
+# ── 5d': DecisionPointDeferred and DecisionPointCanceled (13.0.0, #402, #428) ─
+
+
+class _DecisionPointClosedWithoutAnswerPayload(BaseModel):
+    """The one payload of a deferral and a cancellation (13.0.0, #402, #428).
+
+    Core S1b's shape (Operator ruling in its session, 26 Dec 2026: "One form: own rows"): a
+    deferral or a cancellation is its own row, never a ``DecisionPointResolved`` with a
+    ``terminal_outcome``. ``decision_point_id`` names the opened decision and is the only
+    reference member. Like every Mission-level row it names its Mission (``mission_id``, a
+    ULID) and carries ``definition``. Form only: Events checks no order or finality (Core
+    enforces "deferred may be followed by resolved; canceled is final").
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    decision_point_id: str = Field(
+        ..., min_length=1, description="The opened decision this row closes or defers"
+    )
+    origin_surface: OriginSurface = Field(...)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (13.0.0, #402)"
+        ),
+    )
+    run_id: str = Field(..., min_length=1)
+    mission_slug: str = Field(..., min_length=1)
+    mission_type: str = Field(..., min_length=1)
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
+    rationale: str = Field(..., min_length=1)
+
+    state_entered_at: _RowTime
+    recorded_at: _RowTime
+
+
+class DecisionPointDeferredPayload(_DecisionPointClosedWithoutAnswerPayload):
+    """A decision was deferred (``decision.deferred.v2``, 13.0.0, #428)."""
+
+    deferred_by: str = Field(..., min_length=1)
+
+
+class DecisionPointCanceledPayload(_DecisionPointClosedWithoutAnswerPayload):
+    """A decision was canceled (``decision.canceled.v2``, 13.0.0, #428)."""
+
+    canceled_by: str = Field(..., min_length=1)
 
 
 _DecisionPointResolvedUnion = Annotated[

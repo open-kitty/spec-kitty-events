@@ -1,8 +1,12 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/mission_created_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for MissionCreated catalog events.\n\n``actor`` (8.0.0) carries the opaque identifier of whoever created the\nmission so the broadcast moment can say WHO (E2E-MVP \u00a71.1 renders\n\"<actor> created mission <slug>\"). Optional \u2014 not required \u2014 because the\nlive producer built these payloads without it before 8.0.0; requiring it\nwould fail every in-flight emission at upgrade instead of enriching the\nmoment once producers catch up.",
+  "description": "Typed payload for MissionCreated catalog events.\n\n``actor`` (8.0.0) carries the opaque identifier of whoever created the\nmission so the broadcast moment can say WHO (E2E-MVP \u00a71.1 renders\n\"<actor> created mission <slug>\"). Optional \u2014 not required \u2014 because the\nlive producer built these payloads without it before 8.0.0; requiring it\nwould fail every in-flight emission at upgrade instead of enriching the\nmoment once producers catch up.\n\nSince 13.0.0 (#402) the row names its Mission (``mission_id``, non-null) and\ncarries ``definition``; a row without them was written for Events 12.",
   "properties": {
     "actor": {
       "anyOf": [
@@ -32,6 +36,18 @@
       "description": "Mission creation timestamp",
       "title": "Created At"
     },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The Mission Type definition as frozen at creation, or a declared marker (13.0.0, #402)",
+      "title": "Definition"
+    },
     "friendly_name": {
       "description": "Human-friendly mission title",
       "minLength": 1,
@@ -39,18 +55,11 @@
       "type": "string"
     },
     "mission_id": {
-      "anyOf": [
-        {
-          "minLength": 1,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "Canonical machine-facing mission identity (ULID); optional, rides alongside mission_slug so a consumer can join this moment against PhaseEntered (whose frame ref is mission_id) for the same mission aggregate (spec-kitty-events#69)",
-      "title": "Mission Id"
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (required since 13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
     },
     "mission_number": {
       "anyOf": [
@@ -103,7 +112,9 @@
     }
   },
   "required": [
+    "mission_id",
     "mission_slug",
+    "definition",
     "mission_number",
     "mission_type",
     "target_branch",

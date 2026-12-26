@@ -16,6 +16,7 @@ from typing import Any, Dict, Tuple, Type, Union
 from pydantic import ValidationError as PydanticValidationError
 
 from spec_kitty_events.decision_significance import (
+    DecisionAuthorityDeniedPayload,
     DecisionTimeoutExpiredPayload,
     SignificanceEvaluatedPayload,
 )
@@ -85,6 +86,8 @@ from spec_kitty_events.decisionpoint import (
     DecisionPointDiscussingPayload,
     DecisionPointResolvedPayload,
     DecisionPointOverriddenPayload,
+    DecisionPointDeferredPayload,
+    DecisionPointCanceledPayload,
 )
 from spec_kitty_events.profile_invocation import (
     ProfileInvocationStartedPayload,
@@ -193,6 +196,8 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     "DecisionPointDiscussing": DecisionPointDiscussingPayload,
     "DecisionPointResolved": DecisionPointResolvedPayload,
     "DecisionPointOverridden": DecisionPointOverriddenPayload,
+    "DecisionPointDeferred": DecisionPointDeferredPayload,
+    "DecisionPointCanceled": DecisionPointCanceledPayload,
     # Profile invocation contracts (3.1.0)
     "ProfileInvocationStarted": ProfileInvocationStartedPayload,
     # Retrospective contracts (4.1.0)
@@ -218,11 +223,12 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     # Reviewer self-approval fallback (mission
     # mission-lifecycle-reconciliation-01M574ET, WP01). Producer call site:
     # spec-kitty/src/specify_cli/status/lifecycle_events.py. Mirrors the
-    # producer-contract row wp.reviewer.selfapproved.v1 (mirror-not-depend).
+    # producer-contract row wp.reviewer.selfapproved.v2 (mirror-not-depend).
     "ReviewerSelfApproval": ReviewerSelfApprovalPayload,
     # Decision-significance (RACI) events (mission lifecycle-reconciliation-completion-01M59CQF, WP01).
     "SignificanceEvaluated": SignificanceEvaluatedPayload,
     "DecisionTimeoutExpired": DecisionTimeoutExpiredPayload,
+    "DecisionAuthorityDenied": DecisionAuthorityDeniedPayload,
 }
 
 # Event type to JSON Schema name mapping (used with load_schema())
@@ -283,6 +289,8 @@ _EVENT_TYPE_TO_SCHEMA: Dict[str, str] = {
     "DecisionPointDiscussing": "decision_point_discussing_payload",
     "DecisionPointResolved": "decision_point_resolved_payload",
     "DecisionPointOverridden": "decision_point_overridden_payload",
+    "DecisionPointDeferred": "decision_point_deferred_payload",
+    "DecisionPointCanceled": "decision_point_canceled_payload",
     # Profile invocation contracts (3.1.0)
     "ProfileInvocationStarted": "profile_invocation_started_payload",
     # Retrospective contracts (4.1.0)
@@ -305,6 +313,7 @@ _EVENT_TYPE_TO_SCHEMA: Dict[str, str] = {
     "ReviewerSelfApproval": "reviewer_self_approval_payload",
     "SignificanceEvaluated": "significance_evaluated_payload",
     "DecisionTimeoutExpired": "decision_timeout_expired_payload",
+    "DecisionAuthorityDenied": "decision_authority_denied_payload",
 }
 
 

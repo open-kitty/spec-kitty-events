@@ -97,7 +97,7 @@
     },
     "data": {
       "additionalProperties": false,
-      "description": "A planning-interview decision point reached a terminal outcome (resolved, deferred or canceled).",
+      "description": "A planning-interview decision point was resolved (since #428 resolved only: a deferral or a cancellation is its own row). A Mission-level row (13.0.0, #402): it names its Mission and carries the definition it was made under. Derived from the payload model by scripts/generate_mission_row_data_schemas.py.",
       "properties": {
         "origin_surface": {
           "const": "planning_interview",
@@ -108,7 +108,9 @@
           "type": "string"
         },
         "mission_id": {
+          "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
           "minLength": 1,
+          "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}(?![\\s\\S])",
           "type": "string"
         },
         "run_id": {
@@ -123,24 +125,73 @@
           "minLength": 1,
           "type": "string"
         },
-        "terminal_outcome": {
-          "description": "Terminal resolution outcome for a decision point.",
-          "enum": [
-            "resolved",
-            "deferred",
-            "canceled"
+        "definition": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "A reference: the Mission Type definition as frozen at creation, with its fingerprint; the lifecycle is optional. Opaque strings, checked on form only.",
+              "properties": {
+                "definition_ref": {
+                  "description": "The Mission Type definition, as frozen at creation",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                },
+                "revision": {
+                  "description": "That definition's fingerprint",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                },
+                "lifecycle_id": {
+                  "description": "The lifecycle's id, when the row names one",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "definition_ref",
+                "revision"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "A declared marker for a row with no executable definition, with an optional free label that Events never interprets.",
+              "properties": {
+                "marker": {
+                  "description": "Why the row has no executable definition",
+                  "enum": [
+                    "ungoverned",
+                    "user-defined"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "description": "A free label; Events never interprets it",
+                  "minLength": 1,
+                  "pattern": "^(?=[^\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000])(?!.*[\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000](?![\\s\\S]))[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "marker"
+              ],
+              "type": "object"
+            }
           ],
+          "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)"
+        },
+        "terminal_outcome": {
+          "const": "resolved",
+          "description": "Always resolved (13.0.0, #428): a deferral or a cancellation is its own row, DecisionPointDeferred or DecisionPointCanceled",
           "type": "string"
         },
         "final_answer": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "description": "The answer the decision resolved to",
+          "minLength": 1,
+          "type": "string"
         },
         "other_answer": {
           "type": "boolean"
@@ -266,6 +317,11 @@
           "format": "date-time",
           "type": "string",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\\s\\S])"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+          "description": "The idempotency key the client sent with the write that produced the row, stored in the row by the Events write service (spec-kitty-events#418); absent when it sent none."
         }
       },
       "required": [
@@ -275,7 +331,9 @@
         "run_id",
         "mission_slug",
         "mission_type",
+        "definition",
         "terminal_outcome",
+        "final_answer",
         "resolved_by",
         "state_entered_at",
         "recorded_at"
@@ -292,7 +350,8 @@
     "datacontenttype",
     "dataschema",
     "schemaversion",
-    "data"
+    "data",
+    "missionid"
   ],
   "propertyNames": {
     "pattern": "^[a-z0-9]{1,20}(?![\\s\\S])"

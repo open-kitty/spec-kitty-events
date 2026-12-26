@@ -1,8 +1,12 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/phase_entered_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for PhaseEntered events.\n\nHardened by F1-T1 (7.0.0, strict journal profile): ``extra=\"forbid\"``;\n``mission_slug`` added for the same reason as ``MissionStartedPayload``\n(live producer: ``emitter.py`` ``emit_phase_entered``).",
+  "description": "Typed payload for PhaseEntered events.\n\nHardened by F1-T1 (7.0.0, strict journal profile): ``extra=\"forbid\"``;\n``mission_slug`` added for the same reason as ``MissionStartedPayload``\n(live producer: ``emitter.py`` ``emit_phase_entered``).\n\nSince 13.0.0 (#402, #428) the row names its Mission (``mission_id``, a ULID) and carries\n``definition``; a row without them was written for Events 12. It moves no Mission position: a phase is not a\nstep (only ``NextStepIssued`` and ``MissionRunCompleted`` move it).",
   "properties": {
     "actor": {
       "description": "Actor triggering phase transition",
@@ -10,9 +14,22 @@
       "title": "Actor",
       "type": "string"
     },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
+    },
     "mission_id": {
-      "description": "Mission identifier",
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
       "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
       "title": "Mission Id",
       "type": "string"
     },
@@ -53,6 +70,7 @@
   },
   "required": [
     "mission_id",
+    "definition",
     "phase_name",
     "actor"
   ],

@@ -1,5 +1,10 @@
 {
+  "mission_id": "01KTESTM1SS10N1D0000000000",
   "mission_slug": "mission-001",
+  "definition": {
+    "definition_ref": "evidence-review",
+    "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+  },
   "mission_number": 1,
   "actor": "claude",
   "at": "2026-05-15T12:01:00Z",

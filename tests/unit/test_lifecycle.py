@@ -27,10 +27,15 @@ from spec_kitty_events.lifecycle import (
 )
 
 
+#: A Mission-level row names its Mission (a ULID) and carries its definition (13.0.0, #402, #428).
+_MID = "01KTESTM1SS10N1D0000000000"
+_DEF = {"marker": "ungoverned"}
+
+
 def _mission_created_payload(**overrides: object) -> MissionCreatedPayload:
     """Return a valid MissionCreated payload for lifecycle contract tests."""
     payload: dict[str, object] = {
-        "mission_id": "01KTESTMISSIONID0000000000",
+        "mission_id": "01KTESTM1SS10N1D0000000000",
         "mission_slug": "mission-contract-cutover",
         "mission_number": 14,
         "mission_type": "software-dev",
@@ -39,6 +44,7 @@ def _mission_created_payload(**overrides: object) -> MissionCreatedPayload:
         "friendly_name": "Mission Contract Cutover",
         "purpose_tldr": "Keep mission creation readable to product leadership.",
         "purpose_context": "This mission makes new work readable at a product and leadership level so teams can understand practical intent without parsing technical implementation detail.",
+        "definition": {"marker": "ungoverned"},
     }
     payload.update(overrides)
     return MissionCreatedPayload(**payload)
@@ -107,12 +113,13 @@ class TestMissionStartedPayload:
 
     def test_valid_construction(self) -> None:
         p = MissionStartedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             initial_phase="specify",
             actor="user-1",
         )
-        assert p.mission_id == "M001"
+        assert p.mission_id == _MID
         assert p.mission_type == "software-dev"
         assert p.initial_phase == "specify"
         assert p.actor == "user-1"
@@ -128,7 +135,8 @@ class TestMissionStartedPayload:
     def test_missing_mission_type(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionStartedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 initial_phase="specify",
                 actor="user-1",
             )  # type: ignore[call-arg]
@@ -136,7 +144,8 @@ class TestMissionStartedPayload:
     def test_missing_initial_phase(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionStartedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 mission_type="software-dev",
                 actor="user-1",
             )  # type: ignore[call-arg]
@@ -144,7 +153,8 @@ class TestMissionStartedPayload:
     def test_missing_actor(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionStartedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 mission_type="software-dev",
                 initial_phase="specify",
             )  # type: ignore[call-arg]
@@ -161,7 +171,8 @@ class TestMissionStartedPayload:
     def test_empty_actor_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionStartedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 mission_type="software-dev",
                 initial_phase="specify",
                 actor="",
@@ -169,7 +180,8 @@ class TestMissionStartedPayload:
 
     def test_frozen(self) -> None:
         p = MissionStartedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             initial_phase="specify",
             actor="user-1",
@@ -179,7 +191,8 @@ class TestMissionStartedPayload:
 
     def test_round_trip(self) -> None:
         p = MissionStartedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             initial_phase="specify",
             actor="user-1",
@@ -197,7 +210,8 @@ class TestMissionStartedPayload:
 
     def test_mission_slug_defaults_to_none(self) -> None:
         p = MissionStartedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             initial_phase="specify",
             actor="user-1",
@@ -206,7 +220,8 @@ class TestMissionStartedPayload:
 
     def test_mission_slug_accepted_when_present(self) -> None:
         p = MissionStartedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             initial_phase="specify",
             actor="user-1",
@@ -217,7 +232,8 @@ class TestMissionStartedPayload:
     def test_mission_slug_empty_string_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionStartedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 mission_type="software-dev",
                 initial_phase="specify",
                 actor="user-1",
@@ -229,7 +245,8 @@ class TestMissionStartedPayload:
     def test_extra_field_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionStartedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 mission_type="software-dev",
                 initial_phase="specify",
                 actor="user-1",
@@ -245,18 +262,20 @@ class TestMissionCompletedPayload:
 
     def test_valid_construction(self) -> None:
         p = MissionCompletedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             final_phase="accept",
             actor="user-1",
         )
-        assert p.mission_id == "M001"
+        assert p.mission_id == _MID
         assert p.final_phase == "accept"
 
     def test_missing_final_phase(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionCompletedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 mission_type="software-dev",
                 actor="user-1",
             )  # type: ignore[call-arg]
@@ -264,7 +283,8 @@ class TestMissionCompletedPayload:
     def test_empty_mission_type_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionCompletedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 mission_type="",
                 final_phase="accept",
                 actor="user-1",
@@ -272,7 +292,8 @@ class TestMissionCompletedPayload:
 
     def test_frozen(self) -> None:
         p = MissionCompletedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             final_phase="accept",
             actor="user-1",
@@ -282,7 +303,8 @@ class TestMissionCompletedPayload:
 
     def test_round_trip(self) -> None:
         p = MissionCompletedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             final_phase="accept",
             actor="user-1",
@@ -292,7 +314,8 @@ class TestMissionCompletedPayload:
 
     def test_mission_slug_defaults_to_none(self) -> None:
         p = MissionCompletedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             final_phase="accept",
             actor="user-1",
@@ -301,7 +324,8 @@ class TestMissionCompletedPayload:
 
     def test_mission_slug_accepted_when_present(self) -> None:
         p = MissionCompletedPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             mission_type="software-dev",
             final_phase="accept",
             actor="user-1",
@@ -312,7 +336,8 @@ class TestMissionCompletedPayload:
     def test_extra_field_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionCompletedPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 mission_type="software-dev",
                 final_phase="accept",
                 actor="user-1",
@@ -345,6 +370,8 @@ class TestMissionClosedPayload:
 
     def test_valid_construction(self) -> None:
         payload = MissionClosedPayload(
+            mission_id=_MID,
+            definition=_DEF,
             mission_slug="mission-contract-cutover",
             mission_number=14,
             mission_type="software-dev",
@@ -356,24 +383,30 @@ class TestMissionClosedPayload:
     def test_rejects_legacy_catalog_fields(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionClosedPayload(
+                mission_id=_MID,
+                definition=_DEF,
                 mission_slug="mission-contract-cutover",
                 mission_number=14,
                 mission_type="software-dev",
                 feature_slug="legacy-feature",
             )
 
-    def test_accepts_optional_mission_id(self) -> None:
-        """mission_id is a sanctioned optional field (spec-kitty-events#69),
-        not a legacy catalog field — it rides alongside mission_slug so a
-        consumer can join this moment against PhaseEntered for the same
-        mission aggregate."""
-        payload = MissionClosedPayload(
-            mission_slug="mission-contract-cutover",
-            mission_number=14,
-            mission_type="software-dev",
-            mission_id="M014",
-        )
-        assert payload.mission_id == "M014"
+    @pytest.mark.parametrize("member", ["mission_id", "definition"])
+    def test_requires_mission_id_and_definition(self, member: str) -> None:
+        """Since 13.0.0 (#428) MissionClosed is a Mission-level row: it names its Mission
+        (a ULID, no longer optional) and carries its definition."""
+        payload = {
+            "mission_id": _MID,
+            "definition": _DEF,
+            "mission_slug": "mission-contract-cutover",
+            "mission_number": 14,
+            "mission_type": "software-dev",
+        }
+        del payload[member]
+        with pytest.raises(PydanticValidationError, match=member):
+            MissionClosedPayload(**payload)  # type: ignore[arg-type]
+        with pytest.raises(PydanticValidationError, match="mission_id"):
+            MissionClosedPayload(**dict(payload, mission_id="M014", definition=_DEF))  # type: ignore[arg-type]
 
 
 # ── MissionCancelledPayload ──────────────────────────────────────────────────
@@ -384,17 +417,19 @@ class TestMissionCancelledPayload:
 
     def test_valid_construction(self) -> None:
         p = MissionCancelledPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             reason="User requested abort",
             actor="user-1",
         )
-        assert p.mission_id == "M001"
+        assert p.mission_id == _MID
         assert p.reason == "User requested abort"
         assert p.cancelled_wp_ids == []
 
     def test_with_cancelled_wp_ids(self) -> None:
         p = MissionCancelledPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             reason="Scope change",
             actor="user-1",
             cancelled_wp_ids=["WP01", "WP02"],
@@ -403,7 +438,8 @@ class TestMissionCancelledPayload:
 
     def test_empty_cancelled_wp_ids(self) -> None:
         p = MissionCancelledPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             reason="Timeout",
             actor="user-1",
             cancelled_wp_ids=[],
@@ -413,21 +449,24 @@ class TestMissionCancelledPayload:
     def test_missing_reason(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionCancelledPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 actor="user-1",
             )  # type: ignore[call-arg]
 
     def test_empty_reason_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             MissionCancelledPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 reason="",
                 actor="user-1",
             )
 
     def test_frozen(self) -> None:
         p = MissionCancelledPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             reason="abort",
             actor="user-1",
         )
@@ -436,7 +475,8 @@ class TestMissionCancelledPayload:
 
     def test_round_trip(self) -> None:
         p = MissionCancelledPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             reason="Scope change",
             actor="user-1",
             cancelled_wp_ids=["WP03"],
@@ -450,7 +490,8 @@ class TestMissionCancelledPayload:
         # is added here — only strictness (draft §3.3 step 2, §6.11).
         with pytest.raises(PydanticValidationError):
             MissionCancelledPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 reason="abort",
                 actor="user-1",
                 unknown_extra_field="nope",
@@ -465,7 +506,8 @@ class TestPhaseEnteredPayload:
 
     def test_valid_construction(self) -> None:
         p = PhaseEnteredPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             phase_name="implement",
             previous_phase="plan",
             actor="user-1",
@@ -475,7 +517,8 @@ class TestPhaseEnteredPayload:
 
     def test_previous_phase_none(self) -> None:
         p = PhaseEnteredPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             phase_name="specify",
             previous_phase=None,
             actor="user-1",
@@ -484,7 +527,8 @@ class TestPhaseEnteredPayload:
 
     def test_previous_phase_omitted(self) -> None:
         p = PhaseEnteredPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             phase_name="specify",
             actor="user-1",
         )
@@ -493,7 +537,8 @@ class TestPhaseEnteredPayload:
     def test_previous_phase_empty_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             PhaseEnteredPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 phase_name="implement",
                 previous_phase="",
                 actor="user-1",
@@ -502,14 +547,16 @@ class TestPhaseEnteredPayload:
     def test_empty_phase_name_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             PhaseEnteredPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 phase_name="",
                 actor="user-1",
             )
 
     def test_frozen(self) -> None:
         p = PhaseEnteredPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             phase_name="plan",
             actor="user-1",
         )
@@ -518,7 +565,8 @@ class TestPhaseEnteredPayload:
 
     def test_round_trip(self) -> None:
         p = PhaseEnteredPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             phase_name="implement",
             previous_phase="plan",
             actor="user-1",
@@ -528,7 +576,8 @@ class TestPhaseEnteredPayload:
 
     def test_round_trip_with_none_previous(self) -> None:
         p = PhaseEnteredPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             phase_name="specify",
             actor="user-1",
         )
@@ -538,7 +587,8 @@ class TestPhaseEnteredPayload:
 
     def test_mission_slug_defaults_to_none(self) -> None:
         p = PhaseEnteredPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             phase_name="implement",
             actor="user-1",
         )
@@ -546,7 +596,8 @@ class TestPhaseEnteredPayload:
 
     def test_mission_slug_accepted_when_present(self) -> None:
         p = PhaseEnteredPayload(
-            mission_id="M001",
+            mission_id=_MID,
+            definition=_DEF,
             phase_name="implement",
             actor="user-1",
             mission_slug="mission-contract-cutover",
@@ -556,7 +607,8 @@ class TestPhaseEnteredPayload:
     def test_extra_field_rejected(self) -> None:
         with pytest.raises(PydanticValidationError):
             PhaseEnteredPayload(
-                mission_id="M001",
+                mission_id=_MID,
+                definition=_DEF,
                 phase_name="implement",
                 actor="user-1",
                 unknown_extra_field="nope",
@@ -670,7 +722,11 @@ class TestMissionReopenedPayload:
 
     def _valid(self, **overrides: object) -> dict:  # type: ignore[type-arg]
         payload: dict = {  # type: ignore[type-arg]
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "reason": "Operator requested re-open to land follow-up fix",
             "reopened_by": "stijn",
@@ -681,7 +737,7 @@ class TestMissionReopenedPayload:
 
     def test_valid_construction(self) -> None:
         p = MissionReopenedPayload(**self._valid())
-        assert p.mission_id == "01KTESTMISSIONID0000000000"
+        assert p.mission_id == "01KTESTM1SS10N1D0000000000"
         assert p.mission_slug == "mission-reopen-followup"
         assert p.reason.startswith("Operator")
         assert p.reopened_by == "stijn"
@@ -746,7 +802,11 @@ class TestFollowUpRecordedPayload:
 
     def _commit(self, **overrides: object) -> dict:  # type: ignore[type-arg]
         payload: dict = {  # type: ignore[type-arg]
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "follow_up_type": "commit",
             "commit_sha": "a" * 40,
@@ -759,7 +819,11 @@ class TestFollowUpRecordedPayload:
 
     def _pr(self, **overrides: object) -> dict:  # type: ignore[type-arg]
         payload: dict = {  # type: ignore[type-arg]
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "follow_up_type": "pr",
             "commit_sha": None,
@@ -846,7 +910,11 @@ class TestPostMissionRegistryPresence:
         from spec_kitty_events.conformance import validate_event
 
         reopened = {
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "reason": "land follow-up",
             "reopened_by": "stijn",
@@ -857,7 +925,11 @@ class TestPostMissionRegistryPresence:
         assert not result.model_violations
 
         follow_up = {
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "follow_up_type": "pr",
             "commit_sha": None,
@@ -872,7 +944,11 @@ class TestPostMissionRegistryPresence:
         from spec_kitty_events.conformance import validate_event
 
         bad = {
-            "mission_id": "01KTESTMISSIONID0000000000",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {
+                "definition_ref": "evidence-review",
+                "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+            },
             "mission_slug": "mission-reopen-followup",
             "follow_up_type": "commit",
             "commit_sha": None,

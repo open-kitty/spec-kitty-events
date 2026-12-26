@@ -1,8 +1,8 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "org.open-kitty.mission.created.v1",
-  "base": "mission.created.v1",
+  "type": "org.open-kitty.mission.created.v2",
+  "base": "mission.created.v2",
   "violation": "wrong_discriminator",
   "expected_error_path": "/event_type",
   "expected_keyword": "const",
@@ -24,7 +24,11 @@
       "friendly_name": "Reducer unification",
       "purpose_tldr": "Unify the reducers.",
       "purpose_context": "Two reducers ship today.",
-      "created_at": "2026-01-01T00:00:00+00:00"
+      "created_at": "2026-01-01T00:00:00+00:00",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      }
     },
     "project_uuid": "5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11",
     "project_slug": "demo"

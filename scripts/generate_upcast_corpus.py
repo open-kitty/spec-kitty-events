@@ -326,6 +326,34 @@ def _nested(levels: int) -> Dict[str, Any]:
     return node
 
 
+def _legacy_row(name: str, **payload: Any) -> Dict[str, Any]:
+    """The persisted legacy line of a producer fixture, with payload members changed
+    (a value of ``_DROP`` removes the member)."""
+    fixture = json.loads(
+        (ROOT / "fixtures" / "rows" / "valid" / f"{name}.json").read_text(encoding="utf-8")
+    )
+    row: Dict[str, Any] = copy.deepcopy(fixture["legacy_row"])
+    for member, value in payload.items():
+        if value is _DROP:
+            row["payload"].pop(member, None)
+        else:
+            row["payload"][member] = value
+    return row
+
+
+_DROP = object()
+
+
+def _transport_row(name: str, **payload: Any) -> Dict[str, Any]:
+    """The 3.0.0 envelope of a producer fixture, with payload members changed."""
+    fixture = json.loads(
+        (ROOT / "fixtures" / "rows" / "valid" / f"{name}.json").read_text(encoding="utf-8")
+    )
+    row = _transport_from(fixture["input"], pc.get_entry(name))
+    row["payload"].update(payload)
+    return row
+
+
 CTX = {"missionid": MSN, "missionslug": "041-demo"}
 # (label, character, name) of the spaces Java's ASCII-only \\s does not see.
 _NON_ASCII_SPACES = (
@@ -519,6 +547,166 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "definition null is the same as absent: an Events 12 row (EVENTS_12_LOG).",
     ),
     (
+        "journal-events-12-row",
+        _json_line(
+            _legacy_row(
+                "run.step.issued.v2",
+                mission_id=None,
+                definition=_DROP,
+                from_step=_DROP,
+                event=_DROP,
+            )
+        ),
+        CTX,
+        "A run-journal row as Core wrote it for Events 12 (null mission_id, no definition, "
+        "from_step or event): not mapped (EVENTS_12_LOG, #402).",
+    ),
+    (
+        "lifecycle-events-12-row",
+        _json_line(_legacy_row("mission.created.v2", definition=_DROP)),
+        CTX,
+        "A MissionCreated row as Core wrote it for Events 12 (its mission_id, no definition): "
+        "not mapped (EVENTS_12_LOG, #402).",
+    ),
+    (
+        "journal-mission-from-the-row",
+        _json_line(_legacy_row("run.step.issued.v2")),
+        None,
+        "A run-journal row names its Mission (#402): with no context, payload mission_id gives "
+        "the source and missionid, and stays in data.",
+    ),
+    (
+        "journal-key-in-envelope-and-payload",
+        _json_line(
+            _legacy_row("run.step.issued.v2.with_idempotency_key", idempotency_key="advance-other")
+        ),
+        CTX,
+        "The stored idempotency_key is an envelope member of a Mission-level row (#418, #402); "
+        "one in the payload as well is ambiguous: UNEXPECTED_MEMBER.",
+    ),
+    (
+        "journal-key-not-text",
+        _json_line({**_legacy_row("run.step.issued.v2"), "idempotency_key": 7}),
+        CTX,
+        "A stored idempotency_key that is no text: INVALID_MEMBER (#418, #402).",
+    ),
+    (
+        "journal-mission-id-conflicts-with-context",
+        _json_line(_legacy_row("run.step.issued.v2", mission_id="01J0000000000000000000MSN2")),
+        CTX,
+        "Payload mission_id and the context's Mission disagree: MISSION_ID_CONFLICT (#402).",
+    ),
+    (
+        "lifecycle-mission-id-conflicts-with-aggregate",
+        _json_line(_legacy_row("mission.created.v2", mission_id="01J0000000000000000000MSN2")),
+        None,
+        "Payload mission_id and the ULID aggregate_id disagree: MISSION_ID_CONFLICT (#402).",
+    ),
+    (
+        "transport-mission-id-conflicts-with-aggregate",
+        _json_line(_transport_row("run.started.v2", mission_id="01J0000000000000000000MSN2")),
+        None,
+        "A transport payload's mission_id and its mission aggregate disagree: "
+        "MISSION_ID_CONFLICT (#402).",
+    ),
+    (
+        "wp-lifecycle-events-12-row",
+        _json_line(_legacy_row("wp.created.v2", mission_id=_DROP, definition=_DROP)),
+        CTX,
+        "A WPCreated row as Core wrote it for Events 12 (no mission_id, no definition): not "
+        "mapped (EVENTS_12_LOG, #402, the scope widening of 26 Dec).",
+    ),
+    (
+        "wp-lifecycle-mission-id-conflicts-with-context",
+        _json_line(_legacy_row("wp.created.v2", mission_id="01J0000000000000000000MSN2")),
+        CTX,
+        "A work-package row names its Mission too (#402): payload mission_id and the context's "
+        "Mission disagree: MISSION_ID_CONFLICT; its subject stays the work package.",
+    ),
+    (
+        "wp-lifecycle-mission-from-the-row",
+        _json_line(_legacy_row("wp.created.v2")),
+        None,
+        "A work-package row names its Mission (#402): with no context, payload mission_id gives "
+        "the source and missionid, stays in data, and the aggregate stays the subject.",
+    ),
+    (
+        "decision-events-12-row",
+        _json_line(_legacy_row("decision.resolved.v2", definition=_DROP)),
+        CTX,
+        "A DecisionPointResolved row as Core wrote it for Events 12 (no definition): not mapped "
+        "(EVENTS_12_LOG, #402, the scope widening of 26 Dec; Core closes and keeps such Missions, "
+        "spec-kitty#8581).",
+    ),
+    (
+        "decision-opened-events-12-row",
+        _json_line(_legacy_row("decision.opened.v2", definition=_DROP)),
+        CTX,
+        "A DecisionPointOpened row as Core wrote it for Events 12 (no definition): not mapped "
+        "(EVENTS_12_LOG, #402, the scope widening of 26 Dec).",
+    ),
+    (
+        "significance-events-12-row",
+        _json_line(
+            _legacy_row("run.significance.evaluated.v2", mission_id=_DROP, definition=_DROP)
+        ),
+        CTX,
+        "A SignificanceEvaluated row as Core wrote it for Events 12 (no mission_id, no "
+        "definition): not mapped (EVENTS_12_LOG, #402, #428).",
+    ),
+    (
+        "mission-started-events-12-row",
+        _json_line(_legacy_row("mission.started.v2", definition=_DROP)),
+        CTX,
+        "A MissionStarted row without definition was written for Events 12: not mapped "
+        "(EVENTS_12_LOG, #402, #428).",
+    ),
+    (
+        "phase-entered-mission-id-conflicts-with-aggregate",
+        _json_line(
+            _legacy_row("mission.phase.entered.v2", mission_id="01J0000000000000000000MSN2")
+        ),
+        None,
+        "A PhaseEntered row names its Mission (#428): payload mission_id and the ULID "
+        "aggregate_id disagree: MISSION_ID_CONFLICT. A phase is no step: the row moves no "
+        "position.",
+    ),
+    (
+        "decision-mission-id-conflicts-with-context",
+        _json_line(_legacy_row("decision.opened.v2", mission_id="01J0000000000000000000MSN2")),
+        CTX,
+        "A decision row names its Mission (#402): payload mission_id and the context's Mission "
+        "disagree: MISSION_ID_CONFLICT.",
+    ),
+    (
+        "decision-mission-from-the-row",
+        _json_line(_legacy_row("decision.resolved.v2")),
+        None,
+        "A decision row names its Mission (#402): the decision envelope has no aggregate; with no "
+        "context, payload mission_id gives the source and missionid, and stays in data.",
+    ),
+    (
+        "decision-resolved-canceled-row",
+        _json_line(
+            _legacy_row(
+                "decision.resolved.v2",
+                terminal_outcome="canceled",
+                final_answer=None,
+                rationale="out of scope",
+            )
+        ),
+        CTX,
+        "decision.resolved.v2 means resolved only (#428): a stored DecisionPointResolved with "
+        "terminal_outcome canceled does not have the form; a cancellation is its own row.",
+    ),
+    (
+        "decision-deferred-mission-id-conflicts-with-context",
+        _json_line(_legacy_row("decision.deferred.v2", mission_id="01J0000000000000000000MSN2")),
+        CTX,
+        "A deferral names its Mission (#428): payload mission_id and the context's Mission "
+        "disagree: MISSION_ID_CONFLICT.",
+    ),
+    (
         "lane-open-state-names",
         _json_line(_lane(from_lane=None, to_lane="proposed")),
         CTX,
@@ -556,12 +744,12 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "transport-other-prefix",
         _json_line(
             _envelope(
-                event_type="MissionStarted",
+                event_type="ReviewRollback",
                 aggregate_id="connector/conn-github-001",
                 payload={
                     "mission_id": "m-1",
-                    "mission_type": "software-dev",
-                    "initial_phase": "specify",
+                    "review_ref": "PR-42",
+                    "target_phase": "implement",
                     "actor": "u",
                 },
             )
@@ -588,6 +776,7 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
                 event_type="MissionStarted",
                 payload={
                     "mission_id": MSN,
+                    "definition": dict(_DEFINITION),
                     "mission_type": "software-dev",
                     "initial_phase": "specify",
                     "actor": "u",

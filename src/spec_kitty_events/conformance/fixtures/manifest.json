@@ -262,7 +262,7 @@
       "path": "events/valid/reviewer_self_approval.json",
       "expected_result": "valid",
       "event_type": "ReviewerSelfApproval",
-      "notes": "Valid ReviewerSelfApprovalPayload mirroring producer row wp.reviewer.selfapproved.v1",
+      "notes": "Valid ReviewerSelfApprovalPayload mirroring producer row wp.reviewer.selfapproved.v2",
       "min_version": "10.7.0"
     },
     {
@@ -671,7 +671,7 @@
       "path": "dossier/invalid/dossier_artifact_indexed_missing_path.json",
       "event_type": "MissionDossierArtifactIndexed",
       "expected_result": "invalid",
-      "notes": "artifact_id.path is absent \u2014 Pydantic must reject",
+      "notes": "artifact_id.path is absent — Pydantic must reject",
       "min_version": "2.4.0"
     },
     {
@@ -687,7 +687,7 @@
       "path": "dossier/invalid/dossier_artifact_missing_empty_step.json",
       "event_type": "MissionDossierArtifactMissing",
       "expected_result": "invalid",
-      "notes": "manifest_step is an empty string \u2014 violates min_length=1",
+      "notes": "manifest_step is an empty string — violates min_length=1",
       "min_version": "2.4.0"
     },
     {
@@ -695,7 +695,7 @@
       "path": "dossier/invalid/dossier_snapshot_computed_negative_count.json",
       "event_type": "MissionDossierSnapshotComputed",
       "expected_result": "invalid",
-      "notes": "artifact_count is negative (-1) \u2014 violates ge=0",
+      "notes": "artifact_count is negative (-1) — violates ge=0",
       "min_version": "2.4.0"
     },
     {
@@ -786,7 +786,7 @@
       "path": "mission_audit/invalid/mission_audit_completed_missing_verdict.json",
       "event_type": "MissionAuditCompleted",
       "expected_result": "invalid",
-      "notes": "verdict field absent \u2014 Pydantic must reject with missing field violation",
+      "notes": "verdict field absent — Pydantic must reject with missing field violation",
       "min_version": "2.5.0"
     },
     {
@@ -794,7 +794,7 @@
       "path": "mission_audit/invalid/mission_audit_completed_missing_artifact_ref.json",
       "event_type": "MissionAuditCompleted",
       "expected_result": "invalid",
-      "notes": "artifact_ref absent \u2014 required (not Optional) per FR-006; Pydantic must reject",
+      "notes": "artifact_ref absent — required (not Optional) per FR-006; Pydantic must reject",
       "min_version": "2.5.0"
     },
     {
@@ -810,7 +810,7 @@
       "path": "mission_audit/invalid/mission_audit_decision_missing_id.json",
       "event_type": "MissionAuditDecisionRequested",
       "expected_result": "invalid",
-      "notes": "decision_id field absent \u2014 required with min_length=1",
+      "notes": "decision_id field absent — required with min_length=1",
       "min_version": "2.5.0"
     },
     {
@@ -819,7 +819,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "3-event pass lifecycle: Requested \u2192 Started \u2192 Completed(pass)",
+      "notes": "3-event pass lifecycle: Requested → Started → Completed(pass)",
       "min_version": "2.5.0"
     },
     {
@@ -828,7 +828,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "3-event fail lifecycle: Requested \u2192 Started \u2192 Failed(TIMEOUT)",
+      "notes": "3-event fail lifecycle: Requested → Started → Failed(TIMEOUT)",
       "min_version": "2.5.0"
     },
     {
@@ -837,7 +837,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "4-event decision checkpoint: Requested \u2192 Started \u2192 DecisionRequested \u2192 Completed",
+      "notes": "4-event decision checkpoint: Requested → Started → DecisionRequested → Completed",
       "min_version": "2.5.0"
     },
     {
@@ -909,7 +909,7 @@
       "path": "decisionpoint/invalid/decision_point_missing_decision_point_id.json",
       "event_type": "DecisionPointOpened",
       "expected_result": "invalid",
-      "notes": "decision_point_id field absent \u2014 required with min_length=1; Pydantic must reject",
+      "notes": "decision_point_id field absent — required with min_length=1; Pydantic must reject",
       "min_version": "2.6.0"
     },
     {
@@ -917,7 +917,7 @@
       "path": "decisionpoint/invalid/decision_point_missing_rationale.json",
       "event_type": "DecisionPointOpened",
       "expected_result": "invalid",
-      "notes": "rationale field absent \u2014 required audit field; Pydantic must reject",
+      "notes": "rationale field absent — required audit field; Pydantic must reject",
       "min_version": "2.6.0"
     },
     {
@@ -933,7 +933,7 @@
       "path": "decisionpoint/invalid/decision_point_invalid_authority_role.json",
       "event_type": "DecisionPointOpened",
       "expected_result": "invalid",
-      "notes": "authority_role='admin' not in DecisionAuthorityRole enum \u2014 authority-policy failure",
+      "notes": "authority_role='admin' not in DecisionAuthorityRole enum — authority-policy failure",
       "min_version": "2.6.0"
     },
     {
@@ -941,7 +941,7 @@
       "path": "decisionpoint/invalid/decision_point_empty_alternatives.json",
       "event_type": "DecisionPointOpened",
       "expected_result": "invalid",
-      "notes": "alternatives_considered is empty list \u2014 violates min_length=1 constraint",
+      "notes": "alternatives_considered is empty list — violates min_length=1 constraint",
       "min_version": "2.6.0"
     },
     {
@@ -949,7 +949,7 @@
       "path": "decisionpoint/invalid/decision_point_empty_evidence_refs.json",
       "event_type": "DecisionPointOpened",
       "expected_result": "invalid",
-      "notes": "evidence_refs is empty list \u2014 violates min_length=1 constraint",
+      "notes": "evidence_refs is empty list — violates min_length=1 constraint",
       "min_version": "2.6.0"
     },
     {
@@ -977,43 +977,59 @@
       "min_version": "4.0.0"
     },
     {
-      "id": "decisionpoint-v1-resolved-interview-resolved-valid",
-      "path": "decisionpoint/valid/v1_resolved_interview_resolved.json",
+      "id": "decisionpoint-v2-resolved-interview-resolved-valid",
+      "path": "decisionpoint/valid/v2_resolved_interview_resolved.json",
       "event_type": "DecisionPointResolved",
       "expected_result": "valid",
       "notes": "V1 interview Resolved: terminal_outcome=resolved, final_answer=oauth2, other_answer=false, a manual summary, 2 actual_participants, closure_message null",
       "min_version": "4.0.0"
     },
     {
-      "id": "decisionpoint-v1-resolved-interview-resolved-other-valid",
-      "path": "decisionpoint/valid/v1_resolved_interview_resolved_other.json",
+      "id": "decisionpoint-v2-resolved-interview-resolved-other-valid",
+      "path": "decisionpoint/valid/v2_resolved_interview_resolved_other.json",
       "event_type": "DecisionPointResolved",
       "expected_result": "valid",
       "notes": "V1 interview Resolved: final_answer=hand-rolled SSO plugin, other_answer=true, summary.source=mission_owner_override",
       "min_version": "4.0.0"
     },
     {
-      "id": "decisionpoint-v1-resolved-interview-deferred-valid",
-      "path": "decisionpoint/valid/v1_resolved_interview_deferred.json",
+      "id": "decisionpoint-v2-resolved-interview-deferred-refused",
+      "path": "decisionpoint/invalid/v2_resolved_interview_deferred.json",
       "event_type": "DecisionPointResolved",
-      "expected_result": "valid",
-      "notes": "V1 interview Resolved: terminal_outcome=deferred, rationale=need security review, no final_answer, no summary",
+      "expected_result": "invalid",
+      "notes": "Interview Resolved with terminal_outcome=deferred: refused by form since 13.0.0 (#428). decision.resolved.v2 means resolved only; a deferred decision is its own row, DecisionPointDeferred",
       "min_version": "4.0.0"
     },
     {
-      "id": "decisionpoint-v1-resolved-interview-canceled-valid",
-      "path": "decisionpoint/valid/v1_resolved_interview_canceled.json",
-      "event_type": "DecisionPointResolved",
+      "id": "decisionpoint-v2-deferred-interview-valid",
+      "path": "decisionpoint/valid/v2_deferred_interview.json",
+      "event_type": "DecisionPointDeferred",
       "expected_result": "valid",
-      "notes": "V1 interview Resolved: terminal_outcome=canceled, rationale=out of scope, no final_answer",
+      "notes": "DecisionPointDeferred (13.0.0, #428; Core S1b's shape): the deferred decision as its own row, the same decision as the refused Resolved(deferred) fixture",
+      "min_version": "13.0.0"
+    },
+    {
+      "id": "decisionpoint-v2-resolved-interview-canceled-refused",
+      "path": "decisionpoint/invalid/v2_resolved_interview_canceled.json",
+      "event_type": "DecisionPointResolved",
+      "expected_result": "invalid",
+      "notes": "Interview Resolved with terminal_outcome=canceled: refused by form since 13.0.0 (#428). decision.resolved.v2 means resolved only; a canceled decision is its own row, DecisionPointCanceled",
       "min_version": "4.0.0"
+    },
+    {
+      "id": "decisionpoint-v2-canceled-interview-valid",
+      "path": "decisionpoint/valid/v2_canceled_interview.json",
+      "event_type": "DecisionPointCanceled",
+      "expected_result": "valid",
+      "notes": "DecisionPointCanceled (13.0.0, #428; Core S1b's shape): the canceled decision as its own row, the same decision as the refused Resolved(canceled) fixture",
+      "min_version": "13.0.0"
     },
     {
       "id": "decisionpoint-v1-resolved-missing-terminal-outcome",
       "path": "decisionpoint/invalid/v1_resolved_missing_terminal_outcome.json",
       "event_type": "DecisionPointResolved",
       "expected_result": "invalid",
-      "notes": "V1 interview Resolved missing terminal_outcome \u2014 required field; Pydantic must reject",
+      "notes": "V1 interview Resolved missing terminal_outcome — required field; Pydantic must reject",
       "min_version": "4.0.0"
     },
     {
@@ -1021,15 +1037,15 @@
       "path": "decisionpoint/invalid/v1_opened_interview_missing_origin_flow.json",
       "event_type": "DecisionPointOpened",
       "expected_result": "invalid",
-      "notes": "V1 interview Opened missing origin_flow \u2014 required field; Pydantic must reject",
+      "notes": "V1 interview Opened missing origin_flow — required field; Pydantic must reject",
       "min_version": "4.0.0"
     },
     {
-      "id": "decisionpoint-v1-resolved-interview-deferred-with-final-answer",
-      "path": "decisionpoint/invalid/v1_resolved_interview_deferred_with_final_answer.json",
+      "id": "decisionpoint-v2-resolved-interview-deferred-with-final-answer",
+      "path": "decisionpoint/invalid/v2_resolved_interview_deferred_with_final_answer.json",
       "event_type": "DecisionPointResolved",
       "expected_result": "invalid",
-      "notes": "V1 interview Resolved: terminal_outcome=deferred AND final_answer set \u2014 cross-field rule violation; Pydantic model_validator must reject",
+      "notes": "V1 interview Resolved: terminal_outcome=deferred AND final_answer set — cross-field rule violation; Pydantic model_validator must reject",
       "min_version": "4.0.0"
     },
     {
@@ -1038,7 +1054,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "4-event full lifecycle: Opened \u2192 Discussing \u2192 Resolved \u2192 Overridden",
+      "notes": "4-event full lifecycle: Opened → Discussing → Resolved → Overridden",
       "min_version": "2.6.0"
     },
     {
@@ -1047,7 +1063,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "2-event shortcut: Opened \u2192 Resolved (skipping Discussing)",
+      "notes": "2-event shortcut: Opened → Resolved (skipping Discussing)",
       "min_version": "2.6.0"
     },
     {
@@ -1056,7 +1072,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "4-event stream recorded in this order: Opened \u2192 Resolved \u2192 Overridden \u2192 Discussing. Until 13.0.0 the DecisionPoint reducer reported the Discussing as event_after_terminal; that reducer was retired in 13.0.0 (#397), and the stream stays as recorded events",
+      "notes": "4-event stream recorded in this order: Opened → Resolved → Overridden → Discussing. Until 13.0.0 the DecisionPoint reducer reported the Discussing as event_after_terminal; that reducer was retired in 13.0.0 (#397), and the stream stays as recorded events",
       "min_version": "2.6.0"
     },
     {
@@ -2138,7 +2154,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "3 unclocked events: Opened, Resolved(deferred), Resolved(resolved). Recorded events only since 13.0.0 (#397): which Resolved stands is decided by the decision's executor, not by Events",
+      "notes": "3 unclocked events: Opened, Deferred, Resolved(resolved). Recorded events only since 13.0.0 (#397): which Resolved stands is decided by the decision's executor, not by Events; since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2156,7 +2172,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "A deferred and a resolved Resolved, then an Overridden. Recorded events only since 13.0.0 (#397)",
+      "notes": "A Deferred and a Resolved, then an Overridden. Recorded events only since 13.0.0 (#397); since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2174,7 +2190,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "A Discussing recorded after the deferred Resolved and before the resolving one. Recorded events only since 13.0.0 (#397)",
+      "notes": "A Discussing recorded after the Deferred and before the resolving one. Recorded events only since 13.0.0 (#397); since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2183,7 +2199,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Resolved deferred + canceled + resolved for one decision. Recorded events only since 13.0.0 (#397); Events no longer calls the combination unfoldable",
+      "notes": "Deferred + Canceled + Resolved for one decision. Recorded events only since 13.0.0 (#397); Events no longer calls the combination unfoldable; since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2192,7 +2208,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Two Resolved(deferred) events with different ids for one decision. Recorded events only since 13.0.0 (#397)",
+      "notes": "Two Deferred events with different ids for one decision. Recorded events only since 13.0.0 (#397); since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2201,7 +2217,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "Resolved deferred + canceled for one decision. Recorded events only since 13.0.0 (#397)",
+      "notes": "Deferred + Canceled for one decision. Recorded events only since 13.0.0 (#397); since #428 a deferral or cancellation is its own row",
       "min_version": "11.0.0"
     },
     {
@@ -2219,7 +2235,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "V1 interview decision with terminal_outcome=deferred. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "notes": "V1 interview decision with a DecisionPointDeferred row. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer; since #428 a deferral or cancellation is its own row",
       "min_version": "4.0.0"
     },
     {
@@ -2228,7 +2244,7 @@
       "fixture_type": "replay_stream",
       "event_type": "mixed",
       "expected_result": "valid",
-      "notes": "V1 interview decision with terminal_outcome=canceled. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer",
+      "notes": "V1 interview decision with a DecisionPointCanceled row. Recorded events only; listed in 13.0.0 (#397), when the golden outputs that had referenced the stream were retired with the DecisionPoint reducer; since #428 a deferral or cancellation is its own row",
       "min_version": "4.0.0"
     },
     {
@@ -2273,28 +2289,28 @@
       "min_version": "11.1.0"
     },
     {
-      "id": "decision-significance-significance-evaluated-actor-id-null-invalid",
-      "path": "decision_significance/invalid/significance_evaluated_actor_id_null.json",
-      "expected_result": "invalid",
+      "id": "decision-significance-significance-evaluated-actor-id-null-valid",
+      "path": "decision_significance/valid/significance_evaluated_actor_id_null.json",
+      "expected_result": "valid",
       "event_type": "SignificanceEvaluated",
-      "notes": "R2: actor_id null refused",
-      "min_version": "11.1.0"
+      "notes": "Keep optional (13.0.0): a null actor_id is accepted, as core emits it (R2 withdrawn; #131 open)",
+      "min_version": "13.0.0"
     },
     {
-      "id": "decision-significance-significance-evaluated-actor-id-empty-invalid",
-      "path": "decision_significance/invalid/significance_evaluated_actor_id_empty.json",
-      "expected_result": "invalid",
+      "id": "decision-significance-significance-evaluated-actor-id-empty-valid",
+      "path": "decision_significance/valid/significance_evaluated_actor_id_empty.json",
+      "expected_result": "valid",
       "event_type": "SignificanceEvaluated",
-      "notes": "R2: actor_id empty refused",
-      "min_version": "11.1.0"
+      "notes": "Keep optional (13.0.0): an empty actor_id is accepted, as the .v1 row took it (R2 withdrawn; #131 open)",
+      "min_version": "13.0.0"
     },
     {
-      "id": "decision-significance-significance-evaluated-actor-id-missing-invalid",
-      "path": "decision_significance/invalid/significance_evaluated_actor_id_missing.json",
-      "expected_result": "invalid",
+      "id": "decision-significance-significance-evaluated-actor-id-missing-valid",
+      "path": "decision_significance/valid/significance_evaluated_actor_id_missing.json",
+      "expected_result": "valid",
       "event_type": "SignificanceEvaluated",
-      "notes": "R2: actor_id absent refused",
-      "min_version": "11.1.0"
+      "notes": "Keep optional (13.0.0): an absent actor_id is accepted, as core emits it (R2 withdrawn; #131 open)",
+      "min_version": "13.0.0"
     },
     {
       "id": "decision-significance-significance-evaluated-bad-band-invalid",
@@ -2329,44 +2345,44 @@
       "min_version": "11.1.0"
     },
     {
-      "id": "decision-significance-decision-timeout-expired-escalation-target-actor-id-null-invalid",
-      "path": "decision_significance/invalid/decision_timeout_expired_escalation_target_actor_id_null.json",
-      "expected_result": "invalid",
+      "id": "decision-significance-decision-timeout-expired-escalation-target-actor-id-null-valid",
+      "path": "decision_significance/valid/decision_timeout_expired_escalation_target_actor_id_null.json",
+      "expected_result": "valid",
       "event_type": "DecisionTimeoutExpired",
-      "notes": "R2: escalation target actor_id null",
-      "min_version": "11.1.0"
+      "notes": "Keep optional (13.0.0): an escalation target's null actor_id is accepted (R2 withdrawn; #131 open)",
+      "min_version": "13.0.0"
     },
     {
-      "id": "decision-significance-decision-timeout-expired-snapshot-actor-id-empty-invalid",
-      "path": "decision_significance/invalid/decision_timeout_expired_snapshot_actor_id_empty.json",
-      "expected_result": "invalid",
+      "id": "decision-significance-decision-timeout-expired-snapshot-actor-id-empty-valid",
+      "path": "decision_significance/valid/decision_timeout_expired_snapshot_actor_id_empty.json",
+      "expected_result": "valid",
       "event_type": "DecisionTimeoutExpired",
-      "notes": "R2: snapshot role actor_id empty",
-      "min_version": "11.1.0"
+      "notes": "Keep optional (13.0.0): raci_snapshot is an open object, as core carries it (D6 withdrawn)",
+      "min_version": "13.0.0"
     },
     {
-      "id": "decision-significance-decision-timeout-expired-explicit-without-override-reason-invalid",
-      "path": "decision_significance/invalid/decision_timeout_expired_explicit_without_override_reason.json",
-      "expected_result": "invalid",
+      "id": "decision-significance-decision-timeout-expired-explicit-without-override-reason-valid",
+      "path": "decision_significance/valid/decision_timeout_expired_explicit_without_override_reason.json",
+      "expected_result": "valid",
       "event_type": "DecisionTimeoutExpired",
-      "notes": "Provenance: explicit requires override_reason",
-      "min_version": "11.1.0"
+      "notes": "Keep optional (13.0.0): raci_snapshot is an open object; its provenance is not checked in the payload (D6 withdrawn)",
+      "min_version": "13.0.0"
     },
     {
-      "id": "decision-significance-decision-timeout-expired-inferred-without-rule-invalid",
-      "path": "decision_significance/invalid/decision_timeout_expired_inferred_without_rule.json",
-      "expected_result": "invalid",
+      "id": "decision-significance-decision-timeout-expired-inferred-without-rule-valid",
+      "path": "decision_significance/valid/decision_timeout_expired_inferred_without_rule.json",
+      "expected_result": "valid",
       "event_type": "DecisionTimeoutExpired",
-      "notes": "Provenance: inferred requires inferred_rule",
-      "min_version": "11.1.0"
+      "notes": "Keep optional (13.0.0): raci_snapshot is an open object; its provenance is not checked in the payload (D6 withdrawn)",
+      "min_version": "13.0.0"
     },
     {
-      "id": "decision-significance-decision-timeout-expired-inferred-with-override-reason-invalid",
-      "path": "decision_significance/invalid/decision_timeout_expired_inferred_with_override_reason.json",
-      "expected_result": "invalid",
+      "id": "decision-significance-decision-timeout-expired-inferred-with-override-reason-valid",
+      "path": "decision_significance/valid/decision_timeout_expired_inferred_with_override_reason.json",
+      "expected_result": "valid",
       "event_type": "DecisionTimeoutExpired",
-      "notes": "Provenance: inferred must not carry override_reason",
-      "min_version": "11.1.0"
+      "notes": "Keep optional (13.0.0): raci_snapshot is an open object; its provenance is not checked in the payload (D6 withdrawn)",
+      "min_version": "13.0.0"
     },
     {
       "id": "decision-significance-significance-evaluated-sentinel-actor-valid",

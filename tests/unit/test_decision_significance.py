@@ -31,6 +31,13 @@ HUM: Dict[str, Any] = {"actor_type": "human", "actor_id": "user-1"}
 LLM: Dict[str, Any] = {"actor_type": "llm", "actor_id": "agent-1"}
 
 
+#: A Mission-level row names its Mission and carries its definition (13.0.0, #402, #428).
+_MISSION: Dict[str, Any] = {
+    "mission_id": "01KTESTM1SS10N1D0000000000",
+    "definition": {"marker": "ungoverned"},
+}
+
+
 def _snapshot(**kw: Any) -> Dict[str, Any]:
     base: Dict[str, Any] = {
         "step_id": "plan",
@@ -47,6 +54,7 @@ def _snapshot(**kw: Any) -> Dict[str, Any]:
 
 def _se(**kw: Any) -> Dict[str, Any]:
     base: Dict[str, Any] = {
+        **_MISSION,
         "run_id": "r1",
         "decision_id": "d1",
         "step_id": "s1",
@@ -61,6 +69,7 @@ def _se(**kw: Any) -> Dict[str, Any]:
 
 def _to(**kw: Any) -> Dict[str, Any]:
     base: Dict[str, Any] = {
+        **_MISSION,
         "run_id": "r1",
         "decision_id": "d1",
         "step_id": "s1",
@@ -170,15 +179,29 @@ def _bad_actor(kind: str) -> Dict[str, Any]:
         lambda a: (DecisionTimeoutExpiredPayload, _to(raci_snapshot=_snapshot(informed=[a]))),
     ],
 )
-def test_r2_actor_id_required_everywhere(kind: str, build: Any) -> None:
+def test_an_unattributed_binding_is_accepted_everywhere(kind: str, build: Any) -> None:
+    """R2 is withdrawn in 13.0.0 (Operator ruling of 26 Dec 2026, "Keep optional"; #131 open):
+    a null, empty or absent ``actor_id`` is accepted in every binding, as core emits it."""
     model, payload = build(_bad_actor(kind))
+    model.model_validate(payload)
+
+
+def test_a_binding_needs_its_actor_type() -> None:
     with pytest.raises(ValidationError):
-        model.model_validate(payload)
+        RaciRoleBinding.model_validate({"actor_id": "a"})
 
 
-def test_whitespace_actor_id_follows_package_rule() -> None:
-    """Only min_length=1 applies, as for RuntimeActorIdentity.actor_id."""
+def test_whitespace_actor_id_is_kept() -> None:
     assert RaciRoleBinding(actor_type="human", actor_id=" ").actor_id == " "
+
+
+def test_the_timeout_snapshot_is_an_open_object() -> None:
+    """D6 is withdrawn in 13.0.0: the payload takes any object as core carries it; the typed
+    ``ResolvedRaciSnapshot`` (below) is not applied to it."""
+    payload = DecisionTimeoutExpiredPayload.model_validate(_to(raci_snapshot={"anything": 1}))
+    assert payload.raci_snapshot == {"anything": 1}
+    with pytest.raises(ValidationError):
+        DecisionTimeoutExpiredPayload.model_validate(_to(raci_snapshot="x"))
 
 
 def test_provenance_rules_mirror_core() -> None:
@@ -206,9 +229,9 @@ def test_accountable_need_not_be_human_on_resolved_snapshot() -> None:
 def test_validate_event_accepts_and_refuses() -> None:
     assert validate_event(_se(), "SignificanceEvaluated").valid
     assert validate_event(_to(), "DecisionTimeoutExpired").valid
-    assert not validate_event(_se(actor=_bad_actor("null")), "SignificanceEvaluated").valid
+    assert validate_event(_se(actor=_bad_actor("null")), "SignificanceEvaluated").valid
     assert not validate_event(_to(effective_band="low"), "DecisionTimeoutExpired").valid
-    result = validate_event(_se(actor=_bad_actor("empty")), "SignificanceEvaluated")
+    result = validate_event(_se(actor={"actor_id": "a"}), "SignificanceEvaluated")
     assert not result.valid and not result.schema_check_skipped
 
 

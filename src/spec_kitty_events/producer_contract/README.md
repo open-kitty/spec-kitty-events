@@ -40,11 +40,21 @@ object holding the data members, the lifted members (`lifted[].legacy_schema`,
 `lifted[].required`) and `legacy.constants`; a lifted member with `binding_member` replaces
 that data member (the structured actor). Form `payload_envelope`: the legacy row is the
 shape's `members` plus a `payload` member that is the data; the discriminator member must
-equal `legacy.discriminator_value`.
+equal `legacy.discriminator_value`. `legacy.data_members` (optional) names data members the
+persisted line carries in its envelope, not in its payload: the Mission-level rows'
+`idempotency_key` (13.0.0, #402), which the Events write service stores beside `event_id` in
+every row of a keyed write (#418). Each is an optional envelope member with its data schema, the
+payload does not have it, and the upcaster moves it into `data` (`UNEXPECTED_MEMBER` when the
+payload has it too).
 
 ## Attribute sources and projections
 
-`lifted[].attribute` is the attribute a legacy member becomes. Attributes no legacy member
+`lifted[].attribute` is the attribute a legacy member becomes. A lifted item with
+`keep_in_data: true` names a `data` member (in `lifted`, a member of the payload; in
+`transport.lifted`, of the transport payload) whose value also becomes the attribute and stays in
+`data`: the Mission-level rows' `mission_id` (13.0.0, #402), which must agree with every other
+mission id the row or its context gives (`MISSION_ID_CONFLICT`). Those types require `missionid`
+(`required_attributes`), so they have no project-scoped fallback. Attributes no legacy member
 becomes come from the producer's context: `source` is `/spec-kitty/missions/<missionid>`
 (or `/spec-kitty/projects/<project_uuid>` for a project-scoped type or when no mission id
 is known), `missionid` and `missionslug` from the row, else the Mission's `meta.json`,

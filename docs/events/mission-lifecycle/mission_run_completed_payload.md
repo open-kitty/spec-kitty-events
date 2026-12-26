@@ -1,8 +1,8 @@
 ---
 title: "Schema: mission_run_completed_payload"
-description: "Payload for MissionRunCompleted event."
+description: "Payload for MissionRunCompleted event: the final move, from ``from_step``, to no step."
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-25T00:00:00Z
 type: Integration
 kind: Schematic
 schematic_path: schemas/mission_run_completed_payload.schema.json

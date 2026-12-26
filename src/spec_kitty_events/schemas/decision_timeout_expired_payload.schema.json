@@ -1,13 +1,22 @@
 {
   "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
     "RaciRoleBinding": {
       "additionalProperties": false,
-      "description": "Single actor-role binding; ``actor_id`` is required (R2).",
+      "description": "Single actor-role binding; ``actor_id`` is optional and may be null, as core emits it.",
       "properties": {
         "actor_id": {
-          "minLength": 1,
-          "title": "Actor Id",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actor Id"
         },
         "actor_type": {
           "enum": [
@@ -20,80 +29,9 @@
         }
       },
       "required": [
-        "actor_type",
-        "actor_id"
+        "actor_type"
       ],
       "title": "RaciRoleBinding",
-      "type": "object"
-    },
-    "ResolvedRaciSnapshot": {
-      "additionalProperties": false,
-      "description": "Fully resolved RACI binding with provenance (core ``ResolvedRACIBinding``).\n\nCore enforces no accountable-is-human rule on the resolved binding (that\nbelongs to ``RACIAssignment``), so none is enforced here.",
-      "properties": {
-        "accountable": {
-          "$ref": "#/$defs/RaciRoleBinding"
-        },
-        "consulted": {
-          "items": {
-            "$ref": "#/$defs/RaciRoleBinding"
-          },
-          "title": "Consulted",
-          "type": "array"
-        },
-        "inferred_rule": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Inferred Rule"
-        },
-        "informed": {
-          "items": {
-            "$ref": "#/$defs/RaciRoleBinding"
-          },
-          "title": "Informed",
-          "type": "array"
-        },
-        "override_reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Override Reason"
-        },
-        "responsible": {
-          "$ref": "#/$defs/RaciRoleBinding"
-        },
-        "source": {
-          "enum": [
-            "inferred",
-            "explicit"
-          ],
-          "title": "Source",
-          "type": "string"
-        },
-        "step_id": {
-          "title": "Step Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "step_id",
-        "responsible",
-        "accountable",
-        "source"
-      ],
-      "title": "ResolvedRaciSnapshot",
       "type": "object"
     }
   },
@@ -109,6 +47,18 @@
       "minLength": 1,
       "title": "Decision Id",
       "type": "string"
+    },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
     },
     "effective_band": {
       "enum": [
@@ -126,8 +76,17 @@
       "title": "Escalation Targets",
       "type": "array"
     },
+    "mission_id": {
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (13.0.0, #402)",
+      "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
+      "title": "Mission Id",
+      "type": "string"
+    },
     "raci_snapshot": {
-      "$ref": "#/$defs/ResolvedRaciSnapshot"
+      "additionalProperties": true,
+      "title": "Raci Snapshot",
+      "type": "object"
     },
     "run_id": {
       "minLength": 1,
@@ -145,13 +104,15 @@
       "type": "string"
     },
     "timeout_configured_seconds": {
-      "exclusiveMinimum": 0,
+      "minimum": 1,
       "title": "Timeout Configured Seconds",
       "type": "integer"
     }
   },
   "required": [
     "run_id",
+    "mission_id",
+    "definition",
     "decision_id",
     "step_id",
     "significance_score",

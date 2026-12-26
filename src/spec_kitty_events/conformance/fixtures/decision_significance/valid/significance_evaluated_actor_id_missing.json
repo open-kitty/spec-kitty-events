@@ -1,0 +1,24 @@
+{
+  "run_id": "run-001",
+  "mission_id": "01KTESTM1SS10N1D0000000000",
+  "definition": {
+    "definition_ref": "evidence-review",
+    "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+  },
+  "decision_id": "decision-001",
+  "step_id": "plan",
+  "significance_score": {
+    "score": 7,
+    "factors": {
+      "scope": 3,
+      "risk": 4
+    }
+  },
+  "hard_trigger_classes": [
+    "security"
+  ],
+  "effective_band": "medium",
+  "actor": {
+    "actor_type": "service"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "class": "producer_row_legacy_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.run.decision.denied.v2",
+  "base": "run.decision.denied.v2",
+  "violation": "definition_missing",
+  "expected_error_path": "/payload",
+  "expected_keyword": "required",
+  "notes": "A stored DecisionAuthorityDenied line without definition was written for Events 12 (13.0.0, #402, #428).",
+  "input": {
+    "event_id": "01J0000000000000000000F028",
+    "row_version": 1,
+    "event_type": "DecisionAuthorityDenied",
+    "timestamp": "2026-01-01T00:00:00+00:00",
+    "payload": {
+      "run_id": "01J0000000000000000000RUN1",
+      "mission_id": "01J0000000000000000000MSN1",
+      "decision_id": "d1",
+      "actor_type": "llm",
+      "actor_id": "agent-1",
+      "authority_role": "mission_owner",
+      "rationale_linkage": null,
+      "reason": "audit decisions need a human owner",
+      "raci_source": null,
+      "override_reason": null
+    }
+  }
+}

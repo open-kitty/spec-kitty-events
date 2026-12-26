@@ -1,0 +1,36 @@
+{
+  "class": "producer_row_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.decision.deferred.v2",
+  "base": "decision.deferred.v2",
+  "violation": "definition_missing",
+  "expected_error_path": "/data",
+  "expected_keyword": "required",
+  "notes": "A Mission-level row without definition (written for Events 12).",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000F060",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.decision.deferred.v2",
+    "time": "2026-12-26T11:40:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:decision.deferred.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 60,
+    "nodeid": "0123456789ab",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "authored-states-and-asset-guards-01MAPJKZ",
+    "data": {
+      "decision_point_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+      "origin_surface": "planning_interview",
+      "mission_id": "01J0000000000000000000MSN1",
+      "run_id": "01MARVPZ0C3D5F7H9K1M3P5R7T",
+      "mission_slug": "authored-states-and-asset-guards-01MAPJKZ",
+      "mission_type": "software-dev",
+      "rationale": "Waits for the Events 13.0.0 release",
+      "deferred_by": "claude",
+      "state_entered_at": "2026-12-26T11:40:00+00:00",
+      "recorded_at": "2026-12-26T11:40:00+00:00"
+    }
+  }
+}

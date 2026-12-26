@@ -29,7 +29,11 @@ from spec_kitty_events.persistence import (
 
 MISSION_REOPENED: Dict[str, Any] = {
     "event_type": "MissionReopened",
-    "mission_id": "01KTESTMISSIONID0000000000",
+    "mission_id": "01KTESTM1SS10N1D0000000000",
+    "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+    },
     "mission_slug": "mission-001",
     "reason": "reviewer requested rework after merge",
     "reopened_by": "claude",

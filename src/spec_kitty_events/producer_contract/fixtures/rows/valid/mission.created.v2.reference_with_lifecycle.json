@@ -1,0 +1,66 @@
+{
+  "class": "producer_row_valid",
+  "expected": "valid",
+  "type": "org.open-kitty.mission.created.v2",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000M404",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.mission.created.v2",
+    "time": "2026-01-01T00:00:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:mission.created.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 56,
+    "nodeid": "0123456789ab",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "data": {
+      "mission_id": "01J0000000000000000000MSN1",
+      "mission_slug": "041-reducer-unification",
+      "mission_number": null,
+      "mission_type": "software-dev",
+      "target_branch": "main",
+      "wp_count": 0,
+      "actor": "claude@example.org",
+      "friendly_name": "Reducer unification",
+      "purpose_tldr": "Unify the reducers.",
+      "purpose_context": "Two reducers ship today.",
+      "created_at": "2026-01-01T00:00:00+00:00",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+        "lifecycle_id": "research-inquiry"
+      }
+    }
+  },
+  "legacy_row": {
+    "event_id": "01J0000000000000000000M404",
+    "event_type": "MissionCreated",
+    "aggregate_id": "01J0000000000000000000MSN1",
+    "aggregate_type": "Mission",
+    "schema_version": "5.0.0",
+    "timestamp": "2026-01-01T00:00:00+00:00",
+    "payload": {
+      "mission_id": "01J0000000000000000000MSN1",
+      "mission_slug": "041-reducer-unification",
+      "mission_number": null,
+      "mission_type": "software-dev",
+      "target_branch": "main",
+      "wp_count": 0,
+      "actor": "claude@example.org",
+      "friendly_name": "Reducer unification",
+      "purpose_tldr": "Unify the reducers.",
+      "purpose_context": "Two reducers ship today.",
+      "created_at": "2026-01-01T00:00:00+00:00",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be",
+        "lifecycle_id": "research-inquiry"
+      }
+    },
+    "project_uuid": "5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11",
+    "project_slug": "demo"
+  },
+  "notes": "A reference definition naming its lifecycle (optional on Mission-level rows)."
+}

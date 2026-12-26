@@ -28,8 +28,13 @@ from spec_kitty_events.mission_next import (
     reduce_mission_next_events,
 )
 from spec_kitty_events.models import Event
+from spec_kitty_events.definition_reference import MissionDefinitionMarker
 
 _PROJECT_UUID = uuid.UUID("12345678-1234-5678-1234-567812345678")
+
+
+_MISSION_ID = "01J0000000000000000000MSN1"
+_DEFINITION = MissionDefinitionMarker(marker="ungoverned")
 
 
 def _actor() -> RuntimeActorIdentity:
@@ -58,6 +63,8 @@ def _build_test_run_sequence() -> List[Event]:
                 run_id="run-1",
                 mission_type="software-dev",
                 actor=actor,
+                mission_id=_MISSION_ID,
+                definition=_DEFINITION,
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=1),
             build_id="build-test",
@@ -78,6 +85,10 @@ def _build_test_run_sequence() -> List[Event]:
                 step_id="S1",
                 agent_id="a1",
                 actor=actor,
+                mission_id=_MISSION_ID,
+                definition=_DEFINITION,
+                from_step=None,
+                event="next",
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=2),
             build_id="build-test",
@@ -99,6 +110,8 @@ def _build_test_run_sequence() -> List[Event]:
                 agent_id="a1",
                 result="success",
                 actor=actor,
+                mission_id=_MISSION_ID,
+                definition=_DEFINITION,
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=3),
             build_id="build-test",
@@ -119,6 +132,10 @@ def _build_test_run_sequence() -> List[Event]:
                 step_id="S2",
                 agent_id="a1",
                 actor=actor,
+                mission_id=_MISSION_ID,
+                definition=_DEFINITION,
+                from_step=None,
+                event="next",
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=4),
             build_id="build-test",
@@ -141,6 +158,8 @@ def _build_test_run_sequence() -> List[Event]:
                 question="Which DB?",
                 options=("pg",),
                 actor=actor,
+                mission_id=_MISSION_ID,
+                definition=_DEFINITION,
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=5),
             build_id="build-test",
@@ -162,6 +181,8 @@ def _build_test_run_sequence() -> List[Event]:
                 decision_id="d1",
                 answer="pg",
                 actor=human,
+                mission_id=_MISSION_ID,
+                definition=_DEFINITION,
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=6),
             build_id="build-test",
@@ -183,6 +204,8 @@ def _build_test_run_sequence() -> List[Event]:
                 agent_id="a1",
                 result="success",
                 actor=actor,
+                mission_id=_MISSION_ID,
+                definition=_DEFINITION,
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=7),
             build_id="build-test",
@@ -202,6 +225,10 @@ def _build_test_run_sequence() -> List[Event]:
                 run_id="run-1",
                 mission_type="software-dev",
                 actor=actor,
+                mission_id=_MISSION_ID,
+                definition=_DEFINITION,
+                from_step="S2",  # the final move leaves a step
+                event="next",
             ).model_dump(),
             timestamp=base_time + timedelta(seconds=8),
             build_id="build-test",

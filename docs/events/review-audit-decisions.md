@@ -2,7 +2,7 @@
 title: Review, Audit and Decision Events
 description: The families that record decision points, mission audits, retrospectives, mission-dossier artifact parity and CI gate outcomes — the review and governance surface of a mission.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Integration
 kind: Reference
 related:
@@ -71,18 +71,20 @@ consumer that needs a decision's state folds it under its own rules.
 
 Added in 11.1.0. `SignificanceEvaluated` mirrors the event core persists. `DecisionTimeoutExpired` mirrors core's
 `TimeoutExpiredPayload` model under a name this package chose, because core does not yet persist a timeout event.
-Since 11.2.0 the timeout has a producer row, `run.decision.timeoutexpired.v1`, cross-anchored to this payload.
+Since 11.2.0 the timeout has a producer row, cross-anchored to this payload: `run.decision.timeoutexpired.v1`
+until 12.x, `run.decision.timeoutexpired.v2` since 13.0.0, a Mission-level row whose data schema is derived from it.
 See [Lifecycle reconciliation](/architecture/lifecycle-reconciliation/). Both sit beside `mission_next` and use a new
 RACI actor model rather than `RuntimeActorIdentity`.
 
 | Event type | Payload model | Meaning |
 |---|---|---|
 | `SignificanceEvaluated` | `SignificanceEvaluatedPayload` | A decision's significance score and effective band (`low`, `medium`, `high`) were evaluated. |
-| `DecisionTimeoutExpired` | `DecisionTimeoutExpiredPayload` | A decision at band `medium` or `high` timed out; carries `timeout_configured_seconds`, `escalation_targets` and the resolved RACI snapshot. |
+| `DecisionTimeoutExpired` | `DecisionTimeoutExpiredPayload` | A decision at band `medium` or `high` timed out; carries `timeout_configured_seconds`, `escalation_targets` and the RACI snapshot. |
 
 `RaciRoleBinding` (`actor_type` of `human`, `llm` or `service`, plus `actor_id`) and
-`ResolvedRaciSnapshot` are the shared value objects. Unlike core, `actor_id` is required and
-non-empty. There is no reducer.
+`ResolvedRaciSnapshot` are the shared value objects. As in core, `actor_id` is optional and may be
+null (from 11.1.0 to 12.x the package required it non-empty), and the timeout's `raci_snapshot` is
+any object (Operator ruling of 26 December 2026, "Keep optional"). There is no reducer.
 
 ## Mission audit — `mission_audit.py`
 
@@ -198,6 +200,9 @@ for idempotency.
 <!-- BEGIN GENERATED: schemas -->
 ## Schemas
 
+- [Schema: decision_authority_denied_payload](/events/review-audit-decisions/decision_authority_denied_payload/) — An actor was denied authority over a decision (``run.decision.denied.v2``).
+- [Schema: decision_point_canceled_payload](/events/review-audit-decisions/decision_point_canceled_payload/) — A decision was canceled (``decision.canceled.v2``, 13.0.0, #428).
+- [Schema: decision_point_deferred_payload](/events/review-audit-decisions/decision_point_deferred_payload/) — A decision was deferred (``decision.deferred.v2``, 13.0.0, #428).
 - [Schema: decision_point_discussing_payload](/events/review-audit-decisions/decision_point_discussing_payload/) — Payload schema for `DecisionPointDiscussing` events.
 - [Schema: decision_point_opened_payload](/events/review-audit-decisions/decision_point_opened_payload/) — Payload schema for `DecisionPointOpened` events.
 - [Schema: decision_point_overridden_payload](/events/review-audit-decisions/decision_point_overridden_payload/) — Payload for DecisionPointOverridden events.

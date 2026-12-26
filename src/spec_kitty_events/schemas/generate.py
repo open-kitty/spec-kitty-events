@@ -62,6 +62,7 @@ from spec_kitty_events.mission_next import (
     MissionRunCompletedPayload,
 )
 from spec_kitty_events.decision_significance import (
+    DecisionAuthorityDeniedPayload,
     DecisionTimeoutExpiredPayload,
     RaciRoleBinding,
     ResolvedRaciSnapshot,
@@ -93,6 +94,8 @@ from spec_kitty_events.decision_moment import (
     SummaryBlock,
 )
 from spec_kitty_events.decisionpoint import (
+    DecisionPointCanceledPayload,
+    DecisionPointDeferredPayload,
     DecisionPointOverriddenPayload,
     _OPENED_ADAPTER,
     _DISCUSSING_ADAPTER,
@@ -141,6 +144,7 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
     ("resolved_raci_snapshot", ResolvedRaciSnapshot),
     ("significance_evaluated_payload", SignificanceEvaluatedPayload),
     ("decision_timeout_expired_payload", DecisionTimeoutExpiredPayload),
+    ("decision_authority_denied_payload", DecisionAuthorityDeniedPayload),
     ("follow_up_recorded_payload", FollowUpRecordedPayload),
     # Canonical project / artifact / WP lifecycle event contracts
     ("project_initialized_payload", ProjectInitializedPayload),
@@ -197,6 +201,9 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
     # NOTE: Opened, Discussing, Resolved are discriminated unions — generated via
     # UNION_ADAPTERS below using TypeAdapter.json_schema(); they are NOT listed here.
     ("decision_point_overridden_payload", DecisionPointOverriddenPayload),
+    # A deferral and a cancellation as their own rows (13.0.0, #428)
+    ("decision_point_deferred_payload", DecisionPointDeferredPayload),
+    ("decision_point_canceled_payload", DecisionPointCanceledPayload),
     # Profile invocation contracts (3.1.0)
     ("profile_invocation_started_payload", ProfileInvocationStartedPayload),
     # Retrospective contracts (4.1.0)

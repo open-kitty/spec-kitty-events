@@ -1,0 +1,68 @@
+{
+  "class": "producer_row_valid",
+  "expected": "valid",
+  "type": "org.open-kitty.run.step.issued.v2",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000M402",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.run.step.issued.v2",
+    "time": "2026-01-01T00:00:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:run.step.issued.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 54,
+    "nodeid": "0123456789ab",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "data": {
+      "run_id": "01J0000000000000000000RUN1",
+      "step_id": "assess",
+      "agent_id": "agent-1",
+      "actor": {
+        "actor_id": "agent-1",
+        "actor_type": "llm",
+        "display_name": "Agent 1",
+        "provider": null,
+        "model": null,
+        "tool": null
+      },
+      "mission_id": "01J0000000000000000000MSN1",
+      "mission_slug": null,
+      "definition": {
+        "marker": "user-defined",
+        "label": "Quarterly audit, as agreed"
+      },
+      "from_step": "report",
+      "event": "revise"
+    }
+  },
+  "legacy_row": {
+    "event_id": "01J0000000000000000000M402",
+    "row_version": 1,
+    "event_type": "NextStepIssued",
+    "timestamp": "2026-01-01T00:00:00+00:00",
+    "payload": {
+      "run_id": "01J0000000000000000000RUN1",
+      "step_id": "assess",
+      "agent_id": "agent-1",
+      "actor": {
+        "actor_id": "agent-1",
+        "actor_type": "llm",
+        "display_name": "Agent 1",
+        "provider": null,
+        "model": null,
+        "tool": null
+      },
+      "mission_id": "01J0000000000000000000MSN1",
+      "mission_slug": null,
+      "definition": {
+        "marker": "user-defined",
+        "label": "Quarterly audit, as agreed"
+      },
+      "from_step": "report",
+      "event": "revise"
+    }
+  },
+  "notes": "A back-edge move (report to assess), recorded as written: Events applies no graph. The definition is a user-defined marker with a free label Events never interprets."
+}

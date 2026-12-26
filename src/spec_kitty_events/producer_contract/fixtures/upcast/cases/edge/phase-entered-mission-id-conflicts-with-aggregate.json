@@ -1,0 +1,17 @@
+{
+  "case": "phase-entered-mission-id-conflicts-with-aggregate",
+  "group": "edge",
+  "origin": "scripts/generate_upcast_corpus.py",
+  "notes": "A PhaseEntered row names its Mission (#428): payload mission_id and the ULID aggregate_id disagree: MISSION_ID_CONFLICT. A phase is no step: the row moves no position.",
+  "context": {},
+  "line": "{\"event_id\": \"01J0000000000000000000T004\", \"event_type\": \"PhaseEntered\", \"aggregate_id\": \"01J0000000000000000000MSN1\", \"aggregate_type\": \"Mission\", \"schema_version\": \"5.0.0\", \"timestamp\": \"2026-01-01T00:00:00+00:00\", \"payload\": {\"mission_id\": \"01J0000000000000000000MSN2\", \"definition\": {\"definition_ref\": \"evidence-review\", \"revision\": \"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"}, \"phase_name\": \"implement\", \"previous_phase\": \"tasks\", \"actor\": \"user-1\", \"mission_slug\": \"041-reducer-unification\"}, \"project_uuid\": \"5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11\", \"project_slug\": \"demo\"}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "lifecycle_envelope",
+    "codes": [
+      "MISSION_ID_CONFLICT"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}
