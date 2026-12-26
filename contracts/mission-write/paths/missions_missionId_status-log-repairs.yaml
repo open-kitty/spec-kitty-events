@@ -9,7 +9,9 @@ post:
     the Mission's own ledger a fragment is completed only when it is one Mission-level row of the
     Mission that the ledger reads with, else quarantined to mission.events.jsonl.torn; a complete
     line that is no row of the Mission (the write's LEDGER_UNPARSEABLE) is not repaired but reported
-    (readableAfterRepair false), and is corrected by hand. The operation takes the
+    (readableAfterRepair false), and is corrected by hand. The same holds for the status log: a
+    complete line the status reader cannot read (the work-package routes' LEDGER_UNPARSEABLE,
+    spec-kitty-events#431) is left where it is and reported (readableAfterRepair false). The operation takes the
     same in-process turn and ledger lock as a write, under the same shared budget, and finds the
     Mission's ledger by its missionId as a write does. A Mission with no ledger has nothing to repair
     and is not found (MISSION_NOT_FOUND; nothing is created), and a Mission with rows of another Mission

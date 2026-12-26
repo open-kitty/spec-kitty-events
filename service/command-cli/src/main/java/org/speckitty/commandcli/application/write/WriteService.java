@@ -39,6 +39,10 @@ public final class WriteService {
       "Only the first rows of this request are recorded under this Idempotency-Key (a write cut short, or a key reused for a longer"
           + " request); nothing was written. Send the rest under a new Idempotency-Key.";
   private static final String PERSISTENCE_DETAIL = "The status event log could not be verified or persisted; nothing was acknowledged.";
+  /** The refusal detail of a status log that holds a complete line the fold cannot read: fixed text, naming no line content and no host path. */
+  static final String STATUS_LOG_UNPARSEABLE_DETAIL = "The Mission's status event log holds a line that is no row the status reader can read, so"
+      + " the record cannot be established; nothing was written. A line so damaged is corrected by hand (the status-log repair completes or"
+      + " quarantines only an unterminated last line).";
 
   private final StatusLog statusLog;
   private final RowCodec codec;
@@ -188,7 +192,9 @@ public final class WriteService {
     } catch (Events12Log exception) {
       return refused(RefusalCode.EVENTS_12_LOG, Events12Log.DETAIL, null);
     } catch (UnreducibleLog exception) {
-      return refused(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, PERSISTENCE_DETAIL, null);
+      // a complete line the reader refuses (spec-kitty-events#431): the read service refuses the same log (ledger_unparseable), and the
+      // Mission route answers its own ledger so. A torn tail never gets here: the session refuses it before the log is read.
+      return refused(RefusalCode.LEDGER_UNPARSEABLE, STATUS_LOG_UNPARSEABLE_DETAIL, null);
     }
     LedgerAppend.Plan plan = append.plan(request, log, codec);
     if (plan instanceof LedgerAppend.KeyReused reused) {

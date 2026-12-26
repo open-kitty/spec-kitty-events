@@ -10,8 +10,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A prior transition whose {@code event_id} is a non-finite number (#231 item 4.17). The log decoder reads {@code NaN}, {@code Infinity}
- * and {@code 1e400} as doubles, which have no exact decimal key, so the fold cannot read the log: the write is a coded 500 and nothing is
- * written. A finite numeric id on the same row is read and acknowledged.
+ * and {@code 1e400} as doubles, which have no exact decimal key, so the fold cannot read the log: the write is refused 409 LEDGER_UNPARSEABLE
+ * (spec-kitty-events#431: a complete line the reader refuses is corrected by hand) and nothing is written. A finite numeric id is no more
+ * readable in an Events 13 log.
  */
 class NonFiniteLogIdTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -28,9 +29,8 @@ class NonFiniteLogIdTest {
         String seeded = planned(id);
         rig.seedLog(seeded);
         RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(NEW_ID)));
-        assertThat(reply.status()).as(id + ": " + reply.text()).isEqualTo(500);
-        assertThat(JSON.readTree(reply.body()).get("code").asString()).as(id)
-            .isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
+        assertThat(reply.status()).as(id + ": " + reply.text()).isEqualTo(409);
+        assertThat(JSON.readTree(reply.body()).get("code").asString()).as(id).isEqualTo("LEDGER_UNPARSEABLE");
         assertThat(rig.logText()).as(id).isEqualTo(seeded);
       }
     }
@@ -43,7 +43,8 @@ class NonFiniteLogIdTest {
       String seeded = planned("5");
       rig.seedLog(seeded);
       RawClient.Reply reply = rig.post("unit", WriteRig.unit(WriteRig.claimRow(NEW_ID)));
-      assertThat(reply.status()).as(reply.text()).isEqualTo(500);
+      assertThat(reply.status()).as(reply.text()).isEqualTo(409);
+      assertThat(JSON.readTree(reply.body()).get("code").asString()).isEqualTo("LEDGER_UNPARSEABLE");
       assertThat(rig.logText()).isEqualTo(seeded);
     }
   }

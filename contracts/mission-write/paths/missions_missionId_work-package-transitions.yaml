@@ -14,8 +14,11 @@ post:
     nothing (spec-kitty-events#418). The service runs no git and commits nothing (spec-kitty-events#404).
     A refusal writes nothing. A
     TRANSITION_REJECTED refusal (409, stale_from_lane) means the record moved on since the caller read
-    it: the caller re-reads the record and decides again, and never retries the same row. Writes are
-    serialized by the service.
+    it: the caller re-reads the record and decides again, and never retries the same row. A complete
+    line of the status log that the status reader cannot read refuses every work-package write
+    (LEDGER_UNPARSEABLE, 409, spec-kitty-events#431): the log needs a fix by hand, and a re-read or retry
+    changes nothing, so a client routes a 409 on its code, never its status. An unterminated last line
+    is a torn tail (500) for the status-log repair. Writes are serialized by the service.
     The service mints every row's event_id and answers with them; an optional Idempotency-Key
     makes a retry answer with the first write's acknowledgement instead of appending again
     (spec-kitty-events#418, see the parameter).

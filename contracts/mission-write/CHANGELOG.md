@@ -5,6 +5,28 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.2-SNAPSHOT
 
+### `LEDGER_UNPARSEABLE` on the work-package routes (#431)
+
+By the Operator's ruling of 26 December 2026 on #428 ("Keep, make consistent"). Still within
+`1.0.2-SNAPSHOT`; no schema shape changes and no enum gains a value (`LEDGER_UNPARSEABLE` is already in
+`WriteRefusalCode`, from #402 below):
+
+- **The work-package routes refuse a complete unparseable line of the status log with `409
+  LEDGER_UNPARSEABLE`**, as the Mission-level route refuses one of the Mission's own ledger. A complete
+  line of `status.events.jsonl` that is no row the status reader can read (not JSON, not an object,
+  invalid UTF-8 or a raw line separator, an object of no known kind, or a row whose fields the reader
+  refuses) refuses every unit, batch, annotation and fact write; nothing is written and the detail
+  echoes no line. The read service refuses the same log by the same rule (`ledger_unparseable`). It was
+  a bare `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`. **A client that read a `500` as this
+  condition must read the `409`.**
+- **A client routes a `409` on its `code`, never its status:** `TRANSITION_REJECTED` means re-read the
+  record and decide again; `LEDGER_UNPARSEABLE` means the ledger needs a fix by hand, which the
+  status-log repair does not make (it reports `readableAfterRepair: false`). Documented on
+  `WriteRefusalCode`, the shared 409 response and the work-package and repair routes.
+- **A torn tail keeps its meaning.** An unterminated last line of either ledger is not yet written: the
+  write still answers `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`, and the status-log repair
+  completes or quarantines it.
+
 ### Mission-level rows through the write service (#402)
 
 By the Operator's rulings of 25 December 2026 for #402 ("Events is a simple ledger"; continuity is
@@ -57,8 +79,8 @@ work-package routes keep refusing Mission-level rows:
   STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`; **a generated client's code enum gains the value**. A client
   routes a 409 on its `code`, not its status (Operator ruling of 26 December 2026): `TRANSITION_REJECTED` means
   re-read the record and decide again; `LEDGER_UNPARSEABLE` needs a correction by hand, and retrying or
-  re-reading changes nothing. The WP routes answer the same condition of the status log with this code in
-  [#431](https://github.com/open-kitty/spec-kitty-events/issues/431), not yet.
+  re-reading changes nothing. The WP routes answer the same condition of the status log with this code
+  since [#431](https://github.com/open-kitty/spec-kitty-events/issues/431) (above).
 - **`MissionRow.event_type` gains the ten lifecycle-envelope rows of a Mission's history** (Operator rulings
   of 26 December 2026, #427): `SpecifyStarted`, `SpecifyCompleted`, `PlanStarted`, `PlanCompleted`,
   `TasksStarted`, `TasksCompleted`, `WPCreated`, `ReviewerSelfApproval`, `MissionReopened` and
