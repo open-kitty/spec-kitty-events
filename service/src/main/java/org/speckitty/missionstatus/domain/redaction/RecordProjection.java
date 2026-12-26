@@ -145,6 +145,12 @@ public final class RecordProjection {
 
   @SuppressWarnings("unchecked")
   private Map<String, Object> missionRow(Map<String, Object> row) {
+    // a stored Mission-level row (#436) nests the row under row: its open object is the nested row's (redaction goes with WP04)
+    if (row.get("row") instanceof Map<?, ?> nested && row.containsKey("event_id")) {
+      Map<String, Object> out = new LinkedHashMap<>(object(row, "row", true, false));
+      out.put("row", missionRow((Map<String, Object>) nested));
+      return Collections.unmodifiableMap(out);
+    }
     String open = row.get("event_type") instanceof String type ? CORE_OBJECTS.get(type) : null;
     if (open == null || !(row.get("payload") instanceof Map<?, ?> payload)
         || !(payload.get(open) instanceof Map<?, ?> || payload.get(open) instanceof List<?>)) {

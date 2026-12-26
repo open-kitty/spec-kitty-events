@@ -291,10 +291,22 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     return rows;
   }
 
-  /** A complete, non-blank line of the Mission's own ledger judged by the rule both services apply to it ({@link MissionLedgerLine}). */
+  /**
+   * A complete, non-blank line of the Mission's own ledger judged by the rule both services apply to it ({@link MissionLedgerLine}): only a
+   * stored Mission-level row (#436) can be a row; a flat row of an earlier release is none.
+   */
   private static MissionLedgerLine.Verdict verdict(LedgerLine line, MissionId missionId) {
-    return line.kind() instanceof LineKind.Mission mission ? MissionLedgerLine.of(mission.event().row(), missionId.value())
+    return line.kind() instanceof LineKind.Mission mission && mission.event().canonical() != null
+        ? MissionLedgerLine.ofDocument(mission.event().row(), missionId.value())
         : MissionLedgerLine.Verdict.NOT_A_ROW;
+  }
+
+  /** The stored row of a line {@link #verdict} found a row, as the ledger fold reads it. */
+  @SuppressWarnings("unchecked")
+  private static MissionLedgerLine.Stored stored(LedgerLine line) {
+    MissionEvent event = ((LineKind.Mission) line.kind()).event();
+    return new MissionLedgerLine.Stored(event.eventId(), (Map<String, Object>) event.row().get("row"),
+        event.canonical().getBytes(java.nio.charset.StandardCharsets.UTF_8));
   }
 
   /**
@@ -603,14 +615,14 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       note(DiagnosticCode.LEDGER_UNREADABLE, resolved.mid8());
       return new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNREADABLE, null, false);
     }
-    MissionPosition held = null;
+    List<MissionLedgerLine.Stored> rows = new ArrayList<>();
     boolean unparseable = false;
     for (LedgerLine line : lines) {
       if (line.kind() instanceof LineKind.Blank) {
         continue;
       }
       switch (verdict(line, resolved.missionId())) {
-        case ROW -> held = MissionPosition.of(((LineKind.Mission) line.kind()).event().row()).orElse(held);
+        case ROW -> rows.add(stored(line));
         case OTHER_MISSION -> {
           return kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, null, true));
         }
@@ -621,7 +633,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       note(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8());
       return kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNPARSEABLE, null, false));
     }
-    return kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, projectedPosition(held, resolved.mid8()),
+    return kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, projectedPosition(MissionLedgerLine.held(rows).orElse(null), resolved.mid8()),
         false));
   }
 

@@ -131,9 +131,9 @@ class LedgerAppendTest {
   void aKeyWhoseRowsAreNeitherTheRequestsNorAPrefixOfThemIsReused() {
     RowCodec.DecodedLog log = CODEC.decode(line(PRIOR, "k-1", transition("WP01", null, "planned")).getBytes(StandardCharsets.UTF_8));
 
-    assertThat(append.plan(unitRequest("k-1", transition("WP01", null, "blocked")), log, CODEC)).isEqualTo(new LedgerAppend.KeyReused(false));
+    assertThat(append.plan(unitRequest("k-1", transition("WP01", null, "blocked")), log, CODEC)).isEqualTo(new LedgerAppend.KeyReused());
     assertThat(append.plan(new WriteRequest(MISSION, WriteRequest.Kind.ANNOTATION, List.of(), null, "k-1"), log, CODEC))
-        .as("more rows stored under the key than the request makes").isEqualTo(new LedgerAppend.KeyReused(false));
+        .as("more rows stored under the key than the request makes").isEqualTo(new LedgerAppend.KeyReused());
     assertThat(append.plan(unitRequest("k-2", transition("WP01", null, "blocked")), log, CODEC)).isInstanceOf(LedgerAppend.Append.class);
   }
 
@@ -143,7 +143,7 @@ class LedgerAppendTest {
     String other = line(PRIOR, "k-1", transition("WP01", null, "blocked"));
     RowCodec.DecodedLog log = CODEC.decode((one + other).getBytes(StandardCharsets.UTF_8));
 
-    assertThat(append.plan(unitRequest("k-1", transition("WP01", null, "planned")), log, CODEC)).isEqualTo(new LedgerAppend.KeyReused(false));
+    assertThat(append.plan(unitRequest("k-1", transition("WP01", null, "planned")), log, CODEC)).isEqualTo(new LedgerAppend.KeyReused());
   }
 
   @Test

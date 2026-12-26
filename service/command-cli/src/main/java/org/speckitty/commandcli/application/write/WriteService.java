@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -28,15 +29,11 @@ import org.speckitty.commandcli.domain.service.RefusalReason;
  */
 public final class WriteService {
   private static final System.Logger LOG = System.getLogger(WriteService.class.getName());
-  private static final String UNREADABLE_DETAIL = "A row cannot be read back from the Mission's ledger, so it is refused and nothing was written.";
   static final String FAULT_DETAIL = "The service met a defect of its own; nothing was acknowledged.";
   static final String KEY_REUSED_DETAIL = "The Idempotency-Key names an earlier write in this Mission's work-package ledger whose rows are"
       + " neither this request's rows nor their first rows; nothing was written.";
-  static final String MISSION_KEY_REUSED_DETAIL =
-      "The Idempotency-Key names an earlier write with other rows in this Mission's ledger; nothing was written.";
-  static final String KEY_PARTLY_WRITTEN_DETAIL =
-      "Only the first rows of this request are recorded under this Idempotency-Key (a write cut short, or a key reused for a longer"
-          + " request); nothing was written. Send the rest under a new Idempotency-Key.";
+  static final String MISSION_KEY_REUSED_DETAIL = "The Idempotency-Key names an earlier write in this Mission's ledger whose rows are neither"
+      + " this request's rows nor their first rows; nothing was written.";
   private static final String PERSISTENCE_DETAIL = "The status event log could not be verified or persisted; nothing was acknowledged.";
   /** The refusal detail of a ledger that holds a complete line the fold cannot read: fixed text, naming no line content and no host path. */
   static final String STATUS_LOG_UNPARSEABLE_DETAIL = "The Mission's work-package ledger holds a line that is no stored work-package row, so"
@@ -188,34 +185,34 @@ public final class WriteService {
   }
 
   /**
-   * A write to the Mission's own ledger (spec-kitty-events#402), under its lock: the same identity guard, ids, idempotency key, read-back
-   * and single append as a work-package write, with the Mission as the subject the authority judges. Nothing of the work packages' ledger
-   * is read.
+   * A write to the Mission's own ledger (spec-kitty-events#402), under its lock: the same identity guard, ids, idempotency key and single
+   * append as a work-package write (FR-037: a keyed write cut short is completed), with the Mission as the subject the authority judges. The
+   * rows this write appends are judged; the expected tail applies to a write none of whose rows is stored yet, since a completing retry
+   * continues a write whose tail was checked when its first rows were appended. Nothing of the work packages' ledger is read.
    */
   private WriteOutcome insideMissionLock(WriteRequest request, byte[] current, Consumer<byte[]> appendAndSync) {
     RowCodec.DecodedLog log = codec.decode(current);
     if (LedgerIdentity.holdsAnotherMissionLevel(log.values(), request.missionId())) {
       return refused(RefusalCode.MISSION_NOT_FOUND, LedgerIdentity.MISSION_LEDGER_DETAIL, null);
     }
-    LedgerAppend.Plan plan = append.plan(request, log, codec);
-    if (plan instanceof LedgerAppend.KeyReused reused) {
-      return refused(RefusalCode.IDEMPOTENCY_KEY_REUSED, reused.partial() ? KEY_PARTLY_WRITTEN_DETAIL : MISSION_KEY_REUSED_DETAIL, null);
-    }
-    LedgerAppend.Unit unit = ((LedgerAppend.Append) plan).units().getFirst();
-    if (unit.encodedRows().isEmpty()) return acknowledged(request, List.of(unit));
-    Judgement judgement;
     try {
-      judgement = authority.judgeMission(log.values(), unit.rows(), request.expectedPreviousEventId(), request.missionId());
+      authority.judgeMission(log.values(), List.of(), null, request.missionId());
     } catch (UnreadableMissionLedger exception) {
-      // a complete line that is no row of the Mission: the same rule the read service refuses it by (ledger_unparseable)
+      // a complete line that is no stored row of the Mission: the same rule the read service refuses it by (ledger_unparseable)
       return refused(RefusalCode.LEDGER_UNPARSEABLE, UnreadableMissionLedger.DETAIL, null);
     }
+    LedgerAppend.Plan plan = append.plan(request, log, codec);
+    if (plan instanceof LedgerAppend.KeyReused) return refused(RefusalCode.IDEMPOTENCY_KEY_REUSED, MISSION_KEY_REUSED_DETAIL, null);
+    LedgerAppend.Unit unit = ((LedgerAppend.Append) plan).units().getFirst();
+    if (unit.encodedRows().isEmpty()) return acknowledged(request, List.of(unit));
+    List<Map<String, Object>> rows = unit.rows().subList(unit.rows().size() - unit.encodedRows().size(), unit.rows().size());
+    Judgement judgement = authority.judgeMission(log.values(), rows, unit.whollyNew() ? request.expectedPreviousEventId() : null,
+        request.missionId());
     if (judgement instanceof Judgement.Refused refused) {
       Refusal refusal = refused.refusal();
-      return new WriteOutcome.Refused(refusal.code(), refusal.reason(), refusal.detail(), refusal.unitIndex());
+      Integer index = refusal.unitIndex() == null ? null : refusal.unitIndex() + unit.rows().size() - rows.size();
+      return new WriteOutcome.Refused(refusal.code(), refusal.reason(), refusal.detail(), index);
     }
-    int unreadable = AppendVerifier.firstUnreadableMissionRow(codec, log, unit, request.missionId());
-    if (unreadable >= 0) return refused(RefusalCode.REQUEST_MALFORMED, UNREADABLE_DETAIL, unreadable);
     appendNewUnits(appendAndSync, List.of(unit));
     return acknowledged(request, List.of(unit));
   }
