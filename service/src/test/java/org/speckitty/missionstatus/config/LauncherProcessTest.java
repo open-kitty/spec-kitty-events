@@ -220,6 +220,31 @@ class LauncherProcessTest {
     assertThat(state()).doesNotExist();
   }
 
+  /**
+   * LAUNCHER.md's exit 1 for an endpoint file that cannot be published: a non-empty directory planted in the place of
+   * {@code endpoint.json} defeats the rename that publishes it. The service exits 1 once its server is bound, publishes nothing, leaves no
+   * temporary file behind and names the case without a path.
+   */
+  @Test
+  @Timeout(120)
+  void anEndpointFileThatCannotBePublishedExitsOneAndPublishesNothing() throws Exception {
+    assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"), "the planted state directory is made 0700 by POSIX mode");
+    Path root = root();
+    Path state = Files.createDirectory(state(), java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")));
+    Path planted = Files.createDirectory(state.resolve("endpoint.json"));
+    Files.writeString(planted.resolve("keep"), "a directory the rename cannot replace\n");
+
+    AppProcess.Result result = AppProcess.run(dir.resolve("publish.log"), List.of(), AppProcess.serve(root, state), 60);
+
+    assertThat(result.exited()).isTrue();
+    assertThat(result.exitCode()).as(result.output()).isEqualTo(1);
+    assertThat(result.output()).contains("mission-status-api: the endpoint file cannot be published (").doesNotContain(state.toString());
+    assertThat(Files.isDirectory(planted)).as("nothing replaced the planted directory").isTrue();
+    try (java.util.stream.Stream<Path> files = Files.list(state)) {
+      assertThat(files.map(path -> path.getFileName().toString())).as("no temporary endpoint file is left").noneMatch(name -> name.endsWith(".tmp"));
+    }
+  }
+
   @Test
   @Timeout(120)
   void aStateDirectoryInsideTheStorageDirectoryExitsOneAndPublishesNothing() throws Exception {
