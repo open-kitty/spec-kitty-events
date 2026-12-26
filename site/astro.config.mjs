@@ -1,7 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import { defineDocKittyIntegrations } from '@open-kitty/doc-toolkit/config';
-import { specKittyTheme } from '@open-kitty/doc-toolkit/themes/spec-kitty/index.ts';
+import { openKittyTheme } from '@open-kitty/design/doc-kitty';
 import starlightOpenAPI from 'starlight-openapi';
 
 // The docs tree lives at the repository root (../docs); this site/ project only
@@ -36,15 +36,8 @@ export default defineConfig({
         { path: 'openapi/mission-write.yaml', label: 'mission-write', released: false },
       ],
     },
-    // Build Kitty brand mark (Aegean-blue bow tie) over the Spec Kitty theme, with a
-    // thin consumer layer re-tinting the accent from the shared yellow to Build Kitty's
-    // Aegean blue. spec-kitty-events is the event-contract surface of the Build Kitty
-    // product line.
-    theme: {
-      extends: specKittyTheme,
-      assets: { logo: './src/assets/build-kitty.png' },
-      customCss: ['./src/styles/build-kitty.css'],
-    },
+    // The Open Kitty look (@open-kitty/design): the shield as logo and favicon, and its typefaces.
+    theme: openKittyTheme,
     markua: true,
     // Diagrams render at build time (doc-toolkit 0.6.0): Mermaid through a Playwright
     // Chromium, PlantUML through DK_PLANTUML_SERVER_URL — the mode CI builds in

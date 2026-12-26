@@ -2,7 +2,7 @@
 title: Building the docsite
 description: How the docs/ tree becomes a doc-kitty site — building it locally with OpenAPI and schema staging and build-time diagrams, writing links, and what CI runs.
 doc_status: active
-updated: 2026-12-21T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -12,7 +12,7 @@ related:
 # Building the docsite
 
 The `docs/` tree is rendered by [doc-kitty](https://github.com/open-kitty/doc-kitty)'s
-published toolkit, `@open-kitty/doc-toolkit` (pinned to `0.9.0`, on Astro 7.4.13 or later and Starlight 0.42). The
+published toolkit, `@open-kitty/doc-toolkit` (pinned to an exact version in `site/package.json`, on Astro 7.4.13 or later and Starlight 0.42). The
 Astro project that renders it lives in `site/`; it owns no content and reads `../docs`
 directly. The docs tree lives at the **repository root**, not under `site/`.
 
@@ -94,19 +94,19 @@ can look up an event family, schema or guide here. It needs the same `read:packa
 the site build. Point your MCP client at
 `doc-kitty-mcp --site https://open-kitty.github.io/spec-kitty-events`, or at a local build with
 `doc-kitty-mcp --dir site/dist`; the
-[MCP server quickstart](https://github.com/open-kitty/doc-kitty/blob/v0.9.0/docs/guides/mcp-server-quickstart.md)
+[MCP server quickstart](https://github.com/open-kitty/doc-kitty/blob/v0.9.1/docs/guides/mcp-server-quickstart.md)
 has the client configuration. `llms.txt` and `api/index.json` name the server too (`links.mcp`).
 The server is not a dependency of this repository, and in a checkout the Markdown under `docs/`
 is the same content.
 
-## The Build Kitty theme
+## The Open Kitty theme
 
-The site uses the Spec Kitty theme with the Build Kitty brand mark (the Aegean-blue bow-tie
-cat, `site/src/assets/build-kitty.png`) and a thin consumer layer,
-`site/src/styles/build-kitty.css`, that re-tints the shared yellow accent to Build Kitty's
-Aegean blue. Both are wired in `site/astro.config.mjs` via the theme's `assets.logo` and
-`customCss`. The consumer sheet declares `--dk-*` tokens only and loads after the brand sheet,
-so it wins by source order — the documented default → brand → consumer layering.
+The site uses the Open Kitty theme, `openKittyTheme` from
+[`@open-kitty/design`](https://github.com/open-kitty/open-kitty-design), passed as `theme` in
+`site/astro.config.mjs`. It sets the toolkit's `--dk-*` tokens from the Open Kitty tokens, loads
+the self-hosted typefaces, and uses the Open Kitty shield as logo and favicon. The package is on
+GitHub Packages beside the toolkit and installs with the same token. Run the build from `site/`:
+the theme finds the toolkit from there to set the favicon.
 
 ## Writing links
 
