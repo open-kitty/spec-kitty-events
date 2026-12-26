@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.security.SecureRandom;
 import java.util.SplittableRandom;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The identity values of a service instance, both services' (moved from command-cli's DomainValuesTest, spec-kitty-events#434). */
+@Tag("native")
 class ServiceValuesTest {
 
   @Test

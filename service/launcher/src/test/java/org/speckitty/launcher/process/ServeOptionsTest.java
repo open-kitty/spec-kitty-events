@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +18,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * The command line of LAUNCHER.md, both services': {@code serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]}
  * (FR-001, #404, #434).
  */
+@Tag("native")
 class ServeOptionsTest {
 
   @TempDir Path root;

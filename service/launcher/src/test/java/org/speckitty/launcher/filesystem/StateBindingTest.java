@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** #418, #434: a state directory serves the one service, root and storage directory it was first started with. */
+@Tag("native")
 class StateBindingTest {
 
   private static final String WRITE = "command-cli";

@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
  * error, 1 for a refused directory, 3 for {@code STATE_DIR_ROOT_MISMATCH}, 0 when another instance holds the lock. The lines are the ones
  * command-cli printed before the launcher was shared, named by the service's {@link ServiceName}.
  */
+@Tag("native")
 class LauncherTest {
 
   static final ServiceName WRITE =

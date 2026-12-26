@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.launcher.filesystem.RepositoryIdentity;
@@ -22,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * binding (another root or storage directory is {@code STATE_DIR_ROOT_MISMATCH}, while the bound service holds the lock and after), then the
  * single-instance lock, with the read service's storage role ({@link StorageRole#READ_ONLY}), which never creates the storage directory.
  */
+@Tag("native")
 class LaunchTest {
 
   @TempDir Path root;

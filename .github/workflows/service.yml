@@ -463,7 +463,8 @@ jobs:
       - name: Require the native test floor (Windows)
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python scripts/ci/mission_status_gate_checks.py native-tag-floor --junit-dir service/build/test-results/test-native --floor 3
-      # The golden replay (nativesmoke/requests.json) against the binary the compile step produced.
+      # The golden replay (nativesmoke/requests.json) against the binary the compile step produced, and the launcher's file
+      # modes, held lock (exit 0) and binding (another root, exit 3) in that binary (#434).
       - name: Replay the golden requests against the built binary
         env:
           WORKSPACE: ${{ github.workspace }}
@@ -519,8 +520,8 @@ jobs:
 
   # The write service (command-cli, spec-kitty-events#156): the same three targets as `native`, in its own
   # job so a read-service failure does not hide the write service's result (and the reverse). It needs no
-  # contract bundle: it serves no contract document. The tagged native tests and the launcher-contract
-  # smoke (start, readiness, shutdown) run against the binary this leg built; the binary uploads as
+  # contract bundle: it serves no contract document. The tagged native tests (the launcher's included) and the
+  # launcher-contract smoke (start, readiness, file modes, a held lock, another root, shutdown) run against the binary this leg built; the binary uploads as
   # native-command-cli-<target>, which service-release.yml collects with the native-* pattern.
   native-command-cli:
     needs: detect
@@ -564,11 +565,15 @@ jobs:
       - name: Compile the native image and run the tagged native tests
         run: ./gradlew --no-daemon :command-cli:nativeCompile :command-cli:nativeTest "-PreleaseVersion=$SERVICE_VERSION"
       # Zero tagged tests executed natively must not read as green (the read service's native-tag-floor gate). The JVM twin
-      # (nativeTagJvmTest) executes 79; the floor sits just under it. The launcher's unit tests moved to service-launcher
-      # with its classes (#434) and run on the JVM there; the nativeSmoke step below drives that code in the binary.
+      # (nativeTagJvmTest) executes 170: this module's 80 and the 90 of the launcher's tests tagged native, which live in
+      # service-launcher with its classes (#434) and are compiled into this image, so the binary still runs OwnerOnly (POSIX
+      # modes, the Windows ACL), the state-directory refusals, the binding, the lock guard and the token. The read service's
+      # binary runs the same launcher code but not these tests (its leg runs its own tagged tests); both nativeSmoke steps start
+      # the binary on a fresh state directory and check its modes, a held lock (exit 0) and another root (exit 3). The floor
+      # sits just under the count.
       - name: Require the native test floor
         if: ${{ !cancelled() }}
-        run: python scripts/ci/mission_status_gate_checks.py native-tag-floor --junit-dir service/command-cli/build/test-results/test-native --floor 75
+        run: python scripts/ci/mission_status_gate_checks.py native-tag-floor --junit-dir service/command-cli/build/test-results/test-native --floor 160
       # The launcher contract against the binary: start it as core's launcher does, wait for ready, shut it down.
       - name: Drive the launcher contract against the built binary
         env:
