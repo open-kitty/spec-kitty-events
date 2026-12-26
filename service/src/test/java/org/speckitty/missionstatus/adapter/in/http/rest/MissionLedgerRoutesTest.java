@@ -271,6 +271,43 @@ class MissionLedgerRoutesTest {
     }
   }
 
+  /**
+   * The open object Core populates in a Mission-level row (MissionReopened's cleared_merge, a significance_score) is served with the
+   * credential-named members left out, at any depth, as a lane row's evidence is (#411); every value in the row is redacted as before: a
+   * secret-shaped value is served as null and a host path as [path]. A member the form declares keeps its name.
+   */
+  @Test
+  void theOpenObjectsOfAMissionLevelRowAreServedWithoutCredentialNamedMembers() throws IOException {
+    String secret = "ghp_" + "a".repeat(36);
+    String path = "/" + String.join("/", "ho" + "me", "canary-user", "CANARY-PATH-402");
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+    String reopened = "{\"aggregate_id\": \"" + GAMMA + "\", \"event_id\": \"01J0000000000000000000H060\", \"event_type\": \"MissionReopened\", "
+        + "\"payload\": {\"definition\": " + DEFINITION + ", \"mission_id\": \"" + GAMMA + "\", \"reason\": \"see " + path + "\", "
+        + "\"cleared_merge\": {\"merge_commit\": \"0123abc\", \"api_token\": \"plain-value-1\", \"worktree\": \"" + path + "\", "
+        + "\"note\": \"" + secret + "\", \"nested\": {\"clientSecret\": \"plain-value-2\", \"kept\": 1}}}, "
+        + "\"timestamp\": \"2026-09-02T10:00:00+00:00\"}\n";
+    String scored = journal("01J0000000000000000000H061", "SignificanceEvaluated", ", \"significance_score\": {\"band\": \"medium\", "
+        + "\"password\": \"plain-value-3\"}");
+    write(missionLedger(built, GAMMA), reopened + scored);
+    try (HttpHarness server = HttpHarness.start(built)) {
+      HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
+      assertThat(history.status()).isEqualTo(200);
+      assertConforms("/missions/{missionId}/history", history);
+      String text = new String(history.body(), StandardCharsets.UTF_8);
+      assertThat(text).doesNotContain("plain-value").doesNotContain("api_token").doesNotContain("clientSecret").doesNotContain("password")
+          .doesNotContain(secret).doesNotContain("canary-user").doesNotContain("CANARY-PATH-402");
+      JsonNode records = RouteSupport.tree(history).get("records");
+      JsonNode merge = records.get(0).get("row").get("payload").get("cleared_merge");
+      assertThat(merge.get("merge_commit").asString()).isEqualTo("0123abc");
+      assertThat(merge.get("worktree").asString()).isEqualTo("[path]");
+      assertThat(merge.get("note").isNull()).as("a secret-shaped value is served as null").isTrue();
+      assertThat(merge.get("nested").get("kept").asInt()).isEqualTo(1);
+      assertThat(records.get(0).get("row").get("payload").get("reason").asString()).isEqualTo("see [path]");
+      assertThat(records.get(1).get("row").get("payload").get("significance_score").get("band").asString()).isEqualTo("medium");
+      assertThat(records.get(1).get("row").get("payload").get("mission_id").asString()).as("declared members keep their names").isEqualTo(GAMMA);
+    }
+  }
+
   private static long mismatches(FilesystemFixtureFactory.Built built) {
     return built.handles().diagnostics().stream().filter(diagnostic -> diagnostic.code() == DiagnosticCode.MISSION_ID_MISMATCH).count();
   }

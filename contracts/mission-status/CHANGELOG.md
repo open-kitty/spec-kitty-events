@@ -25,6 +25,8 @@ Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of 
 - **A row of another Mission in either ledger makes the Mission unknown on every route** (Operator ruling of
   26 December 2026): the overview, the history and the work-package routes answer 404, the listing and the
   unscoped stream leave the Mission out, and a scoped stream refuses it, with `mission_id_mismatch`.
+- **The open objects of Mission-level rows** (`MissionReopened.cleared_merge`, `significance_score`) are served
+  without credential-named members, as a lane row's `evidence` is (#411).
 - **`GET /missions/{missionId}/history`** serves the Mission ledger's rows after the status log's Mission-level
   rows, as recorded and in ledger order.
 - **One rule for a line of the Mission's own ledger, with the write service** (`MissionLedgerLine` of
