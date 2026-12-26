@@ -82,7 +82,7 @@ RACI actor model rather than `RuntimeActorIdentity`.
 
 `RaciRoleBinding` (`actor_type` of `human`, `llm` or `service`, plus `actor_id`) and
 `ResolvedRaciSnapshot` are the shared value objects. Unlike core, `actor_id` is required and
-non-empty. There is no reducer. These types are not part of `STRICT_EVENT_TYPES`.
+non-empty. There is no reducer.
 
 ## Mission audit — `mission_audit.py`
 

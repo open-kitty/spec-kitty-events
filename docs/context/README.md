@@ -23,10 +23,10 @@ write service — as separate artifacts on the `service-v*` line.
 
 ## The Build Kitty product line
 
-Spec Kitty is organised into three product-line brands. **Build Kitty** is the free CLI and
+Spec Kitty is organised into product-line brands. **Build Kitty** is the free CLI and
 its extension surface — the tool that specifies, plans, builds and reviews. **Brain Kitty**
-is the knowledge-and-specification side (the charter and its packs). **Team Kitty** is the
-gateway and the paid, team-facing surfaces.
+is the knowledge-and-specification side (the charter and its packs). The hosted, team-facing
+**Team Kitty** surfaces are discontinued, and nothing here serves them.
 
 `spec-kitty-events` sits squarely in **Build Kitty**: it is the event-contract surface the
 CLI and runtime produce. Where [`spec-kitty-charter`](https://github.com/open-kitty/spec-kitty-charter)
@@ -41,14 +41,12 @@ flowchart LR
   cli["Spec Kitty CLI / runtime<br/>(producer)"]
   contract["spec-kitty-events<br/>envelope · payloads · reducers"]
   subgraph consumers["Consumers (orthogonal)"]
-    dossier["Team Kitty dossier"]
+    services["Events read service"]
     dash["dashboards / analytics"]
-    ingress["SaaS ingress"]
   end
   cli -->|emit| contract
-  contract --> dossier
+  contract --> services
   contract --> dash
-  contract --> ingress
 ```
 
 - **One producer, many consumers.** The CLI's central emitter is the only sanctioned
@@ -58,13 +56,12 @@ flowchart LR
   and reduces, and is insulated from how the CLI produced the event. The CLI can change
   internally as long as the emitted contract holds.
 - **Fail-closed where it matters.** Local history is read permissively so users never lose
-  their own data; durable journal and TeamSpace ingress are gated fail-closed by the
-  [strict profile](/api/strict-profile/).
+  their own data; the write service appends only canonical rows and refuses the rest.
 
 ## In this section
 
 - [System context](/context/system-context/) — the systems around the contract: the CLI
-  core that produces events, the transports they travel on, and the consumers that read them.
+  core that produces events, the local log they are kept in, and the consumers that read them.
 
 ## Where to go next
 

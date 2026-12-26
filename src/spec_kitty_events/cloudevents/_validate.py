@@ -1,7 +1,7 @@
 """Validate a CloudEvents row against an envelope profile and its type's data schema.
 
-Non-normative: nothing in the package calls this on a live path, and
-``validate_strict_envelope`` is unchanged until the ADR 0001 cutover release. Needs the
+Non-normative: nothing in the package calls this on a live path until the ADR 0001
+cutover release. Needs the
 optional ``jsonschema`` dependency (the ``conformance`` extra).
 """
 

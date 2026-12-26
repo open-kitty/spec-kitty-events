@@ -73,11 +73,10 @@ def test_the_lister_walks_a_class_recursively_in_path_order(fixture_class: str) 
 
 def test_the_lister_joins_each_fixture_with_its_manifest_row() -> None:
     by_path = {entry.path: entry for entry in manifest_class_entries()}
-    fixtures = list_class_fixtures("envelope_invalid_shape", "envelope_strict_journal")
+    fixtures = list_class_fixtures("envelope_invalid_shape", "envelope_valid_canonical")
     for fixture in fixtures:
         assert fixture.entry is by_path.get(fixture.rel_path)
-    assert any(f.entry is not None for f in fixtures)
-    assert any(f.entry is None for f in fixtures)  # strict journal has no classes.entries row
+    assert all(f.entry is not None for f in fixtures)
 
 
 def test_an_unknown_class_lists_nothing() -> None:

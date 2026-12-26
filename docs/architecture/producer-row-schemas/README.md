@@ -71,7 +71,7 @@ choices", adopted by the operator and confirmed on 2026-10-27.
   is kept, in one registry field (`dataschema_base`). The URI is an identifier, not a
   fetch target.
 - `schemaversion`: `4.0.0`, the CloudEvents-form value of the design. Non-normative until
-  the cutover release; `validate_strict_envelope` still requires `3.0.0`.
+  the cutover release; the envelope `schema_version` stays `3.0.0`.
 - `data` members are snake_case and moved verbatim from the persisted row; members lifted
   to context attributes leave `data` (the registry's `lifted` list). `actor` and
   `executionmode` are context attributes. A structured actor keeps its object in

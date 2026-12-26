@@ -26,7 +26,6 @@ from spec_kitty_events.definition_reference import (
     NO_SPACE_OR_CONTROL_PATTERN,
     WHITESPACE,
 )
-from spec_kitty_events.strict import STRICT_EVENT_TYPES
 
 _ROOT = Path(pc.__file__).resolve().parent
 _ROWS = _ROOT / "fixtures" / "rows"
@@ -156,12 +155,11 @@ def test_entry_is_well_formed(name: str) -> None:
             assert {"required", "legacy_schema"} <= set(lifted)
 
 
-def test_every_strict_type_has_exactly_one_transport_entry() -> None:
+def test_every_transport_event_type_has_exactly_one_entry() -> None:
     by_event_type: Dict[str, List[str]] = {}
     for entry in pc.load_registry()["types"]:
         if entry["transport"] is not None:
             by_event_type.setdefault(entry["transport"]["event_type"], []).append(entry["name"])
-    assert set(by_event_type) == set(STRICT_EVENT_TYPES)
     assert all(len(names) == 1 for names in by_event_type.values()), by_event_type
     assert by_event_type["WPStatusChanged"] == ["lane.transitioned.v2"]
     for name in TRANSPORT_ONLY:

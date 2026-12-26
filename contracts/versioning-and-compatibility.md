@@ -13,13 +13,12 @@
 | Axis | Where it lives | Current |
 |---|---|---|
 | **Package version** | `pyproject.toml` `[project].version`, `spec_kitty_events.__version__` | see [COMPATIBILITY.md](../COMPATIBILITY.md) |
-| **On-wire envelope schema version** | `Event.schema_version` (its default); required value enforced by `strict.validate_strict_envelope` | `3.0.0` |
+| **On-wire envelope schema version** | `Event.schema_version` (its default) | `3.0.0` |
 
 These move independently and conflating them is the most common misreading of
 this package. A major **package** bump signals a contract-behaviour change for
 at least one role. It does **not** imply a wire-format change, and producers
-must keep emitting `schema_version="3.0.0"` regardless of the package major —
-the strict profile rejects anything else.
+must keep emitting `schema_version="3.0.0"` regardless of the package major.
 
 Both `5.0.0` and `6.0.0` were major package bumps that intentionally left the
 envelope at `3.0.0`.
@@ -95,7 +94,7 @@ mainline SHA must move to release tags.
 guard only when a `v<version>` tag already exists for the working-tree version. It walks
 `git tag --list "v*"`, so CI must fetch tags (and full history) for the check to be sound.
 
-## Local-CLI compatibility vs TeamSpace ingress validity
+## Local-CLI compatibility vs canonical validity
 
 Two distinct validity domains. A row acceptable in one is not necessarily
 acceptable in the other, and `COMPATIBILITY.md` is the authoritative
@@ -105,12 +104,13 @@ explanation:
   `status.events.jsonl` rows off local disk permissively, tolerating pre-cutover
   shapes so users never lose access to their own history. Not weakened by any
   package bump.
-- **TeamSpace ingress validity** — only canonical envelopes pass. Full
-  fail-closed contract gate.
+- **Canonical validity** — writers append only canonical envelopes. The strict
+  journal profile (`validate_strict_envelope`) and the hosted TeamSpace ingress
+  that applied it were retired in 13.0.0 (#421).
 
-The documented bridge between them is the CLI canonicalizer. Ingress will not
-accept raw historical rows; consumers reading locally must not assume their rows
-have been canonicalized.
+The documented bridge between them is the CLI canonicalizer. Raw historical rows
+are not rewritten; consumers reading locally must not assume their rows have been
+canonicalized.
 
 ## Forbidden patterns
 

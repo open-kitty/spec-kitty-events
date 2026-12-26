@@ -7,7 +7,6 @@ type: Architecture
 kind: Explanation
 related:
   - architecture/ordering-and-reduction
-  - architecture/durability-and-relay
   - context/system-context
 ---
 
@@ -21,18 +20,16 @@ parts, and everything else builds on them. Read this page first, then the page f
 you care about; for the services, start at [the services hub](/api/services/) and
 [running the Mission Status Read API](/guides/running-the-service/).
 
-## The five parts
+## The four parts
 
 ```mermaid
 flowchart TB
   env["Envelope<br/>Event (models.py)"]
   fam["Payload families<br/>typed Pydantic models + event-type constants"]
   red["Reducers<br/>pure fold: stream -> frozen state"]
-  strict["Strict profile<br/>validate_strict_envelope (journal/v1)"]
   conf["Conformance corpus<br/>fixtures · replay streams · golden outputs"]
   env --> fam
   fam --> red
-  fam --> strict
   fam --> conf
 ```
 
@@ -43,9 +40,7 @@ flowchart TB
 3. **Reducers.** Pure, deterministic functions that fold an ordered stream into a frozen
    state snapshot. They all share one pipeline — see
    [ordering and reduction](/architecture/ordering-and-reduction/).
-4. **The strict profile.** The opt-in, fail-closed envelope gate for the durable journal and
-   ingress. See [the strict profile](/api/strict-profile/).
-5. **The conformance corpus.** Valid/invalid payloads, replay streams and golden reducer
+4. **The conformance corpus.** Valid/invalid payloads, replay streams and golden reducer
    outputs, shipped in the package so every consumer validates against one corpus.
 
 ## The producer-consumer flow
@@ -68,7 +63,7 @@ flowchart LR
 
 A producer builds an `Event`, fills the family payload, and emits it on one of three
 [transports](/context/system-context/). A consumer validates the payload (`validate_event`),
-optionally gates the envelope fail-closed (`validate_strict_envelope`), and folds the stream
+and folds the stream
 with the family reducer. Because the contract carries no behaviour, consumers stay
 [orthogonal](/context/) to the CLI.
 
@@ -91,7 +86,7 @@ published in this site's [services hub](/api/services/).
 ## What this package deliberately does not own
 
 - **No team routing.** Identity on the envelope is build-scoped (`build_id`, `node_id`);
-  private-versus-team routing, sharing and approval are host-product policy.
+  routing, sharing and approval are not part of the contract.
 - **No transport or network.** The package defines shapes and folds; producing and shipping
   events is the CLI's and the host's job.
 - **No single current-version restatement.** The authoritative version lives once in
@@ -101,5 +96,3 @@ published in this site's [services hub](/api/services/).
 
 - [Ordering and reduction](/architecture/ordering-and-reduction/) — how a stream becomes
   deterministic state.
-- [Durability and the relay](/architecture/durability-and-relay/) — which events are durable
-  and which are volatile.

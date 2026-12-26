@@ -1,6 +1,6 @@
 ---
 title: API & Contracts
-description: The consumable contract surface of spec-kitty-events — the envelope, the Python package, the lane vocabulary, the versioning policy and the strict profile.
+description: The consumable contract surface of spec-kitty-events — the envelope, the Python package, the lane vocabulary and the versioning policy.
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: API
@@ -35,18 +35,15 @@ contract, that root file governs.
 - [Ledger write contract](/api/ledger-write-contract/) — `persistence.append_event`, the
   fail-closed, fixture-pinned append to a local JSONL ledger, unclocked envelopes, and
   the removed `LOCAL_ONLY_EVENT_TYPES`.
-- [The strict profile](/api/strict-profile/) — `validate_strict_envelope`, the fail-closed
-  gate for the durable journal and TeamSpace ingress.
 - [Consumer contract: mission dossier events (v2.4.0)](/api/consumer-contract-dossier-v2.4.0/)
   — the archived 2.4.0 dossier contract and the current review-rejection backward-transition
   family.
 
-## The three operations a consumer uses
+## The two operations a consumer uses
 
 | Operation | Entry point | When |
 |---|---|---|
 | Validate a payload | `spec_kitty_events.conformance.validate_event(payload, event_type)` | checking one event's payload against its contract |
-| Gate a full envelope | `spec_kitty_events.strict.validate_strict_envelope(envelope)` | admitting a row to the durable journal / ingress |
 | Reduce a stream | a family reducer, e.g. `reduce_status_events(events)` | folding an ordered stream into state |
 
 See [The Python package](/api/python-package/) for worked examples of each.

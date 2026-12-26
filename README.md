@@ -14,7 +14,7 @@ product line — the free CLI and its extension surface.
 every event family, the pure **reducers** that fold an event stream into state, the packaged
 **conformance fixtures**, and the **compatibility policy**. It is a small, dependency-light
 Python package with no runtime dependency on the CLI, so any system — a dashboard, an
-analytics job, the Team Kitty dossier, a SaaS ingress — can validate, order and reduce
+analytics job, the Events read service — can validate, order and reduce
 Spec Kitty events **orthogonally**, without coupling to the CLI's internals.
 
 ```mermaid
@@ -27,9 +27,7 @@ flowchart LR
     write["command-cli<br/>write service"]
   end
   log[("status.events.jsonl<br/>per-mission event log")]
-  dossier["Team Kitty dossier"]
   dash["dashboards / analytics"]
-  ingress["SaaS ingress"]
 
   cli -->|emits per the contract| log
   contracts --> read
@@ -37,9 +35,7 @@ flowchart LR
   write -->|appends — fail-closed<br/>until the write core lands| log
   log -->|read| read
   read -->|status over loopback HTTP| cli
-  pkg --> dossier
   pkg --> dash
-  pkg --> ingress
 ```
 
 ## What this package gives you
@@ -48,12 +44,10 @@ flowchart LR
   stable set of context fields (identity, ordering clock, project, schema version) carrying
   an opaque, per-family `payload`.
 - **Event families.** Typed Pydantic payload models and event-type constants for mission
-  lifecycle, work-package status, review and audit, runtime observation, collaboration, and
-  semantics and analytics. See [Event families](docs/events/README.md).
+  lifecycle, work-package status, review and audit, runtime observation, and semantics and
+  analytics. See [Event families](docs/events/README.md).
 - **Deterministic reducers.** Pure functions that fold an ordered event stream into a frozen
-  state snapshot (mission state, work-package lanes, audit verdict, collaboration roster, …).
-- **A fail-closed strict profile.** `validate_strict_envelope` — an opt-in, deterministic
-  gate (`STRICT_PROFILE_ID = "journal/v1"`) for the durable journal and TeamSpace ingress.
+  state snapshot (work-package lanes, the mission run's record, the mission dossier, …).
 - **Conformance fixtures.** Valid/invalid payloads, replay streams and golden reducer
   outputs, shipped in the package so every consumer validates against one corpus.
 
@@ -67,7 +61,7 @@ convention and is published from `main` to
 - [Context](docs/context/README.md) — what the package is and how it is produced and consumed.
 - [Event families](docs/events/README.md) — the families grouped by concern.
 - [API & Contracts](docs/api/README.md) — the envelope, the Python package, the lane
-  vocabulary, the versioning policy and the strict profile.
+  vocabulary and the versioning policy.
 - [Service APIs](docs/api/services.md) — the read and write services and their `service-v*`
   release line.
 - [Architecture](docs/architecture/README.md) — the envelope design, ordering and
@@ -203,15 +197,6 @@ from spec_kitty_events.conformance import validate_event
 
 result = validate_event(event.payload, "WPStatusChanged")
 assert result.valid
-```
-
-### Gate a full envelope fail-closed (durable journal / ingress)
-
-```python
-from spec_kitty_events.strict import validate_strict_envelope
-
-errors = validate_strict_envelope(event.to_dict())
-assert not errors
 ```
 
 More, including reducing a stream into state, is in

@@ -310,7 +310,7 @@
       "path": "events/valid/event_lamport_clock_absent.json",
       "expected_result": "valid",
       "event_type": "Event",
-      "notes": "11.0.0: an envelope without lamport_clock is valid under validate_event (unclocked); the strict profile still requires it",
+      "notes": "11.0.0: an envelope without lamport_clock is valid under validate_event (unclocked)",
       "min_version": "11.0.0"
     },
     {
@@ -1480,83 +1480,11 @@
       "min_version": "2.0.0"
     },
     {
-      "id": "class-taxonomy-envelope-strict-journal-valid-mission-started-with-slug",
-      "path": "class_taxonomy/envelope_strict_journal/valid_mission_started_with_slug.json",
-      "fixture_type": "strict_profile_only",
-      "expected_result": "valid",
-      "event_type": "MissionStarted",
-      "notes": "envelope_strict_journal class (F1-T1, not part of the frozen eight-class taxonomy in tests/test_conformance_classes.py -- see tests/test_envelope_strict_journal_class.py). C8: real producer shape, accepted.",
-      "min_version": "7.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-strict-journal-skew-missing-version",
-      "path": "class_taxonomy/envelope_strict_journal/skew_missing_version.json",
-      "fixture_type": "strict_profile_only",
-      "expected_result": "invalid",
-      "event_type": "MissionStarted",
-      "notes": "envelope_strict_journal class. V1: schema_version key absent; collect-all yields two error codes.",
-      "min_version": "7.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-strict-journal-skew-major-2",
-      "path": "class_taxonomy/envelope_strict_journal/skew_major_2.json",
-      "fixture_type": "strict_profile_only",
-      "expected_result": "invalid",
-      "event_type": "MissionStarted",
-      "notes": "envelope_strict_journal class. V2: schema_version wrong major.",
-      "min_version": "7.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-strict-journal-unknown-event-type",
-      "path": "class_taxonomy/envelope_strict_journal/unknown_event_type.json",
-      "fixture_type": "strict_profile_only",
-      "expected_result": "invalid",
-      "event_type": "Sparkle",
-      "notes": "envelope_strict_journal class. U1: event_type not admitted by the strict profile.",
-      "min_version": "7.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-strict-journal-envelope-extra-team-slug",
-      "path": "class_taxonomy/envelope_strict_journal/envelope_extra_team_slug.json",
-      "fixture_type": "strict_profile_only",
-      "expected_result": "invalid",
-      "event_type": "MissionStarted",
-      "notes": "envelope_strict_journal class. X1: envelope-level extra key team_slug.",
-      "min_version": "7.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-strict-journal-timestamp-naive",
-      "path": "class_taxonomy/envelope_strict_journal/timestamp_naive.json",
-      "fixture_type": "strict_profile_only",
-      "expected_result": "invalid",
-      "event_type": "MissionStarted",
-      "notes": "envelope_strict_journal class. T2: naive (non-tz-aware) timestamp.",
-      "min_version": "7.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-strict-journal-local-appender-envelope-5-0-0",
-      "path": "class_taxonomy/envelope_strict_journal/local_appender_envelope_5_0_0.json",
-      "fixture_type": "strict_profile_only",
-      "expected_result": "invalid",
-      "event_type": "MissionCreated",
-      "notes": "envelope_strict_journal class. X10: the actual spec-kitty local-appender envelope shape; three collect-all errors.",
-      "min_version": "7.0.0"
-    },
-    {
-      "id": "class-taxonomy-envelope-strict-journal-lamport-clock-absent",
-      "path": "class_taxonomy/envelope_strict_journal/lamport_clock_absent.json",
-      "fixture_type": "strict_profile_only",
-      "expected_result": "invalid",
-      "event_type": "MissionStarted",
-      "notes": "envelope_strict_journal class. L1 (11.0.0): lamport_clock absent; valid under validate_event, refused by the strict profile (ENVELOPE_SHAPE_INVALID).",
-      "min_version": "11.0.0"
-    },
-    {
       "id": "cutover-boundary-accept-schema-version-missing",
       "path": "cutover_boundary/accepted_by_validate_event/schema_version_missing.json",
       "expected_result": "valid",
       "event_type": "MissionCreated",
-      "notes": "8.0.0 boundary: envelope without schema_version is no longer rejected by validate_event (cutover gate removed); strict-profile rejection covered by cutover-boundary-strict-schema-version-missing.",
+      "notes": "8.0.0 boundary: envelope without schema_version is no longer rejected by validate_event (cutover gate removed).",
       "min_version": "8.0.0"
     },
     {
@@ -1564,7 +1492,7 @@
       "path": "cutover_boundary/accepted_by_validate_event/schema_version_wrong_major.json",
       "expected_result": "valid",
       "event_type": "MissionCreated",
-      "notes": "8.0.0 boundary: schema_version \"2.9.0\" is no longer rejected by validate_event (cutover gate removed); strict-profile rejection covered by cutover-boundary-strict-schema-version-wrong-major.",
+      "notes": "8.0.0 boundary: schema_version \"2.9.0\" is no longer rejected by validate_event (cutover gate removed).",
       "min_version": "8.0.0"
     },
     {
@@ -1572,7 +1500,7 @@
       "path": "cutover_boundary/accepted_by_validate_event/aggregate_prefix_feature.json",
       "expected_result": "valid",
       "event_type": "MissionCreated",
-      "notes": "8.0.0 boundary: validate_event no longer applies the aggregate-prefix check (cutover gate removed); strict-profile rejection is covered by cutover-boundary-strict-aggregate-prefix-feature.",
+      "notes": "8.0.0 boundary: validate_event no longer applies the aggregate-prefix check (cutover gate removed).",
       "min_version": "8.0.0"
     },
     {
@@ -1580,55 +1508,7 @@
       "path": "cutover_boundary/accepted_by_validate_event/envelope_level_legacy_key.json",
       "expected_result": "valid",
       "event_type": "MissionCreated",
-      "notes": "8.0.0 boundary: an envelope-level forbidden legacy key (mission_key) is not seen by validate_event, which does not run the recursive walker; strict-profile rejection covered by cutover-boundary-strict-forbidden-key-top-level.",
-      "min_version": "8.0.0"
-    },
-    {
-      "id": "cutover-boundary-strict-schema-version-missing",
-      "path": "cutover_boundary/rejected_by_strict_profile/schema_version_missing.json",
-      "expected_result": "invalid",
-      "event_type": "MissionCreated",
-      "notes": "Strict profile rejects what 8.0.0's validate_event accepts: missing schema_version yields ENVELOPE_SHAPE_INVALID + UNSUPPORTED_SCHEMA_VERSION from validate_strict_envelope.",
-      "min_version": "8.0.0"
-    },
-    {
-      "id": "cutover-boundary-strict-schema-version-wrong-major",
-      "path": "cutover_boundary/rejected_by_strict_profile/schema_version_wrong_major.json",
-      "expected_result": "invalid",
-      "event_type": "MissionCreated",
-      "notes": "Strict profile rejects what 8.0.0's validate_event accepts: schema_version \"2.9.0\" yields exactly UNSUPPORTED_SCHEMA_VERSION.",
-      "min_version": "8.0.0"
-    },
-    {
-      "id": "cutover-boundary-strict-forbidden-key-top-level",
-      "path": "cutover_boundary/rejected_by_strict_profile/forbidden_key_top_level.json",
-      "expected_result": "invalid",
-      "event_type": "MissionCreated",
-      "notes": "Strict profile rejects what 8.0.0's validate_event accepts: envelope-level mission_key yields ENVELOPE_SHAPE_INVALID (extra key) + FORBIDDEN_KEY.",
-      "min_version": "8.0.0"
-    },
-    {
-      "id": "cutover-boundary-strict-forbidden-key-nested-payload",
-      "path": "cutover_boundary/rejected_by_strict_profile/forbidden_key_nested_payload.json",
-      "expected_result": "invalid",
-      "event_type": "MissionCreated",
-      "notes": "Strict profile rejects what 8.0.0's validate_event accepts: payload-nested feature_slug yields FORBIDDEN_KEY (recursive walk) + PAYLOAD_SCHEMA_FAIL (extra=forbid).",
-      "min_version": "8.0.0"
-    },
-    {
-      "id": "cutover-boundary-strict-aggregate-prefix-feature",
-      "path": "cutover_boundary/rejected_by_strict_profile/aggregate_prefix_feature.json",
-      "expected_result": "invalid",
-      "event_type": "MissionCreated",
-      "notes": "Strict profile rejects what 8.0.0's validate_event accepts: the legacy aggregate prefix feature/ yields exactly FORBIDDEN_AGGREGATE_NAME -- the cutover-artifact prefix rule re-homed onto the strict profile (issue #10).",
-      "min_version": "8.0.0"
-    },
-    {
-      "id": "cutover-boundary-strict-legacy-event-name",
-      "path": "cutover_boundary/rejected_by_strict_profile/legacy_event_name.json",
-      "expected_result": "invalid",
-      "event_type": "FeatureCreated",
-      "notes": "Forbidden legacy event name FeatureCreated moved from the removed cutover gate to strict-profile membership: validate_strict_envelope reports exactly UNKNOWN_EVENT_TYPE.",
+      "notes": "8.0.0 boundary: an envelope-level forbidden legacy key (mission_key) is not seen by validate_event, which does not run the recursive walker.",
       "min_version": "8.0.0"
     },
     {

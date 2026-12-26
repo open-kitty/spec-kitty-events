@@ -7,8 +7,7 @@ and retrospective rows); they are read through :func:`upcast` and never rewritte
 
 The mapping is driven by the type registry in :mod:`spec_kitty_events.producer_contract`
 and pinned by the corpus under ``producer_contract/fixtures/upcast/``, which every
-language binding runs. Status: non-normative until the ADR 0001 cutover release;
-nothing here changes what ``validate_strict_envelope`` accepts.
+language binding runs. Status: non-normative until the ADR 0001 cutover release.
 """
 
 from __future__ import annotations

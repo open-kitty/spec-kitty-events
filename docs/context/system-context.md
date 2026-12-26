@@ -1,20 +1,19 @@
 ---
 title: System context
-description: The systems around the event contract — the CLI core that produces events, the transports they travel on, the consumers that reduce them, and the loopback read and write services.
+description: The systems around the event contract — the CLI core that produces events, the local log they are kept in, the consumers that reduce them, and the loopback read and write services.
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: Context
 kind: Explanation
 related:
-  - architecture/durability-and-relay
   - api/python-package
 ---
 
 # System context
 
 This page places `spec-kitty-events` between the Spec Kitty CLI that produces events and the
-systems that consume them. It explains the three transports an event can travel on and why
-consumers stay decoupled from the producer.
+systems that consume them. It explains where an event is kept and why consumers stay decoupled
+from the producer.
 
 ## The neighbours
 
@@ -26,11 +25,7 @@ flowchart TB
     cli -->|imports + emits| events
   end
   diary[("status.events.jsonl<br/>local append-only log")]
-  relay[["Zeitgeist relay<br/>volatile, bounded attrs"]]
-  journal[("SaaS durable journal")]
   cli -->|append| diary
-  cli -->|broadcast volatile moments| relay
-  cli -->|durable work observations| journal
 
   subgraph services["Events-domain services<br/>(loopback-only)"]
     readsvc["mission-status-api<br/>read service"]
@@ -42,13 +37,9 @@ flowchart TB
   readsvc -->|status over loopback HTTP| cli
 
   go["spec-kitty-go<br/>(untyped consumer)"]
-  dossier["Team Kitty dossier<br/>reduces the diary"]
   dash["dashboards / analytics"]
-  diary --> dossier
   diary --> go
-  relay --> dash
-  journal --> dash
-  events -. validates / reduces .-> dossier
+  diary --> dash
   events -. validates / reduces .-> dash
 ```
 
@@ -61,19 +52,16 @@ The local-only classification (`LOCAL_ONLY_EVENT_TYPES`) is removed in 11.0.0: e
 modelled event type is canonical.
 
 Identity on every envelope is build-scoped, not team-scoped: `build_id` is the checkout that
-produced the event and `node_id` is the causal emitter. Team routing, sharing and approval
-are host-product policy and deliberately **not** part of this contract.
+produced the event and `node_id` is the causal emitter. Routing, sharing and approval are
+not part of this contract.
 
-## Three transports
+## Where events are kept
 
-An event reaches consumers on one of three paths, and the contract's
-[durability split](/architecture/durability-and-relay/) decides which:
-
-| Transport | Carries | Validity |
-|---|---|---|
-| **`status.events.jsonl`** | the local, append-only status diary the CLI writes to disk | read permissively by the CLI so users never lose their own history |
-| **Zeitgeist relay** | volatile "moments" (presence, lane signals, decision broadcasts) projected to a bounded `attrs` wire shape | retention-window only; never the durable record |
-| **Durable journal** | durable `WorkObservation` streams and journal-profile events | gated fail-closed by the [strict profile](/api/strict-profile/) |
+Events are kept in the project's local, append-only status diary, `status.events.jsonl`.
+The CLI reads it permissively so users never lose their own history; the write service
+appends to it and the read service serves it. The hosted Zeitgeist relay and
+SaaS durable journal that once carried events off the machine were retired with the hosted
+product (13.0.0, #421).
 
 ## The loopback services
 
@@ -101,10 +89,8 @@ address.
 ## Why consumers stay orthogonal
 
 A consumer depends on `spec_kitty_events` — a small Pydantic package — and nothing else of
-Spec Kitty's. It validates a payload with `validate_event`, gates an envelope with
-`validate_strict_envelope`, and folds a stream with a family reducer. The
-[Team Kitty dossier](/events/) re-uses the very same status-diary reducer the CLI uses, so
-producer and consumer agree by construction rather than by convention.
+Spec Kitty's. It validates a payload with `validate_event` and folds the status diary with the very same reducer the CLI
+uses, so producer and consumer agree by construction rather than by convention.
 
 Not every consumer is Python. `spec-kitty-go` carries the work-package lane as a bare string
 by design; since 13.0.0 the package has no `Lane` enum either: state names are open names of
@@ -114,6 +100,4 @@ the row's lifecycle definition, checked for form only. See [lane vocabulary](/ap
 ## See also
 
 - [Services](/architecture/services/) — the architecture of the read and write services.
-- [Durability and the relay](/architecture/durability-and-relay/) — journal versus volatile,
-  and the Zeitgeist `attrs` codec.
 - [The Python package](/api/python-package/) — the import surface a consumer uses.

@@ -31,6 +31,24 @@ Events 12. Operator decision, 2026-12-25: "Remove v1, ship v2". The registry hol
 included for every type whose old rows the package still reads. Rows of the old type are read
 with a 12.x release of this package.
 
+**Amended 2026-12-26 ([#421](https://github.com/open-kitty/spec-kitty-events/issues/421)):** the
+hosted SaaS product is discontinued (Operator ruling: "The SaaS system is gone and will not be
+maintained any longer"), and with it the readers this ADR names under Consumers as
+`spec-kitty-saas` and the in-package Zeitgeist codec. Package 13.0.0 removes the codec
+(`zeitgeist_attrs`) and the hosted-only event types; no compatibility layer is kept for them.
+The Consumers entries for those two readers, the charter item's reference to the central
+CLI-SaaS contract and decided question 3b's mention of SaaS ingress are history, not
+obligations: no change to this envelope waits on a SaaS reader or a CLI-SaaS contract. The
+envelope guarantees stand unchanged for the maintained readers (the CLI, the Events services
+and other readers of this package): CloudEvents 1.0 structured JSON, the read-time upcaster for
+legacy rows, the total order, the `type` and `dataschema` naming and the versioning rules. A
+legacy row whose type the registry no longer holds is still read as written: the upcaster passes
+it through unmapped. The 3.0.0 strict journal profile (`validate_strict_envelope`), which this ADR
+names as the gate that keeps requiring `3.0.0` until the cutover, is retired in the same release
+(Operator decision, 2026-12-26): its only named readers were hosted. Producers keep emitting
+`3.0.0` envelopes, and the upcaster's own strict use (refusing a row that does not map) is
+unchanged.
+
 **Date:** 2026-10-27 (proposed 2026-10-13; accepted in part 2026-10-15)
 
 **Deciders:** Maintainer. Direction: maintainer approval, 2026-10-13. Accepted, with the
