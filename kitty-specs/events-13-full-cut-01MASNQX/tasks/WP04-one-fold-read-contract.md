@@ -160,8 +160,7 @@ carries the complete interface; later WPs change it only for fixes.
   stored lines are parsed without `enum` checks at open locations, or the validator runs with a keyword
   that relaxes `enum` where `x-enum-open` is set (WP01 §6). `fact_type` and the fact values are closed
   (FR-029); F13 still reports an unknown one once and never fails on it. How history serves such a
-  line to the strict client is settled by spec Q-2 (Operator: "Serve with anomaly"): serve it as written with the F13 anomaly, and document it. (Previously: unless the Operator
-  has ruled, and bring it back if the recommendation does not hold.
+  line to the strict client is settled by spec Q-2 (Operator: "Serve with anomaly"): serve it as written with the F13 anomaly, and document it.
 - **T078 - Claim slots from annotations only** (FR-038, SC-014): the projection's claim slots are set
   only by annotations (F7), including the annotation row of a `TransitionUnitRequest`; no rule reads a claim from a transition or its `policy_metadata`. A golden
   with a transition whose `policy_metadata` holds claim-like members shows the slots unaffected; the
