@@ -235,6 +235,7 @@ from spec_kitty_events.mission_next import (
 from spec_kitty_events.decision_significance import (
     SIGNIFICANCE_EVALUATED,
     DECISION_TIMEOUT_EXPIRED,
+    DECISION_AUTHORITY_DENIED,
     DECISION_SIGNIFICANCE_EVENT_TYPES,
     HUMAN_IN_CHARGE_ACTOR_ID,
     UNKNOWN_ACTOR_ID,
@@ -242,6 +243,7 @@ from spec_kitty_events.decision_significance import (
     ResolvedRaciSnapshot,
     SignificanceEvaluatedPayload,
     DecisionTimeoutExpiredPayload,
+    DecisionAuthorityDeniedPayload,
 )
 
 # Analytics event contracts
@@ -546,6 +548,7 @@ __all__ = [
     # Decision-significance (RACI) event contracts
     "SIGNIFICANCE_EVALUATED",
     "DECISION_TIMEOUT_EXPIRED",
+    "DECISION_AUTHORITY_DENIED",
     "DECISION_SIGNIFICANCE_EVENT_TYPES",
     "HUMAN_IN_CHARGE_ACTOR_ID",
     "UNKNOWN_ACTOR_ID",
@@ -553,6 +556,7 @@ __all__ = [
     "ResolvedRaciSnapshot",
     "SignificanceEvaluatedPayload",
     "DecisionTimeoutExpiredPayload",
+    "DecisionAuthorityDeniedPayload",
     # Analytics event contracts
     "TOKEN_USAGE_RECORDED",
     "DIFF_SUMMARY_RECORDED",

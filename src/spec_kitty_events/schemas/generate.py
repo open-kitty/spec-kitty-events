@@ -62,6 +62,7 @@ from spec_kitty_events.mission_next import (
     MissionRunCompletedPayload,
 )
 from spec_kitty_events.decision_significance import (
+    DecisionAuthorityDeniedPayload,
     DecisionTimeoutExpiredPayload,
     RaciRoleBinding,
     ResolvedRaciSnapshot,
@@ -143,6 +144,7 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
     ("resolved_raci_snapshot", ResolvedRaciSnapshot),
     ("significance_evaluated_payload", SignificanceEvaluatedPayload),
     ("decision_timeout_expired_payload", DecisionTimeoutExpiredPayload),
+    ("decision_authority_denied_payload", DecisionAuthorityDeniedPayload),
     ("follow_up_recorded_payload", FollowUpRecordedPayload),
     # Canonical project / artifact / WP lifecycle event contracts
     ("project_initialized_payload", ProjectInitializedPayload),

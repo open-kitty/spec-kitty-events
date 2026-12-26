@@ -16,6 +16,7 @@ from typing import Any, Dict, Tuple, Type, Union
 from pydantic import ValidationError as PydanticValidationError
 
 from spec_kitty_events.decision_significance import (
+    DecisionAuthorityDeniedPayload,
     DecisionTimeoutExpiredPayload,
     SignificanceEvaluatedPayload,
 )
@@ -227,6 +228,7 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     # Decision-significance (RACI) events (mission lifecycle-reconciliation-completion-01M59CQF, WP01).
     "SignificanceEvaluated": SignificanceEvaluatedPayload,
     "DecisionTimeoutExpired": DecisionTimeoutExpiredPayload,
+    "DecisionAuthorityDenied": DecisionAuthorityDeniedPayload,
 }
 
 # Event type to JSON Schema name mapping (used with load_schema())
@@ -311,6 +313,7 @@ _EVENT_TYPE_TO_SCHEMA: Dict[str, str] = {
     "ReviewerSelfApproval": "reviewer_self_approval_payload",
     "SignificanceEvaluated": "significance_evaluated_payload",
     "DecisionTimeoutExpired": "decision_timeout_expired_payload",
+    "DecisionAuthorityDenied": "decision_authority_denied_payload",
 }
 
 

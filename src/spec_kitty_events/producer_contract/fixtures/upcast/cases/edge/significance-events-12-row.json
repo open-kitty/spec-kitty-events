@@ -1,0 +1,20 @@
+{
+  "case": "significance-events-12-row",
+  "group": "edge",
+  "origin": "scripts/generate_upcast_corpus.py",
+  "notes": "A SignificanceEvaluated row as Core wrote it for Events 12 (no mission_id, no definition): not mapped (EVENTS_12_LOG, #402, #428).",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-demo"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000F027\", \"row_version\": 1, \"event_type\": \"SignificanceEvaluated\", \"timestamp\": \"2026-01-01T00:00:00+00:00\", \"payload\": {\"run_id\": \"01J0000000000000000000RUN1\", \"decision_id\": \"d1\", \"step_id\": \"specify\", \"significance_score\": {\"composite\": 9, \"band\": \"medium\", \"effective_band\": \"medium\", \"hard_trigger_classes\": []}, \"hard_trigger_classes\": [], \"effective_band\": \"medium\", \"actor\": {\"actor_type\": \"service\", \"actor_id\": \"runtime\"}}}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "journal_envelope",
+    "codes": [
+      "EVENTS_12_LOG"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

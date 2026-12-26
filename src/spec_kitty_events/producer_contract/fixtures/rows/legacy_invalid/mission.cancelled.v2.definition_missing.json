@@ -1,0 +1,29 @@
+{
+  "class": "producer_row_legacy_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.mission.cancelled.v2",
+  "base": "mission.cancelled.v2",
+  "violation": "definition_missing",
+  "expected_error_path": "/payload",
+  "expected_keyword": "required",
+  "notes": "A stored MissionCancelled line without definition was written for Events 12 (13.0.0, #402, #428).",
+  "input": {
+    "event_id": "01J0000000000000000000T002",
+    "event_type": "MissionCancelled",
+    "aggregate_id": "01J0000000000000000000MSN1",
+    "aggregate_type": "Mission",
+    "schema_version": "5.0.0",
+    "timestamp": "2026-01-01T00:00:00+00:00",
+    "payload": {
+      "mission_id": "01J0000000000000000000MSN1",
+      "reason": "superseded by a new mission",
+      "actor": "user-1",
+      "cancelled_wp_ids": [
+        "WP01",
+        "WP02"
+      ]
+    },
+    "project_uuid": "5c0f6f0e-3b1a-4d8e-9a55-0d7e3f2b9c11",
+    "project_slug": "demo"
+  }
+}

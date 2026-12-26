@@ -31,13 +31,15 @@ class MissionPositionTest {
       if (type.equals(MissionPosition.NEXT_STEP_ISSUED) || type.equals(MissionPosition.MISSION_RUN_COMPLETED)) {
         continue;
       }
-      // the ten lifecycle-envelope rows of #427 included: none moves the position, whatever members it carries
+      // the rows of #427 and #428 included (PhaseEntered too: a phase is no step): none moves the position, whatever members it carries
       assertThat(MissionPosition.moves(row(type, "assess", "report"))).as(type).isFalse();
       assertThat(MissionPosition.of(row(type, "assess", "report"))).as(type).isEmpty();
     }
-    assertThat(MissionPosition.LEDGER_TYPES).hasSize(21).doesNotHaveDuplicates()
+    assertThat(MissionPosition.LEDGER_TYPES).hasSize(29).doesNotHaveDuplicates()
         .contains(MissionPosition.NEXT_STEP_ISSUED, MissionPosition.MISSION_RUN_COMPLETED, "SpecifyStarted", "WPCreated", "FollowUpRecorded",
-            "DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled");
+            "DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled", "SignificanceEvaluated",
+            "DecisionTimeoutExpired", "DecisionAuthorityDenied", "MissionStarted", "MissionClosed", "MissionCompleted", "MissionCancelled",
+            "PhaseEntered");
     assertThat(MissionPosition.moves(Map.of("type", "NextStepIssued"))).isFalse();
   }
 

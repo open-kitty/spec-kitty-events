@@ -5,10 +5,12 @@ description: >-
   not redefined here: it is one of the Mission-level row types, the persisted row of its .v2
   type (producer_contract/composed/legacy/<type>.legacy.schema.json) without its event_id. The six
   step-progression rows (MissionRunStarted, NextStepIssued, NextStepAutoCompleted,
-  DecisionInputRequested, DecisionInputAnswered, MissionRunCompleted) use the journal envelope
-  (row_version, event_type, timestamp, payload); MissionCreated and the ten further rows of a
-  Mission's history (SpecifyStarted, SpecifyCompleted, PlanStarted, PlanCompleted, TasksStarted,
-  TasksCompleted, WPCreated, ReviewerSelfApproval, MissionReopened, FollowUpRecorded; #427) use the
+  DecisionInputRequested, DecisionInputAnswered, MissionRunCompleted) and SignificanceEvaluated,
+  DecisionTimeoutExpired and DecisionAuthorityDenied (#428) use the journal envelope (row_version,
+  event_type, timestamp, payload); MissionCreated, the ten further rows of a Mission's history
+  (SpecifyStarted, SpecifyCompleted, PlanStarted, PlanCompleted, TasksStarted, TasksCompleted,
+  WPCreated, ReviewerSelfApproval, MissionReopened, FollowUpRecorded; #427) and MissionStarted,
+  MissionClosed, MissionCompleted, MissionCancelled and PhaseEntered (#428) use the
   lifecycle envelope (event_type, aggregate_id, aggregate_type, schema_version, timestamp, payload,
   project_uuid, project_slug). Every payload names the Mission in mission_id, which must be the
   missionId of the request path (and so must the aggregate_id of a lifecycle-envelope row, except
@@ -17,9 +19,9 @@ description: >-
   optional label. The four decision rows (DecisionPointOpened, DecisionPointResolved,
   DecisionPointDeferred, DecisionPointCanceled; #427, #428) use the decision envelope (at,
   event_type, payload): their time is at, not timestamp, and they carry no aggregate_id. A
-  DecisionPointResolved is resolved only; a deferral or a cancellation is its own row. The ten
-  further rows and the four decision rows are checked on form only and move nothing: no decision
-  ordering, resolve-once rule or finality is applied. NextStepIssued
+  DecisionPointResolved is resolved only; a deferral or a cancellation is its own row. The rows
+  of #427 and #428 are checked on form only and move nothing (PhaseEntered records a phase, not a
+  step): no decision ordering, resolve-once rule or finality is applied. NextStepIssued
   moves the Mission from its from_step to its step_id, triggered by its event; MissionRunCompleted
   ends it from its from_step. The service validates the row against the package's form, refuses any
   other row (a work-package row, MissionNextInvoked, any other event_type) as REQUEST_MALFORMED, and
@@ -66,6 +68,14 @@ properties:
       - DecisionPointResolved
       - DecisionPointDeferred
       - DecisionPointCanceled
+      - SignificanceEvaluated
+      - DecisionTimeoutExpired
+      - DecisionAuthorityDenied
+      - MissionStarted
+      - MissionClosed
+      - MissionCompleted
+      - MissionCancelled
+      - PhaseEntered
     description: The Mission-level row type; the contract's set of row forms, which encodes no lifecycle.
     x-source:
       path: src/spec_kitty_events/producer_contract/registry.json

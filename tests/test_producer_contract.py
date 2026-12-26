@@ -16,6 +16,7 @@ from typing import Any, Dict, Iterator, List, Tuple
 import pytest
 from jsonschema import Draft202012Validator
 
+from spec_kitty_events import decision_significance as ds
 from spec_kitty_events import decisionpoint as dp
 from spec_kitty_events import lifecycle as lc
 from spec_kitty_events import mission_next as mn
@@ -59,21 +60,23 @@ EXPECTED_NAMES = {
     "run.decision.requested.v2",
     "run.decision.answered.v2",
     "run.completed.v2",
-    "run.significance.evaluated.v1",
-    "run.decision.timeoutexpired.v1",
-    "run.decision.denied.v1",
+    "run.significance.evaluated.v2",
+    "run.decision.timeoutexpired.v2",
+    "run.decision.denied.v2",
+    "mission.started.v2",
+    "mission.completed.v2",
+    "mission.cancelled.v2",
+    "mission.closed.v2",
+    "mission.phase.entered.v2",
     "retrospective.captured.v1",
     "retrospective.capturefailed.v1",
     "retrospective.skipped.v1",
 }
 # spec-kitty-events#92: the strict types without a CLI legacy form, read from the 3.0.0
-# transport envelope only (registry ``legacy: null``).
+# transport envelope only (registry ``legacy: null``). The five Mission rows that were (started,
+# completed, cancelled, closed, phase entered) are Mission-level rows since 13.0.0 (#428): their
+# persisted form is the lifecycle envelope.
 TRANSPORT_ONLY = {
-    "mission.started.v1",
-    "mission.completed.v1",
-    "mission.cancelled.v1",
-    "mission.closed.v1",
-    "mission.phase.entered.v1",
     "wp.review.rolledback.v1",
 }
 EXPECTED_NAMES = EXPECTED_NAMES | TRANSPORT_ONLY
@@ -193,6 +196,16 @@ _MISSION_LEVEL = (
     "decision.resolved.v2",
     "decision.deferred.v2",
     "decision.canceled.v2",
+    # the eight further Mission-scope types brought into #428 (Operator ruling of 26 Dec): three
+    # in the run journal (no transport form), five in the lifecycle envelope
+    "run.significance.evaluated.v2",
+    "run.decision.timeoutexpired.v2",
+    "run.decision.denied.v2",
+    "mission.started.v2",
+    "mission.closed.v2",
+    "mission.completed.v2",
+    "mission.cancelled.v2",
+    "mission.phase.entered.v2",
 )
 _MISSION_ID_KEPT = {"member": "mission_id", "attribute": "missionid", "keep_in_data": True}
 
@@ -493,11 +506,14 @@ _MODELS: Dict[str, Any] = {
     "run.decision.requested.v2": mn.DecisionInputRequestedPayload,
     "run.decision.answered.v2": mn.DecisionInputAnsweredPayload,
     "run.completed.v2": mn.MissionRunCompletedPayload,
-    "mission.started.v1": lc.MissionStartedPayload,
-    "mission.completed.v1": lc.MissionCompletedPayload,
-    "mission.cancelled.v1": lc.MissionCancelledPayload,
-    "mission.closed.v1": lc.MissionClosedPayload,
-    "mission.phase.entered.v1": lc.PhaseEnteredPayload,
+    "run.significance.evaluated.v2": ds.SignificanceEvaluatedPayload,
+    "run.decision.timeoutexpired.v2": ds.DecisionTimeoutExpiredPayload,
+    "run.decision.denied.v2": ds.DecisionAuthorityDeniedPayload,
+    "mission.started.v2": lc.MissionStartedPayload,
+    "mission.completed.v2": lc.MissionCompletedPayload,
+    "mission.cancelled.v2": lc.MissionCancelledPayload,
+    "mission.closed.v2": lc.MissionClosedPayload,
+    "mission.phase.entered.v2": lc.PhaseEnteredPayload,
     "wp.review.rolledback.v1": lc.ReviewRollbackPayload,
 }
 _LOCAL_ONLY = {
@@ -660,10 +676,13 @@ def test_row_schema_subject_and_missionid_rules() -> None:
     assert created.is_valid(mission_level)
     assert not created.is_valid(dict(mission_level, subject="WP01"))
     assert not created.is_valid({k: v for k, v in mission_level.items() if k != "missionid"})
-    closed = _validator(pc.row_schema("mission.closed.v1"))
-    fallback = _project_fallback("mission.closed.v1")
-    assert closed.is_valid(fallback)
-    assert not closed.is_valid(dict(fallback, missionid=mission_level["missionid"]))
+    rollback = _validator(pc.row_schema("wp.review.rolledback.v1"))
+    fallback = _project_fallback("wp.review.rolledback.v1")
+    assert rollback.is_valid(fallback)
+    assert not rollback.is_valid(dict(fallback, missionid=mission_level["missionid"]))
+    # 13.0.0 (#428): MissionClosed names its Mission, so it has no project-scoped fallback
+    closed = _validator(pc.row_schema("mission.closed.v2"))
+    assert not closed.is_valid(_project_fallback("mission.closed.v2"))
 
     project = _validator(pc.row_schema("project.initialized.v1"))
     init = _fixture("project.initialized.v1")["input"]
@@ -792,23 +811,6 @@ EXPECTED_REQUIRED: Dict[str, List[str]] = {
     "lane.transitioned.v2": ["definition", "from_lane", "to_lane"],
     "wp.innerstate.changed.v1": ["delta"],
     "wp.fact.recorded.v1": ["fact_type", "payload"],
-    "run.significance.evaluated.v1": [
-        "run_id",
-        "decision_id",
-        "step_id",
-        "significance_score",
-        "effective_band",
-        "actor",
-    ],
-    "run.decision.denied.v1": [
-        "run_id",
-        "decision_id",
-        "actor_type",
-        "actor_id",
-        "authority_role",
-        "rationale_linkage",
-        "reason",
-    ],
     "retrospective.captured.v1": _COMMON_RETRO
     + [
         "findings_status",
@@ -1079,10 +1081,10 @@ def test_time_fraction_is_bounded_to_nine_digits() -> None:
 
 
 def test_mission_scoped_types_on_a_project_source_need_the_fallback_shape() -> None:
-    closed = _validator(pc.row_schema("mission.closed.v1"))
-    fallback = _project_fallback("mission.closed.v1")
-    assert closed.is_valid(fallback)
-    assert not closed.is_valid({k: v for k, v in fallback.items() if k != "subject"})
+    rollback = _validator(pc.row_schema("wp.review.rolledback.v1"))
+    fallback = _project_fallback("wp.review.rolledback.v1")
+    assert rollback.is_valid(fallback)
+    assert not rollback.is_valid({k: v for k, v in fallback.items() if k != "subject"})
     wp = _validator(pc.row_schema("wp.innerstate.changed.v1"))
     row = copy.deepcopy(_fixture("wp.innerstate.changed.v1")["input"])
     row.pop("missionid")
@@ -1114,7 +1116,7 @@ def test_composed_schemas_on_disk_equal_what_the_functions_return() -> None:
         assert on_disk("legacy", f"{name}.legacy.schema.json") == pc.legacy_row_form_schema(name), (
             name
         )
-    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 37 + 31
+    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 37 + 36
 
 
 def test_the_packaged_total_order_contract_is_a_copy_of_the_contract() -> None:

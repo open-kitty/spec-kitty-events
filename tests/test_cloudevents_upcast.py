@@ -248,16 +248,18 @@ def test_transport_ids_are_normalized_and_nulls_omitted() -> None:
 
 
 def test_slug_and_unprefixed_aggregates_take_the_project_source() -> None:
-    payload = {"actor": "u", "initial_phase": "specify", "mission_id": "M-R1", "mission_type": "sd"}
+    # ReviewRollback: a Mission-scope type that lifts nothing (MissionStarted names its Mission
+    # since 13.0.0, #428, so it is no longer the example)
+    payload = {"actor": "u", "mission_id": "M-R1", "review_ref": "PR-1", "target_phase": "plan"}
     slug = upcast(
-        _transport_row(event_type="MissionStarted", aggregate_id="mission/M-R1", payload=payload)
+        _transport_row(event_type="ReviewRollback", aggregate_id="mission/M-R1", payload=payload)
     )
     assert slug.row["source"] == f"/spec-kitty/projects/{PRJ}"
     assert slug.row["subject"] == "mission/M-R1" and "missionid" not in slug.row
     assert slug.row["data"] == payload  # a slug is never presented as a mission id
     session = upcast(
         _transport_row(
-            event_type="MissionStarted",
+            event_type="ReviewRollback",
             aggregate_id="session/sess-1",
             payload=payload,
         )
@@ -280,7 +282,13 @@ def test_aggregate_and_payload_disagreements_are_named() -> None:
     mission_level = _transport_row(
         event_type="MissionStarted",
         aggregate_id=f"mission/{MSN}/wp/WP01",
-        payload={"actor": "u", "initial_phase": "specify", "mission_id": MSN, "mission_type": "sd"},
+        payload={
+            "actor": "u",
+            "initial_phase": "specify",
+            "mission_id": MSN,
+            "definition": {"marker": "ungoverned"},
+            "mission_type": "sd",
+        },
     )
     assert upcast(mission_level).codes == (IssueCode.AGGREGATE_UNMAPPABLE,)
     foreign = _transport_row(aggregate_id="mission/some-other/wp/WP01")

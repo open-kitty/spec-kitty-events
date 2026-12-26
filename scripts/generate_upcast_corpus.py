@@ -646,6 +646,32 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "(EVENTS_12_LOG, #402, the scope widening of 26 Dec).",
     ),
     (
+        "significance-events-12-row",
+        _json_line(
+            _legacy_row("run.significance.evaluated.v2", mission_id=_DROP, definition=_DROP)
+        ),
+        CTX,
+        "A SignificanceEvaluated row as Core wrote it for Events 12 (no mission_id, no "
+        "definition): not mapped (EVENTS_12_LOG, #402, #428).",
+    ),
+    (
+        "mission-started-events-12-row",
+        _json_line(_legacy_row("mission.started.v2", definition=_DROP)),
+        CTX,
+        "A MissionStarted row without definition was written for Events 12: not mapped "
+        "(EVENTS_12_LOG, #402, #428).",
+    ),
+    (
+        "phase-entered-mission-id-conflicts-with-aggregate",
+        _json_line(
+            _legacy_row("mission.phase.entered.v2", mission_id="01J0000000000000000000MSN2")
+        ),
+        None,
+        "A PhaseEntered row names its Mission (#428): payload mission_id and the ULID "
+        "aggregate_id disagree: MISSION_ID_CONFLICT. A phase is no step: the row moves no "
+        "position.",
+    ),
+    (
         "decision-mission-id-conflicts-with-context",
         _json_line(_legacy_row("decision.opened.v2", mission_id="01J0000000000000000000MSN2")),
         CTX,
@@ -718,12 +744,12 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "transport-other-prefix",
         _json_line(
             _envelope(
-                event_type="MissionStarted",
+                event_type="ReviewRollback",
                 aggregate_id="connector/conn-github-001",
                 payload={
                     "mission_id": "m-1",
-                    "mission_type": "software-dev",
-                    "initial_phase": "specify",
+                    "review_ref": "PR-42",
+                    "target_phase": "implement",
                     "actor": "u",
                 },
             )
@@ -750,6 +776,7 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
                 event_type="MissionStarted",
                 payload={
                     "mission_id": MSN,
+                    "definition": dict(_DEFINITION),
                     "mission_type": "software-dev",
                     "initial_phase": "specify",
                     "actor": "u",

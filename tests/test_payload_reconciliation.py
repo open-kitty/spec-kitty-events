@@ -68,6 +68,8 @@ def _baseline_mission_created() -> Dict[str, Any]:
 def _baseline_mission_closed() -> Dict[str, Any]:
     """Known-good MissionClosedPayload shape."""
     return {
+        "mission_id": "01KTESTM1SS10N1D0000000000",
+        "definition": {"marker": "ungoverned"},
         "mission_slug": "demo-mission-01KQHDE4",
         "mission_number": 42,
         "mission_type": "software-dev",

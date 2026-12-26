@@ -3,8 +3,10 @@
 
 The typed payload models (``spec_kitty_events.mission_next``, ``MissionCreatedPayload``
 and, since the scope widening of 26 Dec (#427), the ten lifecycle-envelope payloads of
-``spec_kitty_events.project_lifecycle`` and ``spec_kitty_events.lifecycle``, and the two interview
-decision payloads of ``spec_kitty_events.decisionpoint``) are the one
+``spec_kitty_events.project_lifecycle`` and ``spec_kitty_events.lifecycle``, the four interview
+decision payloads of ``spec_kitty_events.decisionpoint`` and, brought into #428, the three
+run-journal payloads of ``spec_kitty_events.decision_significance`` and five more of
+``spec_kitty_events.lifecycle``) are the one
 authoritative representation of a Mission-level row. The producer-contract form of each is derived from its model the way
 ``scripts/generate_fact_data_schema.py`` derives the fact row: self-contained (no
 ``$ref``), no ``title`` or ``default`` inside, patterns anchored with ``(?![\\s\\S])``.
@@ -37,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generate_fact_data_schema import _inline  # noqa: E402
 
+from spec_kitty_events import decision_significance as ds  # noqa: E402
 from spec_kitty_events import decisionpoint as dp  # noqa: E402
 from spec_kitty_events import lifecycle as lc  # noqa: E402
 from spec_kitty_events import mission_next as mn  # noqa: E402
@@ -119,6 +122,29 @@ TYPES: Dict[str, Tuple[Type[BaseModel], str]] = {
     "decision.canceled.v2": (
         dp.DecisionPointCanceledPayload,
         "A decision point was canceled: its own row since #428 (one representation per fact).",
+    ),
+    # the eight further Mission-scope types brought into #428 (Operator ruling of 26 Dec,
+    # "Bring into #428"): three in the run journal, five in the lifecycle envelope; none moves
+    # the Mission's position
+    "run.significance.evaluated.v2": (
+        ds.SignificanceEvaluatedPayload,
+        "The significance of a decision was scored and routed.",
+    ),
+    "run.decision.timeoutexpired.v2": (
+        ds.DecisionTimeoutExpiredPayload,
+        "A decision exceeded its configured timeout window.",
+    ),
+    "run.decision.denied.v2": (
+        ds.DecisionAuthorityDeniedPayload,
+        "An actor was denied authority over a decision.",
+    ),
+    "mission.started.v2": (lc.MissionStartedPayload, "A Mission was started."),
+    "mission.closed.v2": (lc.MissionClosedPayload, "A Mission was closed."),
+    "mission.completed.v2": (lc.MissionCompletedPayload, "A Mission was completed."),
+    "mission.cancelled.v2": (lc.MissionCancelledPayload, "A Mission was cancelled."),
+    "mission.phase.entered.v2": (
+        lc.PhaseEnteredPayload,
+        "A Mission entered a phase (a phase is no step: the row moves no position).",
     ),
 }
 

@@ -1,0 +1,54 @@
+{
+  "class": "producer_row_legacy_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.run.decision.timeoutexpired.v2",
+  "base": "run.decision.timeoutexpired.v2",
+  "violation": "definition_missing",
+  "expected_error_path": "/payload",
+  "expected_keyword": "required",
+  "notes": "A stored DecisionTimeoutExpired line without definition was written for Events 12 (13.0.0, #402, #428).",
+  "input": {
+    "event_id": "01J0000000000000000000F032",
+    "row_version": 1,
+    "event_type": "DecisionTimeoutExpired",
+    "timestamp": "2026-01-01T00:00:00+00:00",
+    "payload": {
+      "run_id": "run-001",
+      "mission_id": "01J0000000000000000000MSN1",
+      "decision_id": "dec-001",
+      "step_id": "step-review",
+      "significance_score": {
+        "total": 11,
+        "band": "high"
+      },
+      "effective_band": "high",
+      "timeout_configured_seconds": 900,
+      "escalation_targets": [
+        {
+          "actor_type": "human",
+          "actor_id": "operator-1"
+        }
+      ],
+      "raci_snapshot": {
+        "step_id": "step-review",
+        "responsible": {
+          "actor_type": "llm",
+          "actor_id": "claude"
+        },
+        "accountable": {
+          "actor_type": "human",
+          "actor_id": "operator-1"
+        },
+        "consulted": [],
+        "informed": [],
+        "source": "inferred",
+        "inferred_rule": "default",
+        "override_reason": null
+      },
+      "actor": {
+        "actor_type": "service",
+        "actor_id": "runtime"
+      }
+    }
+  }
+}

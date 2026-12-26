@@ -1,14 +1,30 @@
 {
+  "$defs": {
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {}
+  },
   "$id": "spec-kitty-events/mission_started_payload",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Typed payload for MissionStarted events.\n\nHardened by F1-T1 (7.0.0, strict journal profile): ``extra=\"forbid\"``.\n``mission_slug`` is added *before* strictness (draft \u00a73.3 step 1) because\nthe live spec-kitty producer (``emitter.py`` ``emit_mission_started``)\nalways builds this payload and sets ``payload[\"mission_slug\"] = ...``\nwhen a slug is known \u2014 display/back-compat only, ``mission_id`` is the\nidentity (``emitter.py:11-22``).",
+  "description": "Typed payload for MissionStarted events.\n\nHardened by F1-T1 (7.0.0, strict journal profile): ``extra=\"forbid\"``.\n``mission_slug`` is added *before* strictness (draft \u00a73.3 step 1) because\nthe live spec-kitty producer (``emitter.py`` ``emit_mission_started``)\nalways builds this payload and sets ``payload[\"mission_slug\"] = ...``\nwhen a slug is known \u2014 display/back-compat only, ``mission_id`` is the\nidentity (``emitter.py:11-22``).\n\nSince 13.0.0 (#402, #428) the row names its Mission (``mission_id``, a ULID) and carries\n``definition``; a row without them was written for Events 12. It moves no Mission position.",
   "properties": {
     "actor": {
       "description": "Actor who started the mission",
       "minLength": 1,
       "title": "Actor",
       "type": "string"
+    },
+    "definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MissionDefinitionReference"
+        },
+        {
+          "$ref": "#/$defs/MissionDefinitionMarker"
+        }
+      ],
+      "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+      "title": "Definition"
     },
     "initial_phase": {
       "description": "First phase of the mission",
@@ -17,8 +33,9 @@
       "type": "string"
     },
     "mission_id": {
-      "description": "Mission identifier",
+      "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
       "minLength": 1,
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
       "title": "Mission Id",
       "type": "string"
     },
@@ -46,6 +63,7 @@
   "required": [
     "mission_id",
     "mission_type",
+    "definition",
     "initial_phase",
     "actor"
   ],

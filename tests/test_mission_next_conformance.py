@@ -82,7 +82,8 @@ class TestMissionCompletedAliasConformance:
     def test_lifecycle_mission_completed_still_works(self) -> None:
         """Ensure the existing lifecycle MissionCompleted mapping is preserved."""
         payload = {
-            "mission_id": "M001",
+            "mission_id": "01KTESTM1SS10N1D0000000000",
+            "definition": {"marker": "ungoverned"},
             "mission_type": "software-dev",
             "final_phase": "deliver",
             "actor": "user-1",

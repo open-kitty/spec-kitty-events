@@ -71,7 +71,8 @@ def _make_valid_gate_failed() -> Dict[str, Any]:
 def _make_valid_mission_started() -> Dict[str, Any]:
     """Create a valid MissionStartedPayload."""
     return {
-        "mission_id": "mission-001",
+        "mission_id": "01KTESTM1SS10N1D0000000000",
+        "definition": {"marker": "ungoverned"},
         "mission_type": "software-dev",
         "initial_phase": "planning",
         "actor": "test-agent",
@@ -81,7 +82,8 @@ def _make_valid_mission_started() -> Dict[str, Any]:
 def _make_valid_mission_completed() -> Dict[str, Any]:
     """Create a valid MissionCompletedPayload."""
     return {
-        "mission_id": "mission-001",
+        "mission_id": "01KTESTM1SS10N1D0000000000",
+        "definition": {"marker": "ungoverned"},
         "mission_type": "software-dev",
         "final_phase": "done",
         "actor": "test-agent",
@@ -91,7 +93,8 @@ def _make_valid_mission_completed() -> Dict[str, Any]:
 def _make_valid_mission_cancelled() -> Dict[str, Any]:
     """Create a valid MissionCancelledPayload."""
     return {
-        "mission_id": "mission-001",
+        "mission_id": "01KTESTM1SS10N1D0000000000",
+        "definition": {"marker": "ungoverned"},
         "reason": "Requirements changed",
         "actor": "test-agent",
     }
@@ -100,7 +103,8 @@ def _make_valid_mission_cancelled() -> Dict[str, Any]:
 def _make_valid_phase_entered() -> Dict[str, Any]:
     """Create a valid PhaseEnteredPayload."""
     return {
-        "mission_id": "mission-001",
+        "mission_id": "01KTESTM1SS10N1D0000000000",
+        "definition": {"marker": "ungoverned"},
         "phase_name": "implementation",
         "actor": "test-agent",
     }

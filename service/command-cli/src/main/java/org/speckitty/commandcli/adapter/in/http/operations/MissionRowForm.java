@@ -23,7 +23,10 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code composed/legacy/<type>.legacy.schema.json} of {@code spec_kitty_events/producer_contract}, the persisted line of each type (the
  * journal envelope of the six step-progression rows; the lifecycle envelope of {@code MissionCreated} and of the ten further rows of a
  * Mission's history, the scope widening of 26 December 2026, #427; the decision envelope of {@code DecisionPointOpened},
- * {@code DecisionPointResolved}, {@code DecisionPointDeferred} and {@code DecisionPointCanceled}, of the same widening), which the build copies into the classpath unchanged. The package is the one authoritative representation of these forms; nothing of them is restated here.
+ * {@code DecisionPointResolved}, {@code DecisionPointDeferred} and {@code DecisionPointCanceled}, of the same widening; and, brought into #428,
+ * the journal envelope of {@code SignificanceEvaluated}, {@code DecisionTimeoutExpired} and {@code DecisionAuthorityDenied} and the lifecycle
+ * envelope of {@code MissionStarted}, {@code MissionClosed}, {@code MissionCompleted}, {@code MissionCancelled} and {@code PhaseEntered}),
+ * which the build copies into the classpath unchanged. The package is the one authoritative representation of these forms; nothing of them is restated here.
  *
  * <p>The schemas use a small subset of JSON Schema 2020-12, and this reads exactly that subset: {@code type}, {@code const}, {@code enum},
  * {@code pattern}, {@code minLength}, {@code minimum}, {@code properties}, {@code required}, {@code additionalProperties} (false or a
@@ -67,7 +70,17 @@ final class MissionRowForm {
       Map.entry("DecisionPointOpened", "decision.opened.v2"),
       Map.entry("DecisionPointResolved", "decision.resolved.v2"),
       Map.entry("DecisionPointDeferred", "decision.deferred.v2"),
-      Map.entry("DecisionPointCanceled", "decision.canceled.v2"));
+      Map.entry("DecisionPointCanceled", "decision.canceled.v2"),
+      // the eight further Mission-scope rows brought into #428 (Operator ruling of 26 December 2026): three in the journal envelope, five in
+      // the lifecycle envelope; form checks only, none moves the position
+      Map.entry("SignificanceEvaluated", "run.significance.evaluated.v2"),
+      Map.entry("DecisionTimeoutExpired", "run.decision.timeoutexpired.v2"),
+      Map.entry("DecisionAuthorityDenied", "run.decision.denied.v2"),
+      Map.entry("MissionStarted", "mission.started.v2"),
+      Map.entry("MissionClosed", "mission.closed.v2"),
+      Map.entry("MissionCompleted", "mission.completed.v2"),
+      Map.entry("MissionCancelled", "mission.cancelled.v2"),
+      Map.entry("PhaseEntered", "mission.phase.entered.v2"));
 
   /** Where the build puts the package's persisted-row schemas in the classpath. */
   static final String RESOURCE_DIRECTORY = "spec_kitty_events/producer_contract/composed/legacy/";

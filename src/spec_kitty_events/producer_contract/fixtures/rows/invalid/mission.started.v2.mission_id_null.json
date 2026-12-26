@@ -1,0 +1,34 @@
+{
+  "class": "producer_row_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.mission.started.v2",
+  "base": "mission.started.v2",
+  "violation": "mission_id_null",
+  "expected_error_path": "/data/mission_id",
+  "expected_keyword": "type",
+  "notes": "A Mission-level row names its Mission: mission_id is never null (no project-scoped fallback).",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000T000",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.mission.started.v2",
+    "time": "2026-01-01T00:00:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:mission.started.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 33,
+    "nodeid": "0123456789ab",
+    "missionid": "01J0000000000000000000MSN1",
+    "data": {
+      "mission_id": null,
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
+      "mission_type": "software-dev",
+      "initial_phase": "specify",
+      "actor": "user-1",
+      "mission_slug": "041-reducer-unification"
+    }
+  }
+}

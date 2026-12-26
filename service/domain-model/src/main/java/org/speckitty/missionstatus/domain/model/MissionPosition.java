@@ -52,14 +52,17 @@ public record MissionPosition(State state, String step, String event, String eve
   /**
    * The {@code event_type}s of the Mission-level rows a Mission's ledger records (spec-kitty-events#402, 13.0.0): the six step-progression
    * rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope, and the further rows of a Mission's history: ten in
-   * the lifecycle envelope and four in the decision envelope (the scope widening of 26 December 2026, #427), in the package's {@code .v2}
-   * forms. A contract set: it encodes no lifecycle and no decision rule, none of the fourteen further rows moves the position, and adding a
-   * type is a contract change.
+   * the lifecycle envelope and four in the decision envelope (the scope widening of 26 December 2026, #427), and eight more brought into #428
+   * (Operator ruling of 26 December 2026): three in the journal envelope and five in the lifecycle envelope; 29 in all, in the package's
+   * {@code .v2} forms. A contract set: it encodes no lifecycle and no decision rule, none of the twenty-two further rows moves the position
+   * ({@code PhaseEntered} records a phase, not a step), and adding a type is a contract change.
    */
   public static final List<String> LEDGER_TYPES = List.of("MissionCreated", "MissionRunStarted", NEXT_STEP_ISSUED, "NextStepAutoCompleted",
       "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED, "SpecifyStarted", "SpecifyCompleted", "PlanStarted",
       "PlanCompleted", "TasksStarted", "TasksCompleted", "WPCreated", "ReviewerSelfApproval", "MissionReopened", "FollowUpRecorded",
-      "DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled");
+      "DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled", "SignificanceEvaluated",
+      "DecisionTimeoutExpired", "DecisionAuthorityDenied", "MissionStarted", "MissionClosed", "MissionCompleted", "MissionCancelled",
+      "PhaseEntered");
 
   /**
    * The Mission-level row types written in the decision envelope ({@code event_id}, {@code at}, {@code event_type}, {@code payload}): their

@@ -74,15 +74,30 @@ class MissionStartedPayload(BaseModel):
     always builds this payload and sets ``payload["mission_slug"] = ...``
     when a slug is known — display/back-compat only, ``mission_id`` is the
     identity (``emitter.py:11-22``).
+
+    Since 13.0.0 (#402, #428) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12. It moves no Mission position.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    mission_id: str = Field(..., min_length=1, description="Mission identifier")
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
     mission_type: str = Field(
         ...,
         min_length=1,
         description="Mission type (e.g., 'software-dev', 'research', 'plan')",
+    )
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
     )
     initial_phase: str = Field(..., min_length=1, description="First phase of the mission")
     actor: str = Field(..., min_length=1, description="Actor who started the mission")
@@ -157,11 +172,27 @@ class MissionClosedPayload(BaseModel):
     ``actor`` (8.0.0) mirrors ``MissionCreatedPayload.actor`` — the opaque
     identifier of whoever closed the mission — optional for the same
     back-compat reason.
+
+    Since 13.0.0 (#402, #428) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12. It moves no Mission position.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
     mission_slug: str = Field(..., min_length=1, description="Canonical mission slug")
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     mission_number: int = Field(..., ge=1, description="Canonical mission number")
     mission_type: str = Field(
         ..., min_length=1, description="Canonical mission workflow/template type"
@@ -174,16 +205,6 @@ class MissionClosedPayload(BaseModel):
             "(broadcast under the moment's ``actor`` key)"
         ),
     )
-    mission_id: Optional[str] = Field(
-        None,
-        min_length=1,
-        description=(
-            "Canonical machine-facing mission identity (ULID); optional, rides "
-            "alongside mission_slug so a consumer can join this moment against "
-            "PhaseEntered (whose frame ref is mission_id) for the same mission "
-            "aggregate (spec-kitty-events#69)"
-        ),
-    )
 
 
 class MissionCompletedPayload(BaseModel):
@@ -192,12 +213,27 @@ class MissionCompletedPayload(BaseModel):
     Hardened by F1-T1 (7.0.0, strict journal profile): ``extra="forbid"``;
     ``mission_slug`` added for the same reason as ``MissionStartedPayload``
     (live producer: ``emitter.py`` ``emit_mission_completed``).
+
+    Since 13.0.0 (#402, #428) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12. It moves no Mission position.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    mission_id: str = Field(..., min_length=1, description="Mission identifier")
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
     mission_type: str = Field(..., min_length=1, description="Mission type")
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     final_phase: str = Field(..., min_length=1, description="Last phase before completion")
     actor: str = Field(..., min_length=1, description="Actor who completed the mission")
     mission_slug: Optional[str] = Field(
@@ -213,11 +249,26 @@ class MissionCancelledPayload(BaseModel):
     Hardened by F1-T1 (7.0.0, strict journal profile): ``extra="forbid"``.
     No ``mission_slug`` field is added — no live producer exists in
     spec-kitty/src (grep, F1 draft §2.2).
+
+    Since 13.0.0 (#402, #428) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12. It moves no Mission position.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    mission_id: str = Field(..., min_length=1, description="Mission identifier")
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     reason: str = Field(..., min_length=1, description="Reason for cancellation (required)")
     actor: str = Field(..., min_length=1, description="Actor who cancelled the mission")
     cancelled_wp_ids: List[str] = Field(
@@ -331,11 +382,27 @@ class PhaseEnteredPayload(BaseModel):
     Hardened by F1-T1 (7.0.0, strict journal profile): ``extra="forbid"``;
     ``mission_slug`` added for the same reason as ``MissionStartedPayload``
     (live producer: ``emitter.py`` ``emit_phase_entered``).
+
+    Since 13.0.0 (#402, #428) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12. It moves no Mission position: a phase is not a
+    step (only ``NextStepIssued`` and ``MissionRunCompleted`` move it).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    mission_id: str = Field(..., min_length=1, description="Mission identifier")
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     phase_name: str = Field(..., min_length=1, description="Phase being entered")
     previous_phase: Optional[str] = Field(
         None, min_length=1, description="Phase being exited (None for initial)"

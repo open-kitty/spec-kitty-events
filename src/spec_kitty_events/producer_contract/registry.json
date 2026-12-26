@@ -1652,16 +1652,21 @@
       }
     },
     {
-      "type": "org.open-kitty.run.significance.evaluated.v1",
-      "name": "run.significance.evaluated.v1",
-      "dataschema": "urn:org.open-kitty:schema:run.significance.evaluated.v1",
-      "schema": "data/run.significance.evaluated.v1.schema.json",
+      "type": "org.open-kitty.run.significance.evaluated.v2",
+      "name": "run.significance.evaluated.v2",
+      "dataschema": "urn:org.open-kitty:schema:run.significance.evaluated.v2",
+      "schema": "data/run.significance.evaluated.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "SignificanceEvaluated"
+        "discriminator_value": "SignificanceEvaluated",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1675,21 +1680,31 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": null
     },
     {
-      "type": "org.open-kitty.run.decision.timeoutexpired.v1",
-      "name": "run.decision.timeoutexpired.v1",
-      "dataschema": "urn:org.open-kitty:schema:run.decision.timeoutexpired.v1",
-      "schema": "data/run.decision.timeoutexpired.v1.schema.json",
+      "type": "org.open-kitty.run.decision.timeoutexpired.v2",
+      "name": "run.decision.timeoutexpired.v2",
+      "dataschema": "urn:org.open-kitty:schema:run.decision.timeoutexpired.v2",
+      "schema": "data/run.decision.timeoutexpired.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "DecisionTimeoutExpired"
+        "discriminator_value": "DecisionTimeoutExpired",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1703,21 +1718,31 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": null
     },
     {
-      "type": "org.open-kitty.run.decision.denied.v1",
-      "name": "run.decision.denied.v1",
-      "dataschema": "urn:org.open-kitty:schema:run.decision.denied.v1",
-      "schema": "data/run.decision.denied.v1.schema.json",
+      "type": "org.open-kitty.run.decision.denied.v2",
+      "name": "run.decision.denied.v2",
+      "dataschema": "urn:org.open-kitty:schema:run.decision.denied.v2",
+      "schema": "data/run.decision.denied.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "DecisionAuthorityDenied"
+        "discriminator_value": "DecisionAuthorityDenied",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1731,6 +1756,11 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": null
@@ -2012,78 +2042,238 @@
       "transport": null
     },
     {
-      "type": "org.open-kitty.mission.started.v1",
-      "name": "mission.started.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.started.v1",
-      "schema": "data/mission.started.v1.schema.json",
+      "type": "org.open-kitty.mission.started.v2",
+      "name": "mission.started.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.started.v2",
+      "schema": "data/mission.started.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
-      "legacy": null,
-      "lifted": [],
+      "required_attributes": [
+        "missionid"
+      ],
+      "legacy": {
+        "shape": "lifecycle_envelope",
+        "discriminator_value": "MissionStarted",
+        "data_members": [
+          "idempotency_key"
+        ]
+      },
+      "lifted": [
+        {
+          "member": "event_id",
+          "attribute": "id"
+        },
+        {
+          "member": "timestamp",
+          "attribute": "time"
+        },
+        {
+          "member": "event_type",
+          "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
+        }
+      ],
       "transport": {
         "event_type": "MissionStarted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.completed.v1",
-      "name": "mission.completed.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.completed.v1",
-      "schema": "data/mission.completed.v1.schema.json",
+      "type": "org.open-kitty.mission.completed.v2",
+      "name": "mission.completed.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.completed.v2",
+      "schema": "data/mission.completed.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
-      "legacy": null,
-      "lifted": [],
+      "required_attributes": [
+        "missionid"
+      ],
+      "legacy": {
+        "shape": "lifecycle_envelope",
+        "discriminator_value": "MissionCompleted",
+        "data_members": [
+          "idempotency_key"
+        ]
+      },
+      "lifted": [
+        {
+          "member": "event_id",
+          "attribute": "id"
+        },
+        {
+          "member": "timestamp",
+          "attribute": "time"
+        },
+        {
+          "member": "event_type",
+          "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
+        }
+      ],
       "transport": {
         "event_type": "MissionCompleted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.cancelled.v1",
-      "name": "mission.cancelled.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.cancelled.v1",
-      "schema": "data/mission.cancelled.v1.schema.json",
+      "type": "org.open-kitty.mission.cancelled.v2",
+      "name": "mission.cancelled.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.cancelled.v2",
+      "schema": "data/mission.cancelled.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
-      "legacy": null,
-      "lifted": [],
+      "required_attributes": [
+        "missionid"
+      ],
+      "legacy": {
+        "shape": "lifecycle_envelope",
+        "discriminator_value": "MissionCancelled",
+        "data_members": [
+          "idempotency_key"
+        ]
+      },
+      "lifted": [
+        {
+          "member": "event_id",
+          "attribute": "id"
+        },
+        {
+          "member": "timestamp",
+          "attribute": "time"
+        },
+        {
+          "member": "event_type",
+          "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
+        }
+      ],
       "transport": {
         "event_type": "MissionCancelled",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.closed.v1",
-      "name": "mission.closed.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.closed.v1",
-      "schema": "data/mission.closed.v1.schema.json",
+      "type": "org.open-kitty.mission.closed.v2",
+      "name": "mission.closed.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.closed.v2",
+      "schema": "data/mission.closed.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
-      "legacy": null,
-      "lifted": [],
+      "required_attributes": [
+        "missionid"
+      ],
+      "legacy": {
+        "shape": "lifecycle_envelope",
+        "discriminator_value": "MissionClosed",
+        "data_members": [
+          "idempotency_key"
+        ]
+      },
+      "lifted": [
+        {
+          "member": "event_id",
+          "attribute": "id"
+        },
+        {
+          "member": "timestamp",
+          "attribute": "time"
+        },
+        {
+          "member": "event_type",
+          "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
+        }
+      ],
       "transport": {
         "event_type": "MissionClosed",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.phase.entered.v1",
-      "name": "mission.phase.entered.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.phase.entered.v1",
-      "schema": "data/mission.phase.entered.v1.schema.json",
+      "type": "org.open-kitty.mission.phase.entered.v2",
+      "name": "mission.phase.entered.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.phase.entered.v2",
+      "schema": "data/mission.phase.entered.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
-      "legacy": null,
-      "lifted": [],
+      "required_attributes": [
+        "missionid"
+      ],
+      "legacy": {
+        "shape": "lifecycle_envelope",
+        "discriminator_value": "PhaseEntered",
+        "data_members": [
+          "idempotency_key"
+        ]
+      },
+      "lifted": [
+        {
+          "member": "event_id",
+          "attribute": "id"
+        },
+        {
+          "member": "timestamp",
+          "attribute": "time"
+        },
+        {
+          "member": "event_type",
+          "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
+        }
+      ],
       "transport": {
         "event_type": "PhaseEntered",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {

@@ -184,18 +184,18 @@ consumer, as the versioning contract already says for new event types.
 - [Schema: decision.opened v2 (producer row)](/architecture/producer-row-schemas/decision.opened.v2/) — A planning-interview decision point was opened.
 - [Schema: decision.resolved v2 (producer row)](/architecture/producer-row-schemas/decision.resolved.v2/) — A planning-interview decision point was resolved (since #428 resolved only: a deferral or a cancellation is its own row).
 - [Schema: lane.transitioned v2 (producer row)](/architecture/producer-row-schemas/lane.transitioned.v2/) — Lane transition of a work package, recorded under the lifecycle definition it was made under (13.0.0, #382).
-- [Schema: mission.cancelled v1 (producer row)](/architecture/producer-row-schemas/mission.cancelled.v1/) — A Mission was cancelled.
-- [Schema: mission.closed v1 (producer row)](/architecture/producer-row-schemas/mission.closed.v1/) — A Mission was closed.
-- [Schema: mission.completed v1 (producer row)](/architecture/producer-row-schemas/mission.completed.v1/) — A Mission was completed.
+- [Schema: mission.cancelled v2 (producer row)](/architecture/producer-row-schemas/mission.cancelled.v2/) — A Mission was cancelled.
+- [Schema: mission.closed v2 (producer row)](/architecture/producer-row-schemas/mission.closed.v2/) — A Mission was closed.
+- [Schema: mission.completed v2 (producer row)](/architecture/producer-row-schemas/mission.completed.v2/) — A Mission was completed.
 - [Schema: mission.created v2 (producer row)](/architecture/producer-row-schemas/mission.created.v2/) — A Mission was created.
 - [Schema: mission.followup.recorded v2 (producer row)](/architecture/producer-row-schemas/mission.followup.recorded.v2/) — A follow-up commit or pull request was recorded against a Mission.
-- [Schema: mission.phase.entered v1 (producer row)](/architecture/producer-row-schemas/mission.phase.entered.v1/) — A Mission entered a phase.
+- [Schema: mission.phase.entered v2 (producer row)](/architecture/producer-row-schemas/mission.phase.entered.v2/) — A Mission entered a phase (a phase is no step: the row moves no position).
 - [Schema: mission.plan.completed v2 (producer row)](/architecture/producer-row-schemas/mission.plan.completed.v2/) — The plan phase of a Mission completed.
 - [Schema: mission.plan.started v2 (producer row)](/architecture/producer-row-schemas/mission.plan.started.v2/) — The plan phase of a Mission started.
 - [Schema: mission.reopened v2 (producer row)](/architecture/producer-row-schemas/mission.reopened.v2/) — A merged or closed Mission was returned to an actionable state.
 - [Schema: mission.specify.completed v2 (producer row)](/architecture/producer-row-schemas/mission.specify.completed.v2/) — The specify phase of a Mission completed.
 - [Schema: mission.specify.started v2 (producer row)](/architecture/producer-row-schemas/mission.specify.started.v2/) — The specify phase of a Mission started.
-- [Schema: mission.started v1 (producer row)](/architecture/producer-row-schemas/mission.started.v1/) — A Mission was started.
+- [Schema: mission.started v2 (producer row)](/architecture/producer-row-schemas/mission.started.v2/) — A Mission was started.
 - [Schema: mission.tasks.completed v2 (producer row)](/architecture/producer-row-schemas/mission.tasks.completed.v2/) — The tasks phase of a Mission completed.
 - [Schema: mission.tasks.started v2 (producer row)](/architecture/producer-row-schemas/mission.tasks.started.v2/) — The tasks phase of a Mission started.
 - [Schema: producer envelope (read profile)](/architecture/producer-row-schemas/producer-envelope-read/) — Attribute rules for a CloudEvents row as a reader may meet it, including the upcast form of a legacy row (ADR 0001, read profile): the id may be a normalized legacy UUID
@@ -206,10 +206,10 @@ consumer, as the versioning contract already says for new event types.
 - [Schema: retrospective.skipped v1 (producer row)](/architecture/producer-row-schemas/retrospective.skipped.v1/) — The strict retrospective gate was bypassed.
 - [Schema: run.completed v2 (producer row)](/architecture/producer-row-schemas/run.completed.v2/) — A mission run completed: the final move of the Mission, from from_step to no step.
 - [Schema: run.decision.answered v2 (producer row)](/architecture/producer-row-schemas/run.decision.answered.v2/) — A requested decision was answered.
-- [Schema: run.decision.denied v1 (producer row)](/architecture/producer-row-schemas/run.decision.denied.v1/) — An actor was denied authority over a decision.
+- [Schema: run.decision.denied v2 (producer row)](/architecture/producer-row-schemas/run.decision.denied.v2/) — An actor was denied authority over a decision.
 - [Schema: run.decision.requested v2 (producer row)](/architecture/producer-row-schemas/run.decision.requested.v2/) — A run requested decision input.
-- [Schema: run.decision.timeoutexpired v1 (producer row)](/architecture/producer-row-schemas/run.decision.timeoutexpired.v1/) — A decision's timeout expired without an answer and was escalated.
-- [Schema: run.significance.evaluated v1 (producer row)](/architecture/producer-row-schemas/run.significance.evaluated.v1/) — The significance of a decision was scored and routed.
+- [Schema: run.decision.timeoutexpired v2 (producer row)](/architecture/producer-row-schemas/run.decision.timeoutexpired.v2/) — A decision exceeded its configured timeout window.
+- [Schema: run.significance.evaluated v2 (producer row)](/architecture/producer-row-schemas/run.significance.evaluated.v2/) — The significance of a decision was scored and routed.
 - [Schema: run.started v2 (producer row)](/architecture/producer-row-schemas/run.started.v2/) — A mission run started.
 - [Schema: run.step.autocompleted v2 (producer row)](/architecture/producer-row-schemas/run.step.autocompleted.v2/) — The runtime auto-completed a step.
 - [Schema: run.step.issued v2 (producer row)](/architecture/producer-row-schemas/run.step.issued.v2/) — The runtime issued a step: a move of the Mission from from_step to step_id.

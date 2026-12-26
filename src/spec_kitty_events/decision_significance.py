@@ -20,6 +20,15 @@ Deliberate differences from the producer (operator rulings) — three narrowings
 * T1: ``DecisionTimeoutExpired.effective_band`` is ``Literal["medium", "high"]``
   — never ``"low"``, because a low-significance decision auto-proceeds and so
   never times out.
+
+``DecisionAuthorityDenied`` (an actor was denied authority over a decision) has had a
+row type since the producer contract (``run.decision.denied``); its model here states that
+form, so its data schema is derived from it as the other two are.
+
+Since 13.0.0 (#402, #428) the three are Mission-level rows of the run journal
+(``run.significance.evaluated.v2``, ``run.decision.timeoutexpired.v2``,
+``run.decision.denied.v2``): each names its Mission (``mission_id``, a ULID) and carries
+``definition``; a row without them was written for Events 12. None moves a Mission position.
 """
 
 from __future__ import annotations
@@ -28,8 +37,11 @@ from typing import Any, Dict, Final, FrozenSet, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from spec_kitty_events.definition_reference import MISSION_ID_PATTERN, MissionDefinition
+
 SIGNIFICANCE_EVALUATED: str = "SignificanceEvaluated"
 DECISION_TIMEOUT_EXPIRED: str = "DecisionTimeoutExpired"
+DECISION_AUTHORITY_DENIED: str = "DecisionAuthorityDenied"
 
 DECISION_SIGNIFICANCE_EVENT_TYPES: FrozenSet[str] = frozenset(
     {SIGNIFICANCE_EVALUATED, DECISION_TIMEOUT_EXPIRED}
@@ -92,6 +104,19 @@ class SignificanceEvaluatedPayload(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     run_id: str = Field(..., min_length=1)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (13.0.0, #402)"
+        ),
+    )
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     decision_id: str = Field(..., min_length=1)
     step_id: str = Field(..., min_length=1)
     significance_score: Dict[str, Any]
@@ -106,19 +131,67 @@ class DecisionTimeoutExpiredPayload(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     run_id: str = Field(..., min_length=1)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (13.0.0, #402)"
+        ),
+    )
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
     decision_id: str = Field(..., min_length=1)
     step_id: str = Field(..., min_length=1)
     significance_score: Dict[str, Any]
     effective_band: Literal["medium", "high"]  # never "low": low auto-proceeds
-    timeout_configured_seconds: int = Field(..., gt=0)
+    # ge=1, not gt=0: the same integers, stated as the minimum the persisted-row reader checks
+    timeout_configured_seconds: int = Field(..., ge=1)
     escalation_targets: Tuple[RaciRoleBinding, ...] = ()
     raci_snapshot: ResolvedRaciSnapshot
     actor: RaciRoleBinding
 
 
+class DecisionAuthorityDeniedPayload(BaseModel):
+    """An actor was denied authority over a decision (``run.decision.denied.v2``).
+
+    The members are those of the type's ``.v1`` data schema, unchanged; ``rationale_linkage``
+    is required and may be null, ``raci_source`` and ``override_reason`` are optional.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    run_id: str = Field(..., min_length=1)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (13.0.0, #402)"
+        ),
+    )
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
+    decision_id: str = Field(..., min_length=1)
+    actor_type: Literal["human", "llm", "service"]
+    actor_id: str = Field(..., min_length=1)
+    authority_role: str = Field(..., min_length=1)
+    rationale_linkage: Optional[str]
+    reason: str = Field(..., min_length=1)
+    raci_source: Optional[str] = None
+    override_reason: Optional[str] = None
+
+
 __all__ = [
     "SIGNIFICANCE_EVALUATED",
     "DECISION_TIMEOUT_EXPIRED",
+    "DECISION_AUTHORITY_DENIED",
     "DECISION_SIGNIFICANCE_EVENT_TYPES",
     "HUMAN_IN_CHARGE_ACTOR_ID",
     "UNKNOWN_ACTOR_ID",
@@ -126,4 +199,5 @@ __all__ = [
     "ResolvedRaciSnapshot",
     "SignificanceEvaluatedPayload",
     "DecisionTimeoutExpiredPayload",
+    "DecisionAuthorityDeniedPayload",
 ]
