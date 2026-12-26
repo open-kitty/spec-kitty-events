@@ -4,8 +4,9 @@ description: >-
   WriteRefusalCode and the status that code fixes. A TRANSITION_REJECTED refusal also carries
   type, the WriteRefusalReason URN of record continuity; every other refusal omits type
   (about:blank). The body never echoes the
-  bearer token, a host path or row content; a stale_from_step refusal names, in detail, the
-  position the Mission's ledger records, which is the ledger's and not the request's. A refused batch
+  bearer token, a host path or row content; a stale_from_step refusal does not name the position
+  the Mission's ledger records (the client re-reads missionPosition), and a LEDGER_UNPARSEABLE
+  refusal does not echo the line it could not read. A refused batch
   names the unit that failed in instance, as the JSON pointer #/units/<index> of the request, and a
   refused Mission-level write the row, as #/rows/<index>. Consumers branch on code,
   never on title.
@@ -30,6 +31,18 @@ allOf:
       properties:
         code:
           const: EVENTS_12_LOG
+    then:
+      required:
+        - status
+      properties:
+        status:
+          const: 409
+  - if:
+      required:
+        - code
+      properties:
+        code:
+          const: LEDGER_UNPARSEABLE
     then:
       required:
         - status

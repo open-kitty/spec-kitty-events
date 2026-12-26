@@ -20,10 +20,14 @@ public final class Authority {
   }
 
   /**
-   * Judges the new rows of a write to the Mission's own ledger (spec-kitty-events#402), made at {@code now}: the Mission is the subject,
-   * held by {@link MissionContinuity}; {@code expectedPreviousEventId} is the optional expected tail (null: not checked).
+   * Judges the new rows of a write to the own ledger of the Mission {@code missionId} (spec-kitty-events#402), made at {@code now}: the
+   * Mission is the subject, held by {@link MissionContinuity}; {@code expectedPreviousEventId} is the optional expected tail (null: not
+   * checked).
+   *
+   * @throws UnreadableMissionLedger when the ledger holds a line that is no Mission-level row of the Mission
    */
-  public Judgement judgeMission(List<LogLine> log, List<Map<String, Object>> rows, String expectedPreviousEventId, Instant now) {
-    return MissionContinuity.judge(log, rows, expectedPreviousEventId, now);
+  public Judgement judgeMission(List<LogLine> log, List<Map<String, Object>> rows, String expectedPreviousEventId, String missionId,
+      Instant now) {
+    return MissionContinuity.judge(log, rows, expectedPreviousEventId, missionId, now);
   }
 }

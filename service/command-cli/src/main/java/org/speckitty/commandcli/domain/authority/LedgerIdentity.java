@@ -1,6 +1,7 @@
 package org.speckitty.commandcli.domain.authority;
 
 import java.util.List;
+import org.speckitty.missionstatus.domain.model.MissionLedgerLine;
 
 /**
  * Whether a ledger is the named Mission's, from its own rows (spec-kitty-events#404, Operator ruling of 25 December 2026, "From the
@@ -30,14 +31,11 @@ public final class LedgerIdentity {
 
   /**
    * As {@link #holdsAnotherMission}, for a Mission's own ledger (spec-kitty-events#402): a Mission-level row names its Mission in its
-   * {@code payload}'s {@code mission_id}.
+   * {@code payload}'s {@code mission_id}, by the rule both services apply to the ledger ({@link MissionLedgerLine}).
    */
   public static boolean holdsAnotherMissionLevel(List<LogLine> lines, String missionId) {
     for (LogLine line : lines) {
-      if (line instanceof LogLine.Value value
-          && value.row().get("payload") instanceof java.util.Map<?, ?> payload
-          && payload.get("mission_id") instanceof String recorded
-          && !recorded.equals(missionId)) {
+      if (line instanceof LogLine.Value value && MissionLedgerLine.of(value.row(), missionId) == MissionLedgerLine.Verdict.OTHER_MISSION) {
         return true;
       }
     }

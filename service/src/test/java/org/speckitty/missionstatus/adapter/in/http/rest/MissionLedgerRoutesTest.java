@@ -104,6 +104,38 @@ class MissionLedgerRoutesTest {
     }
   }
 
+  /**
+   * One rule with the write service (MissionLedgerLine): a complete line that is no Mission-level row of the Mission, an empty object or a
+   * row of any other event_type included, refuses the history and serves no position, as the write service refuses to append to it
+   * (LEDGER_UNPARSEABLE).
+   */
+  @Test
+  void aLineOfNoMissionLevelTypeIsNoRowOfTheLedger() throws IOException {
+    for (String bad : List.of("{}\n", journal("01J0000000000000000000G009", "Foo", ""), "[1]\n",
+        journal("01J0000000000000000000G009", "NextStepIssued", ", \"step_id\": \"report\""))) {
+      FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+      write(missionLedger(built, GAMMA), issued("01J0000000000000000000G003", null, "assess") + bad);
+      try (HttpHarness server = HttpHarness.start(built)) {
+        assertThat(overview(server, GAMMA).get("missionPosition").isNull()).as(bad).isTrue();
+        assertThat(built.handles().diagnostics()).as(bad).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.LEDGER_UNPARSEABLE);
+        RouteSupport.assertProblem(server.get("/api/v1/missions/" + GAMMA + "/history"), 500, "ledger_unparseable", built);
+      }
+    }
+  }
+
+  /** A row of another Mission in the Mission's own ledger: as the write service, the reader takes it for no ledger of this Mission. */
+  @Test
+  void aRowOfAnotherMissionIsNoRowOfThisMissionsLedger() throws IOException {
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+    write(missionLedger(built, GAMMA), issued("01J0000000000000000000G003", null, "assess")
+        + answered("01J0000000000000000000G004").replace(GAMMA, Rows.ALPHA_ID));
+    try (HttpHarness server = HttpHarness.start(built)) {
+      assertThat(overview(server, GAMMA).get("missionPosition").isNull()).isTrue();
+      assertThat(built.handles().diagnostics()).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.MISSION_ID_MISMATCH);
+      assertThat(server.get("/api/v1/missions/" + GAMMA + "/history").status()).isEqualTo(404);
+    }
+  }
+
   private static JsonNode overview(HttpHarness server, String missionId) {
     HttpHarness.Response response = server.get("/api/v1/missions/" + missionId);
     assertThat(response.status()).as(new String(response.body(), StandardCharsets.UTF_8)).isEqualTo(200);

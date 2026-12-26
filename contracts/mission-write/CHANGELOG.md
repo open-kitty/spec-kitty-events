@@ -23,9 +23,15 @@ the work-package routes, which keep refusing Mission-level rows:
   `REQUEST_MALFORMED`. The payload's `mission_id` (and `MissionCreated`'s `aggregate_id`) must be the
   path's; the `timestamp` is gated as a transition row's `at`.
 - **`WriteRefusalReason` gains `stale_from_step`** (a `NextStepIssued` or `MissionRunCompleted` whose
-  `from_step` is not the Mission's recorded position; the detail names that position) **and
-  `stale_previous_event`** (an `expectedPreviousEventId` that is not the ledger's last `event_id`), both
-  under `TRANSITION_REJECTED` (409).
+  `from_step` is not the Mission's recorded position; the detail is fixed text and names no step, so the
+  client re-reads `missionPosition`) **and `stale_previous_event`** (an `expectedPreviousEventId` that is not
+  the ledger's last `event_id`), both under `TRANSITION_REJECTED` (409). The reason enum is shared by every
+  route (`WriteRefusalReason`, the `WriteRefusal.type` URNs): **a generated client's enum gains the two values**.
+- **`WriteRefusalCode` gains `LEDGER_UNPARSEABLE` (409, protocol-only):** the Mission's own ledger holds a
+  complete line that is no Mission-level row of the Mission (not JSON, `{}`, a row of another `event_type`,
+  without its Mission, or an unreadable move). Nothing is written, and the detail echoes no line. The read
+  service refuses the same ledger by the same rule (`ledger_unparseable`). It was a bare `500
+  STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`; **a generated client's code enum gains the value**.
 
 ### The service mints `event_id`; retries name an `Idempotency-Key` (#418)
 

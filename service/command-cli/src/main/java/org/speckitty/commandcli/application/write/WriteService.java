@@ -18,6 +18,7 @@ import org.speckitty.commandcli.domain.authority.Judgement;
 import org.speckitty.commandcli.domain.authority.LedgerIdentity;
 import org.speckitty.commandcli.domain.authority.Refusal;
 import org.speckitty.commandcli.domain.authority.UnitInput;
+import org.speckitty.commandcli.domain.authority.UnreadableMissionLedger;
 import org.speckitty.commandcli.domain.authority.UnreducibleLog;
 import org.speckitty.commandcli.domain.authority.WriteFold;
 import org.speckitty.commandcli.domain.service.RefusalCode;
@@ -226,15 +227,16 @@ public final class WriteService {
     LedgerAppend.Unit unit = ((LedgerAppend.Fresh) plan).units().getFirst();
     Judgement judgement;
     try {
-      judgement = authority.judgeMission(log.values(), unit.rows(), request.expectedPreviousEventId(), clock.instant());
-    } catch (UnreducibleLog exception) {
-      return refused(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, PERSISTENCE_DETAIL, null);
+      judgement = authority.judgeMission(log.values(), unit.rows(), request.expectedPreviousEventId(), request.missionId(), clock.instant());
+    } catch (UnreadableMissionLedger exception) {
+      // a complete line that is no row of the Mission: the same rule the read service refuses it by (ledger_unparseable)
+      return refused(RefusalCode.LEDGER_UNPARSEABLE, UnreadableMissionLedger.DETAIL, null);
     }
     if (judgement instanceof Judgement.Refused refused) {
       Refusal refusal = refused.refusal();
       return new WriteOutcome.Refused(refusal.code(), refusal.reason(), refusal.detail(), refusal.unitIndex());
     }
-    int unreadable = AppendVerifier.firstUnreadableMissionRow(codec, log, unit);
+    int unreadable = AppendVerifier.firstUnreadableMissionRow(codec, log, unit, request.missionId());
     if (unreadable >= 0) return refused(RefusalCode.REQUEST_MALFORMED, UNREADABLE_DETAIL, unreadable);
     appendNewUnits(appendAndSync, List.of(unit));
     return acknowledged(request, List.of(unit));

@@ -23,14 +23,19 @@ post:
     December 2026). An ended position still counts as the step it ended from, with no reserved value.
     Within one write each move is checked against the position the write's earlier moves leave. Every
     other row has no continuity. Otherwise the write is TRANSITION_REJECTED (409) with reason
-    stale_from_step, and its detail names the recorded position; the caller re-reads the Mission and
-    decides again. The service knows no step graph, terminal set or legal move: a back-edge and a move
+    stale_from_step; its detail is fixed text and names no step, and the caller re-reads the Mission's
+    missionPosition and decides again. The service knows no step graph, terminal set or legal move: a back-edge and a move
     after the end are recorded when they name the recorded position. With expectedPreviousEventId the
     write is also refused (409, stale_previous_event) unless that is the event_id of the last row of
     the Mission's ledger; without it the tail is not checked. The service mints every row's event_id;
     an optional Idempotency-Key makes a retry answer with the first write's acknowledgement instead of
     appending again (spec-kitty-events#418, see the parameter), and is stored as every row's
-    idempotency_key. A refused row is named in instance as #/rows/<index>. The service runs no git and
+    idempotency_key; a key is scoped to one ledger, so this route and the work-package routes never
+    replay each other's writes. The ledger is read by the rule the read service applies to it: a
+    complete line that is no Mission-level row of the Mission refuses the write (LEDGER_UNPARSEABLE,
+    409) and a row of another Mission is MISSION_NOT_FOUND (404); an unterminated last line is a torn
+    tail (500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, nothing written), which the status-log
+    repair with ledger mission completes or quarantines. A refused row is named in instance as #/rows/<index>. The service runs no git and
     commits nothing.
   tags:
     - Missions

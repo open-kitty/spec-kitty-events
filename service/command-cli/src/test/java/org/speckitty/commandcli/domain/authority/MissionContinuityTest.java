@@ -22,19 +22,20 @@ class MissionContinuityTest {
 
   private static final Instant NOW = Instant.parse("2026-12-25T22:00:00Z");
   private static final String AT = "2026-12-25T21:00:00+00:00";
+  private static final String MISSION = "01J0000000000000000000MSN1";
 
   @Test
   void aFirstMoveNamesNoStepAndANamedFirstMoveIsStale() {
     assertThat(judge(List.of(), List.of(issued(null, "assess")))).isInstanceOf(Judgement.Accepted.class);
-    assertStale(judge(List.of(), List.of(issued("assess", "report"))), 0, "Recorded position: none.");
+    assertStale(judge(List.of(), List.of(issued("assess", "report"))), 0);
   }
 
   @Test
   void aMoveMustNameTheRecordedStepAndANullFromStepIsStaleOnceAStepIsHeld() {
     List<LogLine> log = log(issued(null, "assess"));
     assertThat(judge(log, List.of(issued("assess", "report")))).isInstanceOf(Judgement.Accepted.class);
-    assertStale(judge(log, List.of(issued("specify", "report"))), 0, "Recorded position: at \"assess\".");
-    assertStale(judge(log, List.of(issued(null, "report"))), 0, "Recorded position: at \"assess\".");
+    assertStale(judge(log, List.of(issued("specify", "report"))), 0);
+    assertStale(judge(log, List.of(issued(null, "report"))), 0);
   }
 
   @Test
@@ -46,17 +47,17 @@ class MissionContinuityTest {
   @Test
   void anEndedPositionCountsAsTheStepItEndedFromWithNoReservedValue() {
     List<LogLine> log = log(issued(null, "assess"), completed("assess"));
-    assertThat(MissionContinuity.held(log)).contains(new MissionPosition(MissionPosition.State.ENDED, "assess", "next", "02", AT));
+    assertThat(MissionContinuity.held(log, MISSION)).contains(new MissionPosition(MissionPosition.State.ENDED, "assess", "next", "02", AT));
     assertThat(judge(log, List.of(issued("assess", "report")))).isInstanceOf(Judgement.Accepted.class);
-    assertStale(judge(log, List.of(issued("report", "assess"))), 0, "Recorded position: ended from \"assess\".");
-    assertStale(judge(log, List.of(completed("report"))), 0, "Recorded position: ended from \"assess\".");
+    assertStale(judge(log, List.of(issued("report", "assess"))), 0);
+    assertStale(judge(log, List.of(completed("report"))), 0);
   }
 
   @Test
   void anEndNamesTheHeldStepToo() {
     List<LogLine> log = log(issued(null, "assess"));
     assertThat(judge(log, List.of(completed("assess")))).isInstanceOf(Judgement.Accepted.class);
-    assertStale(judge(log, List.of(completed(null))), 0, "Recorded position: at \"assess\".");
+    assertStale(judge(log, List.of(completed("report"))), 0);
   }
 
   @Test
@@ -65,7 +66,7 @@ class MissionContinuityTest {
         completed("report"));
     assertThat(judge(List.of(), advance)).isInstanceOf(Judgement.Accepted.class);
     // the second move names the position before the first: stale against the position the first left
-    assertStale(judge(List.of(), List.of(issued(null, "assess"), issued(null, "report"))), 1, "Recorded position: at \"assess\".");
+    assertStale(judge(List.of(), List.of(issued(null, "assess"), issued(null, "report"))), 1);
   }
 
   @Test
@@ -77,12 +78,12 @@ class MissionContinuityTest {
   @Test
   void theExpectedTailIsCheckedOnlyWhenNamed() {
     List<LogLine> log = log(issued(null, "assess"));
-    assertThat(MissionContinuity.judge(log, List.of(answered()), "01", NOW)).isInstanceOf(Judgement.Accepted.class);
-    assertThat(MissionContinuity.judge(log, List.of(answered()), null, NOW)).isInstanceOf(Judgement.Accepted.class);
-    Judgement stale = MissionContinuity.judge(log, List.of(answered()), "02", NOW);
+    assertThat(MissionContinuity.judge(log, List.of(answered()), "01", MISSION, NOW)).isInstanceOf(Judgement.Accepted.class);
+    assertThat(MissionContinuity.judge(log, List.of(answered()), null, MISSION, NOW)).isInstanceOf(Judgement.Accepted.class);
+    Judgement stale = MissionContinuity.judge(log, List.of(answered()), "02", MISSION, NOW);
     assertThat(((Judgement.Refused) stale).refusal().reason()).isEqualTo(RefusalReason.STALE_PREVIOUS_EVENT);
     assertThat(((Judgement.Refused) stale).refusal().code()).isEqualTo(RefusalCode.TRANSITION_REJECTED);
-    assertThat(((Judgement.Refused) MissionContinuity.judge(List.of(), List.of(answered()), "01", NOW)).refusal().reason())
+    assertThat(((Judgement.Refused) MissionContinuity.judge(List.of(), List.of(answered()), "01", MISSION, NOW)).refusal().reason())
         .isEqualTo(RefusalReason.STALE_PREVIOUS_EVENT);
   }
 
@@ -99,25 +100,49 @@ class MissionContinuityTest {
   }
 
   @Test
-  void aLedgerThatCannotBeReadIsUnreducible() {
-    assertThatThrownBy(() -> MissionContinuity.held(List.of(new LogLine.Unparseable()))).isInstanceOf(UnreducibleLog.class);
+  void anEndFromNoStepIsNoMoveEvenAsTheFirstOne() {
+    // the form refuses it at the edge (Operator ruling of 26 December 2026); the authority does too, by its index, never a 500
+    Judgement judged = judge(List.of(), List.of(answered(), completed(null)));
+    assertThat(((Judgement.Refused) judged).refusal().code()).isEqualTo(RefusalCode.REQUEST_MALFORMED);
+    assertThat(((Judgement.Refused) judged).refusal().unitIndex()).isEqualTo(1);
+  }
+
+  /** The one rule of a Mission-ledger line (MissionLedgerLine), as the read service applies it: anything but a row of the Mission is refused. */
+  @Test
+  void aLedgerLineThatIsNoRowOfTheMissionMakesTheLedgerUnreadable() {
     Map<String, Object> noFrom = issued(null, "assess");
     payload(noFrom).remove("from_step");
-    assertThatThrownBy(() -> MissionContinuity.held(log(noFrom))).isInstanceOf(UnreducibleLog.class);
-    assertThat(MissionContinuity.held(List.of(new LogLine.Blank()))).isEmpty();
+    Map<String, Object> foo = journal("Foo");
+    Map<String, Object> noMission = answered();
+    payload(noMission).remove("mission_id");
+    Map<String, Object> otherMission = answered();
+    payload(otherMission).put("mission_id", "01J0000000000000000000MSN2");
+    Map<String, Object> endedFromNone = completed(null);
+    List<List<LogLine>> unreadable = List.of(List.of(new LogLine.Unparseable()), log(noFrom), log(foo), List.of(new LogLine.Value(Map.of())),
+        log(noMission), log(otherMission), log(endedFromNone));
+    for (List<LogLine> log : unreadable) {
+      assertThatThrownBy(() -> MissionContinuity.held(log, MISSION)).as(log.toString()).isInstanceOf(UnreadableMissionLedger.class);
+      assertThatThrownBy(() -> judge(log, List.of(answered()))).as(log.toString()).isInstanceOf(UnreadableMissionLedger.class);
+    }
+    // the controls: blank lines and the rows of the Mission are read
+    assertThat(MissionContinuity.held(List.of(new LogLine.Blank()), MISSION)).isEmpty();
+    assertThat(MissionContinuity.held(log(answered(), issued(null, "assess")), MISSION)).map(MissionPosition::step).contains("assess");
+    assertThat(LedgerIdentity.holdsAnotherMissionLevel(log(otherMission), MISSION)).isTrue();
+    assertThat(LedgerIdentity.holdsAnotherMissionLevel(log(foo, noMission), MISSION)).isFalse();
   }
 
   private static Judgement judge(List<LogLine> log, List<Map<String, Object>> rows) {
-    return new Authority().judgeMission(log, rows, null, NOW);
+    return new Authority().judgeMission(log, rows, null, MISSION, NOW);
   }
 
-  private static void assertStale(Judgement judgement, int index, String position) {
+  /** A stale move, named by its index; the detail is fixed text and echoes no step of the ledger (WriteRefusal: no row content). */
+  private static void assertStale(Judgement judgement, int index) {
     assertThat(judgement).isInstanceOf(Judgement.Refused.class);
     Refusal refusal = ((Judgement.Refused) judgement).refusal();
     assertThat(refusal.reason()).isEqualTo(RefusalReason.STALE_FROM_STEP);
     assertThat(refusal.code()).isEqualTo(RefusalCode.TRANSITION_REJECTED);
     assertThat(refusal.unitIndex()).isEqualTo(index);
-    assertThat(refusal.detail()).endsWith(position);
+    assertThat(refusal.detail()).isEqualTo(MissionContinuity.STALE_FROM_STEP_MESSAGE).doesNotContain("assess").doesNotContain("report");
   }
 
   private static List<LogLine> log(Map<String, Object>... rows) {
@@ -170,7 +195,9 @@ class MissionContinuityTest {
     row.put("row_version", 1);
     row.put("event_type", type);
     row.put("timestamp", AT);
-    row.put("payload", new LinkedHashMap<String, Object>());
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("mission_id", MISSION);
+    row.put("payload", payload);
     return row;
   }
 

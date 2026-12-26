@@ -32,16 +32,16 @@ final class AppendVerifier {
 
   /**
    * The index of the first row of a Mission-level unit (spec-kitty-events#402) the service could not read back, or -1: every row must decode
-   * to one row, and the Mission's ledger followed by them must still give the Mission's position.
+   * to one row of the Mission ({@code MissionLedgerLine}), and the Mission's ledger followed by them must still give its position.
    */
-  static int firstUnreadableMissionRow(RowCodec codec, RowCodec.DecodedLog log, LedgerAppend.Unit unit) {
+  static int firstUnreadableMissionRow(RowCodec codec, RowCodec.DecodedLog log, LedgerAppend.Unit unit, String missionId) {
     List<LogLine> lines = new ArrayList<>(log.values());
     for (int index = 0; index < unit.encodedRows().size(); index++) {
       List<LogLine> row = decodeRows(codec, new LedgerAppend.Unit(index, null, List.of(), List.of(unit.encodedRows().get(index))));
       if (row == null) return index;
       lines.addAll(row);
       try {
-        MissionContinuity.held(lines);
+        MissionContinuity.held(lines, missionId);
       } catch (UnreducibleLog unreadable) {
         return index;
       }

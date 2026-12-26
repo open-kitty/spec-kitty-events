@@ -18,6 +18,14 @@ Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of 
   work-package state is read for it.
 - **`GET /missions/{missionId}/history`** serves the Mission ledger's rows after the status log's Mission-level
   rows, as recorded and in ledger order.
+- **One rule for a line of the Mission's own ledger, with the write service** (`MissionLedgerLine` of
+  `domain-model`): a row is exactly one of the seven Mission-level `.v2` types, with a text `event_id` and a
+  `payload` naming the Mission, whose move (if it moves the position) can be read. Any other complete line
+  (not JSON, `{}`, a row of another `event_type`) refuses the history (`500 ledger_unparseable`) and serves no
+  `missionPosition` (null, with the diagnostic), as the write service refuses to append to it
+  (`LEDGER_UNPARSEABLE`); a row naming another Mission makes the history not found (404) and the position null,
+  with `mission_id_mismatch`, as the write service answers `MISSION_NOT_FOUND`. An unterminated last line is
+  not yet written.
 - **A Mission is a storage folder that holds either ledger:** one recorded only through its own ledger is
   listed and served, its status log read as empty.
 - **Not yet:** `GET /events` does not carry the Mission ledger's rows. A stream cursor is a position in one

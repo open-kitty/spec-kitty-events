@@ -35,6 +35,7 @@ import org.speckitty.missionstatus.domain.model.LineKind;
 import org.speckitty.missionstatus.domain.model.MalformedReason;
 import org.speckitty.missionstatus.domain.model.MissionEvent;
 import org.speckitty.missionstatus.domain.model.MissionId;
+import org.speckitty.missionstatus.domain.model.MissionLedgerLine;
 import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.TailClassification;
@@ -255,9 +256,11 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   }
 
   /**
-   * The rows of the Mission's own ledger (spec-kitty-events#402), as recorded and in ledger order. It is refused as the status log is: a line
-   * that is no Mission-level row ({@code ledger_unparseable}), or a ledger that cannot be read; an unterminated last line is not yet written
-   * and is not served. A Mission with no own ledger has none.
+   * The rows of the Mission's own ledger (spec-kitty-events#402), as recorded and in ledger order. Each line is judged by the rule the write
+   * service applies to the same ledger ({@link MissionLedgerLine}): a line that is no Mission-level row of the Mission refuses the read
+   * ({@code ledger_unparseable}, as the write service refuses to append to it), a row naming another Mission makes the Mission's history not
+   * found ({@code mission_id_mismatch}, as the write service answers {@code MISSION_NOT_FOUND}), and a ledger that cannot be read is refused;
+   * an unterminated last line is not yet written and is not served. A Mission with no own ledger has none.
    */
   private List<MissionEvent> missionLedgerRows(Resolved resolved) {
     LedgerRead read;
@@ -272,13 +275,25 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     }
     List<MissionEvent> rows = new ArrayList<>();
     for (LedgerLine line : read.lines()) {
-      switch (line.kind()) {
-        case LineKind.Mission mission -> rows.add(mission.event());
-        case LineKind.Blank blank -> { }
-        default -> throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8(), (int) Math.min(line.lineNumber(), Integer.MAX_VALUE));
+      if (line.kind() instanceof LineKind.Blank) {
+        continue;
+      }
+      switch (verdict(line, resolved.missionId())) {
+        case ROW -> rows.add(((LineKind.Mission) line.kind()).event());
+        case OTHER_MISSION -> {
+          note(DiagnosticCode.MISSION_ID_MISMATCH, resolved.mid8());
+          throw new MissionHistoryNotFound();
+        }
+        case NOT_A_ROW -> throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8(), (int) Math.min(line.lineNumber(), Integer.MAX_VALUE));
       }
     }
     return rows;
+  }
+
+  /** A complete, non-blank line of the Mission's own ledger judged by the rule both services apply to it ({@link MissionLedgerLine}). */
+  private static MissionLedgerLine.Verdict verdict(LedgerLine line, MissionId missionId) {
+    return line.kind() instanceof LineKind.Mission mission ? MissionLedgerLine.of(mission.event().row(), missionId.value())
+        : MissionLedgerLine.Verdict.NOT_A_ROW;
   }
 
   /**
@@ -534,9 +549,12 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     }
     MissionPosition position;
     try {
-      position = projectedPosition(recordedPosition(source.readMissionLedger(resolved.ref()).lines()), resolved.mid8());
+      position = projectedPosition(recordedPosition(source.readMissionLedger(resolved.ref()).lines(), resolved.missionId()), resolved.mid8());
     } catch (SourceFault fault) {
       note(DiagnosticCode.LEDGER_UNREADABLE, resolved.mid8());
+      return null;
+    } catch (ForeignRow foreign) {
+      note(DiagnosticCode.MISSION_ID_MISMATCH, resolved.mid8());
       return null;
     } catch (IllegalArgumentException unreadable) {
       note(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8());
@@ -545,17 +563,35 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     return stamp == null ? position : cache.positioned(resolved.ref(), stamp, position);
   }
 
-  /** The last position-moving row's position, in ledger order; an unterminated last line is not yet written and is not among the lines. */
-  private static MissionPosition recordedPosition(List<LedgerLine> lines) {
+  /**
+   * The last position-moving row's position, in ledger order; an unterminated last line is not yet written and is not among the lines. Every
+   * other line must be a Mission-level row of the Mission, by the rule the write service applies ({@link MissionLedgerLine}).
+   *
+   * @throws ForeignRow a row of another Mission
+   * @throws IllegalArgumentException a line that is no Mission-level row
+   */
+  private static MissionPosition recordedPosition(List<LedgerLine> lines, MissionId missionId) {
     MissionPosition held = null;
     for (LedgerLine line : lines) {
-      switch (line.kind()) {
-        case LineKind.Mission mission -> held = MissionPosition.of(mission.event().row()).orElse(held);
-        case LineKind.Blank blank -> { }
-        default -> throw new IllegalArgumentException("a line of the Mission ledger is no Mission-level row");
+      if (line.kind() instanceof LineKind.Blank) {
+        continue;
+      }
+      switch (verdict(line, missionId)) {
+        case ROW -> held = MissionPosition.of(((LineKind.Mission) line.kind()).event().row()).orElse(held);
+        case OTHER_MISSION -> throw new ForeignRow();
+        case NOT_A_ROW -> throw new IllegalArgumentException("a line of the Mission ledger is no Mission-level row of the Mission");
       }
     }
     return held;
+  }
+
+  /** The Mission's own ledger holds a row of another Mission: no position of this Mission is read from it. */
+  private static final class ForeignRow extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    ForeignRow() {
+      super(null, null, false, false);
+    }
   }
 
   /** The position's text, each value served clean or as null (a value shaped like a host path, an address or a secret is not served). */

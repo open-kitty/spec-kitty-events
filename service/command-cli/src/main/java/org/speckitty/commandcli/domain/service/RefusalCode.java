@@ -15,6 +15,11 @@ public enum RefusalCode {
   TRANSITION_REJECTED(409, "Transition rejected"),
   /** The Mission's status log holds a transition row without a definition: an Events 12 log, which Events 13 does not read or append to. */
   EVENTS_12_LOG(409, "Events 12 log"),
+  /**
+   * A Mission's own ledger holds a complete line that is no Mission-level row of the Mission (spec-kitty-events#402): the read service
+   * refuses to serve it ({@code ledger_unparseable}) by the same rule, and the write service appends nothing to it.
+   */
+  LEDGER_UNPARSEABLE(409, "Ledger unparseable"),
   MISSION_NOT_FOUND(404, "Mission not found"),
   STATUS_LOCK_HELD(409, "Status lock held"),
   /**

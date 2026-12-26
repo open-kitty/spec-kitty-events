@@ -50,7 +50,10 @@ class MissionRowsIntegrationTest {
     }
   }
 
-  /** US2: a second move from the same step is refused with 409 stale_from_step naming the recorded position, and nothing is appended. */
+  /**
+   * US2: a second move from the same step is refused with 409 stale_from_step, and nothing is appended. The detail is fixed text: it echoes
+   * no step of the ledger (WriteRefusal: the body never echoes row content); the caller re-reads missionPosition.
+   */
   @Test
   void aStaleMoveIsRefusedNamingTheRecordedPositionAndAppendsNothing() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
@@ -58,7 +61,7 @@ class MissionRowsIntegrationTest {
       byte[] before = Files.readAllBytes(rig.missionLedger());
       RawClient.Reply stale = rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "close")));
       JsonNode body = assertRefusal(stale, 409, "TRANSITION_REJECTED", STALE_FROM_STEP);
-      assertThat(body.get("detail").asString()).endsWith("Recorded position: at \"report\".");
+      assertThat(body.get("detail").asString()).doesNotContain("report").doesNotContain("assess").contains("missionPosition");
       assertThat(body.get("instance").asString()).isEqualTo("#/rows/0");
       assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(before);
     }
@@ -78,9 +81,8 @@ class MissionRowsIntegrationTest {
   void aMoveAfterTheEndNamesTheStepTheMissionEndedFrom() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
       acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, "report"), MissionRows.completed("report"))), 2);
-      JsonNode body = assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued("close", "assess"))), 409,
-          "TRANSITION_REJECTED", STALE_FROM_STEP);
-      assertThat(body.get("detail").asString()).endsWith("Recorded position: ended from \"report\".");
+      assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued("close", "assess"))), 409, "TRANSITION_REJECTED",
+          STALE_FROM_STEP);
       acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued("report", "assess"))), 1);
     }
   }
@@ -92,7 +94,7 @@ class MissionRowsIntegrationTest {
       rig.replaceMission(WriteRig.MISSION, null);
       JsonNode named = assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 409,
           "TRANSITION_REJECTED", STALE_FROM_STEP);
-      assertThat(named.get("detail").asString()).endsWith("Recorded position: none.");
+      assertThat(named.get("detail").asString()).doesNotContain("assess").doesNotContain("report");
       assertThat(rig.missionLedger()).as("a refused first write creates no ledger").doesNotExist();
       acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, "assess"))), 1);
       assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued(null, "report"))), 409, "TRANSITION_REJECTED", STALE_FROM_STEP);
@@ -240,6 +242,31 @@ class MissionRowsIntegrationTest {
       JsonNode body = assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.decisionAnswered())), 404, "MISSION_NOT_FOUND", null);
       assertThat(body.get("detail").asString()).isEqualTo("The Mission's ledger holds rows of another Mission.");
       assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(before);
+    }
+  }
+
+  /**
+   * A complete line of the Mission's ledger that is no Mission-level row of the Mission (one rule with the read service's ledger_unparseable:
+   * not JSON, an empty object, a row of another event_type, a row without its Mission) is a defined refusal, 409 LEDGER_UNPARSEABLE, never
+   * a 500, and nothing is appended. The control: the same ledger without the line takes the write.
+   */
+  @Test
+  void aCompleteLineThatIsNoRowOfTheMissionIsRefusedAsUnparseable() throws Exception {
+    String own = WriteRig.encodedRow(MissionRows.issued(null, "assess").replace("{\"row_version\"",
+        "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\",\"row_version\""));
+    String foo = WriteRig.encodedRow(MissionRows.runStarted().replace("MissionRunStarted", "Foo").replace("{\"row_version\"",
+        "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2F0\",\"row_version\""));
+    for (String bad : List.of("{\"event_id\": \"01J6", "{}", foo, "[1]")) {
+      try (WriteRig rig = WriteRig.start()) {
+        Files.writeString(rig.missionLedger(), own + "\n" + bad + "\n");
+        byte[] before = Files.readAllBytes(rig.missionLedger());
+        JsonNode body = assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 409,
+            "LEDGER_UNPARSEABLE", null);
+        assertThat(body.get("detail").asString()).as(bad).doesNotContain("01J6").doesNotContain("Foo").doesNotContain("assess");
+        assertThat(Files.readAllBytes(rig.missionLedger())).as(bad).isEqualTo(before);
+        Files.writeString(rig.missionLedger(), own + "\n");
+        acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 1);
+      }
     }
   }
 

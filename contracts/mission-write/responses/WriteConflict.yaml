@@ -1,5 +1,5 @@
 description: >-
-  The transition row does not continue the record (TRANSITION_REJECTED), the Mission's log was written for Events 12 (EVENTS_12_LOG), or the ledger lock is held (409). Nothing was written.
+  The transition row does not continue the record (TRANSITION_REJECTED), the Mission's log was written for Events 12 (EVENTS_12_LOG), the Mission's own ledger holds a line that is no Mission-level row of it (LEDGER_UNPARSEABLE), or the ledger lock is held (409). Nothing was written.
 content:
   application/problem+json:
     schema:
