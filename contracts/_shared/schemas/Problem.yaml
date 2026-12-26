@@ -28,3 +28,8 @@ properties:
   code:
     type: string
     description: A stable machine-readable code for the problem, such as the name of a refusal reason. Consumers branch on it, never on the title.
+  reason:
+    type: string
+    description: >-
+      Why a problem whose code has reasons occurred, as a stable machine-readable name (a write refusal's
+      WriteRefusalReason). Absent when the code has none.

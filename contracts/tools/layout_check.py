@@ -27,7 +27,10 @@ modules. The check reads files only and fails, naming the offending path, when:
   structure that can be checked.
 * ``TRACKED_BUNDLE``: a module holds a bundled document, that is an OpenAPI
   document other than its root ``openapi.yaml``, or a root carrying
-  ``components``. Build output directories are not scanned.
+  ``components`` other than ``securitySchemes`` and a ``schemas`` map whose every
+  entry is a lone ``$ref`` to a file under the module's ``schemas/`` (a schema the
+  contract names though no route of the module serves it, #436). Build output
+  directories are not scanned.
 * ``UNREADABLE_FILE``: a YAML file cannot be parsed.
 
 It cannot do its job (exit 2) when there is no module (``NO_MODULE``), no path
@@ -69,9 +72,21 @@ SKIPPED_DIRECTORIES = frozenset({"build", ".gradle", "node_modules"})
 YAML_SUFFIXES = (".yaml", ".yml")
 
 
+def _named_schema_refs(schemas: Any) -> bool:
+    """True when ``schemas`` is a non-empty mapping of lone ``$ref`` values to files under ``schemas/``: names, not inlined schemas."""
+    return (
+        isinstance(schemas, dict)
+        and bool(schemas)
+        and all(isinstance(entry, dict) and set(entry) == {"$ref"} and str(entry["$ref"]).startswith("schemas/") for entry in schemas.values())
+    )
+
+
 def _admitted_root_components(components: Any) -> bool:
-    """True when a root ``components`` is a non-empty mapping holding only admitted keys."""
-    return isinstance(components, dict) and bool(components) and set(components) <= ROOT_COMPONENTS_ADMITTED
+    """True when a root ``components`` is a non-empty mapping holding only admitted keys (``schemas`` only as named refs)."""
+    if not isinstance(components, dict) or not components:
+        return False
+    plain = {key for key in components if key != "schemas"}
+    return plain <= ROOT_COMPONENTS_ADMITTED and ("schemas" not in components or _named_schema_refs(components["schemas"]))
 
 
 @dataclass(frozen=True)

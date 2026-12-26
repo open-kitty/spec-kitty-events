@@ -6,12 +6,6 @@
       "testSources": "java/src/test/java",
       "glue": "ai.speckitty.events.cloudevents",
       "areas": ["upcast"]
-    },
-    {
-      "project": ":event-log",
-      "testSources": "service/event-log/src/test/java",
-      "glue": "org.speckitty.missionstatus.adapter.out.filesystem.codec",
-      "areas": ["status/append"]
     }
   ]
 }

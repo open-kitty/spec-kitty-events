@@ -2,18 +2,14 @@ post:
   operationId: recordOperationalFact
   summary: Persist one operational fact of a work package.
   description: >-
-    Appends one operational-fact row (kind operational_fact, spec-kitty-events 13.0.0) under the
-    same durability rule as an annotation: one write of a full JSON line, synced before the 201. The
-    service records the fact and does not judge it (Operator ruling "Operational facts in Events
-    13", 24 December 2026): it checks the row's structure exactly as the package's
-    OperationalFactRow does (400 REQUEST_MALFORMED otherwise), the Mission and the work package as
-    for every write, and nothing else. No lane machine, guard, claim or dependency rule
-    runs, and record consistency (a lane_event_id that names no lane row, a progression outcome that
-    does not keep to its taken/refused rule) is not refused: the reader reports it. A fact moves no
-    lane.
-    The service mints every row's event_id and answers with them; an optional Idempotency-Key
-    makes a retry answer with the first write's acknowledgement instead of appending again
-    (spec-kitty-events#418, see the parameter).
+    Records one operational fact of a work package (#379): the OperationalFactRow as sent, checked against
+    its closed form (its payload is the variant its fact_type selects) and for its Mission, in one write of a
+    JCS line, synced before the 201. The service records the fact and does not judge it: record consistency
+    (a lane_event_id that names no transition, a progression outcome that does not keep to its taken/refused
+    rule) is not refused; the reader reports it. A fact moves no state.
+    The service mints every row's event_id and answers with them. An optional Idempotency-Key makes a
+    retry of the same request record each row exactly once (see the parameter); without one, a retry appends
+    the rows again.
   tags:
     - WorkPackages
   parameters:
@@ -25,7 +21,7 @@ post:
     content:
       application/json:
         schema:
-          $ref: ../schemas/OperationalFactRequest.yaml
+          $ref: ../schemas/OperationalFactRow.yaml
   responses:
     '201':
       description: The fact is durable.

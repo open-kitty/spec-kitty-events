@@ -6,9 +6,8 @@
   },
   "mission-write": {
     "StatusLogRepairAction": ["completed", "none", "quarantined"],
-    "OperationalFactType": ["admission", "contribution_boundary", "landing", "progression_outcome"],
-    "WpWindowGapReason": ["capture_failed", "lane_branch_missing"],
-    "WpWindowGapCause": ["git_error", "probe_error"]
+    "WriteRefusalCode": ["TRANSITION_REJECTED", "LEDGER_UNPARSEABLE", "MISSION_NOT_FOUND", "STATUS_LOCK_HELD", "IDEMPOTENCY_KEY_REUSED", "STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED", "REQUEST_MALFORMED", "PROTOCOL_VERSION_UNSUPPORTED", "WRITE_TOKEN_INVALID", "REQUEST_REFUSED", "REQUEST_TOO_LARGE", "SERVICE_BUSY", "SERVICE_DRAINING", "SERVICE_FAULT"],
+    "WriteRefusalReason": ["stale_from_lane", "stale_from_step", "stale_previous_event"]
   },
   "service-launch": {
     "HealthStatus": ["ready", "draining"]

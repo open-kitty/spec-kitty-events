@@ -18,14 +18,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The unchanged write edge, followed by typed shape validation and the authoritative write service. */
+/** The write edge: the body checked against the contract (WriteBodies), then the authoritative write service; a defect is SERVICE_FAULT. */
 @RestController
 class WriteController {
   private static final System.Logger LOG = System.getLogger(WriteController.class.getName());
   /** Fixed, and never the message of the failure: no write answers a Problem without a contract code, or with a value of the request. */
   /** The optional request header naming a write for its retries (spec-kitty-events#418). */
   static final String IDEMPOTENCY_KEY = "Idempotency-Key";
-  private static final String UNEXPECTED_DETAIL = "The write failed unexpectedly; nothing was acknowledged.";
+  private static final String UNEXPECTED_DETAIL = "The service met a defect of its own; nothing was acknowledged.";
 
   private final ServiceLifecycle lifecycle;
   private final WriteService writes;
@@ -83,9 +83,8 @@ class WriteController {
       return checkedWrite(missionId, idempotencyKey, shape, pointer);
     } catch (RuntimeException unexpected) {
       // Errors deliberately remain uncaught and propagate to Spring's default handling.
-      LOG.log(System.Logger.Level.WARNING,
-          FailureRecord.describe(operation, RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED.name(), unexpected));
-      return refuse(RefusalBody.of(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, UNEXPECTED_DETAIL));
+      LOG.log(System.Logger.Level.WARNING, FailureRecord.describe(operation, RefusalCode.SERVICE_FAULT.name(), unexpected));
+      return refuse(RefusalBody.of(RefusalCode.SERVICE_FAULT, UNEXPECTED_DETAIL));
     }
   }
 
@@ -104,7 +103,7 @@ class WriteController {
     }
     WriteOutcome.Refused refused = (WriteOutcome.Refused) outcome;
     RefusalBody body = RefusalBody.of(refused.code(), refused.detail());
-    if (refused.reason() != null) body = body.withType(refused.reason().urn());
+    if (refused.reason() != null) body = body.withReason(refused.reason().value());
     if (refused.unitIndex() != null) body = body.withInstance(pointer + refused.unitIndex());
     return refuse(body);
   }

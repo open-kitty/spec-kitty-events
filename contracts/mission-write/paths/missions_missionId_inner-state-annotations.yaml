@@ -2,11 +2,13 @@ post:
   operationId: recordInnerStateAnnotation
   summary: Persist one standalone inner-state annotation.
   description: >-
-    Appends one annotation row of a work package that does not travel with a transition, under the
-    same durability rule: one write of a full JSON line, synced before the 201.
-    The service mints every row's event_id and answers with them; an optional Idempotency-Key
-    makes a retry answer with the first write's acknowledgement instead of appending again
-    (spec-kitty-events#418, see the parameter).
+    Records one annotation of a work package that does not travel with a transition: the AnnotationRow as
+    sent, checked against its closed form and for its Mission, in one write of a JCS line, synced before the
+    201. Continuity is not checked on an annotation, so a work package in any state, a terminal one
+    included, can be annotated.
+    The service mints every row's event_id and answers with them. An optional Idempotency-Key makes a
+    retry of the same request record each row exactly once (see the parameter); without one, a retry appends
+    the rows again.
   tags:
     - WorkPackages
   parameters:
@@ -18,7 +20,7 @@ post:
     content:
       application/json:
         schema:
-          $ref: ../schemas/AnnotationRequest.yaml
+          $ref: ../schemas/AnnotationRow.yaml
   responses:
     '201':
       description: The annotation is durable.

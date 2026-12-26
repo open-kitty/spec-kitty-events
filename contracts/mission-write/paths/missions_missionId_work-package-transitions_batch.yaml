@@ -2,13 +2,13 @@ post:
   operationId: recordWorkPackageTransitionBatch
   summary: Persist several transition units in one write.
   description: >-
-    Each unit is validated as POST /missions/{missionId}/work-package-transitions validates one,
-    in order and against the state the earlier units leave. Every unit lands, in one write and one
-    fsync, or none does: the first refusal refuses the batch, names the unit in instance
-    (#/units/<index>), and nothing is written. More than 64 units is REQUEST_MALFORMED.
-    The service mints every row's event_id and answers with them; an optional Idempotency-Key
-    makes a retry answer with the first write's acknowledgement instead of appending again
-    (spec-kitty-events#418, see the parameter).
+    Each unit is checked as POST /missions/{missionId}/work-package-transitions checks one, in order and
+    against the state the earlier units leave. Every row of every unit lands, in one write and one fsync, or
+    none does: the first refusal refuses the batch, names the unit in instance (#/units/<index>), and
+    nothing is written. More than 64 units is REQUEST_MALFORMED.
+    The service mints every row's event_id and answers with them. An optional Idempotency-Key makes a
+    retry of the same request record each row exactly once (see the parameter); without one, a retry appends
+    the rows again.
   tags:
     - WorkPackages
   parameters:

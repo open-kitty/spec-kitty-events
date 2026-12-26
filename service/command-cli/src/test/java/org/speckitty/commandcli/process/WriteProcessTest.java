@@ -25,16 +25,10 @@ class WriteProcessTest {
     Path mission = repository.resolve("kitty-events").resolve(MISSION);
     Files.createDirectories(mission);
     Files.writeString(mission.resolve("status.events.jsonl"),
-        "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"00000000000000000000000001\", "
-            + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, \"mission_id\": \"" + MISSION + "\", "
-            + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n");
+        genesis("WP01", "00000000000000000000000001"));
     try (ServiceProcess service = ServiceProcess.launch(repository)) {
       JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
-      String row = "{\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
-          + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
-          + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-      String context = "{\"actor\":\"java-jenny\"}";
-      String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + context + "}";
+      String body = "{\"transition\":" + transition("WP01") + "}";
       int port = endpoint.get("port").asInt();
       RawClient.Reply reply = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
@@ -105,19 +99,23 @@ class WriteProcessTest {
     return tools.jackson.databind.json.JsonMapper.builder().build().readTree(reply.body()).get("eventIds").get(0).asString();
   }
 
+  /** A stored line (#436, FR-006) moving {@code wp} from no state to planned. */
   private static String genesis(String wp, String eventId) {
-    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"" + eventId + "\", "
-        + "\"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, \"mission_id\": \"" + MISSION + "\", "
-        + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"" + wp + "\"}\n";
+    return "{\"event_id\":\"" + eventId + "\",\"row\":{\"actor\":\"java-jenny\",\"at\":\"2026-11-07T09:00:00+00:00\",\"definition\":"
+        + "{\"definition_ref\":\"kitty-specs/x/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"1\"},\"force\":false,\"from_lane\":null,"
+        + "\"kind\":\"transition\",\"mission_id\":\"" + MISSION + "\",\"to_lane\":\"planned\",\"wp_id\":\"" + wp + "\"}}\n";
+  }
+
+  /** A claim of {@code wp}: planned to claimed. */
+  private static String transition(String wp) {
+    return "{\"kind\":\"transition\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":\"planned\","
+        + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
+        + "\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
   }
 
   /** A claim of {@code wp}; the service mints its id (#418), which the acknowledgement names. */
   private static RawClient.Reply claim(JsonNode endpoint, String wp) {
-    String row = "{\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"" + wp + "\",\"from_lane\":\"planned\","
-        + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
-        + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-    String context = "{\"actor\":\"java-jenny\"}";
-    String body = "{\"wpId\":\"" + wp + "\",\"rows\":[" + row + "],\"context\":" + context + "}";
+    String body = "{\"transition\":" + transition(wp) + "}";
     int port = endpoint.get("port").asInt();
     return RawClient.request(port, "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
         "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),

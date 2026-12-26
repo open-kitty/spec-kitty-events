@@ -109,19 +109,64 @@
     ],
     "mission-write": [
       {
-        "schema": "TransitionUnit",
-        "example": "TransitionUnit.claim.yaml",
-        "reason": "request: one transition unit"
+        "schema": "TransitionUnitRequest",
+        "example": "TransitionUnitRequest.claim.yaml",
+        "reason": "request: a transition and its claim annotation in one unit (FR-038)"
+      },
+      {
+        "schema": "AnnotationRow",
+        "example": "AnnotationRow.note.yaml",
+        "reason": "request: a standalone annotation"
+      },
+      {
+        "schema": "AnnotationRow",
+        "example": "AnnotationRow.attestation.yaml",
+        "reason": "request: an annotation with policy_metadata and authority (FR-003)"
+      },
+      {
+        "schema": "OperationalFactRow",
+        "example": "OperationalFactRow.progression-outcome.yaml",
+        "reason": "request: a progression outcome with its definition (FR-032)"
+      },
+      {
+        "schema": "StoredWorkPackageRow",
+        "example": "StoredWorkPackageRow.transition.yaml",
+        "reason": "stored: a transition without idempotency_key (FR-006)"
+      },
+      {
+        "schema": "StoredWorkPackageRow",
+        "example": "StoredWorkPackageRow.transition-keyed.yaml",
+        "reason": "stored: a transition with idempotency_key (FR-006)"
+      },
+      {
+        "schema": "StoredWorkPackageRow",
+        "example": "StoredWorkPackageRow.annotation.yaml",
+        "reason": "stored: an annotation without idempotency_key"
+      },
+      {
+        "schema": "StoredWorkPackageRow",
+        "example": "StoredWorkPackageRow.annotation-keyed.yaml",
+        "reason": "stored: an annotation with idempotency_key"
+      },
+      {
+        "schema": "StoredWorkPackageRow",
+        "example": "StoredWorkPackageRow.operational-fact.yaml",
+        "reason": "stored: a fact without idempotency_key"
+      },
+      {
+        "schema": "StoredWorkPackageRow",
+        "example": "StoredWorkPackageRow.operational-fact-keyed.yaml",
+        "reason": "stored: a fact with idempotency_key"
+      },
+      {
+        "schema": "DurabilityAck",
+        "example": "DurabilityAck.unit.yaml",
+        "reason": "response: the ids of a durable unit, the same for every retry (FR-037)"
       },
       {
         "schema": "TransitionBatch",
         "example": "TransitionBatch.two-units.yaml",
         "reason": "request: a batch of two units"
-      },
-      {
-        "schema": "AnnotationRequest",
-        "example": "AnnotationRequest.note.yaml",
-        "reason": "request: a standalone annotation"
       },
       {
         "schema": "StatusLogRepairRequest",
@@ -142,16 +187,6 @@
         "schema": "StatusLogRepairAck",
         "example": "StatusLogRepairAck.quarantined.yaml",
         "reason": "response: a fragment is quarantined"
-      },
-      {
-        "schema": "DurabilityAck",
-        "example": "DurabilityAck.appended.yaml",
-        "reason": "response: a durable unit"
-      },
-      {
-        "schema": "DurabilityAck",
-        "example": "DurabilityAck.replayed.yaml",
-        "reason": "response: an idempotent replay (provisional)"
       },
       {
         "schema": "BatchDurabilityAck",

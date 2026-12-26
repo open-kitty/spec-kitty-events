@@ -1,0 +1,57 @@
+title: LandingFact
+description: >-
+  The content a consolidation incorporated, where and how. Closed; every closed value types what the fact says, never whether it should have happened.
+type: object
+additionalProperties: false
+required:
+  - fact_type
+  - consolidation_id
+  - content_revision
+  - target
+properties:
+  fact_type:
+    type: string
+    const: landing
+    description: The fact type; it selects this payload.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  consolidation_id:
+    type: string
+    minLength: 1
+    pattern: '^[^\u0000-\u0020\u007f-\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]+$'
+    description: The consolidation's id.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  content_revision:
+    type: string
+    minLength: 1
+    description: The revision incorporated.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  target:
+    type: string
+    minLength: 1
+    description: Where it landed (a branch, a manuscript).
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  target_revision:
+    type: string
+    minLength: 1
+    description: The target's revision after the landing. Optional.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  strategy:
+    type: string
+    minLength: 1
+    description: How it landed, Core's opaque name. Optional.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

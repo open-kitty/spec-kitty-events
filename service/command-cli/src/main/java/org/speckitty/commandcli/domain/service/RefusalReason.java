@@ -12,18 +12,17 @@ public enum RefusalReason {
   /** A Mission-level write whose {@code expectedPreviousEventId} is not the last {@code event_id} of the Mission's ledger (#402). */
   STALE_PREVIOUS_EVENT("stale_previous_event", RefusalCode.TRANSITION_REJECTED);
 
-  private static final String URN_PREFIX = "urn:spec-kitty:write-refusal:";
-
-  private final String urn;
+  private final String value;
   private final RefusalCode code;
 
-  RefusalReason(String suffix, RefusalCode code) {
-    this.urn = URN_PREFIX + suffix;
+  RefusalReason(String value, RefusalCode code) {
+    this.value = value;
     this.code = code;
   }
 
-  public String urn() {
-    return urn;
+  /** The value the refusal's {@code reason} member carries (WriteRefusalReason). */
+  public String value() {
+    return value;
   }
 
   public RefusalCode code() {

@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Spring's AOT never registers the record, and in the native image Jackson cannot read its components (the first native CI run of
  * #156 failed 46 native-tag tests that way). A map of strings and ints needs no reflection in either image.
  */
-public record RefusalBody(String code, String detail, String instance, int status, String title, String type) {
+public record RefusalBody(String code, String detail, String instance, int status, String title, String reason) {
 
   public static RefusalBody of(RefusalCode code) {
     return new RefusalBody(code.name(), null, null, code.status(), code.title(), null);
@@ -29,12 +29,12 @@ public record RefusalBody(String code, String detail, String instance, int statu
   }
 
   public RefusalBody withInstance(String pointer) {
-    return new RefusalBody(code, detail, pointer, status, title, type);
+    return new RefusalBody(code, detail, pointer, status, title, reason);
   }
 
-  /** Carries a guard reason URN in the contract's optional {@code type} member. */
-  public RefusalBody withType(String urn) {
-    return new RefusalBody(code, detail, instance, status, title, urn);
+  /** Carries the reason of a TRANSITION_REJECTED refusal in the contract's {@code reason} member (WriteRefusalReason). */
+  public RefusalBody withReason(String reason) {
+    return new RefusalBody(code, detail, instance, status, title, reason);
   }
 
   /** The canonical bytes: compact members, then exactly one newline. */
@@ -52,11 +52,11 @@ public record RefusalBody(String code, String detail, String instance, int statu
     if (instance != null) {
       members.put("instance", instance);
     }
+    if (reason != null) {
+      members.put("reason", reason);
+    }
     members.put("status", status);
     members.put("title", title);
-    if (type != null) {
-      members.put("type", type);
-    }
     return members;
   }
 

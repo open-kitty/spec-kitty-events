@@ -1,0 +1,147 @@
+title: ProgressionOutcomeFact
+description: >-
+  A progression attempted, taken or refused, with its guard outcomes and the definition it was evaluated under. Closed; every closed value types what the fact says, never whether it should have happened.
+type: object
+additionalProperties: false
+required:
+  - fact_type
+  - occurrence
+  - transition
+  - result
+  - definition
+properties:
+  fact_type:
+    type: string
+    const: progression_outcome
+    description: The fact type; it selects this payload.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  occurrence:
+    type: string
+    minLength: 1
+    description: The occurrence attempted, Core's opaque name.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  from_state:
+    $ref: StateName.yaml
+    description: The state progressed from, an open state name. Optional.
+  transition:
+    title: ProgressionTransition
+    type: object
+    additionalProperties: false
+    required:
+      - to
+      - event
+    properties:
+      to:
+        $ref: StateName.yaml
+        description: The state progressed to, an open state name.
+      event:
+        type: string
+        minLength: 1
+        description: The event of the transition.
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: 'rows.#436'
+    description: The transition attempted.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  result:
+    type: string
+    enum:
+      - taken
+      - refused
+    description: Whether the progression was taken or refused. Closed.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  reason:
+    type: string
+    minLength: 1
+    description: Why, in the writer's words. Optional.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  guard_outcomes:
+    type: array
+    items:
+      title: GuardOutcome
+      type: object
+      additionalProperties: false
+      required:
+        - guard
+        - result
+      properties:
+        guard:
+          type: string
+          minLength: 1
+          description: The guard evaluated.
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#436'
+        result:
+          type: string
+          enum:
+            - pass
+            - fail
+            - indeterminate
+          description: The guard's outcome. Closed.
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#436'
+        blocking:
+          type: boolean
+          description: Whether the guard blocks the progression. Optional.
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#436'
+        findings:
+          type: array
+          items:
+            title: GuardFinding
+            type: object
+            additionalProperties: false
+            required:
+              - message
+            properties:
+              message:
+                type: string
+                minLength: 1
+                description: The finding.
+                x-source:
+                  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+                  symbol: 'rows.#436'
+              path:
+                type: string
+                minLength: 1
+                description: Where it was found. Optional.
+                x-source:
+                  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+                  symbol: 'rows.#436'
+              severity:
+                type: string
+                minLength: 1
+                description: Its severity, in the writer's vocabulary. Optional.
+                x-source:
+                  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+                  symbol: 'rows.#436'
+          description: The guard's findings. Optional.
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#436'
+    description: The outcome of each guard evaluated. Optional.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  lane_event_id:
+    $ref: EventId.yaml
+    description: The event_id of the transition the progression took. Optional.
+  definition:
+    $ref: DefinitionReference.yaml
+    description: The definition the progression was evaluated under; required on this fact (FR-032).
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

@@ -260,7 +260,7 @@ final class WriteRig implements AutoCloseable {
     }
   }
 
-  /** The request context: the actor only (spec-kitty-events#418). */
+  /** The request context of a Mission-level write or a repair: the actor only (spec-kitty-events#418). */
   static String context() {
     return "{\"actor\":\"java-jenny\"}";
   }
@@ -268,22 +268,27 @@ final class WriteRig implements AutoCloseable {
   /** The member every row of the rig's Mission carries: its id, which must be the request path's. */
   static final String MISSION_MEMBER = "\"mission_id\":\"" + MISSION + "\",";
 
-  /** {@link #MISSION_MEMBER} as the service encodes it in a log line (keys sorted), with the separator that follows it. */
-  static final String ENCODED_MISSION = "\"mission_id\": \"" + MISSION + "\", ";
-
+  /**
+   * A claim of WP01 (planned to claimed) as a test writes it: with an {@code event_id} the rig strips before sending ({@link #sent}) and maps
+   * the minted id back to ({@link #asWritten}), so a test can state the ledger line it expects ({@link #encodedRow}).
+   */
   static String claimRow(String eventId) {
-    return "{\"event_id\":\"" + eventId + "\"," + MISSION_MEMBER + "\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
-        + "\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"force\":false,"
-        + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,"
-        + "\"definition\":" + DEFINITION + "}";
+    return transitionRow(eventId, "WP01", "planned", "claimed", "java-jenny");
   }
 
+  /** A {@code TransitionUnitRequest} of one transition row (#436, FR-038). */
   static String unit(String row) {
-    return unit("WP01", row);
+    return "{\"transition\":" + row + "}";
   }
 
+  /** As {@link #unit(String)}; the work package is the row's own. */
   static String unit(String wp, String row) {
-    return "{\"wpId\":\"" + wp + "\",\"rows\":[" + row + "],\"context\":" + context() + "}";
+    return unit(row);
+  }
+
+  /** A {@code TransitionUnitRequest} of a transition and the delta of its annotation (a claim, for example). */
+  static String unitWithAnnotation(String row, String delta) {
+    return "{\"transition\":" + row + ",\"annotation\":" + delta + "}";
   }
 
   /**
@@ -300,19 +305,39 @@ final class WriteRig implements AutoCloseable {
   }
 
   static String transitionRow(String id, String wp, String from, String to, String actor) {
-    return "{\"event_id\":\"" + id + "\"," + MISSION_MEMBER + "\"wp_id\":\"" + wp + "\",\"from_lane\":" + (from == null ? "null" : "\"" + from + "\"")
-        + ",\"to_lane\":\"" + to
+    return "{\"event_id\":\"" + id + "\",\"kind\":\"transition\"," + MISSION_MEMBER + "\"wp_id\":\"" + wp + "\",\"from_lane\":"
+        + (from == null ? "null" : "\"" + from + "\"") + ",\"to_lane\":\"" + to
         + "\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"" + actor + "\",\"force\":false,"
         + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,"
         + "\"definition\":" + DEFINITION + "}";
   }
 
+  /**
+   * The ledger line the service writes for a row a test wrote with its {@code event_id} (#436, FR-006, FR-024): the JCS form of the stored
+   * row {@code {event_id, row}}, the id taken out of the row, and a newline.
+   */
   static String encodedRow(String raw) {
+    return storedLine(raw, null);
+  }
+
+  /** {@link #encodedRow} of a row stored under {@code key}. */
+  static String storedLine(String raw, String key) {
     @SuppressWarnings("unchecked")
-    java.util.Map<String, Object> row = (java.util.Map<String, Object>)
-        org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowDecoder.parse(raw);
-    return new String(org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowEncoder.encodeLine(row),
-        java.nio.charset.StandardCharsets.US_ASCII);
+    java.util.Map<String, Object> row = new java.util.LinkedHashMap<>((java.util.Map<String, Object>)
+        org.speckitty.missionstatus.domain.wire.WireValues.value(org.speckitty.missionstatus.domain.wire.WireJson.parse(raw)));
+    Object id = row.remove("event_id");
+    java.util.Map<String, Object> stored = new java.util.LinkedHashMap<>();
+    stored.put("event_id", id);
+    if (key != null) stored.put("idempotency_key", key);
+    stored.put("row", row);
+    return new String(org.speckitty.missionstatus.domain.wire.WireValues.line(stored), java.nio.charset.StandardCharsets.UTF_8);
+  }
+
+  /** The ledger line of a flat row (a Mission-level row, whose ledger keeps the flat form until #436's WP08): its JCS form and a newline. */
+  static String flatLine(String raw) {
+    return new String(org.speckitty.missionstatus.domain.wire.WireValues.line(
+        org.speckitty.missionstatus.domain.wire.WireValues.value(org.speckitty.missionstatus.domain.wire.WireJson.parse(raw))),
+        java.nio.charset.StandardCharsets.UTF_8);
   }
 
   static String annotationRow(String id, String wp, String note) {
@@ -320,55 +345,57 @@ final class WriteRig implements AutoCloseable {
         + "\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"java-jenny\",\"delta\":{\"note\":\"" + note + "\"}}";
   }
 
+  /** The body of a standalone annotation: the {@code AnnotationRow} itself. */
   static String annotation(String wp, String row) {
-    return "{\"wpId\":\"" + wp + "\",\"row\":" + row + ",\"context\":" + context() + "}";
+    return row;
   }
 
   /** The definition reference of the referenced rows and progression facts of these tests (a research-inquiry lifecycle). */
   static final String DEFINITION = "{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/044-crossroads/mission-type/\","
       + "\"revision\":\"sha256:1f0c6e0d\"}";
 
-  /** {@link #DEFINITION} as the service encodes it in a log line, with the separator that follows it. */
-  static final String ENCODED_DEFINITION = "\"definition\": {\"definition_ref\": \"kitty-specs/044-crossroads/mission-type/\", "
-      + "\"lifecycle_id\": \"research-inquiry\", \"revision\": \"sha256:1f0c6e0d\"}, ";
-
-  /** A referenced transition row (spec-kitty-events#377): open state names, {@code from} null for no state held. */
+  /** A transition row (spec-kitty-events#377, #436): open state names, {@code from} null for no state held. */
   static String referencedRow(String id, String wp, String from, String to, String at, boolean force) {
-    return "{\"event_id\":\"" + id + "\"," + MISSION_MEMBER + "\"wp_id\":\"" + wp + "\",\"from_lane\":" + (from == null ? "null" : "\"" + from + "\"")
-        + ",\"to_lane\":\"" + to + "\",\"at\":\"" + at + "\",\"actor\":\"java-jenny\",\"force\":" + force
-        + ",\"execution_mode\":\"worktree\",\"reason\":" + (force ? "\"operator override\"" : "null")
+    return "{\"event_id\":\"" + id + "\",\"kind\":\"transition\"," + MISSION_MEMBER + "\"wp_id\":\"" + wp + "\",\"from_lane\":"
+        + (from == null ? "null" : "\"" + from + "\"") + ",\"to_lane\":\"" + to + "\",\"at\":\"" + at + "\",\"actor\":\"java-jenny\",\"force\":"
+        + force + ",\"execution_mode\":\"worktree\",\"reason\":" + (force ? "\"operator override\"" : "null")
         + ",\"review_ref\":null,\"evidence\":null,\"definition\":" + DEFINITION + "}";
   }
 
-  /** One operational-fact row (spec-kitty-events#379) of the rig's Mission, with the given type and payload (and definition when given). */
+  /**
+   * One operational-fact row (spec-kitty-events#379, #436) of the rig's Mission: {@code payload} is the payload's own members (an object), to
+   * which the {@code fact_type} and, when given, the {@code definition} are added (FR-032).
+   */
   static String factRow(String id, String wp, String type, String payload, String definition) {
+    String members = payload.substring(1, payload.length() - 1);
+    String body = "\"fact_type\":\"" + type + "\"" + (members.isBlank() ? "" : "," + members)
+        + (definition == null ? "" : ",\"definition\":" + definition);
     return "{\"kind\":\"operational_fact\",\"event_id\":\"" + id + "\",\"mission_id\":\"" + MISSION
-        + "\",\"mission_slug\":\"mission\",\"wp_id\":\"" + wp + "\",\"at\":\"2026-12-24T10:00:00+00:00\",\"actor\":\"java-jenny\","
-        + "\"fact_type\":\"" + type + "\",\"payload\":" + payload + (definition == null ? "" : ",\"definition\":" + definition) + "}";
+        + "\",\"wp_id\":\"" + wp + "\",\"at\":\"2026-12-24T10:00:00+00:00\",\"actor\":\"java-jenny\",\"payload\":{" + body + "}}";
   }
 
+  /** The body of one operational fact: the {@code OperationalFactRow} itself. */
   static String fact(String wp, String row) {
-    return "{\"wpId\":\"" + wp + "\",\"row\":" + row + ",\"context\":" + context() + "}";
+    return row;
   }
 
   static String expectedClaimLine(String eventId) {
-    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T10:00:00+00:00\", " + ENCODED_DEFINITION + "\"event_id\": \"" + eventId
-        + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": \"planned\", " + ENCODED_MISSION
-        + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}\n";
+    return encodedRow(claimRow(eventId));
   }
 
-  /** An encoded line (keys sorted) with the {@code idempotency_key} the service stores in the rows of a keyed write (#418). */
+  /** A stored line with the {@code idempotency_key} the service stores beside the rows of a keyed write (#418, FR-006). */
   static String keyed(String encodedLine, String key) {
-    String member = "\"idempotency_key\": \"" + key + "\", ";
-    int at = encodedLine.indexOf("\"kind\": ");
-    if (at < 0) at = encodedLine.indexOf("\"mission_id\": ");
-    return encodedLine.substring(0, at) + member + encodedLine.substring(at);
+    @SuppressWarnings("unchecked")
+    java.util.Map<String, Object> stored = new java.util.LinkedHashMap<>((java.util.Map<String, Object>)
+        org.speckitty.missionstatus.domain.wire.WireValues.value(org.speckitty.missionstatus.domain.wire.WireJson.parse(encodedLine.strip())));
+    stored.put("idempotency_key", key);
+    return new String(org.speckitty.missionstatus.domain.wire.WireValues.line(stored), java.nio.charset.StandardCharsets.UTF_8);
   }
 
+  /** The rig's seeded line: WP01 moved from no state to planned, stored under {@link #PRIOR_ID}. */
   static String priorPlannedLine() {
-    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", " + ENCODED_DEFINITION + "\"event_id\": \"" + PRIOR_ID
-        + "\", \"evidence\": null, \"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": null, " + ENCODED_MISSION
-        + "\"policy_metadata\": null, \"reason\": null, \"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n";
+    return encodedRow(referencedRow(PRIOR_ID, "WP01", null, "planned", "2026-11-07T09:00:00+00:00", false)
+        .replace("\"execution_mode\":\"worktree\"", "\"execution_mode\":\"direct_repo\""));
   }
 
   int inFlight() {

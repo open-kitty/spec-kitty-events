@@ -1,0 +1,13 @@
+title: AuthorityRecord
+description: >-
+  The authority under which a row was written (#429): what kind of authority, how it is established (basis),
+  and, when it was verified, the source it was verified against. One of two closed forms told apart by basis:
+  asserted, with no source, or verified, with a source that is a URI. basis is closed: no reason to keep it
+  open was found (WP01 section 6), so another value is refused, and a later one is a major change. Recorded
+  and served as written; Events judges none of it.
+oneOf:
+  - $ref: AssertedAuthority.yaml
+  - $ref: VerifiedAuthority.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#429'

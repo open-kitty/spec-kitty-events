@@ -13,11 +13,9 @@ public enum RefusalCode {
   SERVICE_DRAINING(503, "Service draining"),
   STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED(500, "Status event persistence verification failed"),
   TRANSITION_REJECTED(409, "Transition rejected"),
-  /** The Mission's status log holds a transition row without a definition: an Events 12 log, which Events 13 does not read or append to. */
-  EVENTS_12_LOG(409, "Events 12 log"),
   /**
-   * A Mission's own ledger holds a complete line that is no Mission-level row of the Mission (spec-kitty-events#402): the read service
-   * refuses to serve it ({@code ledger_unparseable}) by the same rule, and the write service appends nothing to it.
+   * The ledger written holds a complete line that is no row of it (#431, #436): the read service refuses to serve it
+   * ({@code ledger_unparseable}), and the write service appends nothing to it. An Events 12 row is such a line.
    */
   LEDGER_UNPARSEABLE(409, "Ledger unparseable"),
   MISSION_NOT_FOUND(404, "Mission not found"),
@@ -26,7 +24,9 @@ public enum RefusalCode {
    * The request's {@code Idempotency-Key} names an earlier write of the Mission whose rows are not this request's rows (spec-kitty-events#418).
    */
   IDEMPOTENCY_KEY_REUSED(422, "Idempotency key reused"),
-  SERVICE_BUSY(503, "Service busy");
+  SERVICE_BUSY(503, "Service busy"),
+  /** A defect of the service, not a refusal of the request (#440): nothing was acknowledged. */
+  SERVICE_FAULT(500, "Service fault");
 
   private final int status;
   private final String title;

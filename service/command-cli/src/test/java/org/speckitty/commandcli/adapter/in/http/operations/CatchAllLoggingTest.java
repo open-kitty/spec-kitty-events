@@ -39,7 +39,9 @@ import tools.jackson.databind.json.JsonMapper;
 class CatchAllLoggingTest {
   private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
   private static final String EVENT_ID = "01J6XW9KQT7M0YB3N4R5CQZ2EY";
+  /** A repair's last-resort code; a write's is SERVICE_FAULT, a defect of the service and not a refusal of the request (#440). */
   private static final String CODE = RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED.name();
+  private static final String FAULT = RefusalCode.SERVICE_FAULT.name();
   private static final String MARKER_PATH = "/tmp/MARKER-PATH";
   private static final String MARKER_TOKEN = "MARKERTOKEN0123456789abcdef";
   private static final String MARKER_ROW = "MARKER-ROW";
@@ -69,8 +71,8 @@ class CatchAllLoggingTest {
       WriteOutcome outcome = failingWriteService(failure).write(writeRequest(kind));
 
       assertThat(outcome).isInstanceOf(WriteOutcome.Refused.class);
-      assertThat(((WriteOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED);
-      assertSingleWarning(capture, operation, failure);
+      assertThat(((WriteOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.SERVICE_FAULT);
+      assertSingleWarning(capture, operation, FAULT, failure);
     }
   }
 
@@ -86,7 +88,7 @@ class CatchAllLoggingTest {
 
       assertThat(outcome).isInstanceOf(RepairOutcome.Refused.class);
       assertThat(((RepairOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED);
-      assertSingleWarning(capture, "repairStatusLog", failure);
+      assertSingleWarning(capture, "repairStatusLog", CODE, failure);
     }
   }
 
@@ -106,8 +108,8 @@ class CatchAllLoggingTest {
         case MISSION_ROWS -> controller.recordMissionRows(MISSION, null, bytes(writeBody("mission-rows")));
       };
 
-      assertCoded500(response);
-      assertSingleWarning(capture, operation, failure);
+      assertCoded500(response, FAULT);
+      assertSingleWarning(capture, operation, FAULT, failure);
     }
   }
 
@@ -120,8 +122,8 @@ class CatchAllLoggingTest {
     try (LogCapture capture = new LogCapture(repairControllerLogger)) {
       ResponseEntity<byte[]> response = controller.repairStatusLog(MISSION, bytes(repairBody()));
 
-      assertCoded500(response);
-      assertSingleWarning(capture, "repairStatusLog", failure);
+      assertCoded500(response, CODE);
+      assertSingleWarning(capture, "repairStatusLog", CODE, failure);
     }
   }
 
@@ -133,8 +135,8 @@ class CatchAllLoggingTest {
         LogCapture controllerCapture = new LogCapture(writeControllerLogger)) {
       ResponseEntity<byte[]> response = controller.recordWorkPackageTransition(MISSION, null, bytes(writeBody("unit")));
 
-      assertCoded500(response);
-      assertSingleWarning(serviceCapture, "recordWorkPackageTransition", failure);
+      assertCoded500(response, FAULT);
+      assertSingleWarning(serviceCapture, "recordWorkPackageTransition", FAULT, failure);
       assertThat(controllerCapture.records).isEmpty();
     }
   }
@@ -151,8 +153,8 @@ class CatchAllLoggingTest {
         LogCapture controllerCapture = new LogCapture(repairControllerLogger)) {
       ResponseEntity<byte[]> response = controller.repairStatusLog(MISSION, bytes(repairBody()));
 
-      assertCoded500(response);
-      assertSingleWarning(serviceCapture, "repairStatusLog", failure);
+      assertCoded500(response, CODE);
+      assertSingleWarning(serviceCapture, "repairStatusLog", CODE, failure);
       assertThat(controllerCapture.records).isEmpty();
     }
   }
@@ -182,7 +184,7 @@ class CatchAllLoggingTest {
       case "batch" -> WriteRig.batch(WriteRig.unit(transition));
       case "annotation" -> WriteRig.annotation("WP01", WriteRig.annotationRow(EVENT_ID, "WP01", markerText()));
       case "fact" -> WriteRig.fact("WP01", WriteRig.factRow(EVENT_ID, "WP01", "contribution_boundary",
-          "{\"contribution_id\":\"" + markerText() + "\"}", null));
+          "{\"contribution_id\":\"c-1\"}", null).replace("java-jenny", markerText()));
       case "mission-rows" -> MissionRows.body(MissionRows.issued(null, "assess").replace("agent-1", markerText()));
       default -> throw new IllegalArgumentException(surface);
     });
@@ -204,17 +206,17 @@ class CatchAllLoggingTest {
     return new ServiceLifecycle(Clock.systemUTC(), () -> { });
   }
 
-  private static void assertCoded500(ResponseEntity<byte[]> response) {
+  private static void assertCoded500(ResponseEntity<byte[]> response, String code) {
     assertThat(response.getStatusCode().value()).isEqualTo(500);
-    assertThat(new String(response.getBody(), StandardCharsets.UTF_8)).contains("\"code\":\"" + CODE + "\"");
+    assertThat(new String(response.getBody(), StandardCharsets.UTF_8)).contains("\"code\":\"" + code + "\"");
   }
 
   /** The exception class is the positive control; markers in its message and the request must all be absent. */
-  private static void assertSingleWarning(LogCapture capture, String operation, Throwable failure) {
+  private static void assertSingleWarning(LogCapture capture, String operation, String code, Throwable failure) {
     assertThat(capture.records).hasSize(1);
     LogRecord record = capture.records.getFirst();
     assertThat(record.getLevel()).isEqualTo(Level.WARNING);
-    assertThat(record.getMessage()).isEqualTo(FailureRecord.describe(operation, CODE, failure));
+    assertThat(record.getMessage()).isEqualTo(FailureRecord.describe(operation, code, failure));
     assertThat(record.getMessage()).contains(failure.getClass().getName());
     assertThat(record.getParameters()).isNull();
     assertThat(record.getThrown()).isNull();

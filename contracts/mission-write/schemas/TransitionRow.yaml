@@ -1,0 +1,133 @@
+title: TransitionRow
+description: >-
+  A work package transition, as the writer sends it and as it is stored (the row of a StoredWorkPackageRow).
+  Closed: a member it does not declare is refused, whatever its name. The service checks its form, its
+  identity (mission_id is the path's missionId) and continuity: from_lane must name the state the record
+  holds for the work package, folded in event_id order (null: none held); otherwise TRANSITION_REJECTED,
+  reason stale_from_lane. Its at is the occurrence time the writer asserts and is never compared with other
+  rows' or with the service clock. It carries no claim: a claim is recorded only by an annotation (FR-038).
+type: object
+additionalProperties: false
+required:
+  - kind
+  - mission_id
+  - wp_id
+  - from_lane
+  - to_lane
+  - at
+  - actor
+  - force
+  - definition
+properties:
+  kind:
+    type: string
+    const: transition
+    description: The row kind.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  wp_id:
+    $ref: WpId.yaml
+    description: The work package the row moves.
+  from_lane:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    pattern: '^[^\s\u0000-\u001f\u007f-\u009f]+$'
+    description: The state the writer holds the work package in before the move, an open state name; null when none is held.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  to_lane:
+    $ref: StateName.yaml
+    description: The state the row moves the work package to, an open state name.
+  at:
+    $ref: Instant.yaml
+    description: When the move happened, as the writer asserts it.
+  actor:
+    $ref: Actor.yaml
+    description: Who made the move.
+  force:
+    type: boolean
+    description: Whether the writer forced the move; recorded as written, never judged.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  definition:
+    $ref: DefinitionReference.yaml
+    description: The lifecycle definition the move was made under.
+  reason:
+    type:
+      - string
+      - 'null'
+    description: The writer's reason for the move.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  reason_source:
+    type:
+      - string
+      - 'null'
+    description: Where the reason comes from, in the writer's vocabulary.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  review_ref:
+    type:
+      - string
+      - 'null'
+    description: The writer's reference to a review.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  execution_mode:
+    type:
+      - string
+      - 'null'
+    description: How the work was executed, in the writer's vocabulary; not checked.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  review_result:
+    type:
+      - object
+      - 'null'
+    x-open: writer-vocabulary
+    description: >-
+      The writer's review result. Open (x-open writer-vocabulary): it holds the writer's own vocabulary, which Events does not
+      interpret; every member is stored and served as sent.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  evidence:
+    type:
+      - object
+      - 'null'
+    x-open: writer-vocabulary
+    description: >-
+      The writer's evidence for the move. Open (x-open writer-vocabulary): it holds the writer's own vocabulary, which Events does not
+      interpret; every member is stored and served as sent.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  policy_metadata:
+    type:
+      - object
+      - 'null'
+    x-open: writer-vocabulary
+    description: >-
+      The writer's policy metadata for the move (for example lane_head). No member is read as a claim. Open (x-open writer-vocabulary): it holds the writer's own vocabulary, which Events does not
+      interpret; every member is stored and served as sent.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  authority:
+    $ref: AuthorityRecord.yaml
+    description: The authority the move was made under (#429). Optional.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

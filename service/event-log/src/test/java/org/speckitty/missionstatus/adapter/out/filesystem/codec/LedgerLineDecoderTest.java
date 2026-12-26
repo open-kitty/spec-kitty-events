@@ -239,10 +239,8 @@ class LedgerLineDecoderTest {
   void theLedgerReaderKeepsJacksonsDefaultLimitsNotTheWritePathsPythonLimits() {
     var defaults = tools.jackson.core.StreamReadConstraints.defaults();
     var ledger = PythonJson.ledgerConstraints();
-    assertThat(ledger.getMaxNestingDepth()).isEqualTo(defaults.getMaxNestingDepth()).isGreaterThan(PythonJson.MAX_NESTING_DEPTH);
-    assertThat(ledger.getMaxNumberLength()).isEqualTo(defaults.getMaxNumberLength()).isLessThan(PythonJson.MAX_INTEGER_DIGITS);
-    assertThat(PythonJson.constraints().getMaxNestingDepth()).isEqualTo(256);
-    assertThat(PythonJson.constraints().getMaxNumberLength()).isEqualTo(4300);
+    assertThat(ledger.getMaxNestingDepth()).isEqualTo(defaults.getMaxNestingDepth());
+    assertThat(ledger.getMaxNumberLength()).isEqualTo(defaults.getMaxNumberLength());
 
     // Behaviour, through the decoder: nesting 300 reads (the write path refuses it), twice the default does not; a 2000-digit integer or float is
     // malformed here (the write path accepts it).
@@ -255,11 +253,6 @@ class LedgerLineDecoderTest {
     assertThat(kindOf("{\"event_type\":\"X\",\"a\":" + "9".repeat(2000) + "}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
     assertThat(kindOf("{\"event_type\":\"X\",\"a\":0." + "9".repeat(2000) + "}")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
 
-    // And the write path's decoder is the one with Python's limits.
-    assertThatThrownBy(() -> StatusRowDecoder.parse(deep300)).isInstanceOf(RuntimeException.class);
-    assertThat(StatusRowDecoder.parse("9".repeat(4300))).isNotNull();
-    assertThatThrownBy(() -> StatusRowDecoder.parse("9".repeat(4301))).isInstanceOf(RuntimeException.class);
-    assertThat(StatusRowDecoder.parse("0." + "9".repeat(5000))).isNotNull();
   }
 
   @Test

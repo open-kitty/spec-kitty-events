@@ -1,5 +1,7 @@
 description: >-
-  The write failed after it was accepted (500): the append or its verification failed. Nothing is acknowledged.
+  The write was not acknowledged (500): the append or its sync failed, or the ledger has a torn tail
+  (STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED), or the service met a defect of its own (SERVICE_FAULT, a
+  fault, not a refusal of the request). Nothing is acknowledged.
 content:
   application/problem+json:
     schema:
