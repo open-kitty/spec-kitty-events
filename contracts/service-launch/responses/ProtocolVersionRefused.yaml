@@ -1,0 +1,8 @@
+description: >-
+  The write service refused the shutdown request before it was read (400): its
+  Spec-Kitty-Write-Protocol header is missing, not an integer or names a major it does not speak
+  (PROTOCOL_VERSION_UNSUPPORTED). The read service never answers it.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../_shared/schemas/Problem.yaml

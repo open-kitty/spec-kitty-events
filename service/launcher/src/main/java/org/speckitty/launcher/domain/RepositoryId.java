@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /**
  * The identity of the root a service serves: the lowercase hex SHA-256 of the real path of the root it was started on, written with
- * forward slashes (the Handshake.repositoryId schema of contracts/mission-write and contracts/mission-status, spec-kitty-events#404, #434; the digest Python's
+ * forward slashes (the Handshake.repositoryId schema of contracts/service-launch, spec-kitty-events#404, #434; the digest Python's
  * {@code Path.resolve().as_posix()} gives). The launcher refuses a service whose identity differs from its own digest. The digest is taken by
  * the filesystem adapter, which resolves the path; this value only guarantees the shape.
  */

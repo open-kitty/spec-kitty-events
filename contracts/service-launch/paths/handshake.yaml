@@ -3,9 +3,10 @@ get:
   summary: Identify the service and negotiate the protocol major.
   description: >-
     Returns the protocol majors the service speaks, its version, the instance id it wrote to the
-    endpoint file and the identity of the clone it serves. It needs the bearer token but not the
-    Spec-Kitty-Write-Protocol header, so a client can call it before it knows a common major. It
-    writes nothing.
+    endpoint file and the identity of the root it serves. Both services answer it in this shape, so a
+    launcher checks them the same way (LAUNCHER.md, "Ready"). It needs the bearer token but no
+    protocol header, so a client can call it before it knows a common major. It writes and reads no
+    ledger.
   tags:
     - Service
   responses:

@@ -1,7 +1,7 @@
 package org.speckitty.missionstatus.adapter.in.http;
 
 /**
- * What the HTTP adapter needs of the running read service for the launcher contract (contracts/mission-status/LAUNCHER.md;
+ * What the HTTP adapter needs of the running read service for the launcher contract (contracts/service-launch/LAUNCHER.md;
  * spec-kitty-events#434): its identity and health, the stop, and the activity count the idle exit and the drain read. Implemented in
  * {@code config}, which wires the lifecycle to the process, as {@link OwnPortSource} is.
  */

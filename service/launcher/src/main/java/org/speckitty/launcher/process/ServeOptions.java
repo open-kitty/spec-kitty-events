@@ -7,7 +7,7 @@ import java.time.Duration;
 import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
 
 /**
- * The command line core's launcher runs, the same for both services (LAUNCHER.md of contracts/mission-write and contracts/mission-status):
+ * The command line core's launcher runs, the same for both services (contracts/service-launch/LAUNCHER.md):
  * {@code serve --root <absolute directory> --state-dir <absolute path> [--storage-dir <absolute path>] [--idle-timeout <seconds>]}. Flags
  * take their value as the next
  * argument or after {@code =}; each flag may appear once; nothing else is accepted. A refusal never echoes a value it was given (the

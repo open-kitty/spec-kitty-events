@@ -22,7 +22,7 @@ Run it with ``python3 -I``.
       ships only released contract versions (Operator decision of 2026-12-24, "Finalise contracts on release";
       1.0.Z-rc.N counts as released), so a snapshot's wheel is never published. Exit 2 when the version is not usable.
 
-<module> is a contract module (mission-status, mission-write); it names the distribution
+<module> is a contract module (mission-status, mission-write, service-launch); it names the distribution
 (openkitty-events-<module>-client) and the import package (openkitty_events_<module with _>_client).
 <contract.yaml> is the module's bundle as contracts/tools/bundle.py writes it, or its split root openapi.yaml;
 both carry the same info.version.

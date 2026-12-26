@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Launches the application in a child JVM from the test classpath (the guards end the process with System.exit, which a test cannot take
- * in-process), as core's launcher starts it: {@code serve --root <root> --state-dir <state>} (contracts/mission-status/LAUNCHER.md,
+ * in-process), as core's launcher starts it: {@code serve --root <root> --state-dir <state>} (contracts/service-launch/LAUNCHER.md,
  * spec-kitty-events#434). Spring properties reach it only as JVM system properties or environment variables: the command line is the
  * launcher's.
  */

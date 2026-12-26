@@ -1,5 +1,5 @@
 title: Health
-description: Liveness of the service for the launcher (#6676).
+description: Liveness of the service for the launcher (#6676), in one shape for both services.
 type: object
 additionalProperties: false
 required:
@@ -8,7 +8,7 @@ required:
 properties:
   status:
     $ref: HealthStatus.yaml
-    description: Whether the service accepts writes.
+    description: Whether the service serves requests or drains.
   instanceId:
     type: string
     pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'

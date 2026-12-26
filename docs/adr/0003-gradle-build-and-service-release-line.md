@@ -154,11 +154,12 @@ gives `<ver>` = `0.1.0-rc.1`.
 | `command-cli-<ver>-linux-arm64` | GraalVM native executable of the write service |
 | `command-cli-<ver>-windows-x64.exe` | GraalVM native executable of the write service |
 | `command-cli-<ver>.jar` | Spring Boot executable jar of the write service (JVM fallback on Java 25) |
-| `contract-bundles-<ver>.tar.gz` | the `bundle/` tree that `contracts/tools/bundle.py --bundle-only` writes: `bundle/mission-status/openapi.yaml` and `bundle/mission-write/openapi.yaml` (deterministic, self-contained) |
+| `contract-bundles-<ver>.tar.gz` | the `bundle/` tree that `contracts/tools/bundle.py --bundle-only` writes: `bundle/mission-status/openapi.yaml`, `bundle/mission-write/openapi.yaml` and `bundle/service-launch/openapi.yaml` (deterministic, self-contained) |
 | `contract-tools-<ver>.tar.gz` | `contracts/tools/*.py`, `pins.json`, `enum_pins.json` (no test fixtures) |
 | `conformance-fixtures-<ver>.tar.gz` | `conformance/**`, `artifact-conformance/{cases,golden}.json`, `nativesmoke/requests.json`, `leak-patterns.json`, `event-log/torn-tail/repair-cases.json`: entry names in the tarball (no top-level directory), staged from `service/` as the [layout table](https://github.com/spec-kitty/spec-kitty-events/blob/main/docs/guides/service-protocol-and-releases.md) lists |
 | `openkitty_events_mission_status_client-<mission-status-pep440>-py3-none-any.whl` | the Python client generated from `bundle/mission-status/openapi.yaml` (distribution `openkitty-events-mission-status-client`, import package `openkitty_events_mission_status_client`, #388) |
 | `openkitty_events_mission_write_client-<mission-write-pep440>-py3-none-any.whl` | the Python client generated from `bundle/mission-write/openapi.yaml` (distribution `openkitty-events-mission-write-client`, import package `openkitty_events_mission_write_client`, #388) |
+| `openkitty_events_service_launch_client-<service-launch-pep440>-py3-none-any.whl` | the Python client generated from `bundle/service-launch/openapi.yaml`, the handshake, health and shutdown both services serve (distribution `openkitty-events-service-launch-client`, import package `openkitty_events_service_launch_client`, #436) |
 | `<asset>.sha256` | one per asset above, in `sha256sum` format: `<64-hex>  <asset>` |
 | `SHA256SUMS` | every asset above, in `sha256sum` format, sorted by name |
 

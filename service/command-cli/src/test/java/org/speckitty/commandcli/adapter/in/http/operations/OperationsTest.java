@@ -67,7 +67,7 @@ class OperationsTest {
     RawClient.Reply reply = get("/api/v1/handshake");
 
     assertThat(reply.status()).isEqualTo(200);
-    assertThat(ContractSchemas.violations("Handshake", reply.body())).isEmpty();
+    assertThat(ContractSchemas.launchViolations("Handshake", reply.body())).isEmpty();
     JsonNode handshake = JSON.readTree(reply.body());
     assertThat(handshake.get("protocolVersions").get(0).asInt()).isEqualTo(1);
     assertThat(handshake.get("protocolVersions").size()).isEqualTo(1);
@@ -82,7 +82,7 @@ class OperationsTest {
     RawClient.Reply reply = get("/api/v1/health");
 
     assertThat(reply.status()).isEqualTo(200);
-    assertThat(ContractSchemas.violations("Health", reply.body())).isEmpty();
+    assertThat(ContractSchemas.launchViolations("Health", reply.body())).isEmpty();
     JsonNode health = JSON.readTree(reply.body());
     assertThat(health.get("status").asString()).isEqualTo("ready");
     assertThat(health.get("instanceId").asString()).isEqualTo(server.runtime.instance().value());

@@ -86,7 +86,7 @@ ship on their own `service-v*` release line, versioned and released apart from t
   one Mission, one work package and their histories, and the `GET /api/v1/events` change
   stream; see [`service/README.md`](service/README.md)).
   Core's launcher starts it beside the write service, with the same launcher contract
-  ([`contracts/mission-status/LAUNCHER.md`](contracts/mission-status/LAUNCHER.md), #434). To start it by hand from a
+  ([`contracts/service-launch/LAUNCHER.md`](contracts/service-launch/LAUNCHER.md), #434). To start it by hand from a
   checkout, after building the jar against the contract bundle
   ([run from source](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/#run-from-source)):
 

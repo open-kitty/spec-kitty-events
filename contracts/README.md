@@ -156,6 +156,11 @@ their Gradle build) came from `open-kitty/spec-kitty` with their history
 ([ADR-0002](../docs/adr/0002-events-domain-owns-its-services.md)). The text that follows is
 core's contracts README as imported; its paths are relative to this `contracts/` directory.
 
+`service-launch` (spec-kitty-events#436) holds what both services serve for their launcher:
+`/handshake`, `/health`, `/shutdown`, the `endpoint.json` schema (`schemas/EndpointFile.yaml`, a schema
+no route reaches, so the bundle does not carry it) and `LAUNCHER.md`. The ledger modules,
+`mission-write` and `mission-status`, carry ledger routes only.
+
 This directory holds machine-readable contracts that other programs build on,
 plus the small Python tools that check them. Each contract is a *module*: a
 directory with a root `openapi.yaml`. The sections below fix the conventions
@@ -171,7 +176,7 @@ contracts/
   <module>/
     openapi.yaml           info, servers, tags, the path-to-file map and any security schemes
     CHANGELOG.md
-    LAUNCHER.md            mission-write only: the launcher process contract (prose, not bundled)
+    LAUNCHER.md            service-launch only: the launcher process contract (prose, not bundled)
     paths/  schemas/  parameters/  responses/  examples/
   tools/                   Python checks and libraries; not a module
 ```
@@ -222,7 +227,8 @@ Only cross-module pieces live in `_shared/`, and only under `schemas/`,
 2. More than one module refers to it, or it is written so that any module can
    (today `Problem`, `PageInfo` and `PageCursor`, used by `mission-status`, and the status-row
    vocabulary `WpWindow`, `WpWindowGap`, `WpWindowGapReason` and `WpWindowGapCause`, used by
-   `mission-write` and written for any module that exposes status rows).
+   `mission-write` and written for any module that exposes status rows, and `ProtocolVersion`,
+   used by `mission-write` for its protocol header and by `service-launch` for the handshake).
 3. It never refers back into a module. `layout_check.py` fails with `SHARED_MISUSE`
    when it does.
 

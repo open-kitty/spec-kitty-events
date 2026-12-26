@@ -1,0 +1,8 @@
+description: >-
+  The Host, Origin or Sec-Fetch-Site guard refused the request (403), before the bearer check. The code
+  is the service's own: the write service's REQUEST_REFUSED (its WriteRefusal), the read service's
+  request_refused.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../_shared/schemas/Problem.yaml

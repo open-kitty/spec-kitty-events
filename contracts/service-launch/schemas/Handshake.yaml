@@ -1,8 +1,9 @@
 title: Handshake
 description: >-
-  What the running service is. The client reads it after the endpoint file and before any write:
-  instanceId must equal the file's instance_id and repositoryId the client's own digest of the root it
-  starts the service on, or the client refuses to write; it then sends the highest major both sides speak.
+  What the running service is, in one shape for both services. The client reads it after the endpoint
+  file and before any other request: instanceId must equal the file's instance_id and repositoryId the
+  client's own digest of the root it starts the service on, or the client does not use the service; a
+  write-service client then sends the highest major both sides speak.
 type: object
 additionalProperties: false
 required:
@@ -16,8 +17,10 @@ properties:
     minItems: 1
     uniqueItems: true
     items:
-      $ref: ProtocolVersion.yaml
-    description: The protocol majors the service speaks, ascending.
+      $ref: ../../_shared/schemas/ProtocolVersion.yaml
+    description: >-
+      The protocol majors the service speaks, ascending. A write-service client sends one of them in
+      its Spec-Kitty-Write-Protocol header; the read service's routes take no protocol header.
     x-source:
       path: src/specify_cli/status/write_service_protocol.py
       symbol: Handshake.protocol_versions
@@ -44,7 +47,7 @@ properties:
       The lowercase hex SHA-256 of the real path of the root the service was started on (its --root),
       written with forward slashes (spec-kitty-events#404; formerly of the git common dir). A client
       computes the same digest of the root it starts the service on and refuses to write when they
-      differ (LAUNCHER.md).
+      differ (LAUNCHER.md). Both services started on one root answer the same digest.
     x-derived:
       rule: >-
         SHA-256 over the UTF-8 bytes of the real path of the root the service was started on (serve --root),

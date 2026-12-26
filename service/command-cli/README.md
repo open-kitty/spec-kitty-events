@@ -46,7 +46,7 @@ java -jar build/libs/command-cli.jar serve --root <absolute directory> --state-d
 ```
 
 The native binary takes the same arguments. That is the whole command line
-([`contracts/mission-write/LAUNCHER.md`](../../contracts/mission-write/LAUNCHER.md)):
+([`contracts/service-launch/LAUNCHER.md`](../../contracts/service-launch/LAUNCHER.md)):
 
 - `--root` is required. It must be absolute and an existing directory: the repository the service
   serves. Core's launcher passes the repository's main working tree (the first `worktree` of

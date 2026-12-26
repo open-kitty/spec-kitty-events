@@ -22,7 +22,7 @@ _API_README = _REPO_ROOT / "docs" / "api" / "README.md"
 _SERVICES_MD = _REPO_ROOT / "docs" / "api" / "services.md"
 _REQUIREMENTS = _REPO_ROOT / "scripts" / "docs" / "requirements.txt"
 
-_MODULES = ("mission-status", "mission-write")
+_MODULES = ("mission-status", "mission-write", "service-launch")
 
 
 def _spec_pattern(module: str) -> "re.Pattern[str]":

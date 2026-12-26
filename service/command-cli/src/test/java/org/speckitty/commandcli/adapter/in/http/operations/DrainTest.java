@@ -70,7 +70,7 @@ class DrainTest {
 
       RawClient.Reply health = rig.request("GET /api/v1/health HTTP/1.1", "", rig.host(), rig.bearer());
       assertThat(JSON.readTree(health.body()).get("status").asString()).isEqualTo("draining");
-      assertThat(ContractSchemas.violations("Health", health.body())).isEmpty();
+      assertThat(ContractSchemas.launchViolations("Health", health.body())).isEmpty();
 
       for (String path : List.of(BASE + "/work-package-transitions", BASE + "/work-package-transitions/batch", BASE + "/inner-state-annotations",
           BASE + "/status-log-repairs")) {

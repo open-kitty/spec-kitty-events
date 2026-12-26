@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.speckitty.launcher.domain.ServiceState;
 
 /**
- * The life of one service instance (data model ServiceState; the HealthStatus of contracts/mission-write and contracts/mission-status, and
+ * The life of one service instance (data model ServiceState; the HealthStatus of contracts/service-launch, and
  * LAUNCHER.md "Stop"). It counts the requests in flight, the open event streams and the time of the last request, starts the drain once
  * (on a shutdown request or an idle timeout) and, when the requests it holds have finished or the drain budget has run out, stops the
  * process through {@link ShutdownPort}.

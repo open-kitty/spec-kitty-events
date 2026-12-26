@@ -2,7 +2,7 @@
 title: Service APIs
 description: 'The mission-status read service and mission-write write service: what they are, the service-v* release line they ship on, and their (unreleased) OpenAPI reference pages.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: API
 kind: Hub
 related:
@@ -36,8 +36,8 @@ the release line; the contract bundles ride on every `service-v*` tag as release
 ## Running them
 
 Core's launcher starts both services, with one launcher contract
-([write](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md),
-[read](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md), #434).
+([`service-launch`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md),
+#434, #436): the handshake, health and shutdown routes and the endpoint file both services share.
 See [Running the Mission Status Read API](/guides/running-the-service/) for run-from-release
 and run-from-source recipes for the read service; [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
 gives its command line.
@@ -48,6 +48,7 @@ Each service's contract is normative in the repository:
 
 - [`contracts/mission-status`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-status) — the read service's OpenAPI contract.
 - [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write) — the write service's OpenAPI contract.
+- [`contracts/service-launch`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/service-launch) — the launch routes, the endpoint file and `LAUNCHER.md`, shared by both services (#436).
 
 `contracts/tools/bundle.py` resolves each module to a single self-contained OpenAPI file;
 the docs site publishes those files byte-for-byte (CI compares digests), so the reference
@@ -61,9 +62,11 @@ pages always match the resolver output.
   in the contract but answer `404` (#385). The routes
   the service serves are listed in [Routes](/guides/running-the-service/#routes).
 - [mission-write API reference](/reference/api/mission-write/) — the same for the write service.
+- [service-launch API reference](/reference/api/service-launch/) — the handshake, health and shutdown
+  both services serve (#436).
 
-**Both references are unreleased** until the first final `service-v*` tag exists: no tag means
+**The references are unreleased** until the first final `service-v*` tag exists: no tag means
 no released contract for a consumer to pin. The flip rule (#194): when the first final
-`service-v*` tag is cut, set `released: true` for both specs in `site/astro.config.mjs`
+`service-v*` tag is cut, set `released: true` for every spec in `site/astro.config.mjs`
 in the release pull request. The same rule is recorded in
 [Service protocol and releases](/guides/service-protocol-and-releases/).

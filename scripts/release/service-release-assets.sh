@@ -43,8 +43,9 @@ TAG_RE='^service-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'
 TARGETS=(linux-x64 linux-arm64 windows-x64)
 # The deployables (ADR 0002): the read service and the write service (command-cli, #156).
 DEPLOYABLES=(mission-status-api command-cli)
-# The contract modules, each with its published Python client (#388).
-MODULES=(mission-status mission-write)
+# The contract modules, each with its published Python client (#388): the two ledger contracts and the launch
+# contract both services share (#436).
+MODULES=(mission-status mission-write service-launch)
 WHEEL_TOOL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/python-client-wheel.py"
 
 die() {

@@ -14,7 +14,7 @@ import org.speckitty.launcher.filesystem.StorageLocation;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A service's start on the file system, in the order of LAUNCHER.md (contracts/mission-write and contracts/mission-status): the storage
+ * A service's start on the file system, in the order of LAUNCHER.md (contracts/service-launch): the storage
  * directory (a link is refused; then the service's own {@link StorageRole#check}), its location, the state directory (a state directory
  * that cannot be prepared, a link, an unsafe directory or one inside the storage directory is refused), the state directory's binding
  * (the other service, another root or another storage directory: {@link RootMismatch}), then the single-instance lock (held by another instance: empty, nothing bound

@@ -26,7 +26,7 @@ export default defineConfig({
     // loader, routes, sidebar, search, sitemap, rss, llms.txt, agent API and ADR hub (toolkit ADR-0070).
     // The local gates skip them via --exclude in the validate script. Replaces the docs-site.yml rm stopgap (#181).
     exclude: ['changelog/unreleased', 'changelog/unreleased-service'],
-    // The two service contracts as API reference pages at <base>/reference/api/<label>/, each from the
+    // The service contracts (the two ledger contracts and service-launch, #436) as API reference pages at <base>/reference/api/<label>/, each from the
     // single-file bundle staged by scripts/stage-docs-inputs.mjs (#194). Both are unreleased until the
     // first final service-v* tag; the flip rule lives in docs/api/services.md (FR-009).
     openapi: {
@@ -34,6 +34,7 @@ export default defineConfig({
       specs: [
         { path: 'openapi/mission-status.yaml', label: 'mission-status', released: false },
         { path: 'openapi/mission-write.yaml', label: 'mission-write', released: false },
+        { path: 'openapi/service-launch.yaml', label: 'service-launch', released: false },
       ],
     },
     // The Open Kitty look (@open-kitty/design): the shield as logo and favicon, and its typefaces.

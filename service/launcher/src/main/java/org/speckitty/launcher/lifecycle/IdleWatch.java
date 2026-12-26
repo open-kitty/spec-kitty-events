@@ -3,7 +3,7 @@ package org.speckitty.launcher.lifecycle;
 import java.time.Duration;
 
 /**
- * The idle exit of the launcher contract (contracts/mission-write/LAUNCHER.md, contracts/mission-status/LAUNCHER.md): a service that has had
+ * The idle exit of the launcher contract (contracts/service-launch/LAUNCHER.md): a service that has had
  * no request for its idle timeout (1800 s unless {@code --idle-timeout} says otherwise) drains and stops, as after a shutdown request; an
  * open event stream of the read service counts as a request. {@link #tick()} is called periodically by the process adapter.
  */
