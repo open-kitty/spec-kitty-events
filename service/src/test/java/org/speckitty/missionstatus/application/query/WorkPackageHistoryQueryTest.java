@@ -39,13 +39,13 @@ class WorkPackageHistoryQueryTest {
 
   private static String referenced(String eventId, String at, String wp, String from, String to, String extra) {
     String fromText = from == null ? "null" : "\"" + from + "\"";
-    return "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"definition\":" + DEFINITION + ",\"event_id\":\"" + eventId + "\",\"evidence\":null,\"execution_mode\":\"worktree\","
-        + "\"force\":false,\"from_lane\":" + fromText + ",\"reason\":null,\"review_ref\":null,\"to_lane\":\"" + to + "\",\"wp_id\":\"" + wp + "\"" + extra + "}\n";
+    return Rows.nest("{\"actor\":\"claude\",\"at\":\"" + at + "\",\"definition\":" + DEFINITION + ",\"event_id\":\"" + eventId + "\",\"evidence\":null,\"execution_mode\":\"worktree\","
+        + "\"force\":false,\"from_lane\":" + fromText + ",\"reason\":null,\"review_ref\":null,\"to_lane\":\"" + to + "\",\"wp_id\":\"" + wp + "\"" + extra + "}\n");
   }
 
   private static String fact(String eventId, String at, String wp, String payload) {
-    return "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"event_id\":\"" + eventId + "\",\"fact_type\":\"contribution_boundary\",\"kind\":\"operational_fact\","
-        + "\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":" + payload + ",\"wp_id\":\"" + wp + "\"}\n";
+    return Rows.nest("{\"actor\":\"claude\",\"at\":\"" + at + "\",\"event_id\":\"" + eventId + "\",\"fact_type\":\"contribution_boundary\",\"kind\":\"operational_fact\","
+        + "\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":" + payload + ",\"wp_id\":\"" + wp + "\"}\n");
   }
 
   private static Fx fx(String ledger) {
@@ -158,11 +158,11 @@ class WorkPackageHistoryQueryTest {
 
   @Test
   void aLaterProducersFactIsReadAndReportedOnceInThePackagesOrder() {
-    String admission = "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:03:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F0A\",\"fact_type\":\"admission\","
+    String admission = Rows.nest("{\"actor\":\"claude\",\"at\":\"2026-12-24T10:03:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F0A\",\"fact_type\":\"admission\","
         + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"basis\":{\"kind\":\"none\"},\"content_revision\":\"r\","
-        + "\"decision\":\"defer\",\"lane_event_id\":\"W99\"},\"wp_id\":\"WP01\"}\n";
-    String override = "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:04:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F09\",\"fact_type\":\"override\","
-        + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"path\":\"/home/someone/x\"},\"wp_id\":\"WP01\"}\n";
+        + "\"decision\":\"defer\",\"lane_event_id\":\"W99\"},\"wp_id\":\"WP01\"}\n");
+    String override = Rows.nest("{\"actor\":\"claude\",\"at\":\"2026-12-24T10:04:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F09\",\"fact_type\":\"override\","
+        + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"path\":\"/home/someone/x\"},\"wp_id\":\"WP01\"}\n");
     String ledger =
         Rows.status(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", "planned", "claimed")
             + fact("01JQPFT0000000000000000F01", "2026-12-24T10:01:00+00:00", "WP01", "{\"contribution_id\":\"c\",\"added_later\":1}")
@@ -194,10 +194,10 @@ class WorkPackageHistoryQueryTest {
   void reportsOfOneFactAreOrderedByTheirContentAsThePackageOrdersThem() {
     // The package (diary.reduce) reports payload.guard_outcomes.0.result before payload.result: their canonical JSON
     // differs only in "path", and "payload.g" sorts before "payload.r". The row's own member order is the reverse.
-    String outcome = "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:05:00+00:00\",\"definition\":" + DEFINITION + ",\"event_id\":\"01JQPFT0000000000000000F0C\","
+    String outcome = Rows.nest("{\"actor\":\"claude\",\"at\":\"2026-12-24T10:05:00+00:00\",\"definition\":" + DEFINITION + ",\"event_id\":\"01JQPFT0000000000000000F0C\","
         + "\"fact_type\":\"progression_outcome\",\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"occurrence\":\"requested\","
         + "\"from_state\":\"proposed\",\"transition\":{\"to\":\"investigating\",\"event\":\"start\"},\"result\":\"maybe\","
-        + "\"guard_outcomes\":[{\"guard\":\"g\",\"result\":\"x\"}]},\"wp_id\":\"WP01\"}\n";
+        + "\"guard_outcomes\":[{\"guard\":\"g\",\"result\":\"x\"}]},\"wp_id\":\"WP01\"}\n");
     Fx fx = fx(referenced(Rows.id(1), "2026-12-24T10:00:00+00:00", "WP01", null, "proposed", "") + outcome);
 
     WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01");
@@ -209,8 +209,8 @@ class WorkPackageHistoryQueryTest {
 
   @Test
   void aWorkPackageWhoseOnlyRowIsAnUnknownFactTypeIsServedWithItsReport() {
-    String override = "{\"actor\":\"claude\",\"at\":\"2026-12-24T10:04:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F09\",\"fact_type\":\"override\","
-        + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{},\"wp_id\":\"WP02\"}\n";
+    String override = Rows.nest("{\"actor\":\"claude\",\"at\":\"2026-12-24T10:04:00+00:00\",\"event_id\":\"01JQPFT0000000000000000F09\",\"fact_type\":\"override\","
+        + "\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{},\"wp_id\":\"WP02\"}\n");
     Fx fx = fx(Rows.status(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", "planned", "claimed") + override);
 
     WorkPackageHistory history = fx.service.workPackageHistory(Rows.ALPHA_ID, "WP02");
@@ -365,7 +365,7 @@ class WorkPackageHistoryQueryTest {
 
   @Test
   void humanTextIsRedactedAndTheRestServedAsWritten() {
-    String extra = ",\"policy_metadata\":{\"note\":\"see /home/someone/x\",\"nested\":[\"mail someone@example.com\",1,NaN,{\"k\":\"v\"}],\"n\":2.5},"
+    String extra = ",\"policy_metadata\":{\"note\":\"see /home/someone/x\",\"nested\":[\"mail someone@example.com\",1,null,{\"k\":\"v\"}],\"n\":2.5},"
         + "\"review_result\":{\"reviewer\":\"r\",\"verdict\":\"approved\",\"reference\":\"x\"}";
     Fx fx = fx(referenced(Rows.id(1), "2026-12-24T10:00:00Z", "WP01", null, "proposed", extra).replace("\"reason\":null", "\"reason\":\"wrote /tmp/scratch\""));
 
@@ -387,7 +387,7 @@ class WorkPackageHistoryQueryTest {
   @ValueSource(
       strings = {
         "to_lane|\"/srv/data\"",
-        "event_id|\"" + "E" + "1234567890123456789012345678901234567890123456789012345678901234" + "\""
+        "from_lane|\"/srv/data\""
       })
   void aValueThatCannotBeServedRefusesTheRead(String spec) {
     String[] parts = spec.split("\\|", 2);
@@ -399,6 +399,15 @@ class WorkPackageHistoryQueryTest {
 
     assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01"))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.PROJECTION_REFUSED));
+  }
+
+  /** A stored line whose event_id is not of the contract's form is no stored row (#436): the ledger is unparseable, not a served row. */
+  @Test
+  void aStoredLineWhoseEventIdIsNotOfItsFormMakesTheLedgerUnparseable() {
+    Fx fx = fx(Rows.stored("E" + "1234567890123456789012345678901234567890123456789012345678901234", "{\"kind\":\"transition\"}"));
+
+    assertThatThrownBy(() -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01"))
+        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
   }
 
   @Test

@@ -8,18 +8,19 @@ Each probe makes real calls through the installed wheels and decodes the answers
 client that cannot reach, authenticate to or decode the service it ships with fails here. Each probe finds, checks and
 stops its service through the launch client (openkitty_events_service_launch_client, #436: the handshake, the health and
 the shutdown both services serve), and does the rest through the service's own ledger client. The write probe negotiates
-the protocol and appends one transition row carrying its definition and no event_id, under an Idempotency-Key: the
-service mints the row's id and answers it in the DurabilityAck (the shape the template change in
-contracts/build.gradle fixes); the retry under the same key is answered with the same id and appends nothing, and
-the key reused for another row is refused IDEMPOTENCY_KEY_REUSED (#418). It then stops the service. The read probe
+the protocol and writes one TransitionUnitRequest (#436): a transition carrying its definition and no event_id, with the
+claim recorded by its annotation, under an Idempotency-Key. The service mints both rows' ids and answers them in the
+DurabilityAck; the retry under the same key is answered byte for byte as the first write and appends nothing
+(FR-037), the key reused for another request is refused IDEMPOTENCY_KEY_REUSED, and an annotation releasing the claim
+sends its members as null, which the client must send, not drop (a null clear). It then stops the service. The read probe
 (#434: the read service runs beside the write service on the same root and storage) reads its endpoint file, which has
 the write service's keys and the contract and storage it bound, is refused without the token the client sends from
 that file, checks the handshake and the health, lists the Mission with that row as its latest transition, reads the
 Mission and the work package by their ids alone (#418: no location parameter), finds the row in the work package's
 history with the members #411 serves, and stops the service. Each
-probe also decodes an answer carrying an enum value the client does not know (a WriteRefusal code, a Mission's ledger
-state): the client must keep it as written, not refuse it (the contract's tolerance, which the template change
-provides). Exit 0 when every probe answers as expected, 1 when one does not.
+probe also decodes an answer carrying an enum value the client does not know: a WriteRefusal code, an open enum
+(x-enum-open), is kept as written (the _missing_ of the template change); a Mission's ledger state, a closed enum, is
+refused (FR-039, #436). Exit 0 when every probe answers as expected, 1 when one does not.
 """
 
 from __future__ import annotations
@@ -84,8 +85,9 @@ def stop(endpoint: dict[str, object], protocol: int | None) -> None:
 
 
 def claim(mission_id: str, reason: str | None) -> dict[str, object]:
-    """The transition row the write probe sends: no event_id, which the service mints (#418)."""
+    """The transition the write probe sends: no event_id, which the service mints, and no claim member (FR-038)."""
     return {
+        "kind": "transition",
         "mission_id": mission_id,
         "wp_id": "WP01",
         "from_lane": "planned",
@@ -102,9 +104,18 @@ def claim(mission_id: str, reason: str | None) -> dict[str, object]:
     }
 
 
+# The claim the unit's annotation records, and the release that clears it with nulls.
+CLAIM = {"agent": "python-client-check", "shell_pid": 4242, "role": "implementer"}
+RELEASE = {"agent": None, "shell_pid": None, "role": None}
+
+
 def write(endpoint_file: str, mission_id: str) -> None:
     import openkitty_events_mission_write_client as client
-    from openkitty_events_mission_write_client.models.transition_unit import TransitionUnit
+    from openkitty_events_mission_write_client.models.annotation_row import AnnotationRow
+    from openkitty_events_mission_write_client.models.durability_ack import DurabilityAck
+    from openkitty_events_mission_write_client.models.transition_unit_request import (
+        TransitionUnitRequest,
+    )
     from openkitty_events_mission_write_client.models.write_refusal import WriteRefusal
 
     with open(endpoint_file, encoding="utf-8") as handle:
@@ -112,59 +123,81 @@ def write(endpoint_file: str, mission_id: str) -> None:
     configuration = client.Configuration(
         host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
     )
-    context = {"actor": "python-client-check"}
     ready(endpoint, WRITE_PROTOCOL, "write")
     with client.ApiClient(configuration) as api_client:
-        unit = TransitionUnit.from_dict(
-            {"wpId": "WP01", "rows": [claim(mission_id, None)], "context": context}
+        unit = TransitionUnitRequest.from_dict(
+            {"transition": claim(mission_id, None), "annotation": CLAIM}
         )
         work_packages = client.WorkPackagesApi(api_client)
-        ack = work_packages.record_work_package_transition(
+        first = work_packages.record_work_package_transition_without_preload_content(
+            mission_id, WRITE_PROTOCOL, unit, idempotency_key=KEY
+        )
+        check(first.status == 201, f"the write answered {first.status}: {first.data!r}")
+        first_bytes = first.data
+        ack = DurabilityAck.from_json(first_bytes.decode("utf-8"))
+        check(
+            len(ack.event_ids) == 2
+            and all(ULID.fullmatch(event_id) is not None for event_id in ack.event_ids),
+            f"the service minted {ack.event_ids} for a transition and its annotation",
+        )
+        check(
+            SEEDED < ack.event_ids[0] < ack.event_ids[1],
+            f"the minted ids {ack.event_ids} are not after the ledger's, in row order",
+        )
+
+        # The retry under the same key (a lost response) appends nothing and is answered byte for byte as the first write.
+        again = work_packages.record_work_package_transition_without_preload_content(
             mission_id, WRITE_PROTOCOL, unit, idempotency_key=KEY
         )
         check(
-            ack.fsynced is True and ack.appended_lines == 1 and ack.replayed is False,
-            f"the write was not acknowledged: {ack}",
-        )
-        check(
-            len(ack.event_ids) == 1 and ULID.fullmatch(ack.event_ids[0]) is not None,
-            f"the service minted {ack.event_ids}",
-        )
-        check(
-            ack.event_ids[0] > SEEDED, f"the minted id {ack.event_ids[0]} is not after the ledger's"
+            again.status == first.status and again.data == first_bytes,
+            f"the retry under the same key answered {again.status}: {again.data!r}, not {first_bytes!r}",
         )
 
-        # The retry under the same key answers the first acknowledgement and appends nothing.
-        again = work_packages.record_work_package_transition(
-            mission_id, WRITE_PROTOCOL, unit, idempotency_key=KEY
-        )
-        check(
-            again.replayed is True
-            and again.appended_lines == 0
-            and again.event_ids == ack.event_ids,
-            f"the retry under the same key answered {again}",
-        )
-
-        # The key reused for another row is a real refusal, decoded as a WriteRefusal; the same answer with a code the
-        # client does not know is kept.
-        other = TransitionUnit.from_dict(
-            {"wpId": "WP01", "rows": [claim(mission_id, "another row")], "context": context}
-        )
+        # The key reused for another request is a real refusal, decoded as a WriteRefusal; the same answer with a code
+        # the client does not know is kept.
+        other = TransitionUnitRequest.from_dict({"transition": claim(mission_id, "another row")})
         try:
             work_packages.record_work_package_transition(
                 mission_id, WRITE_PROTOCOL, other, idempotency_key=KEY
             )
-            check(False, "a reused Idempotency-Key with another row was acknowledged")
+            check(False, "a reused Idempotency-Key with another request was acknowledged")
         except client.ApiException as refused:
             check(refused.status == 422, f"the reused key answered {refused.status}")
             refusal = WriteRefusal.from_json(refused.body)
         check(refusal.code == "IDEMPOTENCY_KEY_REUSED", f"the refusal reads {refusal}")
         later = WriteRefusal.from_dict({**refusal.to_dict(), "code": UNKNOWN_CODE})
         check(later.code == UNKNOWN_CODE, f"an unknown refusal code reads {later.code!r}")
+        check(
+            later.to_dict()["code"] == UNKNOWN_CODE,
+            f"an unknown refusal code is written back as {later.to_dict()['code']!r}",
+        )
+
+        # The release clears the claim: each member is sent as null, which the client must keep in the body.
+        release = AnnotationRow.from_dict(
+            {
+                "kind": "annotation",
+                "mission_id": mission_id,
+                "wp_id": "WP01",
+                "at": "2026-11-07T10:05:00+00:00",
+                "actor": "python-client-check",
+                "delta": RELEASE,
+            }
+        )
+        check(
+            release.to_dict()["delta"] == RELEASE,
+            f"the release's nulls are not sent: {release.to_dict()['delta']}",
+        )
+        released = work_packages.record_inner_state_annotation(mission_id, WRITE_PROTOCOL, release)
+        check(
+            len(released.event_ids) == 1 and released.event_ids[0] > ack.event_ids[1],
+            f"the release was acknowledged as {released.event_ids}",
+        )
     stop(endpoint, WRITE_PROTOCOL)
     print(
-        f"write probe: handshake, health, one transition with its definition, minted {ack.event_ids[0]}, its retry"
-        " under the same Idempotency-Key replayed, the key reused for another row refused 422 and shutdown answered;"
+        f"write probe: handshake, health, one transition with its definition and its claim annotation, minted"
+        f" {ack.event_ids}, its retry under the same Idempotency-Key answered byte for byte and appended nothing, the"
+        " key reused for another request refused 422, the claim released with null members, and shutdown answered;"
         " an unknown refusal code is kept as written"
     )
 
@@ -236,9 +269,12 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         work_package.state == "claimed" and work_package.last_event_id == written_id,
         f"the work package reads {work_package}",
     )
-    # LedgerState: "A consumer that meets another value treats it as unknown and does not fail."
-    later = client.MissionOverview.from_dict({**mission.to_dict(), "ledger": UNKNOWN_LEDGER})
-    check(later.ledger == UNKNOWN_LEDGER, f"an unknown ledger state reads {later.ledger!r}")
+    # LedgerState is not one of FR-039's open enums (#436): the client refuses a value it does not know.
+    try:
+        client.MissionOverview.from_dict({**mission.to_dict(), "ledger": UNKNOWN_LEDGER})
+        check(False, "an unknown ledger state was accepted by a closed enum")
+    except ValueError:
+        pass
 
     # The work package's history holds the seeded row and the written one, as recorded.
     records = [record.actual_instance for record in history.records]
@@ -270,7 +306,7 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         f"status probe: the endpoint has both services' keys, a call without the token is refused 401, handshake and"
         f" health; Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
         " read by its id, and WP01's history holds the row with its definition and executionMode; an unknown ledger"
-        " state is kept as written; shutdown answered"
+        " state is refused (a closed enum); shutdown answered"
     )
 
 

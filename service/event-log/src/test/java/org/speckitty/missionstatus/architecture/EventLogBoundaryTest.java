@@ -58,7 +58,7 @@ class EventLogBoundaryTest {
   /** The top-level types this module held when it was extracted (#6192), less the inlined {@code SeedKey} (#380); each must still be imported and checked. */
   static final List<String> EXTRACTED_TYPES =
       List.of(
-          "adapter.out.filesystem.codec.LedgerLineDecoder", "adapter.out.filesystem.codec.PythonJson", "adapter.out.filesystem.codec.RowClassifier",
+          "adapter.out.filesystem.codec.LedgerLineDecoder", "adapter.out.filesystem.codec.RowClassifier",
           "domain.readmodel.reducer.AtThenEventId", "domain.readmodel.reducer.EventOrdering",
           "domain.readmodel.reducer.StatusReducer", "domain.readmodel.reducer.UnreducibleLedgerException");
 
@@ -69,6 +69,8 @@ class EventLogBoundaryTest {
 
   static final String ROOT = "org.speckitty.missionstatus";
   static final String MODEL = ROOT + ".domain.model..";
+  /** domain-model's wire package (#436): the line rule both services read a ledger line by (StoredLine), which the codec delegates to. */
+  static final String WIRE = ROOT + ".domain.wire..";
   static final String CODEC = ROOT + ".adapter.out.filesystem.codec..";
   static final String REDUCER = ROOT + ".domain.readmodel.reducer..";
   static final String LEDGER = ROOT + ".adapter.out.ledger..";
@@ -82,8 +84,9 @@ class EventLogBoundaryTest {
   /** The codec rule over the package {@code codec}. */
   static ArchRule codecRule(String codec) {
     return classes().that().resideInAPackage(codec).should().onlyDependOnClassesThat(
-            resideInAnyPackage(codec, MODEL, "tools.jackson.core..").or(resideInAPackage("java.nio")).or(RULE_1B_JDK))
-        .as("the event-log codec depends only on itself, domain-model, the Jackson streaming parser, java.nio buffers and the rule 1b JDK"
+            resideInAnyPackage(codec, MODEL, WIRE, "tools.jackson.core..").or(resideInAPackage("java.nio")).or(RULE_1B_JDK))
+        .as("the event-log codec depends only on itself, domain-model (its wire line rule included), the Jackson streaming parser, java.nio"
+            + " buffers and the rule 1b JDK"
             + " packages (so no framework, data binding, java.io or java.nio.file)");
   }
 

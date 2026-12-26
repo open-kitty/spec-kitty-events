@@ -23,8 +23,8 @@ class EventDataContractTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private static final String FACT =
-      "{\"actor\":\"claude\",\"at\":\"2026-09-01T10:01:30+00:00\",\"event_id\":\"01JQPFT0000000000000000F03\",\"fact_type\":\"contribution_boundary\",\"kind\":\"operational_fact\","
-          + "\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"contribution_id\":\"c\"},\"wp_id\":\"WP01\"}\n";
+      Rows.nest("{\"actor\":\"claude\",\"at\":\"2026-09-01T10:01:30+00:00\",\"event_id\":\"01JQPFT0000000000000000F03\",\"fact_type\":\"contribution_boundary\",\"kind\":\"operational_fact\","
+          + "\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"contribution_id\":\"c\"},\"wp_id\":\"WP01\"}\n");
 
   /** One row of each recorded kind: a transition, an operational fact, an annotation and a Mission-level row. */
   private static String fourRows() {
@@ -97,8 +97,8 @@ class EventDataContractTest {
   @Test
   void aFactOfAnUnknownTypeIsForwardedWithNoRecordAndItsReadingReport() {
     String unknown =
-        "{\"actor\":\"claude\",\"at\":\"2026-09-01T10:01:30+00:00\",\"event_id\":\"01JQPFT0000000000000000F09\",\"fact_type\":\"a_later_fact\",\"kind\":\"operational_fact\","
-            + "\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"x\":\"y\"},\"wp_id\":\"WP01\"}\n";
+        Rows.nest("{\"actor\":\"claude\",\"at\":\"2026-09-01T10:01:30+00:00\",\"event_id\":\"01JQPFT0000000000000000F09\",\"fact_type\":\"a_later_fact\",\"kind\":\"operational_fact\","
+            + "\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"mission_slug\":\"s\",\"payload\":{\"x\":\"y\"},\"wp_id\":\"WP01\"}\n");
     String history = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed");
     try (StreamRig rig = StreamRig.of(FixtureSpec.of(PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, history)));
         SseClient client = rig.scoped(Rows.ALPHA_ID)) {

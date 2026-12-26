@@ -83,7 +83,7 @@
         {
           "id": "stream-content-mismatch",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=487:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=481:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 409,
           "expectedProblemCode": "content_mismatch",
           "expectedContentType": "application/problem+json",
@@ -181,8 +181,8 @@
           },
           "stream": {
             "file": "kitty-events/01J38000000000000000000001/status.events.jsonl",
-            "append": "{\"actor\": \"claude\", \"at\": \"2026-12-24T10:07:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/044-crossroads/mission-type/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"}, \"event_id\": \"01JRSRCH000000000000000008\", \"evidence\": null, \"execution_mode\": \"worktree\", \"force\": false, \"from_lane\": null, \"mission_slug\": \"044-research-inquiry\", \"reason\": null, \"review_ref\": null, \"to_lane\": \"investigating\", \"wp_id\": \"WP03\"}\n",
-            "expectedEventId": "5280:ae89a93342ca329d5e67b491c62ed018386089503e41591ec80abd4eae2b4fdd"
+            "append": "{\"event_id\":\"01JRSRCH000000000000000008\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-12-24T10:07:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/044-crossroads/mission-type/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"},\"evidence\":null,\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":null,\"kind\":\"transition\",\"mission_slug\":\"044-research-inquiry\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"investigating\",\"wp_id\":\"WP03\"}}\n",
+            "expectedEventId": "5256:a4edbb2e32042d0a2a29b527c60b5a64b69943e474d276bab72bc996539611c0"
           }
         }
       ]

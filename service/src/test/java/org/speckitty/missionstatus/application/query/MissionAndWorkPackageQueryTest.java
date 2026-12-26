@@ -68,7 +68,7 @@ class MissionAndWorkPackageQueryTest {
 
   @Test
   void aLedgerNamingAnotherMissionIsUnknownOnBothRoutesAndLeftOutOfTheListing() {
-    Fx fx = twoMissions(Fx.twoMoves("WP01", 1).replace("}\n", ",\"mission_id\":\"" + Rows.BETA_ID + "\"}\n"));
+    Fx fx = twoMissions(Fx.twoMoves("WP01", 1).replace("}}\n", ",\"mission_id\":\"" + Rows.BETA_ID + "\"}}\n"));
 
     assertThatThrownBy(() -> fx.service.mission(Rows.ALPHA_ID)).isInstanceOf(MissionHistoryNotFound.class);
     assertThatThrownBy(() -> fx.service.workPackage(Rows.ALPHA_ID, "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
