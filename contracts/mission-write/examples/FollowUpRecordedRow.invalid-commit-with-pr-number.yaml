@@ -1,0 +1,13 @@
+event_type: FollowUpRecorded
+mission_id: 01J0000000000000000000MSN1
+at: '2026-01-01T00:00:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  follow_up_type: commit
+  commit_sha: 0123abc
+  mission_slug: 041-reducer-unification
+  recorded_by: claude
+  recorded_at: '2026-01-01T00:00:00+00:00'
+  pr_number: 441

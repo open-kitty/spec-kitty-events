@@ -1,0 +1,146 @@
+title: FollowUpRecordedRow
+description: 'A follow-up commit or pull request was recorded against a Mission. A Mission-level row (FR-004): one variant
+  of MissionRow, told apart by its event_type, closed.'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: FollowUpRecorded
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: FollowUpRecordedPayload
+    description: >-
+      The follow-up, one of two closed forms told apart by follow_up_type (#432): a commit, which requires its
+      commit_sha, or a pull request, which requires its pr_number. A form carries only its own member.
+    oneOf:
+    - title: FollowUpCommit
+      description: A follow-up commit. Closed.
+      type: object
+      additionalProperties: false
+      required:
+        - follow_up_type
+        - commit_sha
+        - mission_slug
+        - recorded_by
+        - recorded_at
+      properties:
+        follow_up_type:
+          description: The follow-up kind; it selects this form.
+          type: string
+          const: commit
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+        commit_sha:
+          description: The commit, as Core names it.
+          type: string
+          minLength: 1
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+        mission_slug:
+          description: The Mission's slug, a display name (mission_id is the identity).
+          type: string
+          minLength: 1
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+        recorded_by:
+          description: Who recorded the follow-up.
+          type: string
+          minLength: 1
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+        recorded_at:
+          description: When the follow-up was recorded, as Core wrote it.
+          type: string
+          minLength: 1
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+      x-source:
+        path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+        symbol: 'rows.#432'
+    - title: FollowUpPullRequest
+      description: A follow-up pull request. Closed.
+      type: object
+      additionalProperties: false
+      required:
+        - follow_up_type
+        - pr_number
+        - mission_slug
+        - recorded_by
+        - recorded_at
+      properties:
+        follow_up_type:
+          description: The follow-up kind; it selects this form.
+          type: string
+          const: pr
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+        pr_number:
+          description: The pull request number.
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+        mission_slug:
+          description: The Mission's slug, a display name (mission_id is the identity).
+          type: string
+          minLength: 1
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+        recorded_by:
+          description: Who recorded the follow-up.
+          type: string
+          minLength: 1
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+        recorded_at:
+          description: When the follow-up was recorded, as Core wrote it.
+          type: string
+          minLength: 1
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#432'
+      x-source:
+        path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+        symbol: 'rows.#432'
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#432'
+examples:
+- $ref: ../examples/FollowUpRecordedRow.commit.yaml
+- $ref: ../examples/FollowUpRecordedRow.pull-request.yaml
+x-invalid-examples:
+- $ref: ../examples/FollowUpRecordedRow.invalid-commit-without-sha.yaml
+- $ref: ../examples/FollowUpRecordedRow.invalid-pr-without-number.yaml
+- $ref: ../examples/FollowUpRecordedRow.invalid-commit-with-pr-number.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436

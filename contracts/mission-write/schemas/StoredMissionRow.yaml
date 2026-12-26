@@ -1,0 +1,39 @@
+title: StoredMissionRow
+description: >-
+  A Mission-level row as the Mission's ledger stores it (FR-006): the row exactly as the writer sent it, nested under
+  row, with the event_id the service minted and, when the write sent one, its Idempotency-Key. Closed. The ledger
+  line is the JCS form (RFC 8785) of this object followed by a newline. Two stored rows are equal when their JCS
+  forms are equal byte for byte, event_id and idempotency_key included (FR-025).
+type: object
+additionalProperties: false
+required:
+  - event_id
+  - row
+properties:
+  event_id:
+    $ref: EventId.yaml
+    description: The id the service minted for the row.
+    x-derived:
+      rule: Minted by the service under the ledger lock, greater than every event_id the ledger held before it.
+      inputs:
+        - row
+  idempotency_key:
+    $ref: IdempotencyKeyText.yaml
+    description: The Idempotency-Key of the write that appended the row; absent when the write sent none.
+    x-derived:
+      rule: The Idempotency-Key header of the write that appended the row, as sent.
+      inputs:
+        - row
+  row:
+    $ref: MissionRow.yaml
+    description: The row as the writer sent it.
+examples:
+  - $ref: ../examples/StoredMissionRow.next-step-issued.yaml
+  - $ref: ../examples/StoredMissionRow.next-step-issued-keyed.yaml
+  - $ref: ../examples/StoredMissionRow.follow-up-keyed.yaml
+x-invalid-examples:
+  - $ref: ../examples/StoredMissionRow.invalid-flat.yaml
+  - $ref: ../examples/StoredMissionRow.invalid-unknown-member.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

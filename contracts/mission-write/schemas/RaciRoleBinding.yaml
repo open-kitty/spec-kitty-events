@@ -1,0 +1,28 @@
+title: RaciRoleBinding
+description: One actor bound to a RACI role, as Core writes it; actor_id is optional and may be null. Closed.
+type: object
+additionalProperties: false
+required:
+  - actor_type
+properties:
+  actor_type:
+    type: string
+    enum:
+      - human
+      - llm
+      - service
+    description: The kind of actor bound. Closed.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  actor_id:
+    type:
+      - string
+      - 'null'
+    description: The actor bound, or null when Core names none.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

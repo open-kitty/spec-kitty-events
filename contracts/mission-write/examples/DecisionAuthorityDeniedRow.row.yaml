@@ -1,0 +1,16 @@
+event_type: DecisionAuthorityDenied
+mission_id: 01J0000000000000000000MSN1
+at: '2026-01-01T00:00:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  run_id: 01J0000000000000000000RUN1
+  decision_id: d1
+  actor_type: llm
+  actor_id: agent-1
+  authority_role: mission_owner
+  rationale_linkage: null
+  reason: audit decisions need a human owner
+  raci_source: null
+  override_reason: null

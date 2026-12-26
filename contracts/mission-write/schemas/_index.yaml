@@ -1,35 +1,75 @@
 files:
-  - ActorRecord.yaml
-  - AssertedAuthority.yaml
   - Actor.yaml
+  - ActorRecord.yaml
   - AdmissionFact.yaml
   - AnnotationDelta.yaml
   - AnnotationRow.yaml
+  - AssertedAuthority.yaml
   - AuthorityRecord.yaml
   - BatchDurabilityAck.yaml
   - ContributionBoundaryFact.yaml
+  - DecisionAuthorityDeniedRow.yaml
+  - DecisionInputAnsweredRow.yaml
+  - DecisionInputRequestedRow.yaml
+  - DecisionPointCanceledRow.yaml
+  - DecisionPointDeferredRow.yaml
+  - DecisionPointOpenedRow.yaml
+  - DecisionPointResolvedRow.yaml
+  - DecisionTimeoutExpiredRow.yaml
+  - DefinitionMarker.yaml
   - DefinitionReference.yaml
   - DurabilityAck.yaml
   - EventId.yaml
+  - FollowUpRecordedRow.yaml
   - IdempotencyKeyText.yaml
   - Instant.yaml
   - LandingFact.yaml
+  - MissionCancelledRow.yaml
+  - MissionClosedRow.yaml
+  - MissionCompletedRow.yaml
+  - MissionCreatedRow.yaml
+  - MissionDefinition.yaml
+  - MissionDefinitionReference.yaml
   - MissionId.yaml
+  - MissionReopenedRow.yaml
   - MissionRow.yaml
   - MissionRowsRequest.yaml
+  - MissionRunCompletedRow.yaml
+  - MissionRunStartedRow.yaml
+  - MissionStartedRow.yaml
+  - NextStepAutoCompletedRow.yaml
+  - NextStepIssuedRow.yaml
   - OperationalFactPayload.yaml
   - OperationalFactRow.yaml
+  - PhaseEnteredRow.yaml
+  - PlanCompletedRow.yaml
+  - PlanStartedRow.yaml
   - ProgressionOutcomeFact.yaml
+  - RaciRoleBinding.yaml
   - RequestContext.yaml
+  - ResolvedRaciSnapshot.yaml
+  - RetrospectiveActor.yaml
+  - RetrospectiveCaptureFailedRow.yaml
+  - RetrospectiveCapturedRow.yaml
+  - RetrospectiveSkippedRow.yaml
+  - ReviewerSelfApprovalRow.yaml
+  - RunActor.yaml
+  - SignificanceEvaluatedRow.yaml
+  - SpecifyCompletedRow.yaml
+  - SpecifyStartedRow.yaml
   - StateName.yaml
-  - StatusLogRepairAction.yaml
   - StatusLogRepairAck.yaml
+  - StatusLogRepairAction.yaml
   - StatusLogRepairRequest.yaml
+  - StoredMissionRow.yaml
   - StoredWorkPackageRow.yaml
+  - TasksCompletedRow.yaml
+  - TasksStartedRow.yaml
   - TransitionBatch.yaml
   - TransitionRow.yaml
   - TransitionUnitRequest.yaml
   - VerifiedAuthority.yaml
+  - WPCreatedRow.yaml
   - WorkPackageRow.yaml
   - WpId.yaml
   - WriteRefusal.yaml

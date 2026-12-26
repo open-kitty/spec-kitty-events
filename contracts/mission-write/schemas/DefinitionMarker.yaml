@@ -1,0 +1,29 @@
+title: DefinitionMarker
+description: >-
+  A declared marker for a Mission-level row with no executable definition, with an optional free label that Events
+  never interprets. Closed.
+type: object
+additionalProperties: false
+required:
+  - marker
+properties:
+  marker:
+    type: string
+    enum:
+      - ungoverned
+      - user-defined
+    description: Why the row has no executable definition, in Core's spelling. Closed.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  label:
+    type: string
+    minLength: 1
+    pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+    description: A free label; Events never interprets it.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

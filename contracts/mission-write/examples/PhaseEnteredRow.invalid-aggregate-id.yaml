@@ -1,0 +1,12 @@
+event_type: PhaseEntered
+mission_id: 01J0000000000000000000MSN1
+at: '2026-01-01T00:00:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  phase_name: implement
+  previous_phase: tasks
+  actor: user-1
+  mission_slug: 041-reducer-unification
+aggregate_id: 01J0000000000000000000MSN1

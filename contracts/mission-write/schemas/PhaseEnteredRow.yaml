@@ -1,0 +1,79 @@
+title: PhaseEnteredRow
+description: 'A Mission entered a phase (a phase is no step: the row moves no position). A Mission-level row (FR-004): one
+  variant of MissionRow, told apart by its event_type, closed. Kept as an enabler: Core has no writer of it (FR-033).'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: PhaseEntered
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: PhaseEnteredPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - phase_name
+    - actor
+    properties:
+      phase_name:
+        description: Phase being entered
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      previous_phase:
+        description: Phase being exited (None for initial)
+        type:
+        - string
+        - 'null'
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actor:
+        description: Actor triggering phase transition
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      mission_slug:
+        description: Canonical mission slug (display/back-compat; mission_id is the identity)
+        type:
+        - string
+        - 'null'
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/PhaseEnteredRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/PhaseEnteredRow.invalid-aggregate-id.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436

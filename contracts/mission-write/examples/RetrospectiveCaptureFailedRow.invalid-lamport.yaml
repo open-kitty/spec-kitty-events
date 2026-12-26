@@ -1,0 +1,20 @@
+event_type: RetrospectiveCaptureFailed
+mission_id: 01J0000000000000000000MSN1
+at: '2026-01-01T00:00:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  actor:
+    kind: runtime
+    id: retro-runner
+    display: null
+  failure_category: missing_artifacts
+  failure_message: spec.md missing
+  remediation_hint: null
+  policy_source:
+    timing: default
+  attempted_provenance_kind: runtime_post_completion
+  missing_artifacts:
+  - spec.md
+  lamport: 3

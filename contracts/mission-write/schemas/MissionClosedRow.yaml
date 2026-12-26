@@ -1,0 +1,79 @@
+title: MissionClosedRow
+description: 'A Mission was closed. A Mission-level row (FR-004): one variant of MissionRow, told apart by its event_type,
+  closed. Kept as an enabler: Core has no writer of it (FR-033).'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: MissionClosed
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: MissionClosedPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - mission_slug
+    - mission_number
+    - mission_type
+    properties:
+      mission_slug:
+        description: Canonical mission slug
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      mission_number:
+        description: Canonical mission number
+        type: integer
+        minimum: 1
+        maximum: 9007199254740991
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      mission_type:
+        description: Canonical mission workflow/template type
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actor:
+        description: Opaque actor identifier of who closed the mission (broadcast under the moment's ``actor`` key)
+        type:
+        - string
+        - 'null'
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/MissionClosedRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/MissionClosedRow.invalid-aggregate-id.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436
