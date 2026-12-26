@@ -36,6 +36,7 @@ final class ContractMapper {
         item.lastTransitionEventId(),
         item.transitionCount(),
         item.streamCursor() == null ? null : new StreamCursor(item.streamCursor().offset(), item.streamCursor().invariant()),
+        org.speckitty.missionstatus.adapter.in.http.model.MissionOverview.MissionLedgerEnum.fromValue(item.missionLedger().wire()),
         position(item.missionPosition()));
   }
 

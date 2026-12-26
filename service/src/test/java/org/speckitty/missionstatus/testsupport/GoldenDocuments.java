@@ -52,6 +52,7 @@ public final class GoldenDocuments {
     out.put("lastTransitionEventId", item.lastTransitionEventId());
     out.put("transitionCount", item.transitionCount() == null ? null : number(item.transitionCount()));
     out.put("streamCursor", cursor);
+    out.put("missionLedger", item.missionLedger().wire());
     out.put("missionPosition", position(item.missionPosition()));
     return out;
   }

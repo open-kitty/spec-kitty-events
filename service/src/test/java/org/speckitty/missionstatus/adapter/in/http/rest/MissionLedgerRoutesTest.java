@@ -1,6 +1,7 @@
 package org.speckitty.missionstatus.adapter.in.http.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -9,8 +10,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.speckitty.missionstatus.adapter.in.http.contract.ContractValidator;
+import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
+import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
+import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
 import org.speckitty.missionstatus.testsupport.Rows;
@@ -166,7 +171,10 @@ class MissionLedgerRoutesTest {
     FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
     write(missionLedger(built, GAMMA), issued("01J0000000000000000000G003", null, "assess") + "not json\n");
     try (HttpHarness server = HttpHarness.start(built)) {
-      assertThat(overview(server, GAMMA).get("missionPosition").isNull()).isTrue();
+      JsonNode one = overview(server, GAMMA);
+      assertThat(one.get("missionPosition").isNull()).isTrue();
+      assertThat(one.get("missionLedger").asString()).as("no position because nothing was read, not because none is recorded")
+          .isEqualTo("unparseable");
       assertThat(built.handles().diagnostics()).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.LEDGER_UNPARSEABLE);
       RouteSupport.assertProblem(server.get("/api/v1/missions/" + GAMMA + "/history"), 500, "ledger_unparseable", built);
     }
@@ -184,24 +192,87 @@ class MissionLedgerRoutesTest {
       FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
       write(missionLedger(built, GAMMA), issued("01J0000000000000000000G003", null, "assess") + bad);
       try (HttpHarness server = HttpHarness.start(built)) {
-        assertThat(overview(server, GAMMA).get("missionPosition").isNull()).as(bad).isTrue();
+        JsonNode one = overview(server, GAMMA);
+        assertThat(one.get("missionPosition").isNull()).as(bad).isTrue();
+        assertThat(one.get("missionLedger").asString()).as(bad).isEqualTo("unparseable");
         assertThat(built.handles().diagnostics()).as(bad).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.LEDGER_UNPARSEABLE);
         RouteSupport.assertProblem(server.get("/api/v1/missions/" + GAMMA + "/history"), 500, "ledger_unparseable", built);
       }
     }
   }
 
-  /** A row of another Mission in the Mission's own ledger: as the write service, the reader takes it for no ledger of this Mission. */
+  /**
+   * A row of another Mission in the Mission's own ledger makes the Mission unknown on every route (Operator ruling of 26 December 2026, 4b),
+   * as one in its status log does (#418): its overview, its history, its work packages and their history are not found, the listing leaves
+   * it out, and neither stream watches it. Alpha has a work package, so its work-package routes would otherwise answer.
+   */
   @Test
-  void aRowOfAnotherMissionIsNoRowOfThisMissionsLedger() throws IOException {
+  void aRowOfAnotherMissionInTheMissionLedgerMakesTheMissionUnknownOnEveryRoute() throws IOException {
     FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
-    write(missionLedger(built, GAMMA), issued("01J0000000000000000000G003", null, "assess")
-        + answered("01J0000000000000000000G004").replace(GAMMA, Rows.ALPHA_ID));
+    write(missionLedger(built, Rows.ALPHA_ID), issued("01J0000000000000000000G003", null, "assess").replace(GAMMA, Rows.ALPHA_ID)
+        + answered("01J0000000000000000000G004").replace(GAMMA, Rows.BETA_ID));
     try (HttpHarness server = HttpHarness.start(built)) {
-      assertThat(overview(server, GAMMA).get("missionPosition").isNull()).isTrue();
+      for (String route : List.of("", "/history", "/work-packages/WP01", "/work-packages/WP01/history")) {
+        assertThat(server.get("/api/v1/missions/" + Rows.ALPHA_ID + route).status()).as(route).isEqualTo(404);
+      }
+      List<String> listed = new ArrayList<>();
+      RouteSupport.tree(server.get("/api/v1/missions")).get("items").forEach(item -> listed.add(item.get("missionId").asString()));
+      assertThat(listed).containsExactly(Rows.BETA_ID);
       assertThat(built.handles().diagnostics()).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.MISSION_ID_MISMATCH);
-      assertThat(server.get("/api/v1/missions/" + GAMMA + "/history").status()).isEqualTo(404);
     }
+    MissionId alpha = new MissionId(Rows.ALPHA_ID);
+    assertThatThrownBy(() -> built.query().subscribe(StreamScope.mission(alpha), Optional.empty()).close())
+        .isInstanceOf(StreamRefused.class).extracting(refused -> ((StreamRefused) refused).kind()).isEqualTo(StreamRefused.Kind.UNKNOWN_MISSION);
+    assertThatThrownBy(() -> built.query().changesSince(StreamScope.mission(alpha), Optional.empty()))
+        .isInstanceOf(StreamRefused.class);
+    long mismatches = mismatches(built);
+    built.query().subscribe(StreamScope.all(), Optional.empty()).close();
+    assertThat(mismatches(built)).as("the unscoped stream leaves the Mission out, with its diagnostic").isGreaterThan(mismatches);
+  }
+
+  /**
+   * A fault of the Mission's own ledger is its own (review MAJOR of #428): with a directory, or a link, in place of mission.events.jsonl the
+   * work packages are served as before (the overview, a work package, its history, both streams), the overview says the Mission ledger was
+   * not read (missionLedger unreadable: its null position is no "nothing recorded"), and the Mission's history refuses with the fault.
+   */
+  @Test
+  void aFaultOfTheMissionLedgerIsReportedByItsOwnRoutesOnly() throws IOException {
+    for (String fault : List.of("directory", "link")) {
+      FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+      Path ledger = missionLedger(built, Rows.ALPHA_ID);
+      if (fault.equals("directory")) {
+        Files.createDirectory(ledger);
+      } else {
+        Path target = Files.writeString(ledger.resolveSibling("elsewhere.jsonl"), issued("01J0000000000000000000G003", null, "assess")
+            .replace(GAMMA, Rows.ALPHA_ID));
+        Files.createSymbolicLink(ledger, target);
+      }
+      try (HttpHarness server = HttpHarness.start(built)) {
+        JsonNode one = overview(server, Rows.ALPHA_ID);
+        assertThat(one.get("ledger").asString()).as(fault).isEqualTo("read");
+        assertThat(one.get("wpTotal").asInt()).as(fault).isEqualTo(1);
+        assertThat(one.get("missionLedger").asString()).as(fault).isEqualTo("unreadable");
+        assertThat(one.get("missionPosition").isNull()).as(fault).isTrue();
+        assertThat(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/work-packages/WP01").status()).as(fault).isEqualTo(200);
+        assertThat(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/work-packages/WP01/history").status()).as(fault).isEqualTo(200);
+        List<String> listed = new ArrayList<>();
+        RouteSupport.tree(server.get("/api/v1/missions")).get("items").forEach(item -> listed.add(item.get("missionId").asString()));
+        assertThat(listed).as(fault).containsExactlyInAnyOrder(Rows.ALPHA_ID, Rows.BETA_ID);
+        RouteSupport.assertProblem(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history"), 500, "ledger_unreadable", built);
+        assertThat(built.handles().diagnostics()).as(fault).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.LEDGER_UNREADABLE);
+      }
+      MissionId alpha = new MissionId(Rows.ALPHA_ID);
+      assertThat(built.query().changesSince(StreamScope.mission(alpha), Optional.empty()).cursor().offset()).as(fault).isPositive();
+      built.query().subscribe(StreamScope.mission(alpha), Optional.empty()).close();
+      int before = built.handles().diagnostics().size();
+      built.query().subscribe(StreamScope.all(), Optional.empty()).close();
+      assertThat(built.handles().diagnostics().subList(before, built.handles().diagnostics().size())).as(fault + ": nobody skipped")
+          .noneMatch(diagnostic -> diagnostic.code() == DiagnosticCode.MISSION_DIR_UNREADABLE || diagnostic.code() == DiagnosticCode.MISSION_ID_MISMATCH);
+    }
+  }
+
+  private static long mismatches(FilesystemFixtureFactory.Built built) {
+    return built.handles().diagnostics().stream().filter(diagnostic -> diagnostic.code() == DiagnosticCode.MISSION_ID_MISMATCH).count();
   }
 
   private static JsonNode overview(HttpHarness server, String missionId) {

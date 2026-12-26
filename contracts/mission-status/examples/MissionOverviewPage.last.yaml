@@ -1,6 +1,7 @@
 items:
 - missionId: 01JZ9B3C4D5E6F7G8H9JKMNPQQ
   mid8: 01JZ9B3C
+  missionLedger: read
   missionPosition: null
   ledger: read
   workPackages:

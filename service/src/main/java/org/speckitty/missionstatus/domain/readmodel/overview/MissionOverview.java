@@ -15,12 +15,19 @@ import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
  * log was not read ({@link LedgerState#UNREADABLE}, {@link LedgerState#EVENTS_12}) the record members are null: nothing was read, so nothing
  * is served in their place. {@code missionPosition} is read from the Mission's own ledger, not the status log (spec-kitty-events#402): the
  * position its last position-moving row records, as written, or null when none does; it is served whatever the status log's state.
+ * {@code missionLedger} says whether that ledger was read: when it was not, the position is null because nothing was read, not because
+ * nothing is recorded.
  */
-public record MissionOverview(MissionId missionId, String mid8, LedgerState ledger, RecordView record, MissionPosition missionPosition) {
+public record MissionOverview(
+    MissionId missionId, String mid8, LedgerState ledger, RecordView record, MissionLedgerState missionLedger, MissionPosition missionPosition) {
 
   public MissionOverview {
     Objects.requireNonNull(missionId, "missionId");
     Objects.requireNonNull(ledger, "ledger");
+    Objects.requireNonNull(missionLedger, "missionLedger");
+    if (missionLedger != MissionLedgerState.READ && missionPosition != null) {
+      throw new IllegalArgumentException("a position is served only from a Mission ledger that was read");
+    }
     if ((ledger == LedgerState.READ) != (record != null)) {
       throw new IllegalArgumentException("the record members are served exactly when the log was read");
     }

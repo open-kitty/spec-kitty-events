@@ -37,6 +37,7 @@ required:
   - lastTransitionEventId
   - transitionCount
   - streamCursor
+  - missionLedger
   - missionPosition
 properties:
   missionId:
@@ -156,6 +157,18 @@ properties:
     x-source:
       path: src/specify_cli/status/tail_reader.py
       symbol: TailCursor
+  missionLedger:
+    $ref: MissionLedgerState.yaml
+    description: >-
+      Whether missionPosition was read from the Mission's own ledger of Mission-level rows
+      (spec-kitty-events#402): read, or unreadable or unparseable, when missionPosition is null because
+      nothing was read and a diagnostic is written. A fault of that ledger is its own: ledger and the
+      status log's members are served as they are.
+    x-derived:
+      rule: read when the Mission's own ledger was read (an absent one reads as one with no row); unreadable when it is there and cannot be read; unparseable when a complete line of it is no Mission-level row of the Mission.
+      inputs:
+        - path: src/spec_kitty_events/mission_next.py
+          symbol: MISSION_NEXT_EVENT_TYPES
   missionPosition:
     oneOf:
       - $ref: MissionPosition.yaml
@@ -163,7 +176,8 @@ properties:
     description: >-
       Where the Mission's own ledger of Mission-level rows records it (spec-kitty-events#402): the
       position its last NextStepIssued or MissionRunCompleted records, as written; null when no such
-      row is recorded, or when that ledger cannot be read (a diagnostic is written). It is read from
+      row is recorded (missionLedger read), or when that ledger was not read (missionLedger unreadable
+      or unparseable; a diagnostic is written). It is read from
       the Mission's ledger, not the status log, so it is served whatever ledger says, and it never
       reflects the work packages: a Mission whose work packages are all done keeps its position until a
       Mission-level row moves it.

@@ -13,9 +13,18 @@ Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of 
 - **`MissionHead.missionPosition` (new, required, nullable), schema `MissionPosition` (new):**
   `{state: at|ended, step, event, eventId, at}` from the last `NextStepIssued` (at its `step_id`) or
   `MissionRunCompleted` (ended, from its `from_step`) of the Mission's own ledger
-  `<storage>/<missionId>/mission.events.jsonl`, as written; null when none is recorded or that ledger cannot
-  be read. Served on `GET /missions` items and `GET /missions/{missionId}`; nothing else is folded, and no
+  `<storage>/<missionId>/mission.events.jsonl`, as written; null when none is recorded or that ledger was not
+  read. Served on `GET /missions` items and `GET /missions/{missionId}`; nothing else is folded, and no
   work-package state is read for it.
+- **`MissionHead.missionLedger` (new, required), schema `MissionLedgerState` (new: `read`, `unreadable`,
+  `unparseable`):** whether `missionPosition` was read from that ledger, so a null position from a ledger that
+  could not be read, or holds a line that is no row, is told apart from one that records no move.
+  `MissionOverview` holds `missionPosition` null unless `missionLedger` is `read`. A fault of the Mission's own
+  ledger is its own: `ledger`, the work packages, their routes and the streams are served as before; only the
+  history refuses (`500 ledger_unreadable`).
+- **A row of another Mission in either ledger makes the Mission unknown on every route** (Operator ruling of
+  26 December 2026): the overview, the history and the work-package routes answer 404, the listing and the
+  unscoped stream leave the Mission out, and a scoped stream refuses it, with `mission_id_mismatch`.
 - **`GET /missions/{missionId}/history`** serves the Mission ledger's rows after the status log's Mission-level
   rows, as recorded and in ledger order.
 - **One rule for a line of the Mission's own ledger, with the write service** (`MissionLedgerLine` of
@@ -23,8 +32,8 @@ Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of 
   `payload` naming the Mission, whose move (if it moves the position) can be read. Any other complete line
   (not JSON, `{}`, a row of another `event_type`) refuses the history (`500 ledger_unparseable`) and serves no
   `missionPosition` (null, with the diagnostic), as the write service refuses to append to it
-  (`LEDGER_UNPARSEABLE`); a row naming another Mission makes the history not found (404) and the position null,
-  with `mission_id_mismatch`, as the write service answers `MISSION_NOT_FOUND`. An unterminated last line is
+  (`LEDGER_UNPARSEABLE`); a row naming another Mission makes the Mission unknown (above), as the write
+  service answers `MISSION_NOT_FOUND`. An unterminated last line is
   not yet written.
 - **A Mission is a storage folder that holds either ledger:** one recorded only through its own ledger is
   listed and served, its status log read as empty.

@@ -15,6 +15,7 @@ import org.speckitty.missionstatus.domain.model.LedgerLine;
 import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
+import org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.RecordView;
 import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
 
@@ -44,8 +45,20 @@ final class ProjectionCache {
   /** Whether a log is an Events 12 log, judged under a stamp without its record being kept (a stream connect). */
   private record Verdict(LedgerStamp stamp, boolean events12) {}
 
-  /** The position a Mission's own ledger records (null: none), read under a stamp (spec-kitty-events#402). */
-  private record Positioned(LedgerStamp stamp, MissionPosition position) {}
+  /**
+   * What a Mission's own ledger gave under a stamp (spec-kitty-events#402): whether it was read ({@link MissionLedgerState#UNREADABLE} is
+   * never kept, so it is tried again on the next call), the position it records (null: none, or not read), and whether a row of it names
+   * another Mission ({@code foreign}: the Mission is unknown on every route, Operator ruling of 26 December 2026).
+   */
+  record MissionLedgerReading(MissionLedgerState state, MissionPosition position, boolean foreign) {
+
+    MissionLedgerReading {
+      // a position only from a ledger that was read: MissionOverview holds that invariant for what is served
+      java.util.Objects.requireNonNull(state, "state");
+    }
+  }
+
+  private record Positioned(LedgerStamp stamp, MissionLedgerReading reading) {}
 
   /** The Missions a log's rows name ({@code mission_id}), judged under a stamp: whose ledger it is (spec-kitty-events#404). */
   private record Named(LedgerStamp stamp, Set<String> missionIds) {}
@@ -157,16 +170,18 @@ final class ProjectionCache {
     return stamp.equals(torn.put(ref, stamp));
   }
 
-  /** The Mission's recorded position kept under this stamp (an empty inner value: none recorded); empty when none is kept for it. */
-  Optional<Optional<MissionPosition>> position(MissionRef ref, LedgerStamp stamp) {
+  /** What the Mission's own ledger gave, kept under this stamp; empty when nothing is kept for it. */
+  Optional<MissionLedgerReading> missionLedger(MissionRef ref, LedgerStamp stamp) {
     Positioned kept = positions.get(ref);
-    return kept != null && kept.stamp().equals(stamp) ? Optional.of(Optional.ofNullable(kept.position())) : Optional.empty();
+    return kept != null && kept.stamp().equals(stamp) ? Optional.of(kept.reading()) : Optional.empty();
   }
 
-  /** Keeps the position read under the stamp (null: none recorded) and returns it. */
-  MissionPosition positioned(MissionRef ref, LedgerStamp stamp, MissionPosition position) {
-    positions.put(ref, new Positioned(stamp, position));
-    return position;
+  /** Keeps what the Mission's own ledger gave under the stamp, unless it could not be read, and returns it. */
+  MissionLedgerReading missionLedgerRead(MissionRef ref, LedgerStamp stamp, MissionLedgerReading reading) {
+    if (reading.state() != MissionLedgerState.UNREADABLE) {
+      positions.put(ref, new Positioned(stamp, reading));
+    }
+    return reading;
   }
 
   /** Forgets every Mission that is not in the set. */

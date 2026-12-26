@@ -1,6 +1,7 @@
 items:
 - missionId: 01JZDB3C4D5E6F7G8H9JKMNPQV
   mid8: 01JZDB3C
+  missionLedger: read
   missionPosition: null
   ledger: read
   workPackages:
@@ -54,6 +55,7 @@ items:
     invariant: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
 - missionId: 01JZCB3C4D5E6F7G8H9JKMNPQT
   mid8: 01JZCB3C
+  missionLedger: read
   missionPosition: null
   ledger: read
   workPackages:

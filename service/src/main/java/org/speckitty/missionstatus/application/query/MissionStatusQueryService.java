@@ -41,6 +41,7 @@ import org.speckitty.missionstatus.domain.model.StatusSnapshot;
 import org.speckitty.missionstatus.domain.model.TailClassification;
 import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
+import org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
@@ -114,7 +115,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
             diagnostics,
             Objects.requireNonNull(executor, "executor"),
             Objects.requireNonNull(settings, "settings"),
-            this::events12);
+            this::unwatched);
   }
 
   ProjectionCache cache() {
@@ -406,6 +407,24 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   private record Resolved(MissionRef ref, MissionId missionId, String mid8) {}
 
   /**
+   * Why the change feed does not watch a Mission, if it does not: an Events 12 log ({@link #events12}), or a Mission's own ledger holding a
+   * row of another Mission (spec-kitty-events#402, Operator ruling of 26 December 2026, 4b), which every route takes for an unknown Mission.
+   * A fault of the Mission's own ledger does not keep its status log from being watched.
+   *
+   * @throws SourceFault when the status log cannot be stamped or read
+   */
+  private Optional<DiagnosticCode> unwatched(MissionRef ref) {
+    if (events12(ref)) {
+      return Optional.of(DiagnosticCode.EVENTS_12_LOG);
+    }
+    MissionId id = new MissionId(ref.missionId());
+    if (missionLedger(new Resolved(ref, id, id.mid8()), source.stampLedger(ref)).foreign()) {
+      return Optional.of(DiagnosticCode.MISSION_ID_MISMATCH);
+    }
+    return Optional.empty();
+  }
+
+  /**
    * Whether the Mission's log is an Events 12 log, the one verdict the overview, the scoped connect and a new stream watch share: a
    * Mission-scoped stream of one is refused before it opens, and no stream watches one (the log is not served, not even as a feed of its
    * later rows). The verdict is the cache's when the log is unchanged since it was judged; otherwise the log is read once, judged as the
@@ -473,7 +492,13 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
       }
     }
-    return new Resolved(ref, id, mid8);
+    Resolved resolved = new Resolved(ref, id, mid8);
+    // the Mission's own ledger names its Mission too (Operator ruling of 26 December 2026, 4b); a fault of it is reported by its own routes
+    if (missionLedger(resolved, stamp).foreign()) {
+      note(DiagnosticCode.MISSION_ID_MISMATCH, mid8);
+      throw new StreamRefused(StreamRefused.Kind.UNKNOWN_MISSION);
+    }
+    return resolved;
   }
 
   /** The code of a log the reducer cannot read: an Events 12 log has its own. */
@@ -524,74 +549,69 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     }
   }
 
-  /** The overview of a Mission, its identity checked against the rows the ledger names. */
+  /**
+   * The overview of a Mission, its identity checked against the rows both its ledgers name: a row of another Mission in either makes it
+   * unknown (spec-kitty-events#418 for the status log; for the Mission's own ledger, the Operator's ruling of 26 December 2026, 4b).
+   */
   private MissionOverview overviewOf(Resolved resolved) {
     Stamped stamped = ledger(resolved.ref(), resolved.missionId(), resolved.mid8());
-    MissionPosition position = position(resolved, stamped.stamp());
-    return OverviewDeriver.derive(resolved.missionId(), stamped.entry().ledger(), stamped.entry().view(), position);
+    ProjectionCache.MissionLedgerReading reading = missionLedger(resolved, stamped.stamp());
+    if (reading.foreign()) {
+      note(DiagnosticCode.MISSION_ID_MISMATCH, resolved.mid8());
+      throw new Mismatch();
+    }
+    return OverviewDeriver.derive(resolved.missionId(), stamped.entry().ledger(), stamped.entry().view(), reading.state(), reading.position());
   }
 
   /** The overview's entry for the status log, and the stamp it was read under (null when the stamp could not be taken). */
   private record Stamped(LedgerStamp stamp, ProjectionCache.Entry entry) {}
 
   /**
-   * The position the Mission's own ledger records (spec-kitty-events#402), projected for serving: its last position-moving row's, as
-   * written, kept under the Mission's stamp (which changes with either ledger), so an unchanged Mission is not read again for it. Nothing of
-   * the work packages is read for it. A ledger that cannot be read, or holds a line that is no row or a move that cannot be read, has no
-   * position to serve: null, with one diagnostic, never a position from part of it.
+   * What the Mission's own ledger gives (spec-kitty-events#402): whether it was read, the position its last position-moving row records,
+   * projected for serving, and whether a row of it names another Mission. Kept under the Mission's stamp (which changes with either ledger),
+   * so an unchanged Mission is not read again for it; nothing of the work packages is read for it. Its faults are its own: a ledger that
+   * cannot be read is {@link MissionLedgerState#UNREADABLE} and one holding a line that is no row {@link MissionLedgerState#UNPARSEABLE}, each
+   * with one diagnostic and no position (never a position from part of it), and neither stops the status log's members being served. A row of
+   * another Mission anywhere in it outranks a line that is no row.
    */
-  private MissionPosition position(Resolved resolved, LedgerStamp stamp) {
+  private ProjectionCache.MissionLedgerReading missionLedger(Resolved resolved, LedgerStamp stamp) {
     if (stamp != null) {
-      Optional<Optional<MissionPosition>> kept = cache.position(resolved.ref(), stamp);
+      Optional<ProjectionCache.MissionLedgerReading> kept = cache.missionLedger(resolved.ref(), stamp);
       if (kept.isPresent()) {
-        return kept.get().orElse(null);
+        return kept.get();
       }
     }
-    MissionPosition position;
+    List<LedgerLine> lines;
     try {
-      position = projectedPosition(recordedPosition(source.readMissionLedger(resolved.ref()).lines(), resolved.missionId()), resolved.mid8());
+      lines = source.readMissionLedger(resolved.ref()).lines();
     } catch (SourceFault fault) {
       note(DiagnosticCode.LEDGER_UNREADABLE, resolved.mid8());
-      return null;
-    } catch (ForeignRow foreign) {
-      note(DiagnosticCode.MISSION_ID_MISMATCH, resolved.mid8());
-      return null;
-    } catch (IllegalArgumentException unreadable) {
-      note(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8());
-      return null;
+      return new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNREADABLE, null, false);
     }
-    return stamp == null ? position : cache.positioned(resolved.ref(), stamp, position);
-  }
-
-  /**
-   * The last position-moving row's position, in ledger order; an unterminated last line is not yet written and is not among the lines. Every
-   * other line must be a Mission-level row of the Mission, by the rule the write service applies ({@link MissionLedgerLine}).
-   *
-   * @throws ForeignRow a row of another Mission
-   * @throws IllegalArgumentException a line that is no Mission-level row
-   */
-  private static MissionPosition recordedPosition(List<LedgerLine> lines, MissionId missionId) {
     MissionPosition held = null;
+    boolean unparseable = false;
     for (LedgerLine line : lines) {
       if (line.kind() instanceof LineKind.Blank) {
         continue;
       }
-      switch (verdict(line, missionId)) {
+      switch (verdict(line, resolved.missionId())) {
         case ROW -> held = MissionPosition.of(((LineKind.Mission) line.kind()).event().row()).orElse(held);
-        case OTHER_MISSION -> throw new ForeignRow();
-        case NOT_A_ROW -> throw new IllegalArgumentException("a line of the Mission ledger is no Mission-level row of the Mission");
+        case OTHER_MISSION -> {
+          return kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, null, true));
+        }
+        case NOT_A_ROW -> unparseable = true;
       }
     }
-    return held;
+    if (unparseable) {
+      note(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8());
+      return kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNPARSEABLE, null, false));
+    }
+    return kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, projectedPosition(held, resolved.mid8()),
+        false));
   }
 
-  /** The Mission's own ledger holds a row of another Mission: no position of this Mission is read from it. */
-  private static final class ForeignRow extends RuntimeException {
-    private static final long serialVersionUID = 1L;
-
-    ForeignRow() {
-      super(null, null, false, false);
-    }
+  private ProjectionCache.MissionLedgerReading kept(Resolved resolved, LedgerStamp stamp, ProjectionCache.MissionLedgerReading reading) {
+    return stamp == null ? reading : cache.missionLedgerRead(resolved.ref(), stamp, reading);
   }
 
   /** The position's text, each value served clean or as null (a value shaped like a host path, an address or a secret is not served). */

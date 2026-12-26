@@ -28,15 +28,17 @@ public final class OverviewDeriver {
 
   /** The overview: the Mission's id, and the record members only when the log was read ({@code record} is null otherwise). */
   public static MissionOverview derive(MissionId missionId, LedgerState ledger, RecordView record) {
-    return derive(missionId, ledger, record, null);
+    return derive(missionId, ledger, record, MissionLedgerState.READ, null);
   }
 
   /**
-   * The overview with the position the Mission's own ledger records (spec-kitty-events#402; null: none), taken as written from its last
-   * position-moving row: no fold of any other kind, and nothing of the work packages.
+   * The overview with the position the Mission's own ledger records (spec-kitty-events#402; null: none, or the ledger was not read, as
+   * {@code missionLedger} says), taken as written from its last position-moving row: no fold of any other kind, and nothing of the work
+   * packages.
    */
-  public static MissionOverview derive(MissionId missionId, LedgerState ledger, RecordView record, MissionPosition missionPosition) {
-    return new MissionOverview(missionId, missionId.mid8(), ledger, record, missionPosition);
+  public static MissionOverview derive(
+      MissionId missionId, LedgerState ledger, RecordView record, MissionLedgerState missionLedger, MissionPosition missionPosition) {
+    return new MissionOverview(missionId, missionId.mid8(), ledger, record, missionLedger, missionPosition);
   }
 
   /** The overview of a Mission whose log was read, from its reduction. */

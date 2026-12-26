@@ -76,7 +76,11 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
     return listing.missionIds().stream().map(MissionRef::new).toList();
   }
 
-  /** The stamp of the Mission: its status log's and its own ledger's (spec-kitty-events#402), so it changes when either changes. */
+  /**
+   * The stamp of the Mission: its status log's and its own ledger's (spec-kitty-events#402), so it changes when either changes. A fault of
+   * the Mission's own ledger (a link, no regular file, a file that cannot be read or is over the cap) does not fail the stamp: it is a part of
+   * it, so the status log's routes stay served and the Mission ledger's own routes report the fault when they read it.
+   */
   @Override
   public LedgerStamp stampLedger(MissionRef ref) {
     return ledgerEnd(ref).stamp();
@@ -85,14 +89,14 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
   @Override
   public LedgerEnd ledgerEnd(MissionRef ref) {
     Path folder = listing.missionDir(ref.missionId());
-    Optional<LedgerEnd> own = optional(() -> ledger.end(folder.resolve(LedgerLayout.MISSION_LEDGER)));
+    Object own = missionLedgerPart(folder);
     Optional<LedgerEnd> status = optional(() -> ledger.end(folder.resolve(FilesystemMissionEventSourceLedger.FILE)));
-    if (status.isEmpty() && own.isEmpty()) {
+    if (status.isEmpty() && ABSENT.equals(own)) {
       throw new SourceFault(Kind.VANISHED);
     }
     // the status log's parts first, then the Mission ledger's: one flat identity that changes when either ledger does
     List<Object> parts = new java.util.ArrayList<>(status.map(end -> end.stamp().parts()).orElse(List.of(ABSENT)));
-    parts.addAll(own.map(end -> end.stamp().parts()).orElse(List.of(ABSENT)));
+    parts.add(own);
     LedgerStamp stamp = new LedgerStamp(parts);
     return status.map(end -> new LedgerEnd(end.offset(), end.invariant(), stamp)).orElseGet(() -> new LedgerEnd(0, EMPTY.invariant(), stamp));
   }
@@ -111,7 +115,7 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
         () -> new LedgerWindow(0, offset == 0, EMPTY.invariant(), List.of(), TailClassification.NONE));
   }
 
-  /** The Mission's own ledger (spec-kitty-events#402), read whole; empty when the Mission has none. */
+  /** The Mission's own ledger (spec-kitty-events#402), read whole; empty when the Mission has none, its fault when it cannot be read. */
   @Override
   public LedgerRead readMissionLedger(MissionRef ref) {
     Path folder = listing.missionDir(ref.missionId());
@@ -119,13 +123,28 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
         TailClassification.NONE));
   }
 
-  /** The status log's read, or {@code empty} for a Mission that holds only its own ledger; a Mission with neither has vanished. */
+  /**
+   * The Mission ledger's part of the stamp: its own stamp as one value, {@link #ABSENT} when there is none, or {@code unreadable:<kind>} when
+   * it is there and cannot be stamped. A fault of the Mission's folder itself is not the Mission ledger's and is passed on.
+   */
+  private Object missionLedgerPart(Path folder) {
+    try {
+      return optional(() -> ledger.end(folder.resolve(LedgerLayout.MISSION_LEDGER))).<Object>map(end -> end.stamp().parts()).orElse(ABSENT);
+    } catch (SourceFault fault) {
+      return UNREADABLE + fault.kind().name();
+    }
+  }
+
+  /**
+   * The status log's read, or {@code empty} for a Mission that holds only its own ledger (readable or not: it is there); a Mission with
+   * neither has vanished.
+   */
   private <T> T readOrEmpty(Path folder, Supplier<T> read, Supplier<T> empty) {
     Optional<T> value = optional(read);
     if (value.isPresent()) {
       return value.get();
     }
-    if (optional(() -> ledger.end(folder.resolve(LedgerLayout.MISSION_LEDGER))).isEmpty()) {
+    if (ABSENT.equals(missionLedgerPart(folder))) {
       throw new SourceFault(Kind.VANISHED);
     }
     return empty.get();
@@ -142,6 +161,9 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
       throw fault;
     }
   }
+
+  /** The stamp part of a Mission ledger that is there and cannot be stamped, before the fault's kind. */
+  private static final String UNREADABLE = "unreadable:";
 
   /** The stamp part of a ledger the Mission does not hold. */
   private static final String ABSENT = "absent";

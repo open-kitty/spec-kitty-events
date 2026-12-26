@@ -7,4 +7,5 @@ wpTotal: null
 lastTransitionEventId: null
 transitionCount: null
 streamCursor: null
+missionLedger: read
 missionPosition: null

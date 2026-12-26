@@ -18,8 +18,9 @@ get:
     Mission-level row types the write service's mission-rows route records, MissionCreated, the
     step-progression rows and the further rows of the Mission's history) follow, as recorded and in
     ledger order, read the same way: a line of it that is no Mission-level row refuses the read (500
-    ledger_unparseable), and an unterminated last line is not yet written. A Mission recorded only
-    through that ledger is known by it.
+    ledger_unparseable), a ledger that cannot be read refuses it (500 ledger_unreadable), and an
+    unterminated last line is not yet written. A Mission recorded only through that ledger is known by
+    it; a row of another Mission in it makes the Mission unknown (404).
   tags:
     - Missions
   parameters:
