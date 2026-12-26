@@ -160,8 +160,10 @@ properties:
         items:
           title: DecisionParticipant
           description: 'A participant in the resolution. Open (x-open writer-vocabulary): it holds the writer''s own vocabulary,
-            which Events does not interpret; every member is stored and served as sent.'
+            which Events does not interpret; every member is stored and served as sent. It declares the members Core writes and
+            additionalProperties true, so a generated client keeps the others too.'
           type: object
+          additionalProperties: true
           required:
           - participant_id
           - participant_type
