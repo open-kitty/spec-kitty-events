@@ -15,7 +15,7 @@ class FixtureFactoryTest {
 
   private static FixtureSpec spec() {
     return FixtureSpec.of(
-        FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, Rows.status("e1", "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
+        FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
   }
 
   @Test

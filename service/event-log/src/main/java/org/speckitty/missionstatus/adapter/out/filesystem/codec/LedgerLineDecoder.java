@@ -15,18 +15,20 @@ import org.speckitty.missionstatus.domain.model.LineKind;
 import org.speckitty.missionstatus.domain.model.MalformedReason;
 import org.speckitty.missionstatus.domain.model.PyText;
 import org.speckitty.missionstatus.domain.model.TailClassification;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
- * The one place ledger lines are decoded. It turns raw ledger bytes into {@link LedgerLine} records (Python-parity classification of
- * every line) and classifies the unterminated tail. It has no file API: the filesystem adapter hands it bytes, and the in-memory test
- * source hands it raw lines, so both read a line the same way (plan section 13, E-13).
+ * The one place ledger lines are decoded. It turns raw ledger bytes into {@link LedgerLine} records and classifies the unterminated
+ * tail. It has no file API: the filesystem adapter hands it bytes, and the in-memory test source hands it raw lines, so both read a line
+ * the same way (plan section 13, E-13). A line is read by the rule the write service reads it by ({@link StoredLine}, #436): parsed as
+ * I-JSON (RFC 7493) and canonicalised as JCS (RFC 8785), so a valid line that is not in JCS form is read, never refused, and a line with a
+ * duplicate member, a non-finite number or an unpaired surrogate is not JSON. A work-package line is the stored row
+ * {@code {event_id, idempotency_key?, row}} (FR-006), classified by its row's {@code kind} ({@link RowClassifier}); the projections read
+ * it as they read rows until #436's WP04 replaces them.
  *
  * <p>A physical line ends at a newline byte. The raw bytes of a line, the newline and any carriage return before it included, are what
- * the digest and the length describe (the tail reader's {@code sha256(chunk + b"\n")}). A terminated line is decoded as Python's
- * {@code read_event_stream} reads it: the text is the line stripped of Python whitespace; an empty result is {@code Blank}; the rest
- * must be JSON that {@code json.loads} accepts, an object, and a known row shape (see {@link RowClassifier}). Bytes that are not UTF-8
- * make the line {@code Malformed(NOT_UTF8)} (Python raises {@code UnicodeDecodeError} for the whole file and gives a byte position; the
- * line number is the codec's addition). The unterminated tail is never a line.
+ * the digest and the length describe. A line of nothing but spaces, tabs and a carriage return is {@code Blank}. Bytes that are not UTF-8
+ * make the line {@code Malformed(NOT_UTF8)}. The unterminated tail is never a line.
  *
  * <p>Known differences from Python, all in line framing: a lone carriage return and the separators U+000B, U+000C, U+001C to U+001E,
  * U+0085, U+2028 and U+2029 do not end a line here, because the cursor and the stream are defined over newline bytes.
@@ -89,31 +91,25 @@ public final class LedgerLineDecoder {
 
   private static LedgerLine line(long number, byte[] bytes, int start, int endExclusive) {
     int length = endExclusive - start;
-    Object document = document(bytes, start, endExclusive - 1);
-    LineKind kind = document instanceof LineKind decided ? decided : RowClassifier.classify(document);
-    String missionId = document instanceof java.util.Map<?, ?> map && map.get("mission_id") instanceof String id ? id : null;
-    return new LedgerLine(number, sha256Hex(bytes, start, length), length, kind, missionId);
-  }
-
-  /**
-   * The parsed document of the line whose content is {@code bytes[start, contentEnd)} (the newline excluded), or the {@link LineKind} it
-   * already is when it is no document (blank, not UTF-8, not JSON).
-   */
-  private static Object document(byte[] bytes, int start, int contentEnd) {
-    String text;
+    int contentEnd = endExclusive - 1;
+    LineKind kind;
+    String missionId = null;
     try {
-      text = strictUtf8(bytes, start, contentEnd - start);
+      strictUtf8(bytes, start, contentEnd - start);
+      StoredLine read = StoredLine.read(java.util.Arrays.copyOfRange(bytes, start, contentEnd));
+      kind = switch (read) {
+        case StoredLine.Blank blank -> new LineKind.Blank();
+        case StoredLine.Unparseable unparseable -> new LineKind.Malformed(
+            StoredLine.NOT_AN_OBJECT.equals(unparseable.reason()) ? MalformedReason.NOT_OBJECT : MalformedReason.NOT_JSON);
+        case StoredLine.Flat flat -> RowClassifier.classifyFlat(flat.value());
+        case StoredLine.Stored stored -> RowClassifier.classifyStored(stored);
+      };
+      if (read instanceof StoredLine.Flat flat && flat.value().get("mission_id") instanceof String id) missionId = id;
+      if (read instanceof StoredLine.Stored stored && stored.row().get("mission_id") instanceof String id) missionId = id;
     } catch (CharacterCodingException notUtf8) {
-      return new LineKind.Malformed(MalformedReason.NOT_UTF8);
+      kind = new LineKind.Malformed(MalformedReason.NOT_UTF8);
     }
-    if (PyText.isBlank(text)) {
-      return new LineKind.Blank();
-    }
-    try {
-      return PythonJson.parse(PyText.strip(text));
-    } catch (PythonJson.Invalid notJson) {
-      return new LineKind.Malformed(MalformedReason.NOT_JSON);
-    }
+    return new LedgerLine(number, sha256Hex(bytes, start, length), length, kind, missionId);
   }
 
   private static TailClassification classifyTail(byte[] bytes, int tailStart) {

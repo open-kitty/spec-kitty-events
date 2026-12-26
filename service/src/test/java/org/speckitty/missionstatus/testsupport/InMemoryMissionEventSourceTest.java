@@ -25,7 +25,7 @@ import org.speckitty.missionstatus.testsupport.InMemoryMissionEventSource.Op;
 /** FR-013: the in-memory source takes raw bytes and gives typed results; it is the production decoder that makes the lines. */
 class InMemoryMissionEventSourceTest {
 
-  private static final String LEDGER = Rows.status("a1", "2026-09-01T10:00:00Z", "WP01", "planned", "claimed") + Rows.status("a2", "2026-09-01T10:05:00Z", "WP01", "claimed", "in_progress");
+  private static final String LEDGER = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed") + Rows.status(Rows.id(2), "2026-09-01T10:05:00Z", "WP01", "claimed", "in_progress");
 
   private static InMemoryMissionEventSource source(String ledger) {
     return InMemoryMissionEventSource.from(FixtureSpec.of(FixtureSpec.Mission.of("m", Rows.ALPHA_ID, ledger)));

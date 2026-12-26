@@ -37,8 +37,6 @@ class CanaryScanTest {
   private static final String TOKEN = "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   // built at run time: a host-path shape the leak classes catch, with no such literal in the source
   private static final String PATH = "/" + String.join("/", "ho" + "me", "canary-user", "CANARY-PATH-7");
-  private static final String LEAKY_ID_PATH = "/" + String.join("/", "ho" + "me", "canary-user", "CANARY-EVENT-ID-8");
-  private static final String LEAKY_ID_MISSION = "01J08000000000000000000008";
   private static final String EMAIL = "canary-7@example.invalid";
   private static final String SHAPED_ID = "01J07000000000000000000007";
 
@@ -54,13 +52,11 @@ class CanaryScanTest {
     Path shaped = Files.createDirectories(root.resolve("kitty-events").resolve(SHAPED_ID));
     Files.writeString(shaped.resolve("meta.json"), "{\"friendly_name\":\"Docs at " + PATH + " mail " + EMAIL + " " + TOKEN + "\"}");
     Files.writeString(shaped.resolve("status.events.jsonl"), Rows.status(Rows.id(70), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"));
-    Path leaky = Files.createDirectories(root.resolve("kitty-events").resolve(LEAKY_ID_MISSION));
-    Files.writeString(leaky.resolve("status.events.jsonl"), Rows.status(LEAKY_ID_PATH, "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"));
     return built;
   }
 
   private static Set<String> canaries(Path root) throws IOException {
-    Set<String> found = new LinkedHashSet<>(List.of(TOKEN, PATH, EMAIL, "CANARY-PATH-7", "CANARY-EVENT-ID-8", "canary-user", root.toString()));
+    Set<String> found = new LinkedHashSet<>(List.of(TOKEN, PATH, EMAIL, "CANARY-PATH-7", "canary-user", root.toString()));
     String home = System.getenv("HOME");
     if (home != null && !home.isBlank()) {
       found.add(home);
@@ -96,12 +92,9 @@ class CanaryScanTest {
       }
       Flow.Captured page = responses.stream().filter(captured -> captured.request().equals("GET /api/v1/missions")).findFirst().orElseThrow();
       assertThat(page.body()).as("nothing of a meta.json beside a ledger is served (#418)").doesNotContain("Docs at");
-      // lastEventId is a nullable strict field: a leak-shaped value is served as null, never verbatim (the stream refuses the same value)
+      // an event_id is a ULID in every stored line (#436), so no leak-shaped id reaches the listing; a clean one is served as is
       var items = new tools.jackson.databind.json.JsonMapper().readTree(page.body()).get("items");
       for (var item : items) {
-        if (item.get("missionId").asString().equals(LEAKY_ID_MISSION)) {
-          assertThat(item.get("lastTransitionEventId").isNull()).as("lastTransitionEventId of the leaky Mission").isTrue();
-        }
         if (item.get("missionId").asString().equals(SHAPED_ID)) {
           assertThat(item.get("lastTransitionEventId").asString()).as("a clean id is served as is").isEqualTo(Rows.id(70));
         }
@@ -124,10 +117,10 @@ class CanaryScanTest {
         SseClient client = rig.scoped(SHAPED_ID)) {
       rig.append(
           SHAPED_ID,
-          "{\"actor\":\"claude\",\"at\":\"2026-09-01T11:00:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + PATH + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n");
+          Rows.nest("{\"actor\":\"claude\",\"at\":\"2026-09-01T11:00:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(71) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"" + PATH + "\",\"wp_id\":\"WP01\"}\n"));
       rig.tick();
 
-      // the row whose id is a path is not forwarded, and the stream does not go on past it (#387): the Mission ends on the stream
+      // the row whose state name is a path is not forwarded, and the stream does not go on past it (#387): the Mission ends on the stream
       SseClient.Event dropped = client.nextEvent(StreamRig.BOUND);
       assertThat(dropped.name()).isEqualTo("mission-dropped");
       assertThat(dropped.data()).contains("\"code\":\"projection_refused\"");
@@ -152,7 +145,7 @@ class CanaryScanTest {
           SHAPED_ID,
           Rows.lifecycle(Rows.id(81), "PlanStarted", TS_TOKEN)
               + Rows.status(Rows.id(82), "2026-09-01T12:00:00Z", "WP01", "claimed", "in_progress")
-              + "{\"actor\":\"claude\",\"at\":\"" + AT_PATH + "\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(80) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"in_progress\",\"to_lane\":\"for_review\",\"wp_id\":\"WP01\"}\n");
+              + Rows.nest("{\"actor\":\"claude\",\"at\":\"" + AT_PATH + "\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(80) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"in_progress\",\"to_lane\":\"for_review\",\"wp_id\":\"WP01\"}\n"));
       rig.tick();
 
       // a Mission-level row is redacted value by value (#387): its token-shaped timestamp is served as null, the row is forwarded
@@ -178,7 +171,7 @@ class CanaryScanTest {
         SseClient client = rig.scoped(SHAPED_ID)) {
       rig.append(
           SHAPED_ID,
-          "{\"actor\":\"" + TOKEN + "\",\"at\":\"2026-09-01T12:00:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(83) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n");
+          Rows.nest("{\"actor\":\"" + TOKEN + "\",\"at\":\"2026-09-01T12:00:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(83) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n"));
       rig.tick();
 
       var actor = new tools.jackson.databind.json.JsonMapper().readTree(client.nextEvent(StreamRig.BOUND).data()).get("record").get("actor");

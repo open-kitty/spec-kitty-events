@@ -14,8 +14,9 @@
 # starts them (#404, #434): on the same root of a throwaway Events 13 project, each with its own state directory, the
 # siblings <common>/spec-kitty-write-service and <common>/spec-kitty-read-service, and the same --storage-dir
 # (kitty-events/, #418), which holds one Mission. Each service is checked and stopped through the launch client (#436). Against
-# the write service, one transition row with its definition is
-# written under an Idempotency-Key, its retry is replayed and a reuse of the key for other rows is refused; against the
+# the write service, one transition with its definition and its claim annotation is
+# written under an Idempotency-Key, its retry is answered byte for byte and appends nothing, a reuse of the key for
+# another request is refused, and the claim is released with null members (#436); against the
 # read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
 # wrote is read back from the work package's history, a call without the read service's token is refused, and the
 # service is stopped.
@@ -66,17 +67,16 @@ pip=("$work/venv/bin/python" -m pip --quiet --disable-pip-version-check)
   || could_not_run "a wheel does not install over requirements.txt (its Requires-Dist not met?)"
 
 # The throwaway repository: a project whose storage holds one Mission with one planned work package, kept where the
-# write service keeps it, <root>/kitty-events/<mission_id>/status.events.jsonl (#418). The seeded row carries a
-# definition: a log with a lane row without one was written for Events 12, which both services refuse (EVENTS_12_LOG),
-# and it names its Mission: both services take a ledger's identity from its rows. exercise.py writes under the same
-# definition.
+# write service keeps it, <root>/kitty-events/<mission_id>/status.events.jsonl (#418). The seeded row is a stored
+# line as the write service writes it (#436): {event_id, row} in JCS, the row a transition with its definition, naming
+# its Mission (both services take a ledger's identity from its rows). exercise.py writes under the same definition.
 mission_id=01J6XW9KQT7M0YB3N4R5CQZ2EX
 repo="$work/repo"
 mission="$repo/kitty-events/$mission_id"
 mkdir -p "$mission" "$repo/.kittify"
 printf 'project:\n  slug: python-client-check\n' > "$repo/.kittify/config.yaml"
 printf 'spec_kitty:\n  version: 4.0.0\n  schema_version: 3\n' > "$repo/.kittify/metadata.yaml"
-printf '%s\n' '{"actor": "python-client-check", "at": "2026-11-07T09:00:00+00:00", "definition": {"definition_ref": "kitty-specs/mission/mission-type/", "lifecycle_id": "python-client-check", "revision": "sha256:0"}, "event_id": "00000000000000000000000001", "evidence": null, "execution_mode": "direct_repo", "force": false, "from_lane": null, "mission_id": "01J6XW9KQT7M0YB3N4R5CQZ2EX", "policy_metadata": null, "reason": null, "review_ref": null, "to_lane": "planned", "wp_id": "WP01"}' \
+printf '%s\n' '{"event_id":"00000000000000000000000001","row":{"actor":"python-client-check","at":"2026-11-07T09:00:00+00:00","definition":{"definition_ref":"kitty-specs/mission/mission-type/","lifecycle_id":"python-client-check","revision":"sha256:0"},"execution_mode":"direct_repo","force":false,"from_lane":null,"kind":"transition","mission_id":"01J6XW9KQT7M0YB3N4R5CQZ2EX","to_lane":"planned","wp_id":"WP01"}}' \
   > "$mission/status.events.jsonl"
 
 dump_logs() { for log in "$work"/*.log; do [[ -f "$log" ]] && { echo "--- $log" >&2; cat "$log" >&2; }; done; return 0; }

@@ -89,8 +89,8 @@ class StreamDeliveryTest {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       rig.append(
           "alpha",
-          "{\"actor\":{\"model\":\"m\",\"profile\":\"__resolved_profile_absent__\",\"role\":\"implementer\",\"tool\":\"claude\"},\"at\":\"2026-09-01T10:02:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(3)
-              + "\",\"execution_mode\":\"worktree\",\"force\":true,\"from_lane\":null,\"to_lane\":\"planned\",\"wp_id\":\"WP07\"}\n");
+          Rows.nest("{\"actor\":{\"model\":\"m\",\"profile\":\"__resolved_profile_absent__\",\"role\":\"implementer\",\"tool\":\"claude\"},\"at\":\"2026-09-01T10:02:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(3)
+              + "\",\"execution_mode\":\"worktree\",\"force\":true,\"from_lane\":null,\"to_lane\":\"planned\",\"wp_id\":\"WP07\"}\n"));
       rig.tick();
 
       JsonNode data = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data()).get("record");

@@ -90,8 +90,6 @@ class GoldenSuiteTest {
   @Test
   void aRefusalFixtureWasRefusedWithTheCodeItsExceptionClassImplies() {
     Map<String, DiagnosticCode> expectedMissions = new TreeMap<>();
-    expectedMissions.put("malformed-rows/profile-source-null-mismatch", DiagnosticCode.LEDGER_UNPARSEABLE);
-    expectedMissions.put("malformed-rows/profile-source-unknown", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/non-string-annotation-wp-id", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/non-boolean-release-claim", DiagnosticCode.LEDGER_UNPARSEABLE);
     expectedMissions.put("malformed-rows/float-annotation-at", DiagnosticCode.LEDGER_UNPARSEABLE);

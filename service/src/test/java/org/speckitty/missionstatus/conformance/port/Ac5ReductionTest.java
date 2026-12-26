@@ -43,9 +43,9 @@ public class Ac5ReductionTest {
     assertThat(alpha.lastTransitionEventId()).isEqualTo(Rows.id(9));
     // each work package's at is served as written: the .123456 row and the +02:00 row keep their own text
     assertThat(alpha.workPackages()).extracting(WorkPackageState::lastTransitionAt).contains("2026-09-01T11:00:00.123456Z");
-    // The cursor over the same bytes: the log's length and the SHA-256 of its last line.
-    assertThat(alpha.streamCursor().offset()).isEqualTo(2325);
-    assertThat(alpha.streamCursor().invariant()).isEqualTo("76bdeb69125c90037ae30fb831649badfaff9bedc3fb0d17c6ca68945603a350");
+    // The cursor over the same bytes: the log's length and the SHA-256 of its last line (of the stored lines #436 writes).
+    assertThat(alpha.streamCursor().offset()).isEqualTo(2521);
+    assertThat(alpha.streamCursor().invariant()).isEqualTo("b3dc7cfeead26cee0279f6190f5b149e1b36614411d86f2fa6389fe1354d6c0d");
   }
 
   @PortLevelTest("AC-5a/beta-at-before-event-id")
@@ -58,8 +58,8 @@ public class Ac5ReductionTest {
     assertThat(beta.workPackages()).extracting(WorkPackageState::wpId, WorkPackageState::state).containsExactly(tuple("WP01", "for_review"), tuple("WP02", "in_progress"));
     assertThat(beta.transitionCount()).isEqualTo(6);
     assertThat(beta.lastTransitionEventId()).isEqualTo(Rows.id(26));
-    assertThat(beta.streamCursor().offset()).isEqualTo(2004);
-    assertThat(beta.streamCursor().invariant()).isEqualTo("13c2b21da8e5ed1c04c66318a2cc7ee9774d29ee842a86cd1ec0174a354f5d4f");
+    assertThat(beta.streamCursor().offset()).isEqualTo(2172);
+    assertThat(beta.streamCursor().invariant()).isEqualTo("94bc299ceed0e25bf0bd7c2d6160f5b9d8eb7a066ee61bc80748389696b77b4f");
   }
 
   @PortLevelTest("AC-5a/mission-level-rows")
