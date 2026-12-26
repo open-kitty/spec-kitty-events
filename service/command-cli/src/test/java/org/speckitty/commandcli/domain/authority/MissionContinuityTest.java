@@ -3,7 +3,6 @@ package org.speckitty.commandcli.domain.authority;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +19,6 @@ import org.speckitty.missionstatus.domain.model.MissionPosition;
  */
 class MissionContinuityTest {
 
-  private static final Instant NOW = Instant.parse("2026-12-25T22:00:00Z");
   private static final String AT = "2026-12-25T21:00:00+00:00";
   private static final String MISSION = "01J0000000000000000000MSN1";
 
@@ -78,18 +76,21 @@ class MissionContinuityTest {
   @Test
   void theExpectedTailIsCheckedOnlyWhenNamed() {
     List<LogLine> log = log(issued(null, "assess"));
-    assertThat(MissionContinuity.judge(log, List.of(answered()), "01", MISSION, NOW)).isInstanceOf(Judgement.Accepted.class);
-    assertThat(MissionContinuity.judge(log, List.of(answered()), null, MISSION, NOW)).isInstanceOf(Judgement.Accepted.class);
-    Judgement stale = MissionContinuity.judge(log, List.of(answered()), "02", MISSION, NOW);
+    assertThat(MissionContinuity.judge(log, List.of(answered()), "01", MISSION)).isInstanceOf(Judgement.Accepted.class);
+    assertThat(MissionContinuity.judge(log, List.of(answered()), null, MISSION)).isInstanceOf(Judgement.Accepted.class);
+    Judgement stale = MissionContinuity.judge(log, List.of(answered()), "02", MISSION);
     assertThat(((Judgement.Refused) stale).refusal().reason()).isEqualTo(RefusalReason.STALE_PREVIOUS_EVENT);
     assertThat(((Judgement.Refused) stale).refusal().code()).isEqualTo(RefusalCode.TRANSITION_REJECTED);
-    assertThat(((Judgement.Refused) MissionContinuity.judge(List.of(), List.of(answered()), "01", MISSION, NOW)).refusal().reason())
+    assertThat(((Judgement.Refused) MissionContinuity.judge(List.of(), List.of(answered()), "01", MISSION)).refusal().reason())
         .isEqualTo(RefusalReason.STALE_PREVIOUS_EVENT);
   }
 
   @Test
-  void aTimestampOutOfTheCanonicalSpellingOrAheadOfTheClockIsMalformed() {
-    for (String timestamp : List.of("2026-12-25T21:00:00Z", "2026-12-25T22:10:00+00:00", "yesterday")) {
+  void aTimestampOutOfTheCanonicalSpellingIsMalformedAndNoneIsComparedWithTheClock() {
+    Map<String, Object> ahead = answered();
+    ahead.put("timestamp", "9999-12-31T23:59:59+00:00");
+    assertThat(judge(List.of(), List.of(answered(), ahead))).as("FR-026: no clock-ahead check").isInstanceOf(Judgement.Accepted.class);
+    for (String timestamp : List.of("2026-12-25T21:00:00Z", "2026-02-30T22:10:00+00:00", "yesterday")) {
       Map<String, Object> row = answered();
       row.put("timestamp", timestamp);
       Judgement judged = judge(List.of(), List.of(answered(), row));
@@ -104,7 +105,7 @@ class MissionContinuityTest {
   @Test
   void aDecisionRowsTimeIsRefusedAsItsAt() {
     Map<String, Object> decision = new LinkedHashMap<>();
-    decision.put("at", "2026-12-25T22:10:00+00:00");
+    decision.put("at", "2026-12-25T22:10:00Z");
     decision.put("event_type", "DecisionPointOpened");
     decision.put("payload", new LinkedHashMap<>(Map.of("mission_id", MISSION)));
     Judgement judged = judge(List.of(), List.of(decision));
@@ -146,7 +147,7 @@ class MissionContinuityTest {
   }
 
   private static Judgement judge(List<LogLine> log, List<Map<String, Object>> rows) {
-    return new Authority().judgeMission(log, rows, null, MISSION, NOW);
+    return new Authority().judgeMission(log, rows, null, MISSION);
   }
 
   /**

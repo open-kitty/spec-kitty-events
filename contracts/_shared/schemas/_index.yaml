@@ -3,7 +3,3 @@ files:
   - PageInfo.yaml
   - Problem.yaml
   - ProtocolVersion.yaml
-  - WpWindow.yaml
-  - WpWindowGap.yaml
-  - WpWindowGapCause.yaml
-  - WpWindowGapReason.yaml

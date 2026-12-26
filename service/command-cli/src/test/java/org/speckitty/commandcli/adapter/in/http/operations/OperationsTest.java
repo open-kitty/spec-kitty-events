@@ -93,15 +93,14 @@ class OperationsTest {
     Path examples = ContractSchemas.root().resolve("examples");
     String base = "/api/v1/missions/" + MISSION;
     return Stream.of(
-        Arguments.of("TransitionUnit.claim", base + "/work-package-transitions", examples.resolve("TransitionUnit.claim.yaml")),
-        Arguments.of("TransitionUnit.claim-wp-window", base + "/work-package-transitions", examples.resolve("TransitionUnit.claim-wp-window.yaml")),
+        Arguments.of("TransitionUnitRequest.claim", base + "/work-package-transitions", examples.resolve("TransitionUnitRequest.claim.yaml")),
+        Arguments.of("TransitionUnitRequest.move", base + "/work-package-transitions", examples.resolve("TransitionUnitRequest.move.yaml")),
         Arguments.of("TransitionBatch.two-units", base + "/work-package-transitions/batch", examples.resolve("TransitionBatch.two-units.yaml")),
-        Arguments.of("AnnotationRequest.note", base + "/inner-state-annotations", examples.resolve("AnnotationRequest.note.yaml")),
-        Arguments.of("TransitionUnit.referenced-first-row", base + "/work-package-transitions",
-            examples.resolve("TransitionUnit.referenced-first-row.yaml")),
-        Arguments.of("OperationalFactRequest.landing", base + "/operational-facts", examples.resolve("OperationalFactRequest.landing.yaml")),
-        Arguments.of("OperationalFactRequest.progression-outcome", base + "/operational-facts",
-            examples.resolve("OperationalFactRequest.progression-outcome.yaml")));
+        Arguments.of("AnnotationRow.note", base + "/inner-state-annotations", examples.resolve("AnnotationRow.note.yaml")),
+        Arguments.of("AnnotationRow.attestation", base + "/inner-state-annotations", examples.resolve("AnnotationRow.attestation.yaml")),
+        Arguments.of("OperationalFactRow.landing", base + "/operational-facts", examples.resolve("OperationalFactRow.landing.yaml")),
+        Arguments.of("OperationalFactRow.progression-outcome", base + "/operational-facts",
+            examples.resolve("OperationalFactRow.progression-outcome.yaml")));
   }
 
   /** The example's value, with each row's mission_id set to the Mission of the path. */
@@ -145,41 +144,33 @@ class OperationsTest {
 
   static Stream<Arguments> malformedWrites() {
     String base = "/api/v1/missions/" + MISSION;
-    String context = "{\"actor\":\"claude\"}";
-    String row = "{\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
+    String row = "{\"kind\":\"transition\",\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\",\"to_lane\":\"claimed\","
         + "\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"force\":false,\"execution_mode\":\"direct_repo\","
         + "\"reason\":null,\"review_ref\":null,\"evidence\":null,\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-    String unit = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + context + "}";
+    String unit = "{\"transition\":" + row + "}";
     List<Arguments> cases = new ArrayList<>();
     String transitions = base + "/work-package-transitions";
     cases.add(Arguments.of("empty body", transitions, "", null));
     cases.add(Arguments.of("not JSON", transitions, "{", null));
     cases.add(Arguments.of("an array", transitions, "[]", null));
     cases.add(Arguments.of("trailing content", transitions, unit + " {}", null));
-    cases.add(Arguments.of("duplicate member", transitions, "{\"wpId\":\"WP01\",\"wpId\":\"WP02\",\"rows\":[" + row + "],\"context\":" + context + "}", null));
-    cases.add(Arguments.of("unknown member", transitions, unit.replace("{\"wpId\"", "{\"extra\":1,\"wpId\""), null));
-    cases.add(Arguments.of("no rows", transitions, unit.replace("[" + row + "]", "[]"), null));
-    cases.add(Arguments.of("bad wpId", transitions, unit.replace("\"wpId\":\"WP01\"", "\"wpId\":\"wp1\""), null));
-    cases.add(Arguments.of("row of another WP", transitions, unit.replace("\"wp_id\":\"WP01\"", "\"wp_id\":\"WP02\""), null));
+    cases.add(Arguments.of("duplicate member", transitions, "{\"transition\":" + row + ",\"transition\":" + row + "}", null));
+    cases.add(Arguments.of("a lone surrogate", transitions, unit.replace("\"actor\":\"claude\"", "\"actor\":\"\\ud800\""), null));
+    cases.add(Arguments.of("a non-finite number", transitions, unit.replace("\"force\":false", "\"force\":1e400"), null));
+    cases.add(Arguments.of("unknown member", transitions, unit.replace("{\"transition\"", "{\"extra\":1,\"transition\""), null));
+    cases.add(Arguments.of("the retired wpId, rows and context", transitions, "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":{\"actor\":\"c\"}}", null));
+    cases.add(Arguments.of("bad wp_id", transitions, unit.replace("\"wp_id\":\"WP01\"", "\"wp_id\":\"wp1\""), null));
     cases.add(Arguments.of("row of another Mission", transitions, unit.replace(MISSION, "01J6XW9KQT7M0YB3N4R5CQZ2EZ"), null));
     cases.add(Arguments.of("row without mission_id", transitions, unit.replace("\"mission_id\":\"" + MISSION + "\",", ""), null));
     cases.add(Arguments.of("row with a null mission_id", transitions, unit.replace("\"mission_id\":\"" + MISSION + "\"", "\"mission_id\":null"), null));
-    // #418: the service mints the id and stores the key; a row carrying either is malformed
-    cases.add(Arguments.of("row with an event_id", transitions, unit.replace("{\"mission_id\"", "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"mission_id\""), null));
-    cases.add(Arguments.of("row with an idempotency_key", transitions, unit.replace("{\"mission_id\"", "{\"idempotency_key\":\"k\",\"mission_id\""), null));
-    // #418: the context is the actor only; the #404 missionDirectory and every retired member (checkout, writeSurface, destinationRef)
-    // is unknown, so a body carrying one is malformed
-    String closing = "\"actor\":\"claude\"}";
-    cases.add(Arguments.of("former missionDirectory", transitions, unit.replace(closing, "\"actor\":\"claude\",\"missionDirectory\":\"kitty-specs/m\"}"), null));
-    cases.add(Arguments.of("absolute directory", transitions, unit.replace(closing, "\"actor\":\"claude\",\"missionDirectory\":\"/home/me\"}"), null));
-    cases.add(Arguments.of("dot-dot directory", transitions, unit.replace(closing, "\"actor\":\"claude\",\"missionDirectory\":\"../outside\"}"), null));
-    cases.add(Arguments.of("retired checkout", transitions, unit.replace(closing, "\"actor\":\"claude\",\"checkout\":\".\"}"), null));
-    cases.add(Arguments.of("retired write surface", transitions, unit.replace(closing, "\"actor\":\"claude\",\"writeSurface\":\"checkout_append\"}"), null));
-    cases.add(Arguments.of("retired coordination ref commit", transitions,
-        unit.replace(closing, "\"actor\":\"claude\",\"writeSurface\":\"coordination_ref_commit\",\"destinationRef\":\"kitty/mission-m\"}"), null));
-    cases.add(Arguments.of("retired destinationRef", transitions, unit.replace(closing, "\"actor\":\"claude\",\"destinationRef\":null}"), null));
-    cases.add(Arguments.of("empty actor", transitions, unit.replace("\"actor\":\"claude\"}", "\"actor\":\"\"}"), null));
-    cases.add(Arguments.of("missing context member", transitions, unit.replace("{\"actor\":\"claude\"}", "{}"), null));
+    // the service mints the id and stores the key (#418, FR-006); a row carrying either is refused by its closed form
+    cases.add(Arguments.of("row with an event_id", transitions, unit.replace("{\"kind\"", "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"kind\""), null));
+    cases.add(Arguments.of("row with an idempotency_key", transitions, unit.replace("{\"kind\"", "{\"idempotency_key\":\"k\",\"kind\""), null));
+    // host and developer values are refused by no name of their own: a closed form refuses any member it does not declare (FR-027)
+    cases.add(Arguments.of("an undeclared member", transitions, unit.replace("\"force\":false", "\"force\":false,\"machine_name\":\"box\""), null));
+    cases.add(Arguments.of("a claim on the transition", transitions, unit.replace("\"force\":false", "\"force\":false,\"agent\":\"claude\""), null));
+    cases.add(Arguments.of("an at with Z", transitions, unit.replace("2026-10-27T18:00:00+00:00", "2026-10-27T18:00:00Z"), null));
+    cases.add(Arguments.of("an at the calendar lacks", transitions, unit.replace("2026-10-27T18:00:00+00:00", "2026-02-30T18:00:00+00:00"), null));
     cases.add(Arguments.of("ill-formed missionId", "/api/v1/missions/not-a-ulid/work-package-transitions", unit, null));
     cases.add(Arguments.of("lower-case missionId", "/api/v1/missions/" + MISSION.toLowerCase(java.util.Locale.ROOT) + "/work-package-transitions",
         unit.replace(MISSION, MISSION.toLowerCase(java.util.Locale.ROOT)), null));
@@ -187,10 +178,13 @@ class OperationsTest {
     cases.add(Arguments.of("empty batch", batch, "{\"units\":[]}", null));
     cases.add(Arguments.of("65 units", batch, "{\"units\":[" + String.join(",", java.util.Collections.nCopies(65, unit)) + "]}", null));
     cases.add(Arguments.of("batch unit of another Mission", batch, "{\"units\":[" + unit + "," + unit.replace(MISSION, "01J6XW9KQT7M0YB3N4R5CQZ2EZ") + "]}", "#/units/1"));
-    cases.add(Arguments.of("bad second unit", batch, "{\"units\":[" + unit + "," + unit.replace("\"wpId\":\"WP01\"", "\"wpId\":\"x\"") + "]}", "#/units/1"));
+    cases.add(Arguments.of("bad second unit", batch, "{\"units\":[" + unit + "," + unit.replace("\"wp_id\":\"WP01\"", "\"wp_id\":\"x\"") + "]}", "#/units/1"));
     String annotations = base + "/inner-state-annotations";
-    cases.add(Arguments.of("annotation without row", annotations, "{\"wpId\":\"WP01\",\"context\":" + context + "}", null));
-    cases.add(Arguments.of("annotation of another WP", annotations, "{\"wpId\":\"WP01\",\"row\":" + row.replace("WP01", "WP03") + ",\"context\":" + context + "}", null));
+    cases.add(Arguments.of("annotation without delta", annotations, "{\"kind\":\"annotation\",\"mission_id\":\"" + MISSION
+        + "\",\"wp_id\":\"WP01\",\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\"}", null));
+    cases.add(Arguments.of("annotation with an empty delta", annotations, "{\"kind\":\"annotation\",\"mission_id\":\"" + MISSION
+        + "\",\"wp_id\":\"WP01\",\"at\":\"2026-10-27T18:00:00+00:00\",\"actor\":\"claude\",\"delta\":{}}", null));
+    cases.add(Arguments.of("a transition on the annotation route", annotations, row, null));
     return cases.stream();
   }
 
@@ -286,7 +280,7 @@ class OperationsTest {
   }
 
   @Test
-  void anUnexpectedFailureOnTheWritePathStillAnswersAContractRefusalWithAFixedDetail() throws Exception {
+  void anUnexpectedFailureOnTheWritePathIsAServiceFaultWithAFixedDetail() throws Exception {
     WriteService writes = mock(WriteService.class);
     when(writes.write(any())).thenThrow(new IllegalStateException("secret-row-value /tmp/path"));
     WriteController controller = new WriteController(new ServiceLifecycle(Clock.systemUTC(), () -> { }), writes,
@@ -296,7 +290,7 @@ class OperationsTest {
         MISSION, null, WriteRig.sent(WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY"))).getBytes());
 
     assertThat(response.getStatusCode().value()).isEqualTo(500);
-    assertThat(JSON.readTree(response.getBody()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
+    assertThat(JSON.readTree(response.getBody()).get("code").asString()).isEqualTo("SERVICE_FAULT");
     assertThat(new String(response.getBody())).doesNotContain("secret").doesNotContain("/tmp");
     assertThat(ContractSchemas.violations("WriteRefusal", new String(response.getBody()))).isEmpty();
   }

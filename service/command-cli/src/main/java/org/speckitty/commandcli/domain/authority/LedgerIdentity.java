@@ -20,11 +20,11 @@ public final class LedgerIdentity {
 
   private LedgerIdentity() {}
 
-  /** True when a row of {@code lines} carries a {@code mission_id} other than {@code missionId}. */
+  /** True when a stored work-package row of {@code lines} carries a {@code mission_id} other than {@code missionId}. */
   public static boolean holdsAnotherMission(List<LogLine> lines, String missionId) {
     for (LogLine line : lines) {
-      if (line instanceof LogLine.Value value
-          && value.row().get("mission_id") instanceof String recorded
+      if (line instanceof LogLine.Stored stored
+          && stored.row().get("mission_id") instanceof String recorded
           && !recorded.equals(missionId)) {
         return true;
       }

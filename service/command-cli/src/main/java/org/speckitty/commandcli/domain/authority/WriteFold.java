@@ -1,131 +1,72 @@
 package org.speckitty.commandcli.domain.authority;
 
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.speckitty.missionstatus.domain.model.CanonicalKey;
-import org.speckitty.missionstatus.domain.model.CodePoints;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
- * The write fold: what the record holds per work package, read as the package's reader reads an Events 13 log, and the proof that the log
- * can be read at all. Every row is parsed with the reader's rules ({@link StatusRowShape}, the actor decoder, the tolerant fact reader), so
- * a log the reader refuses is {@link UnreducibleLog} here too. A transition row without a {@code definition} was written for Events 12, and
- * the whole log is refused ({@link Events12Log}; Operator ruling of 25 December 2026). Transition rows sharing an {@code event_id} keep
- * the canonical minimum ({@code diary._dedup_referenced}, the one {@link CanonicalKey}); the rest fold by record-level continuity
- * ({@code diary._fold_continuity}): in {@link RecordKey} order, a row applies when its {@code from_lane} names the state the record holds
- * for its work package (null: none). Annotations and operational facts move no state: they are read and nothing else. No lifecycle
- * projection is computed.
+ * The write fold of a Mission's work-package ledger (FR-008, FR-016, FR-020): what the record holds per work package, read in record order,
+ * ascending {@code event_id}, never by line position. Every line must be a stored work-package row ({@link LogLine.Stored}); a line that is
+ * not (not I-JSON, a flat row such as an Events 12 row, a row of no known kind, a transition without its state names) makes the ledger
+ * unreadable ({@link UnreducibleLog}, answered {@code LEDGER_UNPARSEABLE}). Lines that share an {@code event_id} and are JCS-equal are one
+ * row and fold once; lines that share one and are not are a conflicting identity: none of them folds and none is chosen by its position.
+ * The transitions then fold by record continuity: a transition applies when its {@code from_lane} names the state held for its work package
+ * (null: none). Annotations and operational facts move no state. The result is the same for every order of the same lines.
  */
 public final class WriteFold {
+  static final Set<String> KINDS = Set.of("transition", "annotation", "operational_fact");
+
   private WriteFold() {}
 
-  /**
-   * Folds the decoded lines of a log. A log that holds an Events 12 row is {@link Events12Log} even when another of its lines cannot be
-   * parsed: the Events 12 scan reads every parsed line first, and only then is an unparseable line {@link UnreducibleLog}.
-   */
   public static FoldView fold(Iterable<LogLine> lines) {
-    List<Map<String, Object>> rows = new ArrayList<>();
-    boolean unparseable = false;
+    Map<String, List<LogLine.Stored>> byId = new TreeMap<>();
     for (LogLine line : lines) {
       switch (line) {
         case LogLine.Blank ignored -> { }
-        case LogLine.Value value -> rows.add(value.row());
-        case LogLine.Unparseable ignored -> unparseable = true;
+        case LogLine.Stored stored -> {
+          readable(stored.row());
+          byId.computeIfAbsent(stored.eventId(), id -> new ArrayList<>()).add(stored);
+        }
+        case LogLine.Value ignored -> throw new UnreducibleLog("a line that is no stored work-package row");
+        case LogLine.Unparseable ignored -> throw new UnreducibleLog("a line that is no I-JSON");
       }
     }
-    if (rows.stream().anyMatch(WriteFold::events12Row)) throw new Events12Log();
-    if (unparseable) throw new UnreducibleLog("Invalid JSON in status log");
-    return fold(rows);
-  }
-
-  public static FoldView fold(List<Map<String, Object>> rows) {
-    try {
-      return foldRows(rows);
-    } catch (UnreducibleLog exception) {
-      throw exception;
-    } catch (RuntimeException exception) {
-      throw new UnreducibleLog("Invalid status event structure: " + exception.getMessage());
-    }
-  }
-
-  /** Whether the rows hold a transition row without a {@code definition}: a row written for Events 12. */
-  public static boolean holdsEvents12Rows(Iterable<LogLine> lines) {
-    for (LogLine line : lines) {
-      if (line instanceof LogLine.Value value && events12Row(value.row())) return true;
-    }
-    return false;
-  }
-
-  private static boolean events12Row(Map<String, Object> row) {
-    return row.get("kind") == null && StatusRowShape.nonLaneMarker(row).isEmpty() && !StatusRowShape.referenced(row);
-  }
-
-  private static FoldView foldRows(List<Map<String, Object>> rows) {
-    if (rows.stream().anyMatch(WriteFold::events12Row)) throw new Events12Log();
-    Map<String, Transition> unique = new LinkedHashMap<>();
-    Map<String, RecordKey> lastRows = new LinkedHashMap<>();
-    for (Map<String, Object> row : rows) {
-      Object kind = row.get("kind");
-      if (kind != null) {
-        if ("annotation".equals(kind)) readAnnotation(row);
-        else if (OperationalFactShape.KIND.equals(kind)) readFact(row);
-        else throw new UnreducibleLog("Unknown event kind " + kind);
-      } else if (StatusRowShape.nonLaneMarker(row).isEmpty()) {
-        Transition transition = new Transition(row);
-        unique.merge(transition.id(), transition, (left, right) -> CANONICAL_ORDER.compare(left, right) <= 0 ? left : right);
-        lastRows.merge(transition.wpId(), transition.recordKey(), (left, right) -> left.compareTo(right) >= 0 ? left : right);
-      }
-    }
-    List<Transition> ordered = new ArrayList<>(unique.values());
-    ordered.sort(Comparator.comparing(Transition::recordKey));
+    Set<String> conflicts = new HashSet<>();
     Map<String, String> held = new LinkedHashMap<>();
-    for (Transition event : ordered) {
-      if (Objects.equals(held.get(event.wpId()), event.fromName())) held.put(event.wpId(), event.toName());
+    for (Map.Entry<String, List<LogLine.Stored>> group : byId.entrySet()) {
+      if (!jcsEqual(group.getValue())) {
+        conflicts.add(group.getKey());
+        continue;
+      }
+      Map<String, Object> row = group.getValue().getFirst().row();
+      if (!"transition".equals(row.get("kind"))) continue;
+      String wpId = (String) row.get("wp_id");
+      if (Objects.equals(held.get(wpId), row.get("from_lane"))) held.put(wpId, (String) row.get("to_lane"));
     }
-    Map<String, WpWriteState> result = new LinkedHashMap<>();
-    lastRows.forEach((wpId, lastRow) -> result.put(wpId, new WpWriteState(held.get(wpId), lastRow)));
-    return new FoldView(result);
+    Map<String, WpWriteState> states = new LinkedHashMap<>();
+    held.forEach((wpId, state) -> states.put(wpId, new WpWriteState(state)));
+    return new FoldView(states, conflicts);
   }
 
-  /** The package's {@code _canonical_key} order, by which a group of rows sharing an id keeps its canonical-minimum row. */
-  private static final Comparator<Transition> CANONICAL_ORDER =
-      Comparator.comparing((Transition event) -> CanonicalKey.of(event.row()), CodePoints::compare);
-
-  /** An annotation moves no state; the fold only proves the reader can read it ({@code InnerStateChanged.from_dict}). */
-  private static void readAnnotation(Map<String, Object> row) {
-    StatusRowShape.annotation(row, StatusRowShape.Scope.READ_BACK).ifPresent(field -> { throw new IllegalArgumentException("status row field " + field + " cannot be read"); });
-    if (!(row.get("delta") instanceof Map<?, ?>)) throw new IllegalArgumentException("an annotation's delta cannot be read");
+  /** Whether every line of a group is the same stored row, byte for byte as JCS (FR-025). */
+  private static boolean jcsEqual(List<LogLine.Stored> group) {
+    LogLine.Stored first = group.getFirst();
+    return group.stream().allMatch(first::sameAs);
   }
 
-  /**
-   * An operational fact moves no state; the fold only proves the reader can read it, as the reader reads it
-   * ({@code operational_fact.read_fact}, tolerant). A fact of a later producer (an unknown member, {@code fact_type} or closed value) is
-   * readable; the new fact a write appends is held to the strict shape at the edge.
-   */
-  private static void readFact(Map<String, Object> row) {
-    if (!OperationalFactShape.readable(row)) throw new IllegalArgumentException("an operational fact cannot be read");
-  }
-
-  static String text(Object value) {
-    return value == null ? null : String.valueOf(value);
-  }
-
-  /** A parsed transition row of an Events 13 log: referenced, so its {@code event_id} and {@code at} are non-empty strings. */
-  record Transition(Map<String, Object> row) {
-    Transition {
-      row = new LinkedHashMap<>(row);
-      StatusRowShape.transition(row, StatusRowShape.Scope.READ_BACK).ifPresent(field -> { throw new IllegalArgumentException("status row field " + field + " cannot be read"); });
-      row.put("actor", Actors.decode(row.get("actor")));
+  /** The members the fold reads must be of their form; the rest of a stored row is the reader's (WP04's one line decoder). */
+  private static void readable(Map<String, Object> row) {
+    if (!(row.get("kind") instanceof String kind) || !KINDS.contains(kind) || !(row.get("wp_id") instanceof String)) {
+      throw new UnreducibleLog("a stored row of no known kind or work package");
     }
-
-    String id() { return (String) row.get("event_id"); }
-    String wpId() { return (String) row.get("wp_id"); }
-    /** The state the row leaves, as written; null when it holds none. */
-    String fromName() { return text(row.get("from_lane")); }
-    String toName() { return text(row.get("to_lane")); }
-    RecordKey recordKey() { return RecordKey.of(row); }
+    if ("transition".equals(kind) && (!(row.get("to_lane") instanceof String) || !(row.get("from_lane") == null
+        || row.get("from_lane") instanceof String) || !row.containsKey("from_lane"))) {
+      throw new UnreducibleLog("a transition without its state names");
+    }
   }
 }

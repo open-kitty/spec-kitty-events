@@ -1,0 +1,25 @@
+title: AssertedAuthority
+description: An authority the writer asserts, with no source to verify it against (#429). Closed.
+type: object
+additionalProperties: false
+required:
+  - kind
+  - basis
+properties:
+  kind:
+    type: string
+    minLength: 1
+    description: The kind of authority, in the writer's vocabulary.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#429'
+  basis:
+    type: string
+    const: asserted
+    description: The authority is asserted by the writer.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#429'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#429'

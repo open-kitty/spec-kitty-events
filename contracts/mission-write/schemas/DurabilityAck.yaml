@@ -1,64 +1,28 @@
 title: DurabilityAck
 description: >-
-  The answer to a persisted unit: its rows were appended to the ledger in one O_APPEND write of
-  full JSON lines and synced (fsync) before this answer was sent. eventIds are the ids the service
-  minted for the rows (spec-kitty-events#418): a client learns a row's event_id from this answer,
-  never sends one. The service commits nothing (spec-kitty-events#404): the user's ordinary commits
-  carry the storage folder (#418), so the acknowledgement names no commit (statusCommit is removed).
+  The answer to a durable write: the event_ids of its rows, in row order. A row is acknowledged only once it is
+  appended in one write of JCS lines and synced. The first answer, the answer that completes a write cut short
+  and the answer to a retry of a complete write are byte-identical (FR-037): the acknowledgement carries no
+  per-answer member, so a client cannot and need not tell them apart.
 type: object
 additionalProperties: false
 required:
   - eventIds
-  - appendedLines
-  - fsynced
-  - replayed
 properties:
   eventIds:
     type: array
     minItems: 1
     items:
-      type: string
-      pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      $ref: EventId.yaml
     description: >-
-      The event_id the service minted for every row of the unit, in row order. Each is a ULID
-      greater, as text, than every event_id the Mission's ledger held before it, so a ledger's ids
-      increase in append order; its time part is the service's clock, not the row's at. For a
-      replay, the ids the rows were given when they were first written.
+      The event_id of every row of the write (for a unit, the transition and then its annotation), in row
+      order, minted by the service: each greater than every event_id the ledger held before it.
     x-derived:
-      rule: >-
-        One ULID per row of the unit, in row order, minted under the ledger lock: the service
-        clock's millisecond and random bits, or the ledger's greatest ULID plus one when that would
-        not be greater (spec-kitty-events#418).
+      rule: One id per row of the write, in row order, minted under the ledger lock or read back from the rows stored under the write's Idempotency-Key.
       inputs:
-        - TransitionUnit.rows
-  appendedLines:
-    type: integer
-    minimum: 0
-    description: The number of lines this request appended; 0 for a replay of an earlier write under the same Idempotency-Key.
-    x-derived:
-      rule: The number of rows written by this request; zero for a replay.
-      inputs:
-        - eventIds
-        - replayed
-  fsynced:
-    type: boolean
-    const: true
-    description: >-
-      Always true: the unit's rows are durable. An answer is sent only after the append is synced;
-      a replay forces the ledger as it stands before it answers, since the write that first
-      appended the rows may have ended before its sync.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: DurabilityAck.fsynced
-  replayed:
-    type: boolean
-    description: >-
-      True when the request's Idempotency-Key names an earlier write with these rows, so nothing
-      was written and eventIds are that write's (spec-kitty-events#418, Operator ruling of 25
-      December 2026: "Yes, key on all routes"). Always false without a key.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: DurabilityAck.replayed
+        - StoredWorkPackageRow.event_id
 examples:
-  - $ref: ../examples/DurabilityAck.appended.yaml
-  - $ref: ../examples/DurabilityAck.replayed.yaml
+  - $ref: ../examples/DurabilityAck.unit.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

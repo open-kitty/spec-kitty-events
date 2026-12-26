@@ -28,16 +28,14 @@ description: >-
   checks the timestamp (a decision row's at) as a transition row's at is checked (RFC 3339 UTC,
   upper-case T, +00:00, no more than five minutes ahead of its clock). The row carries no event_id and no idempotency_key: the
   service mints the event_id and stores the request's Idempotency-Key as the row's idempotency_key; a
-  row that carries either is REQUEST_MALFORMED.
+  row that carries either is REQUEST_MALFORMED. A row carries timestamp, or at for a decision row; the service
+  checks that against the row type's form (until #436's WP08 re-specifies these rows, the schema leaves it to
+  the description: the oneOf of two required lists that stated it could not be generated once the client's
+  normalizer was removed).
 type: object
 required:
   - event_type
   - payload
-oneOf:
-  - required:
-      - timestamp
-  - required:
-      - at
 propertyNames:
   not:
     enum:

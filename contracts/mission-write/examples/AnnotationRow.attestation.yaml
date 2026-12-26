@@ -1,0 +1,12 @@
+kind: annotation
+mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+wp_id: WP02
+at: '2026-12-26T12:00:00+00:00'
+actor: claude
+delta:
+  note: Superseded by WP03.
+policy_metadata:
+  attestation: canceled_superseded
+authority:
+  kind: operator
+  basis: asserted

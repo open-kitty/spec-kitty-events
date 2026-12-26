@@ -1,0 +1,13 @@
+kind: annotation
+mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+wp_id: WP01
+at: '2026-12-26T10:05:00+00:00'
+actor: claude
+delta:
+  note: Rebased on main; tests pass.
+  subtasks:
+    T001: done
+authority:
+  kind: operator
+  basis: asserted
+  source: 'https://example.org/ruling'

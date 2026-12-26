@@ -34,18 +34,21 @@ def setPath = { property, File file ->
     }
 }
 
-// The published Python clients (#388). The options are those of Charter's Python recipe (spec-kitty-charter ADR-0021,
-// amended 2026-12-17), and docs/guides/python-client.md gives the reason for each:
-// - enumUnknownDefaultCase, disallowAdditionalPropertiesIfNotPresent=false: a member a later minor adds is kept;
-// - hideGenerationTimestamp: the same bundle gives the same files;
-// - REMOVE_ANYOF_ONEOF_AND_KEEP_PROPERTIES_ONLY: a schema that declares its members and adds a oneOf that only says
-//   which of them are present (WpWindow, WpWindowGap) keeps its members; without it the client decodes none of them.
+// The published Python clients (#388). The options are those WP01 of Events 13 settled (#436, FR-036, client E of the
+// spike), and docs/guides/python-client.md gives the reason for each:
+// - disallowAdditionalPropertiesIfNotPresent=true: a client refuses a member a closed form does not declare instead of
+//   silently dropping it (FR-039: a member added to a closed form waits for a major); the open objects declare
+//   additionalProperties: true and keep every member;
+// - useOneOfDiscriminatorLookup: a oneOf whose variants each state their tag as a const is parsed by a lookup on the
+//   discriminator the model view derives from those consts, not by trying every variant;
+// - hideGenerationTimestamp: the same bundle gives the same files.
+// No normalizer runs, and enumUnknownDefaultCase is not set: an open enum (x-enum-open) keeps an unknown value through
+// the _missing_ of the model_enum template below, and every other enum refuses one.
 def pythonClientOptions = [
-    enumUnknownDefaultCase                  : 'true',
-    disallowAdditionalPropertiesIfNotPresent: 'false',
+    disallowAdditionalPropertiesIfNotPresent: 'true',
+    useOneOfDiscriminatorLookup             : 'true',
     hideGenerationTimestamp                 : 'true',
 ]
-def pythonClientNormalizer = [REMOVE_ANYOF_ONEOF_AND_KEEP_PROPERTIES_ONLY: 'true']
 // mission-status -> openkitty_events_mission_status_client / openkitty-events-mission-status-client. The wheel
 // script derives the same names from the module (scripts/release/python-client-wheel.py) and refuses a mismatch.
 def pythonPackage = { String module -> "openkitty_events_${module.replace('-', '_')}_client".toString() }
@@ -93,57 +96,83 @@ def pep440 = { String version ->
     return "${release}${[rc: 'rc', alpha: 'a', beta: 'b'][candidate.group(1)]}${candidate.group(2)}".toString()
 }
 
-// One template change, made to the pinned generator's own model template: it drops the enum check the template writes
-// for each enum property, so a value the client does not know is kept as written, never refused. The contract asks for
-// that tolerance (ProjectHealth: "a client must tolerate a health value it does not know"), and Events reads an unknown
-// value by recording it as written. The bundle inlines every enum, so the stock check is the only one: it refuses an
-// unknown value, and enumUnknownDefaultCase does not change that. The check also misreads a boolean `const`
-// (DurabilityAck.fsynced: const true) as the strings `'true'`, refusing every real `true` and so every acknowledged
-// write. Without it each enum property keeps its base type (StrictStr, StrictInt, StrictBool), which pydantic checks.
-// A template that no longer holds the block exactly once fails the build.
+// Two templates of the pinned generator are changed (#436, FR-036, as WP01 settled them), each at an anchor that must
+// occur exactly once, so a generator bump that moves one fails the build instead of generating a different client:
+// - model_generic.mustache: from_dict passes model_validate only the members the input holds, so an absent member
+//   stays absent and a null stays null (absent means "no change" and null "clear" in an AnnotationDelta); the stock
+//   template passes obj.get(k) for every member, which marks an absent one as set to None, so it serialises as null;
+// - model_enum.mustache: an enum marked x-enum-open gets a _missing_ that keeps a value it does not know as an
+//   UNKNOWN pseudo-member holding the raw value (re-serialised as written); every other enum refuses it.
+// The stock enum check of model_generic.mustache is kept: it is what makes a oneOf variant's const tag a checked
+// one-value enum (C-009).
 def pythonTemplateDir = layout.buildDirectory.dir('python-client-templates').get().asFile
-def pythonEnumCheckStart = "    {{#isEnum}}\n\n    @field_validator('{{{name}}}')\n    def {{{name}}}_validate_enum(cls, value):\n"
-def pythonEnumCheckEnd = "        return value\n    {{/isEnum}}\n"
-// The generator jar on the build's class path: a bump changes its name, so the template is written again.
+def pythonFromDictStart = "        _obj = cls.model_validate({\n"
+def pythonFromDictEnd = "            {{/allVars}}\n        })\n"
+def pythonEnumAnchor = "    @classmethod\n    def from_json(cls, json_str: str) -> Self:\n"
+def pythonEnumMissing = """{{#vendorExtensions.x-enum-open}}
+    @classmethod
+    def _missing_(cls, value):
+        \"\"\"An open enum (x-enum-open): keep a value this client does not know, as written.\"\"\"
+        if not isinstance(value, {{vendorExtensions.x-py-enum-type}}):
+            return None
+        member = {{vendorExtensions.x-py-enum-type}}.__new__(cls, value)
+        member._name_ = "UNKNOWN"
+        member._value_ = value
+        return member
+
+{{/vendorExtensions.x-enum-open}}
+"""
+// The generator jar on the build's class path: a bump changes its name, so the templates are written again.
 def generatorJar = new File(OpenAPINormalizer.protectionDomain.codeSource.location.toURI()).name
+def templateText = { String resource ->
+    def stream = OpenAPINormalizer.classLoader.getResourceAsStream(resource)
+    if (stream == null) {
+        throw new GradleException("the openapi-generator on the build's class path has no ${resource}")
+    }
+    return stream.withCloseable { it.getText('UTF-8') }
+}
+def requireOnce = { String text, String anchor, String what ->
+    def count = text.count(anchor)
+    if (count != 1) {
+        throw new GradleException("the Python ${what} template holds its anchor ${count} times, not once; check it")
+    }
+}
 def pythonClientTemplates = tasks.register('pythonClientTemplates') {
-    description = 'Writes the Python model template without the enum check, from the pinned generator.'
+    description = 'Writes the Python model templates with the from_dict and _missing_ changes, from the pinned generator.'
     inputs.property('generatorJar', generatorJar)
-    inputs.property('enumCheckStart', pythonEnumCheckStart)
-    inputs.property('enumCheckEnd', pythonEnumCheckEnd)
+    inputs.property('anchors', [pythonFromDictStart, pythonFromDictEnd, pythonEnumAnchor, pythonEnumMissing].join('\u0000'))
     outputs.dir(pythonTemplateDir)
     doLast {
-        def resource = 'python/model_generic.mustache'
-        def stream = OpenAPINormalizer.classLoader.getResourceAsStream(resource)
-        if (stream == null) {
-            throw new GradleException("the openapi-generator on the build's class path has no ${resource}")
+        def generic = templateText('python/model_generic.mustache')
+        requireOnce(generic, pythonFromDictStart, 'model_generic')
+        requireOnce(generic, pythonFromDictEnd, 'model_generic')
+        if (generic.indexOf(pythonFromDictEnd) <= generic.indexOf(pythonFromDictStart)) {
+            throw new GradleException('the Python model template closes from_dict before opening it; check it')
         }
-        def text = stream.withCloseable { it.getText('UTF-8') }
-        [pythonEnumCheckStart, pythonEnumCheckEnd].each { anchor ->
-            def count = text.count(anchor)
-            if (count != 1) {
-                throw new GradleException("the Python model template holds an enum-check anchor ${count} times, not once; check it")
-            }
-        }
-        def from = text.indexOf(pythonEnumCheckStart)
-        def to = text.indexOf(pythonEnumCheckEnd) + pythonEnumCheckEnd.length()
-        if (to <= from) {
-            throw new GradleException('the Python model template closes its enum check before opening it; check it')
-        }
+        generic = generic.replace(pythonFromDictStart, "        _obj = cls.model_validate({_k: _v for _k, _v in {\n")
+            .replace(pythonFromDictEnd, "            {{/allVars}}\n        }.items() if _k in obj})\n")
+        def enumTemplate = templateText('python/model_enum.mustache')
+        requireOnce(enumTemplate, pythonEnumAnchor, 'model_enum')
+        enumTemplate = enumTemplate.replace(pythonEnumAnchor, pythonEnumMissing + pythonEnumAnchor)
         pythonTemplateDir.mkdirs()
-        new File(pythonTemplateDir, 'model_generic.mustache').setText(text.substring(0, from) + text.substring(to), 'UTF-8')
+        new File(pythonTemplateDir, 'model_generic.mustache').setText(generic, 'UTF-8')
+        new File(pythonTemplateDir, 'model_enum.mustache').setText(enumTemplate, 'UTF-8')
     }
 }
 
-// The model view a Python client is generated from (#388): the bundle with every titled object schema (one with
-// properties or allOf) moved to components/schemas under its title and replaced by a $ref there. The generator then
-// names each model after its title, and nothing else: inline, it names a model by its position, numbers a title it
-// meets in two forms (EventRow1, RequestContext3), and the form it meets also depends on the route it reached it by,
-// so a contract bump could rename a type silently. Core asked that no generated type be numbered (#388).
+// The model view a Python client is generated from (#388, #436): the bundle with every titled object schema (one with
+// properties or allOf), every titled enum and every titled oneOf moved to components/schemas under its title and
+// replaced by a $ref there. The generator then names each model after its title, and nothing else: inline, it names a
+// model by its position, numbers a title it meets in two forms (EventRow1, RequestContext3), and the form it meets also
+// depends on the route it reached it by, so a contract bump could rename a type silently. Core asked that no generated
+// type be numbered (#388). A titled enum becomes an Enum class (an x-enum-open one keeps an unknown value, see the
+// templates above). A titled oneOf whose variants are all objects stating one member as a string const (C-009: kind,
+// fact_type, event_type) gets the discriminator and mapping those consts give; the contract never writes a
+// discriminator itself, so the const stays the one representation of the tag.
 // Occurrences of a title that differ only in annotations (description, examples, example, x-*: what a $ref's
 // siblings override) are one type, as on the wire; the first in document order is kept. Two that differ in anything
 // else fail the task, naming the title and both places: give one of them a distinct title in the contract. A title
-// on a string, number or enum schema stays inline (an enum stays a checked base type, not an Enum class).
+// on a plain string or number schema stays inline.
 def pythonClientAnnotation = { String key -> key in ['description', 'examples', 'example'] || key.startsWith('x-') }
 def pythonClientCanonical
 pythonClientCanonical = { node ->
@@ -156,6 +185,28 @@ pythonClientCanonical = { node ->
         return node.collect { pythonClientCanonical(it) }
     }
     return node
+}
+// The discriminator of a oneOf (C-009): the one member that every variant, a hoisted object, states as a string const,
+// with the mapping from each const to its variant; null when the variants have no such member in common.
+def pythonClientDiscriminator = { List variants, Map models ->
+    def tags = variants.collect { variant ->
+        def name = variant instanceof Map && variant['$ref'] instanceof String ? (variant['$ref'] as String).tokenize('/').last() : null
+        def model = name == null ? null : models[name]
+        def members = model instanceof Map && model['properties'] instanceof Map ? model['properties'] : [:]
+        members.findAll { k, v -> v instanceof Map && v['const'] instanceof String && v['type'] == 'string' }
+            .collectEntries { k, v -> [(k): [v['const'], variant['$ref']]] }
+    }
+    if (tags.isEmpty() || tags.any { it.isEmpty() }) {
+        return null
+    }
+    def common = tags.collect { it.keySet() }.inject { a, b -> a.intersect(b) }
+    if (common.size() != 1) {
+        return null
+    }
+    def property = common.iterator().next()
+    def mapping = new LinkedHashMap<String, String>()
+    tags.each { mapping[it[property][0] as String] = it[property][1] as String }
+    return mapping.size() == variants.size() ? [propertyName: property, mapping: mapping] : null
 }
 def pythonClientView = { File bundle, File view ->
     def mapper = io.swagger.v3.core.util.Yaml.mapper()
@@ -189,10 +240,19 @@ def pythonClientView = { File bundle, File view ->
             }
         }
         def title = node['title']
+        def object = node.containsKey('properties') || node.containsKey('allOf')
+        def union = node['oneOf'] instanceof List
+        def enumeration = node['enum'] instanceof List
         // An allOf part (MissionHead in MissionOverview) stays inline: the generator merges a $ref part's members
         // without their nullability (type [integer, 'null'] would read as int). Its own titled members are hoisted.
-        if (part || !(title instanceof String) || !(node.containsKey('properties') || node.containsKey('allOf'))) {
+        if (!(title instanceof String) || !(object || union || enumeration) || (part && object)) {
             return node
+        }
+        if (union) {
+            def discriminator = pythonClientDiscriminator(node['oneOf'], models)
+            if (discriminator != null) {
+                node['discriminator'] = discriminator
+            }
         }
         def form = groovy.json.JsonOutput.toJson(pythonClientCanonical(node))
         if (!forms.containsKey(title)) {
@@ -204,14 +264,17 @@ def pythonClientView = { File bundle, File view ->
         return ['$ref': "#/components/schemas/${title}".toString()]
     }
     tree['paths'] = hoist(tree['paths'], '#/paths')
+    // A schema the contract names under components/schemas, served by no route of the module (StoredWorkPackageRow,
+    // #436), is hoisted the same way, so the client carries it under its title.
+    def named = tree['components'] instanceof Map ? tree['components'].remove('schemas') : null
+    if (named instanceof Map) {
+        named.each { name, schema -> hoist(schema, "#/components/schemas/${name}") }
+    }
     if (conflicts) {
         throw new GradleException("${bundle}: a title names two different schemas, so the Python client would number one of"
             + " them; give one a distinct title in the contract:\n  " + conflicts.join('\n  '))
     }
     def components = tree.computeIfAbsent('components') { new LinkedHashMap() }
-    if (components['schemas']) {
-        throw new GradleException("${bundle} already has components/schemas; the bundle inlines every schema")
-    }
     components['schemas'] = new TreeMap(models)
     view.parentFile.mkdirs()
     io.swagger.v3.core.util.Json.mapper().writerWithDefaultPrettyPrinter().writeValue(view, tree)
@@ -283,7 +346,6 @@ modules.each { module ->
         // Read when the task runs, from the bundle bundle.py wrote: a version with no PEP 440 form fails this task
         // alone, never the configuration of an unrelated build.
         additionalProperties.put('packageVersion', providers.provider { pep440(bundleInfoVersion(bundle)) })
-        openapiNormalizer = pythonClientNormalizer
     }
 }
 

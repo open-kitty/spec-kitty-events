@@ -1,13 +1,11 @@
 title: BatchDurabilityAck
 description: >-
-  The answer to a persisted batch, one acknowledgement per unit behind one fsync, or none when the
-  batch is a replay of an earlier write under the same Idempotency-Key. The key names the whole
-  batch, never one unit: every unit is replayed, or none is.
+  The answer to a durable batch: one acknowledgement per unit, in the order of the request, behind one synced
+  append. Byte-identical for the first answer and every retry under the same Idempotency-Key (FR-037).
 type: object
 additionalProperties: false
 required:
   - units
-  - fsyncs
 properties:
   units:
     type: array
@@ -15,20 +13,13 @@ properties:
     maxItems: 64
     items:
       $ref: DurabilityAck.yaml
-    description: One acknowledgement per unit, in the order of the request.
+    description: One acknowledgement per unit, in request order.
     x-derived:
       rule: One DurabilityAck per unit of the batch, in request order.
       inputs:
         - TransitionBatch.units
-  fsyncs:
-    type: integer
-    minimum: 0
-    maximum: 1
-    description: The number of durable writes behind the batch (one synced append); 1, or 0 for a replay.
-    x-derived:
-      rule: 0 when every unit's acknowledgement has replayed true, otherwise 1.
-      inputs:
-        - units
-        - DurabilityAck.replayed
 examples:
   - $ref: ../examples/BatchDurabilityAck.two-units.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

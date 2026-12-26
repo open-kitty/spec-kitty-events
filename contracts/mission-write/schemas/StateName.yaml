@@ -1,0 +1,10 @@
+title: StateName
+description: >-
+  An open state name, kept as written: non-empty, with no whitespace and no control character. Events names
+  no state and keeps no vocabulary of them; what a state means is the writer's.
+type: string
+minLength: 1
+pattern: '^[^\s\u0000-\u001f\u007f-\u009f]+$'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

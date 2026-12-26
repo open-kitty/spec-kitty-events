@@ -11,21 +11,22 @@ import java.util.regex.Pattern;
 import org.speckitty.commandcli.application.write.LedgerAppend;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.port.MissionRef;
-import org.speckitty.missionstatus.adapter.out.filesystem.codec.StatusRowDecoder;
 import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.StreamReadFeature;
-import tools.jackson.core.json.JsonFactory;
-import tools.jackson.databind.DeserializationFeature;
+import org.speckitty.missionstatus.domain.wire.OccurrenceTime;
+import org.speckitty.missionstatus.domain.wire.WireJson;
+import org.speckitty.missionstatus.domain.wire.WireValues;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The shape check of the four write bodies, fifth in the contract's order (400 {@code REQUEST_MALFORMED}), written against
- * contracts/mission-write schemas TransitionUnit, TransitionBatch, AnnotationRequest, OperationalFactRequest, RequestContext,
- * EventRow, WpId and MissionId. Beyond the schemas it applies the contract's cross-field and row rules. A refused batch unit is named by its JSON pointer.
- * The check never echoes a value it was given.
+ * The body check of the write routes, fifth in the contract's order (400 {@code REQUEST_MALFORMED}). A body must be I-JSON ({@link WireJson}:
+ * no duplicate member name, no non-finite number, no unpaired surrogate, no integer beyond +/-(2^53-1)), then valid against the schema the
+ * contract names for its route ({@link WriteSchemas}: TransitionUnitRequest, TransitionBatch, AnnotationRow, OperationalFactRow; every form
+ * closed, so an undeclared member, {@code event_id} and {@code idempotency_key} in a row among them, is refused whatever its name), then
+ * name the Mission of the path in every row's {@code mission_id}, and carry an {@code at} the calendar has (FR-026: the profile is the
+ * schema's; its {@code at} is never compared with the service clock). A refused batch unit is named by its JSON pointer
+ * ({@code #/units/<index>}). The check never echoes a value it was given. The Mission-level route keeps its own row form until #436's WP08
+ * re-specifies it.
  */
 public final class WriteBodies {
 
@@ -51,17 +52,15 @@ public final class WriteBodies {
     record Failure(Malformed malformed) implements ParsedRepair {}
   }
 
-  static final Pattern WP_ID = Pattern.compile("^WP[0-9]{2,}$");
-  static final int MAX_BATCH_UNITS = 64;
+  static final String NOT_I_JSON = "The body is not one I-JSON object (RFC 7493): a duplicate member name, a non-finite number, an unpaired"
+      + " surrogate or an integer beyond +/-(2^53-1) is refused.";
+  static final String NOT_OF_FORM = "The body does not validate against the contract's schema for this route (a member a closed form does not"
+      + " declare, event_id and idempotency_key in a row among them, is refused).";
+  static final String AT_NOT_A_DATE = "A row's at names a date or time the calendar does not have.";
 
-  private static final Set<String> UNIT_REQUIRED = Set.of("wpId", "rows", "context");
-  private static final Set<String> UNIT_FIELDS = Set.of("wpId", "rows", "context");
-  private static final Set<String> BATCH_FIELDS = Set.of("units");
   private static final Set<String> REPAIR_FIELDS = Set.of("context");
   /** The members a repair may name: its context, and which of the Mission's ledgers it repairs (spec-kitty-events#402). */
   private static final Set<String> REPAIR_ALLOWED = Set.of("context", "ledger");
-  /** The members of a single-row body: a standalone annotation or one operational fact. */
-  private static final Set<String> SINGLE_ROW_FIELDS = Set.of("wpId", "row", "context");
   /** The members of a Mission-level write (spec-kitty-events#402): its rows, the context and the optional expected tail. */
   private static final Set<String> MISSION_ROWS_REQUIRED = Set.of("rows", "context");
   private static final Set<String> MISSION_ROWS_FIELDS = Set.of("rows", "context", "expectedPreviousEventId");
@@ -71,18 +70,15 @@ public final class WriteBodies {
   /** The request context is the actor only (spec-kitty-events#418): the Mission is the path's, and no location travels. */
   private static final Set<String> CONTEXT_FIELDS = Set.of("actor");
 
-  private final JsonMapper mapper;
+  private final WriteSchemas schemas;
   private final MissionRowForm missionRowForm;
 
-  /**
-   * The request parser takes exactly the limits of the log reader (nesting, integer length, unbounded floats), set explicitly on its own
-   * token factory, so the edge never accepts, by those limits, a row the reader of the log would refuse. It can refuse one the reader
-   * would read, and only at the nesting limit: the request wraps a row in its unit (two more levels, four in a batch) that the log line
-   * does not have, so a row nested 255 or 256 deep in a unit's request is refused here (fail closed) although the reader takes it.
-   */
   public WriteBodies() {
-    JsonFactory factory = JsonFactory.builder().streamReadConstraints(StatusRowDecoder.readConstraints()).build();
-    this.mapper = JsonMapper.builder(factory).enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
+    this(new WriteSchemas());
+  }
+
+  WriteBodies(WriteSchemas schemas) {
+    this.schemas = schemas;
     this.missionRowForm = MissionRowForm.load();
   }
 
@@ -94,39 +90,61 @@ public final class WriteBodies {
     return LedgerLayout.isMissionId(missionId) ? Optional.empty() : bad("The missionId is not a ULID.");
   }
 
+  /** A {@code TransitionUnitRequest}: the transition and, optionally, its annotation's delta (FR-038). */
   public Parsed parseUnit(String missionId, byte[] body) {
-    Optional<JsonNode> root = parse(body);
-    return root.isEmpty() ? failure("The body is not one JSON object.") : parseTypedUnit(missionId, root.get());
+    Optional<JsonNode> root = validated(body, "TransitionUnitRequest");
+    if (root.isEmpty()) return failure(lastRefusal(body, "TransitionUnitRequest"));
+    return unit(missionId, root.get()).<Parsed>map(Parsed.Failure::new)
+        .orElseGet(() -> new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.UNIT, List.of(typedUnit(root.get())), null)));
   }
 
+  /** A {@code TransitionBatch}: up to 64 units, written together or not at all; a refused unit is named {@code #/units/<index>}. */
   public Parsed parseBatch(String missionId, byte[] body) {
     Optional<JsonNode> parsed = parse(body);
-    if (parsed.isEmpty()) {
-      return failure("The body is not one JSON object.");
-    }
-    JsonNode root = parsed.get();
-    if (!onlyFields(root, BATCH_FIELDS, BATCH_FIELDS)) {
-      return failure("The batch must have exactly the member units.");
-    }
-    JsonNode units = root.get("units");
-    if (!units.isArray() || units.isEmpty() || units.size() > MAX_BATCH_UNITS) {
-      return failure("The batch must hold 1 to " + MAX_BATCH_UNITS + " units.");
-    }
+    if (parsed.isEmpty()) return failure(NOT_I_JSON);
+    List<String> violations = schemas.violations("TransitionBatch", parsed.get());
+    if (!violations.isEmpty()) return new Parsed.Failure(new Malformed(NOT_OF_FORM, unitPointer(violations.getFirst())));
+    JsonNode units = parsed.get().get("units");
     List<WriteRequest.UnitRequest> typedUnits = new ArrayList<>(units.size());
-    WriteRequest.Context firstContext = null;
-    // every unit's rows name the path's Mission, so the batch is one append to one Mission's ledger
     for (int i = 0; i < units.size(); i++) {
-      Parsed unit = parseTypedUnit(missionId, units.get(i));
-      if (unit instanceof Parsed.Failure refused) {
-        return new Parsed.Failure(new Malformed(refused.malformed().detail(), "#/units/" + i));
-      }
-      WriteRequest request = ((Parsed.Success) unit).request();
-      typedUnits.add(request.units().get(0));
-      if (i == 0) {
-        firstContext = request.context();
-      }
+      Optional<Malformed> refused = unit(missionId, units.get(i));
+      if (refused.isPresent()) return new Parsed.Failure(new Malformed(refused.get().detail(), "#/units/" + i));
+      typedUnits.add(typedUnit(units.get(i)));
     }
-    return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.BATCH, typedUnits, firstContext));
+    return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.BATCH, typedUnits, null));
+  }
+
+  /** The pointer of the batch unit a violation lies in, or null when it lies outside every unit. */
+  private static String unitPointer(String violation) {
+    java.util.regex.Matcher unit = Pattern.compile("^#/units/([0-9]+)").matcher(violation);
+    return unit.find() ? "#/units/" + unit.group(1) : null;
+  }
+
+  /** The identity and the calendar of one validated unit: the transition names the path's Mission, and its at is a real instant. */
+  private static Optional<Malformed> unit(String missionId, JsonNode unit) {
+    return rowChecks(missionId, unit.get("transition"));
+  }
+
+  /**
+   * The rows one unit makes: the transition, then, when the unit carries one, the annotation row with the transition's {@code mission_id},
+   * {@code wp_id}, {@code at} and {@code actor} and the unit's delta (FR-038). Members in the contract's order of the row form.
+   */
+  private static WriteRequest.UnitRequest typedUnit(JsonNode unit) {
+    JsonNode transition = unit.get("transition");
+    List<WriteRequest.Row> rows = new ArrayList<>(2);
+    rows.add(new WriteRequest.Row(WireValues.value(transition)));
+    JsonNode delta = unit.get("annotation");
+    if (delta != null) {
+      Map<String, Object> annotation = new LinkedHashMap<>();
+      annotation.put("kind", "annotation");
+      annotation.put("mission_id", WireValues.value(transition.get("mission_id")));
+      annotation.put("wp_id", WireValues.value(transition.get("wp_id")));
+      annotation.put("at", WireValues.value(transition.get("at")));
+      annotation.put("actor", WireValues.value(transition.get("actor")));
+      annotation.put("delta", WireValues.value(delta));
+      rows.add(new WriteRequest.Row(annotation));
+    }
+    return new WriteRequest.UnitRequest(transition.get("wp_id").asString(), rows);
   }
 
   /**
@@ -188,6 +206,28 @@ public final class WriteBodies {
     return missionRowForm.check(rowValue(checkedForm(row))).map(field -> new Malformed(MISSION_FORM_PREFIX + field + MISSION_FORM_SUFFIX, null));
   }
 
+  /** A Mission-level row is an object without the members the service stamps: its {@code event_id} and its {@code idempotency_key}. */
+  private static Optional<Malformed> identityFree(JsonNode row) {
+    if (row == null || !row.isObject()) return bad("A row must be a JSON object.");
+    if (row.has(LedgerAppend.EVENT_ID)) {
+      return bad("A row must not carry an event_id: the service mints it and returns it in the acknowledgement.");
+    }
+    if (row.has(LedgerAppend.IDEMPOTENCY_KEY)) {
+      return bad("A row must not carry an idempotency_key: send the key in the Idempotency-Key header.");
+    }
+    return Optional.empty();
+  }
+
+  /** The {@code event_id} a Mission-level row is checked with before its id is minted: a ULID that is never minted (the smallest one). */
+  static final String PLACEHOLDER_ID = "00000000000000000000000000";
+
+  /** The Mission-level row as its persisted form is checked: with the placeholder {@code event_id} its minted id will replace. */
+  private static JsonNode checkedForm(JsonNode row) {
+    ObjectNode checked = ((ObjectNode) row).deepCopy();
+    checked.put(LedgerAppend.EVENT_ID, PLACEHOLDER_ID);
+    return checked;
+  }
+
   static final String NOT_MISSION_LEVEL = "A row on the Mission-level route must be one of the Mission-level row types (its event_type: MissionCreated, "
       + "MissionRunStarted, NextStepIssued, NextStepAutoCompleted, DecisionInputRequested, DecisionInputAnswered, MissionRunCompleted, "
       + "SpecifyStarted, SpecifyCompleted, PlanStarted, PlanCompleted, TasksStarted, TasksCompleted, WPCreated, ReviewerSelfApproval, "
@@ -225,103 +265,43 @@ public final class WriteBodies {
         ledger == null ? MissionRef.Ledger.STATUS : LEDGERS.get(ledger.asString()));
   }
 
+  /** An {@code AnnotationRow}, persisted alone. */
   public Parsed parseAnnotation(String missionId, byte[] body) {
-    return parseSingleRow(missionId, body, WriteRequest.Kind.ANNOTATION, "The annotation must have exactly the members wpId, row and context.");
+    return parseSingleRow(missionId, body, WriteRequest.Kind.ANNOTATION, "AnnotationRow");
   }
 
-  /** The body of one operational fact (spec-kitty-events#379): exactly wpId, row and context, the row an {@code OperationalFactRow}. */
+  /** An {@code OperationalFactRow} (spec-kitty-events#379), persisted alone. */
   public Parsed parseFact(String missionId, byte[] body) {
-    return parseSingleRow(missionId, body, WriteRequest.Kind.FACT, "The operational fact must have exactly the members wpId, row and context.");
+    return parseSingleRow(missionId, body, WriteRequest.Kind.FACT, "OperationalFactRow");
   }
 
-  /** A body of exactly one row of the work package, checked by the row rule of its kind: an annotation or an operational fact. */
-  private Parsed parseSingleRow(String missionId, byte[] body, WriteRequest.Kind kind, String membersDetail) {
+  /** A body that is exactly one row of the given form. */
+  private Parsed parseSingleRow(String missionId, byte[] body, WriteRequest.Kind kind, String form) {
+    Optional<JsonNode> row = validated(body, form);
+    if (row.isEmpty()) return failure(lastRefusal(body, form));
+    Optional<Malformed> refused = rowChecks(missionId, row.get());
+    if (refused.isPresent()) return new Parsed.Failure(refused.get());
+    WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest(row.get().get("wp_id").asString(),
+        List.of(new WriteRequest.Row(WireValues.value(row.get()))));
+    return new Parsed.Success(new WriteRequest(missionId, kind, List.of(unit), null));
+  }
+
+  /** What the schema cannot say: the row names the path's Mission, and its at is a date and time the calendar has. */
+  private static Optional<Malformed> rowChecks(String missionId, JsonNode row) {
+    Optional<Malformed> refused = RowSubject.mission(row, missionId);
+    if (refused.isPresent()) return refused;
+    return OccurrenceTime.valid(row.get("at").asString()) ? Optional.empty() : bad(AT_NOT_A_DATE);
+  }
+
+  /** The body as a tree when it is I-JSON and valid against the schema {@code form}; empty otherwise. */
+  private Optional<JsonNode> validated(byte[] body, String form) {
     Optional<JsonNode> parsed = parse(body);
-    if (parsed.isEmpty()) {
-      return failure("The body is not one JSON object.");
-    }
-    JsonNode root = parsed.get();
-    if (!onlyFields(root, SINGLE_ROW_FIELDS, SINGLE_ROW_FIELDS)) {
-      return failure(membersDetail);
-    }
-    Optional<String> wpId = wpId(root.get("wpId"));
-    if (wpId.isEmpty()) {
-      return failure("The wpId is not a work package identifier.");
-    }
-    JsonNode row = root.get("row");
-    Optional<Malformed> invalid = row(row, wpId.get(), missionId);
-    if (invalid.isEmpty()) {
-      invalid = kind == WriteRequest.Kind.FACT ? RowRules.fact(checkedForm(row)) : RowRules.annotation(checkedForm(row));
-    }
-    if (invalid.isPresent()) {
-      return new Parsed.Failure(invalid.get());
-    }
-    Optional<Malformed> context = context(root.get("context"));
-    if (context.isPresent()) {
-      return new Parsed.Failure(context.get());
-    }
-    WriteRequest.Row typedRow = typedRow(row);
-    WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest(wpId.get(), List.of(typedRow));
-    return new Parsed.Success(new WriteRequest(missionId, kind, List.of(unit), typedContext(root.get("context"))));
+    return parsed.filter(node -> schemas.violations(form, node).isEmpty());
   }
 
-  private static Parsed parseTypedUnit(String missionId, JsonNode unit) {
-    if (!onlyFields(unit, UNIT_REQUIRED, UNIT_FIELDS)) {
-      return failure("A unit must have exactly the members wpId, rows and context.");
-    }
-    Optional<String> wpId = wpId(unit.get("wpId"));
-    if (wpId.isEmpty()) {
-      return failure("The wpId is not a work package identifier.");
-    }
-    JsonNode rows = unit.get("rows");
-    if (!rows.isArray() || rows.isEmpty()) {
-      return failure("A unit must hold at least one row.");
-    }
-    List<WriteRequest.Row> typedRows = new ArrayList<>(rows.size());
-    for (int i = 0; i < rows.size(); i++) {
-      JsonNode row = rows.get(i);
-      Optional<Malformed> refused = row(row, wpId.get(), missionId);
-      if (refused.isEmpty()) {
-        refused = i == 0 ? RowRules.transition(checkedForm(row)) : RowRules.annotation(checkedForm(row));
-      }
-      if (refused.isPresent()) {
-        return new Parsed.Failure(refused.get());
-      }
-      typedRows.add(typedRow(row));
-    }
-    Optional<Malformed> context = context(unit.get("context"));
-    if (context.isPresent()) {
-      return new Parsed.Failure(context.get());
-    }
-    WriteRequest.UnitRequest typedUnit = new WriteRequest.UnitRequest(wpId.get(), typedRows);
-    return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.UNIT, List.of(typedUnit), typedContext(unit.get("context"))));
-  }
-
-  private static Optional<Malformed> row(JsonNode row, String wpId, String missionId) {
-    Optional<Malformed> refused = identityFree(row);
-    return refused.isPresent() ? refused : RowSubject.workPackage(row, missionId, wpId);
-  }
-
-  /** A request row is an object without the members the service stamps: its {@code event_id} and its {@code idempotency_key}. */
-  private static Optional<Malformed> identityFree(JsonNode row) {
-    if (row == null || !row.isObject()) {
-      return bad("A row must be a JSON object.");
-    }
-    // the service mints every row's event_id and stores the request's key itself (spec-kitty-events#418)
-    if (row.has(LedgerAppend.EVENT_ID)) {
-      return bad("A row must not carry an event_id: the service mints it and returns it in the acknowledgement.");
-    }
-    if (row.has(LedgerAppend.IDEMPOTENCY_KEY)) {
-      return bad("A row must not carry an idempotency_key: send the key in the Idempotency-Key header.");
-    }
-    return Optional.empty();
-  }
-
-  /** The row as the shape rules check it: with the placeholder {@code event_id} its minted id will replace. */
-  private static JsonNode checkedForm(JsonNode row) {
-    ObjectNode checked = ((ObjectNode) row).deepCopy();
-    checked.put(LedgerAppend.EVENT_ID, LedgerAppend.PLACEHOLDER_ID);
-    return checked;
+  /** The detail of a refused body: not I-JSON, or not of its form. */
+  private static String lastRefusal(byte[] body, String form) {
+    return parse(body).isEmpty() ? NOT_I_JSON : NOT_OF_FORM;
   }
 
   /**
@@ -360,46 +340,9 @@ public final class WriteBodies {
     return value;
   }
 
-  /** Objects retain document order; integers stay arbitrary precision and floating-point values stay doubles, including -0.0. */
+  /** The plain value of a parsed node (objects in document order, integers as BigInteger, other numbers as Double). */
   static Object jsonValue(JsonNode node) {
-    if (node.isObject()) {
-      Map<String, Object> value = new LinkedHashMap<>();
-      for (Map.Entry<String, JsonNode> member : node.properties()) {
-        value.put(member.getKey(), jsonValue(member.getValue()));
-      }
-      return value;
-    }
-    if (node.isArray()) {
-      List<Object> value = new ArrayList<>(node.size());
-      for (JsonNode item : node) {
-        value.add(jsonValue(item));
-      }
-      return value;
-    }
-    if (node.isString()) {
-      return node.asString();
-    }
-    if (node.isIntegralNumber()) {
-      return node.bigIntegerValue();
-    }
-    if (node.isFloatingPointNumber()) {
-      return node.doubleValue();
-    }
-    if (node.isBoolean()) {
-      return node.booleanValue();
-    }
-    if (node.isNull()) {
-      return null;
-    }
-    throw new IllegalArgumentException("Unsupported JSON value");
-  }
-
-  private static Optional<String> wpId(JsonNode wpId) {
-    if (wpId == null || !wpId.isString()) {
-      return Optional.empty();
-    }
-    String text = wpId.asString();
-    return text.length() <= 64 && WP_ID.matcher(text).matches() ? Optional.of(text) : Optional.empty();
+    return WireValues.value(node);
   }
 
   /** True when {@code node} is an object holding every required member and no other. */
@@ -421,14 +364,13 @@ public final class WriteBodies {
     return true;
   }
 
-  private Optional<JsonNode> parse(byte[] body) {
-    if (body == null || body.length == 0) {
-      return Optional.empty();
-    }
+  /** The body as a tree when it is one I-JSON object; empty otherwise. */
+  private static Optional<JsonNode> parse(byte[] body) {
+    if (body == null || body.length == 0) return Optional.empty();
     try {
-      JsonNode root = mapper.readTree(body);
-      return root != null && root.isObject() ? Optional.of(root) : Optional.empty();
-    } catch (JacksonException e) {
+      JsonNode root = WireJson.parse(body);
+      return root.isObject() ? Optional.of(root) : Optional.empty();
+    } catch (WireJson.Refused e) {
       return Optional.empty();
     }
   }

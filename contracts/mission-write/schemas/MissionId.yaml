@@ -5,5 +5,5 @@ description: >-
 type: string
 pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
 x-source:
-  path: src/specify_cli/status/models.py
-  symbol: ULID_PATTERN
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#418'

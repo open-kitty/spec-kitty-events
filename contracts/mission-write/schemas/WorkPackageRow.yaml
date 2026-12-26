@@ -1,0 +1,12 @@
+title: WorkPackageRow
+description: >-
+  A row of a work package, one of three kinds, told apart by kind: a transition, an annotation or an
+  operational fact. It is defined once, here, and the stored form nests it unchanged (StoredWorkPackageRow).
+  kind is a discriminator value, closed: a new row kind is a new variant, in a major release.
+oneOf:
+  - $ref: TransitionRow.yaml
+  - $ref: AnnotationRow.yaml
+  - $ref: OperationalFactRow.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

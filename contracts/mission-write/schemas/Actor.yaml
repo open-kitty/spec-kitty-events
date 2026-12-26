@@ -1,0 +1,12 @@
+title: Actor
+description: >-
+  Who made a row: a handle (a non-empty string such as claude or migration:<name>, kept as written) or an
+  ActorRecord. Events checks the form only; the meaning of a handle or of a record's members is the writer's.
+oneOf:
+  - type: string
+    minLength: 1
+    description: A handle, kept as written.
+  - $ref: ActorRecord.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

@@ -146,7 +146,7 @@ class EventLogBoundaryTest {
     assertHolds(statusLogRule(STATUSLOG), classes);
     assertHolds(WRITE_OWNERSHIP, classes);
     assertHolds(ONLY_THE_FOUR_PACKAGES, classes);
-    assertThat(classes.contain(ROOT + ".adapter.out.ledger.TornTailRepair")).as("the ledger package is imported and checked").isTrue();
+    assertThat(classes.contain(ROOT + ".adapter.out.ledger.FlockLedgerLock")).as("the ledger package is imported and checked").isTrue();
   }
 
   private static final String FIXTURE = ROOT + ".architecture.fixture";

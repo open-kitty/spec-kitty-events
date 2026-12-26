@@ -21,14 +21,15 @@ import tools.jackson.databind.JsonNode;
 @Tag("native-binary")
 class NativeSmokeTest {
   private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
-  private static final String PRIOR = "{\"actor\": \"a\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, "
-      + "\"event_id\": \"00000000000000000000000001\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
-      + "\"force\": false, \"from_lane\": null, \"mission_id\": \"" + MISSION + "\", \"policy_metadata\": null, \"reason\": null, "
-      + "\"review_ref\": null, \"to_lane\": \"planned\", \"wp_id\": \"WP01\"}\n";
-  private static final String CLAIM = "{\"actor\": \"a\", \"at\": \"2026-11-07T10:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, "
-      + "\"event_id\": \"%s\", \"evidence\": null, \"execution_mode\": \"direct_repo\", "
-      + "\"force\": false, \"from_lane\": \"planned\", \"idempotency_key\": \"native-1\", \"mission_id\": \"" + MISSION + "\", \"policy_metadata\": null, \"reason\": null, "
-      + "\"review_ref\": null, \"to_lane\": \"claimed\", \"wp_id\": \"WP01\"}\n";
+  /** The seeded stored line (#436, FR-006): WP01 moved from no state to planned. */
+  private static final String PRIOR = "{\"event_id\":\"00000000000000000000000001\",\"row\":{\"actor\":\"a\",\"at\":\"2026-11-07T09:00:00+00:00\","
+      + "\"definition\":{\"definition_ref\":\"kitty-specs/x/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"1\"},\"force\":false,"
+      + "\"from_lane\":null,\"kind\":\"transition\",\"mission_id\":\"" + MISSION + "\",\"to_lane\":\"planned\",\"wp_id\":\"WP01\"}}\n";
+  /** The line the image must write for the claim below: the JCS form (RFC 8785) of the stored row, its key beside it. */
+  private static final String CLAIM = "{\"event_id\":\"%s\",\"idempotency_key\":\"native-1\",\"row\":{\"actor\":\"a\","
+      + "\"at\":\"2026-11-07T10:00:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/x/\",\"lifecycle_id\":\"research-inquiry\","
+      + "\"revision\":\"1\"},\"force\":false,\"from_lane\":\"planned\",\"kind\":\"transition\",\"mission_id\":\"" + MISSION + "\","
+      + "\"policy_metadata\":{\"lane_head\":\"caf\u00e9\",\"n\":1},\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"}}\n";
 
   @TempDir Path repository;
 
@@ -48,11 +49,17 @@ class NativeSmokeTest {
       assertHandshakeAndHealthLatency(endpoint);
 
       int port = endpoint.get("port").asInt();
-      String row = "{\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"from_lane\":\"planned\","
+      String row = "{\"mission_id\":\"" + MISSION + "\",\"wp_id\":\"WP01\",\"kind\":\"transition\",\"from_lane\":\"planned\","
           + "\"to_lane\":\"claimed\",\"at\":\"2026-11-07T10:00:00+00:00\",\"actor\":\"a\",\"force\":false,"
-          + "\"execution_mode\":\"direct_repo\",\"reason\":null,\"review_ref\":null,\"evidence\":null,"
-          + "\"policy_metadata\":null,\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
-      String body = "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":{\"actor\":\"a\"}}";
+          + "\"policy_metadata\":{\"n\":1.0,\"lane_head\":\"caf\u00e9\"},"
+          + "\"definition\":{\"lifecycle_id\":\"research-inquiry\",\"definition_ref\":\"kitty-specs/x/\",\"revision\":\"1\"}}";
+      String body = "{\"transition\":" + row + "}";
+      // the schema validator inside the image refuses a member the closed form does not declare (FR-001, T019)
+      RawClient.Reply refused = RawClient.request(port,
+          "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body.replace("\"force\":false", "\"force\":false,\"agent\":\"a\""),
+          "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
+          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
+      assertThat(refused.status()).as(refused.text()).isEqualTo(400);
       RawClient.Reply write = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),

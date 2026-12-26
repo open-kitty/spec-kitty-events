@@ -1,0 +1,4 @@
+title: Service fault
+status: 500
+code: SERVICE_FAULT
+detail: The service met a defect of its own; nothing was acknowledged.

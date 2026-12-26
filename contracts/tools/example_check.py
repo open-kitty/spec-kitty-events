@@ -6,12 +6,16 @@ module is required to carry must be there. The module is read through the single
 looked up in the resolved tree by its ``title`` and validated as consumers see it.
 
 Convention: a schema file lists its examples under ``examples:``, each entry an inline instance or a lone
-``$ref`` to a file under ``examples/`` that holds the bare instance.
+``$ref`` to a file under ``examples/`` that holds the bare instance. A schema file may also list instances it
+must refuse under ``x-invalid-examples:``, in the same form (#436: a request row that carries ``event_id``,
+a stored row in the flat form): each must fail validation against the schema, so a form that stops refusing
+what it was written to refuse is caught.
 
 Failure codes (exit 1), printed ``CONTRACT-CHECK example_check: <CODE>: <module>:<example>: <detail>``:
 
 * ``EXAMPLE_INVALID``: an example does not validate (a missing or extra property, a wrong type, a malformed
   ``date-time``); one finding per validation error.
+* ``INVALID_EXAMPLE_ACCEPTED``: an instance listed under ``x-invalid-examples`` validates against its schema.
 * ``ORPHAN_EXAMPLE``: a file in ``examples/`` is referenced by nothing.
 * ``EXAMPLE_VALIDATES_NOTHING``: an example is referenced but checked against no real schema: it is attached
   to a schema no path reaches, to a schema that constrains nothing, or it is referenced from a file that
@@ -23,8 +27,8 @@ The manifest (``--manifest``, default ``fixtures/example_check/required_examples
 script) is ``{"modules": {"<module>": [{"schema": ..., "example": ..., "reason": ...}, ...]}}``. Cannot do
 its job (exit 2): ``NO_MODULE``, ``RESOLVE_FAILED``, ``MANIFEST_UNREADABLE``, ``MANIFEST_MODULE_MISSING`` (a
 module without an entry), ``MANIFEST_EMPTY`` (an entry that requires nothing), ``ZERO_EXAMPLES``. The last
-line is always ``counts: examples=N validated=N`` (examples found; examples that validated against a real
-schema).
+line is always ``counts: examples=N validated=N refused=N`` (examples found, invalid ones included; examples that
+validated against a real schema; invalid examples the schema refused).
 
 Run as a bare script (``python contracts/tools/example_check.py [--root DIR] [--manifest FILE] [--module NAME]``).
 Standard library plus PyYAML and jsonschema; imports only sibling modules.
@@ -53,6 +57,7 @@ EXAMPLES_DIRECTORY = "examples"
 INDEX_NAME = "_index.yaml"
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "fixtures" / "example_check" / "required_examples.json"
 YAML_SUFFIXES = (".yaml", ".yml")
+INVALID_EXAMPLES = "x-invalid-examples"
 # JSON Schema keywords that constrain an instance; a schema with none of them accepts anything.
 CONSTRAINT_KEYWORDS = frozenset(
     {
@@ -104,7 +109,7 @@ class Finding:
 class Report:
     findings: list[Finding] = field(default_factory=list)
     blocked: list[Finding] = field(default_factory=list)
-    counts: dict[str, int] = field(default_factory=lambda: {"examples": 0, "validated": 0})
+    counts: dict[str, int] = field(default_factory=lambda: {"examples": 0, "validated": 0, "refused": 0})
 
     @property
     def exit_code(self) -> int:
@@ -147,10 +152,10 @@ def _schemas_with_examples(tree: Any, found: dict[str, dict[str, Any]]) -> None:
             _schemas_with_examples(item, found)
     elif isinstance(tree, dict):
         title = tree.get("title")
-        if isinstance(title, str) and isinstance(tree.get("examples"), list):
+        if isinstance(title, str) and (isinstance(tree.get("examples"), list) or isinstance(tree.get(INVALID_EXAMPLES), list)):
             found.setdefault(title, tree)
         for key, value in tree.items():
-            if key not in {"examples", "example", "default", "enum", "const"}:
+            if key not in {"examples", "example", "default", "enum", "const", INVALID_EXAMPLES}:
                 _schemas_with_examples(value, found)
 
 
@@ -182,6 +187,7 @@ class RawExample:
     schema: str
     index: int
     file: str | None  # file name under examples/, or None for an inline instance
+    invalid: bool = False  # listed under x-invalid-examples: the schema must refuse it
 
     @property
     def subject(self) -> str:
@@ -198,15 +204,18 @@ def _raw_examples(module: Path) -> list[RawExample]:
             document = yaml.safe_load(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
             continue
-        entries = document.get("examples") if isinstance(document, dict) else None
         title = document.get("title") if isinstance(document, dict) else None
-        if not isinstance(entries, list) or not isinstance(title, str):
+        if not isinstance(title, str):
             continue
-        for position, entry in enumerate(entries):
-            ref = entry.get("$ref") if isinstance(entry, dict) and set(entry) == {"$ref"} else None
-            target = (path.parent / unquote(ref.partition("#")[0])).resolve() if isinstance(ref, str) else None
-            in_examples = target is not None and target.parent == (module / EXAMPLES_DIRECTORY).resolve()
-            found.append(RawExample(title, position, target.name if in_examples and target is not None else None))
+        for key, invalid in (("examples", False), (INVALID_EXAMPLES, True)):
+            entries = document.get(key)
+            if not isinstance(entries, list):
+                continue
+            for position, entry in enumerate(entries):
+                ref = entry.get("$ref") if isinstance(entry, dict) and set(entry) == {"$ref"} else None
+                target = (path.parent / unquote(ref.partition("#")[0])).resolve() if isinstance(ref, str) else None
+                in_examples = target is not None and target.parent == (module / EXAMPLES_DIRECTORY).resolve()
+                found.append(RawExample(title, position, target.name if in_examples and target is not None else None, invalid))
     return found
 
 
@@ -321,11 +330,18 @@ class _Check:
             if is_vacuous(node):
                 self.add("EXAMPLE_VALIDATES_NOTHING", module.name, raw.subject, f"schema {raw.schema} constrains nothing")
                 continue
-            instances = node["examples"]
+            instances = node.get(INVALID_EXAMPLES if raw.invalid else "examples") or []
             instance = instances[raw.index] if raw.index < len(instances) else None
+            schema = {key: value for key, value in node.items() if key != INVALID_EXAMPLES}
             errors = sorted(
-                Draft202012Validator(node, format_checker=FORMAT_CHECKER).iter_errors(instance), key=lambda error: [str(part) for part in error.absolute_path]
+                Draft202012Validator(schema, format_checker=FORMAT_CHECKER).iter_errors(instance), key=lambda error: [str(part) for part in error.absolute_path]
             )
+            if raw.invalid:
+                if errors:
+                    self.report.counts["refused"] += 1
+                else:
+                    self.add("INVALID_EXAMPLE_ACCEPTED", module.name, raw.subject, f"{raw.schema} accepts an instance it lists under {INVALID_EXAMPLES}")
+                continue
             for error in errors:
                 where = "/".join(str(part) for part in error.absolute_path) or "(root)"
                 self.add("EXAMPLE_INVALID", module.name, raw.subject, f"against {raw.schema} at {where}: {error.message}")

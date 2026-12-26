@@ -131,6 +131,10 @@ public final class ArchitectureRules {
     // event-log's byte-oriented status-log writer: likewise on the query service's classpath, and held to the JDK and ledger locks
     // by EventLogBoundaryTest. The source-scope test prevents this package-name exemption covering query-service code.
     String statuslog = p(root, "adapter.out.statuslog..");
+    // domain-model's wire layer (the strict I-JSON reader and the RFC 8785 writer, #436): the one shared JSON codec of the stored rows,
+    // so it reads and writes JSON by design. DomainModelBoundaryTest holds it to Jackson, the JCS number formatter and the JDK; it is
+    // exempt from rules 1b and 8 here, not the rest of the domain.
+    String wire = p(root, "domain.wire..");
     String config = p(root, "config..");
     String testsupport = p(root, "testsupport..");
 
@@ -139,10 +143,10 @@ public final class ArchitectureRules {
     // 1: domain
     // The allowlist below also keeps Spring, HTTP, JSON, java.nio.file and java.io out of the domain (an allowlist subsumes that denylist).
     ArchRule r1b =
-        classes().that().resideInAPackage(domain).should().onlyDependOnClassesThat(
+        classes().that().resideInAPackage(domain).and().resideOutsideOfPackage(wire).should().onlyDependOnClassesThat(
                 resideInAnyPackage(domain, "java.lang..", "java.util..", "java.time..", "java.math..", "java.security..", "java.nio.charset..").and(resideOutsideOfPackage("java.util.concurrent..")))
             .as("rule 1b: domain depends only on domain and java.lang, java.util (not concurrent), java.time, java.math, java.security, java.nio.charset"
-                + " (so no Spring, HTTP, JSON, java.nio.file or java.io)");
+                + " (so no Spring, HTTP, JSON, java.nio.file or java.io); domain.wire, the shared JSON codec, excepted");
     ArchRule r1c =
         noClasses().that().resideInAPackage(domain).should().callMethodWhere(threadCreatingMethodCall())
             .orShould().callConstructorWhere(threadCreatingConstructorCall())
@@ -188,9 +192,9 @@ public final class ArchitectureRules {
         noClasses().that(resideOutsideOfPackages(filesystem, ledger, statuslog).or(resideInAPackage(codec))).should().dependOnClassesThat(FILE_API)
             .as("rule 7: file APIs only in adapter.out.filesystem (its codec sub-package excluded) and in event-log's ledger and status-log packages");
     ArchRule r8 =
-        noClasses().that().resideOutsideOfPackages(p(root, "adapter.."), config).should().dependOnClassesThat()
+        noClasses().that().resideOutsideOfPackages(p(root, "adapter.."), config, wire).should().dependOnClassesThat()
             .resideInAnyPackage(concat(SPRING, JSON))
-            .as("rule 8: JSON libraries and Spring only in adapter and config");
+            .as("rule 8: JSON libraries and Spring only in adapter, config and the shared wire codec (domain.wire)");
     ArchRule r9 =
         noClasses().that().resideOutsideOfPackage(http).should().dependOnClassesThat().resideInAnyPackage(rule9Packages.toArray(String[]::new))
             .as("rule 9: generated and hand contract DTO packages only in adapter.in.http");

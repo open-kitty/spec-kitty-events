@@ -35,7 +35,7 @@ class WriteBenchmarkTest {
         RawClient.Reply reply = rig.postKeyed("unit", WriteRig.unit(wp, row), "bench-" + index);
         nanos.add(System.nanoTime() - started);
         assertThat(reply.status()).as(reply.text()).isEqualTo(201);
-        assertThat(JSON.readTree(reply.body()).required("appendedLines").asInt()).isOne();
+        assertThat(JSON.readTree(reply.body()).required("eventIds")).hasSize(1);
       }
       nanos.sort(Comparator.naturalOrder());
       double p50 = millis(percentile(nanos, 0.50));

@@ -1,13 +1,12 @@
 package org.speckitty.commandcli.domain.authority;
 
 /**
- * What the record holds for one work package after its status log is folded, as the package's reader folds it: the facts a new transition
- * row is checked against, and nothing a lifecycle would read. {@code heldState} is the state the record holds, as written (null: none
- * held); {@code lastRow} is the record position of the work package's last transition row (null: none).
+ * What the record holds for one work package after its ledger is folded in {@code event_id} order: the state held, as written (null: none
+ * held). It is all a new transition row is checked against (FR-008).
  */
-public record WpWriteState(String heldState, RecordKey lastRow) {
-  /** A work package the record holds no transition row for. */
+public record WpWriteState(String heldState) {
+  /** A work package the record holds no applied transition for. */
   public static WpWriteState none() {
-    return new WpWriteState(null, null);
+    return new WpWriteState(null);
   }
 }

@@ -24,7 +24,7 @@ Feature: A status row is appended as the exact bytes its fixture pins, or refuse
     When each fixture's row is appended
     Then every append is refused with the refusal its fixture pins
 
-  @promise:PR-EVENTS-STATUS-APPEND-003 @jvm
+  @promise:PR-EVENTS-STATUS-APPEND-003
   Scenario: Every binding appends every row as its fixture pins
     Given every status-append fixture
     When each fixture's row is appended

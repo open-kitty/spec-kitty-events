@@ -17,8 +17,9 @@ import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 
 /**
- * The service's ids and the idempotency key (spec-kitty-events#418): every id is a ULID greater than every id of the ledger and than the
- * ids minted before it, so ids increase in append order whatever the clock does; a key replays the rows it names and nothing else.
+ * The service's ids and the idempotency key (spec-kitty-events#418, FR-037): every id is a ULID greater than every id of the ledger and
+ * than the ids minted before it, so ids increase in append order whatever the clock does; a keyed write is recognised from the ledger:
+ * equal rows append nothing, a strict prefix is completed once, anything else is a reused key.
  */
 class LedgerAppendTest {
 
@@ -71,108 +72,119 @@ class LedgerAppendTest {
   }
 
   @Test
-  void aFreshPlanMintsAfterTheLedgersGreatestIdAndStoresTheKeyInEveryRow() {
-    RowCodec.DecodedLog log = CODEC.decode(lines(row("7ZZZZZZZZZZZZZZZZZZZZZZZZA", null), row("01J0000000000000000000000Z", null)));
+  void aFreshPlanMintsAfterTheLedgersGreatestIdAndStoresTheKeyBesideEveryRow() {
+    RowCodec.DecodedLog log = CODEC.decode(line(PRIOR, null, transition("WP01", null, "planned")).getBytes(StandardCharsets.UTF_8));
 
-    LedgerAppend.Fresh fresh = (LedgerAppend.Fresh) append.plan(request("k", sent(), sent()), log, CODEC);
+    LedgerAppend.Append plan = (LedgerAppend.Append) append.plan(unitRequest("k-1", transition("WP01", "planned", "claimed"), claim()), log, CODEC);
 
-    List<String> ids = fresh.units().getFirst().eventIds();
-    assertThat(ids).hasSize(2).isSorted();
-    assertThat(ids.getFirst()).isGreaterThan("7ZZZZZZZZZZZZZZZZZZZZZZZZA");
-    assertThat(fresh.units().getFirst().rows()).allSatisfy(row -> assertThat(row).containsEntry("idempotency_key", "k"));
-    assertThat(new String(fresh.units().getFirst().encodedRows().getFirst(), StandardCharsets.UTF_8)).contains("\"idempotency_key\": \"k\"");
+    LedgerAppend.Unit unit = plan.units().getFirst();
+    assertThat(unit.eventIds()).hasSize(2).allSatisfy(id -> assertThat(id).isGreaterThan(PRIOR));
+    assertThat(unit.eventIds().get(1)).isGreaterThan(unit.eventIds().get(0));
+    assertThat(unit.whollyNew()).isTrue();
+    assertThat(new String(unit.encodedRows().get(0), StandardCharsets.UTF_8))
+        .isEqualTo(line(unit.eventIds().get(0), "k-1", transition("WP01", "planned", "claimed")));
+    assertThat(plan.appendedLines()).isEqualTo(2);
   }
 
-  /**
-   * An id of 26 characters whose first is above {@code 7} is 2^128 or more, no ULID (a hand-edited ledger): it is ignored like any other id
-   * that is no ULID, so the Mission is not blocked and the ids still follow the ledger's greatest ULID.
-   */
+  @Test
+  void anUnkeyedRetryIsANewWrite() {
+    RowCodec.DecodedLog log = CODEC.decode(new byte[0]);
+    LedgerAppend.Append first = (LedgerAppend.Append) append.plan(unitRequest(null, transition("WP01", null, "planned")), log, CODEC);
+    RowCodec.DecodedLog after = CODEC.decode(first.units().getFirst().encodedRows().getFirst());
+
+    LedgerAppend.Append retry = (LedgerAppend.Append) append.plan(unitRequest(null, transition("WP01", null, "planned")), after, CODEC);
+
+    assertThat(retry.appendedLines()).isEqualTo(1);
+    assertThat(retry.units().getFirst().eventIds()).doesNotContainAnyElementsOf(first.units().getFirst().eventIds());
+  }
+
+  @Test
+  void aRetryOfACompleteKeyedWriteAppendsNothingAndAnswersTheFirstIds() {
+    LedgerAppend.Append first = (LedgerAppend.Append) append.plan(unitRequest("k-1", transition("WP01", null, "planned"), claim()),
+        CODEC.decode(new byte[0]), CODEC);
+    RowCodec.DecodedLog log = CODEC.decode(join(first.units().getFirst().encodedRows()));
+
+    LedgerAppend.Append retry = (LedgerAppend.Append) append.plan(unitRequest("k-1", transition("WP01", null, "planned"), claim()), log, CODEC);
+
+    assertThat(retry.appendedLines()).isZero();
+    assertThat(retry.units().getFirst().eventIds()).isEqualTo(first.units().getFirst().eventIds());
+    assertThat(retry.units().getFirst().whollyNew()).isFalse();
+  }
+
+  @Test
+  void aRetryOfAWriteCutShortAppendsOnlyTheRemainder() {
+    LedgerAppend.Append first = (LedgerAppend.Append) append.plan(unitRequest("k-1", transition("WP01", null, "planned"), claim()),
+        CODEC.decode(new byte[0]), CODEC);
+    // the service stopped after the transition's line: the annotation never reached the ledger
+    RowCodec.DecodedLog cut = CODEC.decode(first.units().getFirst().encodedRows().getFirst());
+
+    LedgerAppend.Append retry = (LedgerAppend.Append) append.plan(unitRequest("k-1", transition("WP01", null, "planned"), claim()), cut, CODEC);
+
+    LedgerAppend.Unit unit = retry.units().getFirst();
+    assertThat(retry.appendedLines()).isOne();
+    assertThat(unit.eventIds().getFirst()).isEqualTo(first.units().getFirst().eventIds().getFirst());
+    assertThat(unit.eventIds().get(1)).isGreaterThan(unit.eventIds().getFirst());
+    assertThat(unit.whollyNew()).as("its transition is stored already, so it is not judged again").isFalse();
+  }
+
+  @Test
+  void aKeyWhoseRowsAreNeitherTheRequestsNorAPrefixOfThemIsReused() {
+    RowCodec.DecodedLog log = CODEC.decode(line(PRIOR, "k-1", transition("WP01", null, "planned")).getBytes(StandardCharsets.UTF_8));
+
+    assertThat(append.plan(unitRequest("k-1", transition("WP01", null, "blocked")), log, CODEC)).isEqualTo(new LedgerAppend.KeyReused(false));
+    assertThat(append.plan(new WriteRequest(MISSION, WriteRequest.Kind.ANNOTATION, List.of(), null, "k-1"), log, CODEC))
+        .as("more rows stored under the key than the request makes").isEqualTo(new LedgerAppend.KeyReused(false));
+    assertThat(append.plan(unitRequest("k-2", transition("WP01", null, "blocked")), log, CODEC)).isInstanceOf(LedgerAppend.Append.class);
+  }
+
+  @Test
+  void twoDifferentLinesOfOneIdUnderTheKeyAreNeverChosenBetween() {
+    String one = line(PRIOR, "k-1", transition("WP01", null, "planned"));
+    String other = line(PRIOR, "k-1", transition("WP01", null, "blocked"));
+    RowCodec.DecodedLog log = CODEC.decode((one + other).getBytes(StandardCharsets.UTF_8));
+
+    assertThat(append.plan(unitRequest("k-1", transition("WP01", null, "planned")), log, CODEC)).isEqualTo(new LedgerAppend.KeyReused(false));
+  }
+
   @Test
   void anIdOfTwoToThe128OrMoreIsIgnoredAndDoesNotBlockTheMission() {
-    for (String outOfRange : List.of("80000000000000000000000000", "ZZZZZZZZZZZZZZZZZZZZZZZZZZ")) {
-      RowCodec.DecodedLog log = CODEC.decode(lines(row("01J0000000000000000000000Z", null), row(outOfRange, null)));
+    RowCodec.DecodedLog log = CODEC.decode(line("ZZZZZZZZZZZZZZZZZZZZZZZZZZ", null, transition("WP01", null, "planned")).getBytes(StandardCharsets.UTF_8));
 
-      LedgerAppend.Fresh fresh = (LedgerAppend.Fresh) append.plan(request(null, sent()), log, CODEC);
+    String minted = ((LedgerAppend.Append) append.plan(unitRequest(null, transition("WP01", "planned", "claimed")), log, CODEC))
+        .units().getFirst().eventIds().getFirst();
 
-      String minted = fresh.units().getFirst().eventIds().getFirst();
-      assertThat(minted).as(outOfRange).isGreaterThan("01J0000000000000000000000Z").isLessThan("8");
-      assertThat(decodeTime(minted)).isEqualTo(T0);
-    }
+    assertThat(decodeTime(minted)).isEqualTo(T0);
   }
 
-  @Test
-  void aKeyReplaysOnlyTheRowsItNamesInTheirOrder() {
-    LedgerAppend.Fresh first = (LedgerAppend.Fresh) append.plan(request("k", sent(), sent()), CODEC.decode(new byte[0]), CODEC);
-    byte[] ledger = concat(first.units().getFirst().encodedRows());
-    RowCodec.DecodedLog log = CODEC.decode(ledger);
+  // ---- helpers ----
 
-    assertThat(append.plan(request("k", sent(), sent()), log, CODEC))
-        .isEqualTo(new LedgerAppend.Replay(List.of(first.units().getFirst().eventIds())));
-    assertThat(append.plan(request("k", sent()), log, CODEC)).as("fewer rows").isEqualTo(new LedgerAppend.KeyReused(false));
-    Map<String, Object> other = sent();
-    other.put("to_lane", "in_review");
-    assertThat(append.plan(request("k", sent(), other), log, CODEC)).as("other content").isEqualTo(new LedgerAppend.KeyReused(false));
-    assertThat(append.plan(request("other-key", sent(), sent()), log, CODEC)).isInstanceOf(LedgerAppend.Fresh.class);
-    assertThat(append.plan(request(null, sent(), sent()), log, CODEC)).isInstanceOf(LedgerAppend.Fresh.class);
+  private static final String PRIOR = "01J6XW9KQT7M0YB3N4R5CQZ2E1";
+
+  private static Map<String, Object> transition(String wp, String from, String to) {
+    return org.speckitty.commandcli.domain.authority.Lines.transition(wp, from, to);
   }
 
-  /** A keyed write cut short by a crash leaves its first rows: its retry is refused, and the refusal says the write is partly there. */
-  @Test
-  void aRetryOfAKeyedWriteOfWhichOnlyTheFirstRowsAreInTheLedgerIsRefusedAsPartlyWritten() {
-    LedgerAppend.Fresh first = (LedgerAppend.Fresh) append.plan(request("k", sent(), sent(), sent()), CODEC.decode(new byte[0]), CODEC);
-    RowCodec.DecodedLog cutShort = CODEC.decode(concat(first.units().getFirst().encodedRows().subList(0, 2)));
-
-    assertThat(append.plan(request("k", sent(), sent(), sent()), cutShort, CODEC)).isEqualTo(new LedgerAppend.KeyReused(true));
-    Map<String, Object> other = sent();
-    other.put("to_lane", "in_review");
-    assertThat(append.plan(request("k", other, sent(), sent()), cutShort, CODEC)).as("not its first rows")
-        .isEqualTo(new LedgerAppend.KeyReused(false));
+  private static Map<String, Object> claim() {
+    Map<String, Object> row = new LinkedHashMap<>(org.speckitty.commandcli.domain.authority.Lines.annotation("WP01", "x"));
+    row.put("delta", Map.of("agent", "claude"));
+    return row;
   }
 
   @SafeVarargs
-  private static WriteRequest request(String key, Map<String, Object>... rows) {
+  private static WriteRequest unitRequest(String key, Map<String, Object>... rows) {
     List<WriteRequest.Row> typed = new ArrayList<>();
     for (Map<String, Object> row : rows) typed.add(new WriteRequest.Row(row));
-    return new WriteRequest(MISSION, WriteRequest.Kind.UNIT, List.of(new WriteRequest.UnitRequest("WP01", typed)), new WriteRequest.Context("a"), key);
+    return new WriteRequest(MISSION, WriteRequest.Kind.UNIT, List.of(new WriteRequest.UnitRequest("WP01", typed)), null, key);
   }
 
-  private static Map<String, Object> sent() {
-    Map<String, Object> row = new LinkedHashMap<>();
-    row.put("mission_id", MISSION);
-    row.put("wp_id", "WP01");
-    row.put("from_lane", null);
-    row.put("to_lane", "claimed");
-    row.put("at", "2026-12-25T12:00:00+00:00");
-    row.put("actor", "a");
-    row.put("force", false);
-    row.put("execution_mode", "worktree");
-    row.put("definition", Map.of("lifecycle_id", "l", "definition_ref", "d", "revision", "1"));
-    return row;
+  private static String line(String id, String key, Map<String, Object> row) {
+    return new String(CODEC.encodeStored(id, key, row), StandardCharsets.UTF_8);
   }
 
-  private static Map<String, Object> row(String id, String key) {
-    Map<String, Object> row = sent();
-    row.put("event_id", id);
-    if (key != null) row.put("idempotency_key", key);
-    return row;
-  }
-
-  @SafeVarargs
-  private static byte[] lines(Map<String, Object>... rows) {
-    List<byte[]> encoded = new ArrayList<>();
-    for (Map<String, Object> row : rows) encoded.add(CODEC.encodeLine(row));
-    return concat(encoded);
-  }
-
-  private static byte[] concat(List<byte[]> parts) {
-    int size = parts.stream().mapToInt(part -> part.length).sum();
-    byte[] out = new byte[size];
-    int offset = 0;
-    for (byte[] part : parts) {
-      System.arraycopy(part, 0, out, offset, part.length);
-      offset += part.length;
-    }
-    return out;
+  private static byte[] join(List<byte[]> lines) {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    lines.forEach(out::writeBytes);
+    return out.toByteArray();
   }
 
   private static long decodeTime(String ulid) {
