@@ -58,7 +58,7 @@ The Operator ruled on 25 December 2026:
    knows no ledger path, git or topology; Events owns its storage; there is no compatibility layer for
    `missionDirectory`; the 422 `WRITE_LOCATION_UNVERIFIED` goes; storage scope, identity checks, the Events lock
    and record integrity stay.
-9. Operator decisions of 25 December 2026 on the review of #419: "No migration, Core seeds" (D-6); for the
+9. Operator decisions of 25 December 2026 on the review of #419: "No migration, Core seeds" (D-6, amended 2026-12-26: Core does not seed, see below); for the
    storage in git, "Harden and document", the base case first, with a repository standing rule for the git
    hazards rather than service machinery (D-7); and "Drop secret-named members" (D-8).
 10. Confirmed first-hand by the Operator on 25 December 2026: the idempotency key travels as a CloudEvents
@@ -253,7 +253,7 @@ the record mechanics D-6 states.
 
 - **Core does not seed.** Only `agent mission create` writes a Mission's first row. For a `mission_id` that has
   no ledger in the storage, Core refuses with its own code (`MISSION_LEDGER_NOT_FOUND`) and writes nothing, so it
-  never starts a ledger by accident. The write service is unchanged: it still creates a ledger on a Mission's
+  never starts a ledger by accident. Core's behaviour is as Core's plan states it ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)); it is not verified from this repository. The write service is unchanged: it still creates a ledger on a Mission's
   first write (D-4, #418), and still accepts a first row from `null`.
 - **The default is to finish open Missions before upgrading** (Operator, 26 December 2026, on #428). Core 4.0
   closes and keeps a Mission made by an earlier Core (FR-010,
@@ -279,7 +279,7 @@ the record mechanics D-6 states.
 
 - **Writes made before this change are not read.** Status written through the #404 protocol, or by Core
   directly, under `kitty-specs/` is not listed or served. A Mission already in progress has no rows in the
-  storage until Core seeds it (D-6; amended 2026-12-26: Core does not seed, and a consumer may); its record there starts at the seed rows, which record transitions that did
+  storage until a consumer seeds it (D-6 as amended 2026-12-26; Core does not seed); its record there starts at the seed rows, which record transitions that did
   not happen as such. A repository that needs the earlier history reads the old files itself.
 - **Git operations take no lock.** A checkout, reset, stash, pull or merge that rewrites the storage folder while
   the service writes can lose rows the service already acknowledged. A merge of two branches' ledgers can

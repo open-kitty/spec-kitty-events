@@ -198,7 +198,7 @@ The default is to finish open Missions before upgrading (Operator, 26 December 2
 closes and keeps a Mission made by an earlier Core (FR-010,
 [open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)). Core does not seed:
 only `agent mission create` writes a Mission's first row, and for a `mission_id` with no ledger Core
-refuses with its own code (`MISSION_LEDGER_NOT_FOUND`) and writes nothing. (The decision of 25 December
+refuses with its own code (`MISSION_LEDGER_NOT_FOUND`) and writes nothing; Core's behaviour is as Core's plan states it ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)); it is not verified from this repository. (The decision of 25 December
 2026, "No migration, Core seeds", is superseded where it describes Core's behaviour, by the Operator's
 ruling of 26 December 2026, "Ask Events to reword".) After the upgrade, a Mission already in progress has
 no rows in the storage, and the first transition of a work package that is already moving is refused (409,

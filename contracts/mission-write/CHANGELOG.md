@@ -22,14 +22,15 @@ By the Operator's ruling of 26 December 2026 on #428 ("Keep, make consistent"). 
 `1.0.2-SNAPSHOT`; no schema shape changes and no enum gains a value (`LEDGER_UNPARSEABLE` is already in
 `WriteRefusalCode`, from #402 below):
 
-- **The work-package routes refuse a complete unparseable line of the status log with `409
-  LEDGER_UNPARSEABLE`**, as the Mission-level route refuses one of the Mission's own ledger. A complete
+- **An intentional break** (behaviour only; the generated types are unchanged). **The work-package routes refuse a
+  complete unparseable line of the status log with `409 LEDGER_UNPARSEABLE`**, as the Mission-level route refuses one of the Mission's own ledger. A complete
   line of `status.events.jsonl` that is no row the status reader can read (not JSON, not an object,
   invalid UTF-8 or a raw line separator, an object of no known kind, or a row whose fields the reader
   refuses) refuses every unit, batch, annotation and fact write; nothing is written and the detail
-  echoes no line. The read service refuses the same log by the same rule (`ledger_unparseable`). It was
-  a bare `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`. **A client that read a `500` as this
-  condition must read the `409`.**
+  echoes no line. The read service reports the same kinds of line as `ledger_unparseable` (a 500 on its read routes); the two
+  services implement the rule separately. It was
+  a bare `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`. A client that routed this condition on the
+  `500` now gets the `409`, and a client that routes a `409` on its status alone would re-read and retry for ever.
 - **A client routes a `409` on its `code`, never its status:** `TRANSITION_REJECTED` means re-read the
   record and decide again; `LEDGER_UNPARSEABLE` means the ledger needs a fix by hand, which the
   status-log repair does not make (it reports `readableAfterRepair: false`). Documented on

@@ -112,7 +112,7 @@ Its "no migration" stands.)
 
 - **Only `agent mission create` writes a Mission's first row.** For a `mission_id` that has no ledger in the
   storage, Core refuses with its own code (`MISSION_LEDGER_NOT_FOUND`) and writes nothing, so it never starts
-  a ledger by accident. The service itself still creates a ledger on a Mission's first write (#418); Core's
+  a ledger by accident. Core's behaviour is as Core's plan states it ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)); it is not verified from this repository. The service itself still creates a ledger on a Mission's first write (#418); Core's
   refusal is what keeps any other Core command from doing so.
 - **After the upgrade, a Mission already in progress has no rows in the storage.** Core does not continue
   it, and a write that did would meet an empty record: the first transition of a work package that is
