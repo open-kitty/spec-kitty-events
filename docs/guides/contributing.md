@@ -1,6 +1,6 @@
 ---
 title: Contributing
-description: How a change lands in spec-kitty-events — the one-issue-one-branch-one-PR flow, the tests and conformance gate to run, and a review proportionate to risk.
+description: How a change lands in spec-kitty-events — the branch-and-PR flow, the tests and conformance gate to run, and a review proportionate to risk.
 doc_status: active
 updated: 2026-12-26T00:00:00Z
 type: Guide
@@ -44,8 +44,9 @@ open-kitty, and the re-run went with it.
 
 ## The flow
 
-- **One issue → one branch → one PR.** Cut `issue-<n>-<slug>` from `main`; open one PR back to
-  `main`. Never push to `main`.
+- **One coherent change → one branch → one PR.** Cut a branch (for example `issue-<n>-<slug>`)
+  from `main` and open a PR back to `main`. The PR closes every issue its change resolves; there
+  is no one-issue-one-PR rule (Operator ruling, 2026-12-26). Never push to `main`.
 - **Run what you touched, plus the blast radius.** Run every test you write or change and the
   tests around it, and record in the PR the commands, their results, and what they leave
   unverified. Do not run a whole-repo suite before opening the PR — that is ci.yml's `suite` job.
