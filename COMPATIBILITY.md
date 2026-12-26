@@ -333,16 +333,6 @@ the unresolved-Mission fallback is dropped from its persisted form. Every item b
 - **`reduce_mission_next_events`** is unchanged, and validates each row with these models: a row
   written for Events 12 (no `definition` or `mission_id`) is now an `Invalid … payload` anomaly and
   is not applied. Events 12 journals are read with a `12.x` release.
-- **Zeitgeist attrs:** `definition` stays local on the seven kinds (`UNBROADCAST_FIELDS`): it has two
-  shapes, and a marker's `label` is free text. `mission_id` now always rides on them (it is
-  required); `from_step` (when not `null`) and `event` ride on the two moves.
-- **Mixed versions on the relay break, in both directions** (an attrs decode boundary change).
-  A `13.x` receiver's `from_zeitgeist_attrs` refuses a `12.x` peer's moment of these kinds: it
-  lacks `mission_id` (required on all seven now) and, on `NextStepIssued` and
-  `MissionRunCompleted`, `event`. A `12.x` receiver refuses a `13.x` peer's `NextStepIssued` or
-  `MissionRunCompleted` moment: `from_step` and `event` are keys outside its closed vocabulary.
-  Upgrade every producer and consumer of these moments together; a dropped moment is lost by
-  design, as for any refused frame.
 
 **What changed: the producer contract** (`producer_contract/`; `registry_version` stays `2.0.0`,
 unpublished before this release)
@@ -381,8 +371,9 @@ unpublished before this release)
   (`INVALID_ID`), a disagreement with the context or a mission `aggregate_id` is
   `MISSION_ID_CONFLICT`, and a row with no context resolves its Mission from itself (it was
   `MISSION_ID_MISSING` for a run-journal row). A mission aggregate must then be accounted for by
-  that Mission: the conformance cases `aggregate_prefix_feature.MissionCreated.019`/`.023`
-  (aggregate `feature/123`) are now `AGGREGATE_UNMAPPABLE` instead of a project-scoped row.
+  that Mission: the conformance case `aggregate_prefix_feature.MissionCreated.006`
+  (aggregate `feature/123`; numbered `.019`/`.023` before #421 removed the strict fixtures) is
+  now `AGGREGATE_UNMAPPABLE` instead of a project-scoped row.
 
 **Fixtures**
 
@@ -405,12 +396,11 @@ unpublished before this release)
   `edge/transport-mission-id-conflicts-with-aggregate`; and the stored-key cases
   `edge/journal-key-in-envelope-and-payload` (`UNEXPECTED_MEMBER`) and `edge/journal-key-not-text`
   (`INVALID_MEMBER`).
-- Conformance: every `MissionCreated` and `mission_next` fixture (payload, envelope, replay and
-  zeitgeist) carries `definition` and a `mission_id`, and the moves `from_step` and `event`; the
+- Conformance: every `MissionCreated` and `mission_next` fixture (payload, envelope and replay)
+  carries `definition` and a `mission_id`, and the moves `from_step` and `event`; the
   `MissionCreated` envelopes name the 26-character ULID `01J0000000000000000000MSN1` (they had a
   25-character id), the `MissionCreated` payload fixtures and replay `01KTESTM1SS10N1D0000000000`
-  (they had `01KTESTMISSIONID0000000000`, with I and O, which are not Crockford base32), the
-  zeitgeist fixtures `01J0000000000000000000MSN1` (they had `mission-demo`), and the
+  (they had `01KTESTMISSIONID0000000000`, with I and O, which are not Crockford base32), and the
   `mission_next` replay carries the `mission_slug` its aggregate names.
 
 **Migration**
@@ -438,10 +428,6 @@ lifecycle envelope; the four `DecisionPoint*` types follow separately. Every ite
   text and is now a ULID. Form only: none of them moves the Mission position, and no phase order or
   lifecycle legality is stated. `WPCreatedPayload` and `ReviewerSelfApprovalPayload` keep their
   `wp_id` subject. Their published payload schemas follow.
-- **Zeitgeist attrs:** `definition` stays local on the six artifact-phase kinds
-  (`UNBROADCAST_FIELDS`, as on the seven above); `mission_id` now rides on them. A `12.x` receiver
-  refuses a `13.x` moment of these kinds (`mission_id` is outside its closed vocabulary), and a
-  `13.x` receiver refuses a `12.x` one (it lacks `mission_id`).
 
 **What changed: the producer contract** (`registry_version` stays `2.0.0`)
 
@@ -476,7 +462,7 @@ lifecycle envelope; the four `DecisionPoint*` types follow separately. Every ite
 - Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
   `edge/wp-lifecycle-events-12-row` (`EVENTS_12_LOG`), `edge/wp-lifecycle-mission-id-conflicts-with-context`
   (`MISSION_ID_CONFLICT`) and `edge/wp-lifecycle-mission-from-the-row`.
-- Conformance: every payload, ledger-append, lifecycle and zeitgeist fixture of these types carries
+- Conformance: every payload, ledger-append and lifecycle fixture of these types carries
   `definition` and a `mission_id`; `01KTESTMISSIONID0000000000` becomes `01KTESTM1SS10N1D0000000000`.
 
 **Migration**
