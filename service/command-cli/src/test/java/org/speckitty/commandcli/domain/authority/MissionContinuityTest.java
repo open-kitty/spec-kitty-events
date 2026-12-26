@@ -11,11 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 import org.speckitty.commandcli.domain.service.RefusalReason;
 import org.speckitty.missionstatus.domain.model.MissionPosition;
+import org.speckitty.missionstatus.domain.wire.WireValues;
 
 /**
  * Mission continuity (spec-kitty-events#402, Operator rulings of 25 December 2026): state-valued and per Mission, ledger checks only. Each
  * refusal below fails if its check is removed: the stale and null-from cases if the {@code from_step} comparison goes, the tail case if
- * the expected-tail check goes, the batch case if a write's earlier moves stop moving the held position, the timestamp case if the gate goes.
+ * the expected-tail check goes, the batch case if a write's earlier moves stop moving the held position, the order case if the fold reads
+ * lines by position instead of event_id (FR-020). No row's at is checked or compared here: the edge checks its form (FR-026).
  */
 class MissionContinuityTest {
 
@@ -45,7 +47,7 @@ class MissionContinuityTest {
   @Test
   void anEndedPositionCountsAsTheStepItEndedFromWithNoReservedValue() {
     List<LogLine> log = log(issued(null, "assess"), completed("assess"));
-    assertThat(MissionContinuity.held(log, MISSION)).contains(new MissionPosition(MissionPosition.State.ENDED, "assess", "next", "02", AT));
+    assertThat(MissionContinuity.held(log, MISSION)).contains(new MissionPosition(MissionPosition.State.ENDED, "assess", "next", id(2), AT));
     assertThat(judge(log, List.of(issued("assess", "report")))).isInstanceOf(Judgement.Accepted.class);
     assertStale(judge(log, List.of(issued("report", "assess"))), 0);
     assertStale(judge(log, List.of(completed("report"))), 0);
@@ -76,42 +78,36 @@ class MissionContinuityTest {
   @Test
   void theExpectedTailIsCheckedOnlyWhenNamed() {
     List<LogLine> log = log(issued(null, "assess"));
-    assertThat(MissionContinuity.judge(log, List.of(answered()), "01", MISSION)).isInstanceOf(Judgement.Accepted.class);
+    assertThat(MissionContinuity.judge(log, List.of(answered()), id(1), MISSION)).isInstanceOf(Judgement.Accepted.class);
     assertThat(MissionContinuity.judge(log, List.of(answered()), null, MISSION)).isInstanceOf(Judgement.Accepted.class);
-    Judgement stale = MissionContinuity.judge(log, List.of(answered()), "02", MISSION);
+    Judgement stale = MissionContinuity.judge(log, List.of(answered()), id(2), MISSION);
     assertThat(((Judgement.Refused) stale).refusal().reason()).isEqualTo(RefusalReason.STALE_PREVIOUS_EVENT);
     assertThat(((Judgement.Refused) stale).refusal().code()).isEqualTo(RefusalCode.TRANSITION_REJECTED);
-    assertThat(((Judgement.Refused) MissionContinuity.judge(List.of(), List.of(answered()), "01", MISSION)).refusal().reason())
+    assertThat(((Judgement.Refused) MissionContinuity.judge(List.of(), List.of(answered()), id(1), MISSION)).refusal().reason())
         .isEqualTo(RefusalReason.STALE_PREVIOUS_EVENT);
+    // the last row is the one with the greatest event_id, wherever its line stands
+    List<LogLine> reversed = new ArrayList<>(log(issued(null, "assess"), answered()));
+    java.util.Collections.reverse(reversed);
+    assertThat(MissionContinuity.judge(reversed, List.of(answered()), id(2), MISSION)).isInstanceOf(Judgement.Accepted.class);
   }
 
   @Test
-  void aTimestampOutOfTheCanonicalSpellingIsMalformedAndNoneIsComparedWithTheClock() {
+  void thePositionHeldIsTheLastMoveInEventIdOrderWhateverTheLineOrder() {
+    List<LogLine> log = new ArrayList<>(log(issued(null, "assess"), issued("assess", "report")));
+    java.util.Collections.reverse(log);
+    assertThat(MissionContinuity.held(log, MISSION)).map(MissionPosition::step).contains("report");
+    assertThat(judge(log, List.of(issued("report", "close")))).isInstanceOf(Judgement.Accepted.class);
+    assertStale(judge(log, List.of(issued("assess", "close"))), 0);
+  }
+
+  @Test
+  void noRowsAtIsComparedWithTheClockOrAnotherRows() {
     Map<String, Object> ahead = answered();
-    ahead.put("timestamp", "9999-12-31T23:59:59+00:00");
-    assertThat(judge(List.of(), List.of(answered(), ahead))).as("FR-026: no clock-ahead check").isInstanceOf(Judgement.Accepted.class);
-    for (String timestamp : List.of("2026-12-25T21:00:00Z", "2026-02-30T22:10:00+00:00", "yesterday")) {
-      Map<String, Object> row = answered();
-      row.put("timestamp", timestamp);
-      Judgement judged = judge(List.of(), List.of(answered(), row));
-      assertThat(judged).as(timestamp).isInstanceOf(Judgement.Refused.class);
-      assertThat(((Judgement.Refused) judged).refusal().code()).isEqualTo(RefusalCode.REQUEST_MALFORMED);
-      assertThat(((Judgement.Refused) judged).refusal().unitIndex()).isEqualTo(1);
-      assertThat(((Judgement.Refused) judged).refusal().detail()).as(timestamp).contains("timestamp");
-    }
-  }
-
-  /** A decision-envelope row records its time in at (#427): its refusal names at, the member the caller wrote, never timestamp. */
-  @Test
-  void aDecisionRowsTimeIsRefusedAsItsAt() {
-    Map<String, Object> decision = new LinkedHashMap<>();
-    decision.put("at", "2026-12-25T22:10:00Z");
-    decision.put("event_type", "DecisionPointOpened");
-    decision.put("payload", new LinkedHashMap<>(Map.of("mission_id", MISSION)));
-    Judgement judged = judge(List.of(), List.of(decision));
-    Refusal refusal = ((Judgement.Refused) judged).refusal();
-    assertThat(refusal.code()).isEqualTo(RefusalCode.REQUEST_MALFORMED);
-    assertThat(refusal.detail()).startsWith("The row's at ").doesNotContain("timestamp");
+    ahead.put("at", "9999-12-31T23:59:59+00:00");
+    Map<String, Object> earlier = issued(null, "assess");
+    earlier.put("at", "2000-01-01T00:00:00+00:00");
+    assertThat(judge(log(answered()), List.of(ahead, earlier))).as("FR-026: no clock-ahead check, a delayed observation recorded")
+        .isInstanceOf(Judgement.Accepted.class);
   }
 
   @Test
@@ -129,12 +125,15 @@ class MissionContinuityTest {
     payload(noFrom).remove("from_step");
     Map<String, Object> foo = journal("Foo");
     Map<String, Object> noMission = answered();
-    payload(noMission).remove("mission_id");
+    noMission.remove("mission_id");
     Map<String, Object> otherMission = answered();
-    payload(otherMission).put("mission_id", "01J0000000000000000000MSN2");
+    otherMission.put("mission_id", "01J0000000000000000000MSN2");
     Map<String, Object> endedFromNone = completed(null);
+    Map<String, Object> workPackage = new LinkedHashMap<>(Map.of("kind", "transition", "mission_id", MISSION));
+    Map<String, Object> flat = answered();
+    flat.put("event_id", id(1));
     List<List<LogLine>> unreadable = List.of(List.of(new LogLine.Unparseable()), log(noFrom), log(foo), List.of(new LogLine.Value(Map.of())),
-        log(noMission), log(otherMission), log(endedFromNone));
+        List.of(new LogLine.Value(flat)), log(workPackage), log(noMission), log(otherMission), log(endedFromNone));
     for (List<LogLine> log : unreadable) {
       assertThatThrownBy(() -> MissionContinuity.held(log, MISSION)).as(log.toString()).isInstanceOf(UnreadableMissionLedger.class);
       assertThatThrownBy(() -> judge(log, List.of(answered()))).as(log.toString()).isInstanceOf(UnreadableMissionLedger.class);
@@ -167,14 +166,22 @@ class MissionContinuityTest {
     }
   }
 
+  /** The rows stored as the service stores them, {@code {event_id, row}}, with the ids {@link #id} 1, 2, ... in order. */
+  @SafeVarargs
   private static List<LogLine> log(Map<String, Object>... rows) {
     List<LogLine> lines = new ArrayList<>();
-    int id = 1;
+    int n = 1;
     for (Map<String, Object> row : rows) {
-      row.put("event_id", String.format("%02d", id++));
-      lines.add(new LogLine.Value(row));
+      Map<String, Object> stored = new LinkedHashMap<>();
+      stored.put("event_id", id(n++));
+      stored.put("row", row);
+      lines.add(new LogLine.Stored((String) stored.get("event_id"), null, row, WireValues.jcs(stored), WireValues.jcs(row)));
     }
     return lines;
+  }
+
+  private static String id(int n) {
+    return String.format("01J0000000000000000000G%03d", n);
   }
 
   static Map<String, Object> issued(String from, String to) {
@@ -207,19 +214,17 @@ class MissionContinuityTest {
   }
 
   private static Map<String, Object> created() {
-    Map<String, Object> row = journal("MissionCreated");
-    row.remove("row_version");
-    return row;
+    return journal("MissionCreated");
   }
 
+  /** A row of {@code type} with the envelope members this check reads; the rest of a row's form is the edge's. */
   private static Map<String, Object> journal(String type) {
     Map<String, Object> row = new LinkedHashMap<>();
-    row.put("row_version", 1);
     row.put("event_type", type);
-    row.put("timestamp", AT);
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("mission_id", MISSION);
-    row.put("payload", payload);
+    row.put("mission_id", MISSION);
+    row.put("at", AT);
+    row.put("definition", Map.of("marker", "ungoverned"));
+    row.put("payload", new LinkedHashMap<>());
     return row;
   }
 

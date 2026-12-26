@@ -20,8 +20,9 @@ import org.speckitty.missionstatus.domain.model.TransitionDetail;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
- * Which kind of row a ledger line is (#436, T022). A work-package line is a stored row {@code {event_id, idempotency_key?, row}} (FR-006),
- * classified by its row's {@code kind} ({@link #classifyStored}): {@code transition} is a referenced row ({@link ReferencedEvent}),
+ * Which kind of row a ledger line is (#436, T022). A line is a stored row {@code {event_id, idempotency_key?, row}} (FR-006): a Mission-level
+ * row when its row has an {@code event_type} and no {@code kind}, else a work-package row classified by its row's {@code kind}
+ * ({@link #classifyStored}): {@code transition} is a referenced row ({@link ReferencedEvent}),
  * {@code annotation} an annotation, {@code operational_fact} an operational fact ({@link OperationalFactRows}); any other kind is
  * {@link MalformedReason#UNUSABLE_ROW}. The row's members are read as the contract types them; the write service validated them against
  * the contract before it stored them, so this reader only refuses what it cannot read. A JSON object that is not a stored row
@@ -43,8 +44,20 @@ final class RowClassifier {
 
   private RowClassifier() {}
 
-  /** The kind of a stored work-package row: the kind its row names, read with the stored {@code event_id} (and key) beside its members. */
+  /**
+   * The kind of a stored row: a Mission-level row ({@code StoredMissionRow}, #436) when its row has an {@code event_type} and no
+   * {@code kind}, served as the stored document; otherwise the kind its row names, read with the stored {@code event_id} (and key) beside its
+   * members.
+   */
   static LineKind classifyStored(StoredLine.Stored stored) {
+    if (!stored.row().containsKey("kind") && stored.row().get("event_type") instanceof String type) {
+      Map<String, Object> document = new LinkedHashMap<>();
+      document.put("event_id", stored.eventId());
+      if (stored.idempotencyKey() != null) document.put("idempotency_key", stored.idempotencyKey());
+      document.put("row", stored.row());
+      return new LineKind.Mission(new MissionEvent(stored.eventId(), type, text(stored.row().get("at")), document,
+          new String(stored.canonical(), StandardCharsets.UTF_8)));
+    }
     Map<String, Object> row = new LinkedHashMap<>(stored.row());
     row.put("event_id", stored.eventId());
     if (stored.idempotencyKey() != null) row.put("idempotency_key", stored.idempotencyKey());

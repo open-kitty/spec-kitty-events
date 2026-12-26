@@ -188,7 +188,7 @@ public final class StatusLogRepairService {
    */
   boolean isCompleteMissionRow(byte[] prefix, byte[] fragment, String missionId) {
     try {
-      LogLine.Value row = singleRow(fragment);
+      LogLine.Stored row = singleRow(fragment);
       if (row == null) return false;
       List<LogLine> lines = new ArrayList<>(codec.decode(prefix).values());
       if (repeatsAnEventId(lines, row)) return false;
@@ -219,24 +219,22 @@ public final class StatusLogRepairService {
     }
   }
 
-  /** The one row the fragment reads as under the log reader's codec, or null: the strictness of the write path's read-back. */
-  private LogLine.Value singleRow(byte[] fragment) {
+  /** The one stored row the fragment reads as under the log reader's codec, or null: the strictness of the write path's read-back. */
+  private LogLine.Stored singleRow(byte[] fragment) {
     byte[] line = new byte[fragment.length + 1];
     System.arraycopy(fragment, 0, line, 0, fragment.length);
     line[fragment.length] = '\n';
     List<RowCodec.Line> lines = codec.decode(line).lines().stream().filter(entry -> !(entry.value() instanceof LogLine.Blank)).toList();
-    if (lines.size() != 1 || !(lines.getFirst().value() instanceof LogLine.Value value)) return null;
-    return value;
+    if (lines.size() != 1 || !(lines.getFirst().value() instanceof LogLine.Stored stored)) return null;
+    return stored;
   }
 
   /**
-   * A row whose {@code event_id} equals an earlier row's would be folded away or conflict, so it is not a row to complete. A row without an id is not a repeat.
+   * A row whose {@code event_id} equals an earlier row's would be folded away or conflict, so it is not a row to complete.
    */
-  private static boolean repeatsAnEventId(List<LogLine> earlier, LogLine.Value row) {
-    Object id = row.row().get("event_id");
-    if (id == null) return false;
+  private static boolean repeatsAnEventId(List<LogLine> earlier, LogLine.Stored row) {
     for (LogLine line : earlier) {
-      if (line instanceof LogLine.Value value && id.equals(value.row().get("event_id"))) return true;
+      if (line instanceof LogLine.Stored stored && row.eventId().equals(stored.eventId())) return true;
     }
     return false;
   }

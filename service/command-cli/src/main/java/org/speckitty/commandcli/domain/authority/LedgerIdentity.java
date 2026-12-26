@@ -33,12 +33,12 @@ public final class LedgerIdentity {
   }
 
   /**
-   * As {@link #holdsAnotherMission}, for a Mission's own ledger (spec-kitty-events#402): a Mission-level row names its Mission in its
-   * {@code payload}'s {@code mission_id}, by the rule both services apply to the ledger ({@link MissionLedgerLine}).
+   * As {@link #holdsAnotherMission}, for a Mission's own ledger (spec-kitty-events#402): a stored Mission-level row names its Mission in its
+   * {@code mission_id}, by the rule both services apply to the ledger ({@link MissionLedgerLine}).
    */
   public static boolean holdsAnotherMissionLevel(List<LogLine> lines, String missionId) {
     for (LogLine line : lines) {
-      if (line instanceof LogLine.Value value && MissionLedgerLine.of(value.row(), missionId) == MissionLedgerLine.Verdict.OTHER_MISSION) {
+      if (line instanceof LogLine.Stored stored && MissionLedgerLine.of(stored.row(), missionId) == MissionLedgerLine.Verdict.OTHER_MISSION) {
         return true;
       }
     }

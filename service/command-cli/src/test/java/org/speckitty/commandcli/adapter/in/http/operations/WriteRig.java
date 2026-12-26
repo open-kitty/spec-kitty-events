@@ -333,7 +333,7 @@ final class WriteRig implements AutoCloseable {
     return new String(org.speckitty.missionstatus.domain.wire.WireValues.line(stored), java.nio.charset.StandardCharsets.UTF_8);
   }
 
-  /** The ledger line of a flat row (a Mission-level row, whose ledger keeps the flat form until #436's WP08): its JCS form and a newline. */
+  /** The ledger line of a flat row, the form of an earlier release that neither ledger reads: its JCS form and a newline. */
   static String flatLine(String raw) {
     return new String(org.speckitty.missionstatus.domain.wire.WireValues.line(
         org.speckitty.missionstatus.domain.wire.WireValues.value(org.speckitty.missionstatus.domain.wire.WireJson.parse(raw))),

@@ -60,7 +60,7 @@ properties:
     type:
       - string
       - 'null'
-    description: The row's timestamp, as written.
+    description: The row's at, as written.
     x-source:
-      path: src/spec_kitty_events/mission_next.py
-      symbol: timestamp
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
