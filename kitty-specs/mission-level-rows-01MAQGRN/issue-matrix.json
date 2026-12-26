@@ -59,6 +59,18 @@
       "title": null,
       "verdict": "deferred-with-followup",
       "wp": null
+    },
+    "#427": {
+      "evidence_ref": "WP05; Operator ruling 26 Dec, research/operator-rulings-2026-12-25.md section 6",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "in-mission",
+      "wp": null
     }
   },
   "schema_version": 1
