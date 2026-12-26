@@ -5,6 +5,12 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### `Problem` gains an optional `reason` (#436)
+
+`_shared`'s `Problem` gains the optional `reason` member the write refusals use (`mission-write`'s
+`WriteRefusalReason`). No read route sets it. The read service reads the stored lines the write service now
+writes (`{event_id, idempotency_key?, row}`, JCS); the served documents are unchanged until #436's WP04.
+
 ### The launch routes move to `service-launch` (#436)
 
 **Breaking for a generated client.** `GET /handshake`, `GET /health` and `POST /shutdown`, with `Handshake`,

@@ -75,10 +75,10 @@ template_set: software-dev-default
 
 Amendment of 2026-10-15 (spec-kitty/spec-kitty#6117 decision 11; unblocks spec-kitty/spec-kitty-events#92).
 
-- The committed JSON Schemas and conformance fixtures are the single source of truth for the event contract. A language binding is generated from, or tested against, them; no binding is itself the specification.
+- The published OpenAPI contracts under `contracts/` are the single source of truth for the event contract. Clients are generated from them, or tested against them.
 - The Python binding (Python 3.10+ with Pydantic event models) remains required and keeps shipping as a Python library with committed schemas and fixtures.
 - The Java binding (`java/`) ships beside the Python binding, is built with Gradle (ADR 0003), and is versioned with the package (ADR 0004).
-- Every binding must pass the same conformance fixtures. A change to the schemas or fixtures applies to all bindings in the same change.
+- The services are tested against the contracts in their own tests.
 - Pydantic models stay the Python binding's models. How the schemas are authored and generated, the envelope, and which shape CloudEvents replaces are not decided here; ADR 0001 and the pull requests that implement it decide them. Every other rule in this charter, including the review policy for envelope changes, the fail-closed behavior and the package boundary, applies to every binding unchanged.
 
 ## Services
@@ -110,6 +110,7 @@ Update the charter through pull request review by maintainers when governance or
 | 2026-12-25 | Central CLI-SaaS API Contract retired: the SaaS is shut down, and no envelope or payload change is bound to `spec-kitty-saas` or its CLI↔SaaS contract. | spec-kitty-events#420 (landed as #422); Operator ruling of 2026-12-25 |
 | 2026-12-26 | Package Boundary: the SaaS no longer appears as a package this one must not depend on or as a consumer ("The CLI and other consumers consume this package through released artifacts"). Performance targets name CLI and Events-service event volumes instead of SaaS volumes; the interview answer is updated to match, and the charter is not regenerated. | spec-kitty-events#421 |
 | 2026-12-26 | Package Boundary and Services: the test-only core pin is retired with the lock-interop job, its Python peer and `service/core-pin.json`. The services have no test-time coupling to core; no CI job checks out core. `charter.yaml` and the interview answers carry no rule about the pin, so they are unchanged. | spec-kitty-events#436 (FR-042); the Operator's ruling "Retire it" (wayfinder `612f2bf`); ADR 0002 decision 4, amended 2026-12-26 |
+| 2026-12-26 | Language Bindings, bullets 1 and 4: the published OpenAPI contracts under `contracts/` are the single source of truth for the event contract, and clients are generated from them or tested against them; the services are tested against the contracts in their own tests. Bullets 2, 3 and 5 stand until #436's WP05 retires the Python binding. `charter.yaml` and the interview answers carry no rule about the source of truth, so they are unchanged. | spec-kitty-events#436 (C-002, T023); [ADR-0011](../../docs/adr/0011-events-becomes-java-only.md), [ADR-0012](../../docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md); the Architect's direction "Events 13.0.0 as a full architectural cut" (wayfinder `612f2bf`) |
 
 ## Exception Policy
 

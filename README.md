@@ -2,6 +2,14 @@
 
 # spec-kitty-events
 
+> [!WARNING]
+> **The unreleased package no longer describes the services' wire** (#436, FR-060). From Events 13.0.0 the
+> OpenAPI contracts under [`contracts/`](contracts/) are the single source of truth: the services read and write
+> JCS ledger lines of the stored rows those contracts define, ordered by `event_id`, and the Python models,
+> schemas and fixtures of this package describe the earlier flat rows. Generate a client from the contracts, or
+> install the generated clients a service release ships. The package itself retires in 13.0.0
+> ([ADR-0011](docs/adr/0011-events-becomes-java-only.md)); this notice goes with it.
+
 **Package Version**: `13.0.0` | **Envelope Schema Version**: `3.0.0` | **Python**: `>=3.10`
 
 The **event contracts** of Spec Kitty: the canonical vocabulary the Spec Kitty CLI and
