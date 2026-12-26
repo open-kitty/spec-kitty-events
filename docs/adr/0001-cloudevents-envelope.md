@@ -40,6 +40,15 @@ removed rather than kept. Operator decision, 2026-12-25: "Remove v1, ship v2". P
 not read their Events 12 rows; those are read with a 12.x release. `registry_version` stays `2.0.0`:
 it was never published before this change, and both removals ship in the same release.
 
+**Amended 2026-12-26 ([#402](https://github.com/open-kitty/spec-kitty-events/issues/402),
+[#427](https://github.com/open-kitty/spec-kitty-events/issues/427)):** the same ruling covers the
+rows Core writes to a Mission's history in the lifecycle envelope. `mission.specify.started`,
+`mission.specify.completed`, `mission.plan.started`, `mission.plan.completed`,
+`mission.tasks.started`, `mission.tasks.completed`, `wp.created`, `wp.reviewer.selfapproved`,
+`mission.reopened` and `mission.followup.recorded` move to `.v2` (`data` requires `definition` and a
+ULID `mission_id`), and their `.v1` types are removed. Operator decision, 2026-12-26: "Yes, all
+become .v2".
+
 **Amended 2026-12-26 ([#421](https://github.com/open-kitty/spec-kitty-events/issues/421)):** the
 hosted SaaS product is discontinued (Operator ruling: "The SaaS system is gone and will not be
 maintained any longer"), and with it the readers this ADR names under Consumers as

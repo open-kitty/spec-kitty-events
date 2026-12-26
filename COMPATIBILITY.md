@@ -420,6 +420,74 @@ unpublished before this release)
   `MissionRunCompleted`. Its current `null` `mission_id` on the progression rows is not accepted.
 - **A reader of producer rows** reads the `.v2` types; a `.v1` row is not a `13.0.0` row.
 
+### Also in `13.0.0`: the ten lifecycle-envelope rows of a Mission's history name their Mission and carry `definition` (breaking contract, API and reader boundary; spec-kitty-events#402, #427)
+
+Ruled by the Operator on 26 December 2026 (scope widening, #427): the Mission route also takes the
+rows Core writes to a Mission's history, and every one of them becomes a `.v2` type with a required
+`definition` and a ULID `mission_id`, as the seven above did. This entry covers the ten in the
+lifecycle envelope; the four `DecisionPoint*` types follow separately. Every item below is an
+**intentional change**, not preserved compatibility.
+
+**What changed: the package API**
+
+- **`SpecifyStartedPayload`, `SpecifyCompletedPayload`, `PlanStartedPayload`, `PlanCompletedPayload`,
+  `TasksStartedPayload`, `TasksCompletedPayload`, `WPCreatedPayload`, `ReviewerSelfApprovalPayload`,
+  `MissionReopenedPayload` and `FollowUpRecordedPayload`** require `definition` (`MissionDefinition`:
+  a reference or a declared marker) and `mission_id`, a ULID (`MISSION_ID_PATTERN`). The first eight
+  had no `mission_id`; on `MissionReopenedPayload` and `FollowUpRecordedPayload` it was any non-empty
+  text and is now a ULID. Form only: none of them moves the Mission position, and no phase order or
+  lifecycle legality is stated. `WPCreatedPayload` and `ReviewerSelfApprovalPayload` keep their
+  `wp_id` subject. Their published payload schemas follow.
+- **Zeitgeist attrs:** `definition` stays local on the six artifact-phase kinds
+  (`UNBROADCAST_FIELDS`, as on the seven above); `mission_id` now rides on them. A `12.x` receiver
+  refuses a `13.x` moment of these kinds (`mission_id` is outside its closed vocabulary), and a
+  `13.x` receiver refuses a `12.x` one (it lacks `mission_id`).
+
+**What changed: the producer contract** (`registry_version` stays `2.0.0`)
+
+- **`.v2` replaces `.v1`** for `mission.specify.started`, `mission.specify.completed`,
+  `mission.plan.started`, `mission.plan.completed`, `mission.tasks.started`,
+  `mission.tasks.completed`, `wp.created`, `wp.reviewer.selfapproved`, `mission.reopened` and
+  `mission.followup.recorded`: `data` requires `definition` and a ULID `mission_id`. Their data
+  schemas are derived from the payload models by `scripts/generate_mission_row_data_schemas.py`,
+  which keeps what the `.v1` schemas stated beyond the models: the `Started` rows' local-only
+  `artifact_path`, and the RFC 3339 pattern on every date-time member (`at`, `created_at`, and
+  `wp.reviewer.selfapproved`'s `timestamp`). Every other member is as in `v1`. The `.v1` types, their
+  schemas and pages are removed.
+- **The row names its Mission.** Each entry lifts `mission_id` to `missionid`, keeps it in `data`
+  (`keep_in_data`, also in `transport.lifted`) and requires `missionid`: no project-scoped fallback,
+  and a disagreeing context or mission aggregate is `MISSION_ID_CONFLICT`. `wp.created.v2` and
+  `wp.reviewer.selfapproved.v2` keep their subject rule (the `aggregate_id`, the work package, is the
+  `subject`), beside the Mission's id. A keyed row keeps its key (`legacy.data_members`
+  `idempotency_key`), as on the seven.
+
+**What changed: the upcaster** (Python and Java; no code change, both are registry-driven)
+
+- A row of these types without `definition` is not mapped (`EVENTS_12_LOG`); its payload
+  `mission_id` is a mission id source, as on the seven.
+
+**Fixtures**
+
+- Producer rows: `*.v1.*` of the ten types become `*.v2.*` with the new members (a Mission-subject
+  row's `aggregate_id` is its `mission_id`); new `invalid/<type>.v2.{definition_missing,mission_id_null,mission_id_not_ulid}`
+  for each, `invalid/{mission.specify.started,wp.created}.v2.project_source`,
+  `valid/mission.reopened.v2.user_defined_marker` and `valid/wp.created.v2.with_idempotency_key`;
+  the generic `invalid/data_wrong_type` is a `wp.created.v2` row.
+- Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
+  `edge/wp-lifecycle-events-12-row` (`EVENTS_12_LOG`), `edge/wp-lifecycle-mission-id-conflicts-with-context`
+  (`MISSION_ID_CONFLICT`) and `edge/wp-lifecycle-mission-from-the-row`.
+- Conformance: every payload, ledger-append, lifecycle and zeitgeist fixture of these types carries
+  `definition` and a `mission_id`; `01KTESTMISSIONID0000000000` becomes `01KTESTM1SS10N1D0000000000`.
+
+**Migration**
+
+- **Core** writes `definition` and the Mission's `mission_id` on each of the ten rows, and, on the
+  Mission route, the Mission's `mission_id` as the `aggregate_id` of every row but `WPCreated` and
+  `ReviewerSelfApproval`, whose `aggregate_id` stays the work package (today Core writes the
+  Mission's slug as the `aggregate_id` of the artifact-phase rows).
+- **A reader of producer rows** reads the `.v2` types; a `.v1` row of these types is not a `13.0.0`
+  row and is read with a `12.x` release.
+
 ### Also in `13.0.0`: review rejections need no force; the status fold judges continuity, not lifecycle (spec-kitty#8177, spec-kitty-events#331)
 
 > **Superseded for every Events 12 log by #396 (above).** This section records #331's decisions as

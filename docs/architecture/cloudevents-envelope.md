@@ -177,6 +177,14 @@ not mapped (`EVENTS_12_LOG`), as a lane row is not. Their payload `mission_id` i
 its Mission, no project-scoped fallback applies, and a disagreeing context or aggregate is
 `MISSION_ID_CONFLICT`.
 
+The ten lifecycle-envelope rows of a Mission's history (`mission.specify.started`,
+`mission.specify.completed`, `mission.plan.started`, `mission.plan.completed`,
+`mission.tasks.started`, `mission.tasks.completed`, `wp.created`, `wp.reviewer.selfapproved`,
+`mission.reopened`, `mission.followup.recorded`) followed on 26 December 2026 (#402, #427): `.v2`,
+`data` requiring `definition` and a ULID `mission_id`, the same lift, the same `missionid`
+requirement. `wp.created.v2` and `wp.reviewer.selfapproved.v2` keep the work package as their
+`subject`.
+
 ## 4. Attribute mapping: diary row `StatusEvent` (shape B)
 
 All fifteen fields (checked against `StatusEvent`). The diary row has no envelope-level
