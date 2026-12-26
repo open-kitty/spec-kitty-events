@@ -1,10 +1,13 @@
 package org.speckitty.launcher.filesystem;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -55,6 +58,37 @@ class ServiceLockTest {
     Optional<ServiceLock> after = ServiceLock.tryAcquire(directory);
     assertThat(after).isPresent();
     after.get().close();
+  }
+
+  /**
+   * The guard is kept by the state directory's real path: a held state directory reached by another path (its parent through a symbolic
+   * link, as a linked checkout might reach a common dir) is refused before the lock file is opened a second time, whose close would drop
+   * the OS lock: another process is still refused afterwards.
+   */
+  @Test
+  void aHeldStateDirectoryReachedThroughALinkedParentIsRefusedAndTheOsLockSurvives() throws Exception {
+    Path linked = gcd.resolveSibling(gcd.getFileName() + "-linked");
+    try {
+      Files.createSymbolicLink(linked, gcd);
+    } catch (IOException | UnsupportedOperationException unavailable) {
+      assumeTrue(false, "symbolic links are not available here");
+    }
+    try {
+      StateDirectory direct = StateDirectory.prepare(gcd.resolve("spec-kitty-write-service"));
+      StateDirectory throughTheLink = StateDirectory.prepare(linked.resolve("spec-kitty-write-service"));
+      assertThat(throughTheLink.path()).isNotEqualTo(direct.path());
+
+      try (ServiceLock held = ServiceLock.tryAcquire(direct).orElseThrow()) {
+        assertThat(ServiceLock.tryAcquire(throughTheLink)).as("the same lock file under another path").isEmpty();
+        assertThat(runHolder(direct.path())).as("the refused attempt did not drop the OS lock").isEqualTo("REFUSED");
+        assertThat(held.held()).isTrue();
+      }
+      Optional<ServiceLock> again = ServiceLock.tryAcquire(throughTheLink);
+      assertThat(again).isPresent();
+      again.get().close();
+    } finally {
+      Files.deleteIfExists(linked);
+    }
   }
 
   private static String runHolder(Path directory) throws Exception {

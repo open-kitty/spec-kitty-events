@@ -77,6 +77,21 @@ class LauncherTest {
     assertThat(err()).startsWith("command-cli: STATE_DIR_ROOT_MISMATCH: the state directory serves another root or storage directory;");
   }
 
+  /** The two services never share a state directory: the second, on the same root and storage, is refused by name and publishes nothing. */
+  @Test
+  void theOtherServiceOnABoundStateDirectoryExitsThreeByName() throws Exception {
+    start("serve", "--root", root.toString(), "--state-dir", state()).orElseThrow().releaseLock();
+    ServiceName read = new ServiceName("mission-status-api", "read service", "usage: mission-status-api serve ...");
+
+    Optional<Launch> other =
+        Launcher.start(new String[] {"serve", "--root", root.toString(), "--state-dir", state()}, read, NONE, exits::add, new PrintStream(err, true, StandardCharsets.UTF_8));
+
+    assertThat(other).isEmpty();
+    assertThat(exits).containsExactly(Launcher.EXIT_ROOT_MISMATCH);
+    assertThat(err()).startsWith("mission-status-api: STATE_DIR_ROOT_MISMATCH: the state directory belongs to the other service;");
+    assertThat(common.resolve("spec-kitty-write-service").resolve("endpoint.json")).doesNotExist();
+  }
+
   @Test
   void aRefusedStateDirectoryExitsOneNamingTheCase() throws Exception {
     Path storage = Files.createDirectories(root.resolve("kitty-events"));

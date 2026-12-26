@@ -16,16 +16,20 @@ import java.util.Optional;
  * {@code fcntl} record lock on POSIX, {@code LockFileEx} on Windows) excludes across processes without a native downcall.
  *
  * <p>A POSIX record lock is released when ANY descriptor of the file closes in the same process, so the lock file is opened here and
- * nowhere else, exactly once per file: a second attempt on the same state directory in the same process is refused before it opens the
- * file. The guard is keyed by the lock file, not the process, so a test JVM can hold the locks of several state directories at once
- * (spec-kitty-events#434; the write service's guard was one per process).
+ * nowhere else, at most once at a time in a process: a second attempt in the same process on a state directory whose lock this process
+ * holds is refused before it opens the file. The guard is keyed by the lock file under the state directory's real path, so a second path to
+ * the same state directory (a symbolic link to it, say) is refused too, while the locks of different state directories can be held at once.
+ * A service process takes one lock; only tests hold several.
  */
 public final class ServiceLock implements AutoCloseable {
 
   /** The lock file's name in the state directory. */
   public static final String NAME = "service.lock";
 
-  /** The lock files held in this process: a second in-process attempt must not even open one, since closing it would drop the OS lock. */
+  /**
+   * The real paths of the lock files this process holds: a second in-process attempt on one must not even open it, since closing that
+   * descriptor would drop the OS lock.
+   */
   private static final java.util.Set<Path> HELD_HERE = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
   private final Path key;

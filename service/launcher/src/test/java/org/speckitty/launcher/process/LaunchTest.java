@@ -52,6 +52,7 @@ class LaunchTest {
     Launch launch = prepare(options()).orElseThrow();
     try {
       JsonNode binding = mapper.readTree(Files.readAllBytes(state().resolve(StateBinding.NAME)));
+      assertThat(binding.get("service").asString()).as("the service the state directory belongs to").isEqualTo("mission-status-api");
       assertThat(binding.get("root").asString()).isEqualTo(root.toRealPath().toString().replace('\\', '/'));
       assertThat(binding.get("storage").asString()).isEqualTo(root.toRealPath().resolve("kitty-events").toString().replace('\\', '/'));
       assertThat(launch.storageText()).isEqualTo(binding.get("storage").asString());

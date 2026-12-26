@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * A service's start on the file system, in the order of LAUNCHER.md (contracts/mission-write and contracts/mission-status): the storage
  * directory (a link is refused; then the service's own {@link StorageRole#check}), its location, the state directory (a state directory
  * that cannot be prepared, a link, an unsafe directory or one inside the storage directory is refused), the state directory's binding
- * (another root or storage directory: {@link RootMismatch}), then the single-instance lock (held by another instance: empty, nothing bound
+ * (the other service, another root or another storage directory: {@link RootMismatch}), then the single-instance lock (held by another instance: empty, nothing bound
  * or created); under the lock the service's {@link StorageRole#prepare} and the binding is recorded. The binding is checked before the
  * lock, so a start with another root is refused by name even while the bound service runs.
  */
@@ -37,9 +37,20 @@ public final class Launch {
     this.repository = repository;
   }
 
-  /** A state directory bound to another root or storage directory ({@code STATE_DIR_ROOT_MISMATCH}). */
+  /** A state directory bound to the other service or to another root or storage directory ({@code STATE_DIR_ROOT_MISMATCH}). */
   public static final class RootMismatch extends Exception {
     private static final long serialVersionUID = 1L;
+
+    private final StateBinding.Mismatch kind;
+
+    RootMismatch(StateBinding.Mismatch kind) {
+      this.kind = kind;
+    }
+
+    /** Whether the state directory is bound to the other service, or to another root or storage directory. */
+    public StateBinding.Mismatch kind() {
+      return kind;
+    }
   }
 
   /** Prepares the start described by {@code options}; empty when another instance holds the state directory's lock. */
@@ -48,9 +59,10 @@ public final class Launch {
     role.check(options.storageDirectory());
     Path storage = StorageLocation.locate(options.storageDirectory());
     StateDirectory directory = StateDirectory.prepare(options.stateDirectory(), storage, "the " + name.noun());
-    StateBinding binding = StateBinding.of(options.root().toRealPath(), storage);
-    if (!binding.admittedBy(directory)) {
-      throw new RootMismatch();
+    StateBinding binding = StateBinding.of(name.program(), options.root().toRealPath(), storage);
+    Optional<StateBinding.Mismatch> mismatch = binding.mismatch(directory);
+    if (mismatch.isPresent()) {
+      throw new RootMismatch(mismatch.get());
     }
     Optional<ServiceLock> lock = ServiceLock.tryAcquire(directory);
     if (lock.isEmpty()) {

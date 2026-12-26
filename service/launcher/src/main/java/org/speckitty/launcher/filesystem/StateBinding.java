@@ -19,11 +19,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Which root and storage directory a state directory serves (spec-kitty-events#418): {@code <state-dir>/binding.json}, written by the
- * first service started on the state directory and never changed. A later start on the same state directory with another root or storage
- * directory is refused with the named error {@code STATE_DIR_ROOT_MISMATCH} (LAUNCHER.md), so every checkout of a repository reaches the
- * one service, and the one storage, of that repository, and a Core that computes another root learns why instead of waiting for a
- * readiness that never comes. Both are real paths written with forward slashes, as {@link RepositoryIdentity} writes the root.
+ * Which service, root and storage directory a state directory serves (spec-kitty-events#418, #434): {@code <state-dir>/binding.json},
+ * written by the first service started on the state directory and never changed. A later start on the same state directory by the other
+ * service, or with another root or storage directory, is refused with the named error {@code STATE_DIR_ROOT_MISMATCH} (LAUNCHER.md), so
+ * every checkout of a repository reaches the one service, and the one storage, of that repository, the two services never share a state
+ * directory (nor its endpoint file), and a Core that computes another root learns why instead of waiting for a readiness that never comes.
+ * The service is its program name ({@code command-cli}, {@code mission-status-api}); the root and the storage directory are real paths
+ * written with forward slashes, as {@link RepositoryIdentity} writes the root.
  */
 public final class StateBinding {
 
@@ -32,17 +34,27 @@ public final class StateBinding {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+  /** Why a state directory does not admit a binding. */
+  public enum Mismatch {
+    /** The state directory is bound to the other service. */
+    SERVICE,
+    /** The state directory is bound to another root or storage directory, or its binding cannot be read. */
+    ROOT
+  }
+
+  private final String service;
   private final String root;
   private final String storage;
 
-  private StateBinding(String root, String storage) {
+  private StateBinding(String service, String root, String storage) {
+    this.service = service;
     this.root = root;
     this.storage = storage;
   }
 
-  /** The binding of a service started on {@code root} with {@code storage}, both real paths. */
-  public static StateBinding of(Path root, Path storage) {
-    return new StateBinding(posix(root), posix(storage));
+  /** The binding of {@code service} (its program name) started on {@code root} with {@code storage}, both real paths. */
+  public static StateBinding of(String service, Path root, Path storage) {
+    return new StateBinding(service, posix(root), posix(storage));
   }
 
   private static String posix(Path real) {
@@ -54,8 +66,21 @@ public final class StateBinding {
    * this one (the state directory is the service's own, so only a hand edit makes it unreadable).
    */
   public boolean admittedBy(StateDirectory directory) throws IOException {
+    return mismatch(directory).isEmpty();
+  }
+
+  /**
+   * Why the state directory does not admit this binding, or empty when it does (it has none yet, or the one it has is this): the other
+   * service first, then another root or storage directory. A binding that cannot be read, a binding without a service included, is
+   * {@link Mismatch#ROOT}.
+   */
+  public Optional<Mismatch> mismatch(StateDirectory directory) throws IOException {
     Optional<StateBinding> recorded = read(directory);
-    return recorded.isEmpty() || recorded.get().equals(this);
+    if (recorded.isEmpty() || recorded.get().equals(this)) {
+      return Optional.empty();
+    }
+    StateBinding other = recorded.get();
+    return Optional.of(!other.service.isEmpty() && !other.service.equals(service) ? Mismatch.SERVICE : Mismatch.ROOT);
   }
 
   /** Records the binding when the state directory has none: a temporary file, synced, then moved into place without replacing one. */
@@ -64,6 +89,7 @@ public final class StateBinding {
       return;
     }
     Map<String, String> fields = new LinkedHashMap<>();
+    fields.put("service", service);
     fields.put("root", root);
     fields.put("storage", storage);
     byte[] bytes = (MAPPER.writeValueAsString(fields) + "\n").getBytes(StandardCharsets.UTF_8);
@@ -95,23 +121,23 @@ public final class StateBinding {
     }
     try {
       JsonNode node = MAPPER.readTree(bytes);
-      if (node != null && node.path("root").isString() && node.path("storage").isString()) {
-        return Optional.of(new StateBinding(node.get("root").asString(), node.get("storage").asString()));
+      if (node != null && node.path("service").isString() && node.path("root").isString() && node.path("storage").isString()) {
+        return Optional.of(new StateBinding(node.get("service").asString(), node.get("root").asString(), node.get("storage").asString()));
       }
     } catch (JacksonException unreadable) {
       // falls through: an unreadable binding admits no service
     }
-    return Optional.of(new StateBinding("", ""));
+    return Optional.of(new StateBinding("", "", ""));
   }
 
   @Override
   public boolean equals(Object other) {
-    return other instanceof StateBinding that && root.equals(that.root) && storage.equals(that.storage);
+    return other instanceof StateBinding that && service.equals(that.service) && root.equals(that.root) && storage.equals(that.storage);
   }
 
   @Override
   public int hashCode() {
-    return root.hashCode() * 31 + storage.hashCode();
+    return (service.hashCode() * 31 + root.hashCode()) * 31 + storage.hashCode();
   }
 
   @Override
