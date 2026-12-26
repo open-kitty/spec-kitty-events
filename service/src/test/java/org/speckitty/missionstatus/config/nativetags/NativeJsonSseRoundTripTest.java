@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.speckitty.missionstatus.config.MissionStatusApplication;
+import org.speckitty.missionstatus.testsupport.http.TestRuntime;
 import org.speckitty.missionstatus.testsupport.Rows;
 import org.speckitty.missionstatus.testsupport.http.SseClient;
 
@@ -31,9 +32,12 @@ class NativeJsonSseRoundTripTest {
 
   private static final Path ROOT = NativeProject.create();
 
+  /** The launcher's runtime over the root (spec-kitty-events#434), installed before the context starts. */
+  private static TestRuntime runtime;
+
   @DynamicPropertySource
   static void project(DynamicPropertyRegistry registry) {
-    registry.add("mission-status.project-root", ROOT::toString);
+    runtime = TestRuntime.install(ROOT);
     registry.add("mission-status.stream.heartbeat-interval", () -> "PT0.3S");
   }
 
@@ -43,14 +47,14 @@ class NativeJsonSseRoundTripTest {
   @Test
   void aJsonBodyCarriesExplicitNullsAndAStreamSendsAHeartbeatAndOneEventWithItsId() throws Exception {
     HttpResponse<byte[]> project =
-        HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/missions")).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/missions")).header("Authorization", "Bearer " + runtime.token()).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
     assertThat(project.statusCode()).isEqualTo(200);
     String body = new String(project.body(), StandardCharsets.UTF_8);
     assertThat(body).contains("\"nextPageCursor\":null").endsWith("}\n");
     assertThat(body.indexOf("\"nextPageCursor\"")).as("an explicit null is present").isNotNegative();
     assertThat(body.indexOf("\"mid8\"")).as("members in sorted order").isLessThan(body.indexOf("\"missionId\""));
 
-    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID)) {
+    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID, "Authorization", "Bearer " + runtime.token())) {
       assertThat(client.status()).isEqualTo(200);
       assertThat(client.header("Content-Type")).startsWith("text/event-stream");
       assertThat(client.next(Duration.ofSeconds(10))).as("a heartbeat").isInstanceOfSatisfying(SseClient.Comment.class, comment -> assertThat(comment.raw()).isEqualTo(": heartbeat\n"));

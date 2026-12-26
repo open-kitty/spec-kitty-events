@@ -293,14 +293,14 @@ jobs:
             **/build/test-results
           if-no-files-found: warn
           overwrite: true
-      # The JVM fallback assets (ADR 0003): mission-status-api-<ver>.jar and command-cli-<ver>.jar. The write
-      # service reports <ver> in its handshake, so its jar is built with -PreleaseVersion.
+      # The JVM fallback assets (ADR 0003): mission-status-api-<ver>.jar and command-cli-<ver>.jar. Both services
+      # report <ver> in their handshake (the read service's since #434), so both jars are built with -PreleaseVersion.
       - name: Build and name the service jars
         if: needs.detect.outputs.service == 'true'
         run: |
           set -euo pipefail
           if [ -n "$RELEASE_VERSION" ]; then ver="$RELEASE_VERSION"; else ver="0.0.0-dev+${GITHUB_SHA::7}"; fi
-          ./gradlew --no-daemon :mission-status-api:bootJar
+          ./gradlew --no-daemon :mission-status-api:bootJar "-PreleaseVersion=$ver"
           ./gradlew --no-daemon :command-cli:bootJar "-PreleaseVersion=$ver"
           mkdir -p "$RUNNER_TEMP/service-jar"
           cp service/build/libs/mission-status-api.jar "$RUNNER_TEMP/service-jar/mission-status-api-${ver}.jar"
@@ -446,8 +446,14 @@ jobs:
           bundle="$RUNNER_TEMP/bundle-out/bundle/mission-status/openapi.yaml"
           echo "CONTRACT_BUNDLE=$bundle" >> "$GITHUB_ENV"
           echo "CONTRACT_BUNDLE_SHA256=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$bundle")" >> "$GITHUB_ENV"
+      # The version the binary reports in its handshake (#434), as the write service's native leg picks it.
+      - name: Pick the version the binary reports
+        run: |
+          set -euo pipefail
+          if [ -n "$RELEASE_VERSION" ]; then ver="$RELEASE_VERSION"; else ver="0.0.0-dev+${GITHUB_SHA::7}"; fi
+          echo "SERVICE_VERSION=$ver" >> "$GITHUB_ENV"
       - name: Compile the native image and run the tagged native tests
-        run: ./gradlew --no-daemon :mission-status-api:nativeCompile :mission-status-api:nativeTest
+        run: ./gradlew --no-daemon :mission-status-api:nativeCompile :mission-status-api:nativeTest "-PreleaseVersion=$SERVICE_VERSION"
       # The native binary must have executed at least the committed number of tagged tests: zero selected must not read
       # as green (core's native-tag-floor gate, ported with scripts/ci/mission_status_gate_checks.py). The Windows image
       # has `python`, the Linux images `python3`.
@@ -461,7 +467,7 @@ jobs:
       - name: Replay the golden requests against the built binary
         env:
           WORKSPACE: ${{ github.workspace }}
-        run: ./gradlew --no-daemon :mission-status-api:nativeSmoke "-PnativeBinary=$WORKSPACE/service/build/native/nativeCompile/mission-status-api${{ matrix.exe }}"
+        run: ./gradlew --no-daemon :mission-status-api:nativeSmoke "-PreleaseVersion=$SERVICE_VERSION" "-PnativeBinary=$WORKSPACE/service/build/native/nativeCompile/mission-status-api${{ matrix.exe }}"
       - name: Show the replay summary
         if: always()
         run: |

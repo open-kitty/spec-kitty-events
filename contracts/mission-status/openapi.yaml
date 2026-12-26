@@ -9,17 +9,38 @@ info:
     those states). It serves no lifecycle status, progress or next action: interpreting a Mission under
     its lifecycle is Core's (Operator ruling of 25 December 2026, "Records + factual views"). A Mission is
     named by its missionId only: the service reads the ledgers its own storage keeps, one per Mission id,
-    and no route takes a location (spec-kitty-events#418). This file
-    holds the document header and the map from each path to the file that defines it; every definition
-    lives in a small file next to it.
+    and no route takes a location (spec-kitty-events#418). The service is started, found and stopped as
+    the write service is (LAUNCHER.md, spec-kitty-events#434): it listens on 127.0.0.1 only, on a random
+    port that it writes, with a random bearer token, to an endpoint file in the state directory its
+    launcher names, and every route takes that token. This file holds the document header, the security
+    scheme and the map from each path to the file that defines it; every definition lives in a small file
+    next to it.
 servers:
   - url: /api/v1
 tags:
+  - name: Service
+    description: Identity, health and shutdown, as the write service has them.
   - name: Missions
     description: Mission overviews and the records of a Mission.
   - name: Events
     description: The change feed of the Missions' status logs.
+components:
+  securitySchemes:
+    readToken:
+      type: http
+      scheme: bearer
+      description: >-
+        The random token the service wrote to its endpoint file (mode 0600 in its 0700 state
+        directory), as the write service's writeToken. It is never logged and never echoed in a body.
+security:
+  - readToken: []
 paths:
+  /handshake:
+    $ref: paths/handshake.yaml
+  /health:
+    $ref: paths/health.yaml
+  /shutdown:
+    $ref: paths/shutdown.yaml
   /missions:
     $ref: paths/missions.yaml
   /missions/{missionId}:

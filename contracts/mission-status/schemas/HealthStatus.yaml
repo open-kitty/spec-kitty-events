@@ -1,0 +1,12 @@
+title: HealthStatus
+description: >-
+  ready serves requests; draining ends its event streams and finishes the reads it holds before it
+  exits. A read service drains after a shutdown request or after its idle timeout (1800 s unless the
+  launcher passes --idle-timeout), as the write service does (spec-kitty-events#434).
+type: string
+enum:
+  - ready
+  - draining
+x-source:
+  path: src/specify_cli/status/write_service_protocol.py
+  symbol: HEALTH_STATUSES

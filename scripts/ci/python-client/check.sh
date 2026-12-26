@@ -9,11 +9,14 @@
 #
 # requirements.txt is installed with --require-hashes, wheels only; each client wheel is then installed with
 # --no-index, so pip refuses it unless the pinned set meets its Requires-Dist, and nothing is fetched unpinned.
-# exercise.py then makes real calls through each installed package: against the write service, started as core's
-# launcher starts it (on a root, with its own state directory, #404) on a throwaway Events 13 project whose storage
-# (kitty-events/, #418) holds one Mission, one transition row with its definition is written under an Idempotency-Key,
-# its retry is replayed and a reuse of the key for other rows is refused; against the read service, started on that
-# root, the Mission is listed and read by its id alone, and the row is read back from the work package's history.
+# exercise.py then makes real calls through each installed package. Both services are started as core's launcher
+# starts them (#404, #434): on the same root of a throwaway Events 13 project, each with its own state directory, the
+# siblings <common>/spec-kitty-write-service and <common>/spec-kitty-read-service, and the same --storage-dir
+# (kitty-events/, #418), which holds one Mission. Against the write service, one transition row with its definition is
+# written under an Idempotency-Key, its retry is replayed and a reuse of the key for other rows is refused; against the
+# read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
+# wrote is read back from the work package's history, a call without the read service's token is refused, and the
+# service is stopped.
 # Exit 0 when every probe answers as expected; 1 when one does not; 2 when the check could not run.
 set -euo pipefail
 
@@ -76,48 +79,39 @@ printf '%s\n' '{"actor": "python-client-check", "at": "2026-11-07T09:00:00+00:00
 
 dump_logs() { for log in "$work"/*.log; do [[ -f "$log" ]] && { echo "--- $log" >&2; cat "$log" >&2; }; done; return 0; }
 
-# The write service, as the launcher starts it (contracts/mission-write/LAUNCHER.md); ready once endpoint.json exists.
-# The service runs no git (#404): the root is the storage boundary, and the state directory is where it publishes.
-"$java" -jar "$write_jar" serve --root "$repo" --state-dir "$work/write-state" > "$work/write.log" 2>&1 &
+# Both services as the launcher starts them (contracts/mission-write/LAUNCHER.md, contracts/mission-status/LAUNCHER.md):
+# the same root and storage directory, sibling state directories under one common directory (Core's is the git common dir),
+# each ready once its endpoint.json exists. Neither runs git (#404).
+common="$work/common"
+mkdir -m 700 "$common"
+storage="$repo/kitty-events"
+"$java" -jar "$write_jar" serve --root "$repo" --state-dir "$common/spec-kitty-write-service" --storage-dir "$storage" \
+  > "$work/write.log" 2>&1 &
 write_pid=$!
 pids+=("$write_pid")
-endpoint="$work/write-state/endpoint.json"
-for _ in $(seq 1 60); do
-  [[ -f "$endpoint" ]] && break
-  kill -0 "$write_pid" 2>/dev/null || { dump_logs; could_not_run "the write service exited"; }
-  sleep 1
-done
-[[ -f "$endpoint" ]] || { dump_logs; could_not_run "the write service published no endpoint in 60 s"; }
-"$work/venv/bin/python" -I "$here/exercise.py" write "$endpoint" "$mission_id" || { rc=$?; dump_logs; exit "$rc"; }
+"$java" -jar "$status_jar" serve --root "$repo" --state-dir "$common/spec-kitty-read-service" --storage-dir "$storage" \
+  > "$work/status.log" 2>&1 &
+status_pid=$!
+pids+=("$status_pid")
+await_endpoint() {  # <pid> <endpoint.json> <name>
+  for _ in $(seq 1 60); do
+    [[ -f "$2" ]] && return 0
+    kill -0 "$1" 2>/dev/null || { dump_logs; could_not_run "the $3 service exited"; }
+    sleep 1
+  done
+  dump_logs; could_not_run "the $3 service published no endpoint in 60 s"
+}
+write_endpoint="$common/spec-kitty-write-service/endpoint.json"
+status_endpoint="$common/spec-kitty-read-service/endpoint.json"
+await_endpoint "$write_pid" "$write_endpoint" write
+await_endpoint "$status_pid" "$status_endpoint" read
+"$work/venv/bin/python" -I "$here/exercise.py" write "$write_endpoint" "$mission_id" || { rc=$?; dump_logs; exit "$rc"; }
 # The probe asked it to shut down: it must exit on its own.
 for _ in $(seq 1 100); do kill -0 "$write_pid" 2>/dev/null || break; sleep 0.1; done
 if kill -0 "$write_pid" 2>/dev/null; then dump_logs; echo "probe failed: the write service did not exit after /shutdown" >&2; exit 1; fi
 
-# The read service on the same repository. A free port is picked, then released before the service binds it;
-# if another process takes it in between, the liveness check after readiness catches it.
-port=$("$python" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-"$java" -jar "$status_jar" --mission-status.project-root="$repo" --mission-status.port="$port" > "$work/status.log" 2>&1 &
-status_pid=$!
-pids+=("$status_pid")
-# Up when the service answers HTTP at all; what it answers is the probe's to judge.
-answers() {
-  "$python" - "$1" <<'EOF_PY' 2>/dev/null
-import sys, urllib.error, urllib.request
-try:
-    urllib.request.urlopen(sys.argv[1], timeout=2)
-except urllib.error.HTTPError:
-    pass
-except OSError:
-    sys.exit(1)
-EOF_PY
-}
-up=""
-for _ in $(seq 1 60); do
-  kill -0 "$status_pid" 2>/dev/null || { dump_logs; could_not_run "the read service exited"; }
-  if answers "http://127.0.0.1:$port/api/v1/missions"; then up=yes; break; fi
-  sleep 1
-done
-[[ -n "$up" ]] || { dump_logs; could_not_run "the read service did not answer in 60 s"; }
-kill -0 "$status_pid" 2>/dev/null || { dump_logs; could_not_run "the read service exited after the port answered (port taken?)"; }
-"$work/venv/bin/python" -I "$here/exercise.py" status "http://127.0.0.1:$port" "$mission_id" || { rc=$?; dump_logs; exit "$rc"; }
+# The read service, started beside the write service, serves what it wrote, then is stopped the same way.
+"$work/venv/bin/python" -I "$here/exercise.py" status "$status_endpoint" "$mission_id" "$storage" || { rc=$?; dump_logs; exit "$rc"; }
+for _ in $(seq 1 100); do kill -0 "$status_pid" 2>/dev/null || break; sleep 0.1; done
+if kill -0 "$status_pid" 2>/dev/null; then dump_logs; echo "probe failed: the read service did not exit after /shutdown" >&2; exit 1; fi
 echo "python-client check: both wheels installed offline and answered their services"

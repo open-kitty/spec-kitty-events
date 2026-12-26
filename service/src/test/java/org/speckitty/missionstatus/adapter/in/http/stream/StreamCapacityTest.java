@@ -86,7 +86,7 @@ class StreamCapacityTest {
   void aHeadRequestTakesNoPlaceAndIsRefusedWithAllowGet() throws Exception {
     HttpClient client = HttpClient.newHttpClient();
     try (StreamRig rig = rig(1)) {
-      HttpRequest head = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + rig.http.port() + "/api/v1/events")).method("HEAD", HttpRequest.BodyPublishers.noBody()).build();
+      HttpRequest head = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + rig.http.port() + "/api/v1/events")).method("HEAD", HttpRequest.BodyPublishers.noBody()).header("Authorization", "Bearer " + rig.http.token()).build();
       for (int i = 0; i < 3; i++) {
         HttpResponse<Void> reply = client.send(head, HttpResponse.BodyHandlers.discarding());
         assertThat(reply.statusCode()).as("HEAD " + i).isEqualTo(405);

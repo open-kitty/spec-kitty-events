@@ -26,7 +26,7 @@ import org.junit.jupiter.api.io.TempDir;
 class VerificationTamperTest {
 
   /** The library modules the root settings.gradle.kts includes (#6117 decision 12, #6192); a nested build needs each one's directory. */
-  private static final List<String> LIBRARY_MODULES = List.of("domain-model", "event-log");
+  private static final List<String> LIBRARY_MODULES = List.of("domain-model", "event-log", "launcher");
 
   private static final String VERIFICATION_FAILURE = "Dependency verification failed for configuration";
   private static final Pattern A_JAR_CHECKSUM =

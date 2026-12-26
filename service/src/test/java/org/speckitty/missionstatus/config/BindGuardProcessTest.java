@@ -23,9 +23,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * AC-9a and AC-9e, in a child JVM: a non-loopback bind makes the process exit non-zero within the (provisional, wall-clock) 10 seconds,
- * naming the refused address, and a TCP connect to that address on the configured port is refused afterwards. A port already in use
- * exits non-zero and names the port.
+ * AC-9a and AC-9e, in a child JVM started as the launcher starts it (spec-kitty-events#434; the address and the port reach it as JVM system
+ * properties, the only way a property can): a non-loopback bind makes the process exit non-zero within the (provisional, wall-clock) 10
+ * seconds, naming the refused address, and a TCP connect to that address on the configured port is refused afterwards. A port already in
+ * use exits non-zero and names the port.
  */
 class BindGuardProcessTest {
 
@@ -59,7 +60,7 @@ class BindGuardProcessTest {
   void aNonLoopbackBindExitsNonZeroNamesTheAddressAndListensOnNothing(String address, @TempDir Path dir) throws Exception {
     int port = AppProcess.freePort();
     AppProcess.Result result =
-        AppProcess.run(dir.resolve("out.log"), List.of(), List.of("--server.address=" + address, "--server.port=" + port, "--mission-status.project-root=" + dir), BOUND_SECONDS);
+        AppProcess.run(dir.resolve("out.log"), List.of("-Dserver.address=" + address, "-Dserver.port=" + port), AppProcess.serve(dir, AppProcess.stateDirectory(dir)), BOUND_SECONDS);
 
     assertThat(result.exited()).as("exited within the bound").isTrue();
     assertThat(result.exitCode()).isNotZero();
@@ -78,7 +79,8 @@ class BindGuardProcessTest {
   @Timeout(60)
   void aBlankAddressExitsNonZeroNamingUnset(@TempDir Path dir) throws Exception {
     int port = AppProcess.freePort();
-    AppProcess.Result result = AppProcess.run(dir.resolve("out.log"), List.of(), List.of("--server.address=", "--server.port=" + port, "--mission-status.project-root=" + dir), BOUND_SECONDS);
+    AppProcess.Result result =
+        AppProcess.run(dir.resolve("out.log"), List.of("-Dserver.address=", "-Dserver.port=" + port), AppProcess.serve(dir, AppProcess.stateDirectory(dir)), BOUND_SECONDS);
     assertThat(result.exited()).isTrue();
     assertThat(result.exitCode()).isNotZero();
     assertThat(result.output()).contains("unset");
@@ -90,7 +92,8 @@ class BindGuardProcessTest {
   void ac9eAPortAlreadyInUseExitsNonZeroAndNamesThePort(@TempDir Path dir) throws Exception {
     try (ServerSocket holder = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
       int port = holder.getLocalPort();
-      AppProcess.Result result = AppProcess.run(dir.resolve("out.log"), List.of(), List.of("--server.port=" + port, "--mission-status.project-root=" + dir), PORT_IN_USE_BOUND_SECONDS);
+      AppProcess.Result result =
+          AppProcess.run(dir.resolve("out.log"), List.of("-Dserver.port=" + port), AppProcess.serve(dir, AppProcess.stateDirectory(dir)), PORT_IN_USE_BOUND_SECONDS);
       assertThat(result.exited()).as("exited within the bound").isTrue();
       assertThat(result.exitCode()).isNotZero();
       assertThat(result.output()).contains(Integer.toString(port));
@@ -100,20 +103,16 @@ class BindGuardProcessTest {
   @Test
   @Timeout(60)
   void withTheShippedDefaultsTheServerListensOnLoopbackOnlyAndRefusesTheLanAddress(@TempDir Path dir) throws Exception {
-    int port = AppProcess.freePort();
-    Process process = AppProcess.launch(dir.resolve("out.log"), List.of(), List.of("--server.port=" + port, "--mission-status.project-root=" + dir));
+    Path state = AppProcess.stateDirectory(dir);
+    Process process = AppProcess.launch(dir.resolve("out.log"), List.of(), AppProcess.serve(dir, state));
     try {
-      long deadline = System.nanoTime() + BOUND_SECONDS * 4_000_000_000L;
-      boolean up = false;
-      while (!up && System.nanoTime() < deadline && process.isAlive()) {
-        try (Socket socket = new Socket()) {
-          socket.connect(new InetSocketAddress("127.0.0.1", port), 500);
-          up = true;
-        } catch (IOException notYet) {
-          Thread.sleep(200);
-        }
+      java.util.Optional<tools.jackson.databind.JsonNode> endpoint = AppProcess.awaitEndpoint(process, state, java.time.Duration.ofSeconds(BOUND_SECONDS * 4));
+      assertThat(endpoint).as("the service published its endpoint: " + Files.readString(dir.resolve("out.log"))).isPresent();
+      assertThat(endpoint.get().get("host").asString()).isEqualTo("127.0.0.1");
+      int port = endpoint.get().get("port").asInt();
+      try (Socket socket = new Socket()) {
+        socket.connect(new InetSocketAddress("127.0.0.1", port), 2000);
       }
-      assertThat(up).as("the service came up on 127.0.0.1: " + Files.readString(dir.resolve("out.log"))).isTrue();
       String lan = lanAddress();
       assumeTrue(lan != null, "this machine has no non-loopback IPv4 address");
       assertThatThrownBy(() -> new Socket().connect(new InetSocketAddress(lan, port), 1000)).isInstanceOf(IOException.class);
@@ -133,7 +132,8 @@ class BindGuardProcessTest {
   void theAotProcessingSwitchDoesNotLetANonLoopbackBindThrough(@TempDir Path dir) throws Exception {
     int port = AppProcess.freePort();
     AppProcess.Result result =
-        AppProcess.run(dir.resolve("out.log"), List.of("-Dspring.aot.processing=true"), List.of("--server.address=0.0.0.0", "--server.port=" + port, "--mission-status.project-root=" + dir), PORT_IN_USE_BOUND_SECONDS);
+        AppProcess.run(
+            dir.resolve("out.log"), List.of("-Dspring.aot.processing=true", "-Dserver.address=0.0.0.0", "-Dserver.port=" + port), AppProcess.serve(dir, AppProcess.stateDirectory(dir)), PORT_IN_USE_BOUND_SECONDS);
     assertThat(result.exited()).isTrue();
     assertThat(result.exitCode()).isNotZero();
     assertThat(result.output()).contains("0.0.0.0");

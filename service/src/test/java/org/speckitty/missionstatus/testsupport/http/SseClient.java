@@ -73,8 +73,13 @@ public final class SseClient implements AutoCloseable {
   public static SseClient open(int port, String pathAndQuery, String... headerPairs) {
     try {
       HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + pathAndQuery)).GET().header("Accept", "text/event-stream");
+      boolean authorization = false;
       for (int i = 0; i + 1 < headerPairs.length; i += 2) {
         request.header(headerPairs[i], headerPairs[i + 1]);
+        authorization |= headerPairs[i].equalsIgnoreCase("Authorization");
+      }
+      if (!authorization) {
+        Bearer.header(port).ifPresent(value -> request.header("Authorization", value));
       }
       return new SseClient(CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofInputStream()));
     } catch (IOException failure) {

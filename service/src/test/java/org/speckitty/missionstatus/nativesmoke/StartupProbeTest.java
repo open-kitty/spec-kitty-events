@@ -59,6 +59,11 @@ class StartupProbeTest {
     }
 
     @Override
+    public int port() {
+      return server.getLocalPort();
+    }
+
+    @Override
     public void requireAlive() {}
 
     @Override
@@ -80,7 +85,7 @@ class StartupProbeTest {
   @Test
   void theClockStartsBeforeTheLaunchAndStopsAtTheFirstAcceptedAnswer() {
     int port = Replay.freePort();
-    try (StartupProbe.Started started = StartupProbe.start(() -> new Stub(port, false), port)) {
+    try (StartupProbe.Started started = StartupProbe.start(() -> new Stub(port, false))) {
       assertThat(started.millis()).as("launch + listen delay are both part of start-up").isGreaterThanOrEqualTo(LAUNCH_MILLIS + LISTEN_AFTER_MILLIS);
       assertThat(started.millis()).as("and little else").isLessThan(LAUNCH_MILLIS + LISTEN_AFTER_MILLIS + 1_500);
     }
@@ -89,7 +94,7 @@ class StartupProbeTest {
   @Test
   void aRefusalByTheHostFilterIsNotAnAcceptedRequest() {
     int port = Replay.freePort();
-    try (StartupProbe.Started started = StartupProbe.start(() -> new Stub(port, true), port)) {
+    try (StartupProbe.Started started = StartupProbe.start(() -> new Stub(port, true))) {
       assertThat(started.millis()).isGreaterThanOrEqualTo(LAUNCH_MILLIS + LISTEN_AFTER_MILLIS);
     }
   }
@@ -99,6 +104,11 @@ class StartupProbeTest {
     int port = Replay.freePort();
     Replay.Running dead =
         new Replay.Running() {
+          @Override
+          public int port() {
+            return port;
+          }
+
           @Override
           public void requireAlive() {
             throw new AssertionError("exited");
@@ -112,6 +122,6 @@ class StartupProbeTest {
           @Override
           public void close() {}
         };
-    assertThatThrownBy(() -> StartupProbe.start(() -> dead, port)).isInstanceOf(AssertionError.class).hasMessageContaining("exited");
+    assertThatThrownBy(() -> StartupProbe.start(() -> dead)).isInstanceOf(AssertionError.class).hasMessageContaining("exited");
   }
 }

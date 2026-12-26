@@ -70,6 +70,8 @@ final class RawHttp {
     Map<String, String> all = new LinkedHashMap<>();
     all.put("Host", "127.0.0.1:" + port);
     all.put("Connection", "close");
+    // the bearer token of the service on this port, unless the request names its own (spec-kitty-events#434)
+    org.speckitty.missionstatus.testsupport.http.Bearer.header(port).ifPresent(value -> all.put("Authorization", value));
     headers.forEach((name, value) -> all.keySet().removeIf(existing -> existing.equalsIgnoreCase(name)));
     all.putAll(headers);
     StringBuilder text = new StringBuilder(method).append(' ').append(path).append(" HTTP/1.1\r\n");

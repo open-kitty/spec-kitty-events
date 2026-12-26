@@ -3,5 +3,6 @@ files:
   - MissionHistoryNotFound.yaml
   - PageCursorRefused.yaml
   - StreamRefused.yaml
+  - TokenInvalid.yaml
   - WorkPackageHistoryNotFound.yaml
   - WorkPackageHistoryUnreadable.yaml

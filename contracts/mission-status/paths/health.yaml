@@ -1,0 +1,19 @@
+get:
+  operationId: getHealth
+  summary: Report whether the service serves requests.
+  description: >-
+    Liveness for the launcher: ready or draining, and the instance id, as the write service reports
+    them (spec-kitty-events#434). It reads no ledger.
+  tags:
+    - Service
+  responses:
+    '200':
+      description: The health of the service.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/Health.yaml
+    '401':
+      $ref: ../responses/TokenInvalid.yaml
+    default:
+      $ref: ../../_shared/responses/Problem.yaml

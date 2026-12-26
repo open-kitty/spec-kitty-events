@@ -2,34 +2,61 @@ package org.speckitty.missionstatus.config;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
-/** Launches the application in a child JVM (the guards end the process with System.exit, which a test cannot take in-process). */
+/**
+ * Launches the application in a child JVM from the test classpath (the guards end the process with System.exit, which a test cannot take
+ * in-process), as core's launcher starts it: {@code serve --root <root> --state-dir <state>} (contracts/mission-status/LAUNCHER.md,
+ * spec-kitty-events#434). Spring properties reach it only as JVM system properties or environment variables: the command line is the
+ * launcher's.
+ */
 final class AppProcess {
+
+  static final JsonMapper JSON = JsonMapper.builder().build();
 
   record Result(boolean exited, int exitCode, String output, long millis) {}
 
   private AppProcess() {}
 
   static int freePort() {
-    try (ServerSocket socket = new ServerSocket(0)) {
+    try (java.net.ServerSocket socket = new java.net.ServerSocket(0)) {
       return socket.getLocalPort();
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
   }
 
+  /** The state directory the tests name: {@code <dir>/state/spec-kitty-read-service} (its parent created here, owner-only by default). */
+  static Path stateDirectory(Path dir) {
+    try {
+      return Files.createDirectories(dir.resolve("state")).resolve("spec-kitty-read-service");
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
+    }
+  }
+
+  /** {@code serve --root <root> --state-dir <state>} and {@code extra}. */
+  static List<String> serve(Path root, Path state, String... extra) {
+    List<String> arguments = new ArrayList<>(List.of("serve", "--root", root.toString(), "--state-dir", state.toString()));
+    arguments.addAll(List.of(extra));
+    return arguments;
+  }
+
   static Process launch(Path log, List<String> jvmArgs, List<String> appArgs) {
-    return launch(log, null, java.util.Map.of(), jvmArgs, appArgs);
+    return launch(log, null, Map.of(), jvmArgs, appArgs);
   }
 
   /** As {@link #launch(Path, List, List)}, in the working directory {@code cwd} (null: this process's) and with extra environment variables. */
-  static Process launch(Path log, Path cwd, java.util.Map<String, String> environment, List<String> jvmArgs, List<String> appArgs) {
+  static Process launch(Path log, Path cwd, Map<String, String> environment, List<String> jvmArgs, List<String> appArgs) {
     List<String> command = new ArrayList<>();
     command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
     command.addAll(jvmArgs);
@@ -64,5 +91,25 @@ final class AppProcess {
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
+  }
+
+  /** Polls for {@code <state>/endpoint.json} while the process lives, within {@code budget}; empty when it never appears. */
+  static Optional<JsonNode> awaitEndpoint(Process process, Path state, Duration budget) throws InterruptedException {
+    Path endpoint = state.resolve("endpoint.json");
+    long deadline = System.nanoTime() + budget.toNanos();
+    while (System.nanoTime() < deadline) {
+      if (Files.isRegularFile(endpoint)) {
+        try {
+          return Optional.of(JSON.readTree(Files.readAllBytes(endpoint)));
+        } catch (IOException | RuntimeException partial) {
+          // renamed into place atomically, so this is a race with a removal; try again
+        }
+      }
+      if (!process.isAlive()) {
+        return Optional.empty();
+      }
+      Thread.sleep(50);
+    }
+    return Optional.empty();
   }
 }

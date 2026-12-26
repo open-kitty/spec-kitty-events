@@ -5,17 +5,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * The service's own configuration keys. {@code mission-status.project-root} is required (the project-root guard refuses an unset or
- * non-directory value before the web server starts), {@code mission-status.port} (default 8787, 0 for an ephemeral port) feeds
- * {@code server.port} in the packaged defaults, and the stream keys are read by the wiring and by the events controller.
+ * The service's own tuning keys, packaged in {@code application.properties}: the stream knobs, read by the wiring and by the events
+ * controller. What the service serves and where it publishes itself are the launcher's flags ({@code serve --root --state-dir
+ * [--storage-dir] [--idle-timeout]}, spec-kitty-events#434), never configuration keys.
  *
- * @param projectRoot the project directory the service serves; the default storage directory is under it
- * @param storageDir the storage directory the ledgers are read from (key {@code mission-status.storage-dir}, optional): the write
- *     service's {@code --storage-dir}; without it, {@code <project root>/kitty-events}, the write service's default (spec-kitty-events#418)
  * @param stream the stream knobs
  */
 @ConfigurationProperties("mission-status")
-public record MissionStatusProperties(String projectRoot, String storageDir, @DefaultValue Stream stream) {
+public record MissionStatusProperties(@DefaultValue Stream stream) {
 
   /**
    * @param queueCapacity the capacity of each subscriber's queue (key {@code mission-status.stream.queue-capacity}, default 1024)

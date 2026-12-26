@@ -18,6 +18,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 import org.speckitty.missionstatus.config.MissionStatusApplication;
+import org.speckitty.missionstatus.testsupport.http.TestRuntime;
 import org.speckitty.missionstatus.testsupport.http.SpyQuery;
 import org.speckitty.missionstatus.testsupport.http.SseClient;
 
@@ -33,9 +34,12 @@ class NativeVirtualThreadProbeTest {
 
   private static final Path ROOT = NativeProject.create();
 
+  /** The launcher's runtime over the root (spec-kitty-events#434), installed before the context starts. */
+  private static TestRuntime runtime;
+
   @DynamicPropertySource
   static void project(DynamicPropertyRegistry registry) {
-    registry.add("mission-status.project-root", ROOT::toString);
+    runtime = TestRuntime.install(ROOT);
   }
 
   /** Wraps the service in the recording seam; the controllers receive the wrapper. */
@@ -62,10 +66,10 @@ class NativeVirtualThreadProbeTest {
     SpyQuery spy = (SpyQuery) query;
     java.net.http.HttpResponse<String> page =
         java.net.http.HttpClient.newHttpClient()
-            .send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/api/v1/missions")).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            .send(java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/api/v1/missions")).header("Authorization", "Bearer " + runtime.token()).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString());
     assertThat(page.statusCode()).isEqualTo(200);
 
-    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID)) {
+    try (SseClient client = SseClient.open(port, "/api/v1/events?missionId=" + NativeProject.MISSION_ID, "Authorization", "Bearer " + runtime.token())) {
       assertThat(client.status()).isEqualTo(200);
       long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
       while (spy.nextThreads().isEmpty() && System.nanoTime() < deadline) {

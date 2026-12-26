@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 import org.speckitty.missionstatus.config.MissionStatusApplication;
+import org.speckitty.missionstatus.testsupport.http.Bearer;
+import org.speckitty.missionstatus.testsupport.http.TestRuntime;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
@@ -22,7 +24,7 @@ class JvmReplayTest {
   void theJvmServiceServesTheGoldenRequestSetByteForByte() {
     SmokeRequests requests = SmokeRequests.load();
 
-    Replay.Outcome outcome = Replay.replayAll(requests, (root, port) -> new Jvm(root, port, -1, 0));
+    Replay.Outcome outcome = Replay.replayAll(requests, root -> new Jvm(root, -1, 0));
 
     Replay.requireCounts(outcome.exchanges().size(), outcome.bodies().size());
     Replay.requireFloors(requests, outcome.requestsPerStage());
@@ -46,10 +48,10 @@ class JvmReplayTest {
   @Test
   void aServiceThatStartsAChildProcessDuringTheReplayFailsTheReplay() {
     SmokeRequests requests = SmokeRequests.load();
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> Replay.replayAll(requests, (root, port) -> new Jvm(root, port, 0, 1)))
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> Replay.replayAll(requests, root -> new Jvm(root, 0, 1)))
         .isInstanceOf(AssertionError.class)
         .hasMessageContaining("must start no process");
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> Replay.replayAll(requests, (root, port) -> new Jvm(root, port, 1, 2)))
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> Replay.replayAll(requests, root -> new Jvm(root, 1, 2)))
         .isInstanceOf(AssertionError.class)
         .hasMessageContaining("must start no process");
   }
@@ -58,21 +60,31 @@ class JvmReplayTest {
   @Test
   void aChildThatWasThereBeforeTheReplayDoesNotFailTheReplay() {
     SmokeRequests requests = SmokeRequests.load();
-    Replay.Outcome outcome = Replay.replayAll(requests, (root, port) -> new Jvm(root, port, 1, 0));
+    Replay.Outcome outcome = Replay.replayAll(requests, root -> new Jvm(root, 1, 0));
     assertThat(outcome.childrenSamples()).as("the child count was sampled").isEqualTo(requests.groups().size());
   }
 
   private static final class Jvm implements Replay.Running {
+    private final TestRuntime runtime;
     private final ConfigurableApplicationContext context;
+    private final int port;
     private final long before;
     private final long added;
     private int samples;
 
     /** {@code before} children at the first count (negative: the platform cannot count); {@code added} more from the second count on (a process the replay started). */
-    Jvm(Path root, int port, long before, long added) {
+    Jvm(Path root, long before, long added) {
       this.before = before;
       this.added = added;
-      this.context = new SpringApplicationBuilder(MissionStatusApplication.class).run("--mission-status.project-root=" + root, "--mission-status.port=" + port);
+      this.runtime = TestRuntime.install(root);
+      this.context = new SpringApplicationBuilder(MissionStatusApplication.class).run();
+      this.port = Integer.parseInt(context.getEnvironment().getProperty("local.server.port"));
+      Bearer.register(port, runtime.token());
+    }
+
+    @Override
+    public int port() {
+      return port;
     }
 
     @Override
@@ -91,7 +103,12 @@ class JvmReplayTest {
 
     @Override
     public void close() {
-      context.close();
+      try {
+        context.close();
+      } finally {
+        Bearer.forget(port);
+        runtime.close();
+      }
     }
   }
 }

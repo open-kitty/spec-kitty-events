@@ -5,6 +5,30 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.1-SNAPSHOT
 
+### The write service's launcher contract (#434)
+
+By the Operator's ruling of 26 December 2026, "Mirror write launcher". Still within `1.0.1-SNAPSHOT`.
+**Intentional breaks:** every route now takes a bearer token, and the service is started only as the write
+service is; a client that sends no token gets `401`, and a launcher that passes the former keys gets exit 2.
+
+- **New [`LAUNCHER.md`](./LAUNCHER.md):** the read service is started with the write service's command line,
+  `serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]`, keeps a `binding.json`
+  (another root or storage directory exits 3, `STATE_DIR_ROOT_MISMATCH`), a single-instance lock and an
+  `endpoint.json` with the write service's keys and `contract` and `storage_dir`, binds an ephemeral port on
+  `127.0.0.1`, drains and exits after `POST /shutdown` or its idle timeout, and exits with the write service's
+  codes. Core names `<git common dir>/spec-kitty-read-service`, the sibling of the write service's state
+  directory, and passes both services the same storage directory. The keys `mission-status.project-root`,
+  `mission-status.storage-dir` and `mission-status.port` are removed, with no compatibility layer.
+- **Security scheme `readToken` (new, bearer), applied to every operation:** a request without the endpoint
+  file's token, on any path, is answered `401` with the shared Problem `token_invalid` and
+  `WWW-Authenticate: Bearer` (new response `TokenInvalid`, declared on every operation). The Host/Origin guard
+  still answers first.
+- **Service operations (new, tag `Service`), the write service's three:** `GET /handshake` (schema `Handshake`:
+  `protocolVersions`, `serviceVersion`, `instanceId`, `repositoryId`), `GET /health` (schema `Health`: `status`,
+  `instanceId`; `HealthStatus` is `ready` or `draining`) and `POST /shutdown` (`202`). Unlike the write
+  service's shutdown it takes no protocol header: the read routes have one major (`ProtocolVersion` 1), and no
+  header of their own.
+
 ### The Mission's own ledger: history and position (#402)
 
 By the Operator's rulings of 25 December 2026 for #402 (Events is a ledger: factual projections only).

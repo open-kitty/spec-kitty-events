@@ -27,7 +27,7 @@ import org.speckitty.missionstatus.build.NestedRootBuild;
 class ContractDriftNestedBuildTest {
 
   /** The library modules the root settings.gradle.kts includes (#6117 decision 12, #6192); a nested build needs each one's directory. */
-  private static final List<String> LIBRARY_MODULES = List.of("domain-model", "event-log");
+  private static final List<String> LIBRARY_MODULES = List.of("domain-model", "event-log", "launcher");
 
   private static final String CANNOT_FIND = "cannot find symbol";
 

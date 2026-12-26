@@ -130,5 +130,7 @@ get:
       $ref: ../responses/StreamRefused.yaml
     '422':
       $ref: ../responses/Events12Ledger.yaml
+    '401':
+      $ref: ../responses/TokenInvalid.yaml
     default:
       $ref: ../../_shared/responses/Problem.yaml

@@ -18,9 +18,9 @@ import org.speckitty.missionstatus.architecture.ArchitectureRules;
 
 /**
  * The recorder only sees reads that go through {@link AllowlistAccess}, so a direct {@code Files.readAllBytes} in the adapter would
- * pass the flow test (the reviewer's M21). This rule closes it: in the filesystem adapter's main code only the pass-through (and the
- * project-root check, a directory test) may touch {@code java.nio.file.Files}, {@code FileChannel} or a {@code java.io} file class;
- * everything else reads through the seam. It lives in the adapter's own test tree, beside what it guards.
+ * pass the flow test (the reviewer's M21). This rule closes it: in the filesystem adapter's main code only the pass-through may touch
+ * {@code java.nio.file.Files}, {@code FileChannel} or a {@code java.io} file class; everything else reads through the seam. (The
+ * launcher's own files, the state directory, its lock, binding and endpoint file, are the shared service-launcher's: spec-kitty-events#434.) It lives in the adapter's own test tree, beside what it guards.
  */
 class FilesystemMissionEventSourceFileApiTest {
 
@@ -40,7 +40,7 @@ class FilesystemMissionEventSourceFileApiTest {
   private static final DescribedPredicate<JavaClass> RAW_FILE_API = DescribedPredicate.describe("a raw file API (Files, FileChannel, java.io file classes)", c -> RAW_FILE_CLASSES.contains(c.getName()));
 
   private static final DescribedPredicate<JavaClass> MAY_USE_RAW_FILE_API =
-      DescribedPredicate.describe("AllowlistPassThrough or ProjectRootCheck", c -> c.getName().matches(".*\\.(AllowlistPassThrough|ProjectRootCheck)(\\$.*)?"));
+      DescribedPredicate.describe("AllowlistPassThrough", c -> c.getName().matches(".*\\.AllowlistPassThrough(\\$.*)?"));
 
   static ArchRule rule() {
     return noClasses()
@@ -49,7 +49,7 @@ class FilesystemMissionEventSourceFileApiTest {
         .and(DescribedPredicate.not(MAY_USE_RAW_FILE_API))
         .should()
         .dependOnClassesThat(RAW_FILE_API)
-        .as("F6: in adapter.out.filesystem only AllowlistPassThrough and ProjectRootCheck use Files, FileChannel or java.io file classes; the rest reads through AllowlistAccess");
+        .as("F6: in adapter.out.filesystem only AllowlistPassThrough uses Files, FileChannel or java.io file classes; the rest reads through AllowlistAccess");
   }
 
   /** A class that bypasses the seam, the shape of M21. Test code, so the production import below never sees it. */
@@ -60,7 +60,7 @@ class FilesystemMissionEventSourceFileApiTest {
   }
 
   @Test
-  void onlyThePassThroughAndTheRootCheckTouchTheRawFileApis() {
+  void onlyThePassThroughTouchesTheRawFileApis() {
     JavaClasses production = ArchitectureRules.mainClasses();
     assertThat(production.stream().filter(c -> c.getPackageName().startsWith(ArchitectureRules.ROOT + ".adapter.out.filesystem")).count()).as("the rule sees the adapter").isGreaterThan(10);
     rule().check(production);

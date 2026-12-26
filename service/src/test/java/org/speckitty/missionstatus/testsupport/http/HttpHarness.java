@@ -42,11 +42,13 @@ public final class HttpHarness implements AutoCloseable {
   private final ConfigurableApplicationContext context;
   private final int port;
   private final FixtureHandles handles;
+  private final TestRuntime runtime;
 
-  private HttpHarness(ConfigurableApplicationContext context, int port, FixtureHandles handles) {
+  private HttpHarness(ConfigurableApplicationContext context, int port, FixtureHandles handles, TestRuntime runtime) {
     this.context = context;
     this.port = port;
     this.handles = handles;
+    this.runtime = runtime;
   }
 
   /** Starts the production application over the fixture; its query is the fixture's own. */
@@ -66,8 +68,10 @@ public final class HttpHarness implements AutoCloseable {
   }
 
   private static HttpHarness run(Path root, FixtureHandles handles, MissionStatusQuery override, String... properties) {
-    List<String> all = new ArrayList<>(List.of("server.port=0", "mission-status.project-root=" + root));
+    List<String> all = new ArrayList<>(List.of("server.port=0"));
     all.addAll(List.of(properties));
+    // the launcher's runtime over the root (spec-kitty-events#434): its own state directory, lock and token
+    TestRuntime runtime = TestRuntime.install(root);
     SpringApplicationBuilder builder = new SpringApplicationBuilder(MissionStatusApplication.class).web(org.springframework.boot.WebApplicationType.SERVLET);
     if (override != null) {
       builder.initializers(
@@ -75,9 +79,16 @@ public final class HttpHarness implements AutoCloseable {
               ((GenericApplicationContext) context).registerBean("fixtureQuery", MissionStatusQuery.class, () -> override, definition -> definition.setPrimary(true)));
     }
     // command-line arguments: the highest precedence, so a test key wins over the packaged application.properties
-    ConfigurableApplicationContext context = builder.run(arguments(all));
+    ConfigurableApplicationContext context;
+    try {
+      context = builder.run(arguments(all));
+    } catch (RuntimeException failure) {
+      runtime.close();
+      throw failure;
+    }
     int port = Integer.parseInt(context.getEnvironment().getProperty("local.server.port"));
-    return new HttpHarness(context, port, handles);
+    Bearer.register(port, runtime.token());
+    return new HttpHarness(context, port, handles, runtime);
   }
 
   /** The properties as command-line arguments; a key given twice keeps its last value (repeated arguments would be merged into a list). */
@@ -112,6 +123,16 @@ public final class HttpHarness implements AutoCloseable {
     return context;
   }
 
+  /** The runtime the server was started with: its state directory, its token and the exits it recorded. */
+  public TestRuntime runtime() {
+    return runtime;
+  }
+
+  /** The bearer token of the server, as its endpoint file publishes it. */
+  public String token() {
+    return runtime.token();
+  }
+
   public Response get(String pathAndQuery) {
     return get(pathAndQuery, null);
   }
@@ -122,6 +143,7 @@ public final class HttpHarness implements AutoCloseable {
       if (accept != null) {
         request.header("Accept", accept);
       }
+      request.header("Authorization", "Bearer " + runtime.token());
       HttpResponse<byte[]> response = CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
       return new Response(response.statusCode(), response.headers(), response.body());
     } catch (IOException failure) {
@@ -139,6 +161,11 @@ public final class HttpHarness implements AutoCloseable {
 
   @Override
   public void close() {
-    context.close();
+    try {
+      context.close();
+    } finally {
+      Bearer.forget(port);
+      runtime.close();
+    }
   }
 }
