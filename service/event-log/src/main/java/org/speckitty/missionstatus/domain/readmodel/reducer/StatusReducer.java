@@ -83,11 +83,16 @@ public final class StatusReducer {
    * Why the log cannot be reduced, in the package's precedence ({@code parse_diary}): the first malformed line that is not an Events 12 row
    * raises at once ({@code DiaryError}), whatever comes before it; only a log with no such line is refused as an Events 12 log, named by its
    * first row without a {@code definition} ({@code Events12LogError}, raised after every row is read). Empty when the log can be reduced.
-   * Blank, Mission-level and recorded rows never decide.
+   * Blank, flat Mission-level and recorded rows never decide; a stored Mission-level row (#436) is an unusable row here.
    */
   public static Optional<UnreducibleLedgerException> refusal(List<LedgerLine> lines) {
     UnreducibleLedgerException events12 = null;
     for (LedgerLine line : lines) {
+      // a stored Mission-level row (#436) is a row of the Mission's own ledger, never of this one: the write service refuses such a
+      // work-package ledger as unreadable too (its WriteFold reads stored rows of a known kind only)
+      if (line.kind() instanceof LineKind.Mission mission && mission.event().canonical() != null) {
+        return Optional.of(new UnreducibleLedgerException(line.lineNumber(), MalformedReason.UNUSABLE_ROW));
+      }
       if (line.kind() instanceof LineKind.Malformed malformed) {
         if (malformed.reason() != MalformedReason.EVENTS_12) {
           return Optional.of(new UnreducibleLedgerException(line.lineNumber(), malformed.reason()));
