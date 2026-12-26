@@ -8,7 +8,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 // One resident process per git common dir, started by core's launcher as `command-cli serve --git-common-dir <abs>
 // [--idle-timeout <s>]` (contracts/mission-write/LAUNCHER.md). It shares the read service's stack (core ADR 2026-10-27-1:
 // Spring Boot with AOT, GraalVM native through the Spring Boot plugin, the guard copied with its tests) and its test partition:
-//   Tags:   native        runs on the JVM in `test` AND natively through nativeTest (list written by nativeTagJvmTest)
+//   Tags:   native        runs on the JVM in `test` AND natively through nativeTest (list written by nativeTagJvmTest); the
+//                         launcher's tests tagged native (service-launcher, #434) run on the JVM in its own `test` and here natively
 //           native-binary needs a built binary (NativeSmokeTest): only nativeSmoke runs it
 //           process       starts the boot jar as a child process (processTest); never part of `test`
 //   `check` depends on nativeTagJvmTest, processTest and the JaCoCo rules; it never runs the binary tests.
@@ -45,6 +46,19 @@ dependencies {
     testImplementation(libs.json.schema.validator)
     testImplementation(testFixtures(project(":event-log")))
     testRuntimeOnly(libs.junit.platform.launcher)
+    // The launcher's tests tagged @Tag("native"), compiled once in :service-launcher: on the test runtime classpath they are in this
+    // module's native test image; nativeTagJvmTest scans them (launcherNativeTests below). This module's `test` does not (#434).
+    testRuntimeOnly(project(path = ":service-launcher", configuration = "nativeTestClasses"))
+}
+
+val launcherNativeTests: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    description = "The compiled test classes of :service-launcher, whose @Tag(\"native\") tests run in this module's native test image."
+}
+
+dependencies {
+    launcherNativeTests(project(path = ":service-launcher", configuration = "nativeTestClasses"))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -128,11 +142,12 @@ tasks.named<Test>("test") {
 
 val nativeTestListDirectory = layout.buildDirectory.dir("test-results/nativeTagJvmTest/testlist")
 
-// The JVM twin of the native test run (see service/build.gradle.kts): @Tag("native") classes, writing the unique-id list.
+// The JVM twin of the native test run (see service/build.gradle.kts): @Tag("native") classes, writing the unique-id list. It scans this
+// module's test classes and the launcher's (#434), so the native test binary runs both: the launcher's code is this binary's too.
 val nativeTagJvmTest = tasks.register<Test>("nativeTagJvmTest") {
     group = "verification"
     description = "Runs the @Tag(\"native\") tests on the JVM and writes the unique-id list the native test binary executes."
-    testClassesDirs = testSourceSet.get().output.classesDirs
+    testClassesDirs = testSourceSet.get().output.classesDirs + launcherNativeTests
     classpath = testSourceSet.get().runtimeClasspath
     useJUnitPlatform {
         includeTags("native")

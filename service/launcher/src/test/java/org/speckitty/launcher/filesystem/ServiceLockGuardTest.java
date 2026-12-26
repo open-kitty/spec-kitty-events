@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
  * across another path to the same directory, and the lock across processes, are {@link ServiceLockTest}'s (they need a second process to
  * see that the OS lock survived).
  */
+@Tag("native")
 class ServiceLockGuardTest {
 
   @TempDir Path base;

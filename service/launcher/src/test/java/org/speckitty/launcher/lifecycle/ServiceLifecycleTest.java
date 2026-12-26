@@ -11,6 +11,7 @@ import java.time.ZoneOffset;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.speckitty.launcher.domain.InstanceId;
 import org.speckitty.launcher.domain.RepositoryId;
@@ -20,6 +21,7 @@ import org.speckitty.launcher.domain.ServiceState;
  * The life of a service instance (both services, spec-kitty-events#434): drain once, wait for the requests in flight, stop once; the idle
  * exit; an open event stream keeps the service from going idle but does not hold the drain.
  */
+@Tag("native")
 class ServiceLifecycleTest {
 
   /** A clock the test moves by hand. */

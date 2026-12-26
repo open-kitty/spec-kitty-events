@@ -72,6 +72,48 @@ class NativeSmokeTest {
     }
   }
 
+  /**
+   * The launcher's file safety, single instance and binding in the built binary (contracts/mission-write/LAUNCHER.md; the launcher's unit
+   * tests run in this module's native test image too, #434): the state directory the binary creates is owner-only (0700, or an ACL
+   * granting its owner alone on Windows) and so is its endpoint file (0600); a second start on the held state directory exits 0 and leaves
+   * the endpoint file alone; a start with another root on the bound state directory exits 3 with {@code STATE_DIR_ROOT_MISMATCH}.
+   */
+  @Test
+  void theNativeBinaryKeepsItsFilesOwnerOnlyAndRefusesASecondInstanceAndAnotherRoot() throws Exception {
+    assertThat(System.getProperty("nativeBinary")).as("run through nativeSmoke -PnativeBinary=<path>").isNotBlank();
+    Path state = ServiceProcess.stateDirectory(repository);
+    Path other = Files.createDirectory(repository.resolve("other-root"));
+    List<String> serve = new ArrayList<>(ServiceProcess.argvPrefix());
+    serve.add("serve");
+    serve.addAll(ServiceProcess.serveFlags(repository));
+    // the state directory is absent: the binary creates it, owner-only
+    try (ServiceProcess service = ServiceProcess.start(repository, serve)) {
+      JsonNode endpoint = LauncherContractProcessTest.assertReady(service);
+      OwnerOnlyAssert.directory(state);
+      OwnerOnlyAssert.file(service.endpointFile());
+      String published = Files.readString(service.endpointFile());
+
+      try (ServiceProcess second = ServiceProcess.launch(repository)) {
+        assertThat(second.awaitExit(Duration.ofSeconds(15))).as("a second instance on the held state directory").isTrue();
+        assertThat(second.process.exitValue()).isZero();
+      }
+      assertThat(Files.readString(service.endpointFile())).as("the running instance's endpoint file is untouched").isEqualTo(published);
+
+      List<String> otherRoot = new ArrayList<>(ServiceProcess.argvPrefix());
+      otherRoot.addAll(List.of("serve", "--root", other.toAbsolutePath().toString(), "--state-dir", state.toAbsolutePath().toString()));
+      try (ServiceProcess mismatch = ServiceProcess.start(repository, otherRoot)) {
+        assertThat(mismatch.awaitExit(Duration.ofSeconds(15))).as("another root on the bound state directory").isTrue();
+        assertThat(mismatch.process.exitValue()).isEqualTo(3);
+      }
+      assertThat(service.log()).contains("STATE_DIR_ROOT_MISMATCH");
+      assertThat(Files.readString(service.endpointFile())).isEqualTo(published);
+
+      assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
+      assertThat(service.awaitExit(Duration.ofSeconds(10))).isTrue();
+      assertThat(service.process.exitValue()).isZero();
+    }
+  }
+
   private static void assertHandshakeAndHealthLatency(JsonNode endpoint) {
     List<Long> nanos = new ArrayList<>();
     for (int i = 0; i < 50; i++) {

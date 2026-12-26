@@ -48,6 +48,61 @@ class NativeSmokeTest {
   }
 
   /**
+   * The launcher's file safety, single instance and binding in the built binary (contracts/mission-status/LAUNCHER.md; the launcher's unit
+   * tests run in command-cli's native test image, #434): the state directory the binary creates is owner-only (0700, or an ACL granting
+   * its owner alone on Windows) and so is its endpoint file (0600); a second start on the held state directory exits 0 and leaves the
+   * endpoint file alone; a start with another root on the bound state directory exits 3 with {@code STATE_DIR_ROOT_MISMATCH}.
+   */
+  @Test
+  void theBuiltBinaryKeepsItsFilesOwnerOnlyAndRefusesASecondInstanceAndAnotherRoot() throws Exception {
+    String binary = System.getProperty("nativeBinary");
+    assertThat(binary).as("the nativeBinary system property (-PnativeBinary)").isNotBlank();
+    Path base = Files.createTempDirectory("mission-status-smoke-launcher-");
+    Path root = Files.createDirectory(base.resolve("repo"));
+    Path other = Files.createDirectory(base.resolve("other"));
+    try (BinaryProcess service = new BinaryProcess(Path.of(binary), root)) {
+      Path endpoint = service.state().resolve("endpoint.json");
+      long deadline = System.nanoTime() + java.time.Duration.ofSeconds(30).toNanos();
+      while (service.port() < 0 && System.nanoTime() < deadline) {
+        service.requireAlive();
+        Thread.sleep(20);
+      }
+      assertThat(service.port()).as("the endpoint file within 30 s").isPositive();
+      OwnerOnlyAssert.directory(service.state());
+      OwnerOnlyAssert.file(endpoint);
+      String published = Files.readString(endpoint);
+
+      Exited second = run(binary, base.resolve("second.log"), "serve", "--root", root.toString(), "--state-dir", service.state().toString());
+      assertThat(second.exitCode()).as("a second instance on the held state directory; " + second.output()).isZero();
+      assertThat(Files.readString(endpoint)).as("the running instance's endpoint file is untouched").isEqualTo(published);
+
+      Exited mismatch = run(binary, base.resolve("mismatch.log"), "serve", "--root", other.toString(), "--state-dir", service.state().toString());
+      assertThat(mismatch.exitCode()).as("another root on the bound state directory; " + mismatch.output()).isEqualTo(3);
+      assertThat(mismatch.output()).contains("STATE_DIR_ROOT_MISMATCH");
+      assertThat(Files.readString(endpoint)).isEqualTo(published);
+      service.requireAlive();
+    } finally {
+      try (java.util.stream.Stream<Path> files = Files.walk(base)) {
+        files.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+      }
+    }
+  }
+
+  /** A start that exits by itself: its exit code and output. */
+  private record Exited(int exitCode, String output) {}
+
+  private static Exited run(String binary, Path log, String... arguments) throws IOException, InterruptedException {
+    List<String> command = new java.util.ArrayList<>(List.of(binary));
+    command.addAll(List.of(arguments));
+    Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+    if (!process.waitFor(60, TimeUnit.SECONDS)) {
+      process.destroyForcibly();
+      throw new AssertionError("a refused start did not exit within 60 s");
+    }
+    return new Exited(process.exitValue(), Files.readString(log, StandardCharsets.UTF_8));
+  }
+
+  /**
    * The binary as a child process, started as core's launcher starts it (contracts/mission-status/LAUNCHER.md, spec-kitty-events#434):
    * {@code serve --root <project root> --state-dir <a temporary state directory>}. Its port and token are read from the endpoint file it
    * publishes once bound. Output goes to a log file that is only ever shown path-free, after a failure.
@@ -91,6 +146,11 @@ class NativeSmokeTest {
         }
       }
       return port;
+    }
+
+    /** The state directory the binary was started with (it creates it). */
+    Path state() {
+      return state;
     }
 
     /** The operating-system process id, for the thread and resident-set reads of the performance probe. */

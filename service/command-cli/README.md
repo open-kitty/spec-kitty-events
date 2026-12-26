@@ -478,8 +478,8 @@ launches it today.
 |---|---|
 | `./gradlew :command-cli:check` | the JVM tests, the `@Tag("native")` twin run, the launcher-contract process tests against the boot jar, and the JaCoCo gates |
 | `./gradlew :service-launcher:check` | the shared launcher's unit tests (options, state directory, binding, lock, endpoint file, lifecycle, exit codes), its boundary rules and its JaCoCo gates |
-| `./gradlew :command-cli:nativeCompile :command-cli:nativeTest` | the native image and the tagged tests in it (GraalVM 25 as `JAVA_HOME`) |
-| `./gradlew :command-cli:nativeSmoke -PnativeBinary=<path>` | the launcher contract against a built binary |
+| `./gradlew :command-cli:nativeCompile :command-cli:nativeTest` | the native image and the tagged tests in it, the shared launcher's tagged tests included (GraalVM 25 as `JAVA_HOME`) |
+| `./gradlew :command-cli:nativeSmoke -PnativeBinary=<path>` | the launcher contract against a built binary: readiness, the owner-only state directory and endpoint file, a held lock (exit 0), another root (exit 3), a locked write, the shutdown |
 | `./gradlew :command-cli:benchmarkTest` | NFR-001: 50 acknowledged units against a Mission log holding exactly 10,000 rows |
 
 Add `-PreleaseVersion=<ver>` to set the version the handshake reports. The `service.yml` legs

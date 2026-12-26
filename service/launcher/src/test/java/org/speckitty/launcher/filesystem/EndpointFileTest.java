@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.launcher.domain.InstanceId;
@@ -27,6 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
  * directory, at most 64 KiB, an object whose fields have the types and values below. Each rule is asserted here, in Java, against the
  * file the service publishes.
  */
+@Tag("native")
 class EndpointFileTest {
 
   @TempDir Path gcd;

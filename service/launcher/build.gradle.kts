@@ -42,6 +42,22 @@ tasks.named<Test>("test") {
     finalizedBy("jacocoTestReport")
 }
 
+// The launcher's own test classes, for command-cli's native test image (#434): the classes tagged @Tag("native") ran inside that image
+// before they moved here, and still do. command-cli runs them on the JVM in nativeTagJvmTest, which writes the list its native test binary
+// executes, and compiles them into that binary; this module has no native image of its own. One copy of each test: this module's `test`
+// runs them all on the JVM, and command-cli's `test` does not scan them.
+val nativeTestClasses by configurations.creating {
+    isCanBeConsumed = true
+    isCanBeResolved = false
+    description = "This module's compiled test classes, which command-cli's nativeTagJvmTest and native test image run."
+}
+
+artifacts {
+    add(nativeTestClasses.name, sourceSets.test.get().java.destinationDirectory) {
+        builtBy(tasks.named("compileTestJava"))
+    }
+}
+
 // JaCoCo: the rules command-cli held these classes to before they moved here (domain and lifecycle), with their scope floor.
 tasks.named<JacocoReport>("jacocoTestReport") {
     dependsOn(tasks.test)

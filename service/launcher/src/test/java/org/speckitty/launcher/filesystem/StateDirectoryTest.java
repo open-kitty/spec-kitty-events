@@ -8,10 +8,12 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** The state directory core's launcher and endpoint reader expect: a real directory, owner-only (core ADR 2026-10-27-1 D-2). */
+@Tag("native")
 class StateDirectoryTest {
 
   @TempDir Path gcd;

@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.launcher.domain.RepositoryId;
 
 /** The root's identity is {@code sha256(root.resolve().as_posix())}, the digest a Python launcher computes (#404: of the root, no longer the git common dir). */
+@Tag("native")
 class RepositoryIdentityTest {
 
   @TempDir Path root;
