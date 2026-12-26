@@ -1,0 +1,1720 @@
+{
+  "checks": {
+    "1. the evidence-review Mission is recorded from MissionCreated to MissionRunCompleted, every write as expected": true,
+    "2. each recorded row is the row sent, plus its event_id and idempotency_key": true,
+    "2. each served row is the ledger's row as recorded": true,
+    "2. every row carries the ULID mission_id and the definition reference": true,
+    "2. missionPosition is null, then at each step in turn, then ended from report": true,
+    "2. no status ledger was created for the Mission without work packages": true,
+    "2. the artifact-phase row SpecifyStarted is in the history": true,
+    "2. the ended position names the row that set it": true,
+    "2. the history serves every row, in ledger order, with the minted ids": true,
+    "2. the overview serves no work package and no derived status": true,
+    "2. the service minted every id, distinct and increasing in append order": true,
+    "3. a fresh checkout on the same storage serves the same history and position": true,
+    "3. the fresh checkout lists all three Missions, the one without work packages included": true,
+    "4. a second performer's move from the left step is 409 stale_from_step": true,
+    "4. the position after the refusal is still report": true,
+    "4. the refused write left the ledger's bytes unchanged": true,
+    "5. the back-edge report -> gather is recorded and the position is gather": true,
+    "6. the marker definition is accepted and its label stored and served as written": true,
+    "7. a retry under its Idempotency-Key answers the first ack, replayed, nothing appended": true,
+    "7. the key reused for other rows is 422 IDEMPOTENCY_KEY_REUSED, nothing appended": true,
+    "8. every work package done, missionPosition unchanged": true,
+    "8. the work-package writes left the Mission ledger's bytes unchanged": true,
+    "8. work-package rows are in status.events.jsonl only, Mission rows in mission.events.jsonl only": true
+  },
+  "evidence_review_history": {
+    "missionId": "01KTE5R3V1EWEV1DENCE0000A1",
+    "records": [
+      {
+        "at": "2026-12-26T00:00:00+00:00",
+        "eventId": "01MAQZQ3C64VBNKFVC2K6W6KNC",
+        "eventType": "MissionCreated",
+        "row": {
+          "aggregate_id": "01KTE5R3V1EWEV1DENCE0000A1",
+          "aggregate_type": "Mission",
+          "event_id": "01MAQZQ3C64VBNKFVC2K6W6KNC",
+          "event_type": "MissionCreated",
+          "idempotency_key": "ev-1",
+          "payload": {
+            "actor": "claude",
+            "created_at": "2026-12-26T00:00:00+00:00",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "friendly_name": "Evidence review",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_number": null,
+            "mission_slug": "evidence-review",
+            "mission_type": "evidence-review",
+            "purpose_context": "An undertaking without work packages.",
+            "purpose_tldr": "Review the evidence for a claim.",
+            "target_branch": "main",
+            "wp_count": 0
+          },
+          "project_slug": null,
+          "project_uuid": null,
+          "schema_version": "5.0.0",
+          "timestamp": "2026-12-26T00:00:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:01:00+00:00",
+        "eventId": "01MAQZQ3EAM4HBQVTF7WVEVC3K",
+        "eventType": "MissionRunStarted",
+        "row": {
+          "event_id": "01MAQZQ3EAM4HBQVTF7WVEVC3K",
+          "event_type": "MissionRunStarted",
+          "idempotency_key": "ev-2",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "mission_type": "evidence-review",
+            "run_id": "01KTE5R3V1EWRVN00000000001"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:01:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:01:00+00:00",
+        "eventId": "01MAQZQ3EB72GA3QVHG3BW28VK",
+        "eventType": "NextStepIssued",
+        "row": {
+          "event_id": "01MAQZQ3EB72GA3QVHG3BW28VK",
+          "event_type": "NextStepIssued",
+          "idempotency_key": "ev-2",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "event": "start",
+            "from_step": null,
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "assess"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:01:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:02:00+00:00",
+        "eventId": "01MAQZQ3F13M21HKF5WVTBR7CV",
+        "eventType": "SpecifyStarted",
+        "row": {
+          "aggregate_id": "01KTE5R3V1EWEV1DENCE0000A1",
+          "aggregate_type": "Mission",
+          "event_id": "01MAQZQ3F13M21HKF5WVTBR7CV",
+          "event_type": "SpecifyStarted",
+          "idempotency_key": "ev-3",
+          "payload": {
+            "actor": "claude",
+            "artifact_path": "evidence/assessment.md",
+            "at": "2026-12-26T00:02:00+00:00",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_number": null,
+            "mission_slug": "evidence-review"
+          },
+          "project_slug": null,
+          "project_uuid": null,
+          "schema_version": "5.0.0",
+          "timestamp": "2026-12-26T00:02:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:03:00+00:00",
+        "eventId": "01MAQZQ3FEQW021AV3XENFECSK",
+        "eventType": "DecisionInputRequested",
+        "row": {
+          "event_id": "01MAQZQ3FEQW021AV3XENFECSK",
+          "event_type": "DecisionInputRequested",
+          "idempotency_key": "ev-4",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "decision_id": "proceed-assess",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "input_key": "proceed",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "options": [
+              "yes",
+              "no"
+            ],
+            "question": "Is assess complete?",
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "assess"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:03:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:04:00+00:00",
+        "eventId": "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
+        "eventType": "DecisionInputAnswered",
+        "row": {
+          "event_id": "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
+          "event_type": "DecisionInputAnswered",
+          "idempotency_key": "ev-5",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "answer": "yes",
+            "decision_id": "proceed-assess",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:04:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:04:00+00:00",
+        "eventId": "01MAQZQ3FQXFWCHACHW9HWGRSN",
+        "eventType": "NextStepAutoCompleted",
+        "row": {
+          "event_id": "01MAQZQ3FQXFWCHACHW9HWGRSN",
+          "event_type": "NextStepAutoCompleted",
+          "idempotency_key": "ev-5",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "result": "success",
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "assess"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:04:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:04:00+00:00",
+        "eventId": "01MAQZQ3FQXZ4DJXYSBM9S7FCH",
+        "eventType": "NextStepIssued",
+        "row": {
+          "event_id": "01MAQZQ3FQXZ4DJXYSBM9S7FCH",
+          "event_type": "NextStepIssued",
+          "idempotency_key": "ev-5",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "event": "next",
+            "from_step": "assess",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "gather"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:04:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:06:00+00:00",
+        "eventId": "01MAQZQ5Z46RCG42HWJWS7MG5F",
+        "eventType": "DecisionInputRequested",
+        "row": {
+          "event_id": "01MAQZQ5Z46RCG42HWJWS7MG5F",
+          "event_type": "DecisionInputRequested",
+          "idempotency_key": "ev-6",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "decision_id": "proceed-gather",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "input_key": "proceed",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "options": [
+              "yes",
+              "no"
+            ],
+            "question": "Is gather complete?",
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "gather"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:06:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:07:00+00:00",
+        "eventId": "01MAQZQ5ZEBWZX7HKQ34CQDYKV",
+        "eventType": "DecisionInputAnswered",
+        "row": {
+          "event_id": "01MAQZQ5ZEBWZX7HKQ34CQDYKV",
+          "event_type": "DecisionInputAnswered",
+          "idempotency_key": "ev-7",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "answer": "yes",
+            "decision_id": "proceed-gather",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:07:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:07:00+00:00",
+        "eventId": "01MAQZQ5ZEBWZX7HKQ34CQDYKW",
+        "eventType": "NextStepAutoCompleted",
+        "row": {
+          "event_id": "01MAQZQ5ZEBWZX7HKQ34CQDYKW",
+          "event_type": "NextStepAutoCompleted",
+          "idempotency_key": "ev-7",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "result": "success",
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "gather"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:07:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:07:00+00:00",
+        "eventId": "01MAQZQ5ZEFYXMCRYJTP6J5M0H",
+        "eventType": "NextStepIssued",
+        "row": {
+          "event_id": "01MAQZQ5ZEFYXMCRYJTP6J5M0H",
+          "event_type": "NextStepIssued",
+          "idempotency_key": "ev-7",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "event": "next",
+            "from_step": "gather",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "report"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:07:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:09:00+00:00",
+        "eventId": "01MAQZQ66FAZDJS86NXV48R7VE",
+        "eventType": "DecisionInputAnswered",
+        "row": {
+          "event_id": "01MAQZQ66FAZDJS86NXV48R7VE",
+          "event_type": "DecisionInputAnswered",
+          "idempotency_key": "ev-b-2",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "answer": "yes",
+            "decision_id": "proceed-report",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:09:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:09:00+00:00",
+        "eventId": "01MAQZQ66FAZDJS86NXV48R7VF",
+        "eventType": "NextStepAutoCompleted",
+        "row": {
+          "event_id": "01MAQZQ66FAZDJS86NXV48R7VF",
+          "event_type": "NextStepAutoCompleted",
+          "idempotency_key": "ev-b-2",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "result": "success",
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "report"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:09:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:09:00+00:00",
+        "eventId": "01MAQZQ66FGQ8H5SEYYWWQ1MW3",
+        "eventType": "NextStepIssued",
+        "row": {
+          "event_id": "01MAQZQ66FGQ8H5SEYYWWQ1MW3",
+          "event_type": "NextStepIssued",
+          "idempotency_key": "ev-b-2",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "event": "revise",
+            "from_step": "report",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "gather"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:09:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:10:00+00:00",
+        "eventId": "01MAQZQ67445WPD4Q49BGE8QBC",
+        "eventType": "DecisionInputAnswered",
+        "row": {
+          "event_id": "01MAQZQ67445WPD4Q49BGE8QBC",
+          "event_type": "DecisionInputAnswered",
+          "idempotency_key": "ev-8",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "answer": "yes",
+            "decision_id": "proceed-gather",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:10:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:10:00+00:00",
+        "eventId": "01MAQZQ675RF40V4Y01QS5HFNG",
+        "eventType": "NextStepAutoCompleted",
+        "row": {
+          "event_id": "01MAQZQ675RF40V4Y01QS5HFNG",
+          "event_type": "NextStepAutoCompleted",
+          "idempotency_key": "ev-8",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "result": "success",
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "gather"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:10:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:10:00+00:00",
+        "eventId": "01MAQZQ675RF40V4Y01QS5HFNH",
+        "eventType": "NextStepIssued",
+        "row": {
+          "event_id": "01MAQZQ675RF40V4Y01QS5HFNH",
+          "event_type": "NextStepIssued",
+          "idempotency_key": "ev-8",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "agent_id": "agent-1",
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "event": "next",
+            "from_step": "gather",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "run_id": "01KTE5R3V1EWRVN00000000001",
+            "step_id": "report"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:10:00+00:00"
+        }
+      },
+      {
+        "at": "2026-12-26T00:11:00+00:00",
+        "eventId": "01MAQZQ67KAWEGCZPZZ0EQDH4M",
+        "eventType": "MissionRunCompleted",
+        "row": {
+          "event_id": "01MAQZQ67KAWEGCZPZZ0EQDH4M",
+          "event_type": "MissionRunCompleted",
+          "idempotency_key": "ev-9",
+          "payload": {
+            "actor": {
+              "actor_id": "agent-1",
+              "actor_type": "llm",
+              "display_name": "Agent 1",
+              "model": null,
+              "provider": null,
+              "tool": null
+            },
+            "definition": {
+              "definition_ref": "evidence-review",
+              "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+            },
+            "event": "next",
+            "from_step": "report",
+            "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+            "mission_slug": null,
+            "mission_type": "evidence-review",
+            "run_id": "01KTE5R3V1EWRVN00000000001"
+          },
+          "row_version": 1,
+          "timestamp": "2026-12-26T00:11:00+00:00"
+        }
+      }
+    ]
+  },
+  "evidence_review_ledger": [
+    {
+      "aggregate_id": "01KTE5R3V1EWEV1DENCE0000A1",
+      "aggregate_type": "Mission",
+      "event_id": "01MAQZQ3C64VBNKFVC2K6W6KNC",
+      "event_type": "MissionCreated",
+      "idempotency_key": "ev-1",
+      "payload": {
+        "actor": "claude",
+        "created_at": "2026-12-26T00:00:00+00:00",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "friendly_name": "Evidence review",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_number": null,
+        "mission_slug": "evidence-review",
+        "mission_type": "evidence-review",
+        "purpose_context": "An undertaking without work packages.",
+        "purpose_tldr": "Review the evidence for a claim.",
+        "target_branch": "main",
+        "wp_count": 0
+      },
+      "project_slug": null,
+      "project_uuid": null,
+      "schema_version": "5.0.0",
+      "timestamp": "2026-12-26T00:00:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ3EAM4HBQVTF7WVEVC3K",
+      "event_type": "MissionRunStarted",
+      "idempotency_key": "ev-2",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "mission_type": "evidence-review",
+        "run_id": "01KTE5R3V1EWRVN00000000001"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:01:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ3EB72GA3QVHG3BW28VK",
+      "event_type": "NextStepIssued",
+      "idempotency_key": "ev-2",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "event": "start",
+        "from_step": null,
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "assess"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:01:00+00:00"
+    },
+    {
+      "aggregate_id": "01KTE5R3V1EWEV1DENCE0000A1",
+      "aggregate_type": "Mission",
+      "event_id": "01MAQZQ3F13M21HKF5WVTBR7CV",
+      "event_type": "SpecifyStarted",
+      "idempotency_key": "ev-3",
+      "payload": {
+        "actor": "claude",
+        "artifact_path": "evidence/assessment.md",
+        "at": "2026-12-26T00:02:00+00:00",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_number": null,
+        "mission_slug": "evidence-review"
+      },
+      "project_slug": null,
+      "project_uuid": null,
+      "schema_version": "5.0.0",
+      "timestamp": "2026-12-26T00:02:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ3FEQW021AV3XENFECSK",
+      "event_type": "DecisionInputRequested",
+      "idempotency_key": "ev-4",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "decision_id": "proceed-assess",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "input_key": "proceed",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "options": [
+          "yes",
+          "no"
+        ],
+        "question": "Is assess complete?",
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "assess"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:03:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
+      "event_type": "DecisionInputAnswered",
+      "idempotency_key": "ev-5",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "answer": "yes",
+        "decision_id": "proceed-assess",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:04:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ3FQXFWCHACHW9HWGRSN",
+      "event_type": "NextStepAutoCompleted",
+      "idempotency_key": "ev-5",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "result": "success",
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "assess"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:04:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ3FQXZ4DJXYSBM9S7FCH",
+      "event_type": "NextStepIssued",
+      "idempotency_key": "ev-5",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "event": "next",
+        "from_step": "assess",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "gather"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:04:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ5Z46RCG42HWJWS7MG5F",
+      "event_type": "DecisionInputRequested",
+      "idempotency_key": "ev-6",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "decision_id": "proceed-gather",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "input_key": "proceed",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "options": [
+          "yes",
+          "no"
+        ],
+        "question": "Is gather complete?",
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "gather"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:06:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ5ZEBWZX7HKQ34CQDYKV",
+      "event_type": "DecisionInputAnswered",
+      "idempotency_key": "ev-7",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "answer": "yes",
+        "decision_id": "proceed-gather",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:07:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ5ZEBWZX7HKQ34CQDYKW",
+      "event_type": "NextStepAutoCompleted",
+      "idempotency_key": "ev-7",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "result": "success",
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "gather"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:07:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ5ZEFYXMCRYJTP6J5M0H",
+      "event_type": "NextStepIssued",
+      "idempotency_key": "ev-7",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "event": "next",
+        "from_step": "gather",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "report"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:07:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ66FAZDJS86NXV48R7VE",
+      "event_type": "DecisionInputAnswered",
+      "idempotency_key": "ev-b-2",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "answer": "yes",
+        "decision_id": "proceed-report",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:09:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ66FAZDJS86NXV48R7VF",
+      "event_type": "NextStepAutoCompleted",
+      "idempotency_key": "ev-b-2",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "result": "success",
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "report"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:09:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ66FGQ8H5SEYYWWQ1MW3",
+      "event_type": "NextStepIssued",
+      "idempotency_key": "ev-b-2",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "event": "revise",
+        "from_step": "report",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "gather"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:09:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ67445WPD4Q49BGE8QBC",
+      "event_type": "DecisionInputAnswered",
+      "idempotency_key": "ev-8",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "answer": "yes",
+        "decision_id": "proceed-gather",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:10:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ675RF40V4Y01QS5HFNG",
+      "event_type": "NextStepAutoCompleted",
+      "idempotency_key": "ev-8",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "result": "success",
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "gather"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:10:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ675RF40V4Y01QS5HFNH",
+      "event_type": "NextStepIssued",
+      "idempotency_key": "ev-8",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "agent_id": "agent-1",
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "event": "next",
+        "from_step": "gather",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "run_id": "01KTE5R3V1EWRVN00000000001",
+        "step_id": "report"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:10:00+00:00"
+    },
+    {
+      "event_id": "01MAQZQ67KAWEGCZPZZ0EQDH4M",
+      "event_type": "MissionRunCompleted",
+      "idempotency_key": "ev-9",
+      "payload": {
+        "actor": {
+          "actor_id": "agent-1",
+          "actor_type": "llm",
+          "display_name": "Agent 1",
+          "model": null,
+          "provider": null,
+          "tool": null
+        },
+        "definition": {
+          "definition_ref": "evidence-review",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "event": "next",
+        "from_step": "report",
+        "mission_id": "01KTE5R3V1EWEV1DENCE0000A1",
+        "mission_slug": null,
+        "mission_type": "evidence-review",
+        "run_id": "01KTE5R3V1EWRVN00000000001"
+      },
+      "row_version": 1,
+      "timestamp": "2026-12-26T00:11:00+00:00"
+    }
+  ],
+  "positions": [
+    [
+      "after MissionCreated",
+      null
+    ],
+    [
+      "after the first move",
+      {
+        "at": "2026-12-26T00:01:00+00:00",
+        "event": "start",
+        "eventId": "01MAQZQ3EB72GA3QVHG3BW28VK",
+        "state": "at",
+        "step": "assess"
+      }
+    ],
+    [
+      "after assess -> gather",
+      {
+        "at": "2026-12-26T00:04:00+00:00",
+        "event": "next",
+        "eventId": "01MAQZQ3FQXZ4DJXYSBM9S7FCH",
+        "state": "at",
+        "step": "gather"
+      }
+    ],
+    [
+      "after gather -> report",
+      {
+        "at": "2026-12-26T00:07:00+00:00",
+        "event": "next",
+        "eventId": "01MAQZQ5ZEFYXMCRYJTP6J5M0H",
+        "state": "at",
+        "step": "report"
+      }
+    ],
+    [
+      "after the back-edge report -> gather",
+      {
+        "at": "2026-12-26T00:09:00+00:00",
+        "event": "revise",
+        "eventId": "01MAQZQ66FGQ8H5SEYYWWQ1MW3",
+        "state": "at",
+        "step": "gather"
+      }
+    ],
+    [
+      "after gather -> report again",
+      {
+        "at": "2026-12-26T00:10:00+00:00",
+        "event": "next",
+        "eventId": "01MAQZQ675RF40V4Y01QS5HFNH",
+        "state": "at",
+        "step": "report"
+      }
+    ],
+    [
+      "after MissionRunCompleted",
+      {
+        "at": "2026-12-26T00:11:00+00:00",
+        "event": "next",
+        "eventId": "01MAQZQ67KAWEGCZPZZ0EQDH4M",
+        "state": "ended",
+        "step": "report"
+      }
+    ]
+  ],
+  "with_work_packages_overview": {
+    "lastTransitionEventId": "01MAQZQ6CYR1F2DB33HQBSXHH1",
+    "ledger": "read",
+    "mid8": "01KTE5R3",
+    "missionId": "01KTE5R3V1EWW0RKPACKA6EA03",
+    "missionPosition": {
+      "at": "2026-12-26T00:31:00+00:00",
+      "event": "start",
+      "eventId": "01MAQZQ6B6TWEE71YRJ8TYKYY8",
+      "state": "at",
+      "step": "assess"
+    },
+    "stateCounts": {
+      "done": 2
+    },
+    "streamCursor": {
+      "invariant": "07479a91bf1928eb8c203e1fd0dec652776789d624c406372fab309d642ebf83",
+      "offset": 3368
+    },
+    "transitionCount": 6,
+    "workPackages": [
+      {
+        "definition": {
+          "definitionRef": "evidence-review",
+          "lifecycleId": "evidence-review-wp",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "lastEventId": "01MAQZQ6CC2YYTBDXZ8N1WDRBK",
+        "lastTransitionAt": "2026-12-26T00:34:00+00:00",
+        "state": "done",
+        "wpId": "WP01"
+      },
+      {
+        "definition": {
+          "definitionRef": "evidence-review",
+          "lifecycleId": "evidence-review-wp",
+          "revision": "sha256:9b1d5c0e7a3f2468ace13579bdf02468ace13579bdf02468ace13579bdf0246a"
+        },
+        "lastEventId": "01MAQZQ6CYR1F2DB33HQBSXHH1",
+        "lastTransitionAt": "2026-12-26T00:37:00+00:00",
+        "state": "done",
+        "wpId": "WP02"
+      }
+    ],
+    "wpTotal": 2
+  },
+  "writes": [
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ3C64VBNKFVC2K6W6KNC"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "MissionCreated"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-1",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "MissionCreated"
+    },
+    {
+      "answer": {
+        "appendedLines": 2,
+        "eventIds": [
+          "01MAQZQ3EAM4HBQVTF7WVEVC3K",
+          "01MAQZQ3EB72GA3QVHG3BW28VK"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "MissionRunStarted",
+        "NextStepIssued"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-2",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "run started, first step issued (null -> assess)"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ3F13M21HKF5WVTBR7CV"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "SpecifyStarted"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-3",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "SpecifyStarted (artifact phase, .v2)"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ3FEQW021AV3XENFECSK"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "DecisionInputRequested"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-4",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "decision requested at assess"
+    },
+    {
+      "answer": {
+        "appendedLines": 3,
+        "eventIds": [
+          "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
+          "01MAQZQ3FQXFWCHACHW9HWGRSN",
+          "01MAQZQ3FQXZ4DJXYSBM9S7FCH"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "DecisionInputAnswered",
+        "NextStepAutoCompleted",
+        "NextStepIssued"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-5",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "advance assess -> gather"
+    },
+    {
+      "answer": {
+        "appendedLines": 0,
+        "eventIds": [
+          "01MAQZQ3FPADBN9QQTQ2HDS2ZY",
+          "01MAQZQ3FQXFWCHACHW9HWGRSN",
+          "01MAQZQ3FQXZ4DJXYSBM9S7FCH"
+        ],
+        "fsynced": true,
+        "replayed": true
+      },
+      "event_types": [
+        "DecisionInputAnswered",
+        "NextStepAutoCompleted",
+        "NextStepIssued"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-5",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "retry of the advance under key ev-5"
+    },
+    {
+      "answer": {
+        "code": "IDEMPOTENCY_KEY_REUSED",
+        "detail": "The Idempotency-Key names an earlier write with other rows in this Mission's ledger; nothing was written.",
+        "status": 422,
+        "title": "Idempotency key reused"
+      },
+      "event_types": [
+        "DecisionInputRequested"
+      ],
+      "expected": 422,
+      "idempotency_key": "ev-5",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 422,
+      "step": "key ev-5 reused for other rows"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ5Z46RCG42HWJWS7MG5F"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "DecisionInputRequested"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-6",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "decision requested at gather"
+    },
+    {
+      "answer": {
+        "appendedLines": 3,
+        "eventIds": [
+          "01MAQZQ5ZEBWZX7HKQ34CQDYKV",
+          "01MAQZQ5ZEBWZX7HKQ34CQDYKW",
+          "01MAQZQ5ZEFYXMCRYJTP6J5M0H"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "DecisionInputAnswered",
+        "NextStepAutoCompleted",
+        "NextStepIssued"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-7",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "advance gather -> report (performer A)"
+    },
+    {
+      "answer": {
+        "code": "TRANSITION_REJECTED",
+        "detail": "The row's from_step is not the Mission's recorded position; re-read the Mission's missionPosition and decide again.",
+        "instance": "#/rows/2",
+        "status": 409,
+        "title": "Transition rejected",
+        "type": "urn:spec-kitty:write-refusal:stale_from_step"
+      },
+      "event_types": [
+        "DecisionInputAnswered",
+        "NextStepAutoCompleted",
+        "NextStepIssued"
+      ],
+      "expected": 409,
+      "idempotency_key": "ev-b-1",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 409,
+      "step": "performer B advances from gather, already left"
+    },
+    {
+      "answer": {
+        "appendedLines": 3,
+        "eventIds": [
+          "01MAQZQ66FAZDJS86NXV48R7VE",
+          "01MAQZQ66FAZDJS86NXV48R7VF",
+          "01MAQZQ66FGQ8H5SEYYWWQ1MW3"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "DecisionInputAnswered",
+        "NextStepAutoCompleted",
+        "NextStepIssued"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-b-2",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "back-edge report -> gather (performer B, after re-reading)"
+    },
+    {
+      "answer": {
+        "appendedLines": 3,
+        "eventIds": [
+          "01MAQZQ67445WPD4Q49BGE8QBC",
+          "01MAQZQ675RF40V4Y01QS5HFNG",
+          "01MAQZQ675RF40V4Y01QS5HFNH"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "DecisionInputAnswered",
+        "NextStepAutoCompleted",
+        "NextStepIssued"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-8",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "advance gather -> report"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ67KAWEGCZPZZ0EQDH4M"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "MissionRunCompleted"
+      ],
+      "expected": 201,
+      "idempotency_key": "ev-9",
+      "mission": "01KTE5R3V1EWEV1DENCE0000A1",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "MissionRunCompleted from report"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ69Y3KNG6PQTGB9EHAAA"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "MissionCreated"
+      ],
+      "expected": 201,
+      "idempotency_key": "mk-1",
+      "mission": "01KTE5R3V1EWMARKER00000A02",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "MissionCreated with a marker definition"
+    },
+    {
+      "answer": {
+        "appendedLines": 2,
+        "eventIds": [
+          "01MAQZQ6A5R066HQBR64YN7B4M",
+          "01MAQZQ6A5R066HQBR64YN7B4N"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "MissionRunStarted",
+        "NextStepIssued"
+      ],
+      "expected": 201,
+      "idempotency_key": "mk-2",
+      "mission": "01KTE5R3V1EWMARKER00000A02",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "run started under the marker"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ6AZ73RNGE44CKK9M5AK"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "MissionCreated"
+      ],
+      "expected": 201,
+      "idempotency_key": "wp-1",
+      "mission": "01KTE5R3V1EWW0RKPACKA6EA03",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "MissionCreated (with work packages)"
+    },
+    {
+      "answer": {
+        "appendedLines": 2,
+        "eventIds": [
+          "01MAQZQ6B6TWEE71YRJ8TYKYY7",
+          "01MAQZQ6B6TWEE71YRJ8TYKYY8"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "event_types": [
+        "MissionRunStarted",
+        "NextStepIssued"
+      ],
+      "expected": 201,
+      "idempotency_key": "wp-2",
+      "mission": "01KTE5R3V1EWW0RKPACKA6EA03",
+      "route": "mission-rows",
+      "status": 201,
+      "step": "run started, first step issued (null -> assess)"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ6BT9K8B89E9N1EW3FJT"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "expected": 201,
+      "mission": "01KTE5R3V1EWW0RKPACKA6EA03",
+      "route": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 None -> planned"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ6C61WN6MW7JTW5XG5NM"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "expected": 201,
+      "mission": "01KTE5R3V1EWW0RKPACKA6EA03",
+      "route": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 planned -> in_progress"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ6CC2YYTBDXZ8N1WDRBK"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "expected": 201,
+      "mission": "01KTE5R3V1EWW0RKPACKA6EA03",
+      "route": "work-package-transitions",
+      "status": 201,
+      "step": "WP01 in_progress -> done"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ6CJDZPK1HB9D3VYFE93"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "expected": 201,
+      "mission": "01KTE5R3V1EWW0RKPACKA6EA03",
+      "route": "work-package-transitions",
+      "status": 201,
+      "step": "WP02 None -> planned"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ6CRT6QHHB2VJ15M1T5T"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "expected": 201,
+      "mission": "01KTE5R3V1EWW0RKPACKA6EA03",
+      "route": "work-package-transitions",
+      "status": 201,
+      "step": "WP02 planned -> in_progress"
+    },
+    {
+      "answer": {
+        "appendedLines": 1,
+        "eventIds": [
+          "01MAQZQ6CYR1F2DB33HQBSXHH1"
+        ],
+        "fsynced": true,
+        "replayed": false
+      },
+      "expected": 201,
+      "mission": "01KTE5R3V1EWW0RKPACKA6EA03",
+      "route": "work-package-transitions",
+      "status": 201,
+      "step": "WP02 in_progress -> done"
+    }
+  ]
+}
