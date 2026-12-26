@@ -298,7 +298,89 @@ def mission_rows(client, api_client, mission_id: str) -> list[str]:
         check(False, "the client built a MissionNextInvoked row")
     except ValueError:
         pass
+    mission_tolerance(mission_id)
     return ids + unkeyed.event_ids
+
+
+UNKNOWN_MEMBER = "a_member_no_contract_declares"
+
+
+def mission_tolerance(mission_id: str) -> None:
+    """FR-039, SC-013, the client side of the Mission rows: an unknown member is kept in each open object and refused in a
+    closed form (disallowAdditionalPropertiesIfNotPresent; the open objects declare their openness)."""
+    from openkitty_events_mission_write_client.models.mission_row import MissionRow
+
+    runtime = {"actor_type": "service", "actor_id": "runtime"}
+    rows = {
+        "cleared_merge": mission_row(
+            mission_id,
+            "MissionReopened",
+            {
+                "mission_slug": "python-client-check",
+                "reason": "regression found",
+                "reopened_by": "python-client-check",
+                "reopened_at": "2026-11-07T10:10:00+00:00",
+                "cleared_merge": {"merged_at": "2026-11-07T10:00:00+00:00"},
+            },
+        ),
+        "significance_score": mission_row(
+            mission_id,
+            "SignificanceEvaluated",
+            {
+                "run_id": "run-1",
+                "decision_id": "d1",
+                "step_id": "assess",
+                "significance_score": {"band": "medium"},
+                "effective_band": "medium",
+                "actor": runtime,
+            },
+        ),
+        "actual_participants": mission_row(
+            mission_id,
+            "DecisionPointResolved",
+            {
+                "origin_surface": "planning_interview",
+                "decision_point_id": "dp-1",
+                "run_id": "run-1",
+                "mission_slug": "python-client-check",
+                "mission_type": "software-dev",
+                "terminal_outcome": "resolved",
+                "final_answer": "yes",
+                "actual_participants": [{"participant_id": "p1", "participant_type": "human"}],
+                "resolved_by": "python-client-check",
+                "state_entered_at": "2026-11-07T10:10:00Z",
+                "recorded_at": "2026-11-07T10:10:00Z",
+            },
+        ),
+        "policy_source": mission_row(
+            mission_id,
+            "RetrospectiveSkipped",
+            {
+                "skip_reason": "ci",
+                "skip_reason_source": "ci_environment",
+                "policy_source": {"timing": "default"},
+                "bypassed_provenance_kind": "runtime_strict_gate",
+                "would_have_attempted": False,
+                "actor": {"kind": "runtime", "id": "python-client-check", "display": None},
+            },
+        ),
+    }
+    for location, row in rows.items():
+        check(MissionRow.from_dict(row).to_dict() == row, f"the {location} row does not round-trip")
+        opened = json.loads(json.dumps(row))
+        target = opened["payload"][location]
+        (target[0] if isinstance(target, list) else target)[UNKNOWN_MEMBER] = {"kept": True}
+        check(
+            MissionRow.from_dict(opened).to_dict() == opened,
+            f"an unknown member of the open {location} was not kept",
+        )
+        closed = json.loads(json.dumps(row))
+        closed["payload"][UNKNOWN_MEMBER] = True
+        try:
+            MissionRow.from_dict(closed)
+            check(False, f"an unknown member of the closed payload beside {location} was accepted")
+        except ValueError:
+            pass
 
 
 # The keys both services' endpoint files carry (#434), so one reader parses both.
