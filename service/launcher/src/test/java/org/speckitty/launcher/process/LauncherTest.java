@@ -79,6 +79,29 @@ class LauncherTest {
     assertThat(err()).startsWith("command-cli: STATE_DIR_ROOT_MISMATCH: the state directory serves another root or storage directory;");
   }
 
+  /**
+   * A state directory a build before #434 bound (binding.json without a service) exits three with advice that can succeed: the same flags
+   * cannot, so the message names the stale state directory instead of the root-mismatch advice. Nothing is published or rewritten.
+   */
+  @Test
+  void aStateDirectoryAnOlderBuildBoundExitsThreeAndSaysToReplaceIt() throws Exception {
+    start("serve", "--root", root.toString(), "--state-dir", state()).orElseThrow().releaseLock();
+    Path state = Path.of(state());
+    String posix = root.toRealPath().toString().replace('\\', '/');
+    String older = "{\"root\":\"" + posix + "\",\"storage\":\"" + posix + "/kitty-events\"}\n";
+    Files.writeString(state.resolve("binding.json"), older);
+
+    assertThat(start("serve", "--root", root.toString(), "--state-dir", state())).isEmpty();
+
+    assertThat(exits).containsExactly(Launcher.EXIT_ROOT_MISMATCH);
+    assertThat(err())
+        .startsWith("command-cli: STATE_DIR_ROOT_MISMATCH: the state directory was bound by an older build of the service")
+        .contains("remove the stale state directory, or point --state-dir at a new one")
+        .doesNotContain("same --root, --storage-dir and --state-dir");
+    assertThat(state.resolve("endpoint.json")).doesNotExist();
+    assertThat(Files.readString(state.resolve("binding.json"))).isEqualTo(older);
+  }
+
   /** The two services never share a state directory: the second, on the same root and storage, is refused by name and publishes nothing. */
   @Test
   void theOtherServiceOnABoundStateDirectoryExitsThreeByName() throws Exception {

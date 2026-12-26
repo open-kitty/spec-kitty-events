@@ -99,6 +99,11 @@ or storage directory from the same state directory, stop the service (`POST /shu
 folder's contents yourself if the storage moves, remove `<state-dir>/binding.json`, and start the service
 with the new flags: the start records the new binding.
 
+A `binding.json` that names a root and a storage directory but no service was written by a development
+build before #434. Starting again with the same flags cannot succeed, so the start exits **3**
+(`STATE_DIR_ROOT_MISMATCH`) with that cause on stderr instead: remove the stale state directory, or point
+`--state-dir` at a new one. Nothing migrates such a binding; only development builds wrote one.
+
 ## Exit codes
 
 One table for both services.
@@ -108,7 +113,7 @@ One table for both services.
 | `0` | Another instance holds the state directory's lock; or the service stopped after a shutdown request, its idle timeout or `SIGTERM` | Nothing at a refused start; at a stop the endpoint file is removed |
 | `1` | The storage directory or the state directory cannot be prepared or is refused (a symbolic link, no directory, a state directory others can reach or inside the storage directory); the bind address is not `127.0.0.1`; the endpoint file cannot be published | Nothing |
 | `2` | The command line is not the form above (a relative path, a `.` or `..` segment in `--storage-dir`, an unknown or repeated flag, an idle timeout that is not a positive whole number of seconds) | Nothing |
-| `3` | `STATE_DIR_ROOT_MISMATCH`: the state directory is bound to the other service, or to another root or storage directory | Nothing |
+| `3` | `STATE_DIR_ROOT_MISMATCH`: the state directory is bound to the other service, or to another root or storage directory, or by an older build (a binding without a service) | Nothing |
 
 ## The write service's ledgers
 
