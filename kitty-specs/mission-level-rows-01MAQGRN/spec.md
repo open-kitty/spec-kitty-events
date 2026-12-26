@@ -63,6 +63,12 @@ Section 6 of `research/operator-rulings-2026-12-25.md` records the rulings.
   - `DecisionPointWidened` (retired by #426);
   - `MissionNextInvoked` (retired by Core).
 
+### Scope widened again on 26 Dec (#428; Operator, first-hand)
+
+- **Eight further Mission-scope types** ("Bring into #428"): `run.significance.evaluated`, `run.decision.timeoutexpired`, `run.decision.denied`, `mission.started`, `mission.closed`, `mission.completed`, `mission.cancelled` and `mission.phase.entered` become `.v2` with a required `definition` and a ULID `mission_id`; v1 is removed. The Mission route takes 29 types. None of the eight moves the Mission's position.
+- **Resolved only, confirmed** ("Confirm resolved-only"): `decision.resolved.v2` is resolved only; a deferral and a cancellation are their own rows.
+- **Missions in flight at the upgrade:** "both, the default being: 'finish your open work before upgrading'. The 'log them again' path being documented, as consumer guidance, but not automated."
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Core records a Mission without work packages (Priority: P1)
@@ -89,7 +95,7 @@ Two performers advance the same Mission concurrently.
 1. **Given** a Mission whose recorded position is `assess`, **When** a row moves it from `assess` to `report`, **Then** the row is appended.
 2. **Given** that row, **When** a second row also moves the Mission from `assess`, **Then**:
    - it is refused with `409 stale_from_step`;
-   - the response names the recorded position;
+   - the response does not name the recorded position: the refusal detail is fixed text, deliberately, because a refusal never echoes row content (the services' leak-scan rule), so the client re-reads `missionPosition` from the read service and decides again;
    - nothing is appended.
 3. **Given** a row that moves the Mission backward, as its authored definition allows (`report` to `assess`, disposition D4), **Then** it is appended: Events applies no graph.
 4. **Given** a row that names an expected previous `event_id` that is not the ledger's tail, **Then** it is refused with `409`. **Given** a row that names no expected id, **Then** the tail is not checked.
@@ -124,6 +130,7 @@ Two performers advance the same Mission concurrently.
 
 ### Edge Cases
 
+- **After the end:** an ended position ("ended, from X") still counts as X for the next move's from-step, with no reserved value: ruled semantics (Operator, 25 and 26 December 2026; option (a), agreed with Core S1b).
 - **First step move:** the Mission holds no position. The row's from-step must be `null`, and a named from-step is refused as stale. A `null` from-step on a Mission that holds a position is refused too.
 - **Rows that don't move the position** (`MissionRunStarted`, `DecisionInput*`, `NextStepAutoCompleted`, `MissionRunCompleted`, `MissionCreated`): form, identity, `definition` and the timestamp gate apply. Continuity does not.
 - **`mission_id`:** missing, `null`, or different from the path → refused. Core's current null `mission_id` on progression rows is not mirrored.
@@ -140,7 +147,7 @@ Two performers advance the same Mission concurrently.
 | FR-001 | The package recovers the existing Mission-level row shapes (`MissionCreated`, and the `mission_next` rows `MissionRunStarted`, `NextStepIssued`, `NextStepAutoCompleted`, `DecisionInputRequested`, `DecisionInputAnswered`, and `MissionRunCompleted`). It extends them with a required `mission_id`, a required `definition` (FR-002), and, on rows that move the Mission's position, from-step, to-step and the triggering event. No new row kind is added. | Proposed | [build] | no |
 | FR-002 | Mission-level `definition` is exactly one of two forms: a reference (`definition_ref`, `revision`, optional `lifecycle_id`), or a declared marker (`ungoverned` or `user-defined`) with an optional free label. Events checks the form only. | Proposed | [build] | no |
 | FR-003 | The write service offers one Mission-level route under `/missions/{missionId}/`, addressed as #418 addresses ledgers. It accepts the FR-001 rows and appends them to the Mission's own ledger. | Proposed | [build] | no |
-| FR-004 | Mission continuity: the service holds the Mission's last recorded to-step, and refuses a position-moving row whose from-step differs, with `409 stale_from_step`. The Mission is one more subject in the single place that holds per-subject continuity; the work-package logic is not duplicated. | Proposed | [build] | no |
+| FR-004 | Mission continuity: the service holds the Mission's last recorded to-step, and refuses a position-moving row whose from-step differs, with `409 stale_from_step`. The Mission is one more subject in the single place that holds per-subject continuity; the work-package logic is not duplicated. *As built:* the "single place" is realised as two classes, `MissionContinuity` for the Mission and `WriteFold` for work packages, in the write service's one continuity package (`domain.authority`). The Mission's position rule (which row moves it, and where to) is stated once, in `MissionPosition` (`domain-model`), which `MissionContinuity` and the read service's `missionPosition` share; `WriteFold` keeps the work packages' rule and is not duplicated. An ended position still counts as the step it ended from: this is ruled semantics (Operator, 25 and 26 December 2026; option (a), agreed with Core S1b), not an implementation choice. | Proposed | [build] | no |
 | FR-005 | Optional expected-tail precondition: a request may name the expected previous `event_id`, and a mismatch is refused with `409`. | Proposed | [build] | no |
 | FR-006 | `event_id`s are minted by the service and returned in the ack (#418). An optional idempotency key makes a retry return the original ack. This Mission uses #418's mechanism and does not build its own. | Proposed | [build, on #418] | no |
 | FR-007 | The read service serves a Mission's history from its Mission ledger as recorded, and its position as the latest recorded to-step, with the event and row that set it. It derives no status, next action, legality or completion, and reads no work-package state for it. | Proposed | [build] | no |
