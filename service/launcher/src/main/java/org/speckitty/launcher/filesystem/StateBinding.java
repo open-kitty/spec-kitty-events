@@ -34,12 +34,26 @@ public final class StateBinding {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+  /**
+   * What {@link #read} answers for a binding an older build wrote (a root and a storage directory, no service) and for one it cannot read.
+   * Both admit no binding; {@link #mismatch} tells them apart by identity.
+   */
+  private static final StateBinding OLDER = new StateBinding("", "", "");
+
+  private static final StateBinding UNREADABLE = new StateBinding("", "", "");
+
   /** Why a state directory does not admit a binding. */
   public enum Mismatch {
     /** The state directory is bound to the other service. */
     SERVICE,
     /** The state directory is bound to another root or storage directory, or its binding cannot be read. */
-    ROOT
+    ROOT,
+    /**
+     * The state directory was bound by an older build: its binding names a root and a storage directory but no service, as the
+     * development builds between #418 and #434 wrote it. Starting again with the same flags cannot help; the stale state directory must
+     * go, or the launcher names a new one. No migration reads such a binding (only development builds wrote one).
+     */
+    OLDER_BUILD
   }
 
   private final String service;
@@ -70,14 +84,17 @@ public final class StateBinding {
   }
 
   /**
-   * Why the state directory does not admit this binding, or empty when it does (it has none yet, or the one it has is this): the other
-   * service first, then another root or storage directory. A binding that cannot be read, a binding without a service included, is
-   * {@link Mismatch#ROOT}.
+   * Why the state directory does not admit this binding, or empty when it does (it has none yet, or the one it has is this): a binding an
+   * older build wrote (a root and a storage directory, no service) is {@link Mismatch#OLDER_BUILD}; otherwise the other service first,
+   * then another root or storage directory. A binding that cannot be read is {@link Mismatch#ROOT}.
    */
   public Optional<Mismatch> mismatch(StateDirectory directory) throws IOException {
     Optional<StateBinding> recorded = read(directory);
     if (recorded.isEmpty() || recorded.get().equals(this)) {
       return Optional.empty();
+    }
+    if (recorded.get() == OLDER) {
+      return Optional.of(Mismatch.OLDER_BUILD);
     }
     StateBinding other = recorded.get();
     return Optional.of(!other.service.isEmpty() && !other.service.equals(service) ? Mismatch.SERVICE : Mismatch.ROOT);
@@ -124,10 +141,13 @@ public final class StateBinding {
       if (node != null && node.path("service").isString() && node.path("root").isString() && node.path("storage").isString()) {
         return Optional.of(new StateBinding(node.get("service").asString(), node.get("root").asString(), node.get("storage").asString()));
       }
+      if (node != null && node.isObject() && !node.has("service") && node.path("root").isString() && node.path("storage").isString()) {
+        return Optional.of(OLDER);
+      }
     } catch (JacksonException unreadable) {
       // falls through: an unreadable binding admits no service
     }
-    return Optional.of(new StateBinding("", "", ""));
+    return Optional.of(UNREADABLE);
   }
 
   @Override
