@@ -18,7 +18,7 @@ Generated: 2026-04-20T07:35:23Z
 
 ## Performance Benchmarks
 
-- Validation and replay helpers should stay deterministic and efficient for normal CLI and SaaS event volumes.
+- Validation and replay helpers should stay deterministic and efficient for normal CLI and Events-service event volumes.
 
 ## Branch Strategy
 
@@ -42,7 +42,7 @@ template_set: software-dev-default
 - Testing: Use pytest, hypothesis, schema drift checks, and conformance fixture validation for any event contract change. Java code is tested with JUnit and ArchUnit (onion and boundary rules are mandatory for service modules), contract conformance tests against `contracts/`, and native smoke tests for release builds. Every binding passes the shared conformance fixtures.
 - Quality Gates: pytest, committed schema generation checks, and mypy --strict must pass before merge. Every PR also passes `uv run pytest --pyargs spec_kitty_events.conformance` and a green Gradle check (`./gradlew verifyAll`, or `make test-java` for the Java binding), with strict Gradle dependency verification and SHA-pinned actions in the service workflows and in any workflow added or changed from this amendment on.
 - Review Policy: Any change to event envelopes, payload fields, schema versioning, or conformance fixtures requires deliberate compatibility review.
-- Performance Targets: Validation and replay helpers should stay deterministic and efficient for normal CLI and SaaS event volumes.
+- Performance Targets: Validation and replay helpers should stay deterministic and efficient for normal CLI and Events-service event volumes.
 - Deployment Constraints: Package must ship as a Python library with committed schemas and fixtures (GitHub releases, tag `v*`, no longer PyPI since 2026-12-16 (#339); pinned by SHA under the programme exception, see Package Boundary), and the Java binding is versioned with it (see Language Bindings). The services ship on a separate `service-v*` line of GitHub releases carrying per-OS native binaries, a JVM jar, contract bundles, contract tools and conformance fixtures, each with a sha256 and build provenance (ADR 0003); the two lines are versioned independently (ADR 0004). Live consumers rely on fail-closed compatibility behavior.
 
 ## Project Directives
@@ -64,9 +64,9 @@ template_set: software-dev-default
 ## Package Boundary
 
 - `spec-kitty-events` is the canonical external package for Spec Kitty event envelopes, payload schemas, conformance fixtures, replay helpers, and compatibility policy.
-- The package must remain independent of CLI, SaaS, tracker, and runtime implementation code. It should not import or depend on `spec-kitty`, `spec-kitty-saas`, `spec-kitty-tracker`, or `spec-kitty-runtime`.
+- The package must remain independent of CLI, tracker, and runtime implementation code. It should not import or depend on `spec-kitty`, `spec-kitty-tracker`, or `spec-kitty-runtime`.
 - **Test-only exception (ADR 0002, decision 4 / operator decision D5):** service CI may check out `spec-kitty/spec-kitty` at a SHA pinned in `service/core-pin.json`, changed only by a reviewed PR, to run cross-implementation peers (lock interop, corpus oracle, golden regeneration). No build, runtime, packaging or Python-package dependency on core is allowed, and the pinned SHA never reaches a shipped artifact. The package rule above is unchanged.
-- CLI and SaaS consume this package through released artifacts (GitHub releases since 2026-12-16, #339; earlier versions on PyPI). Do not rely on consumer vendoring, committed editable installs, path dependencies, or moving git refs as the production integration model.
+- The CLI and other consumers consume this package through released artifacts (GitHub releases since 2026-12-16, #339; earlier versions on PyPI). Do not rely on consumer vendoring, committed editable installs, path dependencies, or moving git refs as the production integration model.
 - **Programme exception (temporary, `EXPERIMENTAL-spec-kitty-*` only):** for the duration of that programme, `PROGRAM.md` §2 governs instead of the released-artifact rule above — every consumer pins an exact, immutable git SHA to this package rather than resolving a released artifact, via `[tool.uv.sources]` (source consumers) or a PEP 508 direct git reference (wheel-installed consumers, e.g. the CLI). An exact SHA pin that only moves through a reviewed PR is not a "moving git ref"; the ban above still applies in full to actually-moving refs (branches, tags that get re-pointed), vendoring, committed editable installs, and path/workspace dependencies. See `decisions/ADR-INTERNAL-PYTHON-PACKAGE-DISTRIBUTION-2026-08-27.md` in `EXPERIMENTAL-spec-kitty-planning`.
 - Use SemVer to communicate compatibility. Breaking event contract changes require a major release or an explicitly documented cutover policy.
 - Consumer compatibility should be proven with package conformance fixtures and downstream consumer tests rather than by forcing unrelated package releases into lockstep.
@@ -107,6 +107,8 @@ Update the charter through pull request review by maintainers when governance or
 |---|---|---|
 | 2026-10-15 | Added Language Bindings: a Java binding may sit beside the Python binding; schemas and fixtures are the single source of truth; all bindings pass the same fixtures. Deployment Constraints and Languages/Frameworks updated to match. | spec-kitty/spec-kitty#6117 decision 11; spec-kitty/spec-kitty-events#92 |
 | 2026-10-29 | Added Services (this repository owns the events-domain Java services, their contracts and the `service-v*` release line) and Documentation (DocKitty layout, ADR numbering, doc-kitty checks). Languages/Frameworks: Java 25 with Gradle (Kotlin DSL). Testing Standards and Quality Gates: Java test policy, Gradle check, dependency verification, SHA-pinned actions, packaged conformance gate. Deployment Constraints: two independent release lines. Language Bindings: the Java binding ships, built with Gradle, on the package line. Package Boundary: test-only, SHA-pinned core checkout for service CI. Interview answers and `catalog.languages` updated to match; `catalog.languages` gains `java` and `kotlin`, because the generator derives both from the Languages/Frameworks answer (the Gradle build scripts are Kotlin DSL, and build logic is code). | spec-kitty/spec-kitty-events#147; ADR 0002, ADR 0003, ADR 0004; core ADR [2026-10-29-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md) (lands on core main with spec-kitty/spec-kitty#6782) |
+| 2026-12-25 | Central CLI-SaaS API Contract retired: the SaaS is shut down, and no envelope or payload change is bound to `spec-kitty-saas` or its CLI↔SaaS contract. | spec-kitty-events#420 (landed as #422); Operator ruling of 2026-12-25 |
+| 2026-12-26 | Package Boundary: the SaaS no longer appears as a package this one must not depend on or as a consumer ("The CLI and other consumers consume this package through released artifacts"). Performance targets name CLI and Events-service event volumes instead of SaaS volumes; the interview answer is updated to match, and the charter is not regenerated. | spec-kitty-events#421 |
 
 ## Exception Policy
 
