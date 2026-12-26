@@ -33,8 +33,8 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T014 | Strict I-JSON parser, JCS writer, `at` and ULID forms in `domain-model` | WP03 | |
 | T015 | Closed forms, nullability and wire text (§2, §3.0) | WP03 | |
 | T016 | Work-package rows: `kind`, transition with `authority`, `Actor`, delta, typed facts, stored forms | WP03 | |
-| T017 | Named open enums, `SERVICE_FAULT` added, `EVENTS_12_LOG` removed, no `at_regressed` | WP03 | |
-| T018 | Generator view as WP01 settled; unknown-enum and `null` probes in the client checks | WP03 | |
+| T017 | Named enums (refusal codes and anomaly reasons open; fact type, fact values, `AuthorityBasis` closed), `SERVICE_FAULT` added, `EVENTS_12_LOG` removed, no `at_regressed` | WP03 | |
+| T018 | Generator settings as WP01 settled (FR-036); unknown-enum and `null` probes in the client checks | WP03 | |
 | T019 | Schema validation at the write edge; sanitizer, `Py*` writers and parity tests deleted | WP03 | |
 | T020 | Continuity in `event_id` order; stored-row equality as JCS bytes (#438) | WP03 | |
 | T021 | Status-log repair re-specified (§3.7) with Java goldens | WP03 | |
@@ -85,7 +85,7 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T066 | Simplify the interface to what Core needs | WP01 | |
 | T067 | Work-package request and stored rows from one definition | WP03 | |
 | T068 | `at` as occurrence time: `at_regressed` and the clock-ahead check dropped, after confirming no guarantee needs them | WP03 | |
-| T069 | Retried requests and a write cut short; ADR-0010 D-4 amended | WP03 | |
+| T069 | Retried requests (optional key; equal, prefix or 422 from the ledger; no `replayed`); ADR-0010 D-4 amended | WP03 | |
 | T070 | Tolerance agreement, work-package side | WP03 | |
 | T071 | Claim only in an annotation; transition-plus-claim journeys | WP03 | |
 | T072 | Mission request and stored rows from one definition | WP08 | |
@@ -100,6 +100,8 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 ## WP01 - Generator and native spike
 
 Prompt: [tasks/WP01-generator-native-spike.md](./tasks/WP01-generator-native-spike.md). Size S-M. Phase 0. Profile: java-jenny. Mode: planning artefact.
+
+**Status: done (26 Dec).** `research/spike-findings.md` settles the eight points; its outcomes and the Operator's two rulings that followed ("Keep it optional" for `Idempotency-Key`, "Adds only in a major") are written into the spec ("WP01 outcomes and the rulings of 26 Dec") and the WP03, WP04, WP08 prompts. Next: WP02, then WP03.
 
 **Dependencies**: none
 
@@ -142,7 +144,7 @@ unit (a claim only in an annotation); tolerance agreement; §3.7 repair; the rea
 new rows; charter bindings 1 and 4, ADR-0012, ADR-0010 D-4/D-8.
 
 Owned: `contracts/{mission-write,mission-status,_shared,lint,tools}/**`, `contracts/build.gradle`, `service/{domain-model,event-log,command-cli,src}/**`, `scripts/generate_fact_data_schema.py`, `scripts/ci/python-client/**`, `tests/scenarios/**`, `src/spec_kitty_events/conformance/**`, `README.md`, `COMPATIBILITY.md`, ADR-0010, ADR-0012, the charter, two fragments.
-Acceptance: FR-001 to FR-003, FR-006 to FR-009, FR-023 to FR-029, FR-032, FR-036 to FR-039, FR-046, FR-060 (banner, Q-3 settled), NFR-001, NFR-003 to NFR-006, SC-004, SC-005, SC-006, SC-010, SC-012 to SC-014, C-002.
+Acceptance: FR-001 to FR-003, FR-006 to FR-009, FR-023 to FR-029, FR-032, FR-036 to FR-039, FR-046, FR-060 (banner, Q-3 settled), NFR-001, NFR-003 to NFR-006, SC-004, SC-005, SC-006, SC-010, SC-012 to SC-014, C-002, C-009.
 Verification: V-GRADLE, V-NATIVE (command-cli), V-CONTRACT, V-CLIENT, V-LINT, V-PY, V-SITE.
 
 Risks: size; template fragility; read decoder lagging the write form (it lands in this WP).
@@ -161,7 +163,7 @@ one envelope in both services. `MissionNextInvoked` and `ProjectInitialized` are
 Request and stored Mission rows come from one definition; retries and tolerance as WP03.
 
 Owned: `contracts/{mission-write,mission-status,_shared,tools}/**`, `contracts/build.gradle`, `service/{domain-model,command-cli,src}/**`, `scripts/generate_mission_row_data_schemas.py`, `scripts/ci/python-client/**`, `tests/scenarios/**`, one fragment.
-Acceptance: FR-004 to FR-007, FR-033, FR-037, FR-039, FR-045, FR-047, NFR-001, NFR-004 to NFR-006, SC-010, SC-012, SC-013.
+Acceptance: FR-004 to FR-007, FR-033, FR-037, FR-039, FR-045, FR-047, NFR-001, NFR-004 to NFR-006, SC-010, SC-012, SC-013, C-009.
 Verification: V-GRADLE, V-NATIVE (command-cli), V-CONTRACT (`example_check` per variant), V-CLIENT, V-LINT, V-PY, V-SITE.
 
 ## WP04 - One fold, F0, #440, the read contract, no redaction
@@ -232,7 +234,7 @@ Verification: the workflow and changelog tests, `changelog.py check`/`guard`, `r
 
 ## Dependency and execution summary
 
-- Order: WP01 and WP02 side by side; then WP03; WP08; WP04; WP05; WP06; WP07.
+- Order: WP01 and WP02 side by side; then WP03; WP08; WP04; WP05; WP06; WP07. WP01 is done; WP02 is next.
 - Critical path: WP01 -> WP03 -> WP08 -> WP04 -> WP05 -> WP06 -> WP07.
 - External: #434 on `main` before WP02 (plan Q-2). After WP07: the Operator's two settings acts,
   then `v13.0.0-rc.1`, Core S1b-alpha integration, further rcs, `v13.0.0` (FR-053; SC-001 is
@@ -281,3 +283,4 @@ Verification: the workflow and changelog tests, `changelog.py check`/`guard`, `r
 | C-002 | WP02, WP03, WP04, WP05, WP07 |
 | C-003 | WP02, WP05 |
 | C-005, C-006, C-007 | WP07 |
+| C-009 | WP03, WP08 (and every later contract change) |

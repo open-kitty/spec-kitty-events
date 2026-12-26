@@ -118,6 +118,11 @@ module CHANGELOG. `contracts/versioning-and-compatibility.md` drops the per-modu
 two-version-numbers section; the rule is: every contract module carries exactly the release version.
 `breaking_check` and `release_check` enforce it (a module on another version fails), with unit tests.
 The write protocol header's major version becomes `2` (FR-052), with its contract and edge test.
+The same document states FR-039's **adds only in a major** rule (Operator ruling, 26 Dec, first-hand):
+the generated clients refuse unknown members of closed responses, so a member added to a served
+closed form is breaking and waits for a major release unless it goes into a declared open object;
+the rule assumes Core installs clients and services at the same version (lockstep 13.x).
+`breaking_check` reports such an addition as breaking (FR-052).
 
 ### T010 - Lock-interop retired
 

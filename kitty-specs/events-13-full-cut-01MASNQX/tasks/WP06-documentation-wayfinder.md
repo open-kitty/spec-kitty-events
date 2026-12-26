@@ -72,7 +72,10 @@ draft the Wayfinder notes for Wayfinder's lander. No code changes.
   retired; Python-only checks (total order, lifecycle replay, parity corpora) no longer run and what
   replaces them (WP04 goldens); lockstep versions; the launch module; `MissionNextInvoked` and
   `ProjectInitialized` not variants. A reader finds each retired capability's reason (FR-060, SC-009).
-- **T053 - Guides**: the python-client guide rewritten for the three wheels; `contracts/README.md`
+- **T053 - Guides**: the python-client guide rewritten for the three wheels, stating that the clients
+  refuse unknown members of closed forms and keep unknown open-enum values, that additions to closed
+  forms wait for a major (FR-039), and that `Idempotency-Key` is optional: a write retried without one
+  appends again, so a key per logical write is recommended (FR-037); `contracts/README.md`
   (modules, lockstep, `cloudevents/`, tools); `service/README.md`, `service/command-cli/README.md`,
   the running-the-service and protocol guides; the user guide warns "do not publish event ledgers".
 - **T054 - Missions in flight** (FR-061): consumer guidance only: finish open Missions before

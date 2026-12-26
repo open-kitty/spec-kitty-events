@@ -107,8 +107,9 @@ carries the complete interface; later WPs change it only for fixes.
 
 ## Subtasks
 
-- **T032 - `LineDecoder` (F0)**: one decoder in `domain-model` returns a sealed result: a row or
-  `Unparseable(reason)`. `OperationalFactReader.Unreadable` becomes a result, not an exception. The
+- **T032 - `LineDecoder` (F0)**: one decoder in `domain-model` returns a sealed result: a stored row
+  (the nested `{event_id, idempotency_key?, row}` of FR-006) or `Unparseable(reason)`; it refuses
+  unpaired surrogates explicitly (FR-023). `OperationalFactReader.Unreadable` becomes a result, not an exception. The
   Mission ledger reads through it too (FR-030).
 - **T033 - `LedgerFold` (F0-F14)**: F1 ascending `event_id`, F2 duplicates as T076 states, F3 continuity, annotations (latest wins, `null` clears,
   subtask merge, `implementer`), `reviewResult` provenance, F11-F13 from `FactFold` re-homed (tolerant
@@ -122,19 +123,20 @@ carries the complete interface; later WPs change it only for fixes.
   `409 LEDGER_UNPARSEABLE` (write) and `409 ledger_unparseable` (read); any other exception answers
   `500 SERVICE_FAULT` (write) and `500` (read), never 409 (FR-029, FR-030, SC-004).
 - **T036 - Work-package history (§4.2)**: `/work-packages/{wpId}/history` and the all-work-packages
-  route with a `wpId` filter serve every terminated non-blank line, duplicates included, as
-  `{seq, row}`, typed and unredacted, in `event_id` then `seq` order, paged by T075's cursor,
+  route with a `wpId` filter serve every terminated non-blank line, duplicates included, as a history
+  item: the stored form of FR-006 plus `seq`, `{seq, event_id, idempotency_key?, row: WorkPackageRow}`,
+  with no further wrapper, typed and unredacted, in `event_id` then `seq` order, paged by T075's cursor,
   with the page's F2/F3/F12/F13 anomalies (FR-020, FR-021).
-- **T037 - Mission history (§4.3)**: `/missions/{id}/history` serves `{seq, row: StoredMissionRow}`
-  in record order (`event_id` then `seq`) with repeatable `eventType` and `order=asc|desc`, paged by
+- **T037 - Mission history (§4.3)**: `/missions/{id}/history` serves history items
+  `{seq, event_id, idempotency_key?, row: MissionRow}` (`StoredMissionRow` plus `seq`) in record order (`event_id` then `seq`) with repeatable `eventType` and `order=asc|desc`, paged by
   T075's cursor in either direction; status-ledger rows are no longer merged in (FR-022).
 - **T038 - State and overview (§4.4) and the listing and feed (§4.5)**: `WorkPackageState` (`state`,
   `lastTransition` with full actor, `reason`, `reasonSource`, `authority`; `forceCount`;
   `reviewResult` with provenance; slots including `implementer`; `subtasks`; `review`; `factCount`;
   `anomalyCount`); `MissionOverview` (`stateCounts`, `wpTotal`, `transitionCount`, `lastTransition`,
   `lastSeq`, `missionPosition`) with `workPackages[]`; `GET /missions` with `ledger: unparseable`
-  replacing `events_12`; `/events` serving `{missionId, seq, row: StoredWorkPackageRow}` with the
-  existing `StreamCursor` and `LogTruncated`; open read refusal enums; `reviewVerdict`, the three-handle
+  replacing `events_12`; `/events` serving `{missionId, seq, event_id, idempotency_key?, row: WorkPackageRow}` (the stored
+  form plus `missionId` and `seq`, FR-014) with the existing `StreamCursor` and `LogTruncated`; open read refusal enums; `reviewVerdict`, the three-handle
   `Actor`, `Events12Refusal`, `MissionDroppedEvent.events-12` removed. None of §4.6's judgements are
   served (FR-012 to FR-015, FR-029).
 - **T075 - Full-position cursor** (FR-021, FR-022, SC-011): the history cursor names the last served
@@ -149,11 +151,19 @@ carries the complete interface; later WPs change it only for fixes.
   `event_id`s (`WorkPackageState`, reflected in `MissionOverview`; `missionPosition` for the Mission
   ledger). No rule chooses by `seq`. Goldens: each duplicate case served from at least two
   permutations of its lines gives identical state, overview and position.
-- **T077 - Tolerance agreement, read side** (FR-039, SC-013): the read contract's open enums and the
-  F13 tolerant fact reading agree with the read service and the generated client on unknown values,
-  using WP01's list; closed read forms refuse unknown members in all three; one check per location.
+- **T077 - Tolerance agreement, read side** (FR-039, SC-013): the read contract's open enums (the read
+  refusal codes, `FoldAnomalyReason`) and the F13 tolerant fact reading agree with the read service and
+  the generated client on unknown values, using FR-039's list; closed read forms refuse unknown members
+  in all three (the client with `disallowAdditionalPropertiesIfNotPresent=true`); one check per
+  location. **The read side must not refuse an open-enum value that a newer writer stored**, while the
+  write side refuses unknown values: networknt enforces `enum` and does not know `x-enum-open`, so
+  stored lines are parsed without `enum` checks at open locations, or the validator runs with a keyword
+  that relaxes `enum` where `x-enum-open` is set (WP01 §6). `fact_type` and the fact values are closed
+  (FR-029); F13 still reports an unknown one once and never fails on it. How history serves such a
+  line to the strict client is spec Q-2: settle it with the recommendation there unless the Operator
+  has ruled, and bring it back if the recommendation does not hold.
 - **T078 - Claim slots from annotations only** (FR-038, SC-014): the projection's claim slots are set
-  only by annotations (F7); no rule reads a claim from a transition or its `policy_metadata`. A golden
+  only by annotations (F7), including the annotation row of a `TransitionUnitRequest`; no rule reads a claim from a transition or its `policy_metadata`. A golden
   with a transition whose `policy_metadata` holds claim-like members shows the slots unaffected; the
   read side of WP03's transition-plus-claim journeys (normal, lost response, interruption, retry)
   serves the same `WorkPackageState` in every case.
@@ -172,8 +182,8 @@ carries the complete interface; later WPs change it only for fixes.
   invalid per read form, under `contracts/mission-status/examples/`; `@jvm` scenarios kept where they
   exercise routes; the read native golden requests updated (SC-003).
 - **T041 - Fragment**: `docs/changelog/unreleased-service/436-one-fold-read-contract.md` (breaking:
-  record order, unredacted history, new state and overview shapes, removed members, the full-position
-  cursor, conflicting duplicate identities marked instead of resolved by line position).
+  record order, unredacted history, history items as the nested stored form plus `seq`, new state and
+  overview shapes, removed members, the full-position cursor, conflicting duplicate identities marked instead of resolved by line position).
 - **T042 - Verification and the compatibility review**: commands below; NFR-002's budgets pass
   unchanged on the JVM; the charter's compatibility review recorded (NFR-005); an opposed-lens squad
   recommended.

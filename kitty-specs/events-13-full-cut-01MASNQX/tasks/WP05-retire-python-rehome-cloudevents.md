@@ -122,6 +122,11 @@ registries. Amend every rule that governed what goes, in this WP (C-002).
   `wp.innerstate.changed.v1`, `wp.fact.recorded.v1`; 32 Mission variants under their current names),
   each `dataschema` a `$ref` to its `Stored*Row` component. A contract tool and a Gradle check prove
   every `$ref` resolves and every stored form has exactly one type, with negative cases (FR-031, SC-005).
+  Note (open): FR-006's nested stored form (WP01) leaves two stored components,
+  `StoredWorkPackageRow` and `StoredMissionRow`, not one `Stored*Row` per type, so a `dataschema`
+  cannot name a per-type stored component as FR-031 words it. Settle what each entry names (for
+  example the stored form together with the variant's request component) without adding a second copy
+  of any definition (NFR-006), and bring it back as a question if it changes FR-031.
 - **T044 - The package deleted**: `src/spec_kitty_events/` whole (models, `schemas/`, `generate.py`,
   `producer_contract/` with `data/`, `composed/`, `envelope.read.schema.json` and fixtures, the
   conformance package and its gate, the Python upcaster, `diary.py`, dossier and
