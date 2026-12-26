@@ -101,7 +101,7 @@ Events 13.0.0 makes the Java services the sole Events implementation, the publis
 - A conflicting duplicate `event_id` (hand edit, divergent merge) is reported and marked, never resolved by line position (FR-016).
 - A retry of a keyed write whose response was lost, or which was interrupted, never appends a logical row twice (FR-037).
 - A retry of a write sent without `Idempotency-Key` appends its rows again: the key is optional, and the caller chooses (FR-037).
-- A fact with an unknown `fact_type` or closed value is refused on write (both are closed, FR-029). In a stored line (a hand edit, or a writer of another major) the read service reports it once and never fails on it (F13); how history serves such a line to a strict generated client is WP04's to settle (Operator question Q-2).
+- A fact with an unknown `fact_type` or closed value is refused on write (both are closed, FR-029). In a stored line (a hand edit, or a writer of another major) the read service reports it once and never fails on it (F13); history serves it as written, reported as the F13 anomaly. Such a line is outside what 13.x clients read, and a strict client fails only on the page that contains it (Operator ruling Q-2, 26 Dec).
 - An Events 12 row is an unparseable line; there is no `EVENTS_12_LOG` path.
 - A Mission without a ledger: the write service still creates the ledger on a first write (ADR-0010 D-4, #418); Core refuses such Missions itself (`MISSION_LEDGER_NOT_FOUND`, ADR-0010 D-6 as reworded).
 
@@ -347,4 +347,4 @@ WP01's findings (`research/spike-findings.md`) and two first-hand Operator rulin
 ## Operator questions
 
 - **Q-1 (C-004)**: settled. The Operator ruled one PR for the cut; see C-004.
-- **Q-2 (F13 and strict clients; open, not blocking before WP04)**: `fact_type` and the fact values are now closed, and the generated client refuses a history item whose fact does not match a closed variant. A stored fact line with an unknown `fact_type` or value (only a hand edit, or a writer of another major, can produce one) is still reported once and never fatal in the read service (F13). How history serves it is open: serve it as written (a strict client then fails on that page), or treat it as an unparseable line (409 for the whole ledger). Recommendation: serve it as written with the F13 anomaly, and document that such a line is outside what 13.x clients read. WP04 brings it back if the Operator has not ruled by then.
+- **Q-2: settled.** The Operator ruled on 26 Dec, first-hand: "Serve with anomaly". History serves a stored fact line with an unknown `fact_type` or value as written and reports it as the F13 anomaly. The ledger stays readable. The docs state that such a line is outside what 13.x clients read.
