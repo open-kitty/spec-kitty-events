@@ -19,25 +19,43 @@ properties:
     items:
       $ref: ProtocolVersion.yaml
     description: The protocol majors the service speaks, ascending.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: Handshake.protocol_versions
+    x-derived:
+      rule: >-
+        The protocol majors the read service speaks, ascending, listed as the write service lists
+        its own. Core's launcher reads the write service with this symbol and does not start the
+        read service yet (read-service is not launchable in Core), so the read service takes the
+        write service's shape by LAUNCHER.md (#434), not Core's reader of it.
+      inputs:
+        - path: src/specify_cli/status/write_service_protocol.py
+          symbol: Handshake.protocol_versions
   serviceVersion:
     type: string
     minLength: 1
     maxLength: 64
     pattern: '^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$'
     description: The version of the service build.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: Handshake.service_version
+    x-derived:
+      rule: >-
+        The version of the read service's build (-PreleaseVersion, or 0.0.0-dev), in the write
+        service's form. Core's launcher reads the write service with this symbol and does not start
+        the read service yet (read-service is not launchable in Core), so the read service takes the
+        write service's shape by LAUNCHER.md (#434), not Core's reader of it.
+      inputs:
+        - path: src/specify_cli/status/write_service_protocol.py
+          symbol: Handshake.service_version
   instanceId:
     type: string
     pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
     description: The ULID the service minted at start and wrote to its endpoint file.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: WriteServiceEndpoint.instance_id
+    x-derived:
+      rule: >-
+        The ULID the read service mints at start and publishes as its endpoint file's instance_id,
+        as the write service does. Core's launcher reads the write service with this symbol and does
+        not start the read service yet (read-service is not launchable in Core), so the read service
+        takes the write service's shape by LAUNCHER.md (#434), not Core's reader of it.
+      inputs:
+        - path: src/specify_cli/status/write_service_protocol.py
+          symbol: WriteServiceEndpoint.instance_id
   repositoryId:
     type: string
     pattern: '^[0-9a-f]{64}$'

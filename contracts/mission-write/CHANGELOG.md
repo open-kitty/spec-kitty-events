@@ -12,7 +12,11 @@ No schema changes. The write service's `endpoint.json` gains two keys after `sta
 directory the service bound, with forward slashes). The read service's endpoint file has the same keys, so one
 reader parses both ([`../mission-status/LAUNCHER.md`](../mission-status/LAUNCHER.md)). A reader that refuses
 unknown keys must accept the two new ones. The launcher code moves to the shared `service/launcher` module; the
-write service's command line, exit codes and other endpoint keys do not change.
+write service's command line, exit codes and other endpoint keys do not change. Two behaviours do: `binding.json`
+records the service (`command-cli`) beside the root and the storage directory, so a start of the read service on
+the write service's state directory, or the reverse, exits 3 with `STATE_DIR_ROOT_MISMATCH`, as does a start on a
+`binding.json` without a service (only development builds since #418 wrote one; remove it to rebind); and the
+bearer check accepts the scheme name in any case (`bearer <token>`, RFC 9110), where it accepted `Bearer` only.
 
 ### `LAUNCHER.md`: Core does not seed Missions in progress
 

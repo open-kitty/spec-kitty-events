@@ -13,7 +13,8 @@ service is; a client that sends no token gets `401`, and a launcher that passes 
 
 - **New [`LAUNCHER.md`](./LAUNCHER.md):** the read service is started with the write service's command line,
   `serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]`, keeps a `binding.json`
-  (another root or storage directory exits 3, `STATE_DIR_ROOT_MISMATCH`), a single-instance lock and an
+  naming the service, the root and the storage directory (the other service, another root or another storage
+  directory exits 3, `STATE_DIR_ROOT_MISMATCH`), a single-instance lock and an
   `endpoint.json` with the write service's keys and `contract` and `storage_dir`, binds an ephemeral port on
   `127.0.0.1`, drains and exits after `POST /shutdown` or its idle timeout, and exits with the write service's
   codes. Core names `<git common dir>/spec-kitty-read-service`, the sibling of the write service's state
@@ -22,7 +23,7 @@ service is; a client that sends no token gets `401`, and a launcher that passes 
 - **Security scheme `readToken` (new, bearer), applied to every operation:** a request without the endpoint
   file's token, on any path, is answered `401` with the shared Problem `token_invalid` and
   `WWW-Authenticate: Bearer` (new response `TokenInvalid`, declared on every operation). The Host/Origin guard
-  still answers first.
+  still answers first. The scheme name is case-insensitive (`bearer` is accepted); the token is not.
 - **Service operations (new, tag `Service`), the write service's three:** `GET /handshake` (schema `Handshake`:
   `protocolVersions`, `serviceVersion`, `instanceId`, `repositoryId`), `GET /health` (schema `Health`: `status`,
   `instanceId`; `HealthStatus` is `ready` or `draining`) and `POST /shutdown` (`202`). Unlike the write
