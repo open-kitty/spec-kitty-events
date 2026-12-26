@@ -283,27 +283,10 @@ A core change that needs a new package and a new service release bumps both pins
    Check the artifact holds the table's files and that `sha256sum --check --strict SHA256SUMS`
    passes.
 
-   **The lock-interop check of the commit to tag.** The release run cannot carry it, because it
-   executes core's Python (see [What CI does not gate](#what-ci-does-not-gate)). Find the
-   `service` run of the release pull request's merge commit (step 4) on `main`. If it is still
-   pending, wait for it to complete. Check that its `service-gate` passed, with its Linux and
-   Windows `lock-interop` legs. If the merge commit has no completed `service` run whose
-   `service-gate` passed (there is none, for example because a later push replaced it while
-   pending, or it was cancelled, or it failed for runner reasons rather than on the code), run
-   `service` on a short-lived branch at that commit. Do not dispatch on `main`: a dispatch runs
-   only the head of its ref, and `main` can move past the merge commit because "up to date before
-   merging" is off.
-
-   ```bash
-   git push origin <release-pr-merge-sha>:refs/heads/qualify/service-v<ver>
-   gh workflow run service.yml --ref qualify/service-v<ver>
-   ```
-
-   The branch push starts no run (`service.yml` and the other workflows run on pushes to `main`
-   only). Wait for the run to complete, check that its head SHA is the merge commit and that its
-   `service-gate` passed, then delete the branch (`git push origin --delete qualify/service-v<ver>`).
-
-   On either path, record the run's URL and head SHA on the release pull request.
+   **No separate qualification run.** Until #436 the release run skipped `lock-interop`, which
+   executed core's Python, so this step also checked the `service` run of the commit to tag. The
+   job is retired (#436, the Operator's ruling "Retire it"; [ADR-0002](../adr/0002-events-domain-owns-its-services.md)
+   D4 as amended): the release run itself runs every job `service-gate` needs.
 
    **macOS is not qualified.** Until 2026-12-25 this step was "Qualify on macOS": a dispatch that
    ran `lock-interop (macos)` and `jar-journey (macos)` on the commit to tag, and the release run
@@ -326,13 +309,11 @@ A core change that needs a new package and a new service release bumps both pins
 5. **Watch the gates.** `service-release.yml` refuses a tag that does not match
    `^service-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`, a commit that is not an ancestor of
    `origin/main`, or a checkout without `service/`. It builds through `service.yml` (natives
-   on three targets, golden replay and the jar) in read-only jobs; lock-interop is skipped in a
-   release run (see [What CI does not gate](#what-ci-does-not-gate)). Only `publish`
+   on three targets, golden replay and the jar) in read-only jobs. Only `publish`
    holds a write token, and it runs in the `service-release` environment: the run waits until
    a required reviewer approves it under Actions → the run → Review deployments (see
    [Release protection](#release-protection)). Before approving, the reviewer confirms that the
-   `service` run recorded on the release pull request (step 3) is for the tagged commit and that
-   its `service-gate` passed. No macOS job is part of either run. Then it checks every asset
+   release run's own `service-gate` passed. No macOS job is part of either run. Then it checks every asset
    against `SHA256SUMS`, attests provenance, re-checks that the tag still names the built commit, and runs
    `gh release create --verify-tag`, with `--prerelease` for a `-` suffix and never as
    latest. An existing release of the tag fails the step; a release is never replaced.
@@ -444,17 +425,10 @@ section 4 item 7, holds the same record.
   (`scripts/ci/mission_status_gate_checks.py digests`) and ran `nativePerf`; neither is wired
   here yet. Each leg still uploads its `digest-<target>` artifact, so compare them by hand
   before you tag.
-- **Lock interop is a gate wherever it runs, but not inside a release run** (operator decision,
-  2026-10-31). `service-gate` needs it, so a red lock-interop fails the gate. It never runs inside
-  a release run, because it executes core's Python at the SHA in `service/core-pin.json`; cut a
-  tag only from a commit whose `service` run's `service-gate` is green
-  ([Cut a release](#cut-a-release), step 3). A lock-interop leg that failed its assertions on the
-  commit to tag is a verdict: do not tag. (Core treated it as evidence only;
-  this repository keeps it blocking.) It runs a Linux and a Windows leg on every pull request that
-  touches the build, on `main` pushes and on a dispatch. Until 2026-12-25 a macOS leg also ran on
-  pull requests that touched the macOS lock surface, nightly and on the release qualification
-  dispatch (#337); it was removed with the other macOS job (#407,
-  [ADR-0009](../adr/0009-macos-runs-the-service-jars.md), amendment 2026-12-25), so CI no longer
-  checks the macOS lock against core's writers.
+- **Lock interop with core is retired** (#436, the Operator's ruling "Retire it"; ADR-0002 D4 as
+  amended). No job runs core's Python and no core pin exists: the services have no test-time
+  coupling to Core. What stays is the Events-owned ledger lock across two processes
+  (`LedgerLockProcessTest`), which runs in the `gradle` job's `verifyAll` on Linux; nothing runs it
+  on Windows since the `lock-interop` job's Windows leg went with the job.
 - **Reachability metadata** is uploaded by each `native` leg as
   `reachability-metadata-<target>` for review; nothing checks it.

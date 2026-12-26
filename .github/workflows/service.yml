@@ -7,8 +7,7 @@
 # service/ skips them with no edit to this file.
 #
 # Jobs:
-#   detect          service/ present? and the core repository and SHA from service/core-pin.json (the
-#                   lock-interop peer)
+#   detect          service/ present? does the change touch the Gradle build? and the native targets
 #   contract-bundle the contract bundle/ tree, built once by contracts/tools/bundle.py   [guarded]
 #   gradle          ./gradlew verifyAll, the bootJars (the JVM fallback assets), the golden replay
 #                   against the read service's jar on Java 25 (#407), and the Python client
@@ -16,10 +15,13 @@
 #   native          GraalVM native image on three targets, golden replay, size            [guarded]
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
 #                   launcher-contract smoke on the same three targets                    [guarded]
-#   lock-interop    Java vs Python event-log lock, Python peer from the pinned core; Linux and
-#                   Windows legs                                                         [guarded]
 #   fromisoformat-vectors  the PyIsoDateTime vectors equal CPython 3.11's fromisoformat  [guarded]
 #   service-gate    terminal: fails when any needed job failed; skipped counts as success
+#
+# Retired (#436, the Operator's ruling "Retire it"; wayfinder 612f2bf): `lock-interop` (Java vs core's
+# Python on the event-log lock, with core pinned by service/core-pin.json) and the core pin itself. The
+# services have no test-time coupling to Core (ADR-0002 D4 as amended); LedgerLockProcessTest, the
+# Events-owned ledger lock across two processes, runs in the gradle job's verifyAll.
 #
 # Retired (#389): `write-core-parity` (drift of the core-generated fixtures against the pinned core)
 # and `nightly-corpus` (core's Python oracle against the service over core's corpus, byte for byte).
@@ -27,7 +29,7 @@
 # component's contract table is the authority, and the committed fixtures are this repository's.
 #
 # No macOS job (#407, the Operator, 2026-12-25; ADR-0009, amendment 2026-12-25): `jar-journey (macos)`
-# and the macOS `lock-interop` leg, with the nightly schedule that ran that leg (#337), were removed
+# and the macOS leg of the since-retired `lock-interop`, with the nightly schedule that ran that leg (#337), were removed
 # after the hosted macOS runner repeatedly was not acquired and held `service-gate` red. The jars are
 # expected to run on macOS with Java 25, but this pipeline no longer qualifies them there. The read
 # service's jar replay that jar-journey ran moved to the Linux `gradle` job.
@@ -99,10 +101,6 @@ jobs:
       # the change touches the Gradle build (the push paths). A PR labelled pr:pause-ci builds
       # nothing.
       run: ${{ steps.changes.outputs.run }}
-      # The lock-interop legs (JSON), from the "Choose the lock-interop legs" step (#337).
-      lock-interop-legs: ${{ steps.lock-legs.outputs.lock-interop-legs }}
-      core-sha: ${{ steps.detect.outputs.core-sha }}
-      core-repository: ${{ steps.detect.outputs.core-repository }}
       # The native and native-command-cli matrix (JSON), from the "Choose the native targets" step.
       native-targets: ${{ steps.targets.outputs.native-targets }}
     steps:
@@ -110,7 +108,7 @@ jobs:
         with:
           persist-credentials: false
       # A step, not a job-level hashFiles(): hashFiles is not available in a job-level `if`.
-      - name: Detect the imported services and the core pin
+      - name: Detect the imported services
         id: detect
         run: |
           set -euo pipefail
@@ -120,23 +118,6 @@ jobs:
           else
             echo "service=false" >> "$GITHUB_OUTPUT"
             echo "service/ is absent in this checkout: the service jobs are skipped" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          # service/core-pin.json (WP07): the core SHA for the CI-only lock-interop peer (charter Package Boundary
-          # exception). Read here once, on Linux, so no job needs jq on Windows.
-          if test -f service/core-pin.json; then
-            sha="$(jq -r '.sha' service/core-pin.json)"
-            if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
-              echo "::error::service/core-pin.json .sha must be 40 lowercase hex characters, but is '$sha'"
-              exit 1
-            fi
-            echo "core-sha=$sha" >> "$GITHUB_OUTPUT"
-            # The pin names the peer repository too (#341), so a transfer or rename is one edit there.
-            repo="$(jq -r '.repository' service/core-pin.json)"
-            if ! printf '%s' "$repo" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
-              echo "::error::service/core-pin.json .repository must be <owner>/<name>, but is '$repo'"
-              exit 1
-            fi
-            echo "core-repository=$repo" >> "$GITHUB_OUTPUT"
           fi
       # The native legs (#341, Captain's ruling of 2026-12-17). A pull request builds and tests the
       # native images on linux-x64 only; every other event, the main push after a merge,
@@ -188,23 +169,6 @@ jobs:
           elif grep -qE "$PATTERN" <<<"$changed"; then run=true; else run=false; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "$EVENT $base..$head touches the Gradle build: $run" >> "$GITHUB_STEP_SUMMARY"
-      # The lock-interop legs: linux and windows on every event. A release run never runs this job
-      # (it executes core's Python). Until #407 (the Operator, 2026-12-25; ADR-0009, amendment
-      # 2026-12-25) a macos-15 leg ran on pull requests touching the macOS lock surface, nightly and
-      # on a dispatch (the release qualification), and a `schedule` run ran it alone (#337); its
-      # runner was repeatedly not acquired, so it was removed.
-      - name: Choose the lock-interop legs
-        id: lock-legs
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-          linux='{"runner":"ubuntu-24.04","os":"linux","results":2,"python":"core/.venv/bin/python"}'
-          windows='{"runner":"windows-2025","os":"windows","results":1,"python":"core/.venv/Scripts/python.exe"}'
-          legs="$(printf '%s' "[$linux,$windows]" | jq -c .)"
-          echo "lock-interop-legs=$legs" >> "$GITHUB_OUTPUT"
-          echo "lock-interop legs ($EVENT): $(printf '%s' "$legs" | jq -r 'map(.os) | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
-
   # The contract document is built once, outside the checkout, so every leg serves the same bytes.
   # bundle.py without --module writes every module (bundle/mission-status, bundle/mission-write, bundle/service-launch).
   contract-bundle:
@@ -615,111 +579,6 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
-  # Java vs Python on the event-log lock (core's lock-interop spike). The Python peer is core's
-  # scripts/ci/lock_interop_peer.py at the SHA in service/core-pin.json, run with a uv venv built
-  # from core's own lock. LockInteropSpikeTest runs only when SPEC_KITTY_LOCK_INTEROP_PYTHON is set.
-  #
-  # Peer path: PythonPeer reads SPEC_KITTY_LOCK_INTEROP_PEER first (WP07, #147) and falls back to
-  # core's relative walk for "scripts/ci/lock_interop_peer.py", which never reaches core/scripts/ci/
-  # from here. This job sets the variable; Gradle's test JVM inherits the build's environment.
-  # Gating: never inside a release run (it executes core's Python). Where it runs it is a hard need
-  # of service-gate, so a red leg fails the gate (operator decision 2026-10-31; core treated it as
-  # evidence only). The legs (linux, windows) come from detect ("Choose the lock-interop legs"). No
-  # macOS leg since #407 (ADR-0009, amendment 2026-12-25): the Darwin path of LedgerLocks.forThisOs()
-  # stays in the product, but CI no longer runs it against core's fcntl.flock writers.
-  lock-interop:
-    # Runs core's Python at the pinned SHA, so it stays out of release runs (release-version set):
-    # a release run then executes only this repository's code beside its artifacts.
-    needs: detect
-    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true' && inputs.release-version == ''
-    name: lock-interop (${{ matrix.os }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # The legs (linux, windows): runner, os, the expected lock-interop result count, core's venv python.
-        include: ${{ fromJSON(needs.detect.outputs.lock-interop-legs) }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Require the core pin
-        env:
-          CORE_SHA: ${{ needs.detect.outputs.core-sha }}
-        run: |
-          if [ -z "$CORE_SHA" ]; then
-            echo "::error::service/ is present but service/core-pin.json is missing: lock-interop needs the pinned core SHA"
-            exit 1
-          fi
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      # CI-only, SHA-pinned, test-only peer (charter Package Boundary exception; ADR 0002).
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          repository: ${{ needs.detect.outputs.core-repository }}
-          ref: ${{ needs.detect.outputs.core-sha }}
-          path: core
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          # An exact uv, so a release builds contract-bundles-<ver>.tar.gz with a fixed tool (#208).
-          version: "0.13.6"
-          python-version: "3.12"
-      - name: Install core's locked Python environment
-        working-directory: core
-        run: uv sync --frozen
-      # The Python reader imports core's charter, which needs the built-in pack tree.
-      - name: Sync core's packs from its pinned open-packs commits
-        working-directory: core
-        run: PYTHONPATH="$GITHUB_WORKSPACE/core/src" uv run --frozen --no-sync python scripts/sync_packs.py --pack all
-      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
-        with:
-          distribution: temurin
-          # An exact JDK, the Temurin release scripts/ensure_jdk25.sh pins; bump them together (#208).
-          java-version: "25.0.5"
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
-        with:
-          # A release run (release-version set) neither restores nor saves the Gradle cache.
-          cache-disabled: ${{ inputs.release-version != '' }}
-          # No post-build cleanup: see the gradle job (#363).
-          cache-cleanup: never
-      # LedgerLockProcessTest runs here too (#418 review of #416): the Events-owned ledger lock across two processes, on every leg,
-      # so the lock that replaced the retired StatusLogInteropTest is exercised on Windows as well as Linux.
-      - name: Run the lock-interop spike and the ledger lock across processes
-        env:
-          SPEC_KITTY_LOCK_INTEROP_PYTHON: ${{ github.workspace }}/${{ matrix.python }}
-          # PythonPeer reads this before its relative walk (see the job comment).
-          SPEC_KITTY_LOCK_INTEROP_PEER: ${{ github.workspace }}/core/scripts/ci/lock_interop_peer.py
-        run: ./gradlew --no-daemon :event-log:test --tests '*LockInteropSpikeTest' --tests '*LedgerLockProcessTest'
-      - name: Show the verdict table
-        if: always()
-        run: |
-          {
-            echo "### Lock interop (${{ matrix.os }})"
-            echo
-            cat service/event-log/build/lock-interop/*.md 2>/dev/null || echo "(no result recorded on ${{ matrix.os }})"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-      # A skipped test or a filter that matches nothing leaves Gradle green: no result is a failure.
-      - name: Require one recorded result per Java lock
-        run: |
-          recorded=$(find service/event-log/build/lock-interop -name '*.json' 2>/dev/null | wc -l | tr -d ' ')
-          if [ "$recorded" != "${{ matrix.results }}" ]; then
-            echo "::error::expected ${{ matrix.results }} lock-interop results, found $recorded"
-            exit 1
-          fi
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: lock-interop-${{ matrix.os }}
-          path: |
-            service/event-log/build/lock-interop
-            service/event-log/build/test-results
-          if-no-files-found: warn
-          overwrite: true
-
   # The Java PyIsoDateTime port and the package's 3.10 parser (_iso8601) read vectors.json as their
   # oracle for CPython 3.11's datetime.fromisoformat. This proves the committed file is what CPython
   # 3.11 produces for the generator's inputs; no other run has a 3.11 interpreter. Stdlib only: no
@@ -745,7 +604,7 @@ jobs:
         run: uv run --no-project --python 3.11 python scripts/conformance/generate_fromisoformat_vectors.py --check | tee -a "$GITHUB_STEP_SUMMARY"
 
   service-gate:
-    needs: [detect, contract-bundle, gradle, native, native-command-cli, lock-interop, fromisoformat-vectors]
+    needs: [detect, contract-bundle, gradle, native, native-command-cli, fromisoformat-vectors]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

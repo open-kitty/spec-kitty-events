@@ -1,8 +1,8 @@
 ---
 title: 'ADR-0002: spec-kitty-events is canonical for the events domain and its services'
-description: 'Accepted: this repo owns the events domain, its services and their OpenAPI contracts; core consumes released artifacts. Amended 2026-12-24: core uses the generated Python client.'
+description: 'Accepted: this repo owns the events domain, its services and their OpenAPI contracts; core uses released artifacts. Amended: generated Python client; no test-time coupling to core.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -46,7 +46,9 @@ go-signal (spec constraint C-001). That has since happened:
   ([#156](https://github.com/spec-kitty/spec-kitty-events/issues/156)), ships since
   `service-v0.1.0-rc.2`. Not yet shipped: core's switch from its own copy of the services to the released assets (core's cut-over PR).
 
-The decisions below are unchanged, apart from the amendment of 2026-12-24 to decision 3.
+The decisions below are unchanged, apart from the amendment of 2026-12-24 to decision 3 and the
+amendments to decision 4 annotated where it stands (the last, of 2026-12-26: no test-time coupling to
+core, #436).
 
 ### Amendment 2026-12-24: core consumes the generated Python client
 
@@ -183,6 +185,16 @@ and the existing code moves here with its history.
    retired; `LedgerLockProcessTest` tests the new lock's own guarantee without core. The
    lock-interop spike against the pinned core stays: it tests the lock primitive the glossary
    ledger's torn-tail repair shares with core's Python repair.
+
+   **Amended 2026-12-26 (#436): the services have no test-time coupling to Core.** The
+   Operator's ruling "Retire it" (wayfinder `612f2bf`; spec-kitty-events#436, FR-042) retires the
+   last test-only peer: the `lock-interop` job, its Python peer (`PythonPeer`,
+   `LockInteropSpikeTest` and the rest of the spike's test code) and `service/core-pin.json` are
+   deleted, and no job checks out core. This decision now reads: the services never depend on core
+   at build time, at run time or at test time; this repository pins no core SHA. The Events-owned
+   ledger lock keeps its own test across two processes (`LedgerLockProcessTest`, in `verifyAll`),
+   which needs no core. The spike's report (`docs/architecture/services/lock-interop-spike.md`)
+   stays as the record of what was established.
 5. **Work moves with ownership.** Queued Java work on these services is retargeted to this
    repository: issues are transferred, or split into a core half and an events half. The
    issue table lives in the cutover runbook, not in this record. At cutover core issue
