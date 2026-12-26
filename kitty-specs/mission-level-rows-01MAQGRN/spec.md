@@ -47,6 +47,22 @@ The research record is `kitty-ops/research/2026-12-25-402-mission-level-rows-gro
 - #417;
 - the WP routes' own changes, owned by #418.
 
+
+### Scope widened on 26 Dec (#427; Operator, first-hand)
+
+Section 6 of `research/operator-rulings-2026-12-25.md` records the rulings.
+
+- **The Mission route also accepts 14 further types**, the ones Core writes to a Mission's history. The list is from Core main `05e5bdcb`, `AUTHORITATIVE_NON_LANE_EVENT_TYPES`:
+  - the decision envelope: `DecisionPointOpened`, `DecisionPointResolved`, `DecisionPointDeferred`, `DecisionPointCanceled`;
+  - the lifecycle envelope: `SpecifyStarted`, `SpecifyCompleted`, `PlanStarted`, `PlanCompleted`, `TasksStarted`, `TasksCompleted`, `WPCreated`, `ReviewerSelfApproval`, `MissionReopened`, `FollowUpRecorded`.
+- **New type versions.** Each becomes a `.v2` type with a required `definition` (FR-002) and a ULID `mission_id`. v1 is removed in 13.0.0.
+- **Checks.** Form checks only: no decision or lifecycle logic. None of the 14 moves the Mission's position.
+- **Where they are stored.** All are written to `mission.events.jsonl`. The status ledger holds work-package rows only.
+- **Not part of this widening:**
+  - `InnerStateChanged` (#418's annotation route);
+  - `DecisionPointWidened` (retired by #426);
+  - `MissionNextInvoked` (retired by Core).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Core records a Mission without work packages (Priority: P1)
