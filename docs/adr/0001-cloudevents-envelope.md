@@ -72,8 +72,8 @@ The new-type versioning rule is applied without its keep-the-old-type clause to
 narrows the interview resolution (`closure_message` `null` only, no `slack_extraction` summary
 source; a participant's `session_id` and `external_refs` are no longer modelled, so they are ignored
 on read and dropped on re-dump, not refused) and `v1` is removed, as #382 did for
-`lane.transitioned`. Core wrote its decision rows in the legacy form without `definition`, and the
-upcaster maps them to `v2`; a row already in CloudEvents form with type `decision.resolved.v1`
+`lane.transitioned`. Core wrote its decision rows in the legacy form without `definition`, and at
+#421 the upcaster mapped them to `v2`; a row already in CloudEvents form with type `decision.resolved.v1`
 passes the upcaster as `ALREADY_CLOUDEVENT` and `validate_cloudevent` reports it
 `UNREGISTERED_TYPE`. #428 (#402, after #421) extends the same `v2` with a required `definition`
 and a ULID `mission_id`, so stored legacy `DecisionPointResolved` rows without `definition` are
@@ -90,12 +90,23 @@ is removed; `decision.resolved.v2`, as #421 narrowed it, gains the same members 
 `decision.deferred.v2` and `decision.canceled.v2` are new (Operator ruling, 2026-12-26: "Define new
 v2 types"), in the shape Core S1b gives them. All four require `definition` and a ULID
 `mission_id` in `data`, lifted to `missionid`. Operator decisions, 2026-12-26: "Yes, all become
-.v2" and one `decision.resolved.v2`. **One representation per fact** (Operator ruling in Core S1b,
-2026-12-26: "One form: own rows"): a deferral and a cancellation are their own rows, so
+.v2" and one `decision.resolved.v2`. **One representation per fact** (Operator ruling "One form:
+own rows", given in Core S1b's session and confirmed first-hand on 2026-12-26: "Confirm
+resolved-only"): a deferral and a cancellation are their own rows, so
 `decision.resolved.v2` means resolved only; its `terminal_outcome` keeps the member with the one
 value `resolved`, and a stored row with `deferred` or `canceled` is refused by form. Stored legacy
 `DecisionPointOpened` and `DecisionPointResolved` rows without `definition` are refused with
 `EVENTS_12_LOG`, in both upcasters. Events states no order or finality among these rows.
+`decision.resolved.v2` changes in place rather than becoming `v3` because the `v2` of #421 was never
+released: the new-type rule versions a type against the last release, which had only `v1`. The two
+new types start at `.v2`, not `.v1`, so that every Mission-level type of 13.0.0 has the one version
+at which a Mission-level row names its Mission and carries `definition`.
+The same day the Operator brought eight more Mission-scope types into #428 ("Bring into #428"):
+`run.significance.evaluated`, `run.decision.timeoutexpired`, `run.decision.denied`,
+`mission.started`, `mission.closed`, `mission.completed`, `mission.cancelled` and
+`mission.phase.entered` move to `.v2` under the same rule and their `.v1` types are removed, so 29
+Mission-level types are `.v2`. The five `mission.*` of them, read until now from the 3.0.0 transport
+envelope only, gain the lifecycle envelope as their persisted form.
 
 **Open question (13.0.0, #421):** the Versioning consequence below makes the cutover release the
 major because the strict profile, pinned to `3.0.0`, starts accepting `4.0.0`. With the strict

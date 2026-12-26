@@ -40,7 +40,7 @@ against; #92 says the same set must be shared, not duplicated. The slice carries
 
 | Piece | Where |
 |---|---|
-| One `data` JSON Schema per emitted row kind (37 types since 13.0.0: `lane.transitioned.v2` in place of `v1` and the operational-fact type `wp.fact.recorded.v1`, #382; `decision.resolved.v2` in place of `v1`, and `harness.observed.v1` and `work.observed.v1` removed, #421; the Mission-level types `.v2` in place of `v1`, #402, #427, and the new `decision.deferred.v2` and `decision.canceled.v2`, #428: 37 types; the rest `v1`) | `src/spec_kitty_events/producer_contract/data/<name>.schema.json` |
+| One `data` JSON Schema per emitted row kind (37 types since 13.0.0: `lane.transitioned.v2` in place of `v1` and the operational-fact type `wp.fact.recorded.v1`, #382; `decision.resolved.v2` in place of `v1`, and `harness.observed.v1` and `work.observed.v1` removed, #421; the 27 Mission-level types that had a `v1` at `.v2` in its place, #402, #427, #428, and the new `decision.deferred.v2` and `decision.canceled.v2`, #428: 37 types; the rest `v1`) | `src/spec_kitty_events/producer_contract/data/<name>.schema.json` |
 | The registry: type, scope, `subject` rule, lifted members, legacy shape, schema file, `dataschema` URI | `src/spec_kitty_events/producer_contract/registry.json` |
 | The minimal envelope subset (attribute rules for rows the producer writes) | `src/spec_kitty_events/producer_contract/envelope.schema.json` |
 | Python loaders, and the two composed schemas (full CloudEvent row; legacy-row form) | `src/spec_kitty_events/producer_contract/__init__.py` |
@@ -80,10 +80,13 @@ choices", adopted by the operator and confirmed on 2026-10-27.
 - New-type versioning (`.vN`): this slice adds `v1` only. The first `.v2`, `lane.transitioned.v2`
   (`definition` and open state names), replaced `v1` in 13.0.0 (#382). In the same release the
   Mission-level rows a Mission's ledger records moved to `.v2`, each requiring `definition` and a
-  ULID `mission_id` (#402, #427, #428): 21 types, `mission.created`, the six `run.*` journal
+  ULID `mission_id` (#402, #427, #428): 29 types, `mission.created`, the six `run.*` journal
   rows, the ten lifecycle-envelope rows of a Mission's history, `decision.opened`,
   `decision.resolved` (the `v2` #421 minted, extended rather than replaced, and resolved only),
-  and the new `decision.deferred.v2` and `decision.canceled.v2`.
+  the new `decision.deferred.v2` and `decision.canceled.v2`, and the eight brought into #428:
+  `run.significance.evaluated`, `run.decision.timeoutexpired`, `run.decision.denied`,
+  `mission.started`, `mission.closed`, `mission.completed`, `mission.cancelled` and
+  `mission.phase.entered`.
 - Ids: a producer writes a 26-character upper-case ULID only. The comparator normalises
   legacy UUID spellings with `normalize_event_id`, so readers keep accepting them.
 - Ordering option C, with the total order of section 4.
@@ -93,7 +96,7 @@ choices", adopted by the operator and confirmed on 2026-10-27.
 One schema file per type, JSON Schema 2020-12, `additionalProperties: false`, no `$ref`
 and no `$defs` (a consumer in any language loads one file and nothing else; a test pins
 that). A `data` member that the persisted row can hold as `null` allows `null`. The schema
-is the contract for non-Python producers; for the 28 types that already have a typed
+is the contract for non-Python producers; for the 31 types that already have a typed
 payload model in this package, a test pins the schema's member set to that model's, so the
 two cannot drift apart silently.
 
@@ -101,14 +104,21 @@ A registry entry:
 
 ```json
 {
-  "type": "org.open-kitty.mission.created.v1",
-  "name": "mission.created.v1",
-  "dataschema": "https://schemas.example.invalid/spec-kitty/mission.created.v1",
-  "schema": "data/mission.created.v1.schema.json",
+  "type": "org.open-kitty.mission.created.v2",
+  "name": "mission.created.v2",
+  "dataschema": "urn:org.open-kitty:schema:mission.created.v2",
+  "schema": "data/mission.created.v2.schema.json",
   "scope": "mission",
   "subject": "none",
-  "legacy": { "shape": "lifecycle_envelope", "discriminator_value": "MissionCreated" },
-  "lifted": [ { "member": "event_id", "attribute": "id" }, { "member": "timestamp", "attribute": "time" }, { "member": "event_type", "attribute": "type" } ]
+  "required_attributes": [ "missionid" ],
+  "legacy": { "shape": "lifecycle_envelope", "discriminator_value": "MissionCreated", "data_members": [ "idempotency_key" ] },
+  "lifted": [
+    { "member": "event_id", "attribute": "id" },
+    { "member": "timestamp", "attribute": "time" },
+    { "member": "event_type", "attribute": "type" },
+    { "member": "mission_id", "attribute": "missionid", "keep_in_data": true }
+  ],
+  "transport": { "event_type": "MissionCreated", "lifted": [ { "member": "mission_id", "attribute": "missionid", "keep_in_data": true } ] }
 }
 ```
 

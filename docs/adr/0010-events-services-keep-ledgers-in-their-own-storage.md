@@ -216,8 +216,9 @@ the writer's vocabulary.
 
 Written for [#402](https://github.com/open-kitty/spec-kitty-events/issues/402) (Mission-level rows through the
 ledger services, Operator rulings of 25 December 2026). D-1 foresaw other subjects as rows of the one Mission
-ledger; #402 instead gives the Mission's own rows (`MissionCreated` and the step-progression rows, the package's
-seven Mission-level `.v2` types) a ledger file of their own, beside the status ledger in the same folder:
+ledger; #402 instead gives the Mission's own rows (the package's 29 Mission-level `.v2` types: `MissionCreated`
+and the step-progression rows, and the further rows of a Mission's history of #427 and #428) a ledger file of
+their own, beside the status ledger in the same folder:
 
 - **The file.** `<storage>/<mission_id>/mission.events.jsonl` (`LedgerLayout.MISSION_LEDGER`), appended by the
   write service's `POST /missions/{missionId}/mission-rows` only; the work-package routes never write it, and

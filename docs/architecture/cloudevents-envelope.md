@@ -196,6 +196,13 @@ from the context alone; now it comes from the row, and a disagreeing context is
 unmapped): a deferral and a cancellation are their own rows, and `decision.resolved.v2`'s
 `terminal_outcome` takes only `resolved`, one representation per fact.
 
+Eight more Mission-scope types followed with #428 by the same rule (Operator ruling of 26 December
+2026, "Bring into #428"): `run.significance.evaluated`, `run.decision.timeoutexpired` and
+`run.decision.denied` (run journal), and `mission.started`, `mission.closed`, `mission.completed`,
+`mission.cancelled` and `mission.phase.entered`, which were read from the 3.0.0 transport envelope
+only and now also have the lifecycle envelope as their persisted form. 29 Mission-level types are
+`.v2`; none of the further 22 moves the Mission's position.
+
 ## 4. Attribute mapping: diary row `StatusEvent` (shape B)
 
 All fifteen fields (checked against `StatusEvent`). The diary row has no envelope-level
@@ -290,9 +297,18 @@ question 1 (option C):
   an entry later is additive and moves that type from pass-through to mapped.
 - `.vN` is the payload major. A payload change that would make a previously valid `data`
   invalid is a new type with `.v(N+1)`; the old type is kept and still validates its
-  rows (except where the package no longer reads the old type's rows: `lane.transitioned.v1`
-  was removed in 13.0.0, ADR 0001 amendment of 2026-12-25, and `decision.resolved.v1` was replaced
-  by `decision.resolved.v2` in 13.0.0, ADR 0001 amendment of 2026-12-26). Confirmed in ADR 0001 ("Further choices", 2026-10-27); it deliberately replaces the versioning contract's rule that changing or
+  rows (except where the package no longer reads the old type's rows. In 13.0.0:
+  `lane.transitioned.v1` was removed, ADR 0001 amendment of 2026-12-25; `decision.resolved.v1` was
+  replaced by `decision.resolved.v2`, ADR 0001 amendment of 2026-12-26; and the `.v1` of every
+  Mission-level type that became `.v2` was removed, ADR 0001 amendments of 2026-12-25 and
+  2026-12-26 for #402, #427 and #428: `mission.created`, `run.started`, `run.step.issued`,
+  `run.step.autocompleted`, `run.decision.requested`, `run.decision.answered`, `run.completed`,
+  `mission.specify.started`, `mission.specify.completed`, `mission.plan.started`,
+  `mission.plan.completed`, `mission.tasks.started`, `mission.tasks.completed`, `wp.created`,
+  `wp.reviewer.selfapproved`, `mission.reopened`, `mission.followup.recorded`, `decision.opened`,
+  `run.significance.evaluated`, `run.decision.timeoutexpired`, `run.decision.denied`,
+  `mission.started`, `mission.closed`, `mission.completed`, `mission.cancelled` and
+  `mission.phase.entered`; `decision.deferred` and `decision.canceled` start at `.v2`). Confirmed in ADR 0001 ("Further choices", 2026-10-27); it deliberately replaces the versioning contract's rule that changing or
   renaming a typed payload field is major (there it makes the previous shape invalid) with
   new-type versioning: adding the new `.v(N+1)` type is additive (minor), the contract
   text is amended at cutover (section 14, Phase 4b), and emission of any new `.vN` type is
