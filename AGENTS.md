@@ -37,11 +37,9 @@ superseded by [`contracts/versioning-and-compatibility.md`](./contracts/versioni
 (operator ruling of 2026-10-19). Where a question turns on something they do not carry, ask a
 maintainer rather than infer it.
 
-- One issue → one branch (`issue-<n>-<slug>`, cut from `main`) → one PR targeting `main`.
-  Never push to `main`; implementers never merge.
-- A mission covering several issues may land as one branch and one PR that closes them all
-  (a maintainer ruling relaxes the one-issue-one-PR rule; the ruling is recorded in the
-  mission's spec or research record).
+- Cut a branch from `main` (for example `issue-<n>-<slug>`) and open a PR targeting `main`. A PR
+  carries one coherent change and closes every issue that change resolves; there is no
+  one-issue-one-PR rule (Operator ruling, 2026-12-26). Never push to `main`; implementers never merge.
 - Run every test you write or change plus your blast radius, and record in the PR the
   commands, their results, and what they leave unverified (#326). Do **not**
   run a whole-repo suite before opening the PR — that is ci.yml's `suite` job (`make test-full`).

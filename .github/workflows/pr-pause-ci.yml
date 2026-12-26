@@ -27,7 +27,7 @@
 # `pull_request_target` run of this workflow ended in startup_failure before any job started, and
 # a fix to a `pull_request_target` workflow cannot be exercised on its own PR (that trigger runs
 # the base branch's copy). On a same-repository PR, `pull_request` grants the job permissions below,
-# and every PR here is cut from a branch of this repository (one issue, one branch). On a PR from a
+# and every PR here is cut from a branch of this repository. On a PR from a
 # fork the token is read-only, so `pause` cannot cancel runs or post the failing gates there; it
 # fails visibly instead, and the gates still skip under the label. Do not merge a paused fork PR.
 #
