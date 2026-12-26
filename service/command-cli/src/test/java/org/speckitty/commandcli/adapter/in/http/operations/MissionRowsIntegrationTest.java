@@ -501,10 +501,13 @@ class MissionRowsIntegrationTest {
     return "{\"context\":" + WriteRig.context() + ",\"ledger\":\"" + ledger + "\"}";
   }
 
+  /** A repair of the Mission's own ledger, acknowledged as one: the ack echoes the ledger the request named (Operator ruling, 4c). */
   private static JsonNode repairAck(RawClient.Reply reply) throws Exception {
     assertThat(reply.status()).as(reply.text()).isEqualTo(200);
     assertThat(ContractSchemas.violations("StatusLogRepairAck", reply.body())).isEmpty();
-    return JSON.readTree(reply.body());
+    JsonNode ack = JSON.readTree(reply.body());
+    assertThat(ack.get("ledger").asString()).isEqualTo("mission");
+    return ack;
   }
 
   private static List<String> acked(RawClient.Reply reply, int rows) throws Exception {

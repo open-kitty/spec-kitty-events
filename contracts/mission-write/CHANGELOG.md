@@ -35,12 +35,20 @@ work-package routes keep refusing Mission-level rows:
   row of the Mission and quarantining any other to `mission.events.jsonl.torn`
   (`StatusLogRepairAck.quarantinedFile` now matches `^(status|mission)\.events\.jsonl\.torn$`). One request
   repairs one ledger. A torn tail of the Mission's ledger refused every Mission-level write (500) and the repair
-  reached only the status log, so such a Mission was blocked for good. A request without `ledger` is unchanged.
+  reached only the status log, so such a Mission was blocked for good. A request without `ledger` repairs the
+  status log, as before.
+- **`StatusLogRepairAck.ledger` (new, required: `status` or `mission`) echoes the ledger the repair acted on**
+  (Operator ruling of 26 December 2026), `status` when the request named none: the ack's other members describe
+  that ledger only. **A client that validates the closed ack must accept the member.**
 - **`WriteRefusalCode` gains `LEDGER_UNPARSEABLE` (409, protocol-only):** the Mission's own ledger holds a
   complete line that is no Mission-level row of the Mission (not JSON, `{}`, a row of another `event_type`,
   without its Mission, or an unreadable move). Nothing is written, and the detail echoes no line. The read
   service refuses the same ledger by the same rule (`ledger_unparseable`). It was a bare `500
-  STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`; **a generated client's code enum gains the value**.
+  STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`; **a generated client's code enum gains the value**. A client
+  routes a 409 on its `code`, not its status (Operator ruling of 26 December 2026): `TRANSITION_REJECTED` means
+  re-read the record and decide again; `LEDGER_UNPARSEABLE` needs a correction by hand, and retrying or
+  re-reading changes nothing. The WP routes answer the same condition of the status log with this code in
+  [#431](https://github.com/open-kitty/spec-kitty-events/issues/431), not yet.
 - **`MissionRow.event_type` gains the ten lifecycle-envelope rows of a Mission's history** (Operator rulings
   of 26 December 2026, #427): `SpecifyStarted`, `SpecifyCompleted`, `PlanStarted`, `PlanCompleted`,
   `TasksStarted`, `TasksCompleted`, `WPCreated`, `ReviewerSelfApproval`, `MissionReopened` and

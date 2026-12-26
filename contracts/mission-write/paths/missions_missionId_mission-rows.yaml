@@ -34,7 +34,9 @@ post:
     idempotency_key; a key is scoped to one ledger, so this route and the work-package routes never
     replay each other's writes. The ledger is read by the rule the read service applies to it: a
     complete line that is no Mission-level row of the Mission refuses the write (LEDGER_UNPARSEABLE,
-    409) and a row of another Mission is MISSION_NOT_FOUND (404); an unterminated last line is a torn
+    409: corrected by hand; a client routes a 409 on its code, since TRANSITION_REJECTED means re-read
+    and decide again and LEDGER_UNPARSEABLE does not) and a row of another Mission is MISSION_NOT_FOUND
+    (404); an unterminated last line is a torn
     tail (500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, nothing written), which the status-log
     repair with ledger mission completes or quarantines. A refused row is named in instance as #/rows/<index>. The service runs no git and
     commits nothing.

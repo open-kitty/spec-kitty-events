@@ -79,9 +79,10 @@ class StatusLogRepairController {
     return (mapper.writeValueAsString(members(repaired, ledger)) + "\n").getBytes(StandardCharsets.UTF_8);
   }
 
-  /** The acknowledgement of a repair of {@code ledger}: its quarantine file, when it quarantined, is that ledger's. */
+  /** The acknowledgement of a repair of {@code ledger}, which it names first: its quarantine file, when it quarantined, is that ledger's. */
   static Map<String, Object> members(RepairOutcome.Repaired repaired, MissionRef.Ledger ledger) {
     Map<String, Object> body = new LinkedHashMap<>();
+    body.put("ledger", ledger.name().toLowerCase(Locale.ROOT));
     body.put("repaired", repaired.action() != Action.NONE);
     body.put("action", repaired.action().name().toLowerCase(Locale.ROOT));
     body.put("movedBytes", repaired.movedBytes());

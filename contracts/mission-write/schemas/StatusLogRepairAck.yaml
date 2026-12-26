@@ -1,18 +1,32 @@
 title: StatusLogRepairAck
 description: >-
-  The outcome of an explicit status-log repair. repaired is true if and only if action is not none.
+  The outcome of an explicit status-log repair of the ledger it names (ledger). repaired is true if and only if action is not none.
   movedBytes is greater than 0 only for quarantined. quarantinedFile is non-null if and only if
   action is quarantined, and is always a fixed file name, never a host path: the quarantine file of
   the ledger the request named.
 type: object
 additionalProperties: false
 required:
+  - ledger
   - repaired
   - action
   - movedBytes
   - quarantinedFile
   - readableAfterRepair
 properties:
+  ledger:
+    type: string
+    enum:
+      - status
+      - mission
+    description: >-
+      The ledger the repair acted on, echoed from the request (spec-kitty-events#402): status, the
+      Mission's status log (also when the request named none), or mission, its own ledger of
+      Mission-level rows. The other members describe this ledger only.
+    x-derived:
+      rule: The request's ledger, or status when it names none.
+      inputs:
+        - StatusLogRepairRequest.ledger
   repaired:
     type: boolean
     description: True if and only if the repair changed the log; equivalent to action not being none.

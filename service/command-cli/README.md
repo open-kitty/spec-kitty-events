@@ -176,7 +176,9 @@ of the ledger is the recorded position, and a new move must name it as its `from
 otherwise `409 TRANSITION_REJECTED` with `type` `urn:spec-kitty:write-refusal:stale_from_step`, a
 fixed detail that names no step (the client re-reads `missionPosition`). The ledger is read by the
 rule the read service applies to it (`MissionLedgerLine` of `domain-model`): a complete line that
-is no Mission-level row of the Mission answers `409 LEDGER_UNPARSEABLE` and nothing is appended. A named
+is no Mission-level row of the Mission answers `409 LEDGER_UNPARSEABLE` and nothing is appended (a client
+routes a `409` on its `code`: `TRANSITION_REJECTED` means re-read and decide again, `LEDGER_UNPARSEABLE`
+needs the line corrected by hand; the WP routes follow in #431). A named
 `expectedPreviousEventId` that is not the ledger's last `event_id` is `409`
 `stale_previous_event`. Ids, the `Idempotency-Key`, the lock, the single synced append and the
 read-back are `LedgerAppend`'s and the write path's, as for the other routes. No step graph, terminal
@@ -290,7 +292,8 @@ status log. It is never part of a write:
   is quarantined to `mission.events.jsonl.torn`. A torn tail of that ledger refuses every
   Mission-level write (`500`) until it is repaired. A complete line that is no row of the Mission
   (`409 LEDGER_UNPARSEABLE` on a write) is not a torn tail: the repair answers `none` with
-  `readableAfterRepair: false`, and the line is corrected by hand.
+  `readableAfterRepair: false`, and the line is corrected by hand. The acknowledgement's `ledger`
+  echoes the ledger the repair acted on (`status` when the request named none).
 
 ### Ids and idempotency (#418)
 
@@ -345,7 +348,7 @@ of ADR-0007's surface are removed (#404), and so are `WRITE_LOCATION_UNVERIFIED`
 | `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
 | `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`): re-read the record and decide again; never retry the same row |
 | `EVENTS_12_LOG` | 409 | the Mission's log holds a transition row without a `definition`: it was written for Events 12 |
-| `LEDGER_UNPARSEABLE` | 409 | the Mission's own ledger (#402) holds a complete line that is no Mission-level row of the Mission; fix the line by hand |
+| `LEDGER_UNPARSEABLE` | 409 | the Mission's own ledger (#402) holds a complete line that is no Mission-level row of the Mission; fix the line by hand (a re-read or retry changes nothing: route a `409` on its code) |
 | `MISSION_NOT_FOUND` | 404 | a repair of a Mission the storage holds no ledger of, or a ledger holding a row of another Mission |
 | `STATUS_LOCK_HELD` | 409 | the ledger lock was not free within the 10 s budget |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | the `Idempotency-Key` names an earlier write with other rows |
