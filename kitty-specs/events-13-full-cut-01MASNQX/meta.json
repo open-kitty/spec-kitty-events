@@ -15,6 +15,14 @@
   "slug": "events-13-full-cut-01MASNQX",
   "target_branch": "main",
   "topology": "single_branch",
-  "topology_settled": false,
+  "topology_decision": {
+    "code_lane_count": 1,
+    "from": "single_branch",
+    "rule": "code_lanes_le_1",
+    "target_protected": true,
+    "to": "single_branch",
+    "wp_count": 8
+  },
+  "topology_settled": true,
   "topology_source": "default"
 }
