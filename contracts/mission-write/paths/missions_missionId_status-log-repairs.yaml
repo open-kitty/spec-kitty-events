@@ -8,7 +8,7 @@ post:
     and is not found (MISSION_NOT_FOUND; nothing is created), and a log holding rows of another Mission
     is not repaired (MISSION_NOT_FOUND). Its actions are none, completed and quarantined; an empty or
     LF-terminated log is healthy and answers 200 with action none. This operation must land and ship
-    in a service-v* release candidate before spec-kitty/spec-kitty#6195 removes core's status-log writer.
+    in a service-v* release candidate before open-kitty/spec-kitty#6195 removes core's status-log writer.
   tags:
     - WorkPackages
   parameters:

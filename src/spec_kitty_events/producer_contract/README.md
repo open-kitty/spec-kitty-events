@@ -1,7 +1,7 @@
 # Producer contract
 
 The language-neutral contract a Spec Kitty event producer writes against
-(spec-kitty/spec-kitty#6185, spec-kitty-events#92). Non-normative until the ADR 0001
+(open-kitty/spec-kitty#6185, spec-kitty-events#92). Non-normative until the ADR 0001
 cutover release. Everything a non-Python consumer needs is a file in this directory;
 nothing has to be re-derived from Python code.
 

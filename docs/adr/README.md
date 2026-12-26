@@ -33,7 +33,7 @@ below reads both. This `README.md` is the section index.
 
 The table below is generated from each record's file name, title and `**Status:**` and
 `**Date:**` lines when the docsite builds (`scripts/docs_index.py`,
-[#176](https://github.com/spec-kitty/spec-kitty-events/issues/176)), so a new record needs no edit here. On GitHub, the records in this folder are
+[#176](https://github.com/open-kitty/spec-kitty-events/issues/176)), so a new record needs no edit here. On GitHub, the records in this folder are
 numbered in order.
 
 <!-- BEGIN GENERATED: index -->

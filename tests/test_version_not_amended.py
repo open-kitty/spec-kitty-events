@@ -1,7 +1,7 @@
 """Guard: catch in-place amendment of an already-*released* package version.
 
-See ``contracts/versioning-and-compatibility.md`` and PROGRAM.md §2 ("a shared
-package's version number is spent once"). Issue #170 found ``8.2.0`` declared
+See ``contracts/versioning-and-compatibility.md`` (a package version is spent
+once). Issue #170 found ``8.2.0`` declared
 at two distinct trees on ``main`` because a later commit changed
 ``from_zeitgeist_attrs``'s decode behaviour under ``src/`` without bumping the
 patch. This is the CI check issue #170 asked for as a follow-up (issue #175).

@@ -1,6 +1,6 @@
 {
   "registry_version": "2.0.0",
-  "description": "The Spec Kitty event type registry (ADR 0001; spec-kitty/spec-kitty#6185, spec-kitty-events#92): one entry per CloudEvents type, with the CLI legacy form it reads from (legacy) and the 3.0.0 transport-envelope mapping (transport). Names, prefix, dataschema base and lifted members confirmed by the maintainer on 2026-10-27. Non-normative until the cutover release of ADR 0001.",
+  "description": "The Spec Kitty event type registry (ADR 0001; open-kitty/spec-kitty#6185, spec-kitty-events#92): one entry per CloudEvents type, with the CLI legacy form it reads from (legacy) and the 3.0.0 transport-envelope mapping (transport). Names, prefix, dataschema base and lifted members confirmed by the maintainer on 2026-10-27. Non-normative until the cutover release of ADR 0001.",
   "specversion": "1.0",
   "type_prefix": "org.open-kitty",
   "dataschema_base": "urn:org.open-kitty:schema:",

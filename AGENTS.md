@@ -1,14 +1,11 @@
 # Agent Guide: open-kitty/spec-kitty-events
 
 This repo is `open-kitty/spec-kitty-events` (formerly `spec-kitty/spec-kitty-events`), the only development line for the package.
-The former `EXPERIMENTAL-spec-kitty-events` fork is fully merged here and archived
-read-only; its issue and PR numbers cited in the changelog, docs, and docstrings still
-refer to that archive. The repo also hosts the events-domain Java services
+A former fork of this package is fully merged here and archived read-only; issue and PR
+numbers in the changelog history that predate the merge refer to that archive. The repo also hosts the events-domain Java services
 (`service/` and `contracts/`, from cutover), released on a `service-v*` line separate
 from the package `v*` line ([ADR-0002](./docs/adr/0002-events-domain-owns-its-services.md)).
-The repo follows the `EXPERIMENTAL-spec-kitty-*` programme
-process. There is no pre-programme
-branch ladder here: **`main` IS the integration branch** — every PR targets `main`,
+There is no branch ladder here: **`main` IS the integration branch** — every PR targets `main`,
 nothing deploys on merge except the docs site (`docs-site.yml` publishes GitHub Pages on
 a push to `main` that touches `docs/**`, `site/**`, `contracts/**`,
 `src/spec_kitty_events/schemas/**`, `src/spec_kitty_events/producer_contract/**`,
@@ -33,19 +30,17 @@ on `main` pushes that touch the Java, Gradle, service, contract, producer-contra
 skips the build unless the change touches those paths; through the same workflow,
 `service-release.yml` (`service-v*` tags) builds, attests and publishes the service releases
 ([ADR-0003](./docs/adr/0003-gradle-build-and-service-release-line.md)).
-The binding process is the rules below. They restate, as this repository applies them, the
-programme constitution's §5–§9 (`EXPERIMENTAL-spec-kitty-planning/PROGRAM.md`). That repository
-is not readable from open-kitty sessions, so treat the `PROGRAM.md` section numbers cited here and
-elsewhere in this repository as historical references. Apply the rules as restated here; where
-a question turns on a part of `PROGRAM.md` they do not carry, ask a maintainer rather than infer it.
+The binding process is the rules below, together with the project charter
+(`.kittify/charter/charter.md`). Where a question turns on something they do not carry, ask a
+maintainer rather than infer it.
 
 - One issue → one branch (`issue-<n>-<slug>`, cut from `main`) → one PR targeting `main`.
-  Never push to `main`; implementers never merge (§9).
+  Never push to `main`; implementers never merge.
 - A mission covering several issues may land as one branch and one PR that closes them all
   (a maintainer ruling relaxes the one-issue-one-PR rule; the ruling is recorded in the
   mission's spec or research record).
 - Run every test you write or change plus your blast radius, and record in the PR the
-  commands, their results, and what they leave unverified (§6, extended by #326). Do **not**
+  commands, their results, and what they leave unverified (#326). Do **not**
   run a whole-repo suite before opening the PR — that is ci.yml's `suite` job (`make test-full`).
 - Record the change as a fragment in the folder of the line it ships on:
   `docs/changelog/unreleased/<issue>-<slug>.md` for the package (`v*`: `src/`, schemas, fixtures,
@@ -66,14 +61,13 @@ a question turns on a part of `PROGRAM.md` they do not carry, ask a maintainer r
   materially affect confidence in its conclusions. Sharing a model, session or briefing with
   the author does not by itself make a review not independent, and differing in them does not
   by itself make it independent. Fix blocking findings (those the reviewer marks must-fix,
-  conventionally `[MAJOR]`) before merge and file the rest as issues. This departs from
-  PROGRAM §7's "exactly one adversarial-squad review per PR", by operator ruling of
-  2026-12-08 (#326). Merging stays as §9 sets it (implementers never merge); no approving
+  conventionally `[MAJOR]`) before merge and file the rest as issues. This replaces the earlier
+  rule of exactly one adversarial-squad review per PR, by operator ruling of
+  2026-12-08 (#326). Merging stays as above (implementers never merge); no approving
   review is enforced on GitHub (`.github/CODEOWNERS`). `ci.yml`'s optional `suite` job runs
   on a PR only once it carries `squad:passed` or `squad:exhausted`; a PR reviewed without the
   squad may add the label by hand or rely on the required checks.
-- On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` / `gh issue`
-  (the planning repo's `bin/GH-API.md` gave the details; it is not readable from open-kitty sessions).
+- On exe.dev VMs use `gh api repos/<owner>/<repo>/...`, not `gh pr` / `gh issue`.
 
 ## Entering work
 

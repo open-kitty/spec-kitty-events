@@ -2,7 +2,7 @@
 
 Drives :func:`spec_kitty_events.total_order.order_rows` through every case under
 ``producer_contract/fixtures/total_order/`` (the nine worked examples of
-spec-kitty/spec-kitty#6185 plus edge cases), asserting the pinned result for each
+open-kitty/spec-kitty#6185 plus edge cases), asserting the pinned result for each
 permutation of the rows: the same ordered rows, collapsed count, conflict keys and error
 rows however the input is arranged. A consumer that re-implements the order in another
 language runs the same fixture files against its own comparator.

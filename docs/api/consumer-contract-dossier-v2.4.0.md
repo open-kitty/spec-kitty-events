@@ -305,4 +305,3 @@ tests.
 - Pydantic model: `StatusTransitionPayload`.
 - Mission-level rollback event: `ReviewRollbackPayload`
   (`src/spec_kitty_events/lifecycle.py`).
-- Planning issue: `Priivacy-ai/spec-kitty-planning#16`.

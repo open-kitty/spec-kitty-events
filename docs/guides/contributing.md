@@ -11,13 +11,11 @@ related:
 
 # Contributing
 
-`spec-kitty-events` follows the Spec Kitty programme process. `main` is the integration
+`main` is the integration
 branch: every PR targets `main`, nothing deploys on merge, and implementers never merge their
 own work. The binding process is set out in
-[`AGENTS.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/AGENTS.md), which restates
-the rules of the programme constitution (`EXPERIMENTAL-spec-kitty-planning/PROGRAM.md`) this
-repository applies; that repository is not readable from open-kitty, so its section numbers cited
-here are historical references.
+[`AGENTS.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/AGENTS.md), together with the
+project charter (`.kittify/charter/charter.md`).
 
 ## Pausing CI
 

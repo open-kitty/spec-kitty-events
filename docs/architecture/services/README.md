@@ -14,7 +14,7 @@ The events domain has a read service and a write service, `command-cli`. The wri
 and its write core serves `checkout_append`: durable, byte-exact status appends under the same
 per-Mission lock core's Python writer takes (#160, #161). Their code and
 contracts live in this repository, under `service/` and `contracts/`, imported from core
-(`spec-kitty/spec-kitty`) at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with their history
+(`open-kitty/spec-kitty`) at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with their history
 ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)). These pages describe them
 with a citation for each claim: local paths for what lives here, core at `4eecb124` for what
 stays in core.

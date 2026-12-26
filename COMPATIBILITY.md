@@ -1243,8 +1243,7 @@ package API any longer; for each, what still holds:
   upcaster refuses a non-RFC 3339 time with `INVALID_TIME` when it maps a row; `Event` itself
   accepts a naive `datetime`.
 - *Legacy aggregate prefixes and event names* (`feature/`, `feature_catalog/`; `FeatureCreated`,
-  `FeatureClosed`). This reverses the re-homing of the prefix rule by issue #10 of the archived
-  `EXPERIMENTAL-spec-kitty-events` fork. Now: nothing refuses
+  `FeatureClosed`). This reverses the earlier re-homing of the prefix rule. Now: nothing refuses
   the prefix (the upcaster maps any prefix to `subject`); a legacy event name is unregistered, so
   the upcaster passes it through (`UNREGISTERED_TYPE`) and `persistence.append_event` refuses it.
   Legacy *keys* are still found by `forbidden_keys.find_forbidden_keys`.
@@ -1428,7 +1427,7 @@ under `Breaking`; precedent: `8.2.1` shipped a breaking entry without a major.
 `diary.decode_actor`, which every status read goes through (`parse_diary`, `reduce`,
 `reduce_parsed`, `materialize`, `StatusEvent` / `InnerStateChanged` `from_dict`), accepts
 the structured actor `{role, profile, tool, model}` as before, **or** those four keys plus
-`profile_source` (spec-kitty-events#263; core spec-kitty/spec-kitty#6721, #6400).
+`profile_source` (spec-kitty-events#263; core open-kitty/spec-kitty#6721, #6400).
 `profile_source` says where `profile` came from: one of `invocation`, `flag`,
 `agent_string`, `wp_frontmatter`, or `null`, and it is `null` exactly when `profile` is
 `null`. The rule is core's `specify_cli.status.models.decode_actor`. Everything else stays
@@ -1633,7 +1632,7 @@ of the existing event contracts needs a code change.
 
 ## `11.3.0` — CloudEvents envelope profiles, the full type registry, the legacy-row upcaster and a Java binding (minor)
 
-`11.3.0` (spec-kitty-events#92, step 2 of the Mission Write API, spec-kitty/spec-kitty#6117)
+`11.3.0` (spec-kitty-events#92, step 2 of the Mission Write API, open-kitty/spec-kitty#6117)
 is a **minor** release. It completes the non-normative CloudEvents contract that `10.5.0`
 started. Every existing 3.0.0 envelope, payload and fixture that was accepted before is
 still accepted, and every one that was rejected is still rejected. The on-wire envelope
@@ -1709,7 +1708,7 @@ release is the ADR 0001 Phase 4b cutover (`12.0.0`, in which strict accepts `4.0
 ### Adopting 11.3.0
 
 - **spec-kitty (core):** bump the lock to `11.3.0` within the existing `<12` range (cf.
-  spec-kitty/spec-kitty#6602). No code change is needed until core adopts the shared
+  open-kitty/spec-kitty#6602). No code change is needed until core adopts the shared
   reader. The core merge-driver change (ADR 0001, "Compatibility") still has to ship before
   any writer emits CloudEvents.
 - **spec-kitty-saas:** nothing changes, because ingress still validates `3.0.0`.
@@ -1742,7 +1741,7 @@ exports two RACI actor-id sentinel constants; no existing accept boundary moves.
 - The row accepts what core's `TimeoutExpiredPayload` writes, so it is wider than the package
   payload in two places: `actor_id` may be null or absent (in `actor` and in each
   `escalation_targets` item), and `raci_snapshot` is any object. Both are pinned by a test;
-  converging `actor_id` is #131, gated on core always setting it (spec-kitty/spec-kitty#6445).
+  converging `actor_id` is #131, gated on core always setting it (open-kitty/spec-kitty#6445).
 - New constants `HUMAN_IN_CHARGE_ACTOR_ID = "human-in-charge"` and
   `UNKNOWN_ACTOR_ID = "UNKNOWN"` (module `decision_significance`, re-exported from the package),
   with valid fixtures `significance_evaluated_sentinel_actor` and
@@ -1802,7 +1801,7 @@ is unchanged. A core follow-up must make core always set `actor_id` before adopt
 ## `11.0.0` — decision reopen, core-shaped glossary contracts, optional envelope clock (breaking)
 
 `11.0.0` is a SemVer major. It reconciles the package with what core actually writes
-into its local ledgers (spec-kitty/spec-kitty-events#120). The envelope `schema_version`
+into its local ledgers (open-kitty/spec-kitty-events#120). The envelope `schema_version`
 is unchanged (`3.0.0`); the wire envelope did not move, only what the package accepts and
 how it folds. Fixtures added or rewritten for this release carry `min_version` `11.0.0`.
 
@@ -1952,7 +1951,7 @@ package does not provide, so core's `EVENTS_AVAILABLE` stays `False`. Core keeps
 fallback until it drops or rewrites that import. The fallback's line bytes already equal
 `append_event`'s for JSON-native records, and core's existing call shape `(event, path)` is
 unchanged. This follow-up belongs to core.
-(ledger-write-contract-seam; spec-kitty/spec-kitty-events#118)
+(ledger-write-contract-seam; open-kitty/spec-kitty-events#118)
 
 ## `10.7.0` — mission-lifecycle event schema + fixture reconciliation
 
@@ -1963,7 +1962,7 @@ schema-backed, and a new `ReviewerSelfApproval` payload is modelled in the lifec
 layer (`project_lifecycle`), mirroring the committed `producer_contract` row. No existing
 event type, model, schema, or fixture changed; the package adds nothing it imports from
 `spec-kitty`/`-saas`/`-tracker`/`-runtime`. Consumers on `10.6.0` are unaffected; the new
-contracts gate from `10.7.0`. (mission-lifecycle-reconciliation; spec-kitty/spec-kitty-events#119)
+contracts gate from `10.7.0`. (mission-lifecycle-reconciliation; open-kitty/spec-kitty-events#119)
 
 ## `10.6.0` — subtask status vocabulary with terminal `skipped`
 
@@ -2007,7 +2006,7 @@ rulings, `force`, and the Lamport `reduce_status_events` path are unchanged.
 
 ## `10.5.1` — status-diary reducer: a real departure from `approved` outranks a clock-ahead approval
 
-`10.5.1` (spec-kitty-events#101, for spec-kitty/spec-kitty#4941) is a patch-level
+`10.5.1` (spec-kitty-events#101, for open-kitty/spec-kitty#4941) is a patch-level
 behaviour change to `spec_kitty_events.diary.reduce` / `reduce_parsed`. The
 snapshot shape and the envelope schema `3.0.0` are unchanged; only lane and
 verdict values on certain clock-skewed logs differ. When a WP's real
@@ -2037,7 +2036,7 @@ snapshots to pick up the corrected lanes.
 
 ## `10.5.0` — producer row schemas, the producer registry and the total order
 
-`10.5.0` (spec-kitty-events#92, step 2 of the Mission Write API; spec-kitty/spec-kitty#6185
+`10.5.0` (spec-kitty-events#92, step 2 of the Mission Write API; open-kitty/spec-kitty#6185
 needs it) is a **minor**, additive release. No existing contract changes: every envelope,
 payload and fixture that was accepted before is accepted now, and every one that was
 rejected is rejected. The on-wire envelope schema `3.0.0` is unchanged, and
@@ -2116,7 +2115,7 @@ corrected lanes.
 
 ## `10.4.5` — status-diary reducer: a rollback-shaped seed never takes a lane against the real lifecycle
 
-`10.4.5` (spec-kitty/spec-kitty#6061) is a patch-level behaviour change to
+`10.4.5` (open-kitty/spec-kitty#6061) is a patch-level behaviour change to
 `spec_kitty_events.diary.reduce` / `reduce_parsed`. The snapshot shape and the
 envelope schema `3.0.0` are unchanged; only lane, actor and verdict values on
 migrated logs differ. A rollback-shaped `migration:` seed (a restatement of a
@@ -2153,7 +2152,7 @@ snapshots to pick up the corrected lanes. New golden replay
 
 ## `10.4.4` — status-diary reducer: a reconstruction seed that loses the lane contest still folds its unwritten payload
 
-`10.4.4` (spec-kitty/spec-kitty#6058) is a patch-level behaviour change to
+`10.4.4` (open-kitty/spec-kitty#6058) is a patch-level behaviour change to
 `spec_kitty_events.diary.reduce` / `reduce_parsed`. The snapshot shape is
 unchanged; only slot values on migrated logs differ. A `migration:`
 reconstruction seed whose `from_lane` does not continue the lane in force used
@@ -2184,11 +2183,11 @@ minted to preserve. Now:
 
 Out of scope at `10.4.4`: a rollback-shaped seed such as
 `in_review -> in_progress` still applied through the rollback exemption. Closed
-in `10.4.5` (spec-kitty/spec-kitty#6061).
+in `10.4.5` (open-kitty/spec-kitty#6061).
 
 ## `10.4.3` — status-diary reducer: a backfilled rejection is never overwritten by a bare concurrent approval
 
-`10.4.3` (spec-kitty/spec-kitty#4941) closes the remaining `approval after
+`10.4.3` (open-kitty/spec-kitty#4941) closes the remaining `approval after
 rejection` sibling of the `10.4.0` (#69) / `10.4.1` (#5967) reducer fixes
 (`spec_kitty_events.diary.reduce` / `reduce_parsed`). `10.4.1` added a seed
 exemption so a reconstruction seed (`migration:` actor) as current setter does
@@ -2219,7 +2218,7 @@ otherwise unchanged: a rollback event is authoritative and always applies, and
 
 ## `10.4.1` — status-diary reducer: `from_lane` continuity now holds for every current setter, not only a rollback
 
-`10.4.1` (spec-kitty/spec-kitty#5967) completes the `10.4.0` (#69)
+`10.4.1` (open-kitty/spec-kitty#5967) completes the `10.4.0` (#69)
 `status.events.jsonl` reducer fix (`spec_kitty_events.diary.reduce` /
 `reduce_parsed`). `10.4.0` dropped a causally-stale forward transition (whose
 `from_lane` did not match the lane in force) **only while the current lane had
@@ -2251,7 +2250,7 @@ break-glass override.
 
 ## `10.4.0` — status-diary reducer: a causally-concurrent rejection is never overwritten by a later approval
 
-`10.4.0` (spec-kitty/spec-kitty-events#69) fixes the `status.events.jsonl`
+`10.4.0` (open-kitty/spec-kitty-events#69) fixes the `status.events.jsonl`
 reducer's (`spec_kitty_events.diary.reduce`) rollback-precedence
 arbitration. Before this release, a reviewer's `in_review -> planned`
 rejection could be silently overwritten by a stale `in_review -> approved`
@@ -2284,9 +2283,9 @@ corrected outcome for consumers that verify against the conformance suite.
 
 ## `10.3.0` — bounded cross-mission coordination messages (new volatile family)
 
-`10.3.0` (spec-kitty/spec-kitty-events#54) adds one volatile event type,
+`10.3.0` (open-kitty/spec-kitty-events#54) adds one volatile event type,
 `CoordinationMessage`, to the `zeitgeist_attrs` vocabulary: the bounded
-cross-mission message contract the planning#2163 spike demonstrated, over
+cross-mission message contract an earlier design spike found was needed, over
 the existing relay transport. Additive for every existing consumer: no
 existing event type, payload field, or frame shape changes, and consumers
 that do not know the new type treat it exactly as they treat any
@@ -2306,7 +2305,7 @@ spends a version once it has been declared on main, adopted or not.
 
 ## `10.2.0` — dedicated inline `summary` attr for `WPStatusChanged`
 
-`10.2.0` (spec-kitty/spec-kitty#4327, events#60) gives a WP transition's
+`10.2.0` (open-kitty/spec-kitty#4327, events#60) gives a WP transition's
 moment a bounded, human-readable gist: `StatusTransitionPayload` gains an
 optional `summary` field — a producer-supplied one-line gist of the
 transition — and `WPStatusChanged` joins `SUMMARY_SOURCE_EVENT_TYPES`, so
@@ -2321,8 +2320,7 @@ Producers (the CLI) MUST validate the gist at creation (one printable
 line, at most 240 UTF-8 bytes) and keep `review_ref` a pointer; the codec
 still bounds the derived attr independently of whatever the producer
 validated. SaaS consumers that reject unknown attr keys must adopt this
-version (or later) before the CLI sends the field — see
-spec-kitty/spec-kitty-saas#1863. `10.2.0` rather than an in-place `10.1.0`
+version (or later) before the CLI sends the field. `10.2.0` rather than an in-place `10.1.0`
 amendment because `scripts/check_version_not_amended.py` spends a version
 once it has been declared on main, adopted or not.
 
@@ -2356,7 +2354,7 @@ unknown Ops Invocation contract version.
 
 `10.0.5` contains no compatibility-boundary changes. It retires the "known gap"
 framing for the encode-side control-character rejection now that
-EXPERIMENTAL-spec-kitty-events#104 has shipped, recording that behavior once as a
+the encode-side check has shipped, recording that behavior once as a
 dated `8.2.1` entry, and carries the repository formatting the version-amendment
 guard requires. Consumers need no action.
 
@@ -2508,9 +2506,7 @@ without it being rejected.
 This release adds an optional `mission_id` field (default `None`) to
 `StatusTransitionPayload` and `MissionClosedPayload`; when a producer
 populates it, `mission_id` rides alongside `mission_slug` in the encoded
-`to_zeitgeist_attrs` projection for all three families. Per
-[`EXPERIMENTAL-spec-kitty-planning`#1012](https://github.com/spec-kitty/EXPERIMENTAL-spec-kitty-planning/issues/1012),
-this is Option 2: `REF_FIELD_BY_EVENT_TYPE` itself is unchanged —
+`to_zeitgeist_attrs` projection for all three families. This is Option 2: `REF_FIELD_BY_EVENT_TYPE` itself is unchanged —
 `PhaseEntered`'s ref stays `mission_id` and the other three keep
 `mission_slug` as their ref — only the attrs widen.
 
@@ -2561,16 +2557,13 @@ populate the field.
   while any live consumer is still pinned `<9.0.0` causes that consumer's
   `from_zeitgeist_attrs` call to raise on decode, silently dropping the
   moment.
-- `EXPERIMENTAL-spec-kitty-events#69` closes with this artifact set;
-  `EXPERIMENTAL-spec-kitty-events#197`/`#198` track the two MINOR
+- The originating issue closes with this artifact set; two MINOR
   documentation/conformance-coverage follow-ups the squad also filed
-  against the originating PR.
+  against the originating PR are tracked separately.
 
 ## `8.2.1` — forbidden attrs rejected in every dot segment (breaking boundary shipped without a major bump)
 
-PR
-[`EXPERIMENTAL-spec-kitty-events#139`](https://github.com/spec-kitty/EXPERIMENTAL-spec-kitty-events/pull/139)
-widened `_forbidden_key_hits` on both `to_zeitgeist_attrs` encode and
+A pull request widened `_forbidden_key_hits` on both `to_zeitgeist_attrs` encode and
 `from_zeitgeist_attrs` decode. The old predicate rejected an exact forbidden
 key and a forbidden trailing segment, but missed the same name in a prefix or
 middle segment. Consequently `token.sub`, `url.href`, `team.name`, and
@@ -2604,9 +2597,9 @@ do not bypass or weaken the guard. Consumers already pinned to current
 ## `8.2.1` — `to_zeitgeist_attrs` rejects control characters on encode, matching decode
 
 `from_zeitgeist_attrs` rejects an attrs value carrying a non-printable
-character on decode (`str.isprintable()`, EXPERIMENTAL-spec-kitty-events#25,
-then widened by #63). `to_zeitgeist_attrs` now runs the same check on
-encode (EXPERIMENTAL-spec-kitty-events#64, closed by PR #104): a producer
+character on decode (`str.isprintable()`,
+later widened). `to_zeitgeist_attrs` now runs the same check on
+encode: a producer
 whose `actor`/`review_ref`/id field carries a control character now fails
 closed at encode time with `ZeitgeistAttrsControlCharacterError`, instead
 of successfully broadcasting a value that a consumer's decode would later

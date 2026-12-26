@@ -8,7 +8,7 @@ kind: Explanation
 ---
 # Event Ledger Writers and Readers
 
-> **Where this page comes from.** This page was written in core (`spec-kitty/spec-kitty`) and
+> **Where this page comes from.** This page was written in core (`open-kitty/spec-kitty`) and
 > came into this repository with its history at cutover, imported from core at
 > `512567eee71e31bb39f580c4f7acf8b865e9d1b2`
 > ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)). It maps core's logs, so its

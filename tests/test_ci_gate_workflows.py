@@ -3,7 +3,7 @@
 Every workflow that produces a required check reports on every pull request; the path-filtered
 gates (``service-gate``, the docs ``build``) always report and skip their heavy work through an
 in-job diff instead; no workflow listens on ``merge_group``; and a ``pr:pause-ci`` label pauses a
-pull request's CI, as in core (spec-kitty/spec-kitty#6961). The required checks are
+pull request's CI, as in core (open-kitty/spec-kitty#6961). The required checks are
 ``acceptance``, ``service-gate`` and ``docs-build``; ``ci.yml``'s ``suite`` is not required.
 ``cross-repo-harness-tests`` was retired on 2026-12-15: its harness repository stays outside
 open-kitty.
@@ -436,7 +436,7 @@ def test_pause_fails_exactly_the_required_gates(tmp_path: Path) -> None:
     step = _load(PAUSE)["jobs"]["pause"]["steps"][-1]
     env = {
         "PATH": f"{bindir}:{os.environ['PATH']}",
-        "REPO": "spec-kitty/spec-kitty-events",
+        "REPO": "open-kitty/spec-kitty-events",
         "HEAD_SHA": "a" * 40,
     }
     out = _run_step(step, env, tmp_path, tmp_path)
@@ -598,7 +598,7 @@ def test_resume_reruns_each_gate_workflows_latest_run_from_before_the_pause(
     step = _load(PAUSE)["jobs"]["resume"]["steps"][-1]
     env = {
         "PATH": f"{bindir}:{os.environ['PATH']}",
-        "REPO": "spec-kitty/spec-kitty-events",
+        "REPO": "open-kitty/spec-kitty-events",
         "HEAD_SHA": "a" * 40,
         "PR_NUMBER": "178",
     }

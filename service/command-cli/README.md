@@ -333,7 +333,7 @@ The client is core's `transition_port` (#6195). These rules keep it on the suppo
   `lane_event_id` is the id the service answered for that lane row). Send an `Idempotency-Key` with
   every write and reuse it only to retry that write. Commit and publish the storage folder yourself:
   the service commits nothing (#404).
-- **Repair a torn status log only through the repair operation.** Send `context` as a write does. Core's CLI verb that calls it is a core follow-up (spec-kitty/spec-kitty#7482).
+- **Repair a torn status log only through the repair operation.** Send `context` as a write does. Core's CLI verb that calls it is a core follow-up (open-kitty/spec-kitty#7482).
 - **Name the state you move from, and stamp `at` in `+00:00`.** Continuity is checked against the
   state the record holds, so a writer that decided on a stale read gets `409 TRANSITION_REJECTED`
   with `type` `urn:spec-kitty:write-refusal:stale_from_lane`, and nothing is written. Re-read the
@@ -417,7 +417,7 @@ launches it today.
     `src/specify_cli/status/write_service_protocol.py`).
   - The runtime emitter half has no operation in protocol major 1.
 - **Path prefix.** The contract's `/api/v1` prefix is the one core's launcher calls
-  (spec-kitty/spec-kitty#6910, fixed on core `main` at `3dc4ca94f7`).
+  (open-kitty/spec-kitty#6910, fixed on core `main` at `3dc4ca94f7`).
 
 ## Build and test
 

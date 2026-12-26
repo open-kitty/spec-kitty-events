@@ -332,4 +332,4 @@ ADR 2026-10-27-1 (D-2, open question 6) and the OpenAPI document.
     instance, the launcher falls back to `SIGTERM` (`TerminateProcess` on Windows). On
     `SIGTERM` the service still removes its own endpoint file.
 - **Paths.** Every operation is under the contract's `/api/v1` prefix, which core's launcher calls
-  (spec-kitty/spec-kitty#6910, fixed on core `main` at `3dc4ca94f7`).
+  (open-kitty/spec-kitty#6910, fixed on core `main` at `3dc4ca94f7`).

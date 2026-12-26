@@ -1,5 +1,5 @@
 # Authored section registry for this docs tree, following doc-kitty's convention
-# (doc-kitty ADR-0004 and docs/architecture/section-registry.md in spec-kitty/doc-kitty).
+# (doc-kitty ADR-0004 and docs/architecture/section-registry.md in open-kitty/doc-kitty).
 # It decouples display (label, order, feeds) and section type from the folder layout.
 # Reserved, non-content: a doc-kitty build excludes it from the docs collection.
 version: 1

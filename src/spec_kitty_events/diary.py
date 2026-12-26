@@ -3,8 +3,7 @@
 The *diary* is the append-only JSONL event log each Spec Kitty mission keeps
 at ``kitty-specs/<mission>/status.events.jsonl``. Its wire format is part of
 this package's contract: the CLI writes it, and a reader reduces it directly
-instead of trusting the derived ``status.json`` (planning issue
-EXPERIMENTAL-spec-kitty-events#41).
+instead of trusting the derived ``status.json``.
 
 This module is the canonical ``status.events.jsonl -> kanban state``
 reducer. It was moved verbatim from the CLI

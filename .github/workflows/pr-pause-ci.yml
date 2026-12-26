@@ -1,4 +1,4 @@
-# pr:pause-ci -- pause a pull request's CI (ADR 0005 D3; ported from spec-kitty/spec-kitty#6961).
+# pr:pause-ci -- pause a pull request's CI (ADR 0005 D3; ported from open-kitty/spec-kitty#6961).
 #
 # Every PR-triggered job carries a guard, so runs that START while the label is on build
 # nothing: ci.yml's `suite` (not a required check) and acceptance.yml's `acceptance` skip by
