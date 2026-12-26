@@ -1,8 +1,11 @@
 package org.speckitty.commandcli.adapter.in.http.operations;
 
+import java.util.List;
+
 /**
  * Mission-level request rows of the rig's Mission (spec-kitty-events#402), in the package's persisted-row forms without their
- * {@code event_id}: the six step-progression rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope.
+ * {@code event_id}: the six step-progression rows of the journal envelope, and {@code MissionCreated} and the ten further rows of a
+ * Mission's history (#427) of the lifecycle envelope.
  */
 final class MissionRows {
 
@@ -61,6 +64,34 @@ final class MissionRows {
         + "\",\"mission_slug\":null,\"definition\":" + DEFINITION + ",\"from_step\":" + text(from) + ",\"event\":\"next\"");
   }
 
+  /** The {@code event_type}s of the ten lifecycle-envelope rows of a Mission's history (#427), in the order {@link #lifecycle} builds them. */
+  static final List<String> LIFECYCLE_TYPES = List.of("SpecifyStarted", "SpecifyCompleted", "PlanStarted", "PlanCompleted",
+      "TasksStarted", "TasksCompleted", "WPCreated", "ReviewerSelfApproval", "MissionReopened", "FollowUpRecorded");
+
+  /** One of the ten lifecycle-envelope rows of a Mission's history (#427), of {@code type}, with the members Core writes and its Mission's. */
+  static String lifecycle(String type) {
+    String mission = "\"mission_id\":\"" + MISSION + "\",\"mission_slug\":\"field-survey\",\"definition\":" + DEFINITION;
+    String phase = mission + ",\"mission_number\":null,\"actor\":\"java-jenny\",\"at\":\"" + AT + "\"";
+    return switch (type) {
+      case "SpecifyStarted", "PlanStarted", "TasksStarted" -> lifecycleRow(type, MISSION, "Mission",
+          phase + ",\"artifact_path\":\"kitty-specs/field-survey/spec.md\"");
+      case "SpecifyCompleted", "PlanCompleted" -> lifecycleRow(type, MISSION, "Mission",
+          phase + ",\"artifact_path\":\"kitty-specs/field-survey/spec.md\",\"summary\":null");
+      case "TasksCompleted" -> lifecycleRow(type, MISSION, "Mission",
+          phase + ",\"artifact_path\":\"kitty-specs/field-survey/tasks.md\",\"wp_count\":0,\"summary\":null");
+      case "WPCreated" -> lifecycleRow(type, "WP01", "WorkPackage", mission + ",\"mission_number\":null,\"wp_id\":\"WP01\","
+          + "\"wp_title\":\"Survey\",\"wp_path\":null,\"depends_on\":[],\"actor\":\"java-jenny\",\"created_at\":\"" + AT + "\"");
+      case "ReviewerSelfApproval" -> lifecycleRow(type, "WP01", "WorkPackage", mission + ",\"wp_id\":\"WP01\","
+          + "\"implementing_actor\":\"java-jenny\",\"intended_reviewer\":\"renata\",\"failure_reason\":\"reviewer unavailable\","
+          + "\"fallback_approved\":true,\"timestamp\":\"" + AT + "\"");
+      case "MissionReopened" -> lifecycleRow(type, MISSION, "Mission", mission + ",\"reason\":\"regression found\","
+          + "\"reopened_by\":\"java-jenny\",\"reopened_at\":\"" + AT + "\",\"cleared_merge\":null");
+      case "FollowUpRecorded" -> lifecycleRow(type, MISSION, "Mission", mission + ",\"follow_up_type\":\"commit\","
+          + "\"commit_sha\":\"0123abc\",\"pr_number\":null,\"recorded_by\":\"java-jenny\",\"recorded_at\":\"" + AT + "\"");
+      default -> throw new IllegalArgumentException(type);
+    };
+  }
+
   static String body(String... rows) {
     return "{\"rows\":[" + String.join(",", rows) + "],\"context\":" + WriteRig.context() + "}";
   }
@@ -72,6 +103,12 @@ final class MissionRows {
   private static String journal(String type, String payload) {
     return "{\"row_version\":1,\"event_type\":\"" + type + "\",\"timestamp\":\"" + AT + "\",\"payload\":{\"run_id\":\"01J0000000000000000000RUN1\","
         + payload + "}}";
+  }
+
+  private static String lifecycleRow(String type, String aggregate, String aggregateType, String payload) {
+    return "{\"event_type\":\"" + type + "\",\"aggregate_id\":\"" + aggregate + "\",\"aggregate_type\":\"" + aggregateType
+        + "\",\"schema_version\":\"5.0.0\",\"timestamp\":\"" + AT + "\",\"payload\":{" + payload + "},\"project_uuid\":null,"
+        + "\"project_slug\":null}";
   }
 
   private static String text(String value) {

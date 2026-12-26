@@ -45,7 +45,7 @@ public final class LedgerAppend {
 
   /**
    * The row member that stores a write's idempotency key: a top-level member of every row the write appends, beside {@code event_id}, in
-   * the package's persisted forms of the lane, annotation and fact rows and of the seven Mission-level rows (their {@code legacy.data_members}).
+   * the package's persisted forms of the lane, annotation and fact rows and of the Mission-level rows (their {@code legacy.data_members}).
    */
   public static final String IDEMPOTENCY_KEY = "idempotency_key";
 

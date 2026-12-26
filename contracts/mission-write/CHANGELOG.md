@@ -39,6 +39,14 @@ the work-package routes, which keep refusing Mission-level rows:
   without its Mission, or an unreadable move). Nothing is written, and the detail echoes no line. The read
   service refuses the same ledger by the same rule (`ledger_unparseable`). It was a bare `500
   STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`; **a generated client's code enum gains the value**.
+- **`MissionRow.event_type` gains the ten lifecycle-envelope rows of a Mission's history** (Operator rulings
+  of 26 December 2026, #427): `SpecifyStarted`, `SpecifyCompleted`, `PlanStarted`, `PlanCompleted`,
+  `TasksStarted`, `TasksCompleted`, `WPCreated`, `ReviewerSelfApproval`, `MissionReopened` and
+  `FollowUpRecorded`, each in the package's `.v2` persisted-row form (it requires `definition` and the
+  Mission's ULID `mission_id`). Form checks only: none moves the position. Their `aggregate_id` must be
+  the path's `missionId`, except on `WPCreated` and `ReviewerSelfApproval`, whose `aggregate_id` stays
+  their work package. **A generated client's enum gains the ten values.** The four `DecisionPoint*` rows
+  follow separately.
 
 ### The service mints `event_id`; retries name an `Idempotency-Key` (#418)
 

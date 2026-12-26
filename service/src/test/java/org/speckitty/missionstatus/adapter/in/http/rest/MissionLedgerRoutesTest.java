@@ -62,6 +62,39 @@ class MissionLedgerRoutesTest {
     }
   }
 
+  /**
+   * The ten lifecycle-envelope rows of a Mission's history (#427) are rows of its own ledger: served in the history as recorded, in ledger
+   * order, and none of them moves the position.
+   */
+  @Test
+  void theTenLifecycleEnvelopeRowsAreServedInTheHistoryAndMoveNothing() throws IOException {
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+    List<String> types = List.of("SpecifyStarted", "SpecifyCompleted", "PlanStarted", "PlanCompleted", "TasksStarted", "TasksCompleted",
+        "WPCreated", "ReviewerSelfApproval", "MissionReopened", "FollowUpRecorded");
+    StringBuilder ledger = new StringBuilder(issued("01J0000000000000000000G003", null, "assess"));
+    List<String> ids = new ArrayList<>(List.of("01J0000000000000000000G003"));
+    for (int i = 0; i < types.size(); i++) {
+      String id = "01J0000000000000000000H0" + (10 + i);
+      String aggregate = types.get(i).equals("WPCreated") || types.get(i).equals("ReviewerSelfApproval") ? "WP01" : GAMMA;
+      ledger.append("{\"aggregate_id\": \"").append(aggregate).append("\", \"event_id\": \"").append(id).append("\", \"event_type\": \"")
+          .append(types.get(i)).append("\", \"payload\": {\"definition\": ").append(DEFINITION).append(", \"mission_id\": \"").append(GAMMA)
+          .append("\", \"from_step\": \"report\", \"step_id\": \"close\", \"event\": \"next\"}, \"timestamp\": \"2026-09-02T10:00:00+00:00\"}\n");
+      ids.add(id);
+    }
+    write(missionLedger(built, GAMMA), ledger.toString());
+    try (HttpHarness server = HttpHarness.start(built)) {
+      assertPosition(overview(server, GAMMA).get("missionPosition"), "at", "assess", "01J0000000000000000000G003");
+      HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
+      assertThat(history.status()).isEqualTo(200);
+      assertConforms("/missions/{missionId}/history", history);
+      JsonNode records = RouteSupport.tree(history).get("records");
+      assertThat(eventIds(RouteSupport.tree(history))).containsExactlyElementsOf(ids);
+      List<String> served = new ArrayList<>();
+      records.forEach(record -> served.add(record.get("eventType").asString()));
+      assertThat(served.subList(1, served.size())).containsExactlyElementsOf(types);
+    }
+  }
+
   /** US4: the position is the Mission ledger's alone; a Mission with work packages and no Mission ledger has none. */
   @Test
   void thePositionIsNeverDerivedFromTheWorkPackages() throws IOException {

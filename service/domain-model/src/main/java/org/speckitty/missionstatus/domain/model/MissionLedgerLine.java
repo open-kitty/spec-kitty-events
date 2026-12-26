@@ -8,7 +8,7 @@ import java.util.Map;
  * service to the ledger it serves, so a line one refuses the other refuses too, and a line one counts the other serves.
  *
  * <p>A line is a {@link Verdict#ROW row} of the Mission's ledger when it is a JSON object with a text {@code event_id}, whose
- * {@code event_type} is one of the seven Mission-level types ({@link MissionPosition#LEDGER_TYPES}), whose {@code payload} is an object
+ * {@code event_type} is one of the Mission-level types ({@link MissionPosition#LEDGER_TYPES}), whose {@code payload} is an object
  * naming the Mission in a text {@code mission_id}, and, for a row that moves the position, whose move can be read
  * ({@link MissionPosition#of}). A row naming another Mission is {@link Verdict#OTHER_MISSION}: the ledger is not this Mission's. Anything
  * else, an empty object, a row of any other {@code event_type} and a value that is no object included, is {@link Verdict#NOT_A_ROW}. The

@@ -51,11 +51,13 @@ public record MissionPosition(State state, String step, String event, String eve
 
   /**
    * The {@code event_type}s of the Mission-level rows a Mission's ledger records (spec-kitty-events#402, 13.0.0): the six step-progression
-   * rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope, in the package's {@code .v2} forms. A contract set: it
-   * encodes no lifecycle, and adding a type is a contract change.
+   * rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope, and the ten further rows of a Mission's history in the
+   * lifecycle envelope (the scope widening of 26 December 2026, #427), in the package's {@code .v2} forms. A contract set: it encodes no
+   * lifecycle, none of the ten moves the position, and adding a type is a contract change.
    */
   public static final List<String> LEDGER_TYPES = List.of("MissionCreated", "MissionRunStarted", NEXT_STEP_ISSUED, "NextStepAutoCompleted",
-      "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED);
+      "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED, "SpecifyStarted", "SpecifyCompleted", "PlanStarted",
+      "PlanCompleted", "TasksStarted", "TasksCompleted", "WPCreated", "ReviewerSelfApproval", "MissionReopened", "FollowUpRecorded");
 
   private static final Set<String> MOVES = Set.of(NEXT_STEP_ISSUED, MISSION_RUN_COMPLETED);
 

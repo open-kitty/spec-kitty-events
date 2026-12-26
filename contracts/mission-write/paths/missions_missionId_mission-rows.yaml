@@ -2,8 +2,9 @@ post:
   operationId: recordMissionRows
   summary: Persist Mission-level rows to the Mission's own ledger.
   description: >-
-    The Mission-level rows of one write (spec-kitty-events#402): MissionCreated and the
-    step-progression rows of a Mission, with or without work packages. The service appends them to
+    The Mission-level rows of one write (spec-kitty-events#402): MissionCreated, the
+    step-progression rows and the further rows of a Mission's history (#427), of a Mission with or
+    without work packages. The service appends them to
     the Mission's own ledger, kept beside its work-package status ledger in the storage it was
     started with (<storage>/<missionId>/mission.events.jsonl, with its own lock
     mission.events.jsonl.lock), never to the status ledger; a write here never reads or waits for the
@@ -11,7 +12,7 @@ post:
     together, in one O_APPEND write of full JSON lines, synced, or none does; the service answers 201
     once they are durable, with one acknowledgement whose eventIds name the rows in order. The first
     write of a Mission creates its ledger; a first write that is refused creates nothing. Each row is
-    checked for its form (MissionRow: one of the seven Mission-level row types, of its persisted-row
+    checked for its form (MissionRow: one of the Mission-level row types, of its persisted-row
     form) and its identity (it names the Mission of the path), its timestamp is checked as a transition
     row's at is, and the rows are recorded with the ledger's checks only (Operator rulings of 25
     December 2026): Mission continuity and the optional expected tail. Mission continuity is by state,

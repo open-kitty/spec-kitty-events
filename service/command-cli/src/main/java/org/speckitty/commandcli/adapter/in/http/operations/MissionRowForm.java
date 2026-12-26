@@ -19,10 +19,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The persisted-row form of the seven Mission-level row types (spec-kitty-events#402, 13.0.0), checked against the package's own schemas:
+ * The persisted-row form of the Mission-level row types (spec-kitty-events#402, 13.0.0), checked against the package's own schemas:
  * {@code composed/legacy/<type>.legacy.schema.json} of {@code spec_kitty_events/producer_contract}, the persisted line of each type (the
- * journal envelope of the six step-progression rows, the lifecycle envelope of {@code MissionCreated}), which the build copies into the
- * classpath unchanged. The package is the one authoritative representation of these forms; nothing of them is restated here.
+ * journal envelope of the six step-progression rows; the lifecycle envelope of {@code MissionCreated} and of the ten further rows of a
+ * Mission's history, the scope widening of 26 December 2026, #427), which the build copies into the classpath unchanged. The package is the one authoritative representation of these forms; nothing of them is restated here.
  *
  * <p>The schemas use a small subset of JSON Schema 2020-12, and this reads exactly that subset: {@code type}, {@code const}, {@code enum},
  * {@code pattern}, {@code minLength}, {@code minimum}, {@code properties}, {@code required}, {@code additionalProperties} (false or a
@@ -42,14 +42,25 @@ import tools.jackson.databind.json.JsonMapper;
 final class MissionRowForm {
 
   /** The schema of each Mission-level {@code event_type}: the contract's set of row forms ({@link MissionPosition#LEDGER_TYPES}). */
-  static final Map<String, String> SCHEMA_OF = Map.of(
-      "MissionCreated", "mission.created.v2",
-      "MissionRunStarted", "run.started.v2",
-      "NextStepIssued", "run.step.issued.v2",
-      "NextStepAutoCompleted", "run.step.autocompleted.v2",
-      "DecisionInputRequested", "run.decision.requested.v2",
-      "DecisionInputAnswered", "run.decision.answered.v2",
-      "MissionRunCompleted", "run.completed.v2");
+  static final Map<String, String> SCHEMA_OF = Map.ofEntries(
+      Map.entry("MissionCreated", "mission.created.v2"),
+      Map.entry("MissionRunStarted", "run.started.v2"),
+      Map.entry("NextStepIssued", "run.step.issued.v2"),
+      Map.entry("NextStepAutoCompleted", "run.step.autocompleted.v2"),
+      Map.entry("DecisionInputRequested", "run.decision.requested.v2"),
+      Map.entry("DecisionInputAnswered", "run.decision.answered.v2"),
+      Map.entry("MissionRunCompleted", "run.completed.v2"),
+      // the ten lifecycle-envelope rows of the scope widening of 26 December 2026 (#427): form checks only, none moves the position
+      Map.entry("SpecifyStarted", "mission.specify.started.v2"),
+      Map.entry("SpecifyCompleted", "mission.specify.completed.v2"),
+      Map.entry("PlanStarted", "mission.plan.started.v2"),
+      Map.entry("PlanCompleted", "mission.plan.completed.v2"),
+      Map.entry("TasksStarted", "mission.tasks.started.v2"),
+      Map.entry("TasksCompleted", "mission.tasks.completed.v2"),
+      Map.entry("WPCreated", "wp.created.v2"),
+      Map.entry("ReviewerSelfApproval", "wp.reviewer.selfapproved.v2"),
+      Map.entry("MissionReopened", "mission.reopened.v2"),
+      Map.entry("FollowUpRecorded", "mission.followup.recorded.v2"));
 
   /** Where the build puts the package's persisted-row schemas in the classpath. */
   static final String RESOURCE_DIRECTORY = "spec_kitty_events/producer_contract/composed/legacy/";

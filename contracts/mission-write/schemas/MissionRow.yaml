@@ -2,15 +2,19 @@ title: MissionRow
 description: >-
   One Mission-level row as Core built it (spec-kitty-events#402, 13.0.0), written by the service as
   one full JSON line of the Mission's own ledger. Its form is owned by the spec-kitty-events package,
-  not redefined here: it is one of the seven Mission-level row types, the persisted row of its .v2
+  not redefined here: it is one of the Mission-level row types, the persisted row of its .v2
   type (producer_contract/composed/legacy/<type>.legacy.schema.json) without its event_id. The six
   step-progression rows (MissionRunStarted, NextStepIssued, NextStepAutoCompleted,
   DecisionInputRequested, DecisionInputAnswered, MissionRunCompleted) use the journal envelope
-  (row_version, event_type, timestamp, payload); MissionCreated uses the lifecycle envelope
-  (event_type, aggregate_id, aggregate_type, schema_version, timestamp, payload, project_uuid,
-  project_slug). Every payload names the Mission in mission_id, which must be the missionId of the
-  request path (and so must MissionCreated's aggregate_id), and carries its definition: a reference
-  to the frozen Mission Type definition, or a declared marker with an optional label. NextStepIssued
+  (row_version, event_type, timestamp, payload); MissionCreated and the ten further rows of a
+  Mission's history (SpecifyStarted, SpecifyCompleted, PlanStarted, PlanCompleted, TasksStarted,
+  TasksCompleted, WPCreated, ReviewerSelfApproval, MissionReopened, FollowUpRecorded; #427) use the
+  lifecycle envelope (event_type, aggregate_id, aggregate_type, schema_version, timestamp, payload,
+  project_uuid, project_slug). Every payload names the Mission in mission_id, which must be the
+  missionId of the request path (and so must the aggregate_id of a lifecycle-envelope row, except
+  WPCreated's and ReviewerSelfApproval's, whose aggregate_id is their work package), and carries its
+  definition: a reference to the frozen Mission Type definition, or a declared marker with an
+  optional label. The ten further rows are checked on form only and move nothing. NextStepIssued
   moves the Mission from its from_step to its step_id, triggered by its event; MissionRunCompleted
   ends it from its from_step. The service validates the row against the package's form, refuses any
   other row (a work-package row, MissionNextInvoked, any other event_type) as REQUEST_MALFORMED, and
@@ -39,6 +43,16 @@ properties:
       - DecisionInputRequested
       - DecisionInputAnswered
       - MissionRunCompleted
+      - SpecifyStarted
+      - SpecifyCompleted
+      - PlanStarted
+      - PlanCompleted
+      - TasksStarted
+      - TasksCompleted
+      - WPCreated
+      - ReviewerSelfApproval
+      - MissionReopened
+      - FollowUpRecorded
     description: The Mission-level row type; the contract's set of row forms, which encodes no lifecycle.
     x-source:
       path: src/spec_kitty_events/producer_contract/registry.json

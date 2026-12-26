@@ -28,7 +28,7 @@ properties:
     x-derived:
       rule: >-
         The rows of the status log that parse_diary skips as non-lane rows, in file order, followed by
-        every line of the Mission's own ledger, each a Mission-level row of the Mission (one of the seven
+        every line of the Mission's own ledger, each a Mission-level row of the Mission (one of the
         Mission-level .v2 types naming the Mission; any other line refuses the history,
         ledger_unparseable), in ledger order. An unterminated last line of either is not yet written.
       inputs:

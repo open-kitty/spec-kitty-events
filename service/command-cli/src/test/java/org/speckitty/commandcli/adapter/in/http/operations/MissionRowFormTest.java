@@ -41,7 +41,7 @@ class MissionRowFormTest {
     return Path.of(System.getProperty("commandCli.producerContract", "../../src/spec_kitty_events/producer_contract"));
   }
 
-  /** The persisted lines of the seven types: the valid ones of the upcast corpus and the package's legacy-invalid fixtures. */
+  /** The persisted lines of the Mission-level types: the valid ones of the upcast corpus and the package's legacy-invalid fixtures. */
   static Stream<Path> fixtures() throws IOException {
     List<Path> files = new ArrayList<>();
     for (String directory : List.of("fixtures/upcast/cases/cli", "fixtures/rows/legacy_invalid")) {
@@ -138,7 +138,8 @@ class MissionRowFormTest {
 
   @Test
   void aRowOfNoMissionLevelTypeIsRefusedByItsEventType() {
-    assertThat(FORM.check(Map.of("event_type", "WPCreated"))).contains("event_type");
+    assertThat(FORM.check(Map.of("event_type", "MissionNextInvoked"))).contains("event_type");
+    assertThat(FORM.check(Map.of("event_type", "WPStatusChanged"))).contains("event_type");
     assertThat(FORM.check(Map.of("wp_id", "WP01"))).contains("event_type");
   }
 

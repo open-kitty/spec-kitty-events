@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -28,11 +27,16 @@ class MissionPositionTest {
 
   @Test
   void everyOtherRowMovesNothing() {
-    for (String type : List.of("MissionCreated", "MissionRunStarted", "NextStepAutoCompleted", "DecisionInputRequested", "DecisionInputAnswered")) {
+    for (String type : MissionPosition.LEDGER_TYPES) {
+      if (type.equals(MissionPosition.NEXT_STEP_ISSUED) || type.equals(MissionPosition.MISSION_RUN_COMPLETED)) {
+        continue;
+      }
+      // the ten lifecycle-envelope rows of #427 included: none moves the position, whatever members it carries
       assertThat(MissionPosition.moves(row(type, "assess", "report"))).as(type).isFalse();
       assertThat(MissionPosition.of(row(type, "assess", "report"))).as(type).isEmpty();
     }
-    assertThat(MissionPosition.LEDGER_TYPES).hasSize(7).contains(MissionPosition.NEXT_STEP_ISSUED, MissionPosition.MISSION_RUN_COMPLETED);
+    assertThat(MissionPosition.LEDGER_TYPES).hasSize(17).doesNotHaveDuplicates()
+        .contains(MissionPosition.NEXT_STEP_ISSUED, MissionPosition.MISSION_RUN_COMPLETED, "SpecifyStarted", "WPCreated", "FollowUpRecorded");
     assertThat(MissionPosition.moves(Map.of("type", "NextStepIssued"))).isFalse();
   }
 

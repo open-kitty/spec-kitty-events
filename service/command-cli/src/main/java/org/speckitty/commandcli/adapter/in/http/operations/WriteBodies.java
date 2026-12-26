@@ -189,7 +189,9 @@ public final class WriteBodies {
   }
 
   static final String NOT_MISSION_LEVEL = "A row on the Mission-level route must be one of the Mission-level row types (its event_type: MissionCreated, "
-      + "MissionRunStarted, NextStepIssued, NextStepAutoCompleted, DecisionInputRequested, DecisionInputAnswered or MissionRunCompleted).";
+      + "MissionRunStarted, NextStepIssued, NextStepAutoCompleted, DecisionInputRequested, DecisionInputAnswered, MissionRunCompleted, "
+      + "SpecifyStarted, SpecifyCompleted, PlanStarted, PlanCompleted, TasksStarted, TasksCompleted, WPCreated, ReviewerSelfApproval, "
+      + "MissionReopened or FollowUpRecorded).";
   private static final String MISSION_FORM_PREFIX = "A Mission-level row's member ";
   private static final String MISSION_FORM_SUFFIX = " does not have the form of the row type's persisted row.";
 

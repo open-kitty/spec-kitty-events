@@ -52,14 +52,15 @@ dependencies {
 // Jackson 3 service cannot compile; the read service avoids the same by generating only a filtered handful of models.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-// The persisted-row forms of the seven Mission-level row types (spec-kitty-events#402), read in place from the Python package's
+// The persisted-row forms of the Mission-level row types (spec-kitty-events#402, #427), read in place from the Python package's
 // producer_contract (the one authoritative representation, as the Java binding reads it): the Mission-level route checks a row against
 // them (MissionRowForm). processResources copies them unchanged; `from` makes them task inputs.
 val missionRowForms: Directory = rootProject.layout.projectDirectory.dir("src/spec_kitty_events/producer_contract/composed/legacy")
 
 tasks.processResources {
     from(missionRowForms) {
-        include("mission.created.v2.legacy.schema.json", "run.*.v2.legacy.schema.json")
+        include("mission.*.v2.legacy.schema.json", "run.*.v2.legacy.schema.json", "wp.created.v2.legacy.schema.json",
+            "wp.reviewer.selfapproved.v2.legacy.schema.json")
         into("spec_kitty_events/producer_contract/composed/legacy")
     }
 }

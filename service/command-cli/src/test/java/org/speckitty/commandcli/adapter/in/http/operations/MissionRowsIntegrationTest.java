@@ -215,6 +215,71 @@ class MissionRowsIntegrationTest {
     }
   }
 
+  /**
+   * The ten lifecycle-envelope rows of a Mission's history (#427): each is recorded in the Mission's own ledger, in order, and none moves
+   * the position (form checks only): a move from the step held before them is still the next move.
+   */
+  @Test
+  void theTenLifecycleEnvelopeRowsAreRecordedAndMoveNothing() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      byte[] status = Files.readAllBytes(rig.log());
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.created(), MissionRows.issued(null, "assess"))), 2);
+      String[] rows = MissionRows.LIFECYCLE_TYPES.stream().map(MissionRows::lifecycle).toArray(String[]::new);
+      acked(rig.post("mission-rows", MissionRows.body(rows)), 10);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 1);
+      List<String> types = new ArrayList<>();
+      for (String line : Files.readAllLines(rig.missionLedger())) {
+        types.add(JSON.readTree(line).get("event_type").asString());
+      }
+      List<String> expected = new ArrayList<>(List.of("MissionCreated", "NextStepIssued"));
+      expected.addAll(MissionRows.LIFECYCLE_TYPES);
+      expected.add("NextStepIssued");
+      assertThat(types).containsExactlyElementsOf(expected);
+      assertThat(Files.readAllBytes(rig.log())).as("the work packages' ledger is not written").isEqualTo(status);
+    }
+  }
+
+  /**
+   * Each of the ten lifecycle-envelope rows is refused, and appends nothing, without its definition, with a null or a non-ULID mission_id,
+   * naming another Mission, or (a Mission-subject row) with another Mission's aggregate_id; the two work-package rows keep the work package
+   * as their aggregate. A work-package route refuses each of them.
+   */
+  @Test
+  void eachLifecycleEnvelopeRowNotOfItsFormOrOfAnotherMissionIsMalformed() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      byte[] status = Files.readAllBytes(rig.log());
+      String other = "01J6XW9KQT7M0YB3N4R5CQZ2Z9";
+      String mission = "\"mission_id\":\"" + WriteRig.MISSION + "\"";
+      for (String type : MissionRows.LIFECYCLE_TYPES) {
+        String row = MissionRows.lifecycle(type);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(",\"definition\":" + MissionRows.DEFINITION, "")))))
+            .as(type).contains("payload.definition");
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(",\"definition\":" + MissionRows.DEFINITION,
+            ",\"definition\":{\"marker\":\"governed\"}"))))).as(type).contains("payload.definition");
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(mission, "\"mission_id\":null")))))
+            .as(type).isEqualTo(RowSubject.MISSING_MISSION_LEVEL);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(mission, "\"mission_id\":\"field-survey\"")))))
+            .as(type).isEqualTo(RowSubject.OTHER_MISSION);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(mission, "\"mission_id\":\"" + other + "\"")))))
+            .as(type).isEqualTo(RowSubject.OTHER_MISSION);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace("\"payload\":{", "\"payload\":{\"zz\":1,")))))
+            .as(type).contains("payload.zz");
+        if (RowSubject.WORK_PACKAGE_AGGREGATE.contains(type)) {
+          assertThat(row).contains("\"aggregate_id\":\"WP01\"");
+        } else {
+          assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace("\"aggregate_id\":\"" + WriteRig.MISSION,
+              "\"aggregate_id\":\"" + other))))).as(type).isEqualTo(RowSubject.OTHER_AGGREGATE);
+          assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace("\"aggregate_id\":\"" + WriteRig.MISSION,
+              "\"aggregate_id\":\"field-survey"))))).as(type).isEqualTo(RowSubject.OTHER_AGGREGATE);
+        }
+        assertRefusal(rig.post("unit", "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + WriteRig.context() + "}"), 400,
+            "REQUEST_MALFORMED", null);
+      }
+      assertThat(rig.missionLedger()).doesNotExist();
+      assertThat(Files.readAllBytes(rig.log())).isEqualTo(status);
+    }
+  }
+
   /** US4: the two ledgers are independent: a Mission-level write neither reads nor changes the work packages' ledger, and vice versa. */
   @Test
   void theMissionLedgerAndTheWorkPackageLedgerAreIndependent() throws Exception {
