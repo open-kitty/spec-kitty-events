@@ -27,6 +27,7 @@ public final class ServiceLock implements AutoCloseable {
 
   private final FileChannel channel;
   private final FileLock lock;
+  private boolean closed;
 
   private ServiceLock(FileChannel channel, FileLock lock) {
     this.channel = channel;
@@ -77,8 +78,16 @@ public final class ServiceLock implements AutoCloseable {
     return lock.isValid();
   }
 
+  /**
+   * Releases the lock and closes the file, once: a later or concurrent call does nothing. The process's shutdown and the owner of the
+   * lock may both close it, and a second caller that saw the lock valid must not release it after the first has closed the channel.
+   */
   @Override
-  public void close() throws IOException {
+  public synchronized void close() throws IOException {
+    if (closed) {
+      return;
+    }
+    closed = true;
     try {
       if (lock.isValid()) {
         lock.release();
