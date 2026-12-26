@@ -195,8 +195,8 @@ dedicated worktree is opt-in (Operator decision of 26 December 2026, "Opt-in, do
 
 1. Create a dedicated ledger worktree of the repository, for instance
    `git worktree add <ledger worktree> -b <ledger branch>`, and commit the ledgers there.
-2. Start the write service with `--storage-dir <ledger worktree>/kitty-events`, and the read service with
-   `--mission-status.storage-dir=<ledger worktree>/kitty-events`. `--root` stays the main working tree.
+2. Start the write service with `--storage-dir <ledger worktree>/kitty-events`, and the read service with the
+   same `--storage-dir` ([its launcher contract](../mission-status/LAUNCHER.md)). `--root` stays the main working tree.
 3. Do it **before the write service's first start** on the state directory: `binding.json` pins the storage
    directory it was first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To
    move later, follow [the binding of a state directory](#the-binding-of-a-state-directory).
@@ -206,13 +206,21 @@ dedicated worktree is opt-in (Operator decision of 26 December 2026, "Opt-in, do
 Two state directories started on one root serve the same storage directory. Ledger safety holds (both
 take each ledger's own lock), but discovery is then ambiguous; Core's launcher avoids it by naming the
 one state directory above from every checkout. The read service (`mission-status`) reads the same storage
-directory (`mission-status.storage-dir`, by default `<project root>/kitty-events`).
+directory: it has this launcher contract too, with its own state directory, `<git common dir>/spec-kitty-read-service`
+([`../mission-status/LAUNCHER.md`](../mission-status/LAUNCHER.md), #434).
 
 ## Single instance
 
 The service checks the binding, then takes `<state-dir>/service.lock`, records the binding when there is
 none, and publishes `<state-dir>/endpoint.json` by writing a temporary file and renaming it into place
 (D-2). If the lock is held, it exits 0 without publishing. Its log file is `<state-dir>/service.log`.
+
+The endpoint file's keys are `schema_version`, `host`, `port`, `token`, `instance_id`, `pid`,
+`protocol_versions` and `started_at`, and since #434 `contract` (`{"name": "mission-write", "version": <this
+module's info.version>}`) and `storage_dir` (the real path of the storage directory the service bound, with
+forward slashes). The read service's endpoint file has the same keys, so one reader parses both; its
+[launcher contract](../mission-status/LAUNCHER.md#the-endpoint-file) shows the file and holds the exit-code
+table both services share.
 
 ## Ready
 
