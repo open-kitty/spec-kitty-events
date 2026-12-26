@@ -1,8 +1,7 @@
 """CoordinationMessage: the bounded cross-mission message contract (events#54).
 
-The smallest shared coordination-message contract demonstrated by
-spec-kitty/spec-kitty-planning#2163 (its question 4 and deliverable "a small
-additional contract/tool is needed"), carried through the **existing**
+The smallest shared coordination-message contract that an earlier design
+spike found was needed, carried through the **existing**
 Zeitgeist event transport: the volatile ``zeitgeist_attrs`` codec
 (:mod:`spec_kitty_events.zeitgeist_attrs`), never a new transport, chat
 store, or delivery layer. Generic event publishing is transport plumbing;

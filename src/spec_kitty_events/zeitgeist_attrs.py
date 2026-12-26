@@ -97,7 +97,7 @@ short, human-readable gist alongside its identifiers: decision points
 (friendly name plus purpose), the three artifact-lifecycle ``*Completed``
 kinds and ``WPStatusChanged`` (their own producer-supplied ``summary``
 field — for a WP transition, a one-line gist validated by the CLI producer
-at creation, spec-kitty/spec-kitty#4327, while the full note stays local in
+at creation, open-kitty/spec-kitty#4327, while the full note stays local in
 ``reason`` and the external-review pointer rides ``review_ref``). For these
 kinds only,
 :func:`to_zeitgeist_attrs` derives a single extra ``summary`` attr by joining
@@ -539,7 +539,7 @@ ENVELOPE_ATTR_KEYS: frozenset[str] = frozenset({"event_id", "occurred_at"})
 #: "Bounded moment summaries" below). ``WPStatusChanged`` derives its
 #: summary from the payload's own optional ``summary`` field — a
 #: producer-supplied, producer-validated one-line gist
-#: (spec-kitty/spec-kitty#4327); ``StatusTransitionPayload`` still carries
+#: (open-kitty/spec-kitty#4327); ``StatusTransitionPayload`` still carries
 #: no title/objective/purpose field (that data lives only on the separate
 #: ``WPCreated`` event, local to the CLI producer at emit time), and this
 #: contract only ever derives a summary from data the *payload itself*
@@ -721,7 +721,7 @@ def _producer_summary(payload: BaseModel) -> str | None:
     """Derive a payload's bounded ``summary`` from its own optional
     ``summary: str | None`` field — absent when the producer supplied none
     (deterministic omission). Shared by the artifact-lifecycle ``*Completed``
-    kinds and ``WPStatusChanged`` (spec-kitty/spec-kitty#4327): the producer
+    kinds and ``WPStatusChanged`` (open-kitty/spec-kitty#4327): the producer
     validates the gist at creation (one printable line, ≤240 UTF-8 bytes);
     this codec still bounds and one-lines it independently, because the
     codec is the only authority over the wire."""
@@ -837,8 +837,8 @@ def _encode_fields(
 def _reject_control_characters(subject: str, value: str) -> None:
     """Refuse a value carrying any non-printable character.
 
-    This is the decode-seam hardening `EXPERIMENTAL-spec-kitty-events#25`_
-    asks for, widened by `EXPERIMENTAL-spec-kitty-events#63`_ to full parity
+    This is the decode-seam hardening EXPERIMENTAL-spec-kitty-events#25
+    asks for, widened by EXPERIMENTAL-spec-kitty-events#63 to full parity
     with zeitgeist's own ``editor.clean_field`` doctrine: an inbound attrs
     mapping is opaque wire data from a relay a hostile teammate or hostile
     relay frame can shape, and free-text keys (the actor label,
@@ -862,9 +862,6 @@ def _reject_control_characters(subject: str, value: str) -> None:
     this module rejects instead of stripping, matching the rest of this
     file's fail-closed contract (over-bound values raise rather than
     truncate).
-
-    .. _EXPERIMENTAL-spec-kitty-events#25: https://github.com/spec-kitty/EXPERIMENTAL-spec-kitty-events/issues/25
-    .. _EXPERIMENTAL-spec-kitty-events#63: https://github.com/spec-kitty/EXPERIMENTAL-spec-kitty-events/issues/63
     """
     bad = sorted({f"U+{ord(ch):04X}" for ch in value if not ch.isprintable()})
     if bad:

@@ -3,7 +3,7 @@ section: Changed
 ---
 
 - **The read service's fold judges `from_lane` continuity only: no lane row outranks another**
-  (spec-kitty/spec-kitty#8177, [#331](https://github.com/open-kitty/spec-kitty-events/pull/331),
+  (open-kitty/spec-kitty#8177, [#331](https://github.com/open-kitty/spec-kitty-events/pull/331),
   [#380](https://github.com/open-kitty/spec-kitty-events/issues/380)). `StatusReducer`
   (`service/event-log`) ports the package's 13.0.0 `diary.reduce_parsed`: canonical-minimum
   deduplication of an `event_id`, `(at, event_id)` text order, and a row applies when its

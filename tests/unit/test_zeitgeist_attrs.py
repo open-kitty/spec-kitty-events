@@ -667,7 +667,7 @@ def test_unbroadcast_evidence_never_appears_in_attrs() -> None:
 
 
 def test_wp_status_changed_summary_rides_as_the_bounded_attr() -> None:
-    """spec-kitty/spec-kitty#4327: WPStatusChanged's optional producer-
+    """open-kitty/spec-kitty#4327: WPStatusChanged's optional producer-
     supplied ``summary`` projects as the bounded derived ``summary`` attr —
     the same pattern the ``*Completed`` kinds use for their own summary
     fields — while the raw field and the full ``reason`` note never ride

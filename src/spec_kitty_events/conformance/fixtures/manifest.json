@@ -2278,7 +2278,7 @@
       "path": "zeitgeist_attrs/valid/wp_status_changed_summary_rides_bounded.json",
       "expected_result": "valid",
       "event_type": "WPStatusChanged",
-      "notes": "spec-kitty/spec-kitty#4327: the producer-supplied one-line summary rides as the bounded derived summary attr (whitespace collapsed), the multi-line reason stays local, and review_ref stays a pointer.",
+      "notes": "open-kitty/spec-kitty#4327: the producer-supplied one-line summary rides as the bounded derived summary attr (whitespace collapsed), the multi-line reason stays local, and review_ref stays a pointer.",
       "min_version": "10.2.0"
     },
     {

@@ -30,7 +30,7 @@ kind: Explanation
 > [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
 > and [write-service protocol](./write-service-protocol.md).
 
-Read-only research done before the `command-cli` mission. The local paths are in this repository. The core paths are in `spec-kitty/spec-kitty` at `d75e0bc5fe`.
+Read-only research done before the `command-cli` mission. The local paths are in this repository. The core paths are in `open-kitty/spec-kitty` at `d75e0bc5fe`.
 Core issues #6194, #6195 and #6117 could not be read from this session. GitHub API
 access to core was not granted. Core's code, ADRs and plan were read from a clone instead.
 

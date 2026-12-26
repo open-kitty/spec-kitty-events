@@ -54,5 +54,5 @@
     "summary": "Approved after the focus-time fix and a second review pass"
   },
   "expected_ref": "demo-mission",
-  "notes": "spec-kitty/spec-kitty#4327: the producer-supplied one-line summary rides as the bounded derived summary attr (whitespace collapsed to one line), the multi-line reason stays local (never broadcast), and review_ref stays a pointer — never prose."
+  "notes": "open-kitty/spec-kitty#4327: the producer-supplied one-line summary rides as the bounded derived summary attr (whitespace collapsed to one line), the multi-line reason stays local (never broadcast), and review_ref stays a pointer — never prose."
 }

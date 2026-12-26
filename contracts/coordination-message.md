@@ -3,15 +3,13 @@
 **Status**: volatile (live relay frame) · **Introduced**: 10.3.0 · **Owner
 module**: `spec_kitty_events.coordination_message` (vocabulary, rules),
 `spec_kitty_events.zeitgeist_attrs` (wire projection) · **Issue**:
-spec-kitty/spec-kitty-events#54 (design spike
-spec-kitty/spec-kitty-planning#2163; policy decision
-spec-kitty/spec-kitty-planning#2188)
+open-kitty/spec-kitty-events#54
 
 > This document governs the smallest shared coordination-message contract
 > the planning#2163 spike demonstrated was needed, carried through the
 > **existing** Zeitgeist event transport (the volatile `zeitgeist_attrs`
 > codec). It is the payload contract only: the CLI send wrapper
-> (spec-kitty/spec-kitty#4269, "live authored messages over the relay") is
+> (open-kitty/spec-kitty#4269, "live authored messages over the relay") is
 > the future producer, does not exist yet, and is not advertised by
 > anything here. No relay chat database, no durable delivery receipts, no
 > ratification inferred from source.

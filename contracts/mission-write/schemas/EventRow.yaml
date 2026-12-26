@@ -1,7 +1,7 @@
 title: EventRow
 description: >-
   One event row as the CLI built it, written by the service as one full JSON line. Its shape is
-  owned by the spec-kitty-events envelope (spec-kitty/spec-kitty-events#92) and today matches the
+  owned by the spec-kitty-events envelope (open-kitty/spec-kitty-events#92) and today matches the
   CLI's status rows (StatusEvent, InnerStateChanged); this contract does not redefine it. The
   row carries no event_id and no idempotency_key: the service mints each row's event_id (a ULID,
   returned in the acknowledgement) and stores the request's Idempotency-Key as the row's
@@ -36,7 +36,7 @@ properties:
     description: >-
       The row's policy metadata as the CLI built it (an object or null). Untyped, as before, except for the one key this contract
       types: wp_window, the window-opening record of core's status-event-wp-window contract
-      (spec-kitty/spec-kitty-events#229), which the CLI stamps from the same lane-head reading as
+      (open-kitty/spec-kitty-events#229), which the CLI stamps from the same lane-head reading as
       lane_head. The service relays the whole object, wp_window included, as the same JSON value
       (contract rule W-7), subject only to the row-wide rules every field obeys: the PII keys are
       stripped at any depth, keys are sorted, and a non-finite number, a duplicate key or an

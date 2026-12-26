@@ -15,7 +15,7 @@ related:
 > **Executed 2026-10-31; kept as the record of the cutover.** Do not re-run.
 
 This was the procedure that moved the events-domain services from core
-(`spec-kitty/spec-kitty`) into this repository with their git history
+(`open-kitty/spec-kitty`) into this repository with their git history
 ([ADR-0002](../adr/0002-events-domain-owns-its-services.md)). Mission
 `events-domain-services-home-01M64MSB` work packages WP07 (import and build) and WP08 (first
 release and handshake) followed it step by step.
@@ -64,7 +64,7 @@ Stop unless every line holds.
 3. **The events-side freeze checks are the binding line.** Steps 1.6 (the object-id table)
    and 1.7 (the breach log) decide whether the cutover goes ahead. Run both whatever state
    core's gate is in; if both pass, go ahead.
-   Core's own gate is core PR spec-kitty/spec-kitty#6782, with
+   Core's own gate is core PR open-kitty/spec-kitty#6782, with
    `tests/architectural/test_events_import_frozen.py`. It pins all eleven imported paths
    (`services/` at tree `FROZEN_TREE`, and the ten others) to the same object ids as the table
    in 1.6, and it runs on every core PR. Core's `contracts/fixtures/` stays in core and is not
@@ -256,7 +256,7 @@ Any other conflict: `git merge --abort` and stop.
 
    ```bash
    cat > "$SCRATCH/import-msg.txt" <<EOF
-   Import events-domain services from spec-kitty/spec-kitty@$FROZEN_SHA (#147)
+   Import events-domain services from open-kitty/spec-kitty@$FROZEN_SHA (#147)
 
    History extracted with git filter-repo 2.47.0 from a full clone at $FROZEN_SHA:
 
@@ -310,7 +310,7 @@ Each edit is its own commit after the merge commit.
 3. **The core pin.** Add `service/core-pin.json`:
 
    ```json
-   {"repository": "spec-kitty/spec-kitty", "sha": "<FROZEN_SHA>", "purpose": "CI-only peers: lock interop and the nightly corpus oracle (ADR 0002 D4)"}
+   {"repository": "open-kitty/spec-kitty", "sha": "<FROZEN_SHA>", "purpose": "CI-only peers: lock interop and the nightly corpus oracle (ADR 0002 D4)"}
    ```
 
    With `service/build.gradle.kts` and the pin present, `service.yml`'s `detect` job turns
@@ -430,7 +430,7 @@ After the import PR is merged:
    operator names) as [service protocol and releases](./service-protocol-and-releases.md#cut-a-release)
    describes.
 2. Verify every asset (`sha256sum --check --strict SHA256SUMS`,
-   `gh attestation verify <asset> --repo spec-kitty/spec-kitty-events --signer-workflow spec-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`) and record the
+   `gh attestation verify <asset> --repo open-kitty/spec-kitty-events --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`) and record the
    native binary sizes.
 3. Send core's session the tag, the asset names and their sha256 sums. Core pins them.
 
@@ -496,10 +496,10 @@ new numbers here; record the old-to-new map in the PR.
 3. **[operator]** **Split the rest.** For each split row, file an events issue and leave the
    core issue open with the core half:
    - **Title:** `[from spec-kitty#<n>] <the events half, as in the table>`
-   - **Body:** first line `Split from spec-kitty/spec-kitty#<n> at the services cutover
+   - **Body:** first line `Split from open-kitty/spec-kitty#<n> at the services cutover
      (ADR 0002).`, then the events half of the work, and what stays in core.
    - **Forward link:** comment on the core issue: `The <events half> moved to
-     spec-kitty/spec-kitty-events#<new>; this issue keeps <core half>.`
+     open-kitty/spec-kitty-events#<new>; this issue keeps <core half>.`
 4. **[operator]** **#6692** is closed by the core session, as completed, with a link to
    [ADR-0002](../adr/0002-events-domain-owns-its-services.md).
 5. **[operator]** **#6608** stays in core; comment on it with the list of moved and split issues.
@@ -580,7 +580,7 @@ If it lists a process, wait for it or stop it, and check again before you call t
 
 ### Call the operation with curl
 
-Until core's repair verb ships (spec-kitty/spec-kitty#7482, linked to spec-kitty/spec-kitty#6195),
+Until core's repair verb ships (open-kitty/spec-kitty#7482, linked to open-kitty/spec-kitty#6195),
 call the operation directly. The write service keeps its port and token in `endpoint.json`, in the
 state directory its launcher named (`LAUNCHER.md`, "Single instance"; core's launcher names
 `<git common dir>/spec-kitty-write-service/`). The file holds

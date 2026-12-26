@@ -3,7 +3,7 @@
 **Status**: durable · **Introduced**: 10.1.0 · **Owner module**:
 `spec_kitty_events.work_observation` (vocabulary, identity, matrix),
 `spec_kitty_events.work_replay` (stream semantics) · **Issue**:
-spec-kitty/spec-kitty-events#55 (planning#2268 "Zeitgeist Live Work")
+open-kitty/spec-kitty-events#55 (planning#2268 "Zeitgeist Live Work")
 
 > This document governs the durable live-work contract — the versioned,
 > typed work observation shared by the CLI, SaaS and Zeitgeist. It rides

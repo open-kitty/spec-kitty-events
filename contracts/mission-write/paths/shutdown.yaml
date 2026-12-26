@@ -8,7 +8,7 @@ post:
     the lock finishes. The service finishes the writes it holds, removes its endpoint file while it
     still names this instance and exits 0. It answers 202 before it exits; a shutdown while it
     already drains is answered 202 and starts nothing new. Settled when command-cli was built
-    (spec-kitty/spec-kitty-events#156).
+    (open-kitty/spec-kitty-events#156).
   tags:
     - Service
   parameters:
