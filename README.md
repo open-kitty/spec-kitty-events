@@ -81,16 +81,21 @@ ship on their own `service-v*` release line, versioned and released apart from t
 [ADR 0004](docs/adr/0004-dual-artifact-line.md)). Both are loopback-only: they bind
 `127.0.0.1` and answer to no other address.
 
-- **Read: `mission-status-api`** — a detached, read-only HTTP service that reads the
-  Missions of one project directory and serves their status (`GET /api/v1/project`,
-  `GET /api/v1/missions`, the `GET /api/v1/events` change stream and two artifact reads).
-  No spec-kitty command starts it; run it yourself. From a checkout, after building the jar
-  against the contract bundle
+- **Read: `mission-status-api`** — a read-only HTTP service that reads the Mission ledgers in
+  the write service's storage directory and serves what they record (`GET /api/v1/missions`,
+  one Mission, one work package and their histories, and the `GET /api/v1/events` change
+  stream; see [`service/README.md`](service/README.md)).
+  Core's launcher starts it beside the write service, with the same launcher contract
+  ([`contracts/mission-status/LAUNCHER.md`](contracts/mission-status/LAUNCHER.md), #434). To start it by hand from a
+  checkout, after building the jar against the contract bundle
   ([run from source](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/#run-from-source)):
 
   ```bash
-  java -jar service/build/libs/mission-status-api.jar --mission-status.project-root=<project root> --mission-status.port=8787
+  java -jar service/build/libs/mission-status-api.jar serve --root <absolute repository root> --state-dir <absolute state directory>
   ```
+
+  It binds a port the operating system picks and publishes the port and its bearer token in
+  `<state-dir>/endpoint.json`; every route takes `Authorization: Bearer <token>`.
 
   How to run it from a release or from source:
   [Running the Mission Status Read API](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/);

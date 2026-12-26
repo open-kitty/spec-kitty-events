@@ -237,8 +237,10 @@ with `ledger: events_12`); read such a log with a spec-kitty-events 12.x release
 
 - **Core's launcher.** From Events 13.0.0 Core reads Mission status through this service and starts it
   beside the write service, with the launcher contract above (#434). It is not in the package's wheel.
-- **External UIs.** The dashboard in `spec-kitty-mission-ui` and Kitty Desktop start and read it; since #434 they
-  start it with the same command line and read its endpoint file for the port and the token.
+- **External UIs.** The dashboard in `spec-kitty-mission-ui` and Kitty Desktop start and read it. Since #434 they
+  must start it with the launcher's command line and read its endpoint file for the port and the token; a UI
+  that still passes the removed `mission-status.*` keys or calls without the token breaks (not verified in
+  those repositories).
 - **Core CI only.** Core pins a `service-v*` release by tag and sha256 for its own CI
   ([ADR-0002](../adr/0002-events-domain-owns-its-services.md), decision 3); see
   [service protocol and releases](./service-protocol-and-releases.md).

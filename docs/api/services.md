@@ -35,9 +35,11 @@ the release line; the contract bundles ride on every `service-v*` tag as release
 
 ## Running them
 
+Core's launcher starts both services, with one launcher contract
+([write](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md),
+[read](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md), #434).
 See [Running the Mission Status Read API](/guides/running-the-service/) for run-from-release
-and run-from-source recipes for the read service. The write service is started by the CLI's
-launcher; [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
+and run-from-source recipes for the read service; [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
 gives its command line.
 
 ## Contracts

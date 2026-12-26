@@ -269,7 +269,7 @@ the record mechanics D-6 states.
 ## Amendment of 2026-12-26: the read service's launcher (#434)
 
 By Operator ruling of 26 December 2026, "Mirror write launcher". The read service no longer takes
-`mission-status.project-root` and `mission-status.storage-dir`: it is started as the write service is,
+`mission-status.project-root`, `mission-status.storage-dir` and `mission-status.port`: it is started as the write service is,
 `serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]`, from the shared launcher both services
 run (`service/launcher`), with its own state directory, `<git common dir>/spec-kitty-read-service`, and its own
 `binding.json`. Core passes both services the same `--storage-dir`; a read service whose binding disagrees exits 3
