@@ -1,8 +1,9 @@
 title: DefinitionReference
 description: >-
   The lifecycle definition a row was made under: the lifecycle's id, the Mission Type definition Core
-  recorded at create, and that definition's fingerprint. Three opaque texts, each non-empty and
-  printable, with no surrounding whitespace; Events checks their form only and never consults Charter
+  recorded at create, and that definition's fingerprint. Three opaque texts, each a definition string
+  (diary.definition_string, exactly the patterns below: non-empty, no surrounding whitespace, no control
+  or separator character); Events checks their form only and never consults Charter
   (open-kitty/wayfinder ADR-0008 §3, §7). Every lane row this release reads carries one.
 type: object
 additionalProperties: false
