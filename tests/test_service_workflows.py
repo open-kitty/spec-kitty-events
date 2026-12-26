@@ -35,6 +35,7 @@ SERVICE_JOBS = [
     "native",
     "native-command-cli",
     "fromisoformat-vectors",
+    "ledger-lock-windows",
 ]
 DEPLOYABLES = ["mission-status-api", "command-cli"]
 # The contract modules, each with its published Python client wheel (#388).
@@ -250,7 +251,8 @@ def test_no_job_runs_core_and_nothing_reads_a_core_pin() -> None:
     # Lock-interop is retired (#436, FR-042; the Operator's ruling "Retire it"): the services have no
     # test-time coupling to Core (ADR-0002 D4 as amended), so no job checks out core, no core pin is
     # read, and service-gate, the required check, needs no lock-interop job. The Events-owned ledger
-    # lock across two processes (LedgerLockProcessTest) runs in the gradle job's verifyAll.
+    # lock across two processes (LedgerLockProcessTest) runs in the gradle job's verifyAll, and on
+    # Windows in ledger-lock-windows (test_the_ledger_lock_runs_across_processes_on_windows).
     workflow = _load(SERVICE)
     jobs = workflow["jobs"]
     assert [name for name, job in jobs.items() if _checks_out_core(job)] == []
@@ -260,6 +262,33 @@ def test_no_job_runs_core_and_nothing_reads_a_core_pin() -> None:
     assert not (ROOT / "service" / "core-pin.json").exists()
     detect = jobs["detect"]
     assert not {"core-sha", "core-repository", "lock-interop-legs"} & set(detect["outputs"])
+
+
+def test_the_ledger_lock_runs_across_processes_on_windows() -> None:
+    # The Operator's ruling "Keep it" (2026-12-26, #436): retiring lock-interop removed the only
+    # Windows run of LedgerLockProcessTest, where the ledger lock is FileChannel.lock, not flock(2).
+    # This job restores it: Windows, the one test class, no core and no Python, and a check that the
+    # class ran (the test task accepts a filter that matches nothing).
+    jobs = _load(SERVICE)["jobs"]
+    job = jobs["ledger-lock-windows"]
+    assert job["name"] == "ledger-lock (windows)"
+    assert job["runs-on"].startswith("windows-")
+    assert not _checks_out_core(job)
+    uses = [s.get("uses", "") for s in job["steps"]]
+    assert not [u for u in uses if u.startswith(("actions/setup-python@", "astral-sh/setup-uv@"))]
+    java = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/setup-java@"))
+    gradle_java = next(
+        s for s in jobs["gradle"]["steps"] if s.get("uses", "").startswith("actions/setup-java@")
+    )
+    assert java["with"] == gradle_java["with"]
+    runs = [s.get("run", "") for s in job["steps"]]
+    assert any(
+        ":event-log:test --tests '*LedgerLockProcessTest'" in run and "./gradlew" in run
+        for run in runs
+    )
+    check = next(run for run in runs if "LedgerLockProcessTest.xml" in run)
+    assert 'skipped="0"' in check and "tests=" in check
+    assert "ledger-lock-windows" in jobs["service-gate"]["needs"]
 
 
 def test_fromisoformat_vectors_are_checked_on_cpython_311_without_core() -> None:
