@@ -95,7 +95,7 @@ access to core was not granted. Core's code, ADRs and plan were read from a clon
   - The `Spec-Kitty-Write-Protocol` header is required on all but `/handshake` and `/health`.
   - Checks run in this order: 403 guard, 401 token, 400 protocol, 413 size, 400 shape, then the
     domain (404, 409, 422).
-- `contracts/mission-write/LAUNCHER.md` (accepted 2026-10-29) sets the start command, the
+- `contracts/service-launch/LAUNCHER.md` (accepted 2026-10-29) sets the start command, the
   single-instance lock (exit 0 if held), `endpoint.json` by rename, `service.log`, the three-part
   readiness check, and the provisional `/shutdown`.
 - `docs/architecture/services/write-service-protocol.md` and `event-log-lock-and-append.md`

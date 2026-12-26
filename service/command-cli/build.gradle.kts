@@ -6,7 +6,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 // command-cli: the write-service deployable (core #6117 decision 12; ADR 0002; ADR 0003; spec-kitty-events#156).
 //
 // One resident process per git common dir, started by core's launcher as `command-cli serve --git-common-dir <abs>
-// [--idle-timeout <s>]` (contracts/mission-write/LAUNCHER.md). It shares the read service's stack (core ADR 2026-10-27-1:
+// [--idle-timeout <s>]` (contracts/service-launch/LAUNCHER.md). It shares the read service's stack (core ADR 2026-10-27-1:
 // Spring Boot with AOT, GraalVM native through the Spring Boot plugin, the guard copied with its tests) and its test partition:
 //   Tags:   native        runs on the JVM in `test` AND natively through nativeTest (list written by nativeTagJvmTest); the
 //                         launcher's tests tagged native (service-launcher, #434) run on the JVM in its own `test` and here natively
@@ -128,6 +128,8 @@ val contractRootPath: String = file(contractRoot).absolutePath
 val producerContractPath: String = missionRowForms.asFile.parentFile.parentFile.absolutePath
 tasks.withType<Test>().configureEach {
     systemProperty("commandCli.contractRoot", contractRootPath)
+    // The launch routes and the endpoint file are the service-launch contract's (spec-kitty-events#436; ContractSchemas.launchViolations).
+    inputs.dir(file(contractRoot).resolve("service-launch")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("launchContract")
     // The package's producer contract: the Mission-level row fixtures the persisted-row form check is held to (spec-kitty-events#402).
     systemProperty("commandCli.producerContract", producerContractPath)
     jvmArgs("--enable-native-access=ALL-UNNAMED")

@@ -1,0 +1,14 @@
+description: >-
+  The bearer token is missing or wrong (401). Every route answers it, an unknown path included, so a
+  caller without the token learns nothing about the routes. The code is the service's own: the write
+  service's WRITE_TOKEN_INVALID (its WriteRefusal), the read service's token_invalid. The body never
+  echoes the token.
+headers:
+  WWW-Authenticate:
+    description: The bearer challenge (RFC 9110), Bearer with no parameters.
+    schema:
+      type: string
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../_shared/schemas/Problem.yaml

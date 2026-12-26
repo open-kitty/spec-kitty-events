@@ -276,12 +276,12 @@ jobs:
       - name: Check the published contracts equal the bundles
         if: steps.changes.outputs.run == 'true'
         # The published raw file must be byte-equal to the bundle the resolver wrote (the
-        # charter's published-check pattern, looped over both modules): verify the emitted
+        # charter's published-check pattern, looped over every module): verify the emitted
         # sha256 sidecar, then compare the published digest against the bundle's.
         working-directory: .
         run: |
           set -euo pipefail
-          for module in mission-status mission-write; do
+          for module in mission-status mission-write service-launch; do
             published="site/dist/reference/api/$module"
             (cd "$published" && sha256sum -c openapi.yaml.sha256)
             published_digest="$(sha256sum "$published/openapi.yaml" | cut -d' ' -f1)"

@@ -206,7 +206,7 @@ jobs:
           echo "lock-interop legs ($EVENT): $(printf '%s' "$legs" | jq -r 'map(.os) | join(", ")')" >> "$GITHUB_STEP_SUMMARY"
 
   # The contract document is built once, outside the checkout, so every leg serves the same bytes.
-  # bundle.py without --module writes every module (bundle/mission-status, bundle/mission-write).
+  # bundle.py without --module writes every module (bundle/mission-status, bundle/mission-write, bundle/service-launch).
   contract-bundle:
     needs: detect
     if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true'
@@ -331,7 +331,8 @@ jobs:
           path: ${{ runner.temp }}/service-jar
           if-no-files-found: error
           overwrite: true
-      # The published Python clients (#388; ADR 0003, "Release assets"): one wheel per contract module, generated
+      # The published Python clients (#388; ADR 0003, "Release assets"): one wheel per contract module (the two ledger
+      # contracts and service-launch, #436), generated
       # from the bundle the contract-bundle job wrote (the one contract-bundles-<ver>.tar.gz ships) with the
       # generator Gradle pins, and packed with the standard library only. Generated and packed a second time from a
       # fresh generation, the wheels must be the same bytes: the reproducibility within one commit the release claims.
@@ -343,13 +344,15 @@ jobs:
         if: needs.detect.outputs.service == 'true'
         run: |
           set -euo pipefail
-          tasks=(:contracts:pythonClient_mission-status :contracts:pythonClient_mission-write)
+          modules=(mission-status mission-write service-launch)
+          tasks=()
+          for module in "${modules[@]}"; do tasks+=(":contracts:pythonClient_$module"); done
           again="$RUNNER_TEMP/python-client-again"
           mkdir -p "$again" "$RUNNER_TEMP/python-clients" "$RUNNER_TEMP/python-clients-again"
           cp -R "$RUNNER_TEMP/bundle-out/bundle" "$again/"
           ./gradlew --no-daemon --no-build-cache "${tasks[@]}" "-PoutDir=$RUNNER_TEMP/bundle-out"
           ./gradlew --no-daemon --no-build-cache --rerun-tasks "${tasks[@]}" "-PoutDir=$again"
-          for module in mission-status mission-write; do
+          for module in "${modules[@]}"; do
             python3 -I scripts/release/python-client-wheel.py pack "$module" "$RUNNER_TEMP/bundle-out/python-client/$module" \
               "$RUNNER_TEMP/bundle-out/bundle/$module/openapi.yaml" "$RUNNER_TEMP/python-clients"
             python3 -I scripts/release/python-client-wheel.py pack "$module" "$again/python-client/$module" \
@@ -361,7 +364,8 @@ jobs:
           fi
           (cd "$RUNNER_TEMP/python-clients" && sha256sum ./*.whl) | tee -a "$GITHUB_STEP_SUMMARY"
       # A consumer can install each wheel offline over the hashed, pinned dependencies and talk to the service built
-      # from this commit: one transition through the write client, read back through the read client.
+      # from this commit: both services found and stopped through the launch client, one transition through the write
+      # client, read back through the read client.
       - name: Check the Python clients against both service jars
         if: needs.detect.outputs.service == 'true'
         run: |

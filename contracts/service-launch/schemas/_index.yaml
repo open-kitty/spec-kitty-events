@@ -1,0 +1,5 @@
+files:
+  - EndpointFile.yaml
+  - Handshake.yaml
+  - Health.yaml
+  - HealthStatus.yaml

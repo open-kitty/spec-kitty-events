@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The launcher contract's part of the composition root (contracts/mission-status/LAUNCHER.md; spec-kitty-events#434), on the shared
+ * The launcher contract's part of the composition root (contracts/service-launch/LAUNCHER.md; spec-kitty-events#434), on the shared
  * launcher (service-launcher) the write service runs too: the per-process values of {@link ServeRuntime} become beans, the lifecycle is
  * wired to the process end ({@link ProcessShutdown}), the bearer check and the
  * activity count are registered right after the Host/Origin guard, and once the web server is bound the endpoint file is published, the

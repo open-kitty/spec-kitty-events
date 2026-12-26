@@ -5,6 +5,17 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### The launch routes move to `service-launch` (#436)
+
+**Breaking for a generated client.** `GET /handshake`, `GET /health` and `POST /shutdown`, with `Handshake`,
+`Health`, `HealthStatus`, `ProtocolVersion` and `LAUNCHER.md`, move to the new
+[`service-launch`](../service-launch/openapi.yaml) contract, which both services share (FR-035); this
+contract carries the ledger routes only, and the contract document the service serves at
+`GET /api/v1/openapi.yaml` no longer lists the three routes. The service serves them unchanged, at the same
+paths, in the write service's shapes as before. A client generated from this contract loses its
+`ServiceApi`; it takes the handshake, the health and the shutdown from the
+`openkitty-events-service-launch-client` wheel.
+
 ### Full lockstep: the module carries the release version (#436)
 
 **Breaking for a version reader.** The module's `info.version` moves from `1.0.1-SNAPSHOT` to `13.0.0-SNAPSHOT`: every
@@ -19,7 +30,7 @@ By the Operator's ruling of 26 December 2026, "Mirror write launcher". Still wit
 **Intentional breaks:** every route now takes a bearer token, and the service is started only as the write
 service is; a client that sends no token gets `401`, and a launcher that passes the former keys gets exit 2.
 
-- **New [`LAUNCHER.md`](./LAUNCHER.md):** the read service is started with the write service's command line,
+- **New [`LAUNCHER.md`](../service-launch/LAUNCHER.md):** the read service is started with the write service's command line,
   `serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]`, keeps a `binding.json`
   naming the service, the root and the storage directory (the other service, another root or another storage
   directory exits 3, `STATE_DIR_ROOT_MISMATCH`), a single-instance lock and an

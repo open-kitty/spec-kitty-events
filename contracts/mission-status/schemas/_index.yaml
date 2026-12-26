@@ -6,9 +6,6 @@ files:
   - ContributionBoundaryFactRecord.yaml
   - DefinitionReference.yaml
   - Events12Refusal.yaml
-  - Handshake.yaml
-  - Health.yaml
-  - HealthStatus.yaml
   - HistoryAnomalyReason.yaml
   - HistoryFactAnomaly.yaml
   - HistoryFactReadingAnomaly.yaml
@@ -31,7 +28,6 @@ files:
   - OperationalFactRecordHead.yaml
   - PageCursorRefusal.yaml
   - ProgressionOutcomeFactRecord.yaml
-  - ProtocolVersion.yaml
   - StateCounts.yaml
   - StateName.yaml
   - StreamCursor.yaml

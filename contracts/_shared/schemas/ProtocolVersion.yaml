@@ -1,0 +1,11 @@
+title: ProtocolVersion
+description: >-
+  A major version of a service protocol, a positive integer. The handshake and the endpoint file list
+  the majors a service speaks (service-launch). A write-service client sends the major it negotiated
+  in the Spec-Kitty-Write-Protocol header (mission-write); the read service's routes take no protocol
+  header while it has one major. Shared by mission-write and service-launch (spec-kitty-events#436).
+type: integer
+minimum: 1
+x-source:
+  path: src/specify_cli/status/write_service_protocol.py
+  symbol: SUPPORTED_PROTOCOL_VERSIONS

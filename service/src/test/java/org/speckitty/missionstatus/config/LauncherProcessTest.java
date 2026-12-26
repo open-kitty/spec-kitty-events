@@ -21,7 +21,7 @@ import org.speckitty.launcher.filesystem.RepositoryIdentity;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The read service's launcher contract end to end, in a child JVM started as core's launcher starts it (contracts/mission-status/LAUNCHER.md,
+ * The read service's launcher contract end to end, in a child JVM started as core's launcher starts it (contracts/service-launch/LAUNCHER.md,
  * spec-kitty-events#434; the write service's {@code LauncherContractProcessTest}): ready, stop, the single instance, the binding of a state
  * directory from a linked worktree and with another storage directory, the idle exit, the signal path, and the exit codes of a refused
  * start. The token never reaches the log.

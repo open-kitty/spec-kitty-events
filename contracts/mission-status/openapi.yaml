@@ -10,16 +10,16 @@ info:
     its lifecycle is Core's (Operator ruling of 25 December 2026, "Records + factual views"). A Mission is
     named by its missionId only: the service reads the ledgers its own storage keeps, one per Mission id,
     and no route takes a location (spec-kitty-events#418). The service is started, found and stopped as
-    the write service is (LAUNCHER.md, spec-kitty-events#434): it listens on 127.0.0.1 only, on a random
-    port that it writes, with a random bearer token, to an endpoint file in the state directory its
-    launcher names, and every route takes that token. This file holds the document header, the security
+    the write service is (spec-kitty-events#434): it listens on 127.0.0.1 only, on a random port that it
+    writes, with a random bearer token, to an endpoint file in the state directory its launcher names,
+    and every route takes that token. Its handshake, health and shutdown, and the process contract
+    around them (LAUNCHER.md), are the service-launch contract's (spec-kitty-events#436); this contract
+    carries the ledger routes only. This file holds the document header, the security
     scheme and the map from each path to the file that defines it; every definition lives in a small file
     next to it.
 servers:
   - url: /api/v1
 tags:
-  - name: Service
-    description: Identity, health and shutdown, as the write service has them.
   - name: Missions
     description: Mission overviews and the records of a Mission.
   - name: Events
@@ -35,12 +35,6 @@ components:
 security:
   - readToken: []
 paths:
-  /handshake:
-    $ref: paths/handshake.yaml
-  /health:
-    $ref: paths/health.yaml
-  /shutdown:
-    $ref: paths/shutdown.yaml
   /missions:
     $ref: paths/missions.yaml
   /missions/{missionId}:

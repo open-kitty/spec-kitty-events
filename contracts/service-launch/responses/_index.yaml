@@ -1,0 +1,4 @@
+files:
+  - ProtocolVersionRefused.yaml
+  - RequestRefused.yaml
+  - TokenInvalid.yaml

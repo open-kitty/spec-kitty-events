@@ -213,6 +213,14 @@ tasks.bootJar {
 
 val testSourceSet = sourceSets.test
 
+// The launch routes and the endpoint file are the service-launch contract's, which this service shares with the write service and
+// does not serve as its own document (spec-kitty-events#436): the JVM tests read that split module in place (LaunchContract).
+val launchContract = file(contractRoot).resolve("service-launch")
+tasks.withType<Test>().configureEach {
+    systemProperty("missionStatus.contractRoot", file(contractRoot).absolutePath)
+    inputs.dir(launchContract).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("launchContract")
+}
+
 tasks.named<Test>("test") {
     useJUnitPlatform {
         excludeTags("native-binary", "perf")

@@ -57,7 +57,7 @@ import bundle
 from schema_formats import FORMAT_CHECKER
 
 CHECK_NAME = "resolver_parity"
-DEFAULT_MIN_PATHS = 5
+DEFAULT_MIN_PATHS = 3
 LIBRARY_BASE_URI = "https://contract.invalid/"
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 NO_MEDIA_TYPE = "-"

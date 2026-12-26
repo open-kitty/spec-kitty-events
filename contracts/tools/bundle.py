@@ -26,7 +26,8 @@ Failure codes (exit 1), printed as ``CONTRACT-CHECK bundle: <CODE>: <module>: <d
 * ``BUNDLE_FAILED``: a Gradle task failed for a reason other than validation.
 * ``BUNDLE_EMPTY``: the written bundle is missing or empty.
 * ``BUILDS_DIFFER``: two builds of the same module produced different bytes.
-* ``FEWER_THAN_FIVE_PATHS``: the bundle has fewer path items than ``--min-paths`` (default five).
+* ``TOO_FEW_PATHS``: the bundle has fewer path items than ``--min-paths`` (default three: ``service-launch`` has three,
+  ``/handshake``, ``/health`` and ``/shutdown``).
 * ``UNRESOLVED_REFERENCE_LEFT``: the bundle still holds a ``$ref``.
 
 Cannot do its job (exit 2): ``NO_MODULE``, ``MODULE_WITHOUT_ROOT``, ``JVM_MISSING``,
@@ -70,7 +71,7 @@ CHECK_NAME = "bundle"
 NON_MODULE_DIRECTORIES = frozenset({"_shared", "fixtures", "gradle", "tools", "build", "node_modules"})
 ROOT_DOCUMENT = "openapi.yaml"
 MODULE_HINT_DIRECTORIES = frozenset({"paths", "schemas", "parameters", "responses", "examples"})
-DEFAULT_MIN_PATHS = 5
+DEFAULT_MIN_PATHS = 3
 GRADLE_PROJECT_DIRECTORY = Path(__file__).resolve().parents[1]
 GRADLE_TIMEOUT_SECONDS = 1200
 # Top-level keys of the written bundle come first, in this order; every other mapping is key-sorted.
@@ -248,7 +249,7 @@ def check_bundle(module: str, out_dir: Path, min_paths: int, report: Report) -> 
     count = len(paths) if isinstance(paths, dict) else 0
     report.path_items += count
     if count < min_paths:
-        report.findings.append(finding("FEWER_THAN_FIVE_PATHS", module, f"{count} path items, floor is {min_paths}"))
+        report.findings.append(finding("TOO_FEW_PATHS", module, f"{count} path items, floor is {min_paths}"))
     left = find_unresolved_refs(document)
     if left:
         report.findings.append(finding("UNRESOLVED_REFERENCE_LEFT", module, f"{len(left)} reference(s) left, first {left[0]!r}"))

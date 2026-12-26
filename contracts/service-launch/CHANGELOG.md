@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to the `service-launch` contract are recorded here, newest first. The module
+version is the `info.version` of `openapi.yaml`, the release version (full lockstep,
+[`../versioning-and-compatibility.md`](../versioning-and-compatibility.md)).
+
+## 13.0.0-SNAPSHOT
+
+### Added
+
+The module (spec-kitty-events#436, FR-035): the launch routes both events services serve, kept apart from
+the ledger contracts.
+
+- `GET /handshake`, `GET /health` and `POST /shutdown`, in one shape for the write service (`command-cli`)
+  and the read service (`mission-status-api`). The shapes are the ones `mission-write` and `mission-status`
+  carried (#434), unchanged on the wire: `Handshake`, `Health` and `HealthStatus` as `mission-write` had
+  them. The refusals are the shared `Problem`; each service keeps its own codes (the write service's
+  `WRITE_TOKEN_INVALID` and `REQUEST_REFUSED`, the read service's `token_invalid` and `request_refused`).
+  `POST /shutdown` declares the `Spec-Kitty-Write-Protocol` header optional: the write service requires
+  it (400 without it), the read service takes none.
+- `schemas/EndpointFile.yaml`: the schema of `endpoint.json`, with `contract` and `storage_dir` (#434). It
+  is not a route's response, so the bundle does not carry it; the services' tests hold the file they write
+  to it.
+- `LAUNCHER.md`: one process contract for both services, merged from `mission-write`'s and
+  `mission-status`'s. It now states the bearer rule for both: the scheme name is case-insensitive (RFC
+  9110), the token is compared exactly.
+- The published Python client `openkitty-events-service-launch-client`
+  (`openkitty_events_service_launch_client`), generated from this module's bundle.
+
+### Changed
+
+Nothing yet: the module is new.
+
+### Removed
+
+Nothing yet: the module is new.
+
+### Provisional
+
+Nothing is provisional.

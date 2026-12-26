@@ -13,6 +13,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.launcher.filesystem.RepositoryIdentity;
 import org.speckitty.missionstatus.adapter.in.http.ActivityFilter;
 import org.speckitty.missionstatus.adapter.in.http.BearerTokenFilter;
+import org.speckitty.missionstatus.adapter.in.http.contract.ContractValidator;
+import org.speckitty.missionstatus.adapter.in.http.contract.LaunchContract;
 import org.speckitty.missionstatus.config.MissionStatusApplication;
 import org.speckitty.missionstatus.testsupport.http.Bearer;
 import org.speckitty.missionstatus.testsupport.http.RawClient;
@@ -25,7 +27,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The read service's launcher contract over HTTP, in this JVM (contracts/mission-status/LAUNCHER.md, spec-kitty-events#434): the
+ * The read service's launcher contract over HTTP, in this JVM (contracts/service-launch/LAUNCHER.md, spec-kitty-events#434): the
  * production application started on the runtime {@code main} installs, except that the exit is recorded. The endpoint file, the bearer
  * token on every route, the handshake and the health, the stop, and the idle exit with an open event stream. The process-level rules (exit
  * codes, the second instance, the binding from a worktree, SIGTERM) are {@code LauncherProcessTest}'s.
@@ -88,6 +90,8 @@ class LauncherHttpTest {
       assertThat(endpoint.propertyNames())
           .as("the write service's keys, in its order, then the two both add")
           .containsExactly("schema_version", "host", "port", "token", "instance_id", "pid", "protocol_versions", "started_at", "contract", "storage_dir");
+      ContractValidator launch = LaunchContract.validator();
+      assertThat(launch.validate(LaunchContract.schema("EndpointFile"), endpoint.toString())).as("service-launch EndpointFile").isEmpty();
       assertThat(endpoint.get("schema_version").asInt()).isEqualTo(1);
       assertThat(endpoint.get("host").asString()).isEqualTo("127.0.0.1");
       assertThat(rig.port).isEqualTo(Integer.parseInt(rig.context.getEnvironment().getProperty("local.server.port")));

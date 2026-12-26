@@ -1,0 +1,39 @@
+openapi: 3.1.0
+info:
+  title: Service Launch API
+  version: 13.0.0-SNAPSHOT
+  summary: How a launcher finds, checks and stops the events services of one repository.
+  description: >-
+    The routes both events services serve for their launcher (Core's CLI launcher), kept apart from
+    the ledger contracts (spec-kitty-events#436): the write service (command-cli, contract
+    mission-write) and the read service (mission-status-api, contract mission-status) each answer
+    GET /handshake, GET /health and POST /shutdown in the shapes below. Each service listens on
+    127.0.0.1 only, on a random port that it writes, with a random bearer token, to the endpoint file
+    in the state directory its launcher names (schemas/EndpointFile.yaml); every route takes that
+    token. LAUNCHER.md, beside this file, is the process contract around these routes: the command
+    line, the state directory and its binding, the endpoint file, readiness, the stop and the exit
+    codes. This file holds the document header, the security scheme and the map from each path to the
+    file that defines it.
+servers:
+  - url: /api/v1
+tags:
+  - name: Service
+    description: Identity, version negotiation, health and shutdown.
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      description: >-
+        The random token the service wrote to its endpoint file (mode 0600 in its 0700 state
+        directory). The scheme name is matched without regard to case (RFC 9110); the token is
+        compared exactly. It is never logged and never echoed in a body.
+security:
+  - serviceToken: []
+paths:
+  /handshake:
+    $ref: paths/handshake.yaml
+  /health:
+    $ref: paths/health.yaml
+  /shutdown:
+    $ref: paths/shutdown.yaml

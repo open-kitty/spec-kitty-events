@@ -1,0 +1,13 @@
+title: HealthStatus
+description: >-
+  ready serves requests; draining finishes what the service holds before it exits. The write service
+  refuses a new write with SERVICE_DRAINING (503, no Retry-After) while it drains; the read service
+  ends its event streams. A service drains after a shutdown request or after its idle timeout (1800 s
+  unless the launcher passes --idle-timeout).
+type: string
+enum:
+  - ready
+  - draining
+x-source:
+  path: src/specify_cli/status/write_service_protocol.py
+  symbol: HEALTH_STATUSES

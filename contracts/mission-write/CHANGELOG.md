@@ -5,6 +5,16 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### The launch routes move to `service-launch` (#436)
+
+**Breaking for a generated client.** `GET /handshake`, `GET /health` and `POST /shutdown`, with `Handshake`,
+`Health`, `HealthStatus` and `LAUNCHER.md`, move to the new [`service-launch`](../service-launch/openapi.yaml)
+contract, which both services share (FR-035); this contract carries the ledger routes only. The service
+serves the routes unchanged, at the same paths. A client generated from this contract loses its
+`ServiceApi`; it takes the handshake, the health and the shutdown from the
+`openkitty-events-service-launch-client` wheel. `ProtocolVersion` moves to `_shared/` (the write protocol
+header and the handshake both use it); its form is unchanged.
+
 ### Full lockstep: the module carries the release version (#436)
 
 **Breaking for a version reader.** The module's `info.version` moves from `1.0.2-SNAPSHOT` to `13.0.0-SNAPSHOT`: every
@@ -18,7 +28,7 @@ are part of `13.0.0`. The generated Python client's version moves with it (`13.0
 No schema changes. The write service's `endpoint.json` gains two keys after `started_at`: `contract`
 (`{"name": "mission-write", "version": <info.version>}`) and `storage_dir` (the real path of the storage
 directory the service bound, with forward slashes). The read service's endpoint file has the same keys, so one
-reader parses both ([`../mission-status/LAUNCHER.md`](../mission-status/LAUNCHER.md)). A reader that refuses
+reader parses both ([`../mission-status/LAUNCHER.md`](../service-launch/LAUNCHER.md)). A reader that refuses
 unknown keys must accept the two new ones. The launcher code moves to the shared `service/launcher` module; the
 write service's command line, exit codes and other endpoint keys do not change. Two behaviours do: `binding.json`
 records the service (`command-cli`) beside the root and the storage directory, so a start of the read service on
@@ -211,7 +221,7 @@ below is an intentional break**, read against the #404 state of this SNAPSHOT:
 - **The examples** carry `mission_id` on every row and no `missionDirectory`; the batch example's rows
   carry the members a row needs to be read back (`force`, `execution_mode` and the nullable ones), which
   the #404 state never reached because it refused the example's absent directory first.
-- **[`LAUNCHER.md`](./LAUNCHER.md):** `--storage-dir` (default `<root>/kitty-events`); the root and the state
+- **[`LAUNCHER.md`](../service-launch/LAUNCHER.md):** `--storage-dir` (default `<root>/kitty-events`); the root and the state
   directory every checkout of a repository names (the main working tree; `<git common dir>/spec-kitty-write-service`);
   the state directory's binding and exit 3 `STATE_DIR_ROOT_MISMATCH`; a state directory others can reach, or
   one inside the storage directory, is refused and never re-permissioned; every Core status write goes through
@@ -263,7 +273,7 @@ of it has shipped). **Every change below is an intentional break.** Read against
   re-read the record and decide again, never retry the same row.
 - **`Handshake.repositoryId`** is the SHA-256 of the root's real path, no longer of the git common
   dir's.
-- **[`LAUNCHER.md`](./LAUNCHER.md):** the command line is
+- **[`LAUNCHER.md`](../service-launch/LAUNCHER.md):** the command line is
   `serve --root <absolute directory> --state-dir <absolute path> [--idle-timeout <seconds>]`
   (`--git-common-dir` is gone); the single-instance lock, the endpoint and the log are in the state
   directory; the ready check compares `repositoryId` with the root's digest.
@@ -461,7 +471,7 @@ never refuse on it (W-4).
   integer beyond 4300 digits, an actor object the fold cannot decode, or a unit the fold rejects;
   a batch refusal carries `instance` (#236; #231).
 - `SERVICE_DRAINING` in `ServiceBusy` and `/shutdown`, together with
-  [`LAUNCHER.md`](./LAUNCHER.md), now says that a write or repair still waiting for the turn or
+  [`LAUNCHER.md`](../service-launch/LAUNCHER.md), now says that a write or repair still waiting for the turn or
   Mission lock when draining begins answers 503 and writes nothing, while one holding the lock
   finishes. The 5 s drain and 10 s SIGTERM timings are unchanged (#236; #231).
 - `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` also describes a torn tail (refused, not repaired),
@@ -586,7 +596,7 @@ baselines only from that retired tag line, so it has no baseline and reports
 - `WriteRefusal`, `WriteRefusalCode` (29 codes; 20 are the CLI's codes verbatim and 9 are
   protocol-only) and `WriteRefusalReason` (15 guard reasons as URNs, each bound to its code), with
   one response per status family. A refused batch names the failing unit in `instance`.
-- [`LAUNCHER.md`](./LAUNCHER.md): the launcher contract, the process lifecycle around this API
+- [`LAUNCHER.md`](../service-launch/LAUNCHER.md): the launcher contract, the process lifecycle around this API
   (start with `serve --git-common-dir`, the single-instance lock, the three-part readiness check,
   stop through `/shutdown` with a `SIGTERM` fallback). The operator accepted it on 2026-10-29; it is
   recorded here at the cutover (spec-kitty/spec-kitty-events#147). Prose only: the bundle is unchanged.
@@ -599,7 +609,7 @@ baselines only from that retired tag line, so it has no baseline and reports
   unchanged.
 - `HealthStatus` names `SERVICE_DRAINING` (503, no Retry-After) as the refusal of a write while
   draining; it said `SERVICE_BUSY`, which contradicted `WriteRefusalCode` and `ServiceBusy`.
-- [`LAUNCHER.md`](./LAUNCHER.md): "Stop" is no longer provisional; the paths are under
+- [`LAUNCHER.md`](../service-launch/LAUNCHER.md): "Stop" is no longer provisional; the paths are under
   `/api/v1` (core's client follows in spec-kitty/spec-kitty#6910); the idle timeout defaults to
   1800 s; the service logs to stdout and stderr, which the launcher redirects into
   `service.log`. Prose only: the bundle changes only by the removed markers and texts.

@@ -4,8 +4,10 @@
   exercise.py status <endpoint.json> <mission-id> <storage-dir>
                                                    the read service (openkitty_events_mission_status_client)
 
-Each probe makes real calls through the installed wheel and decodes the answers into the generated models, so a
-client that cannot reach, authenticate to or decode the service it ships with fails here. The write probe negotiates
+Each probe makes real calls through the installed wheels and decodes the answers into the generated models, so a
+client that cannot reach, authenticate to or decode the service it ships with fails here. Each probe finds, checks and
+stops its service through the launch client (openkitty_events_service_launch_client, #436: the handshake, the health and
+the shutdown both services serve), and does the rest through the service's own ledger client. The write probe negotiates
 the protocol and appends one transition row carrying its definition and no event_id, under an Idempotency-Key: the
 service mints the row's id and answers it in the DurabilityAck (the shape the template change in
 contracts/build.gradle fixes); the retry under the same key is answered with the same id and appends nothing, and
@@ -36,6 +38,8 @@ DEFINITION = {
     "definition_ref": "kitty-specs/mission/mission-type/",
     "revision": "sha256:0",
 }
+# The protocol major the write probe negotiates and sends in Spec-Kitty-Write-Protocol.
+WRITE_PROTOCOL = 1
 # Enum values no contract version defines.
 UNKNOWN_CODE = "A_CODE_FROM_A_LATER_CONTRACT"
 UNKNOWN_LEDGER = "a_ledger_state_from_a_later_contract"
@@ -45,6 +49,38 @@ def check(condition: bool, message: str) -> None:
     if not condition:
         print(f"probe failed: {message}", file=sys.stderr)
         sys.exit(1)
+
+
+def ready(endpoint: dict[str, object], major: int, name: str) -> None:
+    """LAUNCHER.md "Ready", through the launch client: the handshake names the endpoint's instance and speaks ``major``."""
+    import openkitty_events_service_launch_client as launch
+
+    configuration = launch.Configuration(
+        host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
+    )
+    with launch.ApiClient(configuration) as api_client:
+        service = launch.ServiceApi(api_client)
+        handshake = service.handshake()
+        check(
+            handshake.instance_id == endpoint["instance_id"],
+            f"{name} handshake instance {handshake}",
+        )
+        check(
+            major in handshake.protocol_versions,
+            f"{name}: protocol {major} not offered: {handshake.protocol_versions}",
+        )
+        check(service.get_health().status == "ready", f"the {name} service is not ready")
+
+
+def stop(endpoint: dict[str, object], protocol: int | None) -> None:
+    """LAUNCHER.md "Stop", through the launch client: the write service takes its protocol header, the read service none."""
+    import openkitty_events_service_launch_client as launch
+
+    configuration = launch.Configuration(
+        host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
+    )
+    with launch.ApiClient(configuration) as api_client:
+        launch.ServiceApi(api_client).shutdown(spec_kitty_write_protocol=protocol)
 
 
 def claim(mission_id: str, reason: str | None) -> dict[str, object]:
@@ -77,21 +113,15 @@ def write(endpoint_file: str, mission_id: str) -> None:
         host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
     )
     context = {"actor": "python-client-check"}
+    ready(endpoint, WRITE_PROTOCOL, "write")
     with client.ApiClient(configuration) as api_client:
-        service = client.ServiceApi(api_client)
-        handshake = service.handshake()
-        check(handshake.instance_id == endpoint["instance_id"], f"handshake instance {handshake}")
-        check(
-            1 in handshake.protocol_versions,
-            f"protocol 1 not offered: {handshake.protocol_versions}",
-        )
-        check(service.get_health().status == "ready", "the service is not ready")
-
         unit = TransitionUnit.from_dict(
             {"wpId": "WP01", "rows": [claim(mission_id, None)], "context": context}
         )
         work_packages = client.WorkPackagesApi(api_client)
-        ack = work_packages.record_work_package_transition(mission_id, 1, unit, idempotency_key=KEY)
+        ack = work_packages.record_work_package_transition(
+            mission_id, WRITE_PROTOCOL, unit, idempotency_key=KEY
+        )
         check(
             ack.fsynced is True and ack.appended_lines == 1 and ack.replayed is False,
             f"the write was not acknowledged: {ack}",
@@ -106,7 +136,7 @@ def write(endpoint_file: str, mission_id: str) -> None:
 
         # The retry under the same key answers the first acknowledgement and appends nothing.
         again = work_packages.record_work_package_transition(
-            mission_id, 1, unit, idempotency_key=KEY
+            mission_id, WRITE_PROTOCOL, unit, idempotency_key=KEY
         )
         check(
             again.replayed is True
@@ -121,7 +151,9 @@ def write(endpoint_file: str, mission_id: str) -> None:
             {"wpId": "WP01", "rows": [claim(mission_id, "another row")], "context": context}
         )
         try:
-            work_packages.record_work_package_transition(mission_id, 1, other, idempotency_key=KEY)
+            work_packages.record_work_package_transition(
+                mission_id, WRITE_PROTOCOL, other, idempotency_key=KEY
+            )
             check(False, "a reused Idempotency-Key with another row was acknowledged")
         except client.ApiException as refused:
             check(refused.status == 422, f"the reused key answered {refused.status}")
@@ -129,7 +161,7 @@ def write(endpoint_file: str, mission_id: str) -> None:
         check(refusal.code == "IDEMPOTENCY_KEY_REUSED", f"the refusal reads {refusal}")
         later = WriteRefusal.from_dict({**refusal.to_dict(), "code": UNKNOWN_CODE})
         check(later.code == UNKNOWN_CODE, f"an unknown refusal code reads {later.code!r}")
-        service.shutdown(1)
+    stop(endpoint, WRITE_PROTOCOL)
     print(
         f"write probe: handshake, health, one transition with its definition, minted {ack.event_ids[0]}, its retry"
         " under the same Idempotency-Key replayed, the key reused for another row refused 422 and shutdown answered;"
@@ -175,22 +207,15 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         except client.ApiException as refused:
             check(refused.status == 401, f"a call without the token answered {refused.status}")
 
+    ready(endpoint, 1, "read")
     configuration = client.Configuration(host=host, access_token=endpoint["token"])
     with client.ApiClient(configuration) as api_client:
-        service = client.ServiceApi(api_client)
-        handshake = service.handshake()
-        check(handshake.instance_id == endpoint["instance_id"], f"handshake instance {handshake}")
-        check(
-            1 in handshake.protocol_versions,
-            f"protocol 1 not offered: {handshake.protocol_versions}",
-        )
-        check(service.get_health().status == "ready", "the read service is not ready")
         missions = client.MissionsApi(api_client)
         page = missions.list_missions()
         one = missions.get_mission(mission_id)
         work_package = missions.get_work_package(mission_id, "WP01")
         history = missions.get_work_package_history(mission_id, "WP01")
-        service.shutdown()
+    stop(endpoint, None)
 
     listed = {mission.mission_id: mission for mission in page.items}
     check(mission_id in listed, f"the Mission {mission_id} is not listed: {sorted(listed)}")

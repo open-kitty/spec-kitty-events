@@ -78,7 +78,7 @@ Pick one:
    as shown.
 
 3. **Start** it against a repository, as Core's launcher does
-   ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md),
+   ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md),
    the write service's launcher contract, #434). A release asset carries no file mode, so on Linux
    make it executable first. The binaries are unsigned, so Windows SmartScreen warns on the
    first run. On macOS, start the jar with `java -jar` instead.
@@ -135,7 +135,7 @@ module (`bundle/mission-status`, `bundle/mission-write`); the service reads only
 ## Configuration
 
 The service is started with the write service's command line (README, "How to run";
-[`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md)):
+[`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)):
 `serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]`. Any other command line
 exits 2; the former keys `mission-status.project-root`, `mission-status.storage-dir` and `mission-status.port`
 were removed by #434 with no compatibility layer.
@@ -211,7 +211,7 @@ write to it until the file is fixed by hand. The dedicated worktree is opt-in:
    first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To move later, stop
    both services, move the ledgers yourself, and remove both `<state-dir>/binding.json` before starting them
    with the new `--storage-dir`
-   ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#the-binding-of-a-state-directory)).
+   ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md#the-binding-of-a-state-directory)).
 
 The write service writes `kitty-events/.gitignore` (it leaves out the lock files, `*.lock`, and the
 torn-tail quarantine files, `*.torn`), and writes it again at its next start if it was deleted; an existing

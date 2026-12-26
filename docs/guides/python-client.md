@@ -22,6 +22,7 @@ them in place of its own client shapes. Any other Python consumer can use them t
 |---|---|---|---|
 | `mission-status` (the read service) | `openkitty_events_mission_status_client-<version>-py3-none-any.whl` | `openkitty-events-mission-status-client` | `openkitty_events_mission_status_client` |
 | `mission-write` (the write service, `command-cli`) | `openkitty_events_mission_write_client-<version>-py3-none-any.whl` | `openkitty-events-mission-write-client` | `openkitty_events_mission_write_client` |
+| `service-launch` (both services' handshake, health and shutdown, #436) | `openkitty_events_service_launch_client-<version>-py3-none-any.whl` | `openkitty-events-service-launch-client` | `openkitty_events_service_launch_client` |
 
 - **Version.** A wheel carries its contract's released `info.version` in PEP 440 form, not the
   service release's version: `1.0.2` stays `1.0.2`, and `-rc.N`, `-alpha.N` and `-beta.N` are
@@ -87,10 +88,33 @@ it is kept in the model's `additional_properties`; where the contract closes it
 (`additionalProperties: false`, as on every response object), it is dropped when the answer is
 decoded.
 
+## Find, check and stop a service
+
+Both services answer `/handshake`, `/health` and `/shutdown` in the same shapes, which the
+`service-launch` contract holds (#436); its client is the launch wheel, and the ledger clients have no
+`ServiceApi`. The write service also takes its `Spec-Kitty-Write-Protocol` header on `/shutdown`; the
+read service takes none:
+
+```python
+import json
+
+import openkitty_events_service_launch_client as launch
+
+endpoint = json.load(open("<state directory>/endpoint.json"))
+configuration = launch.Configuration(
+    host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
+)
+with launch.ApiClient(configuration) as api_client:
+    service = launch.ServiceApi(api_client)
+    handshake = service.handshake()  # instance_id, repository_id, protocol_versions
+    assert service.get_health().status == "ready"
+    service.shutdown(spec_kitty_write_protocol=1)  # the read service: service.shutdown()
+```
+
 ## Call the write service
 
 The write service publishes its port and bearer token in `endpoint.json` in the state directory
-its launcher names with `--state-dir` (`contracts/mission-write/LAUNCHER.md`; Core's launcher names
+its launcher names with `--state-dir` (`contracts/service-launch/LAUNCHER.md`; Core's launcher names
 `<git common dir>/spec-kitty-write-service`). Operations that change state take the
 `Spec-Kitty-Write-Protocol` header as their first argument after the path parameters:
 
@@ -107,7 +131,6 @@ configuration = client.Configuration(
     host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
 )
 with client.ApiClient(configuration) as api_client:
-    handshake = client.ServiceApi(api_client).handshake()
     unit = TransitionUnit.from_dict({"wpId": "WP01", "rows": [...], "context": {"actor": "claude"}})
     ack = client.WorkPackagesApi(api_client).record_work_package_transition(
         mission_id, 1, unit, idempotency_key="<a key for this write>"
@@ -184,7 +207,7 @@ consumer that must carry a pre-13 Mission across may log it again through `recor
 move is a `NextStepIssued` with `from_step: None` and `step_id` the step the Mission is at, with the
 Mission's frozen definition reference if it has one, otherwise `{"marker": "user-defined", "label": ...}` with a
 label saying it was re-logged. Neither path is automated
-([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#missions-in-flight-at-the-upgrade-their-mission-level-rows)).
+([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md#missions-in-flight-at-the-upgrade-their-mission-level-rows)).
 Together, a Mission a consumer carries across the upgrade has its work packages seeded in its status ledger
 (below) and its Mission-level rows logged again in its own ledger, both by the consumer, and a Mission that is
 not carried across is closed and kept by Core ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)).
@@ -224,7 +247,7 @@ work package's record starts in the new storage.
 directory, by default `<main working tree>/kitty-events`. That default does not follow the standing rule
 to keep the ledgers in a dedicated ledger worktree, since a checkout, reset, stash, pull or merge of the main
 working tree rewrites them without a lock. The dedicated worktree is opt-in: set the services'
-`--storage-dir` (the same for both, #434) to `<ledger worktree>/kitty-events` before their first start ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#the-storage-folder-in-git)).
+`--storage-dir` (the same for both, #434) to `<ledger worktree>/kitty-events` before their first start ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md#the-storage-folder-in-git)).
 
 **Removed (#404):** `RequestContext.write_surface`
 (`writeSurface`, and its `WriteSurface` enum class), `RequestContext.destination_ref` (`destinationRef`),
@@ -244,7 +267,7 @@ the client does not check that constant: it checks only that the value is a bool
 ## Call the read service
 
 The read service publishes its port and bearer token the same way, in `endpoint.json` in its own state
-directory (`contracts/mission-status/LAUNCHER.md`, #434; Core's launcher names
+directory (`contracts/service-launch/LAUNCHER.md`, #434; Core's launcher names
 `<git common dir>/spec-kitty-read-service`), and every route takes the token. Its operations take no
 protocol header:
 
@@ -258,7 +281,6 @@ configuration = client.Configuration(
     host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
 )
 with client.ApiClient(configuration) as api_client:
-    assert client.ServiceApi(api_client).get_health().status == "ready"
     missions = client.MissionsApi(api_client)
     page = missions.list_missions()
     overview = missions.get_mission(mission_id)

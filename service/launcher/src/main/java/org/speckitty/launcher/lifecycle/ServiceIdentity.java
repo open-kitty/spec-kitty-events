@@ -7,7 +7,7 @@ import org.speckitty.launcher.domain.InstanceId;
 import org.speckitty.launcher.domain.RepositoryId;
 
 /**
- * What the running service is (the Handshake of contracts/mission-write and contracts/mission-status): the protocol majors it speaks, its
+ * What the running service is (the Handshake of contracts/service-launch): the protocol majors it speaks, its
  * build version, the instance it minted at start and the root it serves. The launcher checks the instance and the root before it trusts
  * the service.
  */

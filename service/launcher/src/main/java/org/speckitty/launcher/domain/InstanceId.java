@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /**
  * The ULID a service instance mints at start and publishes in its endpoint file, its handshake and its health
- * (the Handshake.instanceId and Health.instanceId schemas of contracts/mission-write and contracts/mission-status): 26 Crockford base-32 characters, the first ten
+ * (the Handshake.instanceId and Health.instanceId schemas of contracts/service-launch): 26 Crockford base-32 characters, the first ten
  * encoding the 48-bit millisecond time, the last sixteen eighty random bits.
  */
 public record InstanceId(String value) {

@@ -19,7 +19,7 @@ import org.speckitty.launcher.filesystem.RepositoryIdentity;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The launcher contract end to end (contracts/mission-write/LAUNCHER.md; core {@code services/launcher.py}; spec SC-001, FR-002, FR-011 to
+ * The launcher contract end to end (contracts/service-launch/LAUNCHER.md; core {@code services/launcher.py}; spec SC-001, FR-002, FR-011 to
  * FR-014, NFR-002, NFR-003): the boot jar is started exactly as core's launcher starts it and driven through the three-part readiness
  * check, the single-instance rule, the shutdown, the idle exit and the signal path. The token never reaches the log.
  */
@@ -33,6 +33,7 @@ public class LauncherContractProcessTest {
     Optional<JsonNode> published = service.awaitEndpoint();
     assertThat(published).as("endpoint.json within the 15 s start budget; log:\n" + service.log()).isPresent();
     JsonNode endpoint = published.get();
+    assertThat(ContractSchemas.launchViolations("EndpointFile", endpoint.toString())).as("service-launch EndpointFile").isEmpty();
     assertThat(endpoint.get("schema_version").asInt()).isEqualTo(1);
     assertThat(endpoint.get("host").asString()).isEqualTo("127.0.0.1");
     assertThat(endpoint.get("token").asString()).matches("[A-Za-z0-9_-]{43,}");

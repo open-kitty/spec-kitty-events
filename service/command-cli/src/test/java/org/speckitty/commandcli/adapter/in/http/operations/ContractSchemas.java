@@ -52,6 +52,16 @@ public final class ContractSchemas {
     return compiled.validate(json, InputFormat.JSON).stream().map(Error::toString).toList();
   }
 
+  /**
+   * The violations of {@code json} against the schema {@code name} of contracts/service-launch, the launch routes and the endpoint file
+   * both services share (spec-kitty-events#436); empty when it validates.
+   */
+  public static List<String> launchViolations(String name, String json) {
+    JsonNode schema = inline(root().resolveSibling("service-launch").resolve("schemas").resolve(name + ".yaml"));
+    Schema compiled = REGISTRY.getSchema(SchemaLocation.of("urn:command-cli:schema-" + SEQUENCE.incrementAndGet()), schema);
+    return compiled.validate(json, InputFormat.JSON).stream().map(Error::toString).toList();
+  }
+
   /** The values of an enum-of-consts schema such as WriteRefusalCode. */
   public static List<String> constants(String name) {
     JsonNode schema = schema(name);
