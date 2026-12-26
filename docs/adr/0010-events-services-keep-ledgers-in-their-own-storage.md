@@ -191,7 +191,8 @@ opt-in and documented (ruling 11), in `LAUNCHER.md`:
 
 1. create a dedicated ledger worktree (`git worktree add <ledger worktree> -b <ledger branch>`);
 2. start the write service with `--storage-dir <ledger worktree>/kitty-events`, and the read service with
-   `--mission-status.storage-dir=<ledger worktree>/kitty-events`;
+   `--mission-status.storage-dir=<ledger worktree>/kitty-events` (since #434, the same `--storage-dir`: see
+   [the amendment on the read service's launcher](#amendment-of-2026-12-26-the-read-services-launcher-434));
 3. do it before the write service's first start on the state directory: `binding.json` pins the storage it was
    first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To move later, stop the
    service, move the storage folder's contents yourself, remove `<state-dir>/binding.json`, and start it with the
@@ -264,6 +265,17 @@ the record mechanics D-6 states.
   above), a first move with `from_step: null` carrying the Mission's frozen definition reference or a
   `user-defined` marker. `contracts/mission-write/LAUNCHER.md` ("Missions in progress at the upgrade") holds the
   guidance.
+
+## Amendment of 2026-12-26: the read service's launcher (#434)
+
+By Operator ruling of 26 December 2026, "Mirror write launcher". The read service no longer takes
+`mission-status.project-root` and `mission-status.storage-dir`: it is started as the write service is,
+`serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]`, from the shared launcher both services
+run (`service/launcher`), with its own state directory, `<git common dir>/spec-kitty-read-service`, and its own
+`binding.json`. Core passes both services the same `--storage-dir`; a read service whose binding disagrees exits 3
+(`STATE_DIR_ROOT_MISMATCH`). Where this record names `mission-status.storage-dir`, read the read service's
+`--storage-dir`. The storage layout, the addressing and the rest of this decision are unchanged
+([`contracts/mission-status/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md)).
 
 ## Consequences
 

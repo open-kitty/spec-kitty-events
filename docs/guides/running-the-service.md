@@ -77,18 +77,35 @@ Pick one:
    only. The loss cannot be repaired retroactively (#341); releases built after the move verify
    as shown.
 
-3. **Start** it against a project. A release asset carries no file mode, so on Linux
+3. **Start** it against a repository, as Core's launcher does
+   ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md),
+   the write service's launcher contract, #434). A release asset carries no file mode, so on Linux
    make it executable first. The binaries are unsigned, so Windows SmartScreen warns on the
    first run. On macOS, start the jar with `java -jar` instead.
 
    ```bash
    chmod +x "$asset"
-   ./"$asset" --mission-status.project-root=/path/to/project --mission-status.port=8787
+   repo=/path/to/main/working/tree
+   gcd="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)"
+   ./"$asset" serve --root "$repo" --state-dir "$gcd/spec-kitty-read-service" &
    # or the JVM fallback
-   java -jar mission-status-api-${ver}.jar --mission-status.project-root=/path/to/project
+   java -jar mission-status-api-${ver}.jar serve --root "$repo" --state-dir "$gcd/spec-kitty-read-service" &
    ```
 
-4. **Check** it answers: `curl -s http://127.0.0.1:8787/api/v1/missions?pageSize=1`.
+   Pass the write service's `--storage-dir` too when it was started with one: both services read and write
+   the same storage directory.
+
+4. **Check** it answers, with the port and the token of its endpoint file:
+
+   ```bash
+   ep="$gcd/spec-kitty-read-service/endpoint.json"
+   port="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["port"])' "$ep")"
+   token="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$ep")"
+   curl -s -H "Authorization: Bearer $token" "http://127.0.0.1:$port/api/v1/missions?pageSize=1"
+   ```
+
+5. **Stop** it: `curl -s -X POST -H "Authorization: Bearer $token" "http://127.0.0.1:$port/api/v1/shutdown"`.
+   It also stops by itself after 30 minutes without a request (`--idle-timeout <seconds>` changes that).
 
 ## Run from source
 
@@ -105,7 +122,7 @@ export CONTRACT_BUNDLE="$out/bundle/mission-status/openapi.yaml"
 export CONTRACT_BUNDLE_SHA256="$(sha256sum "$CONTRACT_BUNDLE" | cut -d' ' -f1)"
 
 ./gradlew --no-daemon verifyAll                  # every module, the service's check included
-./gradlew :mission-status-api:bootRun --args='--mission-status.project-root=/path/to/project'
+./gradlew :mission-status-api:bootRun --args='serve --root /path/to/project --state-dir /path/to/state/spec-kitty-read-service'
 ./gradlew :mission-status-api:nativeCompile     # GraalVM CE 25; the binary is in service/build/native/nativeCompile/
 ```
 
@@ -117,19 +134,29 @@ module (`bundle/mission-status`, `bundle/mission-write`); the service reads only
 
 ## Configuration
 
-The configuration keys (README, "How to run"):
+The service is started with the write service's command line (README, "How to run";
+[`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md)):
+`serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]`. Any other command line
+exits 2; the former keys `mission-status.project-root`, `mission-status.storage-dir` and `mission-status.port`
+were removed by #434 with no compatibility layer.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--root` | none, required | The repository's main working tree, the root the write service serves. Its digest is the handshake's `repositoryId`. |
+| `--state-dir` | none, required | The read service's own directory: Core names `<git common dir>/spec-kitty-read-service`, the sibling of the write service's. It holds `binding.json`, `service.lock`, `endpoint.json` and `service.log`. |
+| `--storage-dir` | `<root>/kitty-events` | The write service's storage directory (the same `--storage-dir`); the ledgers read are its `<mission_id>/status.events.jsonl`. It need not exist yet: the listing is then empty. |
+| `--idle-timeout` | `1800` | Seconds without a request (an open event stream counts as one) before the service drains and exits. |
+
+The port is the one the operating system picks; the service publishes it, with a bearer token every route
+requires, in `endpoint.json`. The stream knobs are packaged defaults in `application.properties`, not flags:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mission-status.project-root` | none, required | The project root the write service was started with (its `--root`). The service refuses to start without it, or when it is not a directory. |
-| `mission-status.storage-dir` | `<project root>/kitty-events` | The write service's storage directory (its `--storage-dir`), an absolute path; the ledgers read are its `<mission_id>/status.events.jsonl`. It need not exist yet: the listing is then empty. |
-| `mission-status.port` | `8787` | The port; `0` asks the operating system for a free one. |
 | `mission-status.stream.queue-capacity` | `1024` | The capacity of each stream subscriber's queue. |
 | `mission-status.stream.heartbeat-interval` | `PT30S` | The interval of the idle-stream heartbeat comment (ISO-8601 duration). |
 | `mission-status.stream.max-connections` | `128` | The most event streams open at once. Over it a request is answered `503` with `stream_capacity_reached`. |
 
-Pass them on the command line (`--key=value`) or through the environment. What you cannot
-change:
+What you cannot change:
 
 - **The bind address.** `server.address` is packaged as `127.0.0.1`. BindGuard refuses any
   other value, `localhost` included, and exits non-zero. A port already in use also exits
@@ -160,6 +187,8 @@ a running service serves it at `/api/v1/openapi.yaml`, and the
 | `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history` | The lane rows (with their `evidence`, `reviewRef`, `reviewResult` and `executionMode` as written, #411) and operational facts of one work package in record order, with the anomalies the record reports; `404 not_found` when the Mission or the work package has none. |
 | `GET /api/v1/events` | The change stream (`text/event-stream`): every row in log order as `transition`, `operational-fact`, `annotation` and `mission-event`, plus `log-truncated` and `mission-dropped`, with a `: heartbeat` comment while idle. Scope it with `missionId`; resume with `streamCursor` or `Last-Event-ID`. |
 | `GET /api/v1/openapi.yaml` | The contract document the service was built with. |
+| `GET /api/v1/handshake`, `GET /api/v1/health` | What the service is (`protocolVersions`, `serviceVersion`, `instanceId`, `repositoryId`) and whether it is `ready` or `draining`, as the write service answers them. |
+| `POST /api/v1/shutdown` | Drain and exit (`202`); the endpoint file is removed. |
 
 A Mission is found by its id alone: its ledger is `<storage>/<missionId>/status.events.jsonl`, in the
 write service's storage ([ADR-0010](../adr/0010-events-services-keep-ledgers-in-their-own-storage.md),
@@ -176,12 +205,11 @@ leaves conflict markers in a ledger: the Mission is then unreducible, and the wr
 write to it until the file is fixed by hand. The dedicated worktree is opt-in:
 
 1. Create a dedicated ledger worktree, for instance `git worktree add <ledger worktree> -b <ledger branch>`.
-2. Start the write service with `--storage-dir <ledger worktree>/kitty-events` and this service with
-   `--mission-status.storage-dir=<ledger worktree>/kitty-events`; both keep the main working tree as their
-   root.
-3. Do it before the write service's first start: its state directory's `binding.json` pins the storage it
-   was first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To move later, stop
-   the write service, move the ledgers yourself, and remove `<state-dir>/binding.json` before starting it
+2. Start both services with `--storage-dir <ledger worktree>/kitty-events`; both keep the main working tree
+   as their root.
+3. Do it before the services' first start: each state directory's `binding.json` pins the storage it was
+   first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To move later, stop
+   both services, move the ledgers yourself, and remove both `<state-dir>/binding.json` before starting them
    with the new `--storage-dir`
    ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#the-binding-of-a-state-directory)).
 
@@ -189,15 +217,16 @@ The write service writes `kitty-events/.gitignore` (it leaves out the lock files
 torn-tail quarantine files, `*.torn`), and writes it again at its next start if it was deleted; an existing
 one is left as it is.
 
-**Which root it serves.** The read service checks nothing about the root it is given: it is not bound to
-the write service's root as the write service's state directory is. Start it with the same root the write
-service serves, the repository's main working tree. Started from a linked worktree (or any other checkout),
-it serves that checkout's `kitty-events/`, the copy the checkout's commits carry, not the ledgers the write
-service appends to.
+**Which root it serves.** As the write service, since #434: the first start on a state directory binds it
+to its root and storage directory, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). Start it
+with the same root the write service serves, the repository's main working tree, and the same
+`--storage-dir`. A Core in a linked worktree that took the worktree's top level for the root is refused by
+name instead of serving that checkout's `kitty-events/`.
 
 Every request passes the Host and Origin guard first: `Host` must be `127.0.0.1:<port>` or
 `localhost:<port>`, an `Origin` must name the same, and `Sec-Fetch-Site: cross-site` is
-refused, all with `403 request_refused`. The service never answers a fault as a healthy
+refused, all with `403 request_refused`. It must then carry `Authorization: Bearer <token>` with the
+token of the endpoint file, or it is answered `401 token_invalid`. The service never answers a fault as a healthy
 success; the service README lists each fault (L1 to L11) with its status and diagnostic code, and
 the exact paths each read opens (the read allowlist). The service reads Events 13 logs only: a
 log holding a lane row without a `definition` was written for Events 12 and is refused with
@@ -206,8 +235,10 @@ with `ledger: events_12`); read such a log with a spec-kitty-events 12.x release
 
 ## Who runs it
 
-- **External UIs.** The dashboard in `spec-kitty-mission-ui` and Kitty Desktop start and
-  read it. No spec-kitty command starts it, and it is not in the package's wheel.
+- **Core's launcher.** From Events 13.0.0 Core reads Mission status through this service and starts it
+  beside the write service, with the launcher contract above (#434). It is not in the package's wheel.
+- **External UIs.** The dashboard in `spec-kitty-mission-ui` and Kitty Desktop start and read it; since #434 they
+  start it with the same command line and read its endpoint file for the port and the token.
 - **Core CI only.** Core pins a `service-v*` release by tag and sha256 for its own CI
   ([ADR-0002](../adr/0002-events-domain-owns-its-services.md), decision 3); see
   [service protocol and releases](./service-protocol-and-releases.md).

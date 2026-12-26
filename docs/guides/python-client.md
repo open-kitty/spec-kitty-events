@@ -224,8 +224,7 @@ work package's record starts in the new storage.
 directory, by default `<main working tree>/kitty-events`. That default does not follow the standing rule
 to keep the ledgers in a dedicated ledger worktree, since a checkout, reset, stash, pull or merge of the main
 working tree rewrites them without a lock. The dedicated worktree is opt-in: set the services'
-`--storage-dir` and `mission-status.storage-dir` to `<ledger worktree>/kitty-events` before the write
-service's first start ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#the-storage-folder-in-git)).
+`--storage-dir` (the same for both, #434) to `<ledger worktree>/kitty-events` before their first start ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md#the-storage-folder-in-git)).
 
 **Removed (#404):** `RequestContext.write_surface`
 (`writeSurface`, and its `WriteSurface` enum class), `RequestContext.destination_ref` (`destinationRef`),
@@ -244,10 +243,22 @@ the client does not check that constant: it checks only that the value is a bool
 
 ## Call the read service
 
+The read service publishes its port and bearer token the same way, in `endpoint.json` in its own state
+directory (`contracts/mission-status/LAUNCHER.md`, #434; Core's launcher names
+`<git common dir>/spec-kitty-read-service`), and every route takes the token. Its operations take no
+protocol header:
+
 ```python
+import json
+
 import openkitty_events_mission_status_client as client
 
-with client.ApiClient(client.Configuration(host="http://127.0.0.1:8787/api/v1")) as api_client:
+endpoint = json.load(open("<state directory>/endpoint.json"))
+configuration = client.Configuration(
+    host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
+)
+with client.ApiClient(configuration) as api_client:
+    assert client.ServiceApi(api_client).get_health().status == "ready"
     missions = client.MissionsApi(api_client)
     page = missions.list_missions()
     overview = missions.get_mission(mission_id)

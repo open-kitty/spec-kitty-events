@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -65,6 +65,13 @@ the same mask as the file; core `_refuse_exposed` in
 are skipped: an owner-only ACL is the service's duty. The refusal codes name the case:
 `WRITE_SERVICE_ENDPOINT_EXPOSED`, `WRITE_SERVICE_ENDPOINT_NOT_LOOPBACK`,
 `WRITE_SERVICE_ENDPOINT_MALFORMED`, `WRITE_SERVICE_ENDPOINT_MISSING`.
+
+The read service has the same launcher contract since #434
+([`contracts/mission-status/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/LAUNCHER.md)):
+its endpoint file is `$gcd/spec-kitty-read-service/endpoint.json`, with the same keys and file-safety rules,
+so one reader parses both. Both files also carry `contract` (the contract's name and version) and
+`storage_dir` (the storage directory the service bound); Core passes both services the same
+`--storage-dir`. The read service's routes take its own token and no protocol header.
 
 ### Handshake, then write
 
