@@ -81,6 +81,20 @@ domain calls (D-1, D-2). Core ADR 2026-10-22-1 makes that module a Java service:
 - **Native first, JVM jar as fallback, no Python writer** (D-5). With neither a native
   image nor a JDK, every write refuses with a named code and nothing is written.
 
+**History, not current decisions.** The bullets above record what Core ADR 2026-10-22-1 decided. Core
+retired that ADR in Operation Alexandria (#424); the link above is pinned to a Core commit that still
+holds it. Its D-3, D-4 and D-6, and the "native first" part of D-5, no longer describe this service
+(the JVM jar, the named refusal and "no Python writer" still hold): Core decides legality (#380), the service runs no git (#404), it keeps each ledger in its own
+storage addressed by `mission_id`
+([ADR-0010](../../adr/0010-events-services-keep-ledgers-in-their-own-storage.md)), and native builds
+are optional (proposed in Wayfinder ADR-0010, which [ADR-0009](../../adr/0009-macos-runs-the-service-jars.md)
+applies to macOS). What that record still explains is why the writer is a resident Java service per
+repository. The Operator ruled for a Java service because it reuses the read side's domain models and
+leaves room for other deployments, such as a database-backed ledger. Three options were rejected: a
+Python in-process writer (the models kept twice, and storage tied to the CLI), a native binary run per
+command (a process start and a re-fold of state on every transition), and a daemon per worktree (one
+repository's writes split across processes, bringing cross-process locking back).
+
 **Status: the write service runs, and its write core serves `checkout_append`.**
 - **The service.** `service/command-cli` (#156) is the write-service deployable. It
   implements the launcher contract, the protocol surface and the write core of its contract,

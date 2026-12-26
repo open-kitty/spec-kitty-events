@@ -33,8 +33,8 @@ This page is the how-to. The reasons are in the architecture pages and the ADRs 
 
 ## The CLI-to-write-service protocol in practice
 
-The protocol is decided by core
-[ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
+The protocol was first set by core
+[ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/e1ff192fa07e67ff972a08590b149716cbac3e97/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
 and written down in
 [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write),
 whose [launcher contract](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/LAUNCHER.md)

@@ -59,7 +59,7 @@ Related records:
   so the read API's pull reads git objects. C-3 also decides the `events tail` cursor. This
   record decides only how the Java read service does it.
 - Core
-  [ADR 2026-10-22-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
+  [ADR 2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/e1ff192fa07e67ff972a08590b149716cbac3e97/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
   D-8 (the read service stays read-only and separate) and
   [ADR 2026-10-29-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md)
   D-6/D-7 (the Python-oracle conformance and corpus comparisons).

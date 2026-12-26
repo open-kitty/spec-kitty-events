@@ -73,7 +73,7 @@ machinery that does not match what is here:
 - Core's `mission-status-api.yml` builds GraalVM native images on a 4-OS matrix with
   build-provenance attestation.
 
-Core [ADR 2026-10-22-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
+Core [ADR 2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/e1ff192fa07e67ff972a08590b149716cbac3e97/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
 D-5 makes the service native first, with a JVM jar as the fallback. Core fetches the binary on
 first run and verifies its digest (D6), so the asset names and their checksums are an
 interface core codes against. This record decides the toolchain, the native targets, the
@@ -256,7 +256,7 @@ tag line would let a contract release and the service that serves it disagree.
 - Core ADRs:
   [2026-10-01-2](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md),
   [2026-10-14-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-14-1-event-native-core-one-canonical-event-writer.md),
-  [2026-10-22-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md),
-  [2026-10-27-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md).
+  [2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/e1ff192fa07e67ff972a08590b149716cbac3e97/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md),
+  [2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/e1ff192fa07e67ff972a08590b149716cbac3e97/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md).
 - Mission artifacts: `kitty-specs/events-domain-services-home-01M64MSB/spec.md` (D3, D4, D6),
   `research.md` (R-3, R-4), `contracts/service-release-assets.md`.

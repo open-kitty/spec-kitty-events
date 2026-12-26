@@ -33,9 +33,9 @@ kind: Explanation
 > check is appended and synced, or replayed, and answered `201`.
 > This page describes its contract,
 > [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
-> (`1.0.2-SNAPSHOT`, #6675, #380, #404, #418), and the record that decides it, core
-> [ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md).
-> The client shapes are in core's `src/specify_cli/status/write_service_protocol.py`, and core's
+> (`1.0.2-SNAPSHOT`, #6675, #380, #404, #418), and the record that first decided it, core
+> [ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
+> (retired from Core; see "Why HTTP and not a local socket" below). The client shapes are in core's `src/specify_cli/status/write_service_protocol.py`, and core's
 > binding (#6195) lands when a `service-v*` release carries this write core (D-8).
 
 ## Transport
@@ -47,6 +47,14 @@ kind: Explanation
   `X-Forwarded-Host` header is refused, an `Origin` must be `http://` plus one of the two
   accepted host forms, and `Sec-Fetch-Site: cross-site` is refused, all with
   `403 REQUEST_REFUSED`.
+
+**Why HTTP and not a local socket.** Core ADR 2026-10-27-1 (retired from Core in Operation Alexandria,
+#424; linked above at a pinned commit) chose loopback HTTP over its predecessor's default of a Unix
+socket, or a named pipe on Windows. HTTP is one transport on every platform. It reuses the read
+service's HTTP stack, guard and contract tooling, and OpenAPI can describe it. The cost: any local
+process can connect to the port, so the bearer token and the guard carry the trust. That record's D-3
+(the service validates transitions and verifies a write location) is superseded by #380 and
+[ADR-0010](../../adr/0010-events-services-keep-ledgers-in-their-own-storage.md).
 
 ## The endpoint file and the token
 

@@ -54,10 +54,10 @@ Related records:
   D-1: Java service internals and the `mission-write` contract are decided here; the CLI's
   placement, topology, gates and launcher stay core decisions.
 - Core
-  [ADR 2026-10-22-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
+  [ADR 2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/e1ff192fa07e67ff972a08590b149716cbac3e97/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
   (the write service is the canonical writer; D-4 one unit of work; D-6 storage is a port; D-7
   byte-exact rows; migration step 4) and
-  [ADR 2026-10-27-1](https://github.com/spec-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
+  [ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/e1ff192fa07e67ff972a08590b149716cbac3e97/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
   (the protocol; a closed-response change after `1.0.0` is a major).
 - The core records of the same slice, landing with the Mission
   `lane-worktree-model-hardening-01M6QY1M` core pull request (the links resolve once it
