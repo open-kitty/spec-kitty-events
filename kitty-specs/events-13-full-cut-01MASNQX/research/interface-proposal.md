@@ -1,5 +1,7 @@
 # Events 13.0.0 full cut: the service interfaces Core needs
 
+Superseded in part by `operator-steer-revision-2.md`; spec.md and plan.md are authoritative.
+
 **Status:** revision 2, design only; nothing is implemented. This revision applies the Operator's rulings of 26 December 2026 (verbatim in the Appendix) and fixes every finding of the opposed review.
 
 **What binds it:**

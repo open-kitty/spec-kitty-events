@@ -9,12 +9,17 @@ requirement_refs:
 - FR-006
 - FR-007
 - FR-033
+- FR-037
+- FR-039
 - FR-045
 - FR-047
 - NFR-001
 - NFR-004
 - NFR-005
 - NFR-006
+- SC-010
+- SC-012
+- SC-013
 planning_base_branch: main
 merge_target_branch: main
 branch_strategy: Planning artifacts for this mission were generated on main. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into main unless the human explicitly redirects the landing branch.
@@ -25,6 +30,9 @@ subtasks:
 - T029
 - T030
 - T031
+- T072
+- T073
+- T074
 phase: Phase 2 - Contracts and services
 history:
 - at: '2026-12-26T18:00:00Z'
@@ -65,8 +73,10 @@ after WP03 and before WP04 (plan.md, "Sequence"). It must not depend on anything
 
 ## Objective
 
-Type the Mission-level rows as one envelope with a discriminated `oneOf` on `event_type` over **32
-variants**, validate them against the bundle, and end every Java read of the package's registry and
+Type the Mission-level rows as one envelope discriminated on `event_type` over **32 variants**, in
+the shape WP01 settled (a discriminated `oneOf`, or the simpler form WP01 chose; FR-004, FR-036),
+with one definition serving request and stored rows, retries per FR-037 and tolerance per FR-039;
+validate them against the bundle, and end every Java read of the package's registry and
 legacy forms. `MissionLedgerLine` reads the one envelope in both services, so the read service's
 existing Mission history and `missionPosition` keep working; WP04 re-specifies Mission history (§4.3).
 
@@ -74,7 +84,9 @@ existing Mission history and `missionPosition` keep working; WP04 re-specifies M
 
 - `research/mission-plan.md` WP03b; `research/interface-proposal.md` §3.4; Appendix Q3/Q4/Q6.
 - Spec FR-004, FR-005, FR-033, FR-045, FR-047 (`MissionNextInvoked` retired: no 33rd variant).
-- `research/spike-findings.md`: the schema style and stored-row composition.
+- `research/spike-findings.md`: the schema style, the envelope's shape, the one request/stored-row
+  definition, the tolerance list and the retry mechanism.
+- Spec FR-006, FR-037, FR-039, SC-010, SC-012, SC-013.
 - Files: `service/command-cli/.../adapter/in/http/operations/MissionRowForm.java` (reads
   `producer_contract/composed/legacy/` at `:86, :105`), `service/domain-model/.../MissionLedgerLine.java`,
   the `domain-model` registry and legacy-form readers, `contracts/mission-write/schemas/MissionRow*.yaml`,
@@ -84,13 +96,13 @@ existing Mission history and `missionPosition` keep working; WP04 re-specifies M
 
 - **T026 - The envelope and 32 variants**: one envelope (`event_type`, `event_id` on the stored form,
   `mission_id`, `at`, `definition`, `payload`), envelope members `aggregate_*`, `project_*`,
-  `schema_version`, `row_version` removed; a discriminated `oneOf` over the 29 kept types (the 10 with
+  `schema_version`, `row_version` removed; discriminated on `event_type` in WP01's shape over the 29 kept types (the 10 with
   no writer included: `DecisionPointDeferred`, `DecisionPointCanceled` and the 8 Mission-scope types of
   §3.4) plus `RetrospectiveCaptured`, `RetrospectiveCaptureFailed`, `RetrospectiveSkipped`. Payloads
   hand-written from the 29 legacy `payload` members; `scripts/generate_mission_row_data_schemas.py` is
   no longer the source and its drift check is removed. `ProjectInitialized` is not a variant (FR-045);
   `MissionNextInvoked` is not a variant (FR-047). Position checks (`stale_from_step`) unchanged.
-- **T027 - `StoredMissionRow` and `FollowUpRecorded`**: the stored form per WP01's composition; #432's
+- **T027 - `StoredMissionRow` and `FollowUpRecorded`**: the stored form per T072; #432's
   `FollowUpRecorded` payload as a discriminated `oneOf` on the follow-up kind (`commit` requires
   `commit_sha`, `pr` requires `pr_number`) (FR-005, FR-006).
 - **T028 - Write validation**: `MissionRowForm` validates against the bundle; its package-tree read
@@ -102,13 +114,28 @@ existing Mission history and `missionPosition` keep working; WP04 re-specifies M
   follow-up kind under `contracts/mission-write/examples/`; `@jvm` scenarios for the Mission route;
   `exercise.py` writes one Mission row through the generated client; fragment
   `docs/changelog/unreleased-service/436-mission-level-rows.md` (breaking).
+- **T072 - One definition for request and stored Mission rows** (FR-006, SC-010): `StoredMissionRow`
+  comes from the same definition as the request form, in WP01's shape (not an `allOf` over a closed
+  request schema). Examples: a valid request, a request with `event_id` (refused), and a stored row
+  with and without `idempotency_key` (valid, and round-tripped by the generated client).
+- **T073 - Retried Mission writes** (FR-037, SC-012): the Mission route follows WP03's retry rule:
+  a lost-response retry with the same key and request returns the same acknowledgement and `event_id`
+  and appends nothing; the same key with a different request answers `422 IDEMPOTENCY_KEY_REUSED`.
+  Exercised over HTTP through the generated client.
+- **T074 - Tolerance agreement, Mission side** (FR-039, SC-013): the Mission envelope's open enums and
+  open objects (if any, from WP01's list) carry their marking and reason; contract, services and
+  generated client agree on an unknown value or member there and refuse one in a closed variant.
 - **T031 - Verification and the compatibility review**: commands below; the charter's compatibility
   review recorded (NFR-005); an opposed-lens squad recommended.
 
 ## Acceptance
 
-- FR-004/FR-033: the bundle holds exactly 32 `event_type` variants; each has a valid and an invalid
-  example passing `example_check`.
+- FR-004/FR-033: the bundle holds exactly 32 `event_type` variants in WP01's shape; each has a valid
+  and an invalid example passing `example_check`.
+- FR-006/SC-010: one definition serves request and stored Mission rows; T072's examples pass in the
+  validator and the generated client.
+- FR-037/SC-012: T073's lost-response retry and key-reuse refusal are observed over HTTP.
+- FR-039/SC-013: T074's check passes for every Mission-side open location.
 - FR-005: a `commit` follow-up without `commit_sha` and a `pr` follow-up without `pr_number` are refused.
 - FR-007: `grep -rn "producer_contract\|spec_kitty_events" service/` finds no Java read of the package
   tree for Mission rows or the registry.
@@ -130,9 +157,5 @@ uv run pytest --pyargs spec_kitty_events.conformance && make test-fast
 
 ## Risks
 
-- The Python client and a 32-way `oneOf` (mission-plan Risk 1): WP01's fallback applies.
+- The Python client and a 32-way `oneOf` (mission-plan Risk 1): WP01's simplification or fallback applies.
 - Hand-written payloads drifting from Core's writers: the examples come from the 29 legacy payloads.
-
-## Revision 2 (Operator, 26 Dec): binding corrections
-
-Apply spec.md "Revision 2" rows R2-2, R2-5, R2-6. They override this prompt wherever the two conflict. The verbatim steer is in `research/operator-steer-revision-2.md`.

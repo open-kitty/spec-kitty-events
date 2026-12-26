@@ -4,11 +4,13 @@ title: Documentation and Wayfinder drafts
 dependencies:
 - WP05
 requirement_refs:
+- FR-015
 - FR-060
 - FR-061
 - FR-062
 - SC-009
 - NFR-001
+- C-008
 planning_base_branch: main
 merge_target_branch: main
 branch_strategy: Planning artifacts for this mission were generated on main. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into main unless the human explicitly redirects the landing branch.
@@ -18,6 +20,7 @@ subtasks:
 - T054
 - T055
 - T056
+- T079
 phase: Phase 5 - Documentation
 history:
 - at: '2026-12-26T18:00:00Z'
@@ -79,12 +82,26 @@ draft the Wayfinder notes for Wayfinder's lander. No code changes.
   "one contract, two bindings", ADR-0008's record order and projections, CloudEvents as a convention.
   Put them in `kitty-specs/events-13-full-cut-01MASNQX/research/wayfinder-drafts.md` in a commit of
   its own (a planning artefact; this WP does not push to Wayfinder). Report the file to the coordinator.
+- **T079 - Retired mechanisms are not ported to Core** (spec C-008, FR-015; Operator revision 2 §1):
+  wherever the docs or the Wayfinder drafts describe a mechanism Events retires (approval lifts;
+  hardcoded review-state behaviour, including clearing a verdict on a forced exit from review;
+  approval bounds and evidence windows; claim sidecars and special transition rules; cancellation and
+  review-independence assumptions), say that Events no longer applies it and that this does not
+  commission Core to reproduce it. State the division: Charter provides authored definitions,
+  governance and authorisation semantics; Core executes those definitions, evaluates declared guards
+  and interprets recorded facts against applicable requirements; Events records, persists and serves
+  operational facts and factual projections. Record Core's settled outcome as spec C-008 states it
+  (what Core retired, the one invariant it keeps, its interim checks), as Core's, not as an Events
+  rule. Do not write "Core keeps" or "Core owns" a retired rule. Cite
+  `research/operator-steer-revision-2.md`. Docs only: nothing here changes Core.
 - **T056 - Fragment and verification**: `docs/changelog/unreleased-service/436-documentation.md`;
   the commands below.
 
 ## Acceptance
 
 - SC-009: each break in FR-060 is listed with its reason; each retired capability has a reason.
+- T079 / C-008: no page or draft says a retired mechanism moves to Core; each retired mechanism
+  named in T079 that the docs mention carries the division and the guarantee-first rule.
 - `npm run validate` and `make lint` pass; every changed page keeps valid frontmatter (`updated` bumped).
 
 ## Verification
@@ -98,7 +115,3 @@ uv run pytest tests -k "docs or compatibility" --no-cov -q
 ## Risks
 
 - Documenting intentions rather than what was built: check each statement against the branch's code.
-
-## Revision 2 (Operator, 26 Dec): binding corrections
-
-Apply spec.md "Revision 2" rows R2-1. They override this prompt wherever the two conflict. The verbatim steer is in `research/operator-steer-revision-2.md`.

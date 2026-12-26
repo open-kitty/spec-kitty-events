@@ -21,6 +21,9 @@ requirement_refs:
 - FR-029
 - FR-032
 - FR-036
+- FR-037
+- FR-038
+- FR-039
 - FR-046
 - FR-060
 - NFR-001
@@ -28,8 +31,13 @@ requirement_refs:
 - NFR-004
 - NFR-005
 - NFR-006
+- SC-004
 - SC-005
 - SC-006
+- SC-010
+- SC-012
+- SC-013
+- SC-014
 - C-002
 planning_base_branch: main
 merge_target_branch: main
@@ -47,6 +55,11 @@ subtasks:
 - T023
 - T024
 - T025
+- T067
+- T068
+- T069
+- T070
+- T071
 phase: Phase 2 - Contracts and services
 history:
 - at: '2026-12-26T18:00:00Z'
@@ -98,7 +111,8 @@ Load `java-jenny` (`spec-kitty agent profile show java-jenny`).
 
 Specify the wire language-neutrally and type the work-package rows, then make the services
 implement them once, in Java: a strict I-JSON parser, a JCS writer, schema validation against the
-bundle, continuity in `event_id` order, `at_regressed`, and the §3.7 repair. The read side's line
+bundle, continuity in `event_id` order, `at` as occurrence time (no time refusal), idempotent
+retry (FR-037), a claim recorded only in an annotation (FR-038), and the §3.7 repair. The read side's line
 decoder changes here too, so the read routes keep serving the rows. The Mission ledger is untouched.
 This is the largest WP: work in the commit checkpoints below, each leaving the tree working.
 
@@ -106,7 +120,10 @@ This is the largest WP: work in the commit checkpoints below, each leaving the t
 
 - `research/mission-plan.md` WP03a (this WP); `research/interface-proposal.md` §2, §3.0, §3.2, §3.3,
   §3.5, §3.6, §3.7, §7; Appendix rulings "By event_id", host values, Q2.
-- `research/spike-findings.md` (WP01): use its six settled choices. Do not reopen them.
+- `research/spike-findings.md` (WP01): use its settled choices (shape, one request/stored-row
+  definition, tolerance list, retry mechanism). Do not reopen them.
+- Spec FR-006, FR-016, FR-025, FR-026, FR-037 to FR-039; the Operator's steer
+  `research/operator-steer-revision-2.md` §2.
 - Files to replace: `domain/authority/StatusRowShape.java` (command-cli);
   `adapter/out/filesystem/codec/{StatusRowSanitizer,PythonJson,PythonFloatRepr,StatusRowEncoder}.java`
   (event-log); `domain/model/PyIsoDateTime.java` on the write side; `domain/authority/WriteFold.java`;
@@ -123,8 +140,8 @@ Checkpoint A - the wire layer
 - **T014 - Strict parser and JCS writer** in `domain-model` (`wire` package): RFC 8259 / I-JSON
   (RFC 7493) parsing that refuses duplicate member names, unpaired surrogates and non-finite numbers,
   and integers beyond +/-(2^53-1); a JCS (RFC 8785) writer, tested on the RFC 8785 vectors; the `at`
-  profile `YYYY-MM-DDTHH:MM:SS[.f{1,9}]+00:00`, range-checked, compared as an instant, at most 5 min
-  ahead of the service clock; `event_id` exactly `^[0-9A-HJKMNP-TV-Z]{26}$` (FR-023, FR-024, FR-026).
+  profile `YYYY-MM-DDTHH:MM:SS[.f{1,9}]+00:00`, range-checked, compared as an instant, with no
+  service-clock check (T068); `event_id` exactly `^[0-9A-HJKMNP-TV-Z]{26}$` (FR-023, FR-024, FR-026).
 
 Checkpoint B - the contract rows
 
@@ -139,10 +156,10 @@ Checkpoint B - the contract rows
   payloads (admission, contribution_boundary, landing, progression_outcome; `definition` required for
   `progression_outcome`), `scripts/generate_fact_data_schema.py` no longer the source and its drift
   check removed; open `policy_metadata`; `WpWindow`, `mission_slug`, `feature_slug` removed;
-  `Stored*Row` forms = request + `event_id` + optional `idempotency_key`; a request row with
-  `event_id` refused (FR-002, FR-003, FR-006, FR-032).
+  `Stored*Row` forms per T067; no claim member on a transition (T071) (FR-002, FR-003, FR-006,
+  FR-032).
 - **T017 - Named open enums** (§3.5): `WriteRefusalCode`, `WriteRefusalReason` with `EVENTS_12_LOG`
-  removed, `SERVICE_FAULT` (500) and `at_regressed` added; reason as a `reason` member; `instance` a
+  removed and `SERVICE_FAULT` (500) added, and no `at_regressed`; reason as a `reason` member; `instance` a
   JSON pointer; `FoldAnomalyReason`, `OperationalFactType`, fact closed values, `AuthorityBasis`
   open; `x-enum-open: true`; `enum_pins.json` updated (FR-029).
 - **T018 - Generator view** (§7, as WP01 settled it): hoisted enums and variants with mappings;
@@ -150,6 +167,17 @@ Checkpoint B - the contract rows
   `_missing_` override replacing the enum-check deletion; `DurabilityAck.fsynced` removed;
   `client_smoke` and `scripts/ci/python-client/exercise.py` exercise an unknown open-enum code and a
   `null` clear against a running service (FR-036, SC-006).
+- **T067 - One definition for request and stored rows** (FR-006, NFR-006, SC-010): the work-package
+  rows use the shape WP01 settled (not an `allOf` over a closed request schema). One definition per
+  row serves both forms. A request with `event_id` (or a body `idempotency_key`) is refused. Examples:
+  for each row kind, a valid request, a request with `event_id`, and a stored row with and without
+  `idempotency_key`, run through `example_check`, the write service's validator and the generated
+  client's round-trip. No hand-copied stored schema exists.
+- **T070 - Tolerance agreement, work-package side** (FR-039, SC-013): each open enum and open object
+  of the write contract carries its marking and its reason in the contract (from WP01's list); a
+  location with no reason is closed. A check (a contract tool or test, one per location) shows the
+  contract, the write service and the generated client agree on an unknown value or member there, and
+  all three refuse an unknown member of a closed form.
 
 Checkpoint C - the write edge
 
@@ -161,12 +189,33 @@ Checkpoint C - the write edge
 
 Checkpoint D - continuity
 
-- **T020 - Continuity in `event_id` order** (§3.3): `WriteFold` folds in ascending `event_id`, dedups
-  by first `seq`; checks are form, identity (`mission_id` = path, `wp_id` = unit), `from_lane` against
-  the held state, `at_regressed`; `EVENTS_12_LOG` removed (an Events 12 row is an unparseable line);
-  the shared `LEDGER_UNPARSEABLE` rule kept. Row and replay equality is byte equality of the whole JCS
-  form, `event_id` and `idempotency_key` included; `CanonicalKey` leaves the write side (#438)
-  (FR-008, FR-025).
+- **T020 - Continuity in `event_id` order** (§3.3): `WriteFold` folds in ascending `event_id`;
+  JCS-equal duplicates fold once and conflicting identities are never resolved by line position
+  (FR-016; `LedgerFold` in WP04 completes the rule); checks are form, identity (`mission_id` = path,
+  `wp_id` = unit) and `from_lane` against the held state; `EVENTS_12_LOG` removed (an Events 12 row is
+  an unparseable line); the shared `LEDGER_UNPARSEABLE` rule kept. Stored-row equality is byte
+  equality of the whole JCS form, `event_id` and `idempotency_key` included; `CanonicalKey` leaves
+  the write side (#438) (FR-008, FR-025). Retried requests are T069's, not this rule's.
+- **T068 - `at` as occurrence time** (FR-020, FR-026, SC-004): no `at_regressed` and no clock-ahead
+  check. Before removing each, confirm that no demonstrated guarantee requires it (search the
+  contracts, ADRs, Core's needs and the goldens for a reader that depends on `at` order or on the
+  clock bound); record the finding in the PR, and bring any guarantee found back to the coordinator
+  as a question instead of keeping the check. A continuous transition whose `at` is earlier than the
+  last applied transition's is accepted and folds in `event_id` order. ADR-0012 states `at` as
+  occurrence time and `event_id` as recording order.
+- **T069 - Retried requests** (FR-037, SC-012): an `Idempotency-Key` the ledger holds marks a retry;
+  an equivalent request (compared as a request, as JCS, with no service-minted member) appends nothing
+  and gets the first acknowledgement with the same `event_id`s; a different request under the key
+  answers `422 IDEMPOTENCY_KEY_REUSED`; a write cut short and retried with the same key and request
+  ends with each row recorded exactly once, by the mechanism WP01 settled. ADR-0010 D-4 amended to
+  match (it currently answers a write cut short with 422). Test the lost-response journey over HTTP
+  against the running service: drop the acknowledgement, retry, compare acknowledgements and history.
+- **T071 - Transition plus claim** (FR-038, SC-014): the claim members exist only on the annotation;
+  the contract defines none on a transition, and the fold reads no claim from a transition or its
+  `policy_metadata`. Exercise a transition-plus-claim unit over HTTP under normal execution, a lost
+  response and an interruption between the unit's rows (fault injected in a test), each retried with
+  the same key: every case ends with both rows recorded once and the same projected state and claim
+  slots as normal execution.
 
 Checkpoint E - repair
 
@@ -195,7 +244,8 @@ Checkpoint G - governance and records
   `COMPATIBILITY.md` note that the unreleased package no longer describes the service wire.
   Settled by plan.md Q-3: the Operator ruled "Keep it", so add the banner here; WP05 removes it.
   Fragments `docs/changelog/unreleased-service/436-wire-rules-typed-rows.md` (every break, marked
-  breaking) and, if the banner is kept, `docs/changelog/unreleased/436-package-no-longer-wire.md`.
+  breaking, including `at_regressed` and the clock-ahead check removed, retry equivalence and the
+  stored-row shape) and, if the banner is kept, `docs/changelog/unreleased/436-package-no-longer-wire.md`.
 - **T025 - Verification and the compatibility review**: run the commands below and record them.
   Record the charter's compatibility review of every contract change here (NFR-005); an adversarial
   squad with an opposed lens is recommended.
@@ -205,15 +255,24 @@ Checkpoint G - governance and records
 - FR-023/FR-024/SC-005: the RFC 8785 vectors pass on the JVM and in `:command-cli:nativeTest`;
   duplicate names, non-finite numbers and lone surrogates answer `400 REQUEST_MALFORMED`; a valid
   non-JCS line in a ledger is read.
-- FR-001 to FR-003, FR-006: every work-package form is closed, `kind`-discriminated and documented;
-  an example per form, valid and invalid, passes `example_check`; a request with `event_id` is refused.
-- FR-008, FR-025: a `stale_from_lane` and an `at_regressed` refusal over HTTP; a ledger whose lines
-  are out of `seq` order folds by `event_id`; #438's case (two rows equal under the old key, unequal
-  as JCS) is distinguished.
+- FR-001 to FR-003, FR-006, SC-010: every work-package form is closed, `kind`-discriminated and
+  documented; one definition serves request and stored form; an example per form, valid and invalid,
+  passes `example_check`; a request with `event_id` is refused; a stored row with and without
+  `idempotency_key` validates and round-trips in the generated client.
+- FR-008, FR-025, FR-026, SC-004: a `stale_from_lane` refusal over HTTP; a delayed observation
+  (earlier `at`) accepted over HTTP; no `at_regressed` in the contract and no clock-ahead check in the
+  code, with T068's finding recorded; a ledger whose lines are out of `seq` order folds by `event_id`;
+  #438's case (two rows equal under the old key, unequal as JCS) is distinguished.
+- FR-037, SC-012: the lost-response retry returns the same acknowledgement and `event_id`s and appends
+  nothing; a reused key with a different request answers 422; ADR-0010 D-4 amended.
+- FR-038, SC-014: the transition-plus-claim unit ends the same under normal execution, a lost response
+  and an interruption, each retried; no claim member exists on a transition.
+- FR-039, SC-013: the work-package tolerance check passes for every open location; closed forms refuse
+  unknown members in contract, service and client alike.
 - FR-009: torn-tail goldens quarantine to `<ledger>.torn`; a complete unparseable line is untouched.
 - FR-027, NFR-004: no sanitizer, no `session_duration_s`, no parity test, no `Py*` class on the write path.
 - FR-036, SC-006: `check.sh` passes with an unknown open-enum code and a `null` clear.
-- C-002: charter bullets 1 and 4, ADR-0012, ADR-0010 D-4/D-8 amended here.
+- C-002: charter bullets 1 and 4, ADR-0012, ADR-0010 D-4 (record order, retries)/D-8 amended here.
 
 ## Verification
 
@@ -236,7 +295,3 @@ uv run pytest tests/scenarios --no-cov -q
   working) and hand over with the remaining checkpoints listed.
 - Template fragility of `_missing_` and absent/`null` (mission-plan Risk 2): `check.sh` covers both.
 - The read decoder lagging the write form: Checkpoint F lands in this WP, never later.
-
-## Revision 2 (Operator, 26 Dec): binding corrections
-
-Apply spec.md "Revision 2" rows R2-2, R2-4, R2-5, R2-6, R2-8. They override this prompt wherever the two conflict. The verbatim steer is in `research/operator-steer-revision-2.md`.

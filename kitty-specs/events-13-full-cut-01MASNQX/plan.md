@@ -1,7 +1,7 @@
 # Implementation Plan: Events 13.0.0, the full cut to Java services
 
 **Branch**: `kitty/mission-events-13-full-cut-01MASNQX` (single-branch topology; lands as one PR to `main`, spec C-004) | **Date**: 2026-12-26 | **Spec**: [spec.md](./spec.md)
-**Input**: [spec.md](./spec.md); [research/mission-plan.md](./research/mission-plan.md) (revision 2); [research/interface-proposal.md](./research/interface-proposal.md) (revision 2, with its Appendix rulings); [research/operator-ruling-full-cut.md](./research/operator-ruling-full-cut.md).
+**Input**: [spec.md](./spec.md); [research/operator-steer-revision-2.md](./research/operator-steer-revision-2.md) (the Operator's revision-2 corrections, carried out in spec and plan); [research/mission-plan.md](./research/mission-plan.md) (revision 2); [research/interface-proposal.md](./research/interface-proposal.md) (revision 2, with its Appendix rulings; historical, superseded in part); [research/operator-ruling-full-cut.md](./research/operator-ruling-full-cut.md).
 **Issue**: open-kitty/spec-kitty-events#436 (closes #436, #438, #440; the contract and service side of #429 and #432).
 
 ## Summary
@@ -14,13 +14,24 @@ The plan builds the cut in eight work packages on one branch, which lands as one
 WP's commits leave the tree working (NFR-001), so the PR can be reviewed WP by WP. The WP set and
 order are `research/mission-plan.md`'s, with one renumbering forced by the tooling (below).
 
-Precedence, when sources disagree: the spec's rulings and the Appendix rulings of
-`interface-proposal.md` win over the proposal's body and over `mission-plan.md`. In particular:
+Precedence, when sources disagree: the spec (which carries out the Operator's revision-2 corrections)
+wins; then the Appendix rulings of `interface-proposal.md`; then the proposal's body and
+`mission-plan.md`. In particular:
 
 - record order is ascending **`event_id`** (Appendix "By event_id"), not `seq` (Q2/Q7);
 - the upcasters and `java/` **go** (CloudEvents ruling), although Q3/Q4/Q6 had kept them;
 - `MissionNextInvoked` is **retired** (FR-047); there is no 33rd Mission variant;
-- the cut lands as **one PR** (C-004), not one PR per WP as `mission-plan.md` "Scope" says.
+- the cut lands as **one PR** (C-004), not one PR per WP as `mission-plan.md` "Scope" says;
+- stored rows are **not** an `allOf` over a closed request schema (FR-006); WP01 settles one
+  authoritative shape for request and stored rows;
+- duplicates: JCS-equal lines fold once, a conflicting identity is reported and marked, never
+  resolved by line position (FR-016); history pages by a **full-position cursor** (FR-021), not
+  `after=<event_id>`;
+- `at` is occurrence time; **`at_regressed` and the clock-ahead check are dropped** (FR-026);
+- a retried request is compared as a request, not as a stored row (FR-037);
+- a claim is recorded only by an annotation (FR-038);
+- the methodology Events retires is **not** handed to Core (C-008): "leave every lane-keyed rule
+  with Core" is rejected.
 
 ## WP numbering
 
@@ -78,7 +89,8 @@ does not leave them naming tools that no longer run.
   state: the strict line reader (F0), the JCS form, row model, and `LedgerFold` (F0-F14).
 - **`event-log`** owns storage: the ledger lock, append and fsync, torn-tail repair, the change feed.
 - **`command-cli`** (write service) validates requests against the bundled schemas, checks the
-  ledger's own rules (form, identity, continuity, time), and appends.
+  ledger's own rules (form, identity, continuity), recognises retries by `Idempotency-Key`
+  (FR-037), and appends.
 - **`mission-status-api`** (read service, `service/`) serves projections and history from `LedgerFold`.
 - **`service-launch`** (from #434) is the launch contract both services implement; it is separate
   from the ledger contracts (FR-035).
@@ -86,7 +98,17 @@ does not leave them naming tools that no longer run.
   or a custom client tested against the contracts.
 
 Events serves projections, never judgements (FR-015): no Events rule names a state, a row type's
-meaning, an actor prefix or a value of Core's vocabulary.
+meaning, an actor prefix or a value of Core's vocabulary. The intended division (C-008): Charter
+provides authored definitions, governance and authorisation semantics; Core executes those
+definitions, evaluates declared guards and interprets recorded facts; Events records, persists and
+serves facts and factual projections. What Events retires is not ported into Core; a guarantee
+behind it survives only if it is necessary, through definition-driven execution in Charter and Core.
+That clarification reached Core S1b-α through the Dispatcher, and Core has settled it (spec C-008):
+Core retired the incumbent mechanisms (approval lift, `in_review`-keyed approval and verdict clearing,
+lane-name keying, `doing`, the claim sidecar and the rest C-008 lists), keeps one invariant of its own
+read from Events' history, and needs nothing new in the Events interface. No WP here changes Core,
+and each contract WP's compatibility review checks that none of the retired rules appears in the
+Events contract (FR-015).
 
 ### Repository layout after WP07
 
@@ -128,34 +150,37 @@ Gone after the cut: `src/spec_kitty_events/`, `java/`, `contracts/lane-vocabular
 1. **Write.** Request -> edge filters -> strict I-JSON parse (`400 REQUEST_MALFORMED` on duplicate
    names, non-finite numbers, unpaired surrogates) -> JSON Schema validation against the bundled
    `mission-write` component -> identity checks -> lock -> `LineDecoder` over the ledger
-   (`409 LEDGER_UNPARSEABLE` on a complete unparseable line) -> `LedgerFold` in `event_id` order ->
-   continuity (`stale_from_lane`) and time (`at_regressed`) -> mint `event_id` -> JCS line + `\n` ->
-   append, fsync -> ack. Any other exception is `500 SERVICE_FAULT` (#440).
+   (`409 LEDGER_UNPARSEABLE` on a complete unparseable line) -> a held `Idempotency-Key`? an
+   equivalent request gets the first ack (completing a write cut short, FR-037), a different one
+   `422 IDEMPOTENCY_KEY_REUSED` -> `LedgerFold` in `event_id` order -> continuity (`stale_from_lane`;
+   no `at` check, FR-026) -> mint `event_id` -> JCS line + `\n` -> append, fsync -> ack. Any other
+   exception is `500 SERVICE_FAULT` (#440).
 2. **Read.** `LineDecoder` (`409 ledger_unparseable`) -> `LedgerFold` -> `WorkPackageState`,
-   `MissionOverview`, history pages in `event_id` then `seq` order with `after=<event_id>` paging.
-   No redaction. Any other exception is `500`.
+   `MissionOverview` (conflicting identities marked, FR-016), history pages in `event_id` then `seq`
+   order with a full-position cursor (FR-021). No redaction. Any other exception is `500`.
 
 ## Implementation Concern Map
 
 | IC | Concern | WP |
 |---|---|---|
-| IC-01 | Generation and native feasibility of the contract design (§7): `oneOf` styles, open enums, absent/`null`, schema validator and JCS in native images | WP01 |
+| IC-01 | A maintainable generated client for Core's actual needs, with the interface simplified where appropriate; one authoritative request/stored-row shape; tolerance agreement; the transition-plus-claim unit under normal execution, interruption and retry; schema validator and JCS in native images | WP01 |
 | IC-02 | `contracts/` the only contract home; Gradle packages bundles from it | WP02 |
 | IC-03 | Launch split into `contracts/service-launch/` and its client wheel | WP02 |
 | IC-04 | Full-lockstep contract versions and the tools that enforce them | WP02 |
 | IC-05 | Lock-interop retired, with ADR-0002 D4 and the charter's coupling exceptions amended | WP02 |
 | IC-06 | Wire rules (§2): strict I-JSON, JCS lines, `at`, ULIDs, host values served as sent, nullability | WP03 |
-| IC-07 | Typed work-package rows (§3.0, §3.2, §3.5, §3.6 #429) and schema validation at the edge | WP03 |
-| IC-08 | Write continuity in `event_id` order, `at_regressed`, #438 closed; status-log repair (§3.7) | WP03 |
+| IC-07 | Typed work-package rows (§3.0, §3.2, §3.5, §3.6 #429), one definition per request and stored row, claims only in annotations, and schema validation at the edge | WP03 |
+| IC-08 | Write continuity in `event_id` order, `at` as occurrence time (no time refusals), #438 closed; idempotent retry (FR-037); status-log repair (§3.7) | WP03 |
 | IC-09 | Mission-level rows: one envelope, 32 variants, #432, `MissionLedgerLine` in both services (§3.4) | WP08 |
-| IC-10 | One fold `LedgerFold` (F0-F14), F12 tightened, the fact reader as a result | WP04 |
+| IC-10 | One fold `LedgerFold` (F0-F14), duplicates independent of line order (FR-016), F12 tightened, the fact reader as a result | WP04 |
 | IC-11 | F0 and #440: one unparseable-line rule on both sides; defects answer 500 | WP04 |
-| IC-12 | Read contract 13.0.0 (§4.2 to §4.5) and redaction retired | WP04 |
+| IC-12 | Read contract 13.0.0 (§4.2 to §4.5) with the full-position cursor, and redaction retired | WP04 |
 | IC-13 | Golden ledgers and request examples replace the Python corpora | WP04 |
 | IC-14 | Python domain package, upcasters and `java/` retired; workflows and gates moved to Gradle | WP05 |
 | IC-15 | CloudEvents re-homed to `contracts/cloudevents/` with the registry check | WP05 |
 | IC-16 | Governance: charter, ADR-0001/-0002/-0003/-0004/-0010/-0011, new ADR-0012 | WP02, WP03, WP04, WP05, WP07 |
-| IC-17 | `COMPATIBILITY.md`, guides, "do not publish ledgers", Wayfinder drafts | WP06 |
+| IC-17 | `COMPATIBILITY.md`, guides, "do not publish ledgers", Wayfinder drafts, the Charter/Core/Events division for retired mechanisms | WP06 |
+| IC-19 | OpenAPI, Java and generated clients agree on the supported unknown values (FR-039) | WP01, WP03, WP08, WP04 |
 | IC-18 | The single `v*` release line, assets, changelog collect | WP07 |
 
 ## Sequence
@@ -188,20 +213,34 @@ Each section names the concern map rows, the files, the spec requirements and th
 
 ### WP01: generator and native spike (S-M)
 
-- **Does:** proves §7 at openapi-generator 7.25.0 before WP03 depends on it: the 32-way discriminated
-  `oneOf` with `const`, the 3-way `kind`, the `fact_type` payload as `if`/`then` and as a nested
-  discriminated `oneOf`, `allOf`-of-`oneOf` stored rows, the string-or-object `Actor`, open enums
-  through a `model_enum.mustache` `_missing_` override, absent versus `null` through
-  `model_fields_set`, `type: [X, 'null']`, each with and without `useOneOfDiscriminatorLookup`, and
-  the hoisting model view with the `REMOVE_ANYOF_ONEOF...` normalizer removed. On the JVM: the Spring
+- **Objective:** establish a maintainable generated client that satisfies Core's actual needs at
+  openapi-generator 7.25.0, before WP03 depends on it. It is not a demonstration that the generator
+  can accommodate elaborate schema constructions: where a simpler interface serves the consumer, the
+  spike simplifies it (FR-036; the 32-way Mission `oneOf`, the `fact_type` selection and the
+  stored-row composition are all open to simplification).
+- **Does:** tries the candidate shapes (the 32 Mission variants, the 3-way `kind`, the `fact_type`
+  payload, the string-or-object `Actor`, open enums through a `model_enum.mustache` `_missing_`
+  override, absent versus `null` through `model_fields_set`, `type: [X, 'null']`, the hoisting model
+  view with the `REMOVE_ANYOF_ONEOF...` normalizer removed, the lookup flag on and off) and keeps the
+  simplest that meets the need. **Stored rows:** a closed request schema extended by `allOf` refuses
+  `event_id`, so the spike finds one authoritative definition serving request and stored row and
+  exercises both (FR-006, SC-010). **Retry and claim:** through the generated client, a
+  transition-plus-claim unit under normal execution, a lost response and an interruption, each
+  retried with the same `Idempotency-Key`, against a throwaway service stub or the real write
+  service (FR-037, FR-038, SC-012, SC-014). **Tolerance:** for each open enum and open object, the
+  contract marking, a JVM validator and the generated client agree (FR-039). On the JVM: the Spring
   stub from the same bundle, a JSON Schema 2020-12 validator on the JVM and in a native image, a JCS
   writer against the RFC 8785 vectors.
-- **Leaves:** a findings note in the Mission's `research/`, which settles the schema style, the
-  `fact_type` mechanism, the stored-row composition, the lookup flag, the validator library and the
-  JCS implementation (library or in-repo), and the Python fallback if the `oneOf` wrapper fails.
-  Spike code stays on a throwaway branch; nothing of it is committed to the Mission branch.
-- **Verification:** the note records each case's generated client round-trip and the native-image
-  run, with the commands used. The Mission branch's checks are unaffected.
+- **Leaves:** a findings note in the Mission's `research/`, which settles the schema style and any
+  simplification, the `fact_type` mechanism, the request/stored-row shape, the lookup flag, the
+  validator library and the JCS implementation (library or in-repo), the tolerance list, the
+  retry-and-claim findings WP03 builds on, and the Python fallback if one was needed. Spike code
+  stays on a throwaway branch; nothing of it is committed to the Mission branch.
+- **Spec:** FR-006, FR-036, FR-037, FR-038, FR-039, NFR-003, SC-005, SC-006, SC-010, SC-012 to SC-014
+  (first evidence; the WPs that build the forms meet them).
+- **Verification:** the note records each case's generated client round-trip, both forms of each
+  row, the retry-and-claim journeys and the native-image run, with the commands used. The Mission
+  branch's checks are unaffected.
 
 ### WP02: contract home, launch split, lockstep, lock-interop retired (M)
 
@@ -224,22 +263,31 @@ Each section names the concern map rows, the files, the spec requirements and th
   the generator changes WP01 settled. The write side replaces `StatusRowShape`, `StatusRowSanitizer`,
   `PythonJson`, `PythonFloatRepr` and write-side `PyIsoDateTime` with schema validation, the strict
   parser and the JCS writer (in `domain-model`'s `wire` package, so the read side shares them).
-  `WriteFold` folds in `event_id` order and dedups by first `seq`; `CanonicalKey` leaves the write
-  side (#438). `TornTailRepair` follows §3.7 with Java-only goldens. **The read side's line decoder
+  The work-package rows use WP01's one request/stored-row definition, and a claim exists only in an
+  annotation (FR-038). `WriteFold` folds in `event_id` order, folding JCS-equal duplicates once and
+  never choosing among conflicting ones by position (FR-016; WP04 completes it in `LedgerFold`);
+  `CanonicalKey` leaves the write side (#438). `at` is occurrence time: no `at_regressed`, no
+  clock-ahead check, and WP03 confirms no guarantee needs either (FR-026). Retries follow FR-037,
+  including a write cut short, with ADR-0010 D-4 amended. `TornTailRepair` follows §3.7 with Java-only goldens. **The read side's line decoder
   changes in the same WP**, so the read routes keep serving the new rows; its projections stay until
   WP04. The Mission ledger is untouched. The parity tests are deleted. Charter Language Bindings
   bullets 1 and 4, new ADR-0012, ADR-0010 D-4 and D-8 (host values).
 - **Spec:** FR-001 to FR-003, FR-006 to FR-009, FR-023 to FR-029 (work-package side), FR-032 (fact
-  payloads), FR-036, FR-046 (parity tests, `EVENTS_12_LOG`), FR-060 (interim banner, see Q-3), NFR-001,
-  NFR-003, NFR-004, NFR-005, C-002.
+  payloads), FR-036, FR-037 to FR-039 (work-package side), FR-046 (parity tests, `EVENTS_12_LOG`),
+  FR-060 (interim banner, see Q-3), NFR-001, NFR-003, NFR-004, NFR-005, SC-010, SC-012 to SC-014
+  (work-package side), C-002.
 - **Internal order** (commit checkpoints that each leave the tree working): (1) wire layer and its
   tests; (2) contract rows and generator view; (3) write edge onto schema validation, parity and
-  sanitizer deleted; (4) `event_id`-order continuity, `at_regressed`, #438; (5) §3.7 repair; (6) read
-  decoder; (7) governance and changelog fragments.
+  sanitizer deleted; (4) `event_id`-order continuity, time as occurrence (no time refusal), #438,
+  idempotent retry and the transition-plus-claim unit; (5) §3.7 repair; (6) read decoder;
+  (7) governance and changelog fragments.
 - **Verification:** `verify_all.sh`; JCS RFC 8785 vectors on the JVM and in the command-cli native
   test; contract tools with `breaking_check` reporting the documented breaks; `check.sh` with an
-  unknown open-enum code and a `null` clear (SC-006); `make lint`; Python gates (the remaining
-  package suite still passes); site validate.
+  unknown open-enum code and a `null` clear (SC-006); both forms of each work-package row (SC-010);
+  a delayed observation accepted over HTTP (SC-004); the lost-response retry, a reused key and the
+  interrupted transition-plus-claim unit against the running write service (SC-012, SC-014); the
+  tolerance agreement for the work-package enums and open objects (SC-013); `make lint`; Python
+  gates (the remaining package suite still passes); site validate.
 
 ### WP08: Mission-level rows (L; plan WP03b)
 
@@ -251,29 +299,39 @@ Each section names the concern map rows, the files, the spec requirements and th
   registry and legacy-form reads end; `MissionLedgerLine` reads the one envelope in both services, so
   the read service's existing Mission history keeps serving the Mission ledger (its re-specification
   to `StoredMissionRow` with filters is WP04's §4.3). `MissionNextInvoked` is refused as an unknown
-  `event_type` (FR-047).
-- **Spec:** FR-004, FR-005, FR-006 (Mission), FR-007, FR-033, FR-045, FR-047, NFR-001, NFR-005.
+  `event_type` (FR-047). The envelope's shape is the one WP01 settled (FR-004, FR-036);
+  `StoredMissionRow` comes from the same definition as the request (FR-006); the Mission route meets
+  FR-037's retry rule; the Mission-level open enums and open objects meet FR-039.
+- **Spec:** FR-004, FR-005, FR-006 (Mission), FR-007, FR-033, FR-037 and FR-039 (Mission side),
+  FR-045, FR-047, NFR-001, NFR-005, SC-010, SC-012, SC-013 (Mission side).
 - **Verification:** as WP03, plus a valid and an invalid example per variant through
-  `example_check`, and `@jvm` scenarios for the Mission route.
+  `example_check`, both forms of a Mission row (SC-010), the lost-response retry on the Mission route
+  (SC-012), and `@jvm` scenarios for the Mission route.
 
 ### WP04: one fold, F0, #440, the read contract, no redaction (L-XL)
 
 - **Does:** IC-10 to IC-13 and the WP04 part of IC-16, as `mission-plan.md` WP04 states it.
-  `LedgerFold` in `domain-model` implements F0-F14 in `event_id` order and serves the
-  write service's continuity and every read projection; `FactFold`'s rules and
+  `LedgerFold` in `domain-model` implements F0-F14 in `event_id` order, with FR-016's duplicate
+  rule (JCS-equal lines fold once; a conflicting identity folds no line, is reported and is marked in
+  the affected projection), and serves the write service's continuity and every read projection; `FactFold`'s rules and
   `OperationalFactReader` re-homed into it, the latter returning a result; F12 tightened. `WriteFold`,
   `StatusReducer`, `ReferencedFold`, `EventOrdering`, `CanonicalKey`, `PyText` and the remaining `Py*`
   deleted. One `LineDecoder`: write `409 LEDGER_UNPARSEABLE`, read `409 ledger_unparseable`. #440:
   `WriteFold.fold`'s catch-all goes; any other exception is `500 SERVICE_FAULT` / `500`.
-  `mission-status` 13.0.0: §4.2, §4.3 (Mission history of `StoredMissionRow` with repeatable
-  `eventType` and `order`; status-ledger rows no longer merged in), §4.4, §4.5, open refusal enums. Redaction deleted; ADR-0010 D-8
+  `mission-status` 13.0.0: §4.2 and §4.3 paged by a cursor naming the last row's full position
+  (`event_id` and `seq`), so a page boundary inside a run of duplicates loses nothing (FR-021,
+  FR-022); §4.3's Mission history of `StoredMissionRow` with repeatable `eventType` and `order`
+  (status-ledger rows no longer merged in); §4.4 with the conflict marker and claim slots from
+  annotations only (FR-038); §4.5; open refusal enums agreed with the services and clients (FR-039). Redaction deleted; ADR-0010 D-8
   "no redaction; do not publish ledgers". Golden ledgers (the list in `mission-plan.md` WP04) and
   request examples replace the corpora.
-- **Spec:** FR-010 to FR-015, FR-020 to FR-022, FR-027 (read side), FR-029, FR-030, FR-043, NFR-001,
-  NFR-002, NFR-005, NFR-006, SC-003, SC-004.
+- **Spec:** FR-010 to FR-016, FR-020 to FR-022, FR-027 (read side), FR-029, FR-030, FR-038 and FR-039
+  (read side), FR-043, NFR-001, NFR-002, NFR-005, NFR-006, SC-003, SC-004, SC-011, SC-013 (read side),
+  SC-014 (read side).
 - **Verification:** `verify_all.sh` (goldens, WebMvc, `@jvm`, `PerfBudgets`); the read native
   `nativeTest` and `nativeSmoke` with the new golden requests; contract tools; `check.sh`; an
-  injected defect answers 500 on both sides; `make lint`; Python gates; site validate.
+  injected defect answers 500 on both sides; paging across split duplicates and permuted-line
+  goldens (SC-011); `make lint`; Python gates; site validate.
 
 ### WP05: Python domain package retired; CloudEvents re-homed (L)
 
@@ -295,8 +353,12 @@ Each section names the concern map rows, the files, the spec requirements and th
 - **Does:** IC-17, as `mission-plan.md` WP06 states it. `COMPATIBILITY.md` lists every break of
   FR-060 with its reason; python-client guide rewritten; `contracts/README.md`; "do not publish
   event ledgers" in the user guide; consumer guidance for Missions in flight (FR-061); draft Wayfinder
-  notes in the Mission's `research/` for Wayfinder's lander.
-- **Spec:** FR-060, FR-061, FR-062, SC-009.
+  notes in the Mission's `research/` for Wayfinder's lander. Where the docs describe a mechanism
+  Events retires (approval lifts, review-state behaviour, approval bounds and evidence windows, claim
+  sidecars and special transition rules, cancellation and review-independence assumptions), they say
+  it is retired from Events and is not ported into Core, and state the Charter/Core/Events division
+  (C-008, FR-015).
+- **Spec:** FR-015 (docs), FR-060, FR-061, FR-062, SC-009, C-008.
 - **Verification:** `cd site && npm run validate`; `make lint` (docs index, schema pages,
   changelog); `tests/test_compatibility_doc.py` if kept as tooling, else its WP06 replacement.
 
@@ -337,8 +399,8 @@ unverified (CLAUDE.md, §6 as extended by #326), and does not run a whole-repo s
 | WP | Amendment |
 |---|---|
 | WP02 | ADR-0002 D4 (no test-time coupling to Core); charter Package Boundary test-only exception (`:68`) and Services coupling bullet (`:90`); amendment-log row |
-| WP03 | Charter Language Bindings bullets 1 and 4 (final wording in `mission-plan.md` WP03a); new ADR-0012 "Events 13 wire semantics, record order and factual projections"; ADR-0010 D-4 (`event_id` record order), D-8 (host values) |
-| WP04 | ADR-0010 D-8 "no redaction; do not publish ledgers" |
+| WP03 | Charter Language Bindings bullets 1 and 4 (final wording in `mission-plan.md` WP03a); new ADR-0012 "Events 13 wire semantics, record order and factual projections" (including `at` as occurrence time and `event_id` as recording order); ADR-0010 D-4 (`event_id` record order; retried-request equivalence and a write cut short, FR-037), D-8 (host values) |
+| WP04 | ADR-0010 D-8 "no redaction; do not publish ledgers"; ADR-0012 gains the duplicate rule (FR-016) and the full-position cursor |
 | WP05 | Charter Language Bindings bullets 2, 3, 5 removed; Package Boundary; Policy Summary (Languages/Frameworks, Testing, Quality Gates); `charter.yaml`; ADR-0001 amended; ADR-0004 package line superseded; ADR-0011 status; `CLAUDE.md`/`AGENTS.md` command tables |
 | WP07 | ADR-0004 superseded; ADR-0003's `service-v*` part superseded; charter Services (`:86-91`), Deployment Constraints (`:46`), Branch Strategy (`:26`), `charter.yaml`, amendment log |
 
@@ -361,8 +423,12 @@ WP07's `collect` folds them.
 - **Review load (Risk 9)** concentrates in one PR. The PR description indexes the review WP by WP,
   and each WP's compatibility review is recorded under its own heading.
 
-One is added:
+Two are added:
 
+- **An interrupted keyed write** may leave part of a unit durable before the retry. FR-037 and SC-014
+  require the retry to end with each row exactly once; WP01 exercises it first and WP03 settles the
+  mechanism (completing the write under the same key, or an all-or-nothing unit append) and amends
+  ADR-0010 D-4, whose current text answers a write cut short with 422.
 - **Shared files across sequential WPs.** The charter, ADR-0010, `service.yml`, the contract
   CHANGELOGs and `contracts/build.gradle` are edited by several WPs in turn. Each WP edits them in its
   own commits on top of the previous WP's; only WP01 and WP02 run side by side, and WP01 commits

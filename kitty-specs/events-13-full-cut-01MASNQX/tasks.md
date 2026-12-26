@@ -21,7 +21,7 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T002 | Python client generation: hoisting view, `_missing_`, absent/`null`, lookup flag on and off, fallback | WP01 | [P] |
 | T003 | Spring stub and a JSON Schema 2020-12 validator, JVM and native image | WP01 | [P] |
 | T004 | JCS writer on the RFC 8785 vectors, JVM and native | WP01 | [P] |
-| T005 | Findings note settling the six choices | WP01 | |
+| T005 | Findings note settling the eight points | WP01 | |
 | T006 | Contract bundles packaged from `contracts/` only; package-tree reads left until replaced | WP02 | |
 | T007 | `contracts/service-launch/`: three routes, `endpoint.json`, one `LAUNCHER.md` | WP02 | |
 | T008 | `openkitty-events-service-launch-client` wheel; `check.sh` and `service.yml` on three wheels | WP02 | |
@@ -33,14 +33,14 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T014 | Strict I-JSON parser, JCS writer, `at` and ULID forms in `domain-model` | WP03 | |
 | T015 | Closed forms, nullability and wire text (§2, §3.0) | WP03 | |
 | T016 | Work-package rows: `kind`, transition with `authority`, `Actor`, delta, typed facts, stored forms | WP03 | |
-| T017 | Named open enums, `SERVICE_FAULT`, `at_regressed`, `EVENTS_12_LOG` removed | WP03 | |
+| T017 | Named open enums, `SERVICE_FAULT` added, `EVENTS_12_LOG` removed, no `at_regressed` | WP03 | |
 | T018 | Generator view as WP01 settled; unknown-enum and `null` probes in the client checks | WP03 | |
 | T019 | Schema validation at the write edge; sanitizer, `Py*` writers and parity tests deleted | WP03 | |
-| T020 | Continuity in `event_id` order; byte equality of JCS rows (#438) | WP03 | |
+| T020 | Continuity in `event_id` order; stored-row equality as JCS bytes (#438) | WP03 | |
 | T021 | Status-log repair re-specified (§3.7) with Java goldens | WP03 | |
 | T022 | Read-side line decoder serves the new rows | WP03 | |
 | T023 | Charter bindings 1 and 4; ADR-0012; ADR-0010 D-4, D-8 | WP03 | |
-| T024 | Interim package banner and fragments (banner pending plan Q-3) | WP03 | |
+| T024 | Interim package banner (plan Q-3 settled: keep it) and fragments | WP03 | |
 | T025 | Verification and the compatibility review | WP03 | |
 | T026 | Mission envelope and 32 `event_type` variants | WP08 | |
 | T027 | `StoredMissionRow`; `FollowUpRecorded` discriminated (#432) | WP08 | |
@@ -79,6 +79,23 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T060 | ADR-0004, ADR-0003 `service-v*` part, charter Services and Deployment | WP07 | |
 | T061 | Changelog fragment | WP07 | |
 | T062 | Verification and a dry asset assembly | WP07 | |
+| T063 | One definition for request and stored rows; the closed-`allOf` failure reproduced; both forms exercised | WP01 | |
+| T064 | Transition plus claim under normal execution, lost response, interruption and retry | WP01 | |
+| T065 | Tolerance list: contract, JVM and client agree on supported unknown values | WP01 | [P] |
+| T066 | Simplify the interface to what Core needs | WP01 | |
+| T067 | Work-package request and stored rows from one definition | WP03 | |
+| T068 | `at` as occurrence time: `at_regressed` and the clock-ahead check dropped, after confirming no guarantee needs them | WP03 | |
+| T069 | Retried requests and a write cut short; ADR-0010 D-4 amended | WP03 | |
+| T070 | Tolerance agreement, work-package side | WP03 | |
+| T071 | Claim only in an annotation; transition-plus-claim journeys | WP03 | |
+| T072 | Mission request and stored rows from one definition | WP08 | |
+| T073 | Retried Mission writes | WP08 | |
+| T074 | Tolerance agreement, Mission side | WP08 | |
+| T075 | Full-position history cursor | WP04 | |
+| T076 | Duplicate identities independent of line order | WP04 | |
+| T077 | Tolerance agreement, read side | WP04 | |
+| T078 | Claim slots from annotations only | WP04 | |
+| T079 | Retired mechanisms documented as not ported to Core | WP06 | [P] |
 
 ## WP01 - Generator and native spike
 
@@ -86,14 +103,14 @@ Prompt: [tasks/WP01-generator-native-spike.md](./tasks/WP01-generator-native-spi
 
 **Dependencies**: none
 
-Summary: proves at openapi-generator 7.25.0, on a throwaway branch, that the §3/§7 contract shapes
-generate and round-trip in Python, and that a JSON Schema 2020-12 validator and a JCS writer run on
-the JVM and in a native image. Leaves only `research/spike-findings.md`, which settles the schema
-style, the `fact_type` mechanism, the stored-row composition, the lookup flag, the validator and JCS
-implementation, and any Python fallback.
+Summary: establishes, on a throwaway branch at openapi-generator 7.25.0, a maintainable generated
+client that meets Core's actual needs, simplifying the interface where appropriate; one definition
+for request and stored rows (the closed-`allOf` composition fails); the tolerance list; the
+transition-plus-claim unit under normal execution, interruption and retry; a JSON Schema 2020-12
+validator and a JCS writer on the JVM and in a native image. Leaves only `research/spike-findings.md`.
 
 Owned: `kitty-specs/events-13-full-cut-01MASNQX/research/spike-findings.md`.
-Acceptance: FR-036 (mechanisms), NFR-003 and SC-005 (feasibility in native), SC-006 (unknown enum and `null` in a generated client).
+Acceptance: FR-006, FR-036 to FR-039 (first evidence), NFR-003 and SC-005 (feasibility in native), SC-006, SC-010, SC-012 to SC-014.
 Verification: the spike commands recorded in the note; `spec-kitty validate-encoding --mission events-13-full-cut-01MASNQX`.
 
 ## WP02 - Contract home, launch split, lockstep versions, lock-interop retired
@@ -118,12 +135,14 @@ Prompt: [tasks/WP03-wire-rules-typed-wp-rows.md](./tasks/WP03-wire-rules-typed-w
 
 Summary: strict I-JSON, JCS lines, `at` and ULID forms; closed, `kind`-discriminated work-package rows
 with #429's `authority`, absent/`null` deltas and typed facts; open named enums; the generator view
-WP01 settled; schema validation at the write edge replacing the sanitizer and the `Py*` writers;
-continuity in `event_id` order, `at_regressed`, #438 closed; §3.7 repair; the read decoder serving the
+WP01 settled, with one definition for request and stored rows; schema validation at the write edge
+replacing the sanitizer and the `Py*` writers; continuity in `event_id` order, `at` as occurrence time
+(no `at_regressed`, no clock-ahead check), #438 closed; retried requests and the transition-plus-claim
+unit (a claim only in an annotation); tolerance agreement; §3.7 repair; the read decoder serving the
 new rows; charter bindings 1 and 4, ADR-0012, ADR-0010 D-4/D-8.
 
 Owned: `contracts/{mission-write,mission-status,_shared,lint,tools}/**`, `contracts/build.gradle`, `service/{domain-model,event-log,command-cli,src}/**`, `scripts/generate_fact_data_schema.py`, `scripts/ci/python-client/**`, `tests/scenarios/**`, `src/spec_kitty_events/conformance/**`, `README.md`, `COMPATIBILITY.md`, ADR-0010, ADR-0012, the charter, two fragments.
-Acceptance: FR-001 to FR-003, FR-006 to FR-009, FR-023 to FR-029, FR-032, FR-036, FR-046, FR-060 (banner, pending Q-3), NFR-001, NFR-003 to NFR-006, SC-005, SC-006, C-002.
+Acceptance: FR-001 to FR-003, FR-006 to FR-009, FR-023 to FR-029, FR-032, FR-036 to FR-039, FR-046, FR-060 (banner, Q-3 settled), NFR-001, NFR-003 to NFR-006, SC-004, SC-005, SC-006, SC-010, SC-012 to SC-014, C-002.
 Verification: V-GRADLE, V-NATIVE (command-cli), V-CONTRACT, V-CLIENT, V-LINT, V-PY, V-SITE.
 
 Risks: size; template fragility; read decoder lagging the write form (it lands in this WP).
@@ -134,14 +153,15 @@ Prompt: [tasks/WP08-mission-level-rows.md](./tasks/WP08-mission-level-rows.md). 
 
 **Dependencies**: WP03
 
-Summary: one Mission envelope with a discriminated `oneOf` over 32 `event_type` variants (29 kept,
+Summary: one Mission envelope discriminated over 32 `event_type` variants in WP01's shape (29 kept,
 the 10 with no writer included, plus three Retrospective rows), `StoredMissionRow`, #432's
 `FollowUpRecorded` as a discriminated `oneOf`, hand-written payloads; `MissionRowForm` validates
 against the bundle; `domain-model`'s registry and legacy-form reads end; `MissionLedgerLine` reads the
 one envelope in both services. `MissionNextInvoked` and `ProjectInitialized` are not variants.
+Request and stored Mission rows come from one definition; retries and tolerance as WP03.
 
 Owned: `contracts/{mission-write,mission-status,_shared,tools}/**`, `contracts/build.gradle`, `service/{domain-model,command-cli,src}/**`, `scripts/generate_mission_row_data_schemas.py`, `scripts/ci/python-client/**`, `tests/scenarios/**`, one fragment.
-Acceptance: FR-004 to FR-007, FR-033, FR-045, FR-047, NFR-001, NFR-004 to NFR-006.
+Acceptance: FR-004 to FR-007, FR-033, FR-037, FR-039, FR-045, FR-047, NFR-001, NFR-004 to NFR-006, SC-010, SC-012, SC-013.
 Verification: V-GRADLE, V-NATIVE (command-cli), V-CONTRACT (`example_check` per variant), V-CLIENT, V-LINT, V-PY, V-SITE.
 
 ## WP04 - One fold, F0, #440, the read contract, no redaction
@@ -150,14 +170,15 @@ Prompt: [tasks/WP04-one-fold-read-contract.md](./tasks/WP04-one-fold-read-contra
 
 **Dependencies**: WP03, WP08
 
-Summary: `LineDecoder` (F0) and `LedgerFold` (F0-F14, F12 tightened) in `domain-model`, used by both
+Summary: `LineDecoder` (F0) and `LedgerFold` (F0-F14, F12 tightened; duplicates independent of line
+order, conflicting identities reported and marked; claim slots from annotations only) in `domain-model`, used by both
 services; `WriteFold`, `StatusReducer`, `ReferencedFold`, `EventOrdering`, `CanonicalKey`, `Py*`
 deleted; 409 for unparseable lines on both sides and 500 for defects (#440); `mission-status` 13.0.0
-(§4.2 to §4.5); redaction retired with ADR-0010 D-8; golden ledgers and request examples replace the
+(§4.2 to §4.5, history paged by a full-position cursor); redaction retired with ADR-0010 D-8; golden ledgers and request examples replace the
 Python corpora. After WP04 the branch carries the complete interface.
 
 Owned: `contracts/{mission-status,mission-write,_shared,tools}/**`, `service/{domain-model,event-log,command-cli,src}/**` including `service/event-log/src/test/resources/ledger-goldens/`, `scripts/ci/python-client/**`, `tests/scenarios/**`, ADR-0010, one fragment.
-Acceptance: FR-010 to FR-015, FR-020 to FR-022, FR-027, FR-029, FR-030, FR-043, NFR-001, NFR-002, NFR-004 to NFR-006, SC-003, SC-004, C-002.
+Acceptance: FR-010 to FR-016, FR-020 to FR-022, FR-027, FR-029, FR-030, FR-038, FR-039, FR-043, NFR-001, NFR-002, NFR-004 to NFR-006, SC-003, SC-004, SC-011, SC-013, SC-014, C-002.
 Verification: V-GRADLE (goldens, `PerfBudgets`), V-NATIVE (both services, `nativeSmoke`), V-CONTRACT, V-CLIENT, V-LINT, V-PY, V-SITE.
 
 ## WP05 - Python domain package retired; CloudEvents re-homed
@@ -185,10 +206,11 @@ Prompt: [tasks/WP06-documentation-wayfinder.md](./tasks/WP06-documentation-wayfi
 
 Summary: `COMPATIBILITY.md` lists every 13.0.0 break with its reason; the python-client guide,
 `contracts/README.md` and the service guides rewritten; "do not publish event ledgers"; consumer
-guidance for Missions in flight (Core does not seed); draft Wayfinder notes in the Mission's `research/`.
+guidance for Missions in flight (Core does not seed); draft Wayfinder notes in the Mission's `research/`;
+retired mechanisms documented as retired, not ported to Core (C-008).
 
 Owned: `COMPATIBILITY.md`, `README.md`, `contracts/README.md`, `docs/{guides,architecture,api,context}/**`, `docs/README.md`, the service READMEs, one fragment.
-Acceptance: FR-060, FR-061, FR-062, SC-009, NFR-001.
+Acceptance: FR-015 (docs), FR-060, FR-061, FR-062, SC-009, NFR-001, C-008.
 Verification: V-SITE, V-LINT, the docs tooling tests.
 
 ## WP07 - The single v13.0.0 release line
@@ -220,10 +242,15 @@ Verification: the workflow and changelog tests, `changelog.py check`/`guard`, `r
 
 | Requirement | WP |
 |---|---|
-| FR-001, FR-002, FR-003, FR-008, FR-009, FR-023, FR-024, FR-025, FR-026, FR-028, FR-032, FR-036 | WP03 |
+| FR-001, FR-002, FR-003, FR-008, FR-009, FR-023, FR-024, FR-025, FR-026, FR-028, FR-032 | WP03 |
+| FR-036 | WP01, WP03 |
 | FR-004, FR-005, FR-033, FR-045, FR-047 | WP08 |
-| FR-006, FR-007 | WP03, WP08 |
-| FR-010, FR-011, FR-012, FR-013, FR-014, FR-015, FR-020, FR-021, FR-022, FR-030, FR-043 | WP04 |
+| FR-037, FR-039 | WP01, WP03, WP08 (FR-039 also WP04) |
+| FR-038 | WP01, WP03, WP04 |
+| FR-006 | WP01, WP03, WP08 |
+| FR-007 | WP03, WP08 |
+| FR-010, FR-011, FR-012, FR-013, FR-014, FR-016, FR-020, FR-021, FR-022, FR-030, FR-043 | WP04 |
+| FR-015 | WP04, WP06 (docs) |
 | FR-027, FR-029 | WP03, WP04 |
 | FR-031, FR-034, FR-040, FR-041, FR-044 | WP05 |
 | FR-046 | WP03, WP05 |
@@ -240,12 +267,17 @@ Verification: the workflow and changelog tests, `changelog.py check`/`guard`, `r
 | NFR-006 | WP03, WP04, WP05, WP08 |
 | SC-001 | observed after WP07 (Core integration of an rc) |
 | SC-002 | WP05 |
-| SC-003, SC-004 | WP04 |
+| SC-003, SC-011 | WP04 |
+| SC-004 | WP03, WP04 |
+| SC-010, SC-012 | WP01, WP03, WP08 |
+| SC-013 | WP01, WP03, WP04, WP08 |
+| SC-014 | WP01, WP03, WP04 |
 | SC-005 | WP01, WP03, WP05 |
 | SC-006 | WP01, WP03 |
 | SC-007, SC-008 | WP07 |
 | SC-009 | WP06 |
-| C-001, C-004, C-008 | every WP (binding rulings; one PR; Core-owned items not touched) |
+| C-001, C-004 | every WP (binding rulings; one PR) |
+| C-008 | every WP (Core-owned items not touched; no retired rule in the contract); WP06 documents it |
 | C-002 | WP02, WP03, WP04, WP05, WP07 |
 | C-003 | WP02, WP05 |
 | C-005, C-006, C-007 | WP07 |
