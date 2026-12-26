@@ -91,4 +91,20 @@ Options offered: "Drop them (Recommended)" | "Accept via resolved" | "Define new
 Answer: Define new v2 types
 ```
 
-**Relayed, not seen first-hand here.** Core S1b reports a further ruling the Operator gave first-hand in S1b's own session: "One form: own rows". Deferral and cancellation are their own rows, and `decision.resolved.v2` means resolved only. S1b supplied the payload shape; it is implemented in `cf96e30`.
+**Confirmed first-hand.** Core S1b first reported the "One form: own rows" ruling, given in S1b's session: deferral and cancellation are their own rows, and `decision.resolved.v2` means resolved only. The Operator then confirmed it first-hand to the Events lander on 26 Dec ("Confirm resolved-only"; see section 8). S1b supplied the payload shape, implemented in `cf96e30`.
+
+## 8. The landing-pass rulings (26 Dec, given first-hand to the Events lander)
+
+The Events lander (session_019C2Tk3EnRSHcD2ygLMssMk) reports these rulings. The Operator gave them first-hand in the lander's session after its four-lens review of `1fd736f`. They were not seen first-hand in this session.
+
+1. **"Confirm resolved-only".** `decision.resolved.v2` is resolved-only; deferral and cancellation are their own rows.
+2. **Missions in flight at the upgrade.** In the Operator's words: "both, the default being: 'finish your open work before upgrading'. The 'log them again' path being documented, as consumer guidance, but not automated."
+3. **"Bring into #428".** Eight more Mission-scope types become `.v2`, with `definition` and a ULID `mission_id`:
+   - `run.significance.evaluated`, `run.decision.timeoutexpired`, `run.decision.denied`;
+   - `mission.started`, `mission.closed`, `mission.completed`, `mission.cancelled`, `mission.phase.entered`.
+
+   That brings the total to 29 Mission-level types.
+4. **"Keep, make consistent" on the three unruled choices:**
+   - (a) `409 LEDGER_UNPARSEABLE` stays. The WP route follows in #431.
+   - (b) A foreign Mission's row in either ledger makes the Mission unknown on every route.
+   - (c) The repair `ledger` selector stays, and the repair ack echoes it.
