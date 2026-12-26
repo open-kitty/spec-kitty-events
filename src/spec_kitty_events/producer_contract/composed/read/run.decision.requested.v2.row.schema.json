@@ -271,6 +271,11 @@
             }
           ],
           "description": "The definition the row was made under: a reference or a marker"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}(?![\\s\\S])",
+          "description": "The idempotency key the client sent with the write that produced the row, stored in the row by the Events write service (spec-kitty-events#418); absent when it sent none."
         }
       },
       "required": [

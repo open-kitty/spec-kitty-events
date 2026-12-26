@@ -7,6 +7,12 @@ row. The producer-contract form of each is derived from its model the way
 ``scripts/generate_fact_data_schema.py`` derives the fact row: self-contained (no
 ``$ref``), no ``title`` or ``default`` inside, patterns anchored with ``(?![\\s\\S])``.
 
+Each also has the optional ``idempotency_key`` (#418, #402): the key the Events write service stores
+as a top-level member of every row of a keyed write, beside ``event_id``. It is no payload member, so
+the payload models do not carry it; in the CloudEvent it is a ``data`` member, as on the lane row, and
+the registry entry names it in ``legacy.data_members`` so the persisted line carries it in the envelope.
+Its form is ``diary.IDEMPOTENCY_KEY_PATTERN``.
+
 Usage:
     uv run python scripts/generate_mission_row_data_schemas.py           # write
     uv run python scripts/generate_mission_row_data_schemas.py --check   # fail on drift
@@ -29,6 +35,7 @@ from generate_fact_data_schema import _inline  # noqa: E402
 from spec_kitty_events import lifecycle as lc  # noqa: E402
 from spec_kitty_events import mission_next as mn  # noqa: E402
 from spec_kitty_events import producer_contract as pc  # noqa: E402
+from spec_kitty_events.diary import IDEMPOTENCY_KEY_PATTERN  # noqa: E402
 
 DATA = Path(pc.__file__).resolve().parent / "data"
 
@@ -64,10 +71,23 @@ _NOTE = (
 )
 
 
+#: The stored key of a keyed write (#418), as data: its text form (a written key is never null).
+_KEY = {
+    "type": "string",
+    "pattern": IDEMPOTENCY_KEY_PATTERN.pattern,
+    "description": (
+        "The idempotency key the client sent with the write that produced the row, stored in the "
+        "row by the Events write service (spec-kitty-events#418); absent when it sent none."
+    ),
+}
+
+
 def build(name: str) -> Dict[str, Any]:
     """The ``data`` schema of one Mission-level row type, derived from its model."""
     model, what = TYPES[name]
     generated = model.model_json_schema()
+    assert "idempotency_key" not in generated["properties"], "the payload model carries the key"
+    generated["properties"]["idempotency_key"] = _KEY
     body = _inline({k: v for k, v in generated.items() if k != "$defs"}, generated.get("$defs", {}))
     body["description"] = what + _NOTE
     registry = pc.load_registry()

@@ -563,6 +563,14 @@ public final class Upcaster {
         Set<String> allowed = new LinkedHashSet<>(shape.get("members").propertyNames());
         allowed.add(shape.get("discriminator_member").asString());
         allowed.add(payloadMember);
+        // data members the persisted line carries in its envelope (the Mission-level rows' stored idempotency_key, #418/#402):
+        // they become members of data
+        List<String> inData = new ArrayList<>();
+        JsonNode dataMembers = entry.get("legacy").get("data_members");
+        if (dataMembers != null) {
+            dataMembers.forEach(member -> inData.add(member.asString()));
+        }
+        allowed.addAll(inData);
         noStrays(row, allowed);
         List<String> required = new ArrayList<>();
         shape.get("required").forEach(r -> required.add(r.asString()));
@@ -583,10 +591,19 @@ public final class Upcaster {
             }
         }
         draft.data = object(payload, payloadMember);
+        for (String name : inData) {
+            if (absent(row.get(name))) {
+                continue;
+            }
+            if (draft.data.has(name)) {
+                throw fail(IssueCode.UNEXPECTED_MEMBER, name + " is in both the envelope and the payload");
+            }
+            draft.data.put(name, string(row.get(name), name));
+        }
         for (Map.Entry<String, JsonNode> member : row.properties()) {
             String name = member.getKey();
             JsonNode value = member.getValue();
-            if (lifted.contains(name) || IMPLIED_BY_TYPE.contains(name) || name.equals(payloadMember) || absent(value)) {
+            if (inData.contains(name) || lifted.contains(name) || IMPLIED_BY_TYPE.contains(name) || name.equals(payloadMember) || absent(value)) {
                 continue;
             }
             switch (name) {

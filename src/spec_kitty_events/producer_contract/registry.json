@@ -713,7 +713,10 @@
       ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "MissionCreated"
+        "discriminator_value": "MissionCreated",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1128,7 +1131,10 @@
       ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "MissionRunStarted"
+        "discriminator_value": "MissionRunStarted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1172,7 +1178,10 @@
       ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "NextStepIssued"
+        "discriminator_value": "NextStepIssued",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1216,7 +1225,10 @@
       ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "NextStepAutoCompleted"
+        "discriminator_value": "NextStepAutoCompleted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1260,7 +1272,10 @@
       ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "DecisionInputRequested"
+        "discriminator_value": "DecisionInputRequested",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1304,7 +1319,10 @@
       ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "DecisionInputAnswered"
+        "discriminator_value": "DecisionInputAnswered",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1348,7 +1366,10 @@
       ],
       "legacy": {
         "shape": "journal_envelope",
-        "discriminator_value": "MissionRunCompleted"
+        "discriminator_value": "MissionRunCompleted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {

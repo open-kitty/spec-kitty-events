@@ -40,7 +40,12 @@ object holding the data members, the lifted members (`lifted[].legacy_schema`,
 `lifted[].required`) and `legacy.constants`; a lifted member with `binding_member` replaces
 that data member (the structured actor). Form `payload_envelope`: the legacy row is the
 shape's `members` plus a `payload` member that is the data; the discriminator member must
-equal `legacy.discriminator_value`.
+equal `legacy.discriminator_value`. `legacy.data_members` (optional) names data members the
+persisted line carries in its envelope, not in its payload: the Mission-level rows'
+`idempotency_key` (13.0.0, #402), which the Events write service stores beside `event_id` in
+every row of a keyed write (#418). Each is an optional envelope member with its data schema, the
+payload does not have it, and the upcaster moves it into `data` (`UNEXPECTED_MEMBER` when the
+payload has it too).
 
 ## Attribute sources and projections
 

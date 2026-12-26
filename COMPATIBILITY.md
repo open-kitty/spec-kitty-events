@@ -362,6 +362,13 @@ unpublished before this release)
   removed (`get_entry("run.step.issued.v1")` raises `RegistryError`). Their data schemas are now
   derived from the payload models by `scripts/generate_mission_row_data_schemas.py` (`--check`; a
   test pins them).
+- **A keyed row keeps its key.** The Events write service stores a write's `Idempotency-Key` as
+  `idempotency_key` in every row it appends, a top-level member beside `event_id` (#418). The seven
+  persisted forms (journal and lifecycle envelope) take it as an optional envelope member, never in
+  the payload (registry `legacy.data_members`), with the form of `diary.IDEMPOTENCY_KEY_PATTERN`;
+  the seven data schemas take it as an optional `data` member, as `lane.transitioned.v2` does, and
+  both upcasters carry it into `data` (`UNEXPECTED_MEMBER` when the payload holds one too,
+  `INVALID_MEMBER` when it is no text). The payload models do not carry it.
 - Events checks form only. No step graph, terminal set or transition legality is stated: a back-edge
   move (`report` → `assess`) is a valid row.
 
@@ -386,13 +393,18 @@ unpublished before this release)
   `invalid/run.started.v2.definition_marker_unknown`, `invalid/mission.created.v2.mission_id_null`,
   `invalid/run.completed.v2.from_step_missing`, `invalid/run.completed.v2.from_step_null`,
   `legacy_invalid/run.completed.v2.from_step_null`, `invalid/run.step.issued.v2.from_step_whitespace`,
+  `valid/{run.step.issued,mission.created}.v2.with_idempotency_key`,
+  `invalid/run.step.issued.v2.idempotency_key_malformed`,
+  `legacy_invalid/run.step.issued.v2.{idempotency_key_malformed,idempotency_key_in_payload}`,
   `invalid/mission.created.v2.project_source`, `invalid/run.started.v2.mission_id_not_ulid` and `legacy_invalid/run.step.issued.v2.definition_missing`.
 - Upcast corpus: the `cli` and `transport` cases follow the renamed fixtures; new
   `edge/journal-events-12-row` and `edge/lifecycle-events-12-row` (`EVENTS_12_LOG`, rows as Core
   wrote them for Events 12), `edge/journal-mission-from-the-row`, and the `MISSION_ID_CONFLICT`
   cases `edge/journal-mission-id-conflicts-with-context`,
   `edge/lifecycle-mission-id-conflicts-with-aggregate` and
-  `edge/transport-mission-id-conflicts-with-aggregate`.
+  `edge/transport-mission-id-conflicts-with-aggregate`; and the stored-key cases
+  `edge/journal-key-in-envelope-and-payload` (`UNEXPECTED_MEMBER`) and `edge/journal-key-not-text`
+  (`INVALID_MEMBER`).
 - Conformance: every `MissionCreated` and `mission_next` fixture (payload, envelope, replay and
   zeitgeist) carries `definition` and a `mission_id`, and the moves `from_step` and `event`; the
   `MissionCreated` envelopes name the 26-character ULID `01J0000000000000000000MSN1` (they had a

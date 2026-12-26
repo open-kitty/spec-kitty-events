@@ -576,6 +576,21 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "the source and missionid, and stays in data.",
     ),
     (
+        "journal-key-in-envelope-and-payload",
+        _json_line(
+            _legacy_row("run.step.issued.v2.with_idempotency_key", idempotency_key="advance-other")
+        ),
+        CTX,
+        "The stored idempotency_key is an envelope member of a Mission-level row (#418, #402); "
+        "one in the payload as well is ambiguous: UNEXPECTED_MEMBER.",
+    ),
+    (
+        "journal-key-not-text",
+        _json_line({**_legacy_row("run.step.issued.v2"), "idempotency_key": 7}),
+        CTX,
+        "A stored idempotency_key that is no text: INVALID_MEMBER (#418, #402).",
+    ),
+    (
         "journal-mission-id-conflicts-with-context",
         _json_line(_legacy_row("run.step.issued.v2", mission_id="01J0000000000000000000MSN2")),
         CTX,

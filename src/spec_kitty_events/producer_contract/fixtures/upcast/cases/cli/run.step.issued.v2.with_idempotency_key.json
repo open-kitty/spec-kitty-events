@@ -1,0 +1,18 @@
+{
+  "case": "run.step.issued.v2.with_idempotency_key",
+  "group": "cli",
+  "origin": "producer_contract/fixtures/rows/valid/run.step.issued.v2.with_idempotency_key.json",
+  "notes": "The persisted legacy line of a producer fixture.",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000K004\", \"idempotency_key\": \"advance-7f3a.2026-12-26\", \"row_version\": 1, \"event_type\": \"NextStepIssued\", \"timestamp\": \"2026-01-01T00:00:00+00:00\", \"payload\": {\"run_id\": \"01J0000000000000000000RUN1\", \"step_id\": \"specify\", \"agent_id\": \"agent-1\", \"actor\": {\"actor_id\": \"agent-1\", \"actor_type\": \"llm\", \"display_name\": \"Agent 1\", \"provider\": null, \"model\": null, \"tool\": null}, \"mission_id\": \"01J0000000000000000000MSN1\", \"mission_slug\": null, \"definition\": {\"definition_ref\": \"evidence-review\", \"revision\": \"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"}, \"from_step\": null, \"event\": \"next\"}}",
+  "expected": {
+    "outcome": "mapped",
+    "form": "journal_envelope",
+    "codes": [],
+    "golden": "{\"data\":{\"actor\":{\"actor_id\":\"agent-1\",\"actor_type\":\"llm\",\"display_name\":\"Agent 1\",\"model\":null,\"provider\":null,\"tool\":null},\"agent_id\":\"agent-1\",\"definition\":{\"definition_ref\":\"evidence-review\",\"revision\":\"sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be\"},\"event\":\"next\",\"from_step\":null,\"idempotency_key\":\"advance-7f3a.2026-12-26\",\"mission_id\":\"01J0000000000000000000MSN1\",\"mission_slug\":null,\"run_id\":\"01J0000000000000000000RUN1\",\"step_id\":\"specify\"},\"datacontenttype\":\"application/json\",\"dataschema\":\"urn:org.open-kitty:schema:run.step.issued.v2\",\"id\":\"01J0000000000000000000K004\",\"missionid\":\"01J0000000000000000000MSN1\",\"missionslug\":\"041-reducer-unification\",\"schemaversion\":\"4.0.0\",\"source\":\"/spec-kitty/missions/01J0000000000000000000MSN1\",\"specversion\":\"1.0\",\"time\":\"2026-01-01T00:00:00+00:00\",\"type\":\"org.open-kitty.run.step.issued.v2\"}",
+    "valid": true
+  }
+}

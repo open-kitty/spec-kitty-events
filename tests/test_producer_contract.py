@@ -481,6 +481,9 @@ _LOCAL_ONLY = {
     "mission.specify.started.v1": {"artifact_path"},
     "mission.plan.started.v1": {"artifact_path"},
     "mission.tasks.started.v1": {"artifact_path"},
+    # the Events write service's stored key (#418), an envelope member of the persisted line and
+    # a data member of the CloudEvent, never a payload member (#402)
+    **{name: {"idempotency_key"} for name in _MISSION_LEVEL},
 }
 
 
@@ -518,7 +521,12 @@ def _independent_projection(entry: Dict[str, Any], legacy: Dict[str, Any]) -> Di
     """The data a legacy row yields: written separately from the fixture generator."""
     legacy_shape = pc.load_registry()["legacy_shapes"][entry["legacy"]["shape"]]
     if legacy_shape["form"] == "payload_envelope":
-        return copy.deepcopy(legacy["payload"])
+        data = copy.deepcopy(legacy["payload"])
+        # the envelope members that are data (the Mission-level rows' stored idempotency_key)
+        for member in entry["legacy"].get("data_members", []):
+            if member in legacy:
+                data[member] = legacy[member]
+        return data
     lifted_members = {item["member"] for item in entry["lifted"]}
     constants = set(entry["legacy"]["constants"])
     data = {k: copy.deepcopy(v) for k, v in legacy.items() if k not in lifted_members | constants}
@@ -676,11 +684,14 @@ def test_legacy_form_constants_and_discriminators() -> None:
     assert retro["properties"]["type"] == {"const": "RetrospectiveSkipped"}
     life = pc.legacy_row_form_schema("mission.created.v2")
     assert life["properties"]["event_type"] == {"type": "string", "const": "MissionCreated"}
+    data = pc.data_schema("mission.created.v2")
+    key = data["properties"].pop("idempotency_key")
     assert life["properties"]["payload"] == {
-        k: v
-        for k, v in pc.data_schema("mission.created.v2").items()
-        if k not in ("$schema", "$id", "title")
+        k: v for k, v in data.items() if k not in ("$schema", "$id", "title")
     }
+    # the stored key (#418, #402) is an optional envelope member beside event_id, not a payload one
+    assert life["properties"]["idempotency_key"] == key
+    assert "idempotency_key" not in life["required"]
     journal = pc.legacy_row_form_schema("run.completed.v2")
     assert (
         journal["properties"]["row_version"]["const"] == 1 and "row_version" in journal["required"]

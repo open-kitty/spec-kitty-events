@@ -403,7 +403,12 @@ def _map_envelope(
 ) -> Dict[str, Any]:
     shape = _header()["legacy_shapes"][form]
     payload_member = shape["payload_member"]
-    _no_strays(row, set(shape["members"]) | {shape["discriminator_member"], payload_member})
+    # data members the persisted line carries in its envelope (the Mission-level rows' stored
+    # idempotency_key, #418/#402): they become members of data
+    in_data = tuple(entry["legacy"].get("data_members", ()))
+    _no_strays(
+        row, set(shape["members"]) | {shape["discriminator_member"], payload_member, *in_data}
+    )
     _require(row, tuple(shape["required"]))
     _refuse_events_12(entry, row[payload_member])
     draft = _Draft(entry, context)
@@ -417,9 +422,16 @@ def _map_envelope(
             # mission_id, #402): it stays in data, and must agree with the other ids
             draft.lift(item, payload[item["member"]])
     draft.data = _object(payload, payload_member)
+    for member in in_data:
+        if row.get(member) is None:
+            continue
+        if member in draft.data:
+            _fail(IssueCode.UNEXPECTED_MEMBER, f"{member} is in both the envelope and the payload")
+        draft.data[member] = _string(row[member], member)
     for member, value in row.items():
         if (
-            member in lifted
+            member in in_data
+            or member in lifted
             or member in _IMPLIED_BY_TYPE
             or member == payload_member
             or value is None
