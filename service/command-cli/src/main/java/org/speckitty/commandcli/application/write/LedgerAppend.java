@@ -26,14 +26,11 @@ import org.speckitty.commandcli.domain.service.IdempotencyKey;
  * increase in append order, and ascending {@code event_id} is the record order (FR-020). The id's time part is the service's clock, never a
  * row's {@code at}.
  *
- * <p><b>Retries (FR-037), on the work-package ledger.</b> A keyed write is recognised from the ledger. Request equivalence compares the stored
+ * <p><b>Retries (FR-037), on either ledger.</b> A keyed write is recognised from the ledger. Request equivalence compares the stored
  * rows under the key with the request's rows as JCS; service-minted members never take part. Equal: no append, the first ids. Prefix: the
  * remainder is appended once. Otherwise: 422. The stored rows under the key are read in record order ({@code event_id}); JCS-equal
- * duplicates of one are one. A request without a key is always new.
- *
- * <p><b>The Mission's own ledger</b> keeps its flat rows (spec-kitty-events#402) until #436's WP08 re-specifies them: there, the key is a
- * member of every row, a retry is recognised when the request's rows, given the stored ids and the key, encode to exactly the stored lines,
- * and a write cut short is refused ({@link KeyReused#partial}).
+ * duplicates of one are one. A request without a key is always new. The work-package ledger and the Mission's own ledger (spec-kitty-events#402)
+ * store their rows alike, {@code {event_id, idempotency_key?, row}} (FR-006), so one rule serves both; a key is scoped to its ledger.
  */
 public final class LedgerAppend {
 
@@ -70,15 +67,11 @@ public final class LedgerAppend {
     }
   }
 
-  /**
-   * The ledger holds rows under the request's key that are not this request's rows (nor, on the work-package ledger, a strict prefix of them).
-   * {@code partial}: on the Mission's own ledger, they are the request's first rows, exactly, and the rest are missing.
-   */
-  public record KeyReused(boolean partial) implements Plan {}
+  /** The ledger holds rows under the request's key that are neither this request's rows nor a strict prefix of them. */
+  public record KeyReused() implements Plan {}
 
   /**
-   * One unit of the request: its position, its work package, its rows ({@code rows}: as the request makes them on the work-package ledger, the
-   * stamped flat rows on the Mission's own), the ids of all its rows ({@code eventIds}), and the lines this write appends for it, the last
+   * One unit of the request: its position, its work package (null for Mission-level rows), its rows as the request makes them, the ids of all its rows ({@code eventIds}), and the lines this write appends for it, the last
    * {@code encodedRows.size()} of its rows (all of them for a new unit, none when they are all stored already).
    */
   public record Unit(int index, String wpId, List<Map<String, Object>> rows, List<String> eventIds, List<byte[]> encodedRows) {
@@ -104,18 +97,14 @@ public final class LedgerAppend {
 
   /** The append of {@code request} to the ledger {@code log}. */
   public Plan plan(WriteRequest request, RowCodec.DecodedLog log, RowCodec codec) {
-    return request.kind() == WriteRequest.Kind.MISSION_ROWS ? planMission(request, log, codec) : planWorkPackage(request, log, codec);
-  }
-
-  private Plan planWorkPackage(WriteRequest request, RowCodec.DecodedLog log, RowCodec codec) {
     String key = request.idempotencyKey();
     List<LogLine.Stored> stored = key == null ? List.of() : storedUnder(log, key);
-    if (stored == null) return new KeyReused(false);
+    if (stored == null) return new KeyReused();
     List<Map<String, Object>> requested = new ArrayList<>();
     request.units().forEach(unit -> unit.rows().forEach(row -> requested.add(rowValue(row))));
-    if (stored.size() > requested.size()) return new KeyReused(false);
+    if (stored.size() > requested.size()) return new KeyReused();
     for (int position = 0; position < stored.size(); position++) {
-      if (!Arrays.equals(stored.get(position).rowCanonical(), codec.canonical(requested.get(position)))) return new KeyReused(false);
+      if (!Arrays.equals(stored.get(position).rowCanonical(), codec.canonical(requested.get(position)))) return new KeyReused();
     }
     String last = lastId(log);
     List<Unit> units = new ArrayList<>(request.units().size());
@@ -158,55 +147,6 @@ public final class LedgerAppend {
     return ordered;
   }
 
-  private Plan planMission(WriteRequest request, RowCodec.DecodedLog log, RowCodec codec) {
-    String key = request.idempotencyKey();
-    if (key != null) {
-      List<RowCodec.Line> keyed = missionRowsWithKey(log, key);
-      if (!keyed.isEmpty()) return missionReplay(request, keyed, key, codec);
-    }
-    String last = lastId(log);
-    List<Unit> units = new ArrayList<>(request.units().size());
-    for (int index = 0; index < request.units().size(); index++) {
-      WriteRequest.UnitRequest unit = request.units().get(index);
-      List<Map<String, Object>> rows = new ArrayList<>(unit.rows().size());
-      List<String> ids = new ArrayList<>(unit.rows().size());
-      List<byte[]> encoded = new ArrayList<>(unit.rows().size());
-      for (WriteRequest.Row row : unit.rows()) {
-        last = next(last);
-        Map<String, Object> stamped = stamped(row, last, key);
-        rows.add(stamped);
-        ids.add(last);
-        encoded.add(codec.encodeLine(stamped));
-      }
-      units.add(new Unit(index, unit.wpId(), rows, ids, encoded));
-    }
-    return new Append(units);
-  }
-
-  private static Plan missionReplay(WriteRequest request, List<RowCodec.Line> keyed, String key, RowCodec codec) {
-    int total = request.units().stream().mapToInt(unit -> unit.rows().size()).sum();
-    if (keyed.size() > total) return new KeyReused(false);
-    List<Unit> units = new ArrayList<>(request.units().size());
-    int position = 0;
-    for (int index = 0; index < request.units().size(); index++) {
-      WriteRequest.UnitRequest unit = request.units().get(index);
-      List<Map<String, Object>> rows = new ArrayList<>(unit.rows().size());
-      List<String> ids = new ArrayList<>(unit.rows().size());
-      for (WriteRequest.Row row : unit.rows()) {
-        if (position == keyed.size()) return new KeyReused(true);
-        RowCodec.Line logged = keyed.get(position++);
-        if (!(((LogLine.Value) logged.value()).row().get(EVENT_ID) instanceof String id)) return new KeyReused(false);
-        Map<String, Object> stamped = stamped(row, id, key);
-        byte[] expected = codec.encodeLine(stamped);
-        if (!Arrays.equals(Arrays.copyOf(expected, expected.length - 1), logged.bytesWithoutLfOrCr())) return new KeyReused(false);
-        rows.add(stamped);
-        ids.add(id);
-      }
-      units.add(new Unit(index, unit.wpId(), rows, ids, List.of()));
-    }
-    return new Append(units);
-  }
-
   /** The id after {@code last} (null: none yet), by the rule of the class comment. */
   String next(String last) {
     BigInteger fresh = BigInteger.valueOf(clock.millis() & 0xFFFF_FFFF_FFFFL).shiftLeft(RANDOM_BITS).or(randomBits());
@@ -225,21 +165,6 @@ public final class LedgerAppend {
     return (Map<String, Object>) row.value();
   }
 
-  private static Map<String, Object> stamped(WriteRequest.Row row, String id, String key) {
-    Map<String, Object> value = new LinkedHashMap<>(rowValue(row));
-    value.put(EVENT_ID, id);
-    if (key != null) value.put(IDEMPOTENCY_KEY, key);
-    return value;
-  }
-
-  private static List<RowCodec.Line> missionRowsWithKey(RowCodec.DecodedLog log, String key) {
-    List<RowCodec.Line> keyed = new ArrayList<>();
-    for (RowCodec.Line line : log.lines()) {
-      if (line.value() instanceof LogLine.Value value && key.equals(value.row().get(IDEMPOTENCY_KEY))) keyed.add(line);
-    }
-    return keyed;
-  }
-
   /**
    * The greatest ULID-shaped {@code event_id} of the ledger, or null when it holds none. An id of 26 characters whose first is above
    * {@code 7} is 2^128 or more, no ULID: it is ignored like any other id that is not one, so a hand-edited row cannot block the Mission.
@@ -247,11 +172,7 @@ public final class LedgerAppend {
   private static String lastId(RowCodec.DecodedLog log) {
     String last = null;
     for (RowCodec.Line line : log.lines()) {
-      String id = switch (line.value()) {
-        case LogLine.Stored stored -> stored.eventId();
-        case LogLine.Value value -> value.row().get(EVENT_ID) instanceof String text ? text : null;
-        default -> null;
-      };
+      String id = line.value() instanceof LogLine.Stored stored ? stored.eventId() : null;
       if (id != null && ULID_TEXT.matcher(id).matches() && (last == null || id.compareTo(last) > 0)) last = id;
     }
     return last;

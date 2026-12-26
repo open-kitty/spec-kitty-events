@@ -167,29 +167,27 @@ Mission-level route, appends to the Mission's own ledger beside it; see below):
 ### Mission-level rows (#402)
 
 `POST /missions/{missionId}/mission-rows` (`MissionRowsRequest`: `rows`, `context`, optional
-`expectedPreviousEventId`) appends the Mission's own rows, `MissionCreated` and the six
-step-progression rows of the package's `.v2` forms, to `<storage>/<missionId>/mission.events.jsonl`,
+`expectedPreviousEventId`) appends the Mission's own rows to `<storage>/<missionId>/mission.events.jsonl`,
 under its own lock `mission.events.jsonl.lock`; it never writes the status ledger (it reads it only for a row of
-another Mission, which answers `404 MISSION_NOT_FOUND`, check 2), and the
-work-package routes keep refusing a row with an `event_type`. Each row is checked against the
-package's persisted-row schema of its type (`MissionRowForm`, which reads
-`producer_contract/composed/legacy/<type>.legacy.schema.json`, copied into the classpath by the
-build), must name the path's Mission in `payload.mission_id` (and `aggregate_id`), and has its
-`timestamp` gated as a transition row's `at`. The authority then holds the Mission as a subject
-(`MissionContinuity`, beside `RecordContinuity` and the shared `MissionPosition` of `domain-model`):
-the last `NextStepIssued` (at its `step_id`) or `MissionRunCompleted` (ended from its `from_step`)
-of the ledger is the recorded position, and a new move must name it as its `from_step` (a
-`NextStepIssued`'s null only when none is held; a `MissionRunCompleted` always names a step);
-otherwise `409 TRANSITION_REJECTED` with `type` `urn:spec-kitty:write-refusal:stale_from_step`, a
-fixed detail that names no step (the client re-reads `missionPosition`). The ledger is read by the
-rule the read service applies to it (`MissionLedgerLine` of `domain-model`): a complete line that
-is no Mission-level row of the Mission answers `409 LEDGER_UNPARSEABLE` and nothing is appended (a client
-routes a `409` on its `code`: `TRANSITION_REJECTED` means re-read and decide again, `LEDGER_UNPARSEABLE`
-needs the line corrected by hand; the WP routes answer the status log so too, #431). A named
-`expectedPreviousEventId` that is not the ledger's last `event_id` is `409`
-`stale_previous_event`. Ids, the `Idempotency-Key`, the lock, the single synced append and the
-read-back are `LedgerAppend`'s and the write path's, as for the other routes. No step graph, terminal
-set or legal move is known.
+another Mission, which answers `404 MISSION_NOT_FOUND`, check 2), and the work-package routes refuse a
+Mission-level row. Each row is a `MissionRow` of the contract (#436, FR-004): one of 32 closed variants told
+apart by `event_type`, each the envelope `event_type`, `mission_id`, `at`, `definition` and its typed
+`payload`. The body is validated against the contract's `MissionRowsRequest` (`WriteSchemas`, as for the
+other routes; no schema is read from the Python package), every row must name the path's Mission in
+`mission_id`, and its `at` must be a date the calendar has (never compared with the service clock). A row is
+stored as a `StoredMissionRow`, `{event_id, idempotency_key?, row}`, one JCS line. The authority then holds the
+Mission as a subject (`MissionContinuity`, beside `RecordContinuity`, over `MissionLedgerLine` and
+`MissionPosition` of `domain-model`): the last `NextStepIssued` (at its `step_id`) or `MissionRunCompleted`
+(ended from its `from_step`) in `event_id` order is the recorded position, and a new move must name it as its
+`from_step` (a `NextStepIssued`'s null only when none is held; a `MissionRunCompleted` always names a step);
+otherwise `409 TRANSITION_REJECTED` with reason `stale_from_step` and a fixed detail that names no step (the
+client re-reads `missionPosition`). The ledger is read by the rule the read service applies to it
+(`MissionLedgerLine`): a complete line that is no stored Mission-level row of the Mission answers
+`409 LEDGER_UNPARSEABLE` and nothing is appended. A named `expectedPreviousEventId` that is not the ledger's
+greatest `event_id` is `409` `stale_previous_event`. Ids, the `Idempotency-Key` (a keyed retry decided from the
+ledger: equal, a prefix completed once, otherwise `422`), the lock and the single synced append are
+`LedgerAppend`'s and the write path's, as for the other routes. No step graph, terminal set or legal move is
+known.
 
 A unit has exactly the members `wpId`, `rows` and `context`. The body checks in
 `adapter.in.http.operations.WriteBodies` are written against the contract's schemas and add the

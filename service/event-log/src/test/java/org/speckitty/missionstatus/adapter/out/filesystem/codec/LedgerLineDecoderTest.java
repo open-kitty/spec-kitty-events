@@ -85,6 +85,25 @@ class LedgerLineDecoderTest {
     assertThat(two.kind()).isInstanceOf(LineKind.Mission.class);
   }
 
+  /**
+   * A stored Mission-level row (#436, FR-006) is a Mission-level row: its id is the stored event_id, its type and time the row's event_type
+   * and at, its row the stored document as served, and it keeps the line's JCS form, by which lines that share an id are compared. A stored
+   * row with a kind is a work-package row, whatever else it carries.
+   */
+  @Test
+  void aStoredMissionLevelRowIsAMissionLevelRowWithItsStoredDocument() {
+    String line = "{\"event_id\":\"01J0000000000000000000G001\",\"idempotency_key\":\"k-1\",\"row\":{\"at\":\"2026-12-26T10:00:00+00:00\","
+        + "\"event_type\":\"MissionRunStarted\",\"mission_id\":\"01J0000000000000000000MSN1\",\"payload\":{}}}";
+    MissionEvent event = missionOf(line);
+    assertThat(event.eventId()).isEqualTo("01J0000000000000000000G001");
+    assertThat(event.eventType()).isEqualTo("MissionRunStarted");
+    assertThat(event.at()).isEqualTo("2026-12-26T10:00:00+00:00");
+    assertThat(event.row()).containsKeys("event_id", "idempotency_key", "row");
+    assertThat(event.canonical()).isEqualTo(line);
+    assertThat(LedgerLineDecoder.decodeLine(1, bytes(line + "\n")).missionId()).isEqualTo("01J0000000000000000000MSN1");
+    assertThat(kindOf(line.replace("\"event_type\"", "\"kind\":\"annotation\",\"event_type\""))).isNotInstanceOf(LineKind.Mission.class);
+  }
+
   @Test
   void aWindowStartsAtTheLineNumberTheCallerGives() {
     LedgerLineDecoder.Decoded decoded = LedgerLineDecoder.decode(bytes(STATUS + "\n" + IGNORED + "\n"), 41);

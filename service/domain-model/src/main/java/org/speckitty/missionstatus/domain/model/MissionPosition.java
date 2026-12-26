@@ -12,17 +12,19 @@ import java.util.Set;
  * names it: {@code NextStepIssued} puts the Mission {@link State#AT at} its {@code step_id}, and {@code MissionRunCompleted} records that
  * the Mission {@link State#ENDED ended} from its {@code from_step}. Every other Mission-level row moves nothing.
  *
- * <p>The write service holds the last position of the Mission's ledger and checks a new move's {@code from_step} against {@link #step()}
- * (an ended position still counts as its step, with no reserved value); the read service serves it as {@code missionPosition}. Both read it
- * here, so the rule of which row moves the position, and where it moves it to, is stated once. Nothing here knows a step graph, a terminal
- * set or a legal move.
+ * <p>A row is the {@code MissionRow} of the write contract (FR-004, #436): the envelope {@code event_type}, {@code mission_id}, {@code at},
+ * {@code definition} and its typed {@code payload}, stored under {@code row} beside its {@code event_id}. The write service holds the last
+ * position of the Mission's ledger, in {@code event_id} order ({@link MissionLedgerLine#held}), and checks a new move's {@code from_step}
+ * against {@link #step()} (an ended position still counts as its step, with no reserved value); the read service serves it as
+ * {@code missionPosition}. Both read it here, so the rule of which row moves the position, and where it moves it to, is stated once.
+ * Nothing here knows a step graph, a terminal set or a legal move.
  *
  * @param state {@link State#AT} or {@link State#ENDED}
  * @param step the step the Mission is at, or the step it ended from; never null for a position read from a row: a
  *     {@code MissionRunCompleted} always names the step it left (Operator ruling of 26 December 2026, "from_step required on end")
  * @param event the row's {@code event}, as written
- * @param eventId the row's {@code event_id}
- * @param at the row's {@code timestamp}
+ * @param eventId the stored row's {@code event_id}
+ * @param at the row's {@code at}
  */
 public record MissionPosition(State state, String step, String event, String eventId, String at) {
 
@@ -50,26 +52,18 @@ public record MissionPosition(State state, String step, String event, String eve
   public static final String MISSION_RUN_COMPLETED = "MissionRunCompleted";
 
   /**
-   * The {@code event_type}s of the Mission-level rows a Mission's ledger records (spec-kitty-events#402, 13.0.0): the six step-progression
-   * rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope, and the further rows of a Mission's history: ten in
-   * the lifecycle envelope and four in the decision envelope (the scope widening of 26 December 2026, #427), and eight more brought into #428
-   * (Operator ruling of 26 December 2026): three in the journal envelope and five in the lifecycle envelope; 29 in all, in the package's
-   * {@code .v2} forms. A contract set: it encodes no lifecycle and no decision rule, none of the twenty-two further rows moves the position
-   * ({@code PhaseEntered} records a phase, not a step), and adding a type is a contract change.
+   * The {@code event_type}s of the Mission-level rows a Mission's ledger records: the 32 variants of the write contract's {@code MissionRow}
+   * (FR-004, #436), the eleven lifecycle rows, the four decision rows, the six run-journal rows, the eight further Mission-scope rows and the
+   * three Retrospective rows. A contract set: it encodes no lifecycle and no decision rule, none but {@link #NEXT_STEP_ISSUED} and
+   * {@link #MISSION_RUN_COMPLETED} moves the position ({@code PhaseEntered} records a phase, not a step), and adding a type is a contract
+   * change. {@code MissionNextInvoked} (retired, FR-047) and {@code ProjectInitialized} (a project-level row, FR-045) are none of them.
    */
-  public static final List<String> LEDGER_TYPES = List.of("MissionCreated", "MissionRunStarted", NEXT_STEP_ISSUED, "NextStepAutoCompleted",
-      "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED, "SpecifyStarted", "SpecifyCompleted", "PlanStarted",
+  public static final List<String> LEDGER_TYPES = List.of("MissionCreated", "SpecifyStarted", "SpecifyCompleted", "PlanStarted",
       "PlanCompleted", "TasksStarted", "TasksCompleted", "WPCreated", "ReviewerSelfApproval", "MissionReopened", "FollowUpRecorded",
-      "DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled", "SignificanceEvaluated",
+      "DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled", "MissionRunStarted", NEXT_STEP_ISSUED,
+      "NextStepAutoCompleted", "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED, "SignificanceEvaluated",
       "DecisionTimeoutExpired", "DecisionAuthorityDenied", "MissionStarted", "MissionClosed", "MissionCompleted", "MissionCancelled",
-      "PhaseEntered");
-
-  /**
-   * The Mission-level row types written in the decision envelope ({@code event_id}, {@code at}, {@code event_type}, {@code payload}): their
-   * time is {@code at}; every other Mission-level row's is {@code timestamp}.
-   */
-  public static final Set<String> DECISION_ENVELOPE_TYPES =
-      Set.of("DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled");
+      "PhaseEntered", "RetrospectiveCaptured", "RetrospectiveCaptureFailed", "RetrospectiveSkipped");
 
   private static final Set<String> MOVES = Set.of(NEXT_STEP_ISSUED, MISSION_RUN_COMPLETED);
 
@@ -83,13 +77,13 @@ public record MissionPosition(State state, String step, String event, String eve
   }
 
   /**
-   * The position {@code row} records, or empty for a row that moves nothing.
+   * The position {@code row}, stored as {@code eventId}, records, or empty for a row that moves nothing.
    *
-   * @throws IllegalArgumentException a moving row whose payload does not name its move in the form the package writes: a {@code step_id}
+   * @throws IllegalArgumentException a moving row whose payload does not name its move in the form the contract states: a {@code step_id}
    *     (on {@code NextStepIssued}) that is no text, a {@code from_step} that is neither text nor null (on {@code NextStepIssued}) or no
    *     text (on {@code MissionRunCompleted}, which always leaves a step), an {@code event} that is no text
    */
-  public static Optional<MissionPosition> of(Map<String, Object> row) {
+  public static Optional<MissionPosition> of(String eventId, Map<String, Object> row) {
     if (!moves(row)) {
       return Optional.empty();
     }
@@ -103,8 +97,7 @@ public record MissionPosition(State state, String step, String event, String eve
     if (!(payload.get("event") instanceof String event)) {
       throw new IllegalArgumentException("a moving Mission-level row has no event");
     }
-    String eventId = row.get("event_id") instanceof String id ? id : null;
-    String at = row.get("timestamp") instanceof String text ? text : null;
+    String at = row.get("at") instanceof String text ? text : null;
     if (MISSION_RUN_COMPLETED.equals(row.get("event_type"))) {
       if (from == null) {
         throw new IllegalArgumentException("a MissionRunCompleted row names no step it left");
@@ -115,11 +108,6 @@ public record MissionPosition(State state, String step, String event, String eve
       throw new IllegalArgumentException("a NextStepIssued row has no step_id");
     }
     return Optional.of(new MissionPosition(State.AT, step, event, eventId, at));
-  }
-
-  /** The time a Mission-level row records, as written: its {@code at} in the decision envelope, its {@code timestamp} otherwise. */
-  public static Object recordedTime(Map<String, Object> row) {
-    return row.get("event_type") instanceof String type && DECISION_ENVELOPE_TYPES.contains(type) ? row.get("at") : row.get("timestamp");
   }
 
   /** The {@code from_step} a moving row names (null: none), as written. Call only for a row that {@link #moves}. */

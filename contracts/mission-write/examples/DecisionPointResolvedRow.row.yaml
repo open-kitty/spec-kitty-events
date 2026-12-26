@@ -14,8 +14,15 @@ payload:
   final_answer: files
   other_answer: false
   rationale: null
-  summary: null
-  actual_participants: []
+  summary:
+    text: Read the files first.
+    source: manual
+    extracted_at: null
+    candidate_answer: files
+  actual_participants:
+  - participant_id: claude
+    participant_type: llm_context
+    display_name: null
   resolved_by: claude
   closed_locally_while_widened: false
   closure_message: null

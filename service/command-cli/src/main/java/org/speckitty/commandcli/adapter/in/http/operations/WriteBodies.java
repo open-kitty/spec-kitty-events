@@ -12,21 +12,21 @@ import org.speckitty.commandcli.application.write.LedgerAppend;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
+import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.domain.wire.OccurrenceTime;
 import org.speckitty.missionstatus.domain.wire.WireJson;
 import org.speckitty.missionstatus.domain.wire.WireValues;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The body check of the write routes, fifth in the contract's order (400 {@code REQUEST_MALFORMED}). A body must be I-JSON ({@link WireJson}:
  * no duplicate member name, no non-finite number, no unpaired surrogate, no integer beyond +/-(2^53-1)), then valid against the schema the
- * contract names for its route ({@link WriteSchemas}: TransitionUnitRequest, TransitionBatch, AnnotationRow, OperationalFactRow; every form
- * closed, so an undeclared member, {@code event_id} and {@code idempotency_key} in a row among them, is refused whatever its name), then
- * name the Mission of the path in every row's {@code mission_id}, and carry an {@code at} the calendar has (FR-026: the profile is the
- * schema's; its {@code at} is never compared with the service clock). A refused batch unit is named by its JSON pointer
- * ({@code #/units/<index>}). The check never echoes a value it was given. The Mission-level route keeps its own row form until #436's WP08
- * re-specifies it.
+ * contract names for its route ({@link WriteSchemas}: TransitionUnitRequest, TransitionBatch, AnnotationRow, OperationalFactRow,
+ * MissionRowsRequest; every form closed, so an undeclared member, {@code event_id} and {@code idempotency_key} in a row among them, is
+ * refused whatever its name), then name the Mission of the path in every row's {@code mission_id}, and carry an {@code at} the calendar has
+ * (FR-026: the profile is the schema's; its {@code at} is never compared with the service clock). A refused batch unit is named by its JSON
+ * pointer ({@code #/units/<index>}), a refused Mission-level row by its own ({@code #/rows/<index>}). The check never echoes a value it was
+ * given.
  */
 public final class WriteBodies {
 
@@ -61,17 +61,11 @@ public final class WriteBodies {
   private static final Set<String> REPAIR_FIELDS = Set.of("context");
   /** The members a repair may name: its context, and which of the Mission's ledgers it repairs (spec-kitty-events#402). */
   private static final Set<String> REPAIR_ALLOWED = Set.of("context", "ledger");
-  /** The members of a Mission-level write (spec-kitty-events#402): its rows, the context and the optional expected tail. */
-  private static final Set<String> MISSION_ROWS_REQUIRED = Set.of("rows", "context");
-  private static final Set<String> MISSION_ROWS_FIELDS = Set.of("rows", "context", "expectedPreviousEventId");
-  static final int MAX_MISSION_ROWS = 64;
-  private static final Pattern EVENT_ID = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$");
 
   /** The request context is the actor only (spec-kitty-events#418): the Mission is the path's, and no location travels. */
   private static final Set<String> CONTEXT_FIELDS = Set.of("actor");
 
   private final WriteSchemas schemas;
-  private final MissionRowForm missionRowForm;
 
   public WriteBodies() {
     this(new WriteSchemas());
@@ -79,7 +73,6 @@ public final class WriteBodies {
 
   WriteBodies(WriteSchemas schemas) {
     this.schemas = schemas;
-    this.missionRowForm = MissionRowForm.load();
   }
 
   /**
@@ -148,94 +141,47 @@ public final class WriteBodies {
   }
 
   /**
-   * The body of a Mission-level write (spec-kitty-events#402): exactly {@code rows} (1 to {@value #MAX_MISSION_ROWS} Mission-level rows,
-   * written together or not at all), {@code context}, and the optional {@code expectedPreviousEventId} (a ULID). A refused row is named by
-   * its JSON pointer, {@code #/rows/<index>}.
+   * The body of a Mission-level write (spec-kitty-events#402), a {@code MissionRowsRequest}: 1 to 64 {@code MissionRow}s (FR-004), written
+   * together or not at all, the context and the optional {@code expectedPreviousEventId}. A refused row is named by its JSON pointer,
+   * {@code #/rows/<index>}; a row whose {@code event_type} is none of the Mission-level types ({@code MissionNextInvoked}, retired, FR-047;
+   * {@code ProjectInitialized}, FR-045; a work-package row) says so.
    */
   public Parsed parseMissionRows(String missionId, byte[] body) {
     Optional<JsonNode> parsed = parse(body);
-    if (parsed.isEmpty()) {
-      return failure("The body is not one JSON object.");
-    }
+    if (parsed.isEmpty()) return failure(NOT_I_JSON);
     JsonNode root = parsed.get();
-    if (!onlyFields(root, MISSION_ROWS_REQUIRED, MISSION_ROWS_FIELDS)) {
-      return failure("The Mission-level write must have the members rows and context, and may have expectedPreviousEventId.");
+    List<String> violations = schemas.violations("MissionRowsRequest", root);
+    if (!violations.isEmpty()) {
+      String row = rowPointer(violations.getFirst());
+      return new Parsed.Failure(new Malformed(row != null && !missionLevelType(root.at(row.substring(1))) ? NOT_MISSION_LEVEL : NOT_OF_FORM, row));
     }
     JsonNode rows = root.get("rows");
-    if (!rows.isArray() || rows.isEmpty() || rows.size() > MAX_MISSION_ROWS) {
-      return failure("The Mission-level write must hold 1 to " + MAX_MISSION_ROWS + " rows.");
-    }
-    JsonNode expected = root.get("expectedPreviousEventId");
-    if (expected != null && !(expected.isString() && EVENT_ID.matcher(expected.asString()).matches())) {
-      return failure("The expectedPreviousEventId is not a ULID.");
-    }
     List<WriteRequest.Row> typedRows = new ArrayList<>(rows.size());
     for (int i = 0; i < rows.size(); i++) {
-      Optional<Malformed> refused = missionLevelRow(rows.get(i), missionId);
-      if (refused.isPresent()) {
-        return new Parsed.Failure(new Malformed(refused.get().detail(), "#/rows/" + i));
-      }
-      typedRows.add(typedRow(rows.get(i)));
+      Optional<Malformed> refused = rowChecks(missionId, rows.get(i));
+      if (refused.isPresent()) return new Parsed.Failure(new Malformed(refused.get().detail(), "#/rows/" + i));
+      typedRows.add(new WriteRequest.Row(WireValues.value(rows.get(i))));
     }
-    Optional<Malformed> context = context(root.get("context"));
-    if (context.isPresent()) {
-      return new Parsed.Failure(context.get());
-    }
+    JsonNode expected = root.get("expectedPreviousEventId");
     WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest(null, typedRows);
     return new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.MISSION_ROWS, List.of(unit), typedContext(root.get("context")),
         null, expected == null ? null : expected.asString()));
   }
 
-  /**
-   * One row of a Mission-level write: an object without {@code event_id} or {@code idempotency_key}, of a Mission-level type (a
-   * work-package row is refused here, as the work-package routes refuse a Mission-level row), naming the path's Mission, and of its type's
-   * persisted-row form once the service's {@code event_id} is in place.
-   */
-  private Optional<Malformed> missionLevelRow(JsonNode row, String missionId) {
-    Optional<Malformed> refused = identityFree(row);
-    if (refused.isPresent()) {
-      return refused;
-    }
-    if (!MissionRowForm.isMissionLevel(row.has("event_type") ? jsonValue(row.get("event_type")) : null)) {
-      return bad(NOT_MISSION_LEVEL);
-    }
-    refused = RowSubject.missionLevel(row, missionId);
-    if (refused.isPresent()) {
-      return refused;
-    }
-    return missionRowForm.check(rowValue(checkedForm(row))).map(field -> new Malformed(MISSION_FORM_PREFIX + field + MISSION_FORM_SUFFIX, null));
+  /** The pointer of the Mission-level row a violation lies in, or null when it lies outside every row. */
+  private static String rowPointer(String violation) {
+    java.util.regex.Matcher row = Pattern.compile("^#/rows/([0-9]+)").matcher(violation);
+    return row.find() ? "#/rows/" + row.group(1) : null;
   }
 
-  /** A Mission-level row is an object without the members the service stamps: its {@code event_id} and its {@code idempotency_key}. */
-  private static Optional<Malformed> identityFree(JsonNode row) {
-    if (row == null || !row.isObject()) return bad("A row must be a JSON object.");
-    if (row.has(LedgerAppend.EVENT_ID)) {
-      return bad("A row must not carry an event_id: the service mints it and returns it in the acknowledgement.");
-    }
-    if (row.has(LedgerAppend.IDEMPOTENCY_KEY)) {
-      return bad("A row must not carry an idempotency_key: send the key in the Idempotency-Key header.");
-    }
-    return Optional.empty();
+  /** Whether {@code row} names one of the Mission-level types in its {@code event_type}. */
+  private static boolean missionLevelType(JsonNode row) {
+    JsonNode type = row.get("event_type");
+    return type != null && type.isString() && MissionPosition.LEDGER_TYPES.contains(type.asString());
   }
 
-  /** The {@code event_id} a Mission-level row is checked with before its id is minted: a ULID that is never minted (the smallest one). */
-  static final String PLACEHOLDER_ID = "00000000000000000000000000";
-
-  /** The Mission-level row as its persisted form is checked: with the placeholder {@code event_id} its minted id will replace. */
-  private static JsonNode checkedForm(JsonNode row) {
-    ObjectNode checked = ((ObjectNode) row).deepCopy();
-    checked.put(LedgerAppend.EVENT_ID, PLACEHOLDER_ID);
-    return checked;
-  }
-
-  static final String NOT_MISSION_LEVEL = "A row on the Mission-level route must be one of the Mission-level row types (its event_type: MissionCreated, "
-      + "MissionRunStarted, NextStepIssued, NextStepAutoCompleted, DecisionInputRequested, DecisionInputAnswered, MissionRunCompleted, "
-      + "SpecifyStarted, SpecifyCompleted, PlanStarted, PlanCompleted, TasksStarted, TasksCompleted, WPCreated, ReviewerSelfApproval, "
-      + "MissionReopened, FollowUpRecorded, DecisionPointOpened, DecisionPointResolved, DecisionPointDeferred, DecisionPointCanceled, "
-      + "SignificanceEvaluated, DecisionTimeoutExpired, DecisionAuthorityDenied, MissionStarted, MissionClosed, MissionCompleted, "
-      + "MissionCancelled or PhaseEntered).";
-  private static final String MISSION_FORM_PREFIX = "A Mission-level row's member ";
-  private static final String MISSION_FORM_SUFFIX = " does not have the form of the row type's persisted row.";
+  static final String NOT_MISSION_LEVEL = "A row on the Mission-level route must be one of the Mission-level row types (its event_type, one"
+      + " of the 32 variants of MissionRow; MissionNextInvoked and ProjectInitialized are none).";
 
   /** The ledgers a repair names (StatusLogRepairRequest.ledger): the status ledger, or the Mission's own ledger (spec-kitty-events#402). */
   private static final Map<String, MissionRef.Ledger> LEDGERS = Map.of("status", MissionRef.Ledger.STATUS, "mission", MissionRef.Ledger.MISSION);
@@ -327,22 +273,6 @@ public final class WriteBodies {
 
   private static WriteRequest.Context typedContext(JsonNode context) {
     return new WriteRequest.Context(context.get("actor").asString());
-  }
-
-  private static WriteRequest.Row typedRow(JsonNode row) {
-    return new WriteRequest.Row(jsonValue(row));
-  }
-
-  /** The row as decoded values: the form the shared row rule and the fold take. */
-  static Map<String, Object> rowValue(JsonNode row) {
-    @SuppressWarnings("unchecked")
-    Map<String, Object> value = (Map<String, Object>) jsonValue(row);
-    return value;
-  }
-
-  /** The plain value of a parsed node (objects in document order, integers as BigInteger, other numbers as Double). */
-  static Object jsonValue(JsonNode node) {
-    return WireValues.value(node);
   }
 
   /** True when {@code node} is an object holding every required member and no other. */
