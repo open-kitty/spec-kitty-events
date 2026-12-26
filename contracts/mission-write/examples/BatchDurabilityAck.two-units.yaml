@@ -1,12 +1,6 @@
 units:
   - eventIds:
       - 01M5Z7A1B2C3D4E5F6G7H8J9KM
-    appendedLines: 1
-    fsynced: true
-    replayed: false
-  - eventIds:
       - 01M5Z7A1B2C3D4E5F6G7H8J9KN
-    appendedLines: 1
-    fsynced: true
-    replayed: false
-fsyncs: 1
+  - eventIds:
+      - 01M5Z7A1B2C3D4E5F6G7H8J9KP

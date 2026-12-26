@@ -8,8 +8,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * One validated write request, with JSON values in the shape Python's {@code json.loads} produces. All containers are deeply immutable.
- * Its rows carry no {@code event_id}: the service mints them ({@link LedgerAppend}, spec-kitty-events#418). {@code idempotencyKey} is the
+ * One validated write request, its rows as plain JSON values ({@code WireValues}). All containers are deeply immutable. Its rows carry
+ * no {@code event_id}: the service mints them ({@link LedgerAppend}, spec-kitty-events#418). {@code context} is the caller of a
+ * Mission-level write (null on the work-package routes, whose rows name their actor). {@code idempotencyKey} is the
  * client's {@code Idempotency-Key}, or null when it sent none. {@code expectedPreviousEventId} is the optional expected tail of a
  * Mission-level write (spec-kitty-events#402), or null.
  */
@@ -19,7 +20,6 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
   public WriteRequest {
     Objects.requireNonNull(missionId, "missionId");
     Objects.requireNonNull(kind, "kind");
-    Objects.requireNonNull(context, "context");
     units = List.copyOf(Objects.requireNonNull(units, "units"));
   }
 

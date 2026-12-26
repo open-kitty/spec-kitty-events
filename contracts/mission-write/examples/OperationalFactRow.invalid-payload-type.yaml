@@ -1,0 +1,11 @@
+kind: operational_fact
+mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+wp_id: WP01
+at: '2026-12-26T11:00:00+00:00'
+actor: claude
+payload:
+  fact_type: admission
+  consolidation_id: merge-01
+  content_revision: 9a8b7c6
+  target: main
+  strategy: squash

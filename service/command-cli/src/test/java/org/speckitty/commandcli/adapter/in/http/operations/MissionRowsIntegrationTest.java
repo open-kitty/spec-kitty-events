@@ -19,7 +19,7 @@ class MissionRowsIntegrationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String OTHER = "01J6XW9KQT7M0YB3N4R5CQZ2Z9";
-  private static final String STALE_FROM_STEP = "urn:spec-kitty:write-refusal:stale_from_step";
+  private static final String STALE_FROM_STEP = "stale_from_step";
 
   /** US1: a Mission without work packages, from its creation to its end, each write acknowledged with the ids the service minted. */
   @Test
@@ -139,14 +139,11 @@ class MissionRowsIntegrationTest {
       String body = MissionRows.body(MissionRows.runStarted(), MissionRows.issued(null, "assess"));
       RawClient.Reply first = rig.postKeyed("mission-rows", body, "advance-1");
       acked(first, 2);
-      assertThat(Files.readString(rig.missionLedger())).contains("\"idempotency_key\": \"advance-1\"");
+      assertThat(Files.readString(rig.missionLedger())).contains("\"idempotency_key\":\"advance-1\"");
       byte[] before = Files.readAllBytes(rig.missionLedger());
       RawClient.Reply replay = rig.postKeyed("mission-rows", body, "advance-1");
       assertThat(replay.status()).as(replay.text()).isEqualTo(201);
-      JsonNode ack = JSON.readTree(replay.body());
-      assertThat(ack.get("replayed").asBoolean()).isTrue();
-      assertThat(ack.get("appendedLines").asInt()).isZero();
-      assertThat(WriteRig.ackedIds(replay)).isEqualTo(WriteRig.ackedIds(first));
+      assertThat(replay.body()).as("FR-037: the replay's acknowledgement is the first one, byte for byte").isEqualTo(first.body());
       assertThat(ContractSchemas.violations("DurabilityAck", replay.body())).isEmpty();
       assertRefusal(rig.postKeyed("mission-rows", MissionRows.body(MissionRows.runStarted()), "advance-1"), 422, "IDEMPOTENCY_KEY_REUSED", null);
       assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(before);
@@ -163,7 +160,7 @@ class MissionRowsIntegrationTest {
       byte[] before = Files.readAllBytes(rig.missionLedger());
       String stale = last.substring(0, 25) + (last.endsWith("0") ? "1" : "0");
       assertRefusal(rig.post("mission-rows", MissionRows.bodyExpecting(stale, MissionRows.decisionAnswered())), 409, "TRANSITION_REJECTED",
-          "urn:spec-kitty:write-refusal:stale_previous_event");
+          "stale_previous_event");
       assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(before);
       acked(rig.post("mission-rows", MissionRows.bodyExpecting(last, MissionRows.decisionAnswered())), 1);
       acked(rig.post("mission-rows", MissionRows.body(MissionRows.decisionAnswered())), 1);
@@ -341,9 +338,9 @@ class MissionRowsIntegrationTest {
             .as(type).contains("payload.zz");
         assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace("{\"at\":", "{\"timestamp\":"))))).as(type)
             .contains("member at does not");
-        JsonNode ahead = assertRefusal(rig.post("mission-rows", MissionRows.body(row.replace("{\"at\":\"" + MissionRows.AT,
-            "{\"at\":\"2999-01-01T00:00:00+00:00"))), 400, "REQUEST_MALFORMED", null);
-        assertThat(ahead.get("detail").asString()).as("names the member the row records its time in").startsWith("The row's at ")
+        JsonNode zulu = assertRefusal(rig.post("mission-rows", MissionRows.body(row.replace("{\"at\":\"" + MissionRows.AT,
+            "{\"at\":\"" + MissionRows.AT.replace("+00:00", "Z")))), 400, "REQUEST_MALFORMED", null);
+        assertThat(zulu.get("detail").asString()).as("names the member the row records its time in").startsWith("The row's at ")
             .doesNotContain("timestamp");
         assertRefusal(rig.post("unit", "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + WriteRig.context() + "}"), 400,
             "REQUEST_MALFORMED", null);
@@ -429,14 +426,13 @@ class MissionRowsIntegrationTest {
       assertThat(workPackage.status()).as(workPackage.text()).isEqualTo(201);
       List<String> missionIds = acked(rig.postKeyed("mission-rows", rows, "shared-key-1"), 1);
       assertThat(WriteRig.ackedIds(workPackage)).doesNotContainAnyElementsOf(missionIds);
-      assertThat(Files.readString(rig.log())).contains("\"idempotency_key\": \"shared-key-1\"");
-      assertThat(Files.readString(rig.missionLedger())).contains("\"idempotency_key\": \"shared-key-1\"");
+      assertThat(Files.readString(rig.log())).contains("\"idempotency_key\":\"shared-key-1\"");
+      assertThat(Files.readString(rig.missionLedger())).contains("\"idempotency_key\":\"shared-key-1\"");
       byte[] status = Files.readAllBytes(rig.log());
       byte[] mission = Files.readAllBytes(rig.missionLedger());
 
       RawClient.Reply missionReplay = rig.postKeyed("mission-rows", rows, "shared-key-1");
       assertThat(missionReplay.status()).as(missionReplay.text()).isEqualTo(201);
-      assertThat(JSON.readTree(missionReplay.body()).get("replayed").asBoolean()).isTrue();
       assertThat(WriteRig.ackedIds(missionReplay)).isEqualTo(missionIds);
       RawClient.Reply workPackageReplay = rig.postKeyed("unit", unit, "shared-key-1");
       assertThat(workPackageReplay.status()).as(workPackageReplay.text()).isEqualTo(201);
@@ -503,9 +499,9 @@ class MissionRowsIntegrationTest {
   @Test
   void aMissionLedgerHoldingAnotherMissionsRowIsNotThisMissions() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      String foreign = WriteRig.encodedRow(MissionRows.runStarted().replace(WriteRig.MISSION, OTHER).replace("{\"row_version\"",
+      String foreign = WriteRig.flatLine(MissionRows.runStarted().replace(WriteRig.MISSION, OTHER).replace("{\"row_version\"",
           "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"row_version\""));
-      String own = WriteRig.encodedRow(MissionRows.runStarted().replace("{\"row_version\"",
+      String own = WriteRig.flatLine(MissionRows.runStarted().replace("{\"row_version\"",
           "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\",\"row_version\""));
       Files.writeString(rig.missionLedger(), own + "\n" + "{\"payload\":\"text\"}\n" + foreign);
       byte[] before = Files.readAllBytes(rig.missionLedger());
@@ -532,7 +528,7 @@ class MissionRowsIntegrationTest {
       assertThat(rig.missionLedger()).as("a refused first write creates no ledger").doesNotExist();
 
       String fragment = "{\"event_id\": \"01J6XW9KQT7M0YB3";
-      Files.writeString(rig.missionLedger(), WriteRig.encodedRow(MissionRows.issued(null, "assess").replace("{\"row_version\"",
+      Files.writeString(rig.missionLedger(), WriteRig.flatLine(MissionRows.issued(null, "assess").replace("{\"row_version\"",
           "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\",\"row_version\"")) + "\n" + fragment);
       byte[] before = Files.readAllBytes(rig.missionLedger());
       assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 404, "MISSION_NOT_FOUND", null);
@@ -554,9 +550,9 @@ class MissionRowsIntegrationTest {
   @Test
   void aRowOfAnotherMissionInTheMissionLedgerRefusesWorkPackageWritesAndTheStatusRepair() throws Exception {
     try (WriteRig rig = WriteRig.start()) {
-      String own = WriteRig.encodedRow(MissionRows.runStarted().replace("{\"row_version\"",
+      String own = WriteRig.flatLine(MissionRows.runStarted().replace("{\"row_version\"",
           "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\",\"row_version\""));
-      String foreign = WriteRig.encodedRow(MissionRows.runStarted().replace(WriteRig.MISSION, OTHER).replace("{\"row_version\"",
+      String foreign = WriteRig.flatLine(MissionRows.runStarted().replace(WriteRig.MISSION, OTHER).replace("{\"row_version\"",
           "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EY\",\"row_version\""));
       Files.writeString(rig.missionLedger(), own + "\n" + foreign + "\n");
       Files.writeString(rig.log(), Files.readString(rig.log()) + "{\"event_id\": \"01J6XW9KQT7M0YB3");
@@ -587,9 +583,9 @@ class MissionRowsIntegrationTest {
    */
   @Test
   void aCompleteLineThatIsNoRowOfTheMissionIsRefusedAsUnparseable() throws Exception {
-    String own = WriteRig.encodedRow(MissionRows.issued(null, "assess").replace("{\"row_version\"",
+    String own = WriteRig.flatLine(MissionRows.issued(null, "assess").replace("{\"row_version\"",
         "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2EZ\",\"row_version\""));
-    String foo = WriteRig.encodedRow(MissionRows.runStarted().replace("MissionRunStarted", "Foo").replace("{\"row_version\"",
+    String foo = WriteRig.flatLine(MissionRows.runStarted().replace("MissionRunStarted", "Foo").replace("{\"row_version\"",
         "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2F0\",\"row_version\""));
     for (String bad : List.of("{\"event_id\": \"01J6", "{}", foo, "[1]")) {
       try (WriteRig rig = WriteRig.start()) {
@@ -707,17 +703,16 @@ class MissionRowsIntegrationTest {
     assertThat(reply.status()).as(reply.text()).isEqualTo(201);
     JsonNode ack = JSON.readTree(reply.body());
     assertThat(ack.has("units")).as("a Mission-level write is acknowledged as one unit").isFalse();
-    assertThat(ack.get("appendedLines").asInt()).isEqualTo(rows);
-    assertThat(ack.get("replayed").asBoolean()).isFalse();
+    assertThat(ack.get("eventIds")).hasSize(rows);
     assertThat(ContractSchemas.violations("DurabilityAck", reply.body())).isEmpty();
     return WriteRig.ackedIds(reply);
   }
 
-  private static JsonNode assertRefusal(RawClient.Reply reply, int status, String code, String type) throws Exception {
+  private static JsonNode assertRefusal(RawClient.Reply reply, int status, String code, String reason) throws Exception {
     assertThat(reply.status()).as(reply.text()).isEqualTo(status);
     JsonNode body = JSON.readTree(reply.body());
     assertThat(body.get("code").asString()).isEqualTo(code);
-    assertThat(body.path("type").asString(null)).isEqualTo(type);
+    assertThat(body.path("reason").asString(null)).isEqualTo(reason);
     assertThat(ContractSchemas.violations("WriteRefusal", reply.body())).isEmpty();
     return body;
   }

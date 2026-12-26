@@ -1,6 +1,5 @@
 package org.speckitty.commandcli.domain.authority;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,6 +48,7 @@ public final class MissionContinuity {
       switch (line) {
         case LogLine.Blank ignored -> { }
         case LogLine.Unparseable ignored -> throw new UnreadableMissionLedger("Invalid JSON in the Mission ledger");
+        case LogLine.Stored ignored -> throw new UnreadableMissionLedger("A line of the Mission ledger is a work-package row");
         case LogLine.Value value -> {
           if (MissionLedgerLine.of(value.row(), missionId) != MissionLedgerLine.Verdict.ROW) {
             throw new UnreadableMissionLedger("A line of the Mission ledger is no Mission-level row of the Mission");
@@ -63,17 +63,16 @@ public final class MissionContinuity {
 
   /**
    * Judges the new rows of one write to the ledger {@code log} of the Mission {@code missionId}, in order: each row's time ({@code
-   * timestamp}, or {@code at} in the decision envelope: {@link MissionPosition#recordedTime}) against {@code now} (the write's instant), then the ledger (it must be readable), then the expected tail when one is named, then each
+   * timestamp}, or {@code at} in the decision envelope: {@link MissionPosition#recordedTime}) for its form (no clock is consulted, FR-026), then the ledger (it must be readable), then the expected tail when one is named, then each
    * move's {@code from_step} against the position held before it. A refusal names the row by its index.
    *
    * @throws UnreadableMissionLedger when the ledger holds a line that is no Mission-level row of the Mission
    */
-  public static Judgement judge(List<LogLine> log, List<Map<String, Object>> rows, String expectedPreviousEventId, String missionId,
-      Instant now) {
+  public static Judgement judge(List<LogLine> log, List<Map<String, Object>> rows, String expectedPreviousEventId, String missionId) {
     for (int index = 0; index < rows.size(); index++) {
       Map<String, Object> row = rows.get(index);
       boolean decision = row.get("event_type") instanceof String type && MissionPosition.DECISION_ENVELOPE_TYPES.contains(type);
-      Optional<Refusal> late = RecordedAt.checkTimestamp(MissionPosition.recordedTime(row), decision, now);
+      Optional<Refusal> late = RecordedAt.checkTimestamp(MissionPosition.recordedTime(row), decision);
       if (late.isPresent()) return refused(late.orElseThrow(), index);
     }
     Optional<MissionPosition> held = held(log, missionId);

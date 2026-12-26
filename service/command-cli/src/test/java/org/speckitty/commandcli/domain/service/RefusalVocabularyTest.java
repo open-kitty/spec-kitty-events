@@ -27,15 +27,17 @@ class RefusalVocabularyTest {
   }
 
   @Test
-  void everyReasonIsOneOfTheContractsLedgerUrnsBoundToTransitionRejected() {
+  void everyReasonIsOneOfTheContractsReasonsBoundToTransitionRejected() {
     List<String> contractReasons = ContractSchemas.constants("WriteRefusalReason");
-    assertThat(Arrays.stream(RefusalReason.values()).map(RefusalReason::urn))
+    assertThat(Arrays.stream(RefusalReason.values()).map(RefusalReason::value))
         .containsExactlyInAnyOrderElementsOf(contractReasons);
     for (RefusalReason reason : RefusalReason.values()) {
       RefusalCode expectedCode = RefusalCode.TRANSITION_REJECTED;
-      assertThat(reason.code()).as(reason.urn()).isEqualTo(expectedCode);
-      RefusalBody refusal = RefusalBody.of(expectedCode, "A fixed detail.").withType(reason.urn());
-      assertThat(ContractSchemas.violations("WriteRefusal", body(refusal.bytes(JSON)))).as(reason.urn()).isEmpty();
+      assertThat(reason.code()).as(reason.value()).isEqualTo(expectedCode);
+      RefusalBody refusal = RefusalBody.of(expectedCode, "A fixed detail.").withReason(reason.value());
+      assertThat(ContractSchemas.violations("WriteRefusal", body(refusal.bytes(JSON)))).as(reason.value()).isEmpty();
+      RefusalBody misplaced = RefusalBody.of(RefusalCode.REQUEST_MALFORMED, "A fixed detail.").withReason(reason.value());
+      assertThat(ContractSchemas.violations("WriteRefusal", body(misplaced.bytes(JSON)))).as("a reason binds the code").isNotEmpty();
     }
   }
 

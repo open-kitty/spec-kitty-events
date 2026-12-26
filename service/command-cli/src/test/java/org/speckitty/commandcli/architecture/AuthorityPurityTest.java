@@ -45,7 +45,9 @@ class AuthorityPurityTest {
   static ArchRule authorityRule(String authorityPackage) {
     return classes().that().resideInAPackage(authorityPackage).should().onlyDependOnClassesThat(
         resideInAnyPackage(authorityPackage,
-            "org.speckitty.commandcli.domain.service..", "org.speckitty.missionstatus.domain.model..")
+            "org.speckitty.commandcli.domain.service..", "org.speckitty.missionstatus.domain.model..",
+            // the at profile (OccurrenceTime) both services share (#436, FR-026): pure, it reads no clock
+            "org.speckitty.missionstatus.domain.wire..")
             .or(allowedjdk()))
         .because("domain.authority is pure: no frameworks, IO, NIO, networking, concurrency or clock");
   }

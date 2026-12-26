@@ -1,21 +1,36 @@
 files:
-  - AnnotationRequest.yaml
+  - ActorRecord.yaml
+  - AssertedAuthority.yaml
+  - Actor.yaml
+  - AdmissionFact.yaml
+  - AnnotationDelta.yaml
+  - AnnotationRow.yaml
+  - AuthorityRecord.yaml
   - BatchDurabilityAck.yaml
+  - ContributionBoundaryFact.yaml
   - DefinitionReference.yaml
   - DurabilityAck.yaml
-  - EventRow.yaml
+  - EventId.yaml
+  - IdempotencyKeyText.yaml
+  - Instant.yaml
+  - LandingFact.yaml
   - MissionId.yaml
   - MissionRow.yaml
   - MissionRowsRequest.yaml
-  - OperationalFactRequest.yaml
+  - OperationalFactPayload.yaml
   - OperationalFactRow.yaml
-  - OperationalFactType.yaml
+  - ProgressionOutcomeFact.yaml
   - RequestContext.yaml
+  - StateName.yaml
   - StatusLogRepairAction.yaml
   - StatusLogRepairAck.yaml
   - StatusLogRepairRequest.yaml
+  - StoredWorkPackageRow.yaml
   - TransitionBatch.yaml
-  - TransitionUnit.yaml
+  - TransitionRow.yaml
+  - TransitionUnitRequest.yaml
+  - VerifiedAuthority.yaml
+  - WorkPackageRow.yaml
   - WpId.yaml
   - WriteRefusal.yaml
   - WriteRefusalCode.yaml

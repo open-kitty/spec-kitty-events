@@ -1,0 +1,60 @@
+title: AnnotationRow
+description: >-
+  An annotation of a work package, as the writer sends it and as it is stored. Closed. It moves no state, and
+  continuity is not checked on it, so a terminal work package can be annotated. policy_metadata and authority
+  are recorded and served as written and project into no slot (FR-003).
+type: object
+additionalProperties: false
+required:
+  - kind
+  - mission_id
+  - wp_id
+  - at
+  - actor
+  - delta
+properties:
+  kind:
+    type: string
+    const: annotation
+    description: The row kind.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  wp_id:
+    $ref: WpId.yaml
+    description: The work package the annotation is about.
+  at:
+    $ref: Instant.yaml
+    description: When the annotated occurrence happened, as the writer asserts it.
+  actor:
+    $ref: Actor.yaml
+    description: Who annotated.
+  delta:
+    $ref: AnnotationDelta.yaml
+    description: What the annotation changes.
+  policy_metadata:
+    type:
+      - object
+      - 'null'
+    x-open: writer-vocabulary
+    description: >-
+      The writer's policy metadata for the annotation (Core's canceled-superseded attestation, for example). It projects into no slot. Open (x-open writer-vocabulary): it holds the writer's own vocabulary, which Events does not
+      interpret; every member is stored and served as sent.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  authority:
+    $ref: AuthorityRecord.yaml
+    description: The authority the annotation was made under (#429). Optional; it projects into no slot.
+examples:
+  - $ref: ../examples/AnnotationRow.note.yaml
+  - $ref: ../examples/AnnotationRow.attestation.yaml
+x-invalid-examples:
+  - $ref: ../examples/AnnotationRow.invalid-event-id.yaml
+  - $ref: ../examples/AnnotationRow.invalid-authority-source.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

@@ -2,24 +2,27 @@ name: Idempotency-Key
 in: header
 required: false
 description: >-
-  Optional. A key the client chooses for this write, so that a retry of it is recognised
-  (spec-kitty-events#418): 1 to 128 of the characters A-Z a-z 0-9 . _ : -, sent once (the name
-  and meaning of draft-ietf-httpapi-idempotency-key-header; the value is the key itself, not a
-  quoted structured-field string). A key names one write in one ledger of the Mission and is
-  scoped to that ledger: the work-package routes write the status ledger and the mission-rows route
-  the Mission's own ledger (spec-kitty-events#402), so a key on one never replays, or is refused as
-  reused by, a write on the other. The service
-  stores it as the idempotency_key of every row the write appends, so the ledger alone recognises a
-  retry, after a restart and in a clone of the storage. A request whose key the ledger already
-  holds is answered with the first write's acknowledgement (201, replayed true, the same eventIds)
-  and appends nothing, when its rows are that write's rows (compared as the service encodes them);
-  otherwise it is IDEMPOTENCY_KEY_REUSED (422) and nothing is written. A key not of the form is
-  REQUEST_MALFORMED. A request without a key is always a new write: retrying it appends its rows
-  again, with new ids. A key is the client's to make unique; the service compares nothing across
-  Missions.
+  Optional. A key the client chooses for one logical write, so that a retry of it records each row exactly
+  once (FR-037): 1 to 128 of the characters A-Z a-z 0-9 . _ : -, sent once (the name and meaning of
+  draft-ietf-httpapi-idempotency-key-header). The service stores it as the idempotency_key of every row the
+  write appends, and recognises a keyed write from the ledger alone, with no side table, so a restart or a
+  clone of the storage changes nothing. A key is scoped to one ledger of the Mission: the work-package routes
+  write the work-package ledger, the mission-rows route the Mission's own ledger. A keyed write is recognised
+  from the ledger. Request equivalence compares the stored rows under the key with the request's rows as JCS;
+  service-minted members never take part. Equal: no append, the first ids. Prefix: the remainder is appended
+  once. Otherwise: 422. So the answer to a retry after a lost response appends nothing and carries the first
+  ids; a retry after a write cut short (the service stopped between a unit's rows) appends only the missing
+  rows, with new ids for them alone, and answers all the ids; the three answers are byte-identical. A
+  completed unit need not be contiguous: a write that landed between the cut and the retry sorts before the
+  completing row in event_id order. Any other request under a key the ledger holds is IDEMPOTENCY_KEY_REUSED
+  (422) and nothing is written. A write without a key is never recognised as a retry: retried after a lost
+  response, it appends its rows again, with new ids. That is the caller's choice; a client that may retry
+  sends a key with every logical write. A key not of the form is REQUEST_MALFORMED. The Mission-level route
+  keeps its own rule until its rows are re-specified: a write whose rows under the key are only a prefix is
+  refused there.
 schema:
   type: string
   pattern: '^[A-Za-z0-9._:-]{1,128}$'
 x-source:
-  path: src/spec_kitty_events/diary.py
-  symbol: IDEMPOTENCY_KEY_PATTERN
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#418'

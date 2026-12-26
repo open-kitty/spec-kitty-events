@@ -2,27 +2,23 @@ post:
   operationId: recordWorkPackageTransition
   summary: Persist one work package transition unit.
   description: >-
-    The service records the unit with the ledger's checks only (see TransitionUnit): a transition row
-    must carry a definition, and the Mission's log must hold no Events 12 row; the rows' form and identity, the transition row's at, and record
-    continuity against the state the record holds for the work package; legality is the CLI's. Every row
-    names the Mission of the path in mission_id (REQUEST_MALFORMED otherwise). The service finds the
-    Mission's ledger by its missionId in the storage it was started with, takes the ledger's own lock,
-    checks that the ledger's rows are this Mission's (MISSION_NOT_FOUND otherwise, as for a row of another
-    Mission in the Mission's own ledger of Mission-level rows, spec-kitty-events#402), then persists the
-    unit's rows in one O_APPEND write of full JSON lines, synced, and answers 201 once they are
-    durable. The first write of a Mission creates its ledger; a first write that is refused creates
-    nothing (spec-kitty-events#418). The service runs no git and commits nothing (spec-kitty-events#404).
-    A refusal writes nothing. A
-    TRANSITION_REJECTED refusal (409, stale_from_lane) means the record moved on since the caller read
-    it: the caller re-reads the record and decides again, and never retries the same row. A complete
-    line of the status log that the status reader cannot read refuses every work-package write
-    (LEDGER_UNPARSEABLE, 409, spec-kitty-events#431): the log needs a fix by hand, and a re-read or retry
-    changes nothing, so a client routes a 409 on its code, never its status. An unterminated last line
-    is a torn tail (500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED); the status-log repair completes or
-    quarantines it. Writes are serialized by the service.
-    The service mints every row's event_id and answers with them; an optional Idempotency-Key
-    makes a retry answer with the first write's acknowledgement instead of appending again
-    (spec-kitty-events#418, see the parameter).
+    Records one transition and, optionally, the annotation that goes with it (a claim, for example;
+    FR-038): the transition row, then an annotation row with the transition's mission_id, wp_id, at and
+    actor, in one O_APPEND write of JCS lines (RFC 8785), synced before the 201. The service checks the
+    request against TransitionUnitRequest (a member a closed form does not declare is REQUEST_MALFORMED),
+    that the transition names the Mission of the path, and continuity: the transition's from_lane must name
+    the state the record holds for its work package, the Mission's work-package ledger folded in event_id
+    order (TRANSITION_REJECTED, reason stale_from_lane, otherwise). Nothing else is judged: which state may
+    follow which, who may move a work package, and its guards are the writer's. The transition's at is the
+    occurrence time the writer asserts: it is never compared with other rows' at or with the service's
+    clock, so a delayed observation is recorded. A complete line of the ledger that is no stored row of it
+    refuses every work-package write (LEDGER_UNPARSEABLE, 409), an unterminated last line is a torn tail
+    (500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED; the status-log repair quarantines it), and a defect of
+    the service is 500 SERVICE_FAULT. The first write of a Mission creates its ledger. The service runs no
+    git. A refusal writes nothing.
+    The service mints every row's event_id and answers with them. An optional Idempotency-Key makes a
+    retry of the same request record each row exactly once (see the parameter); without one, a retry appends
+    the rows again.
   tags:
     - WorkPackages
   parameters:
@@ -34,7 +30,7 @@ post:
     content:
       application/json:
         schema:
-          $ref: ../schemas/TransitionUnit.yaml
+          $ref: ../schemas/TransitionUnitRequest.yaml
   responses:
     '201':
       description: The unit is durable.

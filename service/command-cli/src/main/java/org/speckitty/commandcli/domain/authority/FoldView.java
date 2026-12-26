@@ -1,15 +1,28 @@
 package org.speckitty.commandcli.domain.authority;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
-/** Immutable read view of a folded status log, per work package that has a transition row. */
-public record FoldView(Map<String, WpWriteState> all) {
+/**
+ * Immutable view of a folded work-package ledger: the state held per work package, and the {@code event_id}s shared by lines that are not
+ * JCS-equal (conflicting identities, FR-016), none of which folded.
+ */
+public record FoldView(Map<String, WpWriteState> all, Set<String> conflicts) {
   public FoldView {
     all = Map.copyOf(all);
+    conflicts = Set.copyOf(conflicts);
   }
 
-  /** What the record holds for {@code wpId}; {@link WpWriteState#none()} when it holds no transition row for it. */
+  /** What the record holds for {@code wpId}; {@link WpWriteState#none()} when no transition of it applied. */
   public WpWriteState of(String wpId) {
     return all.getOrDefault(wpId, WpWriteState.none());
+  }
+
+  /** The view after a new transition of {@code wpId} to {@code toLane} applied: it has the greatest event_id, so it folds last. */
+  public FoldView after(String wpId, String toLane) {
+    Map<String, WpWriteState> next = new HashMap<>(all);
+    next.put(wpId, new WpWriteState(toLane));
+    return new FoldView(next, conflicts);
   }
 }

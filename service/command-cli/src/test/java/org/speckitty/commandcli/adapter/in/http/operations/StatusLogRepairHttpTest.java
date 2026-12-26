@@ -53,15 +53,17 @@ class StatusLogRepairHttpTest {
   }
 
   @Test
-  void scenarioTwoAWholeFoldableRowWithoutAnLfIsCompleted() throws Exception {
+  void scenarioTwoAWholeRowWithoutAnLfIsQuarantinedNotCompleted() throws Exception {
+    // section 3.7 (FR-009): a torn tail is a last byte that is not a newline, whatever it holds; a row is appended only by a write
     try (WriteRig rig = WriteRig.start()) {
       String line = WriteRig.expectedClaimLine(ID1);
-      rig.seedLog(PRIOR + line.substring(0, line.length() - 1));
+      String fragment = line.substring(0, line.length() - 1);
+      rig.seedLog(PRIOR + fragment);
 
-      assertAck(rig.repair(), "completed", 0, null, true);
+      assertAck(rig.repair(), "quarantined", fragment.length(), QUARANTINE, true);
 
-      assertThat(rig.logText()).isEqualTo(PRIOR + line);
-      assertThat(Files.exists(rig.quarantine())).as("completing creates no quarantine file").isFalse();
+      assertThat(rig.logText()).isEqualTo(PRIOR);
+      assertThat(Files.readString(rig.quarantine())).isEqualTo(fragment + "\n");
     }
   }
 
@@ -311,24 +313,26 @@ class StatusLogRepairHttpTest {
   }
 
   @Test
-  void scenarioTwelveATornTwoRowUnitKeepsRowOneAndARetryOfTheUnitIsRefused() throws Exception {
+  void scenarioTwelveATornTwoRowUnitKeepsRowOneAndAKeyedRetryCompletesIt() throws Exception {
+    // FR-037 and FR-038: the service stopped between the unit's rows; the torn annotation is quarantined, and the retry of the same
+    // request under the same key appends only the annotation, keeping the transition's first id; an unkeyed retry is a new write
     try (WriteRig rig = WriteRig.start()) {
-      String rowTwo = WriteRig.annotationRow(ID2, "WP01", "second");
-      String unit = WriteRig.unit("WP01", WriteRig.claimRow(ID1) + "," + rowTwo);
-      String encodedTwo = WriteRig.encodedRow(rowTwo);
-      String torn = encodedTwo.substring(0, encodedTwo.length() / 2);
-      rig.seedLog(PRIOR + WriteRig.expectedClaimLine(ID1) + torn);
+      String unit = WriteRig.unitWithAnnotation(WriteRig.claimRow(ID1), "{\"agent\":\"claude\",\"implementer\":\"claude\"}");
+      String keyedTransition = WriteRig.keyed(WriteRig.expectedClaimLine(ID1), "claim-1");
+      String torn = "{\"event_id\":\"01J6XW9KQT7M0YB3N4R5CQZ2F0\",\"idempotency_key\":\"claim-1\",\"row\":{\"actor\"";
+      rig.seedLog(PRIOR + keyedTransition + torn);
 
       assertAck(rig.repair(), "quarantined", torn.length(), QUARANTINE, true);
+      assertThat(rig.logText()).isEqualTo(PRIOR + keyedTransition);
 
-      assertThat(rig.logText()).isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
-      // the kept row one is the record's: a retry of the whole unit no longer continues it (#418: no replay by event_id)
+      RawClient.Reply completed = rig.postKeyed("unit", WriteRig.sent(unit), "claim-1");
+      assertThat(completed.status()).as(completed.text()).isEqualTo(201);
+      assertThat(WriteRig.ackedIds(completed)).hasSize(2).first().isEqualTo(ID1);
+      assertThat(Files.readString(rig.log()).lines()).hasSize(3);
+      RawClient.Reply replay = rig.postKeyed("unit", WriteRig.sent(unit), "claim-1");
+      assertThat(replay.body()).as("the replay answers the completing answer, byte for byte").isEqualTo(completed.body());
+      assertThat(Files.readString(rig.log()).lines()).hasSize(3);
       assertRefusal(rig.post("unit", unit), 409, "TRANSITION_REJECTED");
-      assertThat(rig.logText()).as("the retry changed nothing").isEqualTo(PRIOR + WriteRig.expectedClaimLine(ID1));
-      String reissued = WriteRig.unit("WP01", WriteRig.transitionRow(ID3, "WP01", "claimed", "in_progress", "java-jenny") + ","
-          + WriteRig.annotationRow(ID4, "WP01", "second"));
-      RawClient.Reply fresh = rig.post("unit", reissued);
-      assertThat(fresh.status()).as(fresh.text()).isEqualTo(201);
     }
   }
 

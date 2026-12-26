@@ -6,40 +6,36 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.speckitty.commandcli.application.write.WriteOutcome;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Contract-valid, reflection-free durability acknowledgement serialization. */
+/**
+ * Contract-valid, reflection-free acknowledgements (FR-037): the ids only, so the first answer, a completing answer and a replay are
+ * byte-identical whatever this request appended.
+ */
 class AckBodyTest {
   private static final String ID = "01J6XW9KQT7M0YB3N4R5CQZ2EY";
+  private static final String NEXT = "01J6XW9KQT7M0YB3N4R5CQZ2EZ";
   private final JsonMapper mapper = JsonMapper.builder().build();
 
   @Test
-  void durabilityAckValidatesAndKeepsStatusCommitNull() throws Exception {
-    WriteOutcome.Acked outcome = new WriteOutcome.Acked(List.of(new WriteOutcome.UnitAck(List.of(ID), 1, false)), false, 1);
-    byte[] bytes = AckBody.bytes(outcome, mapper);
-    String json = new String(bytes, StandardCharsets.UTF_8);
-    assertThat(ContractSchemas.violations("DurabilityAck", json)).isEmpty();
-    JsonNode body = mapper.readTree(json);
-    assertThat(body.required("eventIds").get(0).asString()).isEqualTo(ID);
-    assertThat(body.required("appendedLines").asInt()).isOne();
-    assertThat(body.required("fsynced").asBoolean()).isTrue();
-    assertThat(body.required("replayed").asBoolean()).isFalse();
-    assertThat(body.has("statusCommit")).as("the service commits nothing (#404)").isFalse();
-    assertThat(json).endsWith("\n");
+  void aUnitIsAcknowledgedWithItsIdsAlone() {
+    String first = text(new WriteOutcome.Acked(List.of(new WriteOutcome.UnitAck(List.of(ID, NEXT))), false, 2));
+    String completing = text(new WriteOutcome.Acked(List.of(new WriteOutcome.UnitAck(List.of(ID, NEXT))), false, 1));
+    String replay = text(new WriteOutcome.Acked(List.of(new WriteOutcome.UnitAck(List.of(ID, NEXT))), false, 0));
+
+    assertThat(ContractSchemas.violations("DurabilityAck", first)).isEmpty();
+    assertThat(first).isEqualTo("{\"eventIds\":[\"" + ID + "\",\"" + NEXT + "\"]}\n").isEqualTo(completing).isEqualTo(replay);
   }
 
   @Test
-  void batchAckValidatesForNewAndFullyReplayedUnits() throws Exception {
-    for (boolean replayed : List.of(false, true)) {
-      WriteOutcome.Acked outcome = new WriteOutcome.Acked(
-          List.of(new WriteOutcome.UnitAck(List.of(ID), replayed ? 0 : 1, replayed)), true, replayed ? 0 : 1);
-      String json = new String(AckBody.bytes(outcome, mapper), StandardCharsets.UTF_8);
-      assertThat(ContractSchemas.violations("BatchDurabilityAck", json)).isEmpty();
-      JsonNode body = mapper.readTree(json);
-      assertThat(body.required("fsyncs").asInt()).isEqualTo(replayed ? 0 : 1);
-      assertThat(body.required("units").get(0).required("replayed").asBoolean()).isEqualTo(replayed);
-      assertThat(body.required("units").get(0).has("statusCommit")).isFalse();
-    }
+  void aBatchIsAcknowledgedUnitByUnit() {
+    String json = text(new WriteOutcome.Acked(List.of(new WriteOutcome.UnitAck(List.of(ID)), new WriteOutcome.UnitAck(List.of(NEXT))), true, 2));
+
+    assertThat(ContractSchemas.violations("BatchDurabilityAck", json)).isEmpty();
+    assertThat(json).isEqualTo("{\"units\":[{\"eventIds\":[\"" + ID + "\"]},{\"eventIds\":[\"" + NEXT + "\"]}]}\n");
+  }
+
+  private String text(WriteOutcome.Acked ack) {
+    return new String(AckBody.bytes(ack, mapper), StandardCharsets.UTF_8);
   }
 }

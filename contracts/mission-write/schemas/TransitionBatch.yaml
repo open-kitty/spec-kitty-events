@@ -1,10 +1,9 @@
 title: TransitionBatch
 description: >-
-  Several transition units persisted in one write and one fsync. A refusal, or a failed write the service
-  rolls back, writes nothing; but a crash during the write can leave the batch's leading complete rows in the
-  ledger, once the torn tail is repaired, and a retry under the same Idempotency-Key is then refused with a
-  detail that says only the first rows are recorded (IDEMPOTENCY_KEY_REUSED). Every row of every unit names the Mission of the request path in mission_id, or the batch is malformed (REQUEST_MALFORMED, its instance naming the unit), so a batch is one append to one Mission's ledger. A refusal of any
-  unit refuses the batch and writes nothing.
+  Several transition units persisted in one write and one fsync, in order. A refusal of any unit refuses the
+  batch and writes nothing; a refused unit is named in the refusal's instance as #/units/<index>. Every
+  transition names the Mission of the request path, so a batch is one append to one Mission's ledger. Under
+  an Idempotency-Key the whole batch is one write: a retry is decided from the ledger as for one unit.
 type: object
 additionalProperties: false
 required:
@@ -15,10 +14,13 @@ properties:
     minItems: 1
     maxItems: 64
     items:
-      $ref: TransitionUnit.yaml
+      $ref: TransitionUnitRequest.yaml
     description: The units, in the order they are written.
     x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: TransitionBatch.units
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
 examples:
   - $ref: ../examples/TransitionBatch.two-units.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

@@ -13,7 +13,6 @@ import org.speckitty.commandcli.application.write.WriteTurn;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
-import org.speckitty.commandcli.domain.authority.Events12Log;
 import org.speckitty.commandcli.domain.authority.LedgerIdentity;
 import org.speckitty.commandcli.domain.authority.LogLine;
 import org.speckitty.commandcli.domain.authority.MissionContinuity;
@@ -27,13 +26,15 @@ import org.speckitty.commandcli.domain.service.RefusalCode;
  * either of its ledgers, Operator ruling of 26 December 2026, "Write routes too"), takes the same in-process turn and the same Mission lock under the same budget, lets the log store repair the tail,
  * and reports what was done and whether the log it left reads and folds as the next write would.
  *
- * <p>The tail is completed only when the fragment is exactly one status row that folds after the log's prefix, with an {@code event_id}
- * no earlier row has; any other fragment is quarantined, so a repair never leaves the log LF-terminated but unfoldable. For the Mission's
- * own ledger the same holds with the Mission ledger's reading in place of the fold: the fragment must be one Mission-level row of the
- * Mission and the prefix followed by it must give the Mission's position ({@link MissionContinuity#held}, the rule both services read that
- * ledger by); the quarantine file is {@code mission.events.jsonl.torn}. A complete line that is no row of the Mission is not repaired: it is
- * reported ({@code readableAfterRepair} false) and corrected by hand. Everything the
- * repair does after the store has acted (the readability check) is reported, never refused: a repair already done is not a 500.
+ * <p>The work-package ledger is repaired by the rule of section 3.7 of #436's design (FR-009), with no Python rule: a torn tail is a last
+ * byte that is not a newline; under the ledger's lock, waited for under the 10 s write budget, the bytes after the last newline are
+ * quarantined to {@code <ledger>.torn}, the ledger is truncated to its last newline and synced, and the repair is acknowledged. The tail is
+ * never completed: a row is appended only by a write, which a keyed retry repeats exactly once (FR-037). The Mission's own ledger keeps its
+ * completion until #436's WP08 re-specifies its rows: the fragment is completed only when it is one Mission-level row of the Mission and the
+ * prefix followed by it gives the Mission's position ({@link MissionContinuity#held}); the quarantine file is
+ * {@code mission.events.jsonl.torn}. A complete line that is no row of its ledger is not repaired: it is reported
+ * ({@code readableAfterRepair} false) and corrected by hand. Everything the repair does after the store has acted (the readability check)
+ * is reported, never refused: a repair already done is not a 500.
  */
 public final class StatusLogRepairService {
   private static final System.Logger LOG = System.getLogger(StatusLogRepairService.class.getName());
@@ -136,11 +137,7 @@ public final class StatusLogRepairService {
     if (holdsAnotherMission(session.storedBytes(), missionId)) {
       return new RepairOutcome.Refused(RefusalCode.MISSION_NOT_FOUND, LedgerIdentity.DETAIL);
     }
-    // an Events 12 log is not one this service reads, so it does not repair it either: service-v0.1.0-rc.5 does
-    if (holdsEvents12Rows(session.storedBytes())) {
-      return new RepairOutcome.Refused(RefusalCode.EVENTS_12_LOG, Events12Log.DETAIL);
-    }
-    StatusLog.RepairResult result = session.repairTail(this::isCompleteRow);
+    StatusLog.RepairResult result = session.repairTail((prefix, fragment) -> false);
     return new RepairOutcome.Repaired(result.action(), result.movedBytes(), readable(result));
   }
 
@@ -212,40 +209,12 @@ public final class StatusLogRepairService {
     }
   }
 
-  /** Whether the stored log holds a row written for Events 12; a log the codec cannot decode is left to the repair, which keeps every byte. */
-  private boolean holdsEvents12Rows(byte[] stored) {
-    try {
-      return WriteFold.holdsEvents12Rows(codec.decode(stored).values());
-    } catch (RuntimeException undecodable) {
-      return false;
-    }
-  }
-
   /** Whether the log the repair left reads and folds as the next write would; any failure of the check is {@code false}, never an error. */
   private boolean readable(StatusLog.RepairResult result) {
-    if (result.action() == StatusLog.RepairResult.Action.COMPLETED) return true;
     try {
       WriteFold.fold(codec.decode(result.bytesAfter()).values());
       return true;
     } catch (RuntimeException unreadable) {
-      return false;
-    }
-  }
-
-  /**
-   * True iff {@code fragment} plus a LF decodes to exactly one status row, the {@code prefix} decodes, no row of the prefix has the
-   * row's {@code event_id}, and the prefix followed by the row folds. False on any doubt, including any exception.
-   */
-  boolean isCompleteRow(byte[] prefix, byte[] fragment) {
-    try {
-      LogLine.Value row = singleRow(fragment);
-      if (row == null) return false;
-      List<LogLine> lines = new ArrayList<>(codec.decode(prefix).values());
-      if (repeatsAnEventId(lines, row)) return false;
-      lines.add(row);
-      WriteFold.fold(lines);
-      return true;
-    } catch (RuntimeException unfit) {
       return false;
     }
   }

@@ -1,5 +1,5 @@
 {
-  "about": "Torn-tail repair goldens: glossary.events._repair_torn_tail (Python) and TornTailRepair (Java) must both turn each ledger into expected_ledger and the quarantine file <ledger>.torn into expected_torn (null: no quarantine file). Bytes are hex segments, each repeated `repeat` times. Written by `uv run --frozen python -m tests.glossary.test_torn_tail_repair_goldens` from live Python; tests/glossary/test_torn_tail_repair_goldens.py fails when this file differs from what Python produces.",
+  "about": "Torn-tail repair goldens of the status-log repair (FR-009, section 3.7 of #436): the write service turns each ledger into expected_ledger and the quarantine file <ledger>.torn into expected_torn (null: no quarantine file), quarantining the bytes after the last newline, followed by a newline. Java test cases of the rule (StatusLogRepairGoldenTest), with no comparison to another implementation. Bytes are hex segments, each repeated `repeat` times.",
   "cases": [
     {
       "name": "whole-ledger",

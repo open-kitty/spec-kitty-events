@@ -12,8 +12,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.WriteTurn;
@@ -30,73 +28,26 @@ class StatusLogRepairServiceTest {
   private static final String PRIOR = row("00000000000000000000000001", null, "planned") + "\n";
   private static final String NEXT = row("00000000000000000000000002", "planned", "claimed");
 
-  private static final String ENCODED_DEFINITION = "\"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, ";
-
+  /** A stored transition line of WP01 (#436, FR-006), without its newline. */
   private static String row(String id, String from, String to) {
-    return "{\"actor\": \"java-jenny\", \"at\": \"2026-11-07T09:00:00+00:00\", \"definition\": {\"definition_ref\": \"kitty-specs/x/\", \"lifecycle_id\": \"research-inquiry\", \"revision\": \"1\"}, \"event_id\": \"" + id + "\", \"evidence\": null, "
-        + "\"execution_mode\": \"direct_repo\", \"force\": false, \"from_lane\": " + (from == null ? "null" : "\"" + from + "\"") + ", \"policy_metadata\": null, "
-        + "\"reason\": null, \"review_ref\": null, \"to_lane\": \"" + to + "\", \"wp_id\": \"WP01\"}";
-  }
-
-  private static String numericId(String row, String id) {
-    return row.replace("\"event_id\": \"x\"", "\"event_id\": " + id);
+    java.util.Map<String, Object> transition = new java.util.LinkedHashMap<>(
+        org.speckitty.commandcli.domain.authority.Lines.transition("WP01", from, to));
+    transition.put("mission_id", "01J6XW9KQT7M0YB3N4R5CQZ2EX");
+    return new String(new EventLogRowCodec().encodeStored(id, null, transition), StandardCharsets.UTF_8).strip();
   }
 
   private static byte[] bytes(String text) {
     return text.getBytes(StandardCharsets.UTF_8);
   }
 
-  static List<Arguments> decisions() {
-    String unknownKind = "{\"event_id\": \"00000000000000000000000009\", \"kind\": \"unknown\"}\n";
-    return List.of(
-        Arguments.of("a whole foldable row", PRIOR, NEXT, true),
-        Arguments.of("a whole genesis row on an empty log", "", row("00000000000000000000000001", null, "planned"), true),
-        Arguments.of("a row with an event_id an earlier row has", PRIOR, row("00000000000000000000000001", "planned", "claimed"), false),
-        Arguments.of("a row with a numeric event_id, which an Events 13 log cannot hold", PRIOR,
-            numericId(row("x", "planned", "claimed"), "2"), false),
-        Arguments.of("a row after an Events 12 prefix", PRIOR.replace(ENCODED_DEFINITION, ""), NEXT, false),
-        Arguments.of("a row the fold rejects in context", PRIOR, "{\"event_id\": \"00000000000000000000000003\", \"kind\": \"unknown\"}", false),
-        Arguments.of("a whole row after an unreducible prefix", PRIOR + unknownKind, NEXT, false),
-        Arguments.of("a prefix that does not decode", PRIOR + "{bad\n", NEXT, false),
-        Arguments.of("a mid-JSON fragment", PRIOR, "{\"event_id\": \"0000000000000", false),
-        Arguments.of("an empty object", PRIOR, "{}", false),
-        Arguments.of("an array", PRIOR, "[" + NEXT + "]", false),
-        Arguments.of("a scalar", PRIOR, "42", false),
-        Arguments.of("two concatenated objects", PRIOR, NEXT + NEXT.replace("0002", "0003"), false),
-        Arguments.of("trailing bytes after one object", PRIOR, NEXT + " x", false),
-        Arguments.of("a blank fragment", PRIOR, "   ", false),
-        Arguments.of("a fragment with a raw line separator", PRIOR, NEXT.replace("java-jenny", "java jenny"), false));
-  }
-
-  @ParameterizedTest(name = "{0} is complete: {3}")
-  @MethodSource("decisions")
-  void aFragmentIsCompleteOnlyWhenItIsOneRowThatFoldsAfterThePrefix(String name, String prefix, String fragment, boolean complete) {
-    assertThat(new Rig().service().isCompleteRow(bytes(prefix), bytes(fragment))).isEqualTo(complete);
-  }
-
   @Test
-  void aFragmentOfInvalidUtf8IsNotAComplete() {
-    byte[] fragment = bytes(NEXT.replace("java-jenny", "java-jennyé"));
-    fragment[fragment.length - 3] = (byte) 0xff;
-
-    assertThat(new Rig().service().isCompleteRow(bytes(PRIOR), fragment)).isFalse();
-  }
-
-  @Test
-  void aCodecThatThrowsMakesTheFragmentIncompleteNotAnError() {
+  void aWorkPackageLedgersTornTailIsQuarantinedNeverCompleted() {
     Rig rig = new Rig();
-    rig.codec = new ThrowingCodec();
+    rig.result = new StatusLog.RepairResult(StatusLog.RepairResult.Action.QUARANTINED, 12, bytes(PRIOR));
 
-    assertThat(rig.service().isCompleteRow(bytes(PRIOR), bytes(NEXT))).isFalse();
-  }
+    rig.service().repair(REF.missionId(), CONTEXT);
 
-  @Test
-  void aCompletedRepairIsReadableByConstructionWithoutLookingAtTheBytes() {
-    Rig rig = new Rig();
-    rig.result = new StatusLog.RepairResult(StatusLog.RepairResult.Action.COMPLETED, 0, bytes("{bad\n"));
-
-    assertThat(rig.service().repair(REF.missionId(), CONTEXT))
-        .isEqualTo(new RepairOutcome.Repaired(StatusLog.RepairResult.Action.COMPLETED, 0, true));
+    assertThat(rig.log.completesWholeRow).as("section 3.7: a row is appended only by a write, never by a repair").isFalse();
   }
 
   @Test
@@ -113,7 +64,7 @@ class StatusLogRepairServiceTest {
 
   @Test
   void anUnreducibleOrUndecodableLogAfterTheRepairIsReportedNotRefused() {
-    for (String left : List.of(PRIOR + "{\"event_id\": \"00000000000000000000000009\", \"kind\": \"unknown\"}\n", "{bad\n")) {
+    for (String left : List.of(PRIOR + "{\"event_id\": \"00000000000000000000000009\", \"wp_id\": \"WP01\"}\n", "{bad\n")) {
       Rig rig = new Rig();
       rig.result = new StatusLog.RepairResult(StatusLog.RepairResult.Action.QUARANTINED, 3, bytes(left));
 
@@ -299,7 +250,7 @@ class StatusLogRepairServiceTest {
   @Test
   void aLogHoldingRowsOfAnotherMissionIsNotRepaired() {
     Rig rig = new Rig();
-    rig.log.stored = ("{\"event_id\": \"00000000000000000000000001\", \"mission_id\": \"01J6XW9KQT7M0YB3N4R5CQZ2Z9\", \"wp_id\": \"WP01\"}\n{\"torn")
+    rig.log.stored = (PRIOR.replace("01J6XW9KQT7M0YB3N4R5CQZ2EX", "01J6XW9KQT7M0YB3N4R5CQZ2Z9") + "{\"torn")
         .getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
     RepairOutcome outcome = rig.service().repair(REF.missionId(), CONTEXT);
@@ -338,6 +289,7 @@ class StatusLogRepairServiceTest {
     int calls;
     long deadline;
     boolean checked;
+    boolean completesWholeRow;
     byte[] stored = new byte[0];
     boolean turnHeldInside;
     LockResult<?> outcome;
@@ -371,6 +323,7 @@ class StatusLogRepairServiceTest {
         @Override public void appendAndSync(byte[] bytes) { throw new AssertionError("a repair never appends"); }
         @Override public RepairResult repairTail(TailCheck check) {
           checked = check != null;
+          completesWholeRow = check.isCompleteRow(bytes(PRIOR), bytes(NEXT));
           return rig.result;
         }
       }));
@@ -378,7 +331,8 @@ class StatusLogRepairServiceTest {
   }
 
   private static final class ThrowingCodec implements RowCodec {
-    @Override public String refusal(java.util.Map<String, Object> row) { throw new IllegalStateException("codec"); }
+    @Override public byte[] encodeStored(String id, String key, java.util.Map<String, Object> row) { throw new IllegalStateException("codec"); }
+    @Override public byte[] canonical(java.util.Map<String, Object> row) { throw new IllegalStateException("codec"); }
     @Override public byte[] encodeLine(java.util.Map<String, Object> row) { throw new IllegalStateException("codec"); }
     @Override public DecodedLog decode(byte[] log) { throw new IllegalStateException("codec"); }
   }

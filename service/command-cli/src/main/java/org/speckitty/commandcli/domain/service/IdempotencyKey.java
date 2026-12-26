@@ -13,9 +13,4 @@ public final class IdempotencyKey {
   public static final Pattern FORM = Pattern.compile("[A-Za-z0-9._:-]{1,128}");
 
   private IdempotencyKey() {}
-
-  /** Whether {@code value} is a key of the published form. */
-  public static boolean valid(Object value) {
-    return value instanceof String text && FORM.matcher(text).matches();
-  }
 }

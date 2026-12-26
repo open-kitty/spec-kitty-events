@@ -40,10 +40,11 @@ dependencies {
     // The launcher contract both services run under (spec-kitty-events#434).
     implementation(project(":service-launcher"))
     implementation(libs.spring.boot.starter.web)
+    // The request schemas are the contract's own YAML files (WriteSchemas), validated with networknt (FR-007, T019).
     implementation(libs.snakeyaml)
+    implementation(libs.json.schema.validator)
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.archunit.junit5)
-    testImplementation(libs.json.schema.validator)
     testImplementation(testFixtures(project(":event-log")))
     // The JCS conformance data and checks (WireInImageTest runs them in the native test image too).
     testImplementation(testFixtures(project(":domain-model")))
@@ -75,7 +76,16 @@ dependencies {
 // them (MissionRowForm). processResources copies them unchanged; `from` makes them task inputs.
 val missionRowForms: Directory = rootProject.layout.projectDirectory.dir("src/spec_kitty_events/producer_contract/composed/legacy")
 
+// The request schemas of contracts/mission-write and the shared pieces they reach, copied unchanged: WriteSchemas inlines and compiles
+// them (FR-007). `from` makes them task inputs; the copy keeps their relative paths, so their $refs resolve on the class path.
+val contractDirectory: Directory = rootProject.layout.projectDirectory.dir("contracts")
+
 tasks.processResources {
+    from(contractDirectory) {
+        include("mission-write/schemas/*.yaml", "_shared/schemas/*.yaml")
+        exclude("**/_index.yaml")
+        into("contracts")
+    }
     from(missionRowForms) {
         include("mission.*.v2.legacy.schema.json", "run.*.v2.legacy.schema.json", "wp.created.v2.legacy.schema.json",
             "wp.reviewer.selfapproved.v2.legacy.schema.json", "decision.*.v2.legacy.schema.json")
