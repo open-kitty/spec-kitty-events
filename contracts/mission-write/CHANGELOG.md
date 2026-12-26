@@ -3,7 +3,15 @@
 All notable changes to the `mission-write` contract are recorded here, newest first. The module
 version is the `info.version` of `openapi.yaml`.
 
-## 1.0.2-SNAPSHOT
+## 13.0.0-SNAPSHOT
+
+### Full lockstep: the module carries the release version (#436)
+
+**Breaking for a version reader.** The module's `info.version` moves from `1.0.2-SNAPSHOT` to `13.0.0-SNAPSHOT`: every
+contract module now carries exactly the release version (`13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then
+`13.0.0`; Operator ruling "Full lockstep", [`../versioning-and-compatibility.md`](../versioning-and-compatibility.md)).
+The per-module `1.0.Z` line is closed, and the entries below, recorded under `1.0.2-SNAPSHOT`, which was never released,
+are part of `13.0.0`. The generated Python client's version moves with it (`13.0.0.dev0`). No schema changes.
 
 ### `LAUNCHER.md`: the endpoint file names its contract and storage (#434)
 

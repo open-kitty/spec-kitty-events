@@ -21,6 +21,11 @@ operation's response keys itself (``response-key-added``). ``additionalPropertie
 ``response-schema-closed`` guards it. A request-side optional
 addition (a new optional parameter or request property) stays non-breaking.
 
+This is the *adds only in a major* rule of ``contracts/versioning-and-compatibility.md`` (Operator ruling of 26 December 2026,
+spec-kitty-events#436 FR-039 and FR-052): the generated clients refuse an unknown member of a closed response, so a member added
+to a served closed form waits for a major release. A member added inside a declared open object is the one exception the rule
+names; this check does not tell such an object apart yet, so it reports that addition as breaking too.
+
 Failure codes (exit 1), printed as ``CONTRACT-CHECK breaking_check: <CODE>: <module>: <detail>``:
 
 * ``BREAKING_WITHOUT_MAJOR``: a breaking change while ``info.version`` did not move its major version up.
@@ -29,14 +34,16 @@ Failure codes (exit 1), printed as ``CONTRACT-CHECK breaking_check: <CODE>: <mod
   unreleased ``-SNAPSHOT`` (only possible with ``--baseline-root``) is work in progress, so a change inside it is not reported.
 * ``NO_BASELINE_NOT_INITIAL``: there is no release tag and ``info.version`` is not the initial version, or the
   module CHANGELOG has no entry for it.
+* ``VERSION_NOT_LOCKSTEP``: a module under ``--root`` carries another ``info.version`` than the release version (full
+  lockstep, ``contracts/versioning-and-compatibility.md``; spec-kitty-events#436, FR-052): ``--release-version`` when given,
+  else the one version every module must share. Every module under the root is held to it, whichever ``--module`` is named.
 * ``RESOLVE_FAILED``: the resolver refused the candidate module.
 
-*First release.* With no release tag the allowed state is a version on the initial line ``1.0.Z`` (``1.0.0``, or a later
-patch), a release candidate ``1.0.Z-rc.N`` (``N`` a positive integer without leading zeros), or the snapshot
-``1.0.Z-SNAPSHOT``, together with a heading of the same version in the module CHANGELOG. A version that shipped inside a
-``service-v*`` pre-release is not rewritten: a change before the first final release opens the next patch snapshot (operator
-ruling of 2026-11-06, open-kitty/spec-kitty#7284). Service pre-releases ship ``1.0.Z-rc.N`` contracts (Operator decision of
-2026-12-25, #388). It prints
+*First release.* With no release tag the allowed state is a version on the initial line ``13.0.Z``, the first release of the
+contracts in full lockstep with the release (``13.0.0``, or a later patch), a release candidate ``13.0.Z-rc.N`` (``N`` a positive
+integer without leading zeros), or the snapshot ``13.0.Z-SNAPSHOT``, together with a heading of the same version in the module
+CHANGELOG (spec-kitty-events#436: every module carries exactly the release version, ``13.0.0-SNAPSHOT`` on ``main``). The
+``1.0.Z`` line the modules carried before is closed. It prints
 ``NO_BASELINE_INITIAL_VERSION`` loudly (and writes the job summary), exits 0, and is counted as ``no_baseline_initial`` in the ``counts:`` line; it is never silent.
 
 *Snapshots.* An unreleased version carries ``-SNAPSHOT`` (``1.0.0-SNAPSHOT``): the work in progress of ``1.0.0``, below it and
@@ -92,13 +99,15 @@ import contract_resolver
 from release_check import (
     SNAPSHOT_SUFFIX,
     is_snapshot,
+    off_lockstep,
 )  # one definition of a snapshot for the baseline and the release rules
 
 CHECK_NAME = "breaking_check"
-#: The line a module stays on until its first final release: 1.0.Z, its release candidates 1.0.Z-rc.N (N a positive
-#: integer without leading zeros, as python-client-wheel.py's PEP 440 rule reads it) and the snapshot 1.0.Z-SNAPSHOT.
-INITIAL_LINE = "1.0"
-_INITIAL_LINE_RE = re.compile(r"^1\.0\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*|-SNAPSHOT)?$")
+#: The line a module stays on until its first final release: the release line 13.0.Z (full lockstep, #436), its release
+#: candidates 13.0.Z-rc.N (N a positive integer without leading zeros, as python-client-wheel.py's PEP 440 rule reads it) and
+#: the snapshot 13.0.Z-SNAPSHOT.
+INITIAL_LINE = "13.0"
+_INITIAL_LINE_RE = re.compile(r"^13\.0\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*|-SNAPSHOT)?$")
 DEFAULT_REF = "HEAD"
 SEMVER = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$"
@@ -145,7 +154,7 @@ Which = Callable[[str], str | None]
 
 
 def is_initial_line(version: str) -> bool:
-    """True for ``1.0.Z``, ``1.0.Z-rc.N`` or ``1.0.Z-SNAPSHOT``: the versions allowed while no release tag exists."""
+    """True for ``13.0.Z``, ``13.0.Z-rc.N`` or ``13.0.Z-SNAPSHOT``: the versions allowed while no release tag exists."""
     return _INITIAL_LINE_RE.fullmatch(version) is not None
 
 
@@ -751,7 +760,7 @@ class Checker:
             report.notes.append(line)
             report.summary.append(
                 f"### {module}: NO_BASELINE_INITIAL_VERSION\n\n"
-                f"No `contract-{module}-v*` tag exists. Version `{version}` is on the initial line (1.0.Z, a release candidate "
+                f"No `contract-{module}-v*` tag exists. Version `{version}` is on the initial line ({INITIAL_LINE}.Z, a release candidate "
                 "or its snapshot) and "
                 "the CHANGELOG has its entry: first release, nothing compared.\n"
             )
@@ -936,6 +945,11 @@ def run(
         help="the commit being checked; only release tags reachable from it can be the baseline (default: HEAD)",
     )
     parser.add_argument(
+        "--release-version",
+        default=None,
+        help="the release version every module must carry (full lockstep); without it the modules must share one",
+    )
+    parser.add_argument(
         "--summary",
         type=Path,
         default=None,
@@ -948,9 +962,8 @@ def run(
         out((report or Report()).counts_line())
         return 2
 
-    modules, _ = bundle.discover_modules(args.root)
-    if args.module:
-        modules = [module for module in modules if module.name in args.module]
+    every_module, _ = bundle.discover_modules(args.root)
+    modules = [module for module in every_module if module.name in args.module] if args.module else every_module
     if not modules:
         return blocked(
             CannotRun(
@@ -967,6 +980,10 @@ def run(
             checker.report.modules = len(modules)
             for module_dir in modules:
                 checker.check_module(module_dir)
+            # Full lockstep (FR-052): every module under the root carries exactly the release version.
+            detail = off_lockstep(every_module, args.release_version)
+            if detail is not None:
+                checker.report.findings.append(finding("VERSION_NOT_LOCKSTEP", str(args.root), detail))
         except CannotRun as error:
             return blocked(error, checker.report if checker else None)
         report = checker.report

@@ -30,7 +30,7 @@ contract, that root file governs.
   reducing, and loading JSON Schemas and conformance fixtures.
 - [Lane vocabulary](/api/lane-vocabulary/) — open state names under a definition, the
   Events 12 refusal, and the removed `Lane` enum.
-- [Versioning & compatibility](/api/versioning-and-compatibility/) — the two version numbers,
+- [Versioning & compatibility](/api/versioning-and-compatibility/) — the one lockstep contract version,
   what makes a change major, and the artifacts a bump must ship.
 - [Ledger write contract](/api/ledger-write-contract/) — `persistence.append_event`, the
   fail-closed, fixture-pinned append to a local JSONL ledger, unclocked envelopes, and

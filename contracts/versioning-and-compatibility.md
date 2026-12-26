@@ -8,20 +8,31 @@
 > `4.x → 5.0.0` bump specifically. **This document governs**; that one records
 > one application of it.
 
-## Two version numbers, deliberately distinct
+## One version: full lockstep
 
-| Axis | Where it lives | Current |
-|---|---|---|
-| **Package version** | `pyproject.toml` `[project].version`, `spec_kitty_events.__version__` | see [COMPATIBILITY.md](../COMPATIBILITY.md) |
-| **On-wire envelope schema version** | `Event.schema_version` (its default) | `3.0.0` |
+Every contract module under `contracts/` carries exactly the
+release version as its `info.version`: `13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then `13.0.0`, and so on
+(Operator ruling "Full lockstep", wayfinder `612f2bf`; spec-kitty-events#436, FR-052). There is no per-module semantic
+version and no second version number beside it: the modules, the generated Python clients built from them (the PEP 440
+form of the same version) and the services that serve them move together, and each module's `CHANGELOG.md` has a
+heading for that version. `contracts/tools/breaking_check.py` and `contracts/tools/release_check.py` refuse a module on
+another version (`VERSION_NOT_LOCKSTEP`).
 
-These move independently and conflating them is the most common misreading of
-this package. A major **package** bump signals a contract-behaviour change for
-at least one role. It does **not** imply a wire-format change, and producers
-must keep emitting `schema_version="3.0.0"` regardless of the package major.
+A breaking change to any module therefore needs a major release, and a release carries every module at its version
+whether the module changed or not.
 
-Both `5.0.0` and `6.0.0` were major package bumps that intentionally left the
-envelope at `3.0.0`.
+## Adds only in a major
+
+The generated clients are strict: they refuse an unknown member of a closed response form rather than drop it
+(spec-kitty-events#436, FR-036 and FR-039). So **a member added to a served closed form is a breaking change and waits
+for a major release**, unless it goes into a declared open object (`x-open: writer-vocabulary`), whose members a client
+keeps. By the same client behaviour, a value added to a closed enum breaks older clients too, unless the enum is open
+(`x-enum-open: true`). Within 13.x, no member is added to a served closed form (Operator ruling of 26 December 2026,
+"Adds only in a major"). `breaking_check.py` reports such an addition as breaking (`BREAKING_WITHOUT_MAJOR` unless the
+major moved).
+
+The rule assumes that Core installs the generated clients and the services at the same version (lockstep 13.x). Core's
+`>=13,<14` pin does not by itself make an older client safe against a newer service's additions.
 
 ## What requires a major package bump
 
