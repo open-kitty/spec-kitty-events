@@ -98,3 +98,7 @@ uv run pytest tests -k "docs or compatibility" --no-cov -q
 ## Risks
 
 - Documenting intentions rather than what was built: check each statement against the branch's code.
+
+## Revision 2 (Operator, 26 Dec): binding corrections
+
+Apply spec.md "Revision 2" rows R2-1. They override this prompt wherever the two conflict. The verbatim steer is in `research/operator-steer-revision-2.md`.

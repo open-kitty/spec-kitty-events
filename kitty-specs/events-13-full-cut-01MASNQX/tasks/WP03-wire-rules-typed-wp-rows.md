@@ -236,3 +236,7 @@ uv run pytest tests/scenarios --no-cov -q
   working) and hand over with the remaining checkpoints listed.
 - Template fragility of `_missing_` and absent/`null` (mission-plan Risk 2): `check.sh` covers both.
 - The read decoder lagging the write form: Checkpoint F lands in this WP, never later.
+
+## Revision 2 (Operator, 26 Dec): binding corrections
+
+Apply spec.md "Revision 2" rows R2-2, R2-4, R2-5, R2-6, R2-8. They override this prompt wherever the two conflict. The verbatim steer is in `research/operator-steer-revision-2.md`.

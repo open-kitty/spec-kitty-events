@@ -172,3 +172,7 @@ uv run pytest --pyargs spec_kitty_events.conformance && make test-fast
 
 - Perf: one fold doing more per line; measure before touching a ceiling (ADR 2026-10-05-2).
 - Goldens that pin incidental structure: keep only goldens that pin an F-rule or a refusal Core relies on.
+
+## Revision 2 (Operator, 26 Dec): binding corrections
+
+Apply spec.md "Revision 2" rows R2-3, R2-6, R2-8. They override this prompt wherever the two conflict. The verbatim steer is in `research/operator-steer-revision-2.md`.

@@ -126,3 +126,7 @@ Record what was not exercised. Delete the spike branch only after the note is co
 
 - A green round-trip that hides a lossy `oneOf` match: compare serialised bytes, not object equality.
 - Native reflection configuration that works only for the tested classes: list how WP03 generates it.
+
+## Revision 2 (Operator, 26 Dec): binding corrections
+
+Apply spec.md "Revision 2" rows R2-2, R2-5, R2-6, R2-7, R2-8. They override this prompt wherever the two conflict. The verbatim steer is in `research/operator-steer-revision-2.md`.

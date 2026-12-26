@@ -132,3 +132,7 @@ uv run pytest --pyargs spec_kitty_events.conformance && make test-fast
 
 - The Python client and a 32-way `oneOf` (mission-plan Risk 1): WP01's fallback applies.
 - Hand-written payloads drifting from Core's writers: the examples come from the 29 legacy payloads.
+
+## Revision 2 (Operator, 26 Dec): binding corrections
+
+Apply spec.md "Revision 2" rows R2-2, R2-5, R2-6. They override this prompt wherever the two conflict. The verbatim steer is in `research/operator-steer-revision-2.md`.
