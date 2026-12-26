@@ -128,7 +128,7 @@ Two performers advance the same Mission concurrently.
 | FR-005 | Optional expected-tail precondition: a request may name the expected previous `event_id`, and a mismatch is refused with `409`. | Proposed | [build] | no |
 | FR-006 | `event_id`s are minted by the service and returned in the ack (#418). An optional idempotency key makes a retry return the original ack. This Mission uses #418's mechanism and does not build its own. | Proposed | [build, on #418] | no |
 | FR-007 | The read service serves a Mission's history from its Mission ledger as recorded, and its position as the latest recorded to-step, with the event and row that set it. It derives no status, next action, legality or completion, and reads no work-package state for it. | Proposed | [build] | no |
-| FR-008 | The change feed `GET /events` emits Mission-ledger rows as `mission-event`, as today. | Proposed | [build] | no |
+| FR-008 | **Deferred to #425** (26 Dec). Carrying Mission-ledger rows on the scoped change feed `GET /events` needs a cross-ledger cursor. No consumer needs it: Core S1b reads through the history routes and `GET /missions/{id}`. | Deferred | [follow-up #425] | n/a |
 | FR-009 | The contracts (`mission-write`, `mission-status`), the package schemas, the producer-contract registry and the conformance fixtures, valid and invalid, cover FR-001 to FR-007. Python and Java agree on every fixture. | Proposed | [build] | no |
 | FR-010 | Changelog fragments go to both lines: package (`unreleased/402-…`) and service (`unreleased-service/402-…`). | Proposed | [build] | no |
 
