@@ -262,7 +262,7 @@
       "path": "events/valid/reviewer_self_approval.json",
       "expected_result": "valid",
       "event_type": "ReviewerSelfApproval",
-      "notes": "Valid ReviewerSelfApprovalPayload mirroring producer row wp.reviewer.selfapproved.v1",
+      "notes": "Valid ReviewerSelfApprovalPayload mirroring producer row wp.reviewer.selfapproved.v2",
       "min_version": "10.7.0"
     },
     {

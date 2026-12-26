@@ -337,7 +337,7 @@ class ReviewerSelfApprovalPayload(BaseModel):
     actually taken.
 
     This mirrors the already-committed producer-contract row
-    (``producer_contract/fixtures/rows/valid/wp.reviewer.selfapproved.v1.json``
+    (``producer_contract/fixtures/rows/valid/wp.reviewer.selfapproved.v2.json``
     ``data`` object) and core's ``emit`` site
     (``spec-kitty/src/specify_cli/status/lifecycle_events.py``). The field set
     is read from core, never imported (mirror-not-depend); the lifecycle model

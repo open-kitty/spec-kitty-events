@@ -39,16 +39,16 @@ EXPECTED_NAMES = {
     "wp.fact.recorded.v1",
     "project.initialized.v1",
     "mission.created.v2",
-    "mission.specify.started.v1",
-    "mission.plan.started.v1",
-    "mission.tasks.started.v1",
-    "mission.specify.completed.v1",
-    "mission.plan.completed.v1",
-    "mission.tasks.completed.v1",
-    "wp.created.v1",
-    "wp.reviewer.selfapproved.v1",
-    "mission.reopened.v1",
-    "mission.followup.recorded.v1",
+    "mission.specify.started.v2",
+    "mission.plan.started.v2",
+    "mission.tasks.started.v2",
+    "mission.specify.completed.v2",
+    "mission.plan.completed.v2",
+    "mission.tasks.completed.v2",
+    "wp.created.v2",
+    "wp.reviewer.selfapproved.v2",
+    "mission.reopened.v2",
+    "mission.followup.recorded.v2",
     "decision.opened.v1",
     "decision.resolved.v2",
     "run.started.v2",
@@ -175,6 +175,17 @@ _MISSION_LEVEL = (
     "run.decision.requested.v2",
     "run.decision.answered.v2",
     "run.completed.v2",
+    # the ten lifecycle-envelope types of the scope widening of 26 Dec (#427)
+    "mission.specify.started.v2",
+    "mission.specify.completed.v2",
+    "mission.plan.started.v2",
+    "mission.plan.completed.v2",
+    "mission.tasks.started.v2",
+    "mission.tasks.completed.v2",
+    "wp.created.v2",
+    "wp.reviewer.selfapproved.v2",
+    "mission.reopened.v2",
+    "mission.followup.recorded.v2",
 )
 _MISSION_ID_KEPT = {"member": "mission_id", "attribute": "missionid", "keep_in_data": True}
 
@@ -453,15 +464,16 @@ def test_a_lane_row_without_definition_is_not_a_lane_row() -> None:
 _MODELS: Dict[str, Any] = {
     "project.initialized.v1": pl.ProjectInitializedPayload,
     "mission.created.v2": lc.MissionCreatedPayload,
-    "mission.specify.started.v1": pl.SpecifyStartedPayload,
-    "mission.plan.started.v1": pl.PlanStartedPayload,
-    "mission.tasks.started.v1": pl.TasksStartedPayload,
-    "mission.specify.completed.v1": pl.SpecifyCompletedPayload,
-    "mission.plan.completed.v1": pl.PlanCompletedPayload,
-    "mission.tasks.completed.v1": pl.TasksCompletedPayload,
-    "wp.created.v1": pl.WPCreatedPayload,
-    "mission.reopened.v1": lc.MissionReopenedPayload,
-    "mission.followup.recorded.v1": lc.FollowUpRecordedPayload,
+    "mission.specify.started.v2": pl.SpecifyStartedPayload,
+    "mission.plan.started.v2": pl.PlanStartedPayload,
+    "mission.tasks.started.v2": pl.TasksStartedPayload,
+    "mission.specify.completed.v2": pl.SpecifyCompletedPayload,
+    "mission.plan.completed.v2": pl.PlanCompletedPayload,
+    "mission.tasks.completed.v2": pl.TasksCompletedPayload,
+    "wp.created.v2": pl.WPCreatedPayload,
+    "wp.reviewer.selfapproved.v2": pl.ReviewerSelfApprovalPayload,
+    "mission.reopened.v2": lc.MissionReopenedPayload,
+    "mission.followup.recorded.v2": lc.FollowUpRecordedPayload,
     "decision.opened.v1": dp.DecisionPointOpenedInterviewPayload,
     "decision.resolved.v2": dp.DecisionPointResolvedInterviewPayload,
     "run.started.v2": mn.MissionRunStartedPayload,
@@ -478,12 +490,12 @@ _MODELS: Dict[str, Any] = {
     "wp.review.rolledback.v1": lc.ReviewRollbackPayload,
 }
 _LOCAL_ONLY = {
-    "mission.specify.started.v1": {"artifact_path"},
-    "mission.plan.started.v1": {"artifact_path"},
-    "mission.tasks.started.v1": {"artifact_path"},
     # the Events write service's stored key (#418), an envelope member of the persisted line and
     # a data member of the CloudEvent, never a payload member (#402)
     **{name: {"idempotency_key"} for name in _MISSION_LEVEL},
+    "mission.specify.started.v2": {"artifact_path", "idempotency_key"},
+    "mission.plan.started.v2": {"artifact_path", "idempotency_key"},
+    "mission.tasks.started.v2": {"artifact_path", "idempotency_key"},
 }
 
 
@@ -650,11 +662,11 @@ def test_row_schema_subject_and_missionid_rules() -> None:
 
 
 def test_row_schema_pins_type_and_dataschema() -> None:
-    schema = pc.row_schema("wp.created.v1")
-    entry = pc.get_entry("wp.created.v1")
+    schema = pc.row_schema("wp.created.v2")
+    entry = pc.get_entry("wp.created.v2")
     assert schema["properties"]["type"] == {"type": "string", "const": entry["type"]}
     assert schema["properties"]["dataschema"] == {"type": "string", "const": entry["dataschema"]}
-    other = _fixture("wp.reviewer.selfapproved.v1")["input"]
+    other = _fixture("wp.reviewer.selfapproved.v2")["input"]
     assert not _validator(schema).is_valid(other)
 
 
@@ -769,15 +781,6 @@ EXPECTED_REQUIRED: Dict[str, List[str]] = {
     "lane.transitioned.v2": ["definition", "from_lane", "to_lane"],
     "wp.innerstate.changed.v1": ["delta"],
     "wp.fact.recorded.v1": ["fact_type", "payload"],
-    "wp.reviewer.selfapproved.v1": [
-        "mission_slug",
-        "wp_id",
-        "implementing_actor",
-        "intended_reviewer",
-        "failure_reason",
-        "fallback_approved",
-        "timestamp",
-    ],
     "run.significance.evaluated.v1": [
         "run_id",
         "decision_id",
@@ -846,9 +849,10 @@ EXPECTED_LIFTED: Dict[str, List[str]] = {
     "retrospective.captured.v1": ["id", "time", "actor", "missionid", "missionslug"],
     "retrospective.capturefailed.v1": ["id", "time", "actor", "missionid", "missionslug"],
     "retrospective.skipped.v1": ["id", "time", "actor", "missionid", "missionslug"],
-    "wp.created.v1": _LIFE + ["subject"],
-    "wp.reviewer.selfapproved.v1": _LIFE + ["subject"],
     **{name: _LIFE + ["missionid"] for name in _MISSION_LEVEL},
+    # a work-package subject stays the subject (#402): the aggregate, beside the Mission's id
+    "wp.created.v2": _LIFE + ["subject", "missionid"],
+    "wp.reviewer.selfapproved.v2": _LIFE + ["subject", "missionid"],
     **{name: [] for name in TRANSPORT_ONLY},
 }
 
@@ -1035,7 +1039,7 @@ def test_every_date_time_has_a_pattern_that_rejects_non_timestamps() -> None:
                 ):
                     assert not re.search(node["pattern"], bad), bad
     assert seen > 20
-    created = pc.data_schema("wp.created.v1")
+    created = pc.data_schema("wp.created.v2")
     bad_row = {
         "mission_slug": "m",
         "wp_id": "WP01",
@@ -1068,13 +1072,22 @@ def test_mission_scoped_types_on_a_project_source_need_the_fallback_shape() -> N
     fallback = _project_fallback("mission.closed.v1")
     assert closed.is_valid(fallback)
     assert not closed.is_valid({k: v for k, v in fallback.items() if k != "subject"})
-    wp = _validator(pc.row_schema("wp.created.v1"))
-    row = copy.deepcopy(_fixture("wp.created.v1")["input"])
+    wp = _validator(pc.row_schema("wp.innerstate.changed.v1"))
+    row = copy.deepcopy(_fixture("wp.innerstate.changed.v1")["input"])
     row.pop("missionid")
     row["source"] = "/spec-kitty/projects/P1"
     assert wp.is_valid(row)
     row.pop("subject")
     assert not wp.is_valid(row)
+    # 13.0.0 (#402): a Mission-level row of a work-package subject names its Mission too, so it
+    # has no project-scoped fallback; its subject stays the work package
+    created = _validator(pc.row_schema("wp.created.v2"))
+    row = copy.deepcopy(_fixture("wp.created.v2")["input"])
+    assert created.is_valid(row)
+    assert not created.is_valid({k: v for k, v in row.items() if k != "subject"})
+    row.pop("missionid")
+    row["source"] = "/spec-kitty/projects/P1"
+    assert not created.is_valid(row)
 
 
 def test_composed_schemas_on_disk_equal_what_the_functions_return() -> None:

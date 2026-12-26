@@ -610,6 +610,27 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "MISSION_ID_CONFLICT (#402).",
     ),
     (
+        "wp-lifecycle-events-12-row",
+        _json_line(_legacy_row("wp.created.v2", mission_id=_DROP, definition=_DROP)),
+        CTX,
+        "A WPCreated row as Core wrote it for Events 12 (no mission_id, no definition): not "
+        "mapped (EVENTS_12_LOG, #402, the scope widening of 26 Dec).",
+    ),
+    (
+        "wp-lifecycle-mission-id-conflicts-with-context",
+        _json_line(_legacy_row("wp.created.v2", mission_id="01J0000000000000000000MSN2")),
+        CTX,
+        "A work-package row names its Mission too (#402): payload mission_id and the context's "
+        "Mission disagree: MISSION_ID_CONFLICT; its subject stays the work package.",
+    ),
+    (
+        "wp-lifecycle-mission-from-the-row",
+        _json_line(_legacy_row("wp.created.v2")),
+        None,
+        "A work-package row names its Mission (#402): with no context, payload mission_id gives "
+        "the source and missionid, stays in data, and the aggregate stays the subject.",
+    ),
+    (
         "lane-open-state-names",
         _json_line(_lane(from_lane=None, to_lane="proposed")),
         CTX,

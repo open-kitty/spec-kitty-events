@@ -1,8 +1,8 @@
 {
   "class": "producer_row_invalid",
   "expected": "invalid",
-  "type": "org.open-kitty.mission.reopened.v1",
-  "base": "mission.reopened.v1",
+  "type": "org.open-kitty.mission.reopened.v2",
+  "base": "mission.reopened.v2",
   "violation": "data_unknown_member",
   "expected_error_path": "/data",
   "expected_keyword": "additionalProperties",
@@ -10,10 +10,10 @@
     "specversion": "1.0",
     "id": "01J0000000000000000000F017",
     "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
-    "type": "org.open-kitty.mission.reopened.v1",
+    "type": "org.open-kitty.mission.reopened.v2",
     "time": "2026-01-01T00:00:00+00:00",
     "datacontenttype": "application/json",
-    "dataschema": "urn:org.open-kitty:schema:mission.reopened.v1",
+    "dataschema": "urn:org.open-kitty:schema:mission.reopened.v2",
     "schemaversion": "4.0.0",
     "lamportclock": 17,
     "nodeid": "0123456789ab",
@@ -22,6 +22,10 @@
     "data": {
       "mission_id": "01J0000000000000000000MSN1",
       "mission_slug": "041-reducer-unification",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
       "reason": "regression found",
       "reopened_by": "claude",
       "reopened_at": "2026-01-01T00:00:00+00:00",

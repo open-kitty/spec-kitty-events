@@ -1,0 +1,32 @@
+{
+  "class": "producer_row_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.mission.tasks.started.v2",
+  "base": "mission.tasks.started.v2",
+  "violation": "definition_missing",
+  "expected_error_path": "/data",
+  "expected_keyword": "required",
+  "notes": "A Mission-level row without definition (written for Events 12).",
+  "input": {
+    "specversion": "1.0",
+    "id": "01J0000000000000000000F013",
+    "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
+    "type": "org.open-kitty.mission.tasks.started.v2",
+    "time": "2026-01-01T00:00:00+00:00",
+    "datacontenttype": "application/json",
+    "dataschema": "urn:org.open-kitty:schema:mission.tasks.started.v2",
+    "schemaversion": "4.0.0",
+    "lamportclock": 13,
+    "nodeid": "0123456789ab",
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-reducer-unification",
+    "data": {
+      "mission_id": "01J0000000000000000000MSN1",
+      "mission_slug": "041-reducer-unification",
+      "mission_number": null,
+      "actor": "claude",
+      "at": "2026-01-01T00:00:00Z",
+      "artifact_path": "kitty-specs/041-reducer-unification/tasks.md"
+    }
+  }
+}

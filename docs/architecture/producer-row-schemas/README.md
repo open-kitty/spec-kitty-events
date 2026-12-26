@@ -181,16 +181,16 @@ consumer, as the versioning contract already says for new event types.
 - [Schema: mission.closed v1 (producer row)](/architecture/producer-row-schemas/mission.closed.v1/) — A Mission was closed.
 - [Schema: mission.completed v1 (producer row)](/architecture/producer-row-schemas/mission.completed.v1/) — A Mission was completed.
 - [Schema: mission.created v2 (producer row)](/architecture/producer-row-schemas/mission.created.v2/) — A Mission was created.
-- [Schema: mission.followup.recorded v1 (producer row)](/architecture/producer-row-schemas/mission.followup.recorded.v1/) — A follow-up commit or pull request was recorded against a Mission.
+- [Schema: mission.followup.recorded v2 (producer row)](/architecture/producer-row-schemas/mission.followup.recorded.v2/) — A follow-up commit or pull request was recorded against a Mission.
 - [Schema: mission.phase.entered v1 (producer row)](/architecture/producer-row-schemas/mission.phase.entered.v1/) — A Mission entered a phase.
-- [Schema: mission.plan.completed v1 (producer row)](/architecture/producer-row-schemas/mission.plan.completed.v1/) — The plan phase of a Mission completed.
-- [Schema: mission.plan.started v1 (producer row)](/architecture/producer-row-schemas/mission.plan.started.v1/) — The plan phase of a Mission started.
-- [Schema: mission.reopened v1 (producer row)](/architecture/producer-row-schemas/mission.reopened.v1/) — A merged or closed Mission was returned to an actionable state.
-- [Schema: mission.specify.completed v1 (producer row)](/architecture/producer-row-schemas/mission.specify.completed.v1/) — The specify phase of a Mission completed.
-- [Schema: mission.specify.started v1 (producer row)](/architecture/producer-row-schemas/mission.specify.started.v1/) — The specify phase of a Mission started.
+- [Schema: mission.plan.completed v2 (producer row)](/architecture/producer-row-schemas/mission.plan.completed.v2/) — The plan phase of a Mission completed.
+- [Schema: mission.plan.started v2 (producer row)](/architecture/producer-row-schemas/mission.plan.started.v2/) — The plan phase of a Mission started.
+- [Schema: mission.reopened v2 (producer row)](/architecture/producer-row-schemas/mission.reopened.v2/) — A merged or closed Mission was returned to an actionable state.
+- [Schema: mission.specify.completed v2 (producer row)](/architecture/producer-row-schemas/mission.specify.completed.v2/) — The specify phase of a Mission completed.
+- [Schema: mission.specify.started v2 (producer row)](/architecture/producer-row-schemas/mission.specify.started.v2/) — The specify phase of a Mission started.
 - [Schema: mission.started v1 (producer row)](/architecture/producer-row-schemas/mission.started.v1/) — A Mission was started.
-- [Schema: mission.tasks.completed v1 (producer row)](/architecture/producer-row-schemas/mission.tasks.completed.v1/) — The tasks phase of a Mission completed.
-- [Schema: mission.tasks.started v1 (producer row)](/architecture/producer-row-schemas/mission.tasks.started.v1/) — The tasks phase of a Mission started.
+- [Schema: mission.tasks.completed v2 (producer row)](/architecture/producer-row-schemas/mission.tasks.completed.v2/) — The tasks phase of a Mission completed.
+- [Schema: mission.tasks.started v2 (producer row)](/architecture/producer-row-schemas/mission.tasks.started.v2/) — The tasks phase of a Mission started.
 - [Schema: producer envelope (read profile)](/architecture/producer-row-schemas/producer-envelope-read/) — Attribute rules for a CloudEvents row as a reader may meet it, including the upcast form of a legacy row (ADR 0001, read profile): the id may be a normalized legacy UUID
 - [Schema: producer envelope (write profile)](/architecture/producer-row-schemas/producer-envelope-write/) — Attribute rules for a CloudEvents 1.0 structured-JSON row a Spec Kitty producer writes (ADR 0001, write profile): upper-case ULID id, lamportclock and nodeid required.
 - [Schema: project.initialized v1 (producer row)](/architecture/producer-row-schemas/project.initialized.v1/) — A project was initialized.
@@ -206,9 +206,9 @@ consumer, as the versioning contract already says for new event types.
 - [Schema: run.started v2 (producer row)](/architecture/producer-row-schemas/run.started.v2/) — A mission run started.
 - [Schema: run.step.autocompleted v2 (producer row)](/architecture/producer-row-schemas/run.step.autocompleted.v2/) — The runtime auto-completed a step.
 - [Schema: run.step.issued v2 (producer row)](/architecture/producer-row-schemas/run.step.issued.v2/) — The runtime issued a step: a move of the Mission from from_step to step_id.
-- [Schema: wp.created v1 (producer row)](/architecture/producer-row-schemas/wp.created.v1/) — A work package was created.
+- [Schema: wp.created v2 (producer row)](/architecture/producer-row-schemas/wp.created.v2/) — A work package was created.
 - [Schema: wp.fact.recorded v1 (producer row)](/architecture/producer-row-schemas/wp.fact.recorded.v1/) — An operational fact about a work package, recorded as Core produced it (13.0.0, #379, #382): a status-diary row of kind operational_fact.
 - [Schema: wp.innerstate.changed v1 (producer row)](/architecture/producer-row-schemas/wp.innerstate.changed.v1/) — Off-axis runtime-state annotation of a work package.
 - [Schema: wp.review.rolledback v1 (producer row)](/architecture/producer-row-schemas/wp.review.rolledback.v1/) — A review rolled a Mission back to an earlier phase.
-- [Schema: wp.reviewer.selfapproved v1 (producer row)](/architecture/producer-row-schemas/wp.reviewer.selfapproved.v1/) — A work package was approved by its implementing actor after the intended reviewer failed.
+- [Schema: wp.reviewer.selfapproved v2 (producer row)](/architecture/producer-row-schemas/wp.reviewer.selfapproved.v2/) — A work package was approved by its implementing actor after the intended reviewer failed.
 <!-- END GENERATED: schemas -->

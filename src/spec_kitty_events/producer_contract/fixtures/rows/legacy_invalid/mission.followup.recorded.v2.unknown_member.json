@@ -1,8 +1,8 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "org.open-kitty.mission.followup.recorded.v1",
-  "base": "mission.followup.recorded.v1",
+  "type": "org.open-kitty.mission.followup.recorded.v2",
+  "base": "mission.followup.recorded.v2",
   "violation": "unknown_member",
   "expected_error_path": "/payload",
   "expected_keyword": "additionalProperties",
@@ -16,6 +16,10 @@
     "payload": {
       "mission_id": "01J0000000000000000000MSN1",
       "mission_slug": "041-reducer-unification",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
       "follow_up_type": "commit",
       "commit_sha": "0123abc",
       "pr_number": null,

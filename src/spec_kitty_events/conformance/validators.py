@@ -218,7 +218,7 @@ _EVENT_TYPE_TO_MODEL: Dict[str, Any] = {
     # Reviewer self-approval fallback (mission
     # mission-lifecycle-reconciliation-01M574ET, WP01). Producer call site:
     # spec-kitty/src/specify_cli/status/lifecycle_events.py. Mirrors the
-    # producer-contract row wp.reviewer.selfapproved.v1 (mirror-not-depend).
+    # producer-contract row wp.reviewer.selfapproved.v2 (mirror-not-depend).
     "ReviewerSelfApproval": ReviewerSelfApprovalPayload,
     # Decision-significance (RACI) events (mission lifecycle-reconciliation-completion-01M59CQF, WP01).
     "SignificanceEvaluated": SignificanceEvaluatedPayload,

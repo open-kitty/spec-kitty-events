@@ -1,20 +1,25 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "org.open-kitty.mission.tasks.started.v1",
-  "base": "mission.tasks.started.v1",
+  "type": "org.open-kitty.mission.tasks.started.v2",
+  "base": "mission.tasks.started.v2",
   "violation": "unknown_member",
   "expected_error_path": "/payload",
   "expected_keyword": "additionalProperties",
   "input": {
     "event_id": "01J0000000000000000000F013",
     "event_type": "TasksStarted",
-    "aggregate_id": "041-reducer-unification",
+    "aggregate_id": "01J0000000000000000000MSN1",
     "aggregate_type": "Mission",
     "schema_version": "5.0.0",
     "timestamp": "2026-01-01T00:00:00+00:00",
     "payload": {
+      "mission_id": "01J0000000000000000000MSN1",
       "mission_slug": "041-reducer-unification",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
       "mission_number": null,
       "actor": "claude",
       "at": "2026-01-01T00:00:00Z",

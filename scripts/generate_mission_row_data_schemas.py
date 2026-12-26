@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generate (or check) the ``data`` schemas of the Mission-level row types (13.0.0, #402).
 
-The typed payload models (``spec_kitty_events.mission_next`` and
-``MissionCreatedPayload``) are the one authoritative representation of a Mission-level
-row. The producer-contract form of each is derived from its model the way
+The typed payload models (``spec_kitty_events.mission_next``, ``MissionCreatedPayload``
+and, since the scope widening of 26 Dec (#427), the ten lifecycle-envelope payloads of
+``spec_kitty_events.project_lifecycle`` and ``spec_kitty_events.lifecycle``) are the one
+authoritative representation of a Mission-level row. The producer-contract form of each is derived from its model the way
 ``scripts/generate_fact_data_schema.py`` derives the fact row: self-contained (no
 ``$ref``), no ``title`` or ``default`` inside, patterns anchored with ``(?![\\s\\S])``.
 
@@ -12,6 +13,9 @@ as a top-level member of every row of a keyed write, beside ``event_id``. It is 
 the payload models do not carry it; in the CloudEvent it is a ``data`` member, as on the lane row, and
 the registry entry names it in ``legacy.data_members`` so the persisted line carries it in the envelope.
 Its form is ``diary.IDEMPOTENCY_KEY_PATTERN``.
+
+The ``Started`` rows of the three artifact phases also keep their local-only ``artifact_path``
+(:data:`LOCAL_ONLY`): Core writes it, the payload models do not carry it, as in their ``.v1`` form.
 
 Usage:
     uv run python scripts/generate_mission_row_data_schemas.py           # write
@@ -35,6 +39,7 @@ from generate_fact_data_schema import _inline  # noqa: E402
 from spec_kitty_events import lifecycle as lc  # noqa: E402
 from spec_kitty_events import mission_next as mn  # noqa: E402
 from spec_kitty_events import producer_contract as pc  # noqa: E402
+from spec_kitty_events import project_lifecycle as pl  # noqa: E402
 from spec_kitty_events.diary import IDEMPOTENCY_KEY_PATTERN  # noqa: E402
 
 DATA = Path(pc.__file__).resolve().parent / "data"
@@ -63,6 +68,51 @@ TYPES: Dict[str, Tuple[Type[BaseModel], str]] = {
         mn.MissionRunCompletedPayload,
         "A mission run completed: the final move of the Mission, from from_step to no step.",
     ),
+    # the ten lifecycle-envelope types of the scope widening of 26 Dec (#427)
+    "mission.specify.started.v2": (
+        pl.SpecifyStartedPayload,
+        "The specify phase of a Mission started.",
+    ),
+    "mission.specify.completed.v2": (
+        pl.SpecifyCompletedPayload,
+        "The specify phase of a Mission completed.",
+    ),
+    "mission.plan.started.v2": (pl.PlanStartedPayload, "The plan phase of a Mission started."),
+    "mission.plan.completed.v2": (
+        pl.PlanCompletedPayload,
+        "The plan phase of a Mission completed.",
+    ),
+    "mission.tasks.started.v2": (pl.TasksStartedPayload, "The tasks phase of a Mission started."),
+    "mission.tasks.completed.v2": (
+        pl.TasksCompletedPayload,
+        "The tasks phase of a Mission completed.",
+    ),
+    "wp.created.v2": (pl.WPCreatedPayload, "A work package was created."),
+    "wp.reviewer.selfapproved.v2": (
+        pl.ReviewerSelfApprovalPayload,
+        "A work package was approved by its implementing actor after the intended reviewer failed.",
+    ),
+    "mission.reopened.v2": (
+        lc.MissionReopenedPayload,
+        "A merged or closed Mission was returned to an actionable state.",
+    ),
+    "mission.followup.recorded.v2": (
+        lc.FollowUpRecordedPayload,
+        "A follow-up commit or pull request was recorded against a Mission.",
+    ),
+}
+
+#: The artifact the phase opened: a member Core writes on the ``Started`` rows that the payload
+#: models do not carry (local-only, as in the ``.v1`` data schemas).
+_ARTIFACT_PATH = {
+    "type": "string",
+    "minLength": 1,
+    "description": "Local-only: the artifact opened by this phase.",
+}
+LOCAL_ONLY: Dict[str, Dict[str, Any]] = {
+    "mission.specify.started.v2": {"artifact_path": _ARTIFACT_PATH},
+    "mission.plan.started.v2": {"artifact_path": _ARTIFACT_PATH},
+    "mission.tasks.started.v2": {"artifact_path": _ARTIFACT_PATH},
 }
 _NOTE = (
     " A Mission-level row (13.0.0, #402): it names its Mission and carries the definition "
@@ -82,15 +132,48 @@ _KEY = {
 }
 
 
+#: Text members whose model type is ``str`` but whose ``.v1`` data schema stated an RFC 3339 time:
+#: the persisted form keeps that rule (the model takes the text Core writes, the schema its form).
+TEXT_TIMESTAMPS: Dict[str, Tuple[str, ...]] = {
+    "wp.reviewer.selfapproved.v2": ("timestamp",),
+}
+
+
+def _timestamp_patterns(node: Any, pattern: str) -> Any:
+    """Give every ``date-time`` string the RFC 3339 pattern the ``.v1`` data schemas carried: the
+    lifecycle envelope's ``timestamp`` pattern, one rule stated once (``format`` is an annotation
+    to most validators, the write service's included)."""
+    if isinstance(node, list):
+        return [_timestamp_patterns(item, pattern) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out = {key: _timestamp_patterns(value, pattern) for key, value in node.items()}
+    if out.get("format") == "date-time" and out.get("type") == "string":
+        out["pattern"] = pattern
+    return out
+
+
 def build(name: str) -> Dict[str, Any]:
     """The ``data`` schema of one Mission-level row type, derived from its model."""
     model, what = TYPES[name]
     generated = model.model_json_schema()
     assert "idempotency_key" not in generated["properties"], "the payload model carries the key"
+    for member, schema in LOCAL_ONLY.get(name, {}).items():
+        assert member not in generated["properties"], f"the payload model carries {member}"
+        generated["properties"][member] = dict(schema)
+    for member in TEXT_TIMESTAMPS.get(name, ()):
+        text = generated["properties"][member]
+        generated["properties"][member] = {
+            "description": text["description"],
+            "format": "date-time",
+            "type": "string",
+        }
     generated["properties"]["idempotency_key"] = _KEY
     body = _inline({k: v for k, v in generated.items() if k != "$defs"}, generated.get("$defs", {}))
     body["description"] = what + _NOTE
     registry = pc.load_registry()
+    timestamp = registry["legacy_shapes"]["lifecycle_envelope"]["members"]["timestamp"]
+    body = _timestamp_patterns(body, timestamp["pattern"])
     head = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": f"{registry['dataschema_base']}{name}",

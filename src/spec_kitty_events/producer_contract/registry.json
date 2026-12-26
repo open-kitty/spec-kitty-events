@@ -749,16 +749,21 @@
       }
     },
     {
-      "type": "org.open-kitty.mission.specify.started.v1",
-      "name": "mission.specify.started.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.specify.started.v1",
-      "schema": "data/mission.specify.started.v1.schema.json",
+      "type": "org.open-kitty.mission.specify.started.v2",
+      "name": "mission.specify.started.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.specify.started.v2",
+      "schema": "data/mission.specify.started.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "SpecifyStarted"
+        "discriminator_value": "SpecifyStarted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -772,24 +777,40 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "SpecifyStarted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.plan.started.v1",
-      "name": "mission.plan.started.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.plan.started.v1",
-      "schema": "data/mission.plan.started.v1.schema.json",
+      "type": "org.open-kitty.mission.plan.started.v2",
+      "name": "mission.plan.started.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.plan.started.v2",
+      "schema": "data/mission.plan.started.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "PlanStarted"
+        "discriminator_value": "PlanStarted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -803,24 +824,40 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "PlanStarted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.tasks.started.v1",
-      "name": "mission.tasks.started.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.tasks.started.v1",
-      "schema": "data/mission.tasks.started.v1.schema.json",
+      "type": "org.open-kitty.mission.tasks.started.v2",
+      "name": "mission.tasks.started.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.tasks.started.v2",
+      "schema": "data/mission.tasks.started.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "TasksStarted"
+        "discriminator_value": "TasksStarted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -834,24 +871,40 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "TasksStarted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.specify.completed.v1",
-      "name": "mission.specify.completed.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.specify.completed.v1",
-      "schema": "data/mission.specify.completed.v1.schema.json",
+      "type": "org.open-kitty.mission.specify.completed.v2",
+      "name": "mission.specify.completed.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.specify.completed.v2",
+      "schema": "data/mission.specify.completed.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "SpecifyCompleted"
+        "discriminator_value": "SpecifyCompleted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -865,24 +918,40 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "SpecifyCompleted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.plan.completed.v1",
-      "name": "mission.plan.completed.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.plan.completed.v1",
-      "schema": "data/mission.plan.completed.v1.schema.json",
+      "type": "org.open-kitty.mission.plan.completed.v2",
+      "name": "mission.plan.completed.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.plan.completed.v2",
+      "schema": "data/mission.plan.completed.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "PlanCompleted"
+        "discriminator_value": "PlanCompleted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -896,24 +965,40 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "PlanCompleted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.tasks.completed.v1",
-      "name": "mission.tasks.completed.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.tasks.completed.v1",
-      "schema": "data/mission.tasks.completed.v1.schema.json",
+      "type": "org.open-kitty.mission.tasks.completed.v2",
+      "name": "mission.tasks.completed.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.tasks.completed.v2",
+      "schema": "data/mission.tasks.completed.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "TasksCompleted"
+        "discriminator_value": "TasksCompleted",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -927,24 +1012,40 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "TasksCompleted",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.wp.created.v1",
-      "name": "wp.created.v1",
-      "dataschema": "urn:org.open-kitty:schema:wp.created.v1",
-      "schema": "data/wp.created.v1.schema.json",
+      "type": "org.open-kitty.wp.created.v2",
+      "name": "wp.created.v2",
+      "dataschema": "urn:org.open-kitty:schema:wp.created.v2",
+      "schema": "data/wp.created.v2.schema.json",
       "scope": "mission",
       "subject": "wp_id",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "WPCreated"
+        "discriminator_value": "WPCreated",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -962,24 +1063,40 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "WPCreated",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.wp.reviewer.selfapproved.v1",
-      "name": "wp.reviewer.selfapproved.v1",
-      "dataschema": "urn:org.open-kitty:schema:wp.reviewer.selfapproved.v1",
-      "schema": "data/wp.reviewer.selfapproved.v1.schema.json",
+      "type": "org.open-kitty.wp.reviewer.selfapproved.v2",
+      "name": "wp.reviewer.selfapproved.v2",
+      "dataschema": "urn:org.open-kitty:schema:wp.reviewer.selfapproved.v2",
+      "schema": "data/wp.reviewer.selfapproved.v2.schema.json",
       "scope": "mission",
       "subject": "wp_id",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "ReviewerSelfApproval"
+        "discriminator_value": "ReviewerSelfApproval",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -997,21 +1114,31 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": null
     },
     {
-      "type": "org.open-kitty.mission.reopened.v1",
-      "name": "mission.reopened.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.reopened.v1",
-      "schema": "data/mission.reopened.v1.schema.json",
+      "type": "org.open-kitty.mission.reopened.v2",
+      "name": "mission.reopened.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.reopened.v2",
+      "schema": "data/mission.reopened.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "MissionReopened"
+        "discriminator_value": "MissionReopened",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1025,24 +1152,40 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "MissionReopened",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {
-      "type": "org.open-kitty.mission.followup.recorded.v1",
-      "name": "mission.followup.recorded.v1",
-      "dataschema": "urn:org.open-kitty:schema:mission.followup.recorded.v1",
-      "schema": "data/mission.followup.recorded.v1.schema.json",
+      "type": "org.open-kitty.mission.followup.recorded.v2",
+      "name": "mission.followup.recorded.v2",
+      "dataschema": "urn:org.open-kitty:schema:mission.followup.recorded.v2",
+      "schema": "data/mission.followup.recorded.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "lifecycle_envelope",
-        "discriminator_value": "FollowUpRecorded"
+        "discriminator_value": "FollowUpRecorded",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1056,11 +1199,22 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": {
         "event_type": "FollowUpRecorded",
-        "lifted": []
+        "lifted": [
+          {
+            "member": "mission_id",
+            "attribute": "missionid",
+            "keep_in_data": true
+          }
+        ]
       }
     },
     {

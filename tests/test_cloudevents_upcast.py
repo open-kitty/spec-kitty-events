@@ -336,12 +336,14 @@ def test_lifecycle_envelope_uses_the_ulid_aggregate_and_keeps_the_project() -> N
         "timestamp": "2026-01-01T00:00:00+00:00",
         "project_uuid": PRJ,
         "project_slug": None,
-        "payload": {"anything": 1},
+        # since 13.0.0 (#402) a MissionReopened row carries definition; the upcaster checks no
+        # other data member
+        "payload": {"anything": 1, "definition": {"marker": "ungoverned"}},
     }
     result = upcast(row)
     assert result.form == "lifecycle_envelope"
     assert result.row["missionid"] == MSN and result.row["projectuuid"] == PRJ
-    assert "projectslug" not in result.row and result.row["data"] == {"anything": 1}
+    assert "projectslug" not in result.row and result.row["data"] == row["payload"]
     assert upcast(dict(row, zz=1)).codes == (IssueCode.UNEXPECTED_MEMBER,)
     assert upcast(dict(row, event_type="GlossaryTermAdded")).codes == (IssueCode.UNREGISTERED_TYPE,)
 
