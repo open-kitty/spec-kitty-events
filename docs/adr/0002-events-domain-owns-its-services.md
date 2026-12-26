@@ -192,8 +192,8 @@ and the existing code moves here with its history.
    `LockInteropSpikeTest` and the rest of the spike's test code) and `service/core-pin.json` are
    deleted, and no job checks out core. This decision now reads: the services never depend on core
    at build time, at run time or at test time; this repository pins no core SHA. The Events-owned
-   ledger lock keeps its own test across two processes (`LedgerLockProcessTest`, in `verifyAll`),
-   which needs no core. The spike's report (`docs/architecture/services/lock-interop-spike.md`)
+   ledger lock keeps its own test across two processes (`LedgerLockProcessTest`, in `verifyAll`,
+   and on Windows in the `ledger-lock (windows)` job), which needs no core. The spike's report (`docs/architecture/services/lock-interop-spike.md`)
    stays as the record of what was established.
 5. **Work moves with ownership.** Queued Java work on these services is retargeted to this
    repository: issues are transferred, or split into a core half and an events half. The
