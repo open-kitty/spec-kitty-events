@@ -119,16 +119,16 @@ _HOST_PATH_PATTERNS = {STRICT: STRICT_HOST_PATH_PATTERNS, HUMAN: HUMAN_HOST_PATH
 
 # Property names that would expose local paths. Matching ignores case, underscores
 # and hyphens, so the camel-case and kebab forms are covered by the same entries.
+# record_path is not among them (#436): it is a member of Core's Retrospective rows, which the write contract
+# records as Core sends them (FR-027; the Operator's ruling of 26 Dec 2026 on host values: "accept and serve").
 FORBIDDEN_PROPERTY_NAMES: tuple[str, ...] = (
     "feedback_path",
-    "record_path",
     "prompt_path",
     "feature_dir",
     "worktree",
     "worktree_path",
     "project_path",
     "feedbackPath",
-    "recordPath",
     "promptPath",
     "featureDir",
     "worktreePath",

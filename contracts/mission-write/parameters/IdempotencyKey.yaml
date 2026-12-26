@@ -17,9 +17,8 @@ description: >-
   completing row in event_id order. Any other request under a key the ledger holds is IDEMPOTENCY_KEY_REUSED
   (422) and nothing is written. A write without a key is never recognised as a retry: retried after a lost
   response, it appends its rows again, with new ids. That is the caller's choice; a client that may retry
-  sends a key with every logical write. A key not of the form is REQUEST_MALFORMED. The Mission-level route
-  keeps its own rule until its rows are re-specified: a write whose rows under the key are only a prefix is
-  refused there.
+  sends a key with every logical write. A key not of the form is REQUEST_MALFORMED. The mission-rows route follows
+  the same rule over its own ledger.
 schema:
   type: string
   pattern: '^[A-Za-z0-9._:-]{1,128}$'

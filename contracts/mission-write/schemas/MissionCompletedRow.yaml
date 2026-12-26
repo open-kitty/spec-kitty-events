@@ -1,0 +1,78 @@
+title: MissionCompletedRow
+description: 'A Mission was completed. A Mission-level row (FR-004): one variant of MissionRow, told apart by its event_type,
+  closed. Kept as an enabler: Core has no writer of it (FR-033).'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: MissionCompleted
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: MissionCompletedPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - mission_type
+    - final_phase
+    - actor
+    properties:
+      mission_type:
+        description: Mission type
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      final_phase:
+        description: Last phase before completion
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actor:
+        description: Actor who completed the mission
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      mission_slug:
+        description: Canonical mission slug (display/back-compat; mission_id is the identity)
+        type:
+        - string
+        - 'null'
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/MissionCompletedRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/MissionCompletedRow.invalid-aggregate-id.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436

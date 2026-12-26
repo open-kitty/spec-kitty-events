@@ -1,0 +1,24 @@
+event_type: DecisionPointOpened
+mission_id: 01J0000000000000000000MSN1
+at: '2026-01-01T00:00:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  origin_surface: planning_interview
+  decision_point_id: 01J0000000000000000000DP01
+  run_id: 01J0000000000000000000DP01
+  mission_slug: 041-reducer-unification
+  mission_type: software-dev
+  phase: SPECIFY
+  origin_flow: specify
+  question: Which store?
+  options:
+  - sqlite
+  - files
+  input_key: store
+  step_id: specify-q1
+  actor_id: claude
+  actor_type: human
+  state_entered_at: '2026-01-01T00:00:00Z'
+  recorded_at: '2026-01-01T00:00:00Z'

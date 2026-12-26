@@ -1,0 +1,82 @@
+title: DecisionInputAnsweredRow
+description: 'A requested decision was answered. A Mission-level row (FR-004): one variant of MissionRow, told apart by its
+  event_type, closed.'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: DecisionInputAnswered
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: DecisionInputAnsweredPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - run_id
+    - decision_id
+    - answer
+    - actor
+    properties:
+      run_id:
+        description: Run identifier
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      decision_id:
+        description: Decision being answered
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      answer:
+        description: The answer provided
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actor:
+        $ref: RunActor.yaml
+        description: Actor who answered the decision
+      mission_slug:
+        description: Canonical mission slug (display; mission_id is the identity)
+        type:
+        - string
+        - 'null'
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/DecisionInputAnsweredRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/DecisionInputAnsweredRow.invalid-row-version.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436

@@ -4,7 +4,7 @@ description: >-
   order they are written, all or nothing. Core writes one advance as an ordered group (for example
   DecisionInputAnswered, NextStepAutoCompleted, NextStepIssued). Every row names the Mission of the
   request path, or the request is REQUEST_MALFORMED with instance #/rows/<index>. The client sends no
-  ordering data (no lamportclock or nodeid): ordering and ids are the service's.
+  ordering data (no lamportclock or nodeid): ordering and ids are the service's. Closed.
 type: object
 additionalProperties: false
 required:
@@ -19,8 +19,8 @@ properties:
       $ref: MissionRow.yaml
     description: The rows, in the order they are written.
     x-source:
-      path: src/spec_kitty_events/mission_next.py
-      symbol: NextStepIssuedPayload
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
   context:
     $ref: RequestContext.yaml
     description: The request context of the write.

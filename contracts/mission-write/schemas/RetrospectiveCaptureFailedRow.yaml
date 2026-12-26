@@ -1,0 +1,112 @@
+title: RetrospectiveCaptureFailedRow
+description: 'A Mission''s retrospective could not be captured. A Mission-level row (FR-004): one variant of MissionRow, told
+  apart by its event_type, closed.'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: RetrospectiveCaptureFailed
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: RetrospectiveCaptureFailedPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - failure_category
+    - failure_message
+    - remediation_hint
+    - policy_source
+    - attempted_provenance_kind
+    - missing_artifacts
+    - actor
+    properties:
+      failure_category:
+        description: What kind of failure stopped the capture.
+        type: string
+        enum:
+        - missing_artifacts
+        - generator_exception
+        - schema_validation_error
+        - io_error
+        - other
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      failure_message:
+        description: The failure, in the writer's words.
+        type: string
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      remediation_hint:
+        description: How to remedy the failure, or null.
+        type:
+        - string
+        - 'null'
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      policy_source:
+        description: 'Where the retrospective policy came from, in Core''s vocabulary. Open (x-open writer-vocabulary): it
+          holds the writer''s own vocabulary, which Events does not interpret; every member is stored and served as sent.'
+        type: object
+        x-open: writer-vocabulary
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      attempted_provenance_kind:
+        description: How the failed retrospective came to be attempted.
+        type: string
+        enum:
+        - runtime_post_completion
+        - runtime_strict_gate
+        - runtime_abandoned
+        - explicit_create
+        - backfill
+        - synthesize_fabricate
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      missing_artifacts:
+        description: The artifacts that were missing, or null.
+        type:
+        - array
+        - 'null'
+        items:
+          type: string
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actor:
+        $ref: RetrospectiveActor.yaml
+        description: Who made the row.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/RetrospectiveCaptureFailedRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/RetrospectiveCaptureFailedRow.invalid-lamport.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436

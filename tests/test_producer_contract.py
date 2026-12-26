@@ -944,22 +944,6 @@ def test_the_fact_data_schema_is_the_one_the_fact_models_give() -> None:
     assert pc.data_schema("wp.fact.recorded.v1") == module.build()
 
 
-def test_the_mission_level_data_schemas_are_the_ones_their_models_give() -> None:
-    # One authoritative representation: the payload models (#402), as for the fact row.
-    import importlib.util
-
-    script = (
-        Path(__file__).resolve().parents[1] / "scripts" / "generate_mission_row_data_schemas.py"
-    )
-    spec = importlib.util.spec_from_file_location("generate_mission_row_data_schemas", script)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert set(module.TYPES) == set(_MISSION_LEVEL)
-    for name in module.TYPES:
-        assert pc.data_schema(name) == module.build(name), name
-
-
 def test_a_mission_level_row_names_its_mission_and_carries_a_definition() -> None:
     # 13.0.0 (#402): mission_id non-null and definition required on every Mission-level
     # row; a move also records from_step (key present; null only on a step issue, never on

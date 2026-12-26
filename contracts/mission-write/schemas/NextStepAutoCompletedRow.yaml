@@ -1,0 +1,91 @@
+title: NextStepAutoCompletedRow
+description: 'The runtime auto-completed a step. A Mission-level row (FR-004): one variant of MissionRow, told apart by its
+  event_type, closed.'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: NextStepAutoCompleted
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: NextStepAutoCompletedPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - run_id
+    - step_id
+    - agent_id
+    - result
+    - actor
+    properties:
+      run_id:
+        description: Run identifier
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      step_id:
+        description: Step that completed
+        type: string
+        minLength: 1
+        pattern: ^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      agent_id:
+        description: Agent that completed the step
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      result:
+        description: Step result (e.g., 'success', 'failed')
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actor:
+        $ref: RunActor.yaml
+        description: Actor context for the completion
+      mission_slug:
+        description: Canonical mission slug (display; mission_id is the identity)
+        type:
+        - string
+        - 'null'
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/NextStepAutoCompletedRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/NextStepAutoCompletedRow.invalid-row-version.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436

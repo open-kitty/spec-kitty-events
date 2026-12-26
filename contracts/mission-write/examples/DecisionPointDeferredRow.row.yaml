@@ -1,0 +1,16 @@
+event_type: DecisionPointDeferred
+mission_id: 01J0000000000000000000MSN1
+at: '2026-12-26T11:40:00+00:00'
+definition:
+  definition_ref: evidence-review
+  revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+payload:
+  decision_point_id: 01MARVPZ0C3D5F7H9K1M3P5R7T
+  origin_surface: planning_interview
+  run_id: 01MARVPZ0C3D5F7H9K1M3P5R7T
+  mission_slug: authored-states-and-asset-guards-01MAPJKZ
+  mission_type: software-dev
+  rationale: Waits for the Events 13.0.0 release
+  deferred_by: claude
+  state_entered_at: '2026-12-26T11:40:00+00:00'
+  recorded_at: '2026-12-26T11:40:00+00:00'

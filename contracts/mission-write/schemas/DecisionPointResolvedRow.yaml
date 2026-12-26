@@ -1,0 +1,242 @@
+title: DecisionPointResolvedRow
+description: 'A planning-interview decision point was resolved (since #428 resolved only: a deferral or a cancellation is
+  its own row). A Mission-level row (FR-004): one variant of MissionRow, told apart by its event_type, closed.'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: DecisionPointResolved
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: DecisionPointResolvedPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - origin_surface
+    - decision_point_id
+    - run_id
+    - mission_slug
+    - mission_type
+    - terminal_outcome
+    - final_answer
+    - resolved_by
+    - state_entered_at
+    - recorded_at
+    properties:
+      origin_surface:
+        description: Where the decision point came from.
+        type: string
+        const: planning_interview
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      decision_point_id:
+        description: The decision point, Core's opaque id.
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      run_id:
+        description: The run the row belongs to, Core's opaque id.
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      mission_slug:
+        description: The Mission's slug, a display name (mission_id is the identity).
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      mission_type:
+        description: The Mission's type, Core's name for it.
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      terminal_outcome:
+        description: 'Always resolved (13.0.0, #428): a deferral or a cancellation is its own row, DecisionPointDeferred or
+          DecisionPointCanceled'
+        type: string
+        const: resolved
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      final_answer:
+        description: The answer the decision resolved to
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      other_answer:
+        description: Whether the answer is outside the options offered.
+        type: boolean
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      rationale:
+        description: Why, in the writer's words.
+        type:
+        - string
+        - 'null'
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      summary:
+        title: DecisionSummary
+        description: A summary of the resolution, or null. Closed.
+        type:
+        - object
+        - 'null'
+        additionalProperties: false
+        required:
+        - text
+        - source
+        properties:
+          text:
+            description: Summary text (non-empty)
+            type: string
+            minLength: 1
+            x-source:
+              path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+              symbol: rows.#436
+          source:
+            description: Provenance of this summary
+            type: string
+            enum:
+            - manual
+            - mission_owner_override
+            x-source:
+              path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+              symbol: rows.#436
+          extracted_at:
+            description: When the summary was extracted
+            type:
+            - string
+            - 'null'
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\s\S])
+            x-source:
+              path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+              symbol: rows.#436
+          candidate_answer:
+            description: Candidate answer extracted from the summary
+            type:
+            - string
+            - 'null'
+            x-source:
+              path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+              symbol: rows.#436
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actual_participants:
+        description: Who took part in the resolution.
+        type: array
+        items:
+          title: DecisionParticipant
+          description: 'A participant in the resolution. Open (x-open writer-vocabulary): it holds the writer''s own vocabulary,
+            which Events does not interpret; every member is stored and served as sent.'
+          type: object
+          required:
+          - participant_id
+          - participant_type
+          properties:
+            participant_id:
+              description: Mission-scoped participant identifier
+              type: string
+              minLength: 1
+              x-source:
+                path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+                symbol: rows.#436
+            participant_type:
+              description: Participant category
+              type: string
+              enum:
+              - human
+              - llm_context
+              x-source:
+                path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+                symbol: rows.#436
+            display_name:
+              description: Human-readable name for display
+              type:
+              - string
+              - 'null'
+              x-source:
+                path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+                symbol: rows.#436
+          x-open: writer-vocabulary
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: rows.#436
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      resolved_by:
+        description: Who resolved the decision point.
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      closed_locally_while_widened:
+        description: Whether the decision point was closed locally while it was widened.
+        type: boolean
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      closure_message:
+        description: 'Always null: a closure message is not recorded.'
+        type: 'null'
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      state_entered_at:
+        description: When the decision point entered the state this row records, as Core wrote it.
+        type: string
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\s\S])
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      recorded_at:
+        description: When Core recorded the row, as it wrote it.
+        type: string
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\s\S])
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/DecisionPointResolvedRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/DecisionPointResolvedRow.invalid-no-decision-point-id.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436

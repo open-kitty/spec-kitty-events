@@ -1,0 +1,92 @@
+title: RetrospectiveSkippedRow
+description: 'A Mission''s retrospective was skipped. A Mission-level row (FR-004): one variant of MissionRow, told apart
+  by its event_type, closed.'
+type: object
+additionalProperties: false
+required:
+- event_type
+- mission_id
+- at
+- definition
+- payload
+properties:
+  event_type:
+    description: The row type; it selects this variant.
+    type: string
+    const: RetrospectiveSkipped
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+  mission_id:
+    $ref: MissionId.yaml
+    description: The Mission; the missionId of the request path.
+  at:
+    $ref: Instant.yaml
+    description: When it happened, as the writer asserts it.
+  definition:
+    $ref: MissionDefinition.yaml
+    description: The definition the row was made under.
+  payload:
+    title: RetrospectiveSkippedPayload
+    description: The row's data. Closed.
+    type: object
+    additionalProperties: false
+    required:
+    - skip_reason
+    - skip_reason_source
+    - policy_source
+    - bypassed_provenance_kind
+    - would_have_attempted
+    - actor
+    properties:
+      skip_reason:
+        description: Why the retrospective was skipped, in the writer's words.
+        type: string
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      skip_reason_source:
+        description: Where the skip came from.
+        type: string
+        enum:
+        - cli_flag
+        - config_flag
+        - ci_environment
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      policy_source:
+        description: 'Where the retrospective policy came from, in Core''s vocabulary. Open (x-open writer-vocabulary): it
+          holds the writer''s own vocabulary, which Events does not interpret; every member is stored and served as sent.'
+        type: object
+        x-open: writer-vocabulary
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      bypassed_provenance_kind:
+        description: 'The provenance the skip bypassed: the strict runtime gate.'
+        type: string
+        const: runtime_strict_gate
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      would_have_attempted:
+        description: Whether a retrospective would otherwise have been attempted.
+        type: boolean
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      actor:
+        $ref: RetrospectiveActor.yaml
+        description: Who made the row.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: rows.#436
+examples:
+- $ref: ../examples/RetrospectiveSkippedRow.row.yaml
+x-invalid-examples:
+- $ref: ../examples/RetrospectiveSkippedRow.invalid-lamport.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: rows.#436
