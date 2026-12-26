@@ -788,25 +788,22 @@ def test_real_tree_is_clean_and_binds_through_python() -> None:
 
 def test_real_jvm_scenarios_bind_through_each_runners_java_steps() -> None:
     """#199, #270, #284: each runner's glue folder holds its step classes; without them the
-    JVM-bound areas (upcast/, status/) fail."""
+    JVM-bound areas fail. #436 retired the event-log runner with the Python-parity append path:
+    status/append is the package's alone."""
     runners = _real_runners()
     assert {r.project: r.areas for r in runners} == {
         ":java-binding": ("upcast",),
-        ":event-log": ("status/append",),
     }
     files = set()
     for runner in runners:
         defs, problems = contract.load_jvm_step_definitions(runner.steps)
         assert problems == []
         files |= {Path(d.source.split(":")[0]).name for d in defs}
-    assert files == {"UpcastSteps.java", "StatusAppendSteps.java"}
+    assert files == {"UpcastSteps.java"}
     python_only = contract.check_tree(REAL_FEATURES, {"python": REAL_FEATURES})
     without_jvm = [p for p in python_only if p.severity == "error"]
     assert without_jvm and {p.code for p in without_jvm} == {"BAD_BINDING_DECLARATION"}
-    assert {Path(p.file).relative_to(REAL_FEATURES).parts[0] for p in without_jvm} == {
-        "upcast",
-        "status",
-    }
+    assert {Path(p.file).relative_to(REAL_FEATURES).parts[0] for p in without_jvm} == {"upcast"}
 
 
 # --- JVM runners (#284) ----------------------------------------------------------------------
@@ -1077,7 +1074,6 @@ def test_the_real_registry_matches_the_real_build() -> None:
     assert reasons == []
     assert {r.project: projects[r.project] for r in _real_runners()} == {
         ":java-binding": Path("java"),
-        ":event-log": Path("service/event-log"),
     }
 
 
@@ -1108,7 +1104,7 @@ def test_a_runners_count_expands_outline_rows_and_ignores_examples_tags(tmp_path
 def test_the_cli_prints_each_runners_count(capsys: pytest.CaptureFixture[str]) -> None:
     """What each Gradle scenarios task asserts: one line, a positive integer, exit 0. The real
     counts are not pinned here: a pinned number is the shared counter --jvm-count replaces."""
-    for project in (":java-binding", ":event-log"):
+    for project in (":java-binding",):
         assert contract.main(["--jvm-count", project]) == 0
         assert int(capsys.readouterr().out.strip()) > 0
     assert contract.main(["--jvm-count", ":no-such-runner"]) == 1
@@ -1136,7 +1132,7 @@ def test_two_scenarios_one_runner_would_report_under_one_name_are_refused(tmp_pa
 def test_the_cli_writes_each_runners_expected_set(tmp_path: Path) -> None:
     """What each Gradle scenarioPickles task writes (#304): the selected scenarios, one per
     outline row, unique by (classname, name), as many as --jvm-count prints."""
-    for project in (":java-binding", ":event-log"):
+    for project in (":java-binding",):
         out = tmp_path / f"{project.strip(':')}.json"
         assert contract.main(["--jvm-pickles", project, "--output", str(out)]) == 0
         document = json.loads(out.read_text(encoding="utf-8"))
