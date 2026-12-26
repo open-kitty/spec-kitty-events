@@ -5,9 +5,11 @@ get:
     Returns the overview of one Mission, the same members as its item of GET /missions (served since
     spec-kitty-events#418; spec-kitty-events#385). The Mission is selected by its missionId only: the
     service reads the ledger its own storage keeps for that id, and no location is named. A Mission the
-    storage holds no ledger of, or whose ledger holds a row of another Mission, is a 404. A ledger that
-    cannot be read, or that was written for Events 12, is served as the listing serves it: ledger says so
-    and every record member is null.
+    storage holds no ledger of, or one of whose two ledgers (the status log, or its own ledger of
+    Mission-level rows, spec-kitty-events#402) holds a row of another Mission, is a 404, as on every route
+    of the Mission. A ledger that cannot be read, or that was written for Events 12, is served as the
+    listing serves it: ledger says so and every record member is null. A fault of the Mission's own ledger
+    is its own: missionLedger says so and missionPosition is null, and the status log's members are served.
   tags:
     - Missions
   parameters:

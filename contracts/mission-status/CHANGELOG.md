@@ -5,6 +5,66 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 1.0.1-SNAPSHOT
 
+### The Mission's own ledger: history and position (#402)
+
+By the Operator's rulings of 25 December 2026 for #402 (Events is a ledger: factual projections only).
+Still within `1.0.1-SNAPSHOT`. **Three intentional breaks:** `missionPosition` and `missionLedger` are new
+required members of the closed `MissionOverview` (a client that validates it must accept both), and a Mission
+with a row of another Mission in its own ledger, which was served `200` (with a null position), is now `404` on
+every route:
+
+- **`MissionHead.missionPosition` (new, required, nullable), schema `MissionPosition` (new):**
+  `{state: at|ended, step, event, eventId, at}` from the last `NextStepIssued` (at its `step_id`) or
+  `MissionRunCompleted` (ended, from its `from_step`) of the Mission's own ledger
+  `<storage>/<missionId>/mission.events.jsonl`, as written; null when none is recorded or that ledger was not
+  read. Served on `GET /missions` items and `GET /missions/{missionId}`; nothing else is folded, and no
+  work-package state is read for it.
+- **`MissionHead.missionLedger` (new, required), schema `MissionLedgerState` (new: `read`, `unreadable`,
+  `unparseable`):** whether `missionPosition` was read from that ledger, so a null position from a ledger that
+  could not be read, or holds a line that is no row, is told apart from one that records no move.
+  `MissionOverview` holds `missionPosition` null unless `missionLedger` is `read`. A fault of the Mission's own
+  ledger is its own: `ledger`, the work packages, their routes and the streams are served as before; only the
+  history refuses (`500 ledger_unreadable`).
+- **A row of another Mission in either ledger makes the Mission unknown on every route** (Operator ruling of
+  26 December 2026): the overview, the history and the work-package routes answer 404, the listing and the
+  unscoped stream leave the Mission out, and a scoped stream refuses it, with `mission_id_mismatch`. Such a row
+  outranks a status log that cannot be read: the history answers 404 there too, not `500 ledger_unreadable`.
+  The write service answers the same Mission `404 MISSION_NOT_FOUND` on every write and repair (Operator
+  ruling of 26 December 2026, "Write routes too"; `mission-write` changelog).
+- **The open objects of Mission-level rows** (`MissionReopened.cleared_merge`, `significance_score`, and each
+  item of `DecisionPointResolved.actual_participants`, whose `ParticipantIdentity` takes members it does not
+  declare) are served without credential-named members, as a lane row's `evidence` is (#411).
+- **`GET /missions/{missionId}/history`** serves the Mission ledger's rows after the status log's Mission-level
+  rows, as recorded and in ledger order.
+- **One rule for a line of the Mission's own ledger, with the write service** (`MissionLedgerLine` of
+  `domain-model`): a row is exactly one of the 29 Mission-level `.v2` types, with a text `event_id` and a
+  `payload` naming the Mission, whose move (if it moves the position) can be read. Any other complete line
+  (not JSON, `{}`, a row of another `event_type`) refuses the history (`500 ledger_unparseable`) and serves no
+  `missionPosition` (null, with the diagnostic), as the write service refuses to append to it
+  (`LEDGER_UNPARSEABLE`); a row naming another Mission makes the Mission unknown (above), as the write
+  service answers `MISSION_NOT_FOUND`. An unterminated last line is
+  not yet written.
+- **A Mission is a storage folder that holds either ledger:** one recorded only through its own ledger is
+  listed and served, its status log read as empty.
+- **The Mission's own ledger also holds the ten lifecycle-envelope rows of its history** (#427:
+  `SpecifyStarted`, `SpecifyCompleted`, `PlanStarted`, `PlanCompleted`, `TasksStarted`, `TasksCompleted`,
+  `WPCreated`, `ReviewerSelfApproval`, `MissionReopened`, `FollowUpRecorded`): rows of the ledger by the same
+  rule, served in the history, and none moves `missionPosition`.
+- **And the four decision-envelope rows** (#427, #428: `DecisionPointOpened`, `DecisionPointResolved`,
+  `DecisionPointDeferred`, `DecisionPointCanceled`, the package's `.v2` forms): rows of the ledger by the same
+  rule, served in the history with their `at` as the record's time, and none moves `missionPosition`.
+- **And eight further Mission-scope rows** (#428: `SignificanceEvaluated`, `DecisionTimeoutExpired`,
+  `DecisionAuthorityDenied`, `MissionStarted`, `MissionClosed`, `MissionCompleted`, `MissionCancelled`,
+  `PhaseEntered`, the package's `.v2` forms): rows of the ledger by the same rule, served in the history, and
+  none moves `missionPosition` (`PhaseEntered` records a phase, not a step). 29 types in all.
+- **An ended position counts as the step it ended from.** `missionPosition` `{state: ended, step: X}` is the
+  position the write service checks the next move's `from_step` against, as `{state: at, step: X}` is. This is
+  ruled semantics (Operator, 25 and 26 December 2026; option (a), agreed with Core S1b), not an
+  implementation detail: there is no reserved "ended" step.
+- **Not yet:** `GET /events` does not carry the Mission ledger's rows. A stream cursor is a position in one
+  log, so carrying a second ledger is a cursor decision, deferred to
+  [#425](https://github.com/open-kitty/spec-kitty-events/issues/425).
+
 ### Ledgers addressed by `mission_id` in the service's own storage; #411 members; value redaction (#418, #411)
 
 [spec-kitty-events#418](https://github.com/open-kitty/spec-kitty-events/issues/418) and
@@ -58,7 +118,9 @@ SNAPSHOT:
   `api key`, `private key`, `access key`, `client secret` or `auth token`: `password`, `api_key`, `apiKey`,
   `clientSecret`, `private_key` and `AUTH_TOKEN` are left out, `token_count`, `api_key_present`,
   `secret_santa` and `tokens_used` are served. Member names everywhere else (fact payloads,
-  `policyMetadata`, annotation deltas, Mission-level rows) are still served as written.
+  `policyMetadata`, annotation deltas) are still served as written; the open objects of Mission-level rows
+  (`MissionReopened.cleared_merge`, `significance_score`) and a decision row's `actual_participants` items
+  drop credential-named members the same way since #402 (above).
 - **A Mission folder without a ledger is no Mission**, and a ledger that disappears is `mission_vanished`.
 
 ### Per-Mission identity from the rows; the listing keeps meta.json (#404)

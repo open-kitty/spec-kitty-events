@@ -94,7 +94,7 @@ tasks.named<GenerateTask>("openApiGenerate") {
         mapOf(
             "apis" to "",
             "supportingFiles" to "false",
-            "models" to "DefinitionReference,LedgerState,MissionOverview,MissionOverviewPage,PageCursorRefusal,PageInfo,Problem,Problem_1,StreamCursor,WorkPackageSummary",
+            "models" to "DefinitionReference,LedgerState,MissionLedgerState,MissionOverview,MissionOverviewPage,MissionPosition,PageCursorRefusal,PageInfo,Problem,Problem_1,StreamCursor,WorkPackageSummary",
         ),
     )
     configOptions.set(
