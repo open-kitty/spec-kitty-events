@@ -55,3 +55,13 @@ Question: `mission.created` today has a valid fixture without a mission id (a pr
 Options offered: "Required (Recommended)" — Every Mission-level row, mission.created included, carries a non-null mission_id; the unresolved fallback is dropped from the Mission-ledger form. | "Keep the fallback"
 Answer: Required (Recommended)
 ```
+
+## 5. A Mission that ends from no step (26 Dec, about 00:20 UTC)
+
+This was raised by the opposed-lens review of WP02 and WP03.
+
+```text
+Question: #402 continuity edge (review finding): a Mission's first-ever move could be `MissionRunCompleted` with `from_step: null` (ended without ever being at a step). Then 'ended from X counts as X' (X = null) collides with 'null from_step only when nothing is held': today a later move from null is accepted. Core always issues a step before completing. Which rule?
+Options offered: "from_step required on end (Recommended)" — Form rule: MissionRunCompleted must carry a non-null from_step (it always leaves a step). The collision can't arise; null from_step exists only on a first NextStepIssued. | "Ended counts as held" | "Keep as is, state it"
+Answer: from_step required on end (Recommended)
+```

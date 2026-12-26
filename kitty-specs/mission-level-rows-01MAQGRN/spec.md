@@ -103,7 +103,7 @@ Two performers advance the same Mission concurrently.
 1. **Given** a write with idempotency key K that was acknowledged, **When** the same request is sent again with K, **Then**:
    - the original ack and `event_id` are returned;
    - nothing is appended.
-2. **Given** a second request with K but a different body, **Then** it is refused with `409`.
+2. **Given** a second request with K but a different body, **Then** it is refused with `422 IDEMPOTENCY_KEY_REUSED` (#418's code). A key is scoped to one ledger: the same key on the work-package route and on the Mission route names two different writes.
 3. **Given** a request without a key, **Then** it is appended as a new row. The state check still guards step moves.
 
 ### Edge Cases
