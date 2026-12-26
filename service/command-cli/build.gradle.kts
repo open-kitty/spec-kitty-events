@@ -17,6 +17,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
     id("events.service")
+    // The @jvm-only scenarios of tests/scenarios/mission-rows/ (#436, WP08): this project's entry in tests/scenarios/jvm-runners.json.
+    id("events.scenarios")
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
     alias(libs.plugins.graalvm.native)
@@ -35,6 +37,7 @@ version = "0.0.0-dev"
 val serviceVersion: String = providers.gradleProperty("releaseVersion").orElse("0.0.0-dev").get()
 
 dependencies {
+    testImplementation(libs.cucumber.java)
     implementation(project(":domain-model"))
     implementation(project(":event-log"))
     // The launcher contract both services run under (spec-kitty-events#434).
@@ -131,6 +134,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("commandCli.contractRoot", contractRootPath)
     // The launch routes and the endpoint file are the service-launch contract's (spec-kitty-events#436; ContractSchemas.launchViolations).
     inputs.dir(file(contractRoot).resolve("service-launch")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("launchContract")
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+}
+
+// The Mission route's scenarios (tests/scenarios/mission-rows/, #436) start the write service in process, as the JVM tests do, and read the
+// contract's examples in place.
+tasks.named<JavaExec>("scenarios") {
+    systemProperty("commandCli.contractRoot", contractRootPath)
+    inputs.dir(file(contractRoot).resolve("mission-write")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("missionWriteContract")
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 
