@@ -1,14 +1,17 @@
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
 // domain-model: the shared Mission status types (Mission, work package, lane, status event and snapshot). A library of #6117
-// decision 12, extracted from the query service by #6192. It is framework-free and uses no java.io or java.nio.file: it declares no
-// dependency outside the tests, and DomainModelBoundaryTest holds its classes to the JDK packages of the root architecture rule 1b.
-// The Spring Boot BOM is imported for the test libraries' versions only (no version literal in this script, as in the service).
-// The toolchain, compiler settings, JaCoCo version and test failure format come from the events.service convention.
+// decision 12, extracted from the query service by #6192. Its model package is framework-free and uses no java.io or java.nio.file;
+// its wire package (the strict I-JSON reader and the JCS writer both services share, FR-023/FR-024, spec-kitty-events#436) depends on
+// the Jackson 3 tree and the JCS number formatter, and on nothing else. DomainModelBoundaryTest holds each package to its set.
+// The Spring Boot BOM is imported for the versions of Jackson and the test libraries (no version literal in this script, as in the
+// service). The toolchain, compiler settings, JaCoCo version and test failure format come from the events.service convention.
 
 plugins {
     id("events.service")
     `java-library`
+    // The JCS conformance data and checks, shared with command-cli's native test image (JcsConformance).
+    `java-test-fixtures`
     id("io.spring.dependency-management")
 }
 
@@ -19,10 +22,13 @@ dependencyManagement {
 }
 
 dependencies {
+    // The wire package's public API reads and returns Jackson trees.
+    api(libs.jackson.databind.bootmanaged)
+    implementation(libs.json.canonicalization)
+
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.assertj.core)
     testImplementation(libs.archunit.junit5)
-    testImplementation(libs.jackson.databind.bootmanaged)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
