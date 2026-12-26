@@ -65,10 +65,13 @@ public final class ServiceLifecycle {
     lastActivity.set(clock.instant());
   }
 
-  /** An event stream has ended. */
+  /**
+   * An event stream has ended. The count never goes below zero: an end reported twice, or without its open, must not let a later stream's
+   * open read as none and so let the service go idle under an open stream.
+   */
   public void streamClosed() {
     lastActivity.set(clock.instant());
-    streams.decrementAndGet();
+    streams.updateAndGet(open -> Math.max(0, open - 1));
   }
 
   public int inFlight() {

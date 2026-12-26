@@ -4,13 +4,14 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.Optional;
 import java.util.function.IntConsumer;
+import org.speckitty.launcher.filesystem.StateBinding;
 import org.speckitty.launcher.filesystem.StateDirectoryRefused;
 
 /**
  * The start of a service's process before its application runs, and its exit codes (LAUNCHER.md of contracts/mission-write and
  * contracts/mission-status, one table for both): {@value #EXIT_USAGE} for a command line that is not the launcher's,
  * {@value #EXIT_FAILURE} for a storage or state directory that cannot be prepared or is refused, {@value #EXIT_ROOT_MISMATCH}
- * ({@value #ROOT_MISMATCH}) for a state directory bound to another root or storage directory, and {@value #EXIT_OK} when another instance
+ * ({@value #ROOT_MISMATCH}) for a state directory bound to the other service or to another root or storage directory, and {@value #EXIT_OK} when another instance
  * holds the lock (nothing published). The first line on stderr names the case; it never carries a value the command line gave.
  */
 public final class Launcher {
@@ -18,7 +19,7 @@ public final class Launcher {
   public static final int EXIT_OK = 0;
   public static final int EXIT_FAILURE = 1;
   public static final int EXIT_USAGE = 2;
-  /** The state directory serves another root or storage directory. */
+  /** The state directory serves the other service, or another root or storage directory. */
   public static final int EXIT_ROOT_MISMATCH = 3;
 
   /** The named error a mismatched start prints first on stderr. */
@@ -47,8 +48,13 @@ public final class Launcher {
       }
       return prepared;
     } catch (Launch.RootMismatch e) {
-      err.println(name.program() + ": " + ROOT_MISMATCH + ": the state directory serves another root or storage directory;"
-          + " start the service of a repository with the same --root, --storage-dir and --state-dir from every checkout (LAUNCHER.md)");
+      if (e.kind() == StateBinding.Mismatch.SERVICE) {
+        err.println(name.program() + ": " + ROOT_MISMATCH + ": the state directory belongs to the other service;"
+            + " give each service its own --state-dir (LAUNCHER.md)");
+      } else {
+        err.println(name.program() + ": " + ROOT_MISMATCH + ": the state directory serves another root or storage directory;"
+            + " start the service of a repository with the same --root, --storage-dir and --state-dir from every checkout (LAUNCHER.md)");
+      }
       exit.accept(EXIT_ROOT_MISMATCH);
     } catch (StateDirectoryRefused e) {
       err.println(name.program() + ": " + e.getMessage());

@@ -218,7 +218,8 @@ torn-tail quarantine files, `*.torn`), and writes it again at its next start if 
 one is left as it is.
 
 **Which root it serves.** As the write service, since #434: the first start on a state directory binds it
-to its root and storage directory, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). Start it
+to its service, root and storage directory, and a start with another, or of the write service, exits 3
+(`STATE_DIR_ROOT_MISMATCH`). Start it
 with the same root the write service serves, the repository's main working tree, and the same
 `--storage-dir`. A Core in a linked worktree that took the worktree's top level for the root is refused by
 name instead of serving that checkout's `kitty-events/`.

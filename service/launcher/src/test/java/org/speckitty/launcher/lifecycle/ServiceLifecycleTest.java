@@ -183,6 +183,20 @@ class ServiceLifecycleTest {
   }
 
   @Test
+  void anEndReportedTwiceNeverLetsALaterOpenStreamReadAsNone() {
+    IdleWatch watch = new IdleWatch(lifecycle, Duration.ofSeconds(10));
+    lifecycle.streamOpened();
+    lifecycle.streamClosed();
+    lifecycle.streamClosed(); // a stray end: the count stays at zero
+
+    assertThat(lifecycle.openStreams()).isZero();
+    lifecycle.streamOpened();
+    assertThat(lifecycle.openStreams()).isEqualTo(1);
+    clock.advance(Duration.ofSeconds(100));
+    assertThat(watch.tick()).as("the stream opened after the stray end keeps the service up").isFalse();
+  }
+
+  @Test
   void theDrainDoesNotWaitForAnOpenStream() throws Exception {
     lifecycle.streamOpened();
     lifecycle.beginDrain();

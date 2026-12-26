@@ -72,12 +72,13 @@ that it creates the storage directory under the lock:
    - If the directory is a symbolic link, not a directory, inside the storage directory, or an
      existing directory other users can reach, the process exits 1. The service never changes the
      access of a directory it did not create.
-   - If the directory records (`binding.json`) another root or storage than this start's, the process
-     exits 3 and prints `STATE_DIR_ROOT_MISMATCH`: one state directory serves one root and storage.
+   - If the directory records (`binding.json`) another root or storage than this start's, or the read
+     service (#434), the process exits 3 and prints `STATE_DIR_ROOT_MISMATCH`: one state directory serves
+     one service, one root and one storage.
 2. **Single-instance lock.** It takes `service.lock` in that directory for its whole life.
    - If another instance holds the lock, it exits 0 without binding or publishing anything.
-   - Holding it, the service creates the storage directory if needed and records the real paths of
-     its root and storage in `binding.json`.
+   - Holding it, the service creates the storage directory if needed and records itself
+     (`command-cli`) and the real paths of its root and storage in `binding.json`.
 3. **Identity.** It mints an instance id (ULID) and a token (32 random bytes, base64url).
 4. **Server.** It binds `127.0.0.1` on a port the OS picks. BindGuard refuses any other address.
 5. **Endpoint file.** It publishes `endpoint.json`: it writes a temporary file, forces it to
