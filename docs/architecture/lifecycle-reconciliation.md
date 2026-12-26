@@ -2,7 +2,7 @@
 title: Lifecycle reconciliation
 description: Record of how the lifecycle, project_lifecycle, mission_audit and mission_next modules line up with what spec-kitty core consumes, with citations and open follow-ups.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Architecture
 kind: Reference
 ---
@@ -82,23 +82,24 @@ chosen by this package: `DecisionTimeoutExpired`. Both live in the new `decision
 module beside `mission_next`, with a new RACI actor model (`RaciRoleBinding`,
 `ResolvedRaciSnapshot`) rather than `RuntimeActorIdentity`.
 
-### Deliberate difference (R2)
+### R2 and D6: narrowings of 11.1.0, withdrawn in 13.0.0
 
 Core's `RACIRoleBinding` (spec-kitty `schema.py:79-84`) has `actor_id: str | None = None`,
-and the producer row `run.significance.evaluated.v1` in this package agrees with core
-(nullable, not required). The new package model requires `actor_id` as a non-empty string,
-so it refuses a null or empty `actor_id` that core and the producer row still allow. This is
-a conscious narrowing; the producer row is unchanged because changing it would move an
-accept boundary. A test compares the two shapes and pins `actor_id` as the single exception.
-The rule applies to nested bindings too (`raci_snapshot`, `escalation_targets`), not only the top-level `actor`.
-Core must always set `actor_id` before it can adopt these models. Since `11.2.0` the package
-exports the sentinels core uses for that (operator ruling 2026-10-19, #136): an inferred human
-binding with no id gets `HUMAN_IN_CHARGE_ACTOR_ID` (`"human-in-charge"`, the built-in
-`human-in-charge` profile), and any other binding with no id (`llm` or `service`) gets
-`UNKNOWN_ACTOR_ID` (`"UNKNOWN"`). The rule itself is unchanged: both are ordinary non-empty strings.
+and the producer row `run.significance.evaluated.v1` agreed with core (nullable, not
+required). From 11.1.0 to 12.x the package model required `actor_id` as a non-empty string
+(R2), in every binding (`actor`, `escalation_targets`, the roles of `raci_snapshot`), and typed
+`raci_snapshot`, which core carries as `dict[str, Any]`, as `ResolvedRaciSnapshot` (D6); a test
+pinned the difference from the row. Since `11.2.0` the package exports the sentinels a producer
+can write for a binding with no id (operator ruling 2026-10-19, #136): `HUMAN_IN_CHARGE_ACTOR_ID`
+(`"human-in-charge"`) for an inferred human binding, `UNKNOWN_ACTOR_ID` (`"UNKNOWN"`) for any
+other.
 
-A second documented narrowing is D6: core types `raci_snapshot` as `dict[str, Any]`, while the package types it as
-`ResolvedRaciSnapshot`, so a dict that is not a resolved RACI binding is refused.
+In 13.0.0 the two payloads became the models of the `.v2` rows, whose data schemas are derived
+from them (#402, #428). The Operator ruled on 26 December 2026 ("Keep optional") that the rows
+keep their `.v1` openness, so the package was relaxed to match: `actor_id` is optional and may
+be null, and `DecisionTimeoutExpiredPayload.raci_snapshot` is any object (`ResolvedRaciSnapshot`
+stays exported, with its provenance rules, for a consumer that reads the snapshot as one). The
+package, the row and core agree. Requiring `actor_id` again waits on core setting it (#131).
 
 ## Follow-ups to file
 
@@ -110,8 +111,11 @@ A second documented narrowing is D6: core types `raci_snapshot` as `dict[str, An
 4. core: build the migration dry-run `WPStatusChanged`
    (`migration/mission_state.py:1320-1340`) through `StatusTransitionPayload`.
 5. core: adopt the package's `SignificanceEvaluated`, `DecisionTimeoutExpired` and RACI
-   models, and always set `actor_id` (R2).
+   models. Since 13.0.0 they take a null `actor_id`; requiring it again waits on core always
+   setting it (#131).
 6. events: valid, invalid and replay fixtures for payload modules with no consumer (merge,
    gates, build_lifecycle, topology and others) and for `decision_moment`.
 7. core: persist the timeout event as `DecisionTimeoutExpired` using the package model.
-8. events: converge the producer-row `run.significance.evaluated.v1` `actor_id` rule with the package model once core always sets `actor_id`.
+8. Done in 13.0.0 (#402, #428): the producer rows `run.significance.evaluated.v2` and
+   `run.decision.timeoutexpired.v2` and the package models agree, by keeping the rows' `.v1`
+   openness (Operator ruling of 26 December 2026, "Keep optional"); tightening both waits on #131.
