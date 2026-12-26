@@ -27,7 +27,6 @@ owned_files:
 - java/**
 - COMPATIBILITY.md
 - docs/changelog/unreleased/402-mission-level-rows.md
-- docs/changelog/unreleased/402-mission-definition.md
 - tests/unit/**
 - tests/fixtures/**
 - tests/test_mission_level_rows*.py

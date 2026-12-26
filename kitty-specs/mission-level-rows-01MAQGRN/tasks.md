@@ -35,3 +35,11 @@ WP02 and WP03 start from #418's head once it is pushed. WP01 starts now.
   - [ ] T012: the demonstration.
   - [ ] T013: COMPATIBILITY.md.
   - [ ] T014: the changelog fragments.
+
+## WP05 - The 14 further Mission-level types (#427)
+
+- **Depends on:** WP01 and WP02.
+- **Subtasks:**
+  - [ ] T015: package `.v2` forms for the 14 types.
+  - [ ] T016: the write route accepts them.
+  - [ ] T017: tests.

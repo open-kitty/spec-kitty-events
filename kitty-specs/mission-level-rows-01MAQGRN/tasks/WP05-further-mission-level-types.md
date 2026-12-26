@@ -32,3 +32,16 @@ The widened scope is in spec.md ("Scope widened on 26 Dec").
   Watch the overlap with PR #426, which removes `DecisionPointWidened` and the Slack models.
 - **T016 (write route).** The Mission route accepts the 14 `.v2` forms, with form checks only. None moves the position. They are written to `mission.events.jsonl`.
 - **T017 (tests).** Each type is accepted; each malformed form is refused; a work-package route refuses them.
+
+## Constraints received on 26 Dec
+
+- **Landing order:** #419, then #426 (Ghost Town), then #402 (Operator, relayed by the Events lander).
+- **The ten lifecycle-envelope types:** build them on the current stack.
+- **The four `DecisionPoint*` types:** build them only after #402 is rebased onto #426.
+  - #426 mints the single `decision.resolved.v2` (Operator: one v2, v1 removed). #402 adds `definition` and a ULID `mission_id` to that same v2: no v3, and no recreated v1 shape.
+  - Their form is the **decision envelope** (`event_id`, `at`, `event_type`, `payload`), a third form beside the journal and lifecycle forms. The service mints `event_id`, so Core stops minting it.
+- **`WPCreated`:** no emitter in Core `src/` today (S1b, Core `05e5bdcb`). It is still in scope per the ruling.
+- **On the rebase onto #426:**
+  - drop the `UNBROADCAST_FIELDS`, codec fixture and `test_zeitgeist_attrs.py` edits;
+  - regenerate the upcast corpus;
+  - merge the prose in ADR 0001, `producer-row-schemas/README.md` and `mission_next.py`.
