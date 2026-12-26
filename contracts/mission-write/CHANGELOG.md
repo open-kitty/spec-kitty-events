@@ -8,8 +8,10 @@ version is the `info.version` of `openapi.yaml`.
 ### Mission-level rows through the write service (#402)
 
 By the Operator's rulings of 25 December 2026 for #402 ("Events is a simple ledger"; continuity is
-state-valued and per Mission; the expected tail is optional). Still within `1.0.2-SNAPSHOT`; additive for
-the work-package routes, which keep refusing Mission-level rows:
+state-valued and per Mission; the expected tail is optional). Still within `1.0.2-SNAPSHOT`. **Breaking for
+a generated client**: the shared response enums `WriteRefusalReason` and `WriteRefusalCode` gain values every
+route can now answer with, and a value a client was generated without is a change to a closed response. The
+work-package routes keep refusing Mission-level rows:
 
 - **`POST /missions/{missionId}/mission-rows` (new, `recordMissionRows`, tag `Missions`).** Body
   `MissionRowsRequest`: `rows` (1 to 64 `MissionRow`s, written together or not at all), `context`, and
@@ -17,9 +19,9 @@ the work-package routes, which keep refusing Mission-level rows:
   `<storage>/<missionId>/mission.events.jsonl`, with its own lock, never to the status ledger. The answer
   is one `DurabilityAck` naming the minted ids in row order; the `Idempotency-Key` works as on the other
   routes. A refused row is named as `#/rows/<index>`.
-- **`MissionRow` (new):** one of the seven Mission-level row types in the package's `.v2` persisted-row
+- **`MissionRow` (new):** one of the 29 Mission-level row types in the package's `.v2` persisted-row
   form without `event_id` (the journal envelope for the six step-progression rows, the lifecycle envelope
-  for `MissionCreated`); `MissionNextInvoked`, any other `event_type` and every work-package row are
+  for `MissionCreated`, and the further rows below); `MissionNextInvoked`, any other `event_type` and every work-package row are
   `REQUEST_MALFORMED`. The payload's `mission_id` (and `MissionCreated`'s `aggregate_id`) must be the
   path's; the `timestamp` is gated as a transition row's `at`.
 - **`WriteRefusalReason` gains `stale_from_step`** (a `NextStepIssued` or `MissionRunCompleted` whose
@@ -56,6 +58,19 @@ the work-package routes, which keep refusing Mission-level rows:
   **`MissionRow` no longer requires `timestamp`**: a row names its time in exactly one of `timestamp` and `at`,
   and a decision row's `at` is checked as `timestamp` is. Form checks only: no decision ordering, resolve-once
   rule or finality, and none moves the position. **A generated client's enum gains the four values.**
+- **`MissionRow.event_type` gains eight further Mission-scope rows** (#428; Operator ruling of 26 December
+  2026, "Bring into #428"): `SignificanceEvaluated`, `DecisionTimeoutExpired` and `DecisionAuthorityDenied` in
+  the journal envelope (`run.significance.evaluated.v2`, `run.decision.timeoutexpired.v2`,
+  `run.decision.denied.v2`), and `MissionStarted`, `MissionClosed`, `MissionCompleted`, `MissionCancelled` and
+  `PhaseEntered` in the lifecycle envelope (`mission.started.v2`, `mission.closed.v2`, `mission.completed.v2`,
+  `mission.cancelled.v2`, `mission.phase.entered.v2`), each requiring `definition` and the Mission's ULID
+  `mission_id`; the lifecycle rows' `aggregate_id` must be the path's `missionId`. Form checks only: none
+  moves the position (`PhaseEntered` records a phase, not a step). **A generated client's enum gains the eight
+  values**; with them the route takes 29 types.
+- **Missions in flight at the upgrade** (Operator ruling of 26 December 2026): finish a Mission's open work
+  before upgrading; a Mission whose history was written for Events 12 is not re-logged by the service. A
+  consumer that must carry one across may log it again through this route, as guidance only (see
+  `LAUNCHER.md`).
 
 ### The service mints `event_id`; retries name an `Idempotency-Key` (#418)
 

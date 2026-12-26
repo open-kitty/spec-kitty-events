@@ -123,6 +123,27 @@ in the new storage, and the next transition continues from it.
   acknowledgement of the write that appended the row. An id from the old ledger names no row in the
   storage, and the read service reports it as `lane_event_id_unknown`.
 
+### Missions in flight at the upgrade: their Mission-level rows
+
+The Mission route (`POST /missions/{missionId}/mission-rows`, #402) takes only the 13.0.0 `.v2` row forms,
+which name their Mission and carry `definition`; a Mission's history written for Events 12 is not read by
+13.0.0 (`EVENTS_12_LOG`) and is never moved into the storage. The Operator ruled on 26 December 2026: "both,
+the default being: 'finish your open work before upgrading'. The 'log them again' path being documented, as
+consumer guidance, but not automated."
+
+- **The default: finish open Missions before upgrading.** A Mission completed under 12.x stays readable with
+  a 12.x release.
+- **The alternative, consumer guidance only: log the Mission again.** A consumer that must carry a pre-13
+  Mission across the upgrade writes it anew through the Mission route. Its first move is a `NextStepIssued`
+  with `from_step: null` and `step_id` the step the Mission is at (the service accepts it: a Mission with no
+  rows holds no position). Its `definition` is the Mission's frozen definition reference
+  (`definition_ref`, `revision`) when it has one, otherwise a marker `{"marker": "user-defined", "label":
+  ...}` whose label says the Mission was re-logged (the label is recorded as written and never
+  interpreted). The pre-13 rows are not copied: the new ledger starts at that move, and its later moves
+  continue from it.
+- **Nothing automates either.** The service does not convert, seed or re-log Mission-level rows, and the
+  package ships no migration of them.
+
 ### Retries
 
 A write retried without an `Idempotency-Key` is appended again (with new ids): an annotation or a fact is

@@ -3,7 +3,7 @@ post:
   summary: Persist Mission-level rows to the Mission's own ledger.
   description: >-
     The Mission-level rows of one write (spec-kitty-events#402): MissionCreated, the
-    step-progression rows and the further rows of a Mission's history (#427), of a Mission with or
+    step-progression rows and the further rows of a Mission's history (#427, #428), of a Mission with or
     without work packages. The service appends them to
     the Mission's own ledger, kept beside its work-package status ledger in the storage it was
     started with (<storage>/<missionId>/mission.events.jsonl, with its own lock

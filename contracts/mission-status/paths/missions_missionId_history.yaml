@@ -14,8 +14,9 @@ get:
     and a log written for Events 12 (a lane row without a definition) with 422 EVENTS_12_LOG. An unterminated last
     line is not yet written: the rows before it are served; a torn tail that persists is reported as a ledger_torn_tail
     diagnostic, as on the Mission overview. The rows of the Mission's own ledger
-    (<storage>/<missionId>/mission.events.jsonl, spec-kitty-events#402: MissionCreated and the
-    step-progression rows the write service's mission-rows route records) follow, as recorded and in
+    (<storage>/<missionId>/mission.events.jsonl, spec-kitty-events#402, #427, #428: the 29
+    Mission-level row types the write service's mission-rows route records, MissionCreated, the
+    step-progression rows and the further rows of the Mission's history) follow, as recorded and in
     ledger order, read the same way: a line of it that is no Mission-level row refuses the read (500
     ledger_unparseable), and an unterminated last line is not yet written. A Mission recorded only
     through that ledger is known by it.

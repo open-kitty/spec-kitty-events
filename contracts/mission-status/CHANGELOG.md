@@ -19,7 +19,7 @@ Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of 
 - **`GET /missions/{missionId}/history`** serves the Mission ledger's rows after the status log's Mission-level
   rows, as recorded and in ledger order.
 - **One rule for a line of the Mission's own ledger, with the write service** (`MissionLedgerLine` of
-  `domain-model`): a row is exactly one of the seven Mission-level `.v2` types, with a text `event_id` and a
+  `domain-model`): a row is exactly one of the 29 Mission-level `.v2` types, with a text `event_id` and a
   `payload` naming the Mission, whose move (if it moves the position) can be read. Any other complete line
   (not JSON, `{}`, a row of another `event_type`) refuses the history (`500 ledger_unparseable`) and serves no
   `missionPosition` (null, with the diagnostic), as the write service refuses to append to it
@@ -35,6 +35,14 @@ Still within `1.0.1-SNAPSHOT`; **`missionPosition` is an intentional break** of 
 - **And the four decision-envelope rows** (#427, #428: `DecisionPointOpened`, `DecisionPointResolved`,
   `DecisionPointDeferred`, `DecisionPointCanceled`, the package's `.v2` forms): rows of the ledger by the same
   rule, served in the history with their `at` as the record's time, and none moves `missionPosition`.
+- **And eight further Mission-scope rows** (#428: `SignificanceEvaluated`, `DecisionTimeoutExpired`,
+  `DecisionAuthorityDenied`, `MissionStarted`, `MissionClosed`, `MissionCompleted`, `MissionCancelled`,
+  `PhaseEntered`, the package's `.v2` forms): rows of the ledger by the same rule, served in the history, and
+  none moves `missionPosition` (`PhaseEntered` records a phase, not a step). 29 types in all.
+- **An ended position counts as the step it ended from.** `missionPosition` `{state: ended, step: X}` is the
+  position the write service checks the next move's `from_step` against, as `{state: at, step: X}` is. This is
+  ruled semantics (Operator, 25 and 26 December 2026; option (a), agreed with Core S1b), not an
+  implementation detail: there is no reserved "ended" step.
 - **Not yet:** `GET /events` does not carry the Mission ledger's rows. A stream cursor is a position in one
   log, so carrying a second ledger is a cursor decision, deferred to
   [#425](https://github.com/open-kitty/spec-kitty-events/issues/425).
