@@ -5,7 +5,7 @@ import java.util.function.Supplier;
 
 /**
  * The NFR-002 timer: the time from the moment BEFORE the process is started to the first accepted {@code GET /api/v1/missions?pageSize=1}
- * (the accepted Host {@code 127.0.0.1:<port>}; a 403 is the Host filter before the server knows its own port and does not count, and
+ * on the port the service publishes (the accepted Host {@code 127.0.0.1:<port>}; a 403 is the Host filter before the server knows its own port and does not count, and
  * neither does a refused connection). The clock starts before the launch call, because the launch is part of "process start", and
  * stops when the 200 has been read. {@code StartupProbeTest} proves both ends.
  */
@@ -16,14 +16,15 @@ final class StartupProbe {
   private StartupProbe() {}
 
   /** Starts the process with {@code launch}, waits for the first accepted answer, and returns the elapsed milliseconds with the process left running. */
-  static Started start(Supplier<Replay.Running> launch, int port) {
+  static Started start(Supplier<Replay.Running> launch) {
     long begin = System.nanoTime();
     Replay.Running running = launch.get();
     try {
       long deadline = begin + BOUND.toNanos();
       while (System.nanoTime() < deadline) {
         running.requireAlive();
-        int status = RawHttp.probe(port, "/api/v1/missions?pageSize=1");
+        int port = running.port(); // published in the endpoint file once the server is bound (spec-kitty-events#434)
+        int status = port < 0 ? 0 : RawHttp.probe(port, "/api/v1/missions?pageSize=1");
         long answered = System.nanoTime();
         if (status == 200) {
           return new Started(running, (answered - begin) / 1_000_000.0);

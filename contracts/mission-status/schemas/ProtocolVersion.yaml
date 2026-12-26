@@ -1,0 +1,10 @@
+title: ProtocolVersion
+description: >-
+  A major version of the read-service protocol, a positive integer, numbered as the write service's
+  (spec-kitty-events#434). The handshake and the endpoint file list the majors the service speaks; the
+  read routes take no protocol header while there is one major. This document describes major 1.
+type: integer
+minimum: 1
+x-source:
+  path: src/specify_cli/status/write_service_protocol.py
+  symbol: SUPPORTED_PROTOCOL_VERSIONS

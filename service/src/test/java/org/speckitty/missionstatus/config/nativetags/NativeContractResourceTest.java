@@ -17,6 +17,7 @@ import org.springframework.core.io.ResourceLoader;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.speckitty.missionstatus.config.MissionStatusApplication;
+import org.speckitty.missionstatus.testsupport.http.TestRuntime;
 
 /** The classpath resources the code reads by name are present in the native image and are the bytes the service serves. */
 @Tag("native")
@@ -25,9 +26,12 @@ class NativeContractResourceTest {
 
   private static final Path ROOT = NativeProject.create();
 
+  /** The launcher's runtime over the root (spec-kitty-events#434), installed before the context starts. */
+  private static TestRuntime runtime;
+
   @DynamicPropertySource
   static void project(DynamicPropertyRegistry registry) {
-    registry.add("mission-status.project-root", ROOT::toString);
+    runtime = TestRuntime.install(ROOT);
   }
 
   @Value("${local.server.port}")
@@ -43,7 +47,7 @@ class NativeContractResourceTest {
     assertThat(patterns.exists()).isTrue();
 
     HttpResponse<byte[]> served =
-        HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/openapi.yaml")).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/openapi.yaml")).header("Authorization", "Bearer " + runtime.token()).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
 
     assertThat(served.statusCode()).isEqualTo(200);
     assertThat(served.body()).isEqualTo(contract.getContentAsByteArray());

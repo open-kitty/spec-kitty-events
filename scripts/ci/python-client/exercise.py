@@ -1,7 +1,8 @@
 """The probes of the published Python clients (#388), run by check.sh against the services the build produced.
 
   exercise.py write <endpoint.json> <mission-id>   the write service (openkitty_events_mission_write_client)
-  exercise.py status <base-url> <mission-id>       the read service (openkitty_events_mission_status_client)
+  exercise.py status <endpoint.json> <mission-id> <storage-dir>
+                                                   the read service (openkitty_events_mission_status_client)
 
 Each probe makes real calls through the installed wheel and decodes the answers into the generated models, so a
 client that cannot reach, authenticate to or decode the service it ships with fails here. The write probe negotiates
@@ -9,8 +10,11 @@ the protocol and appends one transition row carrying its definition and no event
 service mints the row's id and answers it in the DurabilityAck (the shape the template change in
 contracts/build.gradle fixes); the retry under the same key is answered with the same id and appends nothing, and
 the key reused for another row is refused IDEMPOTENCY_KEY_REUSED (#418). It then stops the service. The read probe
-lists the Mission with that row as its latest transition, reads the Mission and the work package by their ids alone
-(#418: no location parameter) and finds the row in the work package's history with the members #411 serves. Each
+(#434: the read service runs beside the write service on the same root and storage) reads its endpoint file, which has
+the write service's keys and the contract and storage it bound, is refused without the token the client sends from
+that file, checks the handshake and the health, lists the Mission with that row as its latest transition, reads the
+Mission and the work package by their ids alone (#418: no location parameter), finds the row in the work package's
+history with the members #411 serves, and stops the service. Each
 probe also decodes an answer carrying an enum value the client does not know (a WriteRefusal code, a Mission's ledger
 state): the client must keep it as written, not refuse it (the contract's tolerance, which the template change
 provides). Exit 0 when every probe answers as expected, 1 when one does not.
@@ -133,16 +137,60 @@ def write(endpoint_file: str, mission_id: str) -> None:
     )
 
 
-def status(base_url: str, mission_id: str) -> None:
+# The keys both services' endpoint files carry (#434), so one reader parses both.
+ENDPOINT_KEYS = [
+    "schema_version",
+    "host",
+    "port",
+    "token",
+    "instance_id",
+    "pid",
+    "protocol_versions",
+    "started_at",
+    "contract",
+    "storage_dir",
+]
+
+
+def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
+    import os
+
     import openkitty_events_mission_status_client as client
 
-    configuration = client.Configuration(host=f"{base_url}/api/v1")
+    with open(endpoint_file, encoding="utf-8") as handle:
+        endpoint = json.load(handle)
+    check(list(endpoint) == ENDPOINT_KEYS, f"the read endpoint's keys are {list(endpoint)}")
+    check(endpoint["contract"]["name"] == "mission-status", f"contract {endpoint['contract']}")
+    check(
+        endpoint["storage_dir"] == os.path.realpath(storage_dir).replace(os.sep, "/"),
+        f"storage {endpoint['storage_dir']}",
+    )
+    host = f"http://127.0.0.1:{endpoint['port']}/api/v1"
+
+    # The client sends the token from the endpoint file; without it the service refuses every route (#434).
+    with client.ApiClient(client.Configuration(host=host)) as anonymous:
+        try:
+            client.MissionsApi(anonymous).list_missions()
+            check(False, "the read service answered a call without its token")
+        except client.ApiException as refused:
+            check(refused.status == 401, f"a call without the token answered {refused.status}")
+
+    configuration = client.Configuration(host=host, access_token=endpoint["token"])
     with client.ApiClient(configuration) as api_client:
+        service = client.ServiceApi(api_client)
+        handshake = service.handshake()
+        check(handshake.instance_id == endpoint["instance_id"], f"handshake instance {handshake}")
+        check(
+            1 in handshake.protocol_versions,
+            f"protocol 1 not offered: {handshake.protocol_versions}",
+        )
+        check(service.get_health().status == "ready", "the read service is not ready")
         missions = client.MissionsApi(api_client)
         page = missions.list_missions()
         one = missions.get_mission(mission_id)
         work_package = missions.get_work_package(mission_id, "WP01")
         history = missions.get_work_package_history(mission_id, "WP01")
+        service.shutdown()
 
     listed = {mission.mission_id: mission for mission in page.items}
     check(mission_id in listed, f"the Mission {mission_id} is not listed: {sorted(listed)}")
@@ -194,17 +242,21 @@ def status(base_url: str, mission_id: str) -> None:
     )
     check(history.anomalies == [], f"the history reports anomalies: {history.anomalies}")
     print(
-        f"status probe: Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
+        f"status probe: the endpoint has both services' keys, a call without the token is refused 401, handshake and"
+        f" health; Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
         " read by its id, and WP01's history holds the row with its definition and executionMode; an unknown ledger"
-        " state is kept as written"
+        " state is kept as written; shutdown answered"
     )
 
 
 def main(argv: list[str]) -> None:
-    if len(argv) != 3 or argv[0] not in {"write", "status"}:
+    if argv[:1] == ["write"] and len(argv) == 3:
+        write(argv[1], argv[2])
+    elif argv[:1] == ["status"] and len(argv) == 4:
+        status(argv[1], argv[2], argv[3])
+    else:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
-    (write if argv[0] == "write" else status)(argv[1], argv[2])
 
 
 if __name__ == "__main__":

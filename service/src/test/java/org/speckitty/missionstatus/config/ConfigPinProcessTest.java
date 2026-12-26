@@ -3,8 +3,6 @@ package org.speckitty.missionstatus.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,6 +12,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,7 +24,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  * and the environment and the command line can add more locations. A developer who starts the binary from inside a cloned, untrusted
  * project would then let that project reconfigure a "read-only" service: serve any file through the static-resource handler, or write a
  * log file anywhere. The configuration is therefore pinned to the packaged {@code application.properties}; this test starts the real
- * service in a child JVM with each of those routes carrying hostile properties and checks that none of it takes effect.
+ * service in a child JVM, as the launcher starts it (spec-kitty-events#434), with each of those routes carrying hostile properties and checks
+ * that none of it takes effect. The command line is the launcher's and carries no property, so the system properties stand in for it.
  */
 class ConfigPinProcessTest {
 
@@ -38,8 +38,8 @@ class ConfigPinProcessTest {
     CWD_PLAIN,
     ENVIRONMENT_ADDITIONAL_LOCATION,
     ENVIRONMENT_LOCATION,
-    COMMAND_LINE_ADDITIONAL_LOCATION,
-    COMMAND_LINE_IMPORT
+    SYSTEM_PROPERTY_ADDITIONAL_LOCATION,
+    SYSTEM_PROPERTY_IMPORT
   }
 
   static Stream<Route> routes() {
@@ -60,8 +60,8 @@ class ConfigPinProcessTest {
         "spring.web.resources.add-mappings=true\n"
             + "spring.web.resources.static-locations=file:" + outside + "/\n"
             + "logging.file.name=" + logFile + "\n";
-    int port = AppProcess.freePort();
-    List<String> app = new java.util.ArrayList<>(List.of("--server.port=" + port, "--mission-status.project-root=" + project));
+    Path state = AppProcess.stateDirectory(dir);
+    List<String> jvm = new java.util.ArrayList<>();
     Map<String, String> environment = new java.util.HashMap<>();
     switch (route) {
       case CWD_CONFIG_DIRECTORY -> Files.writeString(Files.createDirectories(cwd.resolve("config")).resolve("application.properties"), hostile);
@@ -74,22 +74,25 @@ class ConfigPinProcessTest {
         Files.writeString(dir.resolve("hostile.properties"), hostile);
         environment.put("SPRING_CONFIG_LOCATION", "file:" + dir.resolve("hostile.properties"));
       }
-      case COMMAND_LINE_ADDITIONAL_LOCATION -> {
+      case SYSTEM_PROPERTY_ADDITIONAL_LOCATION -> {
         Files.writeString(dir.resolve("hostile.properties"), hostile);
-        app.add("--spring.config.additional-location=file:" + dir.resolve("hostile.properties"));
+        jvm.add("-Dspring.config.additional-location=file:" + dir.resolve("hostile.properties"));
       }
-      case COMMAND_LINE_IMPORT -> {
+      case SYSTEM_PROPERTY_IMPORT -> {
         Files.writeString(dir.resolve("hostile.properties"), hostile);
-        app.add("--spring.config.import=file:" + dir.resolve("hostile.properties"));
+        jvm.add("-Dspring.config.import=file:" + dir.resolve("hostile.properties"));
       }
     }
 
-    Process process = AppProcess.launch(dir.resolve("out.log"), cwd, environment, List.of(), app);
+    Process process = AppProcess.launch(dir.resolve("out.log"), cwd, environment, jvm, AppProcess.serve(project, state));
     try {
-      awaitUp(process, port, dir.resolve("out.log"));
+      JsonNode endpoint = awaitUp(process, state, dir.resolve("out.log"));
+      int port = endpoint.get("port").asInt();
       HttpResponse<String> response =
           HttpClient.newHttpClient()
-              .send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/secret.txt")).GET().build(), HttpResponse.BodyHandlers.ofString());
+              .send(
+                  HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/secret.txt")).header("Authorization", "Bearer " + endpoint.get("token").asString()).GET().build(),
+                  HttpResponse.BodyHandlers.ofString());
       assertThat(response.statusCode()).as("a file outside the project is not served").isNotEqualTo(200);
       assertThat(response.body()).doesNotContain(SECRET);
       assertThat(logFile).as("the service created no log file where the hostile properties asked").doesNotExist();
@@ -104,11 +107,12 @@ class ConfigPinProcessTest {
   @Test
   @Timeout(120)
   void aConfigNameThatPointsAwayDoesNotRemoveThePackagedDefaults(@TempDir Path dir) throws Exception {
-    int port = AppProcess.freePort();
-    Process process =
-        AppProcess.launch(dir.resolve("out.log"), List.of(), List.of("--spring.config.name=none-such", "--server.port=" + port, "--mission-status.project-root=" + dir));
+    Path project = Files.createDirectories(dir.resolve("project"));
+    Path state = AppProcess.stateDirectory(dir);
+    Process process = AppProcess.launch(dir.resolve("out.log"), List.of("-Dspring.config.name=none-such"), AppProcess.serve(project, state));
     try {
-      awaitUp(process, port, dir.resolve("out.log"));
+      JsonNode endpoint = awaitUp(process, state, dir.resolve("out.log"));
+      assertThat(endpoint.get("host").asString()).isEqualTo("127.0.0.1");
       assertThat(process.isAlive()).isTrue();
     } finally {
       process.destroyForcibly();
@@ -116,15 +120,11 @@ class ConfigPinProcessTest {
     }
   }
 
-  private static void awaitUp(Process process, int port, Path log) throws IOException, InterruptedException {
-    long deadline = System.nanoTime() + UP_SECONDS * 1_000_000_000L;
-    while (System.nanoTime() < deadline && process.isAlive()) {
-      try (Socket socket = new Socket()) {
-        socket.connect(new InetSocketAddress("127.0.0.1", port), 500);
-        return;
-      } catch (IOException notYet) {
-        Thread.sleep(200);
-      }
+  /** The endpoint the service published once its server was bound. */
+  private static JsonNode awaitUp(Process process, Path state, Path log) throws IOException, InterruptedException {
+    java.util.Optional<JsonNode> endpoint = AppProcess.awaitEndpoint(process, state, java.time.Duration.ofSeconds(UP_SECONDS));
+    if (endpoint.isPresent()) {
+      return endpoint.get();
     }
     throw new AssertionError("the service did not come up: " + Files.readString(log));
   }

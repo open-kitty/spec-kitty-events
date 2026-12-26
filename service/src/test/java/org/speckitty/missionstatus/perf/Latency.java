@@ -21,7 +21,9 @@ final class Latency {
 
   /** One timed GET; fails the test when the answer is not 200 with a body. */
   static long timedGet(int port, String path) {
-    HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).GET().build();
+    HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).GET();
+    org.speckitty.missionstatus.testsupport.http.Bearer.header(port).ifPresent(value -> builder.header("Authorization", value));
+    HttpRequest request = builder.build();
     long start = System.nanoTime();
     try {
       HttpResponse<byte[]> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofByteArray());

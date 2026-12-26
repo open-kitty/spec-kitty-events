@@ -1,0 +1,20 @@
+get:
+  operationId: handshake
+  summary: Identify the service.
+  description: >-
+    Returns the protocol majors the service speaks, its version, the instance id it wrote to the
+    endpoint file and the identity of the root it serves: the write service's handshake
+    (spec-kitty-events#434), so the launcher checks both services the same way. It reads no ledger.
+  tags:
+    - Service
+  responses:
+    '200':
+      description: The identity of the service.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/Handshake.yaml
+    '401':
+      $ref: ../responses/TokenInvalid.yaml
+    default:
+      $ref: ../../_shared/responses/Problem.yaml

@@ -9,7 +9,10 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
-/** A raw-socket client that sends literal request bytes and reads until the server closes (the requests say {@code Connection: close}). */
+/**
+ * A raw-socket client that sends literal request bytes and reads until the server closes (the requests say {@code Connection: close}).
+ * The server's bearer token is added when the request names none ({@link Bearer}).
+ */
 public final class RawClient {
 
   /** The reply: the status line's code (0 when none) and the full text. */
@@ -22,7 +25,7 @@ public final class RawClient {
       socket.connect(new InetSocketAddress("127.0.0.1", port), 5000);
       socket.setSoTimeout(10000);
       OutputStream out = socket.getOutputStream();
-      out.write(requestBytes.getBytes(StandardCharsets.ISO_8859_1));
+      out.write(Bearer.withToken(port, requestBytes).getBytes(StandardCharsets.ISO_8859_1));
       out.flush();
       ByteArrayOutputStream collected = new ByteArrayOutputStream();
       InputStream in = socket.getInputStream();

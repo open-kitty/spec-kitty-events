@@ -134,15 +134,14 @@ class NativePerfTest {
   // ---- NFR-002 --------------------------------------------------------------------------------------------------------------
 
   private static double startService(Path binary, Path root) {
-    int port = port();
-    try (StartupProbe.Started started = StartupProbe.start(() -> new NativeSmokeTest.BinaryProcess(binary, root, port), port)) {
+    try (StartupProbe.Started started = StartupProbe.start(() -> new NativeSmokeTest.BinaryProcess(binary, root))) {
       return started.millis();
     }
   }
 
   private static double startFloor(Path floorBinary) {
     int port = port();
-    try (StartupProbe.Started started = StartupProbe.start(() -> new FloorProcess(floorBinary, port), port)) {
+    try (StartupProbe.Started started = StartupProbe.start(() -> new FloorProcess(floorBinary, port))) {
       return started.millis();
     }
   }
@@ -156,13 +155,20 @@ class NativePerfTest {
   /** The trivial native binary: it listens on the port in its first argument and answers 200 to anything. */
   private static final class FloorProcess implements Replay.Running {
     private final Process process;
+    private final int port;
 
     FloorProcess(Path binary, int port) {
+      this.port = port;
       try {
         this.process = new ProcessBuilder(binary.toString(), Integer.toString(port)).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
       } catch (IOException failure) {
         throw new UncheckedIOException(failure);
       }
+    }
+
+    @Override
+    public int port() {
+      return port;
     }
 
     @Override
@@ -197,9 +203,9 @@ class NativePerfTest {
 
   private static NativeRun nativeScenario(Path binary, int connections, Duration hold) {
     Path root = MissionCorpus.write(PerfBudgets.NFR001_MISSIONS);
-    int port = port();
-    try (StartupProbe.Started started = StartupProbe.start(() -> new NativeSmokeTest.BinaryProcess(binary, root, port), port);
+    try (StartupProbe.Started started = StartupProbe.start(() -> new NativeSmokeTest.BinaryProcess(binary, root));
         SseSwarm swarm = SseSwarm.start()) {
+      int port = started.running().port();
       long pid = ((NativeSmokeTest.BinaryProcess) started.running()).pid();
       // the first overview fills the cache (the 588 ledgers are read and reduced once), as the JVM leg does before its baseline
       RawHttp.exchange(port, "GET", "/api/v1/missions", java.util.Map.of());

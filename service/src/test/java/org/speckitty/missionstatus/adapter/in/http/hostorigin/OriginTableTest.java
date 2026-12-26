@@ -153,7 +153,8 @@ class OriginTableTest {
     try (java.net.Socket socket = new java.net.Socket("127.0.0.1", port)) {
       socket.setSoTimeout(5000);
       String origin = originPattern.isEmpty() ? "" : "Origin: " + originPattern.formatted(port) + "\r\n";
-      socket.getOutputStream().write(("GET /api/v1/events HTTP/1.1\r\nHost: " + host + ":" + port + "\r\nAccept: text/event-stream\r\n" + origin + "\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+      String request = "GET /api/v1/events HTTP/1.1\r\nHost: " + host + ":" + port + "\r\nAccept: text/event-stream\r\n" + origin + "\r\n";
+      socket.getOutputStream().write(org.speckitty.missionstatus.testsupport.http.Bearer.withToken(port, request).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
       socket.getOutputStream().flush();
       StringBuilder head = new StringBuilder();
       java.io.InputStream in = socket.getInputStream();

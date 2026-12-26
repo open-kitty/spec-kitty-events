@@ -51,6 +51,8 @@ dependencies {
     // The two libraries of #6117 decision 12, extracted from this service by #6192.
     implementation(project(":domain-model"))
     implementation(project(":event-log"))
+    // The launcher contract both services run under (spec-kitty-events#434).
+    implementation(project(":service-launcher"))
     implementation(libs.spring.boot.starter.web)
     // The generated interfaces and models need the annotations only; no validator runtime (a Hibernate Validator on the classpath
     // breaks the native test image, and performBeanValidation is off, so the application owns the pageSize clamp).
@@ -175,6 +177,23 @@ val bundleContract = tasks.register("bundleContract") {
 tasks.processResources {
     dependsOn("bundleContract")
     from(contractBundleOutput)
+}
+
+// The version the service reports in its handshake (serviceVersion, spec-kitty-events#434), written to META-INF/build-info.properties as
+// command-cli writes its own. The release build passes -PreleaseVersion=<ver>; a development build reports 0.0.0-dev. It must match the
+// Handshake pattern ^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$.
+val serviceVersion: String = providers.gradleProperty("releaseVersion").orElse("0.0.0-dev").get()
+
+springBoot {
+    // META-INF/build-info.properties carries the version the handshake reports; the native image has no jar manifest to read it from.
+    // The build time is left out so the jar stays reproducible.
+    buildInfo {
+        excludes.set(setOf("time"))
+        properties {
+            name.set("mission-status-api")
+            version.set(serviceVersion)
+        }
+    }
 }
 
 tasks.bootJar {

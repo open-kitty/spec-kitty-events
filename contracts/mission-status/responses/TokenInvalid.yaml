@@ -1,0 +1,13 @@
+description: >-
+  The bearer token is missing or wrong (401, code token_invalid). Every route answers it, an unknown
+  path and the contract document included, so a caller without the token learns nothing about the
+  routes. The body never echoes the token.
+headers:
+  WWW-Authenticate:
+    description: The bearer challenge (RFC 9110), Bearer with no parameters.
+    schema:
+      type: string
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../_shared/schemas/Problem.yaml

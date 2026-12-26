@@ -34,6 +34,12 @@ final class Replay {
 
   /** A started service: its port, a liveness check, an optional child-process count, and the stop. */
   interface Running extends AutoCloseable {
+    /**
+     * The port the service is bound to, or a negative number while it is not known yet: the launcher contract's service publishes it in its
+     * endpoint file once bound (spec-kitty-events#434).
+     */
+    int port();
+
     /** Throws an {@link AssertionError} (path-free) when the service is no longer running. */
     void requireAlive();
 
@@ -44,9 +50,9 @@ final class Replay {
     void close();
   }
 
-  /** Starts the service over {@code projectRoot}, listening on {@code port}. */
+  /** Starts the service over {@code projectRoot}, on a port it picks and publishes. */
   interface Launcher {
-    Running start(Path projectRoot, int port);
+    Running start(Path projectRoot);
   }
 
   record Exchange(String id, int status, byte[] body) {}
@@ -76,9 +82,8 @@ final class Replay {
       try {
         Path projectRoot = Files.createDirectory(scratch.resolve("project"));
         FixtureMaterialisation.materialise(tree.dir(), projectRoot);
-        int port = freePort();
-        try (Running running = launcher.start(projectRoot, port)) {
-          awaitReady(port, running);
+        try (Running running = launcher.start(projectRoot)) {
+          int port = awaitReady(running);
           OptionalLong before = running.childProcesses();
           for (SmokeRequests.Request request : group.requests()) {
             running.requireAlive();
@@ -231,14 +236,16 @@ final class Replay {
     }
   }
 
-  private static void awaitReady(int port, Running running) {
+  /** Waits until the service has published its port and answers there; answers the port. */
+  private static int awaitReady(Running running) {
     long deadline = System.nanoTime() + READY_BOUND.toNanos();
     while (System.nanoTime() < deadline) {
       running.requireAlive();
-      int status = RawHttp.probe(port, "/api/v1/missions?pageSize=1");
+      int port = running.port();
+      int status = port < 0 ? 0 : RawHttp.probe(port, "/api/v1/missions?pageSize=1");
       // 403 is the Host/Origin filter before the server knows its own port; any other HTTP answer (a refusal included) means serving
       if (status != 0 && status != 403) {
-        return;
+        return port;
       }
       try {
         Thread.sleep(100);

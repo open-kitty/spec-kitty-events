@@ -64,11 +64,10 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
 
   /**
    * The production source over the storage directory given as text, so that {@code config} (which may not name a file API, ArchUnit rule 7)
-   * can construct it from the configured {@code mission-status.storage-dir}, or from {@code mission-status.project-root} when none is
-   * configured ({@code <project root>/kitty-events}).
+   * can construct it from the storage directory the service was started on ({@code serve --storage-dir}, or {@code <root>/kitty-events}).
    */
-  public static FilesystemMissionEventSource forStorage(String projectRoot, String storageDir) {
-    return new FilesystemMissionEventSource(ProjectRootCheck.storage(projectRoot, storageDir));
+  public static FilesystemMissionEventSource forStorage(String storageDirectory) {
+    return new FilesystemMissionEventSource(Path.of(storageDirectory));
   }
 
   @Override

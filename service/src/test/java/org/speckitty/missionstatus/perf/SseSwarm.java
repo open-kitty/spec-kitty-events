@@ -64,7 +64,8 @@ public final class SseSwarm implements AutoCloseable {
     for (int i = 0; i < count; i++) {
       try {
         SocketChannel channel = SocketChannel.open(new InetSocketAddress("127.0.0.1", port));
-        String request = "GET /api/v1/events HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nAccept: text/event-stream\r\n\r\n";
+        String request =
+            org.speckitty.missionstatus.testsupport.http.Bearer.withToken(port, "GET /api/v1/events HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nAccept: text/event-stream\r\n\r\n");
         channel.write(ByteBuffer.wrap(request.getBytes(StandardCharsets.ISO_8859_1)));
         channels.add(channel);
         pending.add(new Pending(channel, first + i));

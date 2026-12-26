@@ -38,5 +38,7 @@ get:
       $ref: ../responses/Events12Ledger.yaml
     '500':
       $ref: ../responses/WorkPackageHistoryUnreadable.yaml
+    '401':
+      $ref: ../responses/TokenInvalid.yaml
     default:
       $ref: ../../_shared/responses/Problem.yaml

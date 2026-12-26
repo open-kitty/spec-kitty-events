@@ -25,5 +25,7 @@ get:
             $ref: ../schemas/MissionOverviewPage.yaml
     '400':
       $ref: ../responses/PageCursorRefused.yaml
+    '401':
+      $ref: ../responses/TokenInvalid.yaml
     default:
       $ref: ../../_shared/responses/Problem.yaml

@@ -1,6 +1,8 @@
 files:
   - AnnotationEvent.subtask.yaml
   - Events12Refusal.events-12-log.yaml
+  - Handshake.example.yaml
+  - Health.ready.yaml
   - LogTruncatedEvent.content-mismatch.yaml
   - LogTruncatedEvent.size-shrink.yaml
   - MissionDroppedEvent.events-12.yaml

@@ -34,9 +34,10 @@ class ServiceWiring {
 
   static final String LEAK_PATTERNS = "leak-patterns.json";
 
+  /** The ledgers of the storage directory the service was started on (its {@code --storage-dir}, or {@code <root>/kitty-events}). */
   @Bean
-  MissionEventSource missionEventSource(MissionStatusProperties properties) {
-    return FilesystemMissionEventSource.forStorage(properties.projectRoot(), properties.storageDir());
+  MissionEventSource missionEventSource(ServeRuntime runtime) {
+    return FilesystemMissionEventSource.forStorage(runtime.launch().storagePath());
   }
 
   @Bean
