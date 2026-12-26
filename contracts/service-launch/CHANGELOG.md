@@ -29,7 +29,11 @@ the ledger contracts.
 
 ### Changed
 
-Nothing yet: the module is new.
+- **A state directory an older build bound** (`binding.json` with a root and a storage directory but no
+  service, written by development builds between #418 and #434) still exits 3 with
+  `STATE_DIR_ROOT_MISMATCH`, but its stderr line now says so and advises removing the stale state
+  directory or naming a new one. Before, it gave the root-mismatch advice ("start with the same flags"),
+  which cannot succeed. No migration reads such a binding.
 
 ### Removed
 

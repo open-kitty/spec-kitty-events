@@ -51,6 +51,10 @@ public final class Launcher {
       if (e.kind() == StateBinding.Mismatch.SERVICE) {
         err.println(name.program() + ": " + ROOT_MISMATCH + ": the state directory belongs to the other service;"
             + " give each service its own --state-dir (LAUNCHER.md)");
+      } else if (e.kind() == StateBinding.Mismatch.OLDER_BUILD) {
+        err.println(name.program() + ": " + ROOT_MISMATCH + ": the state directory was bound by an older build of the service"
+            + " (its " + StateBinding.NAME + " names no service), so starting again with the same flags cannot help;"
+            + " remove the stale state directory, or point --state-dir at a new one (LAUNCHER.md)");
       } else {
         err.println(name.program() + ": " + ROOT_MISMATCH + ": the state directory serves another root or storage directory;"
             + " start the service of a repository with the same --root, --storage-dir and --state-dir from every checkout (LAUNCHER.md)");
