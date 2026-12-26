@@ -42,14 +42,23 @@ final class RecordedAt {
       "The row's timestamp must be an RFC 3339 UTC date-time written with an upper-case T and the offset +00:00, no more than five minutes"
           + " ahead of the service clock.";
 
+  /** The same refusal for a row of the decision envelope, which records its time in {@code at} (#427). */
+  private static final String DECISION_AT_MESSAGE =
+      "The row's at must be an RFC 3339 UTC date-time written with an upper-case T and the offset +00:00, no more than five minutes"
+          + " ahead of the service clock.";
+
   private RecordedAt() {}
 
   /**
-   * The same gate on the {@code timestamp} of a new Mission-level row (spec-kitty-events#402), the member its envelope records the time in:
-   * one spelling of a time for every row the service writes, and none far ahead of its clock.
+   * The same gate on the time of a new Mission-level row (spec-kitty-events#402), in the member its envelope records it in: {@code at} in
+   * the decision envelope, {@code timestamp} otherwise, which the refusal names. One spelling of a time for every row the service writes,
+   * and none far ahead of its clock.
+   *
+   * @param decisionEnvelope whether the row is of the decision envelope, whose time is its {@code at}
    */
-  static Optional<Refusal> checkTimestamp(Object timestamp, Instant now) {
-    return check(timestamp, now).map(refused -> new Refusal(RefusalCode.REQUEST_MALFORMED, null, TIMESTAMP_MESSAGE, TIMESTAMP_MESSAGE, null));
+  static Optional<Refusal> checkTimestamp(Object time, boolean decisionEnvelope, Instant now) {
+    String message = decisionEnvelope ? DECISION_AT_MESSAGE : TIMESTAMP_MESSAGE;
+    return check(time, now).map(refused -> new Refusal(RefusalCode.REQUEST_MALFORMED, null, message, message, null));
   }
 
   /** Whether {@code at} is written in the canonical UTC spelling, each field range-checked; the clock is not consulted. */

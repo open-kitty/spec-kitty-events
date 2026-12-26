@@ -339,8 +339,10 @@ class MissionRowsIntegrationTest {
             .as(type).contains("payload.zz");
         assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace("{\"at\":", "{\"timestamp\":"))))).as(type)
             .contains("member at does not");
-        assertRefusal(rig.post("mission-rows", MissionRows.body(row.replace("{\"at\":\"" + MissionRows.AT,
+        JsonNode ahead = assertRefusal(rig.post("mission-rows", MissionRows.body(row.replace("{\"at\":\"" + MissionRows.AT,
             "{\"at\":\"2999-01-01T00:00:00+00:00"))), 400, "REQUEST_MALFORMED", null);
+        assertThat(ahead.get("detail").asString()).as("names the member the row records its time in").startsWith("The row's at ")
+            .doesNotContain("timestamp");
         assertRefusal(rig.post("unit", "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + WriteRig.context() + "}"), 400,
             "REQUEST_MALFORMED", null);
       }

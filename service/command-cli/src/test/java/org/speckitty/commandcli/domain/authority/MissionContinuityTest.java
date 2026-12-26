@@ -96,7 +96,21 @@ class MissionContinuityTest {
       assertThat(judged).as(timestamp).isInstanceOf(Judgement.Refused.class);
       assertThat(((Judgement.Refused) judged).refusal().code()).isEqualTo(RefusalCode.REQUEST_MALFORMED);
       assertThat(((Judgement.Refused) judged).refusal().unitIndex()).isEqualTo(1);
+      assertThat(((Judgement.Refused) judged).refusal().detail()).as(timestamp).contains("timestamp");
     }
+  }
+
+  /** A decision-envelope row records its time in at (#427): its refusal names at, the member the caller wrote, never timestamp. */
+  @Test
+  void aDecisionRowsTimeIsRefusedAsItsAt() {
+    Map<String, Object> decision = new LinkedHashMap<>();
+    decision.put("at", "2026-12-25T22:10:00+00:00");
+    decision.put("event_type", "DecisionPointOpened");
+    decision.put("payload", new LinkedHashMap<>(Map.of("mission_id", MISSION)));
+    Judgement judged = judge(List.of(), List.of(decision));
+    Refusal refusal = ((Judgement.Refused) judged).refusal();
+    assertThat(refusal.code()).isEqualTo(RefusalCode.REQUEST_MALFORMED);
+    assertThat(refusal.detail()).startsWith("The row's at ").doesNotContain("timestamp");
   }
 
   @Test

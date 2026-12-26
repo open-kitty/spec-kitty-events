@@ -71,7 +71,9 @@ public final class MissionContinuity {
   public static Judgement judge(List<LogLine> log, List<Map<String, Object>> rows, String expectedPreviousEventId, String missionId,
       Instant now) {
     for (int index = 0; index < rows.size(); index++) {
-      Optional<Refusal> late = RecordedAt.checkTimestamp(MissionPosition.recordedTime(rows.get(index)), now);
+      Map<String, Object> row = rows.get(index);
+      boolean decision = row.get("event_type") instanceof String type && MissionPosition.DECISION_ENVELOPE_TYPES.contains(type);
+      Optional<Refusal> late = RecordedAt.checkTimestamp(MissionPosition.recordedTime(row), decision, now);
       if (late.isPresent()) return refused(late.orElseThrow(), index);
     }
     Optional<MissionPosition> held = held(log, missionId);
