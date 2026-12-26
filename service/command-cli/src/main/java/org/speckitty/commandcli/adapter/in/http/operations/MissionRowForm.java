@@ -22,11 +22,12 @@ import tools.jackson.databind.json.JsonMapper;
  * The persisted-row form of the Mission-level row types (spec-kitty-events#402, 13.0.0), checked against the package's own schemas:
  * {@code composed/legacy/<type>.legacy.schema.json} of {@code spec_kitty_events/producer_contract}, the persisted line of each type (the
  * journal envelope of the six step-progression rows; the lifecycle envelope of {@code MissionCreated} and of the ten further rows of a
- * Mission's history, the scope widening of 26 December 2026, #427), which the build copies into the classpath unchanged. The package is the one authoritative representation of these forms; nothing of them is restated here.
+ * Mission's history, the scope widening of 26 December 2026, #427; the decision envelope of {@code DecisionPointOpened} and
+ * {@code DecisionPointResolved}, of the same widening), which the build copies into the classpath unchanged. The package is the one authoritative representation of these forms; nothing of them is restated here.
  *
  * <p>The schemas use a small subset of JSON Schema 2020-12, and this reads exactly that subset: {@code type}, {@code const}, {@code enum},
  * {@code pattern}, {@code minLength}, {@code minimum}, {@code properties}, {@code required}, {@code additionalProperties} (false or a
- * schema), {@code items} and {@code anyOf}; {@code format}, {@code description}, {@code title}, {@code $id} and {@code $schema} are
+ * schema), {@code items}, {@code minItems} (a non-negative integer; the decision rows' {@code options}) and {@code anyOf}; {@code format}, {@code description}, {@code title}, {@code $id} and {@code $schema} are
  * annotations. A schema with any other keyword fails the load, so a later form that needs one is never checked loosely; so does an
  * {@code anyOf} beside another keyword (this reader checks only the branches), a {@code type} that is no JSON type, a {@code const} or
  * {@code enum} value that is not text, an integer, a boolean or null (the only kinds it compares), and a {@code pattern} that does not
@@ -60,13 +61,16 @@ final class MissionRowForm {
       Map.entry("WPCreated", "wp.created.v2"),
       Map.entry("ReviewerSelfApproval", "wp.reviewer.selfapproved.v2"),
       Map.entry("MissionReopened", "mission.reopened.v2"),
-      Map.entry("FollowUpRecorded", "mission.followup.recorded.v2"));
+      Map.entry("FollowUpRecorded", "mission.followup.recorded.v2"),
+      // the two decision-envelope rows of the same widening (#427): form checks only, no decision rule, neither moves the position
+      Map.entry("DecisionPointOpened", "decision.opened.v2"),
+      Map.entry("DecisionPointResolved", "decision.resolved.v2"));
 
   /** Where the build puts the package's persisted-row schemas in the classpath. */
   static final String RESOURCE_DIRECTORY = "spec_kitty_events/producer_contract/composed/legacy/";
 
   private static final Set<String> KEYWORDS = Set.of("type", "const", "enum", "pattern", "minLength", "minimum", "properties", "required",
-      "additionalProperties", "items", "anyOf");
+      "additionalProperties", "items", "minItems", "anyOf");
   private static final Set<String> ANNOTATIONS = Set.of("format", "description", "title", "$id", "$schema");
   private static final Set<String> TYPES = Set.of("string", "integer", "number", "boolean", "null", "object", "array");
 
@@ -127,6 +131,9 @@ final class MissionRowForm {
       return Optional.of(name(path));
     }
     if (value instanceof Map<?, ?> object) return members(schema, object, path);
+    if (value instanceof List<?> list && schema.has("minItems") && list.size() < schema.get("minItems").asInt()) {
+      return Optional.of(name(path));
+    }
     if (value instanceof List<?> list && schema.has("items")) {
       for (int index = 0; index < list.size(); index++) {
         Optional<String> item = violation(schema.get("items"), list.get(index), path + "[" + index + "]");
@@ -236,6 +243,7 @@ final class MissionRowForm {
           case "const" -> requireScalar(member.getValue());
           case "enum" -> member.getValue().forEach(MissionRowForm::requireScalar);
           case "pattern" -> requirePattern(member.getValue());
+          case "minItems" -> requireCount(member.getValue());
           default -> { }
         }
       }
@@ -249,6 +257,10 @@ final class MissionRowForm {
     } catch (PatternSyntaxException invalid) {
       throw unsupported("a pattern that does not compile");
     }
+  }
+
+  private static void requireCount(JsonNode count) {
+    if (!count.isIntegralNumber() || !count.canConvertToInt() || count.asInt() < 0) throw unsupported("a minItems that is no non-negative integer");
   }
 
   private static void requireTypes(JsonNode type) {

@@ -631,6 +631,28 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "the source and missionid, stays in data, and the aggregate stays the subject.",
     ),
     (
+        "decision-events-12-row",
+        _json_line(_legacy_row("decision.resolved.v2", definition=_DROP)),
+        CTX,
+        "A DecisionPointResolved row as Core wrote it for Events 12 (no definition): not mapped "
+        "(EVENTS_12_LOG, #402, the scope widening of 26 Dec; Core closes and keeps such Missions, "
+        "spec-kitty#8581).",
+    ),
+    (
+        "decision-mission-id-conflicts-with-context",
+        _json_line(_legacy_row("decision.opened.v2", mission_id="01J0000000000000000000MSN2")),
+        CTX,
+        "A decision row names its Mission (#402): payload mission_id and the context's Mission "
+        "disagree: MISSION_ID_CONFLICT.",
+    ),
+    (
+        "decision-mission-from-the-row",
+        _json_line(_legacy_row("decision.resolved.v2")),
+        None,
+        "A decision row names its Mission (#402): the decision envelope has no aggregate; with no "
+        "context, payload mission_id gives the source and missionid, and stays in data.",
+    ),
+    (
         "lane-open-state-names",
         _json_line(_lane(from_lane=None, to_lane="proposed")),
         CTX,

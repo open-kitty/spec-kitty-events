@@ -49,7 +49,7 @@ EXPECTED_NAMES = {
     "wp.reviewer.selfapproved.v2",
     "mission.reopened.v2",
     "mission.followup.recorded.v2",
-    "decision.opened.v1",
+    "decision.opened.v2",
     "decision.resolved.v2",
     "run.started.v2",
     "run.step.issued.v2",
@@ -186,6 +186,9 @@ _MISSION_LEVEL = (
     "wp.reviewer.selfapproved.v2",
     "mission.reopened.v2",
     "mission.followup.recorded.v2",
+    # the decision-envelope types of the scope widening (#427); they have no transport form
+    "decision.opened.v2",
+    "decision.resolved.v2",
 )
 _MISSION_ID_KEPT = {"member": "mission_id", "attribute": "missionid", "keep_in_data": True}
 
@@ -474,7 +477,7 @@ _MODELS: Dict[str, Any] = {
     "wp.reviewer.selfapproved.v2": pl.ReviewerSelfApprovalPayload,
     "mission.reopened.v2": lc.MissionReopenedPayload,
     "mission.followup.recorded.v2": lc.FollowUpRecordedPayload,
-    "decision.opened.v1": dp.DecisionPointOpenedInterviewPayload,
+    "decision.opened.v2": dp.DecisionPointOpenedInterviewPayload,
     "decision.resolved.v2": dp.DecisionPointResolvedInterviewPayload,
     "run.started.v2": mn.MissionRunStartedPayload,
     "run.step.issued.v2": mn.NextStepIssuedPayload,

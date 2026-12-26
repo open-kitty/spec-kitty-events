@@ -10,7 +10,8 @@ checks the form, identity and state continuity of the record and decides nothing
 1. An unfamiliar Mission Type, `evidence-review` (steps `assess`, `gather`, `report`), with no work
    packages, from `MissionCreated` to `MissionRunCompleted`. Each advance is one write, as Core writes
    it (`DecisionInputAnswered`, `NextStepAutoCompleted`, `NextStepIssued` with `from_step` and
-   `event`). It includes an artifact-phase row (`SpecifyStarted`, `.v2`). Every row names the Mission
+   `event`). It includes an artifact-phase row (`SpecifyStarted`, `.v2`) and a decision row
+   (`DecisionPointOpened`, `.v2`, in the decision envelope: `at`, no aggregate). Every row names the Mission
    by ULID and carries a `definition` reference with a sha256 revision.
 2. Read back: the history serves every row as recorded, in order, with the ids the service minted;
    `missionPosition` is `at` each step in turn and `ended` from the last step after completion.
@@ -198,6 +199,33 @@ def specify_started(mission: str, minute: int) -> dict[str, Any]:
         },
         "project_uuid": None,
         "project_slug": None,
+    }
+
+
+def decision_opened(mission: str, minute: int) -> dict[str, Any]:
+    """An interview decision, as Core's decisions/emit.py writes it: the decision envelope (#427)."""
+    return {
+        "at": at(minute),
+        "event_type": "DecisionPointOpened",
+        "payload": {
+            "origin_surface": "planning_interview",
+            "decision_point_id": "01J0000000000000000000DP01",
+            "mission_id": mission,
+            "definition": DEFINITION,
+            "run_id": "01J0000000000000000000RUN1",
+            "mission_slug": "evidence-review",
+            "mission_type": "evidence-review",
+            "phase": "assess",
+            "origin_flow": "specify",
+            "question": "Which evidence counts?",
+            "options": ["primary", "secondary"],
+            "input_key": "evidence_scope",
+            "step_id": "assess",
+            "actor_id": "claude",
+            "actor_type": "llm",
+            "state_entered_at": at(minute),
+            "recorded_at": at(minute),
+        },
     }
 
 
@@ -420,7 +448,12 @@ def main() -> int:
                 key="ev-2",
             )
             p_assess = where("after the first move")
-            write("SpecifyStarted (artifact phase, .v2)", m, [specify_started(m, 2)], key="ev-3")
+            write(
+                "SpecifyStarted (artifact phase, .v2) and DecisionPointOpened (decision envelope, .v2)",
+                m,
+                [specify_started(m, 2), decision_opened(m, 2)],
+                key="ev-3",
+            )
             write("decision requested at assess", m, [requested(m, 3, "assess")], key="ev-4")
             gather_rows = advance(m, 4, "assess", "gather")
             first_ack = write("advance assess -> gather", m, gather_rows, key="ev-5")
@@ -541,9 +574,13 @@ def main() -> int:
                 and r["row"]["payload"]["definition"] == DEFINITION
                 for r in records
             )
-            checks["2. the artifact-phase row SpecifyStarted is in the history"] = [
-                r["eventType"] for r in records
-            ].count("SpecifyStarted") == 1
+            served_types = [r["eventType"] for r in records]
+            checks[
+                "2. the artifact-phase row SpecifyStarted and the decision row DecisionPointOpened are in the history"
+            ] = (
+                served_types.count("SpecifyStarted") == 1
+                and served_types.count("DecisionPointOpened") == 1
+            )
             moves = [
                 (p_created, None),
                 (p_assess, ("at", "assess", "start")),

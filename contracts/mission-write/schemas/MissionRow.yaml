@@ -14,19 +14,26 @@ description: >-
   missionId of the request path (and so must the aggregate_id of a lifecycle-envelope row, except
   WPCreated's and ReviewerSelfApproval's, whose aggregate_id is their work package), and carries its
   definition: a reference to the frozen Mission Type definition, or a declared marker with an
-  optional label. The ten further rows are checked on form only and move nothing. NextStepIssued
+  optional label. The two decision rows (DecisionPointOpened, DecisionPointResolved; #427) use the
+  decision envelope (at, event_type, payload): their time is at, not timestamp, and they carry no
+  aggregate_id. The ten further rows and the two decision rows are checked on form only and move
+  nothing: no decision ordering or resolve-once rule is applied. NextStepIssued
   moves the Mission from its from_step to its step_id, triggered by its event; MissionRunCompleted
   ends it from its from_step. The service validates the row against the package's form, refuses any
   other row (a work-package row, MissionNextInvoked, any other event_type) as REQUEST_MALFORMED, and
-  checks the timestamp as a transition row's at is checked (RFC 3339 UTC, upper-case T, +00:00, no
-  more than five minutes ahead of its clock). The row carries no event_id and no idempotency_key: the
+  checks the timestamp (a decision row's at) as a transition row's at is checked (RFC 3339 UTC,
+  upper-case T, +00:00, no more than five minutes ahead of its clock). The row carries no event_id and no idempotency_key: the
   service mints the event_id and stores the request's Idempotency-Key as the row's idempotency_key; a
   row that carries either is REQUEST_MALFORMED.
 type: object
 required:
   - event_type
-  - timestamp
   - payload
+oneOf:
+  - required:
+      - timestamp
+  - required:
+      - at
 propertyNames:
   not:
     enum:
@@ -53,16 +60,28 @@ properties:
       - ReviewerSelfApproval
       - MissionReopened
       - FollowUpRecorded
+      - DecisionPointOpened
+      - DecisionPointResolved
     description: The Mission-level row type; the contract's set of row forms, which encodes no lifecycle.
     x-source:
       path: src/spec_kitty_events/producer_contract/registry.json
       symbol: legacy.discriminator_value
   timestamp:
     type: string
-    description: When the row was made, in the canonical UTC spelling (see the description).
+    description: >-
+      When the row was made, in the canonical UTC spelling (see the description); a decision row
+      names it at.
     x-source:
       path: src/spec_kitty_events/mission_next.py
       symbol: timestamp
+  at:
+    type: string
+    description: >-
+      When a decision row (decision envelope) was made, in the canonical UTC spelling (see the
+      description); the other rows name it timestamp.
+    x-source:
+      path: src/spec_kitty_events/producer_contract/registry.json
+      symbol: legacy_shapes.decision_envelope.members.at
   payload:
     type: object
     description: The row's data, as the package's .v2 data schema of its type defines it.

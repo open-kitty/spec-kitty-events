@@ -60,7 +60,7 @@ val missionRowForms: Directory = rootProject.layout.projectDirectory.dir("src/sp
 tasks.processResources {
     from(missionRowForms) {
         include("mission.*.v2.legacy.schema.json", "run.*.v2.legacy.schema.json", "wp.created.v2.legacy.schema.json",
-            "wp.reviewer.selfapproved.v2.legacy.schema.json")
+            "wp.reviewer.selfapproved.v2.legacy.schema.json", "decision.opened.v2.legacy.schema.json", "decision.resolved.v2.legacy.schema.json")
         into("spec_kitty_events/producer_contract/composed/legacy")
     }
 }

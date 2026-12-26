@@ -45,8 +45,16 @@ the work-package routes, which keep refusing Mission-level rows:
   `FollowUpRecorded`, each in the package's `.v2` persisted-row form (it requires `definition` and the
   Mission's ULID `mission_id`). Form checks only: none moves the position. Their `aggregate_id` must be
   the path's `missionId`, except on `WPCreated` and `ReviewerSelfApproval`, whose `aggregate_id` stays
-  their work package. **A generated client's enum gains the ten values.** The four `DecisionPoint*` rows
-  follow separately.
+  their work package. **A generated client's enum gains the ten values.** The `DecisionPoint*` rows
+  follow below.
+- **`MissionRow.event_type` gains the two decision-envelope rows** (#427): `DecisionPointOpened` and
+  `DecisionPointResolved`, each in the package's `.v2` persisted-row form (`decision.opened.v2`,
+  `decision.resolved.v2`; `definition` and the Mission's ULID `mission_id` required). They are written in the
+  decision envelope (`at`, `event_type`, `payload`), so **`MissionRow` no longer requires `timestamp`**: a row
+  names its time in exactly one of `timestamp` and `at`, and a decision row's `at` is checked as `timestamp`
+  is. Form checks only: no decision ordering or resolve-once rule, and neither moves the position. **A generated
+  client's enum gains the two values.** `DecisionPointDeferred` and `DecisionPointCanceled` follow once Core S1b
+  gives their shapes (Operator ruling of 26 December 2026: new `.v2` types).
 
 ### The service mints `event_id`; retries name an `Idempotency-Key` (#418)
 

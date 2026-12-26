@@ -100,6 +100,15 @@ class MissionRowFormTest {
   }
 
   @Test
+  void anArrayShorterThanItsMinItemsIsRefused() {
+    // the decision rows' options carry minItems (#427); the reader checks it rather than refusing the form at load
+    MissionRowForm form = MissionRowForm.of(Map.of("NextStepIssued", JSON.readTree(
+        "{\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"array\", \"minItems\": 2}}}")));
+    assertThat(form.check(Map.of("event_type", "NextStepIssued", "a", List.of("x")))).contains("a");
+    assertThat(form.check(Map.of("event_type", "NextStepIssued", "a", List.of("x", "y")))).isEmpty();
+  }
+
+  @Test
   void anIntegerSentAsOnePointZeroIsRefusedWhereJsonSchemaAcceptsIt() throws IOException {
     JsonNode document = JSON.readTree(Files.readString(producerContract().resolve("fixtures/upcast/cases/cli/run.step.issued.v2.json")));
     JsonNode line = JSON.readTree(document.get("line").asString());
@@ -124,6 +133,9 @@ class MissionRowFormTest {
         // a keyword it does not read, and a pattern that does not compile
         "{\"properties\": {\"a\": {\"maxLength\": 3}}}",
         "{\"properties\": {\"a\": {\"pattern\": \"[\"}}}",
+        // a minItems that is no count
+        "{\"properties\": {\"a\": {\"minItems\": -1}}}",
+        "{\"properties\": {\"a\": {\"minItems\": 1.5}}}",
     };
     for (String schema : outside) {
       assertThatThrownBy(() -> MissionRowForm.of(Map.of("NextStepIssued", JSON.readTree(schema)))).as(schema)

@@ -3,7 +3,8 @@
 
 The typed payload models (``spec_kitty_events.mission_next``, ``MissionCreatedPayload``
 and, since the scope widening of 26 Dec (#427), the ten lifecycle-envelope payloads of
-``spec_kitty_events.project_lifecycle`` and ``spec_kitty_events.lifecycle``) are the one
+``spec_kitty_events.project_lifecycle`` and ``spec_kitty_events.lifecycle``, and the two interview
+decision payloads of ``spec_kitty_events.decisionpoint``) are the one
 authoritative representation of a Mission-level row. The producer-contract form of each is derived from its model the way
 ``scripts/generate_fact_data_schema.py`` derives the fact row: self-contained (no
 ``$ref``), no ``title`` or ``default`` inside, patterns anchored with ``(?![\\s\\S])``.
@@ -36,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generate_fact_data_schema import _inline  # noqa: E402
 
+from spec_kitty_events import decisionpoint as dp  # noqa: E402
 from spec_kitty_events import lifecycle as lc  # noqa: E402
 from spec_kitty_events import mission_next as mn  # noqa: E402
 from spec_kitty_events import producer_contract as pc  # noqa: E402
@@ -99,6 +101,16 @@ TYPES: Dict[str, Tuple[Type[BaseModel], str]] = {
     "mission.followup.recorded.v2": (
         lc.FollowUpRecordedPayload,
         "A follow-up commit or pull request was recorded against a Mission.",
+    ),
+    # the decision-envelope types of the scope widening of 26 Dec (#427)
+    "decision.opened.v2": (
+        dp.DecisionPointOpenedInterviewPayload,
+        "A planning-interview decision point was opened.",
+    ),
+    "decision.resolved.v2": (
+        dp.DecisionPointResolvedInterviewPayload,
+        "A planning-interview decision point reached a terminal outcome (resolved, deferred or "
+        "canceled).",
     ),
 }
 

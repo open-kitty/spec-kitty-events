@@ -8,6 +8,7 @@ payloads (Opened/Discussing/Resolved) and Overridden extension.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Callable, Union
 
 import pytest
 from pydantic import ValidationError
@@ -118,12 +119,17 @@ def _valid_payload_dict() -> dict:
     return d
 
 
+_MISSION_ID = "01J0000000000000000000MSN1"
+_DEFINITION = {"marker": "ungoverned"}
+
+
 def _valid_interview_opened_dict() -> dict:
     """Return a valid interview-origin Opened payload dict."""
     return {
         "origin_surface": "planning_interview",
         "decision_point_id": "dp-001",
-        "mission_id": "m-001",
+        "mission_id": _MISSION_ID,
+        "definition": _DEFINITION,
         "run_id": "run-001",
         "mission_slug": "mission-x",
         "mission_type": "software-dev",
@@ -406,7 +412,8 @@ def _valid_resolved_interview_base() -> dict:
     return {
         "origin_surface": "planning_interview",
         "decision_point_id": "dp-001",
-        "mission_id": "m-001",
+        "mission_id": _MISSION_ID,
+        "definition": _DEFINITION,
         "run_id": "run-001",
         "mission_slug": "mission-x",
         "mission_type": "software-dev",
@@ -552,3 +559,38 @@ class TestOverriddenPayload:
         data["origin_surface"] = "invalid_value"
         with pytest.raises(ValidationError):
             DecisionPointOverriddenPayload.model_validate(data)
+
+
+# ── #402 (#427): the interview Opened and Resolved rows name their Mission and carry definition ──
+
+_InterviewRow = Union[DecisionPointOpenedInterviewPayload, DecisionPointResolvedInterviewPayload]
+
+
+def _resolved_interview_resolved() -> dict:
+    return {**_valid_resolved_interview_base(), "terminal_outcome": "resolved", "final_answer": "A"}
+
+
+def _validate_interview(data: dict) -> _InterviewRow:
+    if "question" in data:
+        return DecisionPointOpenedInterviewPayload.model_validate(data)
+    return DecisionPointResolvedInterviewPayload.model_validate(data)
+
+
+@pytest.mark.parametrize("base", [_valid_interview_opened_dict, _resolved_interview_resolved])
+class TestInterviewRowsAreMissionLevel:
+    def test_definition_is_required(self, base: Callable[[], dict]) -> None:
+        data = base()
+        del data["definition"]
+        with pytest.raises(ValidationError, match="definition"):
+            _validate_interview(data)
+
+    def test_mission_id_is_a_ulid(self, base: Callable[[], dict]) -> None:
+        for bad in ("m-001", None, "01J0000000000000000000MSNI"):
+            with pytest.raises(ValidationError, match="mission_id"):
+                _validate_interview(dict(base(), mission_id=bad))
+
+    def test_a_reference_or_a_marker_is_accepted(self, base: Callable[[], dict]) -> None:
+        reference = {"definition_ref": "evidence-review", "revision": "sha256:" + "0" * 64}
+        for definition in (reference, {"marker": "user-defined", "label": "house checklist"}):
+            row = _validate_interview(dict(base(), definition=definition))
+            assert row.model_dump(mode="json")["definition"] == definition

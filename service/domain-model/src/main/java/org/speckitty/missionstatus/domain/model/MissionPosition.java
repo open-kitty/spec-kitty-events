@@ -51,13 +51,21 @@ public record MissionPosition(State state, String step, String event, String eve
 
   /**
    * The {@code event_type}s of the Mission-level rows a Mission's ledger records (spec-kitty-events#402, 13.0.0): the six step-progression
-   * rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope, and the ten further rows of a Mission's history in the
-   * lifecycle envelope (the scope widening of 26 December 2026, #427), in the package's {@code .v2} forms. A contract set: it encodes no
-   * lifecycle, none of the ten moves the position, and adding a type is a contract change.
+   * rows of the journal envelope and {@code MissionCreated} of the lifecycle envelope, and the further rows of a Mission's history: ten in
+   * the lifecycle envelope and two in the decision envelope (the scope widening of 26 December 2026, #427), in the package's {@code .v2}
+   * forms. A contract set: it encodes no lifecycle and no decision rule, none of the twelve further rows moves the position, and adding a
+   * type is a contract change.
    */
   public static final List<String> LEDGER_TYPES = List.of("MissionCreated", "MissionRunStarted", NEXT_STEP_ISSUED, "NextStepAutoCompleted",
       "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED, "SpecifyStarted", "SpecifyCompleted", "PlanStarted",
-      "PlanCompleted", "TasksStarted", "TasksCompleted", "WPCreated", "ReviewerSelfApproval", "MissionReopened", "FollowUpRecorded");
+      "PlanCompleted", "TasksStarted", "TasksCompleted", "WPCreated", "ReviewerSelfApproval", "MissionReopened", "FollowUpRecorded",
+      "DecisionPointOpened", "DecisionPointResolved");
+
+  /**
+   * The Mission-level row types written in the decision envelope ({@code event_id}, {@code at}, {@code event_type}, {@code payload}): their
+   * time is {@code at}; every other Mission-level row's is {@code timestamp}.
+   */
+  public static final Set<String> DECISION_ENVELOPE_TYPES = Set.of("DecisionPointOpened", "DecisionPointResolved");
 
   private static final Set<String> MOVES = Set.of(NEXT_STEP_ISSUED, MISSION_RUN_COMPLETED);
 
@@ -103,6 +111,11 @@ public record MissionPosition(State state, String step, String event, String eve
       throw new IllegalArgumentException("a NextStepIssued row has no step_id");
     }
     return Optional.of(new MissionPosition(State.AT, step, event, eventId, at));
+  }
+
+  /** The time a Mission-level row records, as written: its {@code at} in the decision envelope, its {@code timestamp} otherwise. */
+  public static Object recordedTime(Map<String, Object> row) {
+    return row.get("event_type") instanceof String type && DECISION_ENVELOPE_TYPES.contains(type) ? row.get("at") : row.get("timestamp");
   }
 
   /** The {@code from_step} a moving row names (null: none), as written. Call only for a row that {@link #moves}. */

@@ -353,10 +353,10 @@ def test_decision_and_journal_envelopes_need_the_mission_from_context() -> None:
         "event_id": "01J0000000000000000000F019",
         "at": "2026-01-01T00:00:00+00:00",
         "event_type": "DecisionPointOpened",
-        "payload": {"x": 1},
+        "payload": {"x": 1, "definition": {"marker": "ungoverned"}},
     }
     assert upcast(decision).codes == (IssueCode.MISSION_ID_MISSING,)
-    assert upcast(decision, CTX).row["type"] == "org.open-kitty.decision.opened.v1"
+    assert upcast(decision, CTX).row["type"] == "org.open-kitty.decision.opened.v2"
     journal = {
         "event_id": "01J0000000000000000000F021",
         "row_version": 1,
@@ -386,6 +386,29 @@ def test_a_mission_level_row_without_definition_is_an_events_12_row(definition: 
         upcast(journal, CTX, strict=True)
     journal["payload"]["definition"] = {"marker": "ungoverned"}
     assert upcast(journal, CTX).outcome == "mapped"
+
+
+@pytest.mark.parametrize("event_type", ["DecisionPointOpened", "DecisionPointResolved"])
+@pytest.mark.parametrize("definition", [None, "absent"])
+def test_a_decision_row_without_definition_is_an_events_12_row(
+    event_type: str, definition: Any
+) -> None:
+    # #402 (#427): decision.opened.v2 and decision.resolved.v2 require definition, so a stored
+    # decision line as Core wrote it for Events 12 is refused, not mapped.
+    decision: Dict[str, Any] = {
+        "event_id": "01J0000000000000000000F019",
+        "at": "2026-01-01T00:00:00+00:00",
+        "event_type": event_type,
+        "payload": {"x": 1},
+    }
+    if definition is None:
+        decision["payload"]["definition"] = None
+    result = upcast(decision, CTX)
+    assert result.outcome == "passthrough" and result.codes == (IssueCode.EVENTS_12_LOG,)
+    with pytest.raises(UpcastError):
+        upcast(decision, CTX, strict=True)
+    decision["payload"]["definition"] = {"marker": "ungoverned"}
+    assert upcast(decision, CTX).outcome == "mapped"
 
 
 # ------------------------------------------------------------------ pass-through
@@ -586,3 +609,24 @@ def test_a_mission_level_row_has_no_project_scoped_fallback() -> None:
     # to fall back to, so it is not mapped; the persisted form requires missionid anyway.
     result = upcast(_journal_step(mission_id=None), UpcastContext(projectuuid=PRJ))
     assert result.codes == (IssueCode.MISSION_ID_MISSING,)
+
+
+def _decision_resolved(mission_id: Any = MSN) -> Dict[str, Any]:
+    return {
+        "event_id": "01J0000000000000000000F020",
+        "at": "2026-01-01T00:00:00+00:00",
+        "event_type": "DecisionPointResolved",
+        "payload": {"mission_id": mission_id, "definition": {"marker": "ungoverned"}},
+    }
+
+
+def test_a_decision_row_names_its_mission_and_it_must_agree_with_the_context() -> None:
+    # #402 (#427): the decision envelope carries no aggregate, so before 13.0.0 the Mission came
+    # from the context alone; the payload's mission_id is now lifted to missionid, kept in data.
+    result = upcast(_decision_resolved())
+    assert result.outcome == "mapped", result.codes
+    assert result.row["missionid"] == MSN and result.row["data"]["mission_id"] == MSN
+    assert upcast(_decision_resolved(), CTX).outcome == "mapped"
+    other = UpcastContext(missionid="01J0000000000000000000MSN2")
+    assert upcast(_decision_resolved(), other).codes == (IssueCode.MISSION_ID_CONFLICT,)
+    assert upcast(_decision_resolved("not-a-ulid"), CTX).codes == (IssueCode.INVALID_ID,)

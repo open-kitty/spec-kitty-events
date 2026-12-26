@@ -2,7 +2,7 @@
 title: CloudEvents envelope design
 description: 'CloudEvents 1.0 envelope design: field mapping from the 3.0.0 envelope and status-diary row, the upcaster contract, and a phased rollout.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -184,6 +184,14 @@ The ten lifecycle-envelope rows of a Mission's history (`mission.specify.started
 `data` requiring `definition` and a ULID `mission_id`, the same lift, the same `missionid`
 requirement. `wp.created.v2` and `wp.reviewer.selfapproved.v2` keep the work package as their
 `subject`.
+
+The two decision-envelope rows Core writes (`decision.opened`, replacing `.v1` with `.v2`, and the
+same `decision.resolved.v2` that #421 minted) followed with #428 (#402, #427): `data` requires
+`definition` and a ULID `mission_id`, and the payload `mission_id` is lifted to `missionid` and
+required. The decision envelope carries no aggregate, so before 13.0.0 a decision row's Mission came
+from the context alone; now it comes from the row, and a disagreeing context is
+`MISSION_ID_CONFLICT`. A stored `DecisionPointResolved` (or `DecisionPointOpened`) row without
+`definition`, as Core wrote it, is not mapped (`EVENTS_12_LOG`).
 
 ## 4. Attribute mapping: diary row `StatusEvent` (shape B)
 

@@ -280,6 +280,73 @@ class MissionRowsIntegrationTest {
     }
   }
 
+  /**
+   * The two decision-envelope rows of a Mission's history (#427), under a reference and under a marker: each is recorded in the Mission's
+   * own ledger as sent, with its {@code at} and a minted {@code event_id}, and neither moves the position: a move from the step held before
+   * them is still the next move. No decision rule is applied: a decision resolved twice, or resolved before it is opened, is recorded.
+   */
+  @Test
+  void theTwoDecisionEnvelopeRowsAreRecordedAndMoveNothing() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      byte[] status = Files.readAllBytes(rig.log());
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.created(), MissionRows.issued(null, "assess"))), 2);
+      String resolved = MissionRows.decision("DecisionPointResolved", MissionRows.DEFINITION);
+      acked(rig.post("mission-rows", MissionRows.body(resolved, MissionRows.decision("DecisionPointOpened", MissionRows.UNGOVERNED),
+          resolved)), 3);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.issued("assess", "report"))), 1);
+      List<String> lines = Files.readAllLines(rig.missionLedger());
+      List<String> types = new ArrayList<>();
+      for (String line : lines) {
+        types.add(JSON.readTree(line).get("event_type").asString());
+      }
+      assertThat(types).containsExactly("MissionCreated", "NextStepIssued", "DecisionPointResolved", "DecisionPointOpened",
+          "DecisionPointResolved", "NextStepIssued");
+      JsonNode opened = JSON.readTree(lines.get(3));
+      assertThat(opened.get("at").asString()).isEqualTo(MissionRows.AT);
+      assertThat(opened.has("timestamp")).isFalse();
+      assertThat(opened.get("event_id").asString()).hasSize(26);
+      assertThat(opened.get("payload").get("definition")).isEqualTo(JSON.readTree(MissionRows.UNGOVERNED));
+      assertThat(Files.readAllBytes(rig.log())).as("the work packages' ledger is not written").isEqualTo(status);
+    }
+  }
+
+  /**
+   * Each decision-envelope row is refused, and appends nothing, without its definition or with an undeclared marker, with a null or a
+   * non-ULID mission_id, naming another Mission, with an unknown payload member, with its time named timestamp instead of at, or with an
+   * at ahead of the service clock. A work-package route refuses each of them.
+   */
+  @Test
+  void eachDecisionEnvelopeRowNotOfItsFormOrOfAnotherMissionIsMalformed() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      byte[] status = Files.readAllBytes(rig.log());
+      String other = "01J6XW9KQT7M0YB3N4R5CQZ2Z9";
+      String mission = "\"mission_id\":\"" + WriteRig.MISSION + "\"";
+      for (String type : MissionRows.DECISION_TYPES) {
+        String row = MissionRows.decision(type, MissionRows.DEFINITION);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(",\"definition\":" + MissionRows.DEFINITION, "")))))
+            .as(type).contains("payload.definition");
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(",\"definition\":" + MissionRows.DEFINITION,
+            ",\"definition\":{\"marker\":\"governed\"}"))))).as(type).contains("payload.definition");
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(mission, "\"mission_id\":null")))))
+            .as(type).isEqualTo(RowSubject.MISSING_MISSION_LEVEL);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(mission, "\"mission_id\":\"field-survey\"")))))
+            .as(type).isEqualTo(RowSubject.OTHER_MISSION);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace(mission, "\"mission_id\":\"" + other + "\"")))))
+            .as(type).isEqualTo(RowSubject.OTHER_MISSION);
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace("\"payload\":{", "\"payload\":{\"zz\":1,")))))
+            .as(type).contains("payload.zz");
+        assertThat(detail(rig.post("mission-rows", MissionRows.body(row.replace("{\"at\":", "{\"timestamp\":"))))).as(type)
+            .contains("member at does not");
+        assertRefusal(rig.post("mission-rows", MissionRows.body(row.replace("{\"at\":\"" + MissionRows.AT,
+            "{\"at\":\"2999-01-01T00:00:00+00:00"))), 400, "REQUEST_MALFORMED", null);
+        assertRefusal(rig.post("unit", "{\"wpId\":\"WP01\",\"rows\":[" + row + "],\"context\":" + WriteRig.context() + "}"), 400,
+            "REQUEST_MALFORMED", null);
+      }
+      assertThat(rig.missionLedger()).doesNotExist();
+      assertThat(Files.readAllBytes(rig.log())).isEqualTo(status);
+    }
+  }
+
   /** US4: the two ledgers are independent: a Mission-level write neither reads nor changes the work packages' ledger, and vice versa. */
   @Test
   void theMissionLedgerAndTheWorkPackageLedgerAreIndependent() throws Exception {

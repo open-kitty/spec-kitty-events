@@ -129,7 +129,7 @@
     },
     "DecisionPointResolvedInterviewPayload": {
       "additionalProperties": false,
-      "description": "Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0).",
+      "description": "Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0).\n\n#402 (#427) extends the same ``v2``: the row names its Mission (``mission_id``, a ULID) and\ncarries ``definition``; a row without them was written for Events 12.",
       "properties": {
         "actual_participants": {
           "items": {
@@ -153,6 +153,18 @@
           "title": "Decision Point Id",
           "type": "string"
         },
+        "definition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MissionDefinitionReference"
+            },
+            {
+              "$ref": "#/$defs/MissionDefinitionMarker"
+            }
+          ],
+          "description": "The definition the row was made under: a reference or a marker (13.0.0, #402)",
+          "title": "Definition"
+        },
         "final_answer": {
           "anyOf": [
             {
@@ -166,7 +178,9 @@
           "title": "Final Answer"
         },
         "mission_id": {
+          "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
           "minLength": 1,
+          "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$",
           "title": "Mission Id",
           "type": "string"
         },
@@ -244,6 +258,7 @@
         "run_id",
         "mission_slug",
         "mission_type",
+        "definition",
         "terminal_outcome",
         "resolved_by",
         "state_entered_at",
@@ -252,6 +267,8 @@
       "title": "DecisionPointResolvedInterviewPayload",
       "type": "object"
     },
+    "MissionDefinitionMarker": {},
+    "MissionDefinitionReference": {},
     "ParticipantIdentity": {
       "description": "A participant in a decision, scoped to its Mission.\n\nUnknown members are ignored rather than refused, so a row that carries\nmembers this model no longer names still reads (13.0.0, #421).",
       "properties": {

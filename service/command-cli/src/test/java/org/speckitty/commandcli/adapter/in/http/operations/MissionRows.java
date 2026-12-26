@@ -4,8 +4,8 @@ import java.util.List;
 
 /**
  * Mission-level request rows of the rig's Mission (spec-kitty-events#402), in the package's persisted-row forms without their
- * {@code event_id}: the six step-progression rows of the journal envelope, and {@code MissionCreated} and the ten further rows of a
- * Mission's history (#427) of the lifecycle envelope.
+ * {@code event_id}: the six step-progression rows of the journal envelope, {@code MissionCreated} and the ten further rows of a
+ * Mission's history (#427) of the lifecycle envelope, and the two decision rows (#427) of the decision envelope.
  */
 final class MissionRows {
 
@@ -90,6 +90,30 @@ final class MissionRows {
           + "\"commit_sha\":\"0123abc\",\"pr_number\":null,\"recorded_by\":\"java-jenny\",\"recorded_at\":\"" + AT + "\"");
       default -> throw new IllegalArgumentException(type);
     };
+  }
+
+  /** The {@code event_type}s of the two decision-envelope rows of a Mission's history (#427), in the order {@link #decision} builds them. */
+  static final List<String> DECISION_TYPES = List.of("DecisionPointOpened", "DecisionPointResolved");
+
+  /**
+   * One of the two decision-envelope rows of a Mission's history (#427), of {@code type}, as Core's {@code decisions/emit.py} writes the
+   * interview decision, with its Mission's id and {@code definition}: {@code at}, {@code event_type} and {@code payload}, no aggregate.
+   */
+  static String decision(String type, String definition) {
+    String common = "\"origin_surface\":\"planning_interview\",\"decision_point_id\":\"01J0000000000000000000DP01\",\"mission_id\":\"" + MISSION
+        + "\",\"definition\":" + definition + ",\"run_id\":\"01J0000000000000000000RUN1\",\"mission_slug\":\"field-survey\","
+        + "\"mission_type\":\"field-survey\"";
+    String times = ",\"state_entered_at\":\"" + AT + "\",\"recorded_at\":\"" + AT + "\"";
+    String payload = switch (type) {
+      case "DecisionPointOpened" -> common + ",\"phase\":\"assess\",\"origin_flow\":\"specify\",\"question\":\"Which source?\","
+          + "\"options\":[\"survey\",\"archive\"],\"input_key\":\"source\",\"step_id\":\"assess\",\"actor_id\":\"java-jenny\","
+          + "\"actor_type\":\"human\"" + times;
+      case "DecisionPointResolved" -> common + ",\"terminal_outcome\":\"resolved\",\"final_answer\":\"survey\",\"other_answer\":false,"
+          + "\"rationale\":null,\"summary\":null,\"actual_participants\":[],\"resolved_by\":\"java-jenny\","
+          + "\"closed_locally_while_widened\":false,\"closure_message\":null" + times;
+      default -> throw new IllegalArgumentException(type);
+    };
+    return "{\"at\":\"" + AT + "\",\"event_type\":\"" + type + "\",\"payload\":{" + payload + "}}";
   }
 
   static String body(String... rows) {

@@ -35,9 +35,21 @@ class MissionPositionTest {
       assertThat(MissionPosition.moves(row(type, "assess", "report"))).as(type).isFalse();
       assertThat(MissionPosition.of(row(type, "assess", "report"))).as(type).isEmpty();
     }
-    assertThat(MissionPosition.LEDGER_TYPES).hasSize(17).doesNotHaveDuplicates()
-        .contains(MissionPosition.NEXT_STEP_ISSUED, MissionPosition.MISSION_RUN_COMPLETED, "SpecifyStarted", "WPCreated", "FollowUpRecorded");
+    assertThat(MissionPosition.LEDGER_TYPES).hasSize(19).doesNotHaveDuplicates()
+        .contains(MissionPosition.NEXT_STEP_ISSUED, MissionPosition.MISSION_RUN_COMPLETED, "SpecifyStarted", "WPCreated", "FollowUpRecorded",
+            "DecisionPointOpened", "DecisionPointResolved");
     assertThat(MissionPosition.moves(Map.of("type", "NextStepIssued"))).isFalse();
+  }
+
+  @Test
+  void aDecisionRowsTimeIsItsAtAndEveryOtherRowsItsTimestamp() {
+    // #427: the decision envelope names its time at; the journal and lifecycle envelopes name it timestamp
+    for (String type : MissionPosition.LEDGER_TYPES) {
+      Map<String, Object> row = new LinkedHashMap<>(Map.of("event_type", type, "timestamp", "T", "at", "A"));
+      assertThat(MissionPosition.recordedTime(row)).as(type).isEqualTo(MissionPosition.DECISION_ENVELOPE_TYPES.contains(type) ? "A" : "T");
+    }
+    assertThat(MissionPosition.DECISION_ENVELOPE_TYPES).containsExactlyInAnyOrder("DecisionPointOpened", "DecisionPointResolved");
+    assertThat(MissionPosition.LEDGER_TYPES).containsAll(MissionPosition.DECISION_ENVELOPE_TYPES);
   }
 
   @Test

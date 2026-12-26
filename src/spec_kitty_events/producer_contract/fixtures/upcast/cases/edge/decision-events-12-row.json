@@ -1,0 +1,20 @@
+{
+  "case": "decision-events-12-row",
+  "group": "edge",
+  "origin": "scripts/generate_upcast_corpus.py",
+  "notes": "A DecisionPointResolved row as Core wrote it for Events 12 (no definition): not mapped (EVENTS_12_LOG, #402, the scope widening of 26 Dec; Core closes and keeps such Missions, spec-kitty#8581).",
+  "context": {
+    "missionid": "01J0000000000000000000MSN1",
+    "missionslug": "041-demo"
+  },
+  "line": "{\"event_id\": \"01J0000000000000000000F020\", \"at\": \"2026-01-01T00:00:00+00:00\", \"event_type\": \"DecisionPointResolved\", \"payload\": {\"origin_surface\": \"planning_interview\", \"decision_point_id\": \"01J0000000000000000000DP01\", \"mission_id\": \"01J0000000000000000000MSN1\", \"run_id\": \"01J0000000000000000000DP01\", \"mission_slug\": \"041-reducer-unification\", \"mission_type\": \"software-dev\", \"terminal_outcome\": \"resolved\", \"final_answer\": \"files\", \"other_answer\": false, \"rationale\": null, \"summary\": null, \"actual_participants\": [], \"resolved_by\": \"claude\", \"closed_locally_while_widened\": false, \"closure_message\": null, \"state_entered_at\": \"2026-01-01T00:00:00Z\", \"recorded_at\": \"2026-01-01T00:00:00Z\"}}",
+  "expected": {
+    "outcome": "passthrough",
+    "form": "decision_envelope",
+    "codes": [
+      "EVENTS_12_LOG"
+    ],
+    "golden": null,
+    "valid": null
+  }
+}

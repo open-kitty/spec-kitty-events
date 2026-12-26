@@ -1,17 +1,17 @@
 {
   "class": "producer_row_valid",
   "expected": "valid",
-  "type": "org.open-kitty.decision.opened.v1",
+  "type": "org.open-kitty.decision.resolved.v2",
   "input": {
     "specversion": "1.0",
-    "id": "01J0000000000000000000F019",
+    "id": "01J0000000000000000000M406",
     "source": "/spec-kitty/missions/01J0000000000000000000MSN1",
-    "type": "org.open-kitty.decision.opened.v1",
+    "type": "org.open-kitty.decision.resolved.v2",
     "time": "2026-01-01T00:00:00+00:00",
     "datacontenttype": "application/json",
-    "dataschema": "urn:org.open-kitty:schema:decision.opened.v1",
+    "dataschema": "urn:org.open-kitty:schema:decision.resolved.v2",
     "schemaversion": "4.0.0",
-    "lamportclock": 19,
+    "lamportclock": 58,
     "nodeid": "0123456789ab",
     "missionid": "01J0000000000000000000MSN1",
     "missionslug": "041-reducer-unification",
@@ -22,25 +22,26 @@
       "run_id": "01J0000000000000000000DP01",
       "mission_slug": "041-reducer-unification",
       "mission_type": "software-dev",
-      "phase": "SPECIFY",
-      "origin_flow": "specify",
-      "question": "Which store?",
-      "options": [
-        "sqlite",
-        "files"
-      ],
-      "input_key": "store",
-      "step_id": "specify-q1",
-      "actor_id": "claude",
-      "actor_type": "human",
+      "definition": {
+        "marker": "ungoverned"
+      },
+      "terminal_outcome": "resolved",
+      "final_answer": "files",
+      "other_answer": false,
+      "rationale": null,
+      "summary": null,
+      "actual_participants": [],
+      "resolved_by": "claude",
+      "closed_locally_while_widened": false,
+      "closure_message": null,
       "state_entered_at": "2026-01-01T00:00:00Z",
       "recorded_at": "2026-01-01T00:00:00Z"
     }
   },
   "legacy_row": {
-    "event_id": "01J0000000000000000000F019",
+    "event_id": "01J0000000000000000000M406",
     "at": "2026-01-01T00:00:00+00:00",
-    "event_type": "DecisionPointOpened",
+    "event_type": "DecisionPointResolved",
     "payload": {
       "origin_surface": "planning_interview",
       "decision_point_id": "01J0000000000000000000DP01",
@@ -48,20 +49,21 @@
       "run_id": "01J0000000000000000000DP01",
       "mission_slug": "041-reducer-unification",
       "mission_type": "software-dev",
-      "phase": "SPECIFY",
-      "origin_flow": "specify",
-      "question": "Which store?",
-      "options": [
-        "sqlite",
-        "files"
-      ],
-      "input_key": "store",
-      "step_id": "specify-q1",
-      "actor_id": "claude",
-      "actor_type": "human",
+      "definition": {
+        "marker": "ungoverned"
+      },
+      "terminal_outcome": "resolved",
+      "final_answer": "files",
+      "other_answer": false,
+      "rationale": null,
+      "summary": null,
+      "actual_participants": [],
+      "resolved_by": "claude",
+      "closed_locally_while_widened": false,
+      "closure_message": null,
       "state_entered_at": "2026-01-01T00:00:00Z",
       "recorded_at": "2026-01-01T00:00:00Z"
     }
   },
-  "notes": "A decision opened; the Mission is named by payload.mission_id."
+  "notes": "A decision of a Mission with no executable definition: the declared marker ungoverned (#402, #427)."
 }

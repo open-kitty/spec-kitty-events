@@ -29,6 +29,15 @@ skips it like any other non-lane row. A resolved interview decision keeps its
 writer still emits them, always as ``false`` and ``null``; the producer contract's
 ``decision.resolved.v2`` (which replaces ``v1``) narrows ``closure_message`` to
 ``null``.
+
+13.0.0 (#402, #427) makes the two interview rows Core writes Mission-level rows:
+``DecisionPointOpenedInterviewPayload`` and ``DecisionPointResolvedInterviewPayload``
+require ``definition`` (:data:`MissionDefinition`, a reference or a declared marker)
+and a ULID ``mission_id``. The producer contract's ``decision.opened.v2`` (replacing
+``v1``) and the same ``decision.resolved.v2`` carry them; a stored row without
+``definition`` was written for Events 12 and is not read. The ADR-origin variants,
+``Discussing`` and ``Overridden`` are not Mission-level rows Core writes and are
+unchanged. Form only: no decision ordering or "resolve once" rule is checked.
 """
 
 from __future__ import annotations
@@ -62,6 +71,7 @@ from spec_kitty_events.decision_moment import (
     SummaryBlock,
     TerminalOutcome,
 )
+from spec_kitty_events.definition_reference import MISSION_ID_PATTERN, MissionDefinition
 
 # ── Section 1: Schema Version ─────────────────────────────────────────────────
 
@@ -126,18 +136,35 @@ class DecisionPointOpenedAdrPayload(BaseModel):
 
 
 class DecisionPointOpenedInterviewPayload(BaseModel):
-    """V1 interview-origin Opened payload (ask-time)."""
+    """Interview-origin Opened payload (ask-time): the ``decision.opened.v2`` shape.
+
+    Since 13.0.0 (#402, #427) the row names its Mission (``mission_id``, a ULID) and carries
+    ``definition``; a row without them was written for Events 12.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     origin_surface: Literal[OriginSurface.PLANNING_INTERVIEW] = Field(...)
 
     decision_point_id: str = Field(..., min_length=1)
-    mission_id: str = Field(..., min_length=1)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
     run_id: str = Field(..., min_length=1)
     mission_slug: str = Field(..., min_length=1)
     mission_type: str = Field(..., min_length=1)
     phase: str = Field(..., min_length=1)
+
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
 
     origin_flow: OriginFlow = Field(...)
     question: str = Field(..., min_length=1)
@@ -316,17 +343,34 @@ class DecisionPointResolvedAdrPayload(BaseModel):
 
 
 class DecisionPointResolvedInterviewPayload(BaseModel):
-    """Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0)."""
+    """Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0).
+
+    #402 (#427) extends the same ``v2``: the row names its Mission (``mission_id``, a ULID) and
+    carries ``definition``; a row without them was written for Events 12.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     origin_surface: Literal[OriginSurface.PLANNING_INTERVIEW] = Field(...)
 
     decision_point_id: str = Field(..., min_length=1)
-    mission_id: str = Field(..., min_length=1)
+    mission_id: str = Field(
+        ...,
+        min_length=1,
+        pattern=MISSION_ID_PATTERN,
+        description=(
+            "Canonical machine-facing mission identity (ULID): the Mission the row "
+            "is addressed to (a ULID since 13.0.0, #402)"
+        ),
+    )
     run_id: str = Field(..., min_length=1)
     mission_slug: str = Field(..., min_length=1)
     mission_type: str = Field(..., min_length=1)
+
+    definition: MissionDefinition = Field(
+        ...,
+        description="The definition the row was made under: a reference or a marker (13.0.0, #402)",
+    )
 
     terminal_outcome: TerminalOutcome = Field(...)
     final_answer: Optional[str] = None

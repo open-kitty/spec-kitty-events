@@ -2,6 +2,10 @@
   "origin_surface": "planning_interview",
   "decision_point_id": "01J10000000000000000000003",
   "mission_id": "01KPWA0N4DX047S3NX734YRFVW",
+  "definition": {
+    "definition_ref": "evidence-review",
+    "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+  },
   "run_id": "01J10000000000000000000010",
   "mission_slug": "decision-moment-v1-contract-freeze-01KPWA0N",
   "mission_type": "software-dev",

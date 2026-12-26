@@ -2,7 +2,7 @@
 title: 'ADR-0001: Adopt CloudEvents 1.0 as the event envelope'
 description: 'Accepted: CloudEvents 1.0 structured JSON is the Spec Kitty event-log envelope; the 3.0.0 envelope and status-diary row are legacy inputs to a read-time upcaster.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-26T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -75,12 +75,24 @@ on read and dropped on re-dump, not refused) and `v1` is removed, as #382 did fo
 `lane.transitioned`. Core wrote its decision rows in the legacy form without `definition`, and the
 upcaster maps them to `v2`; a row already in CloudEvents form with type `decision.resolved.v1`
 passes the upcaster as `ALREADY_CLOUDEVENT` and `validate_cloudevent` reports it
-`UNREGISTERED_TYPE`. #428 (planned, after #421) extends the same `v2` with a required `definition`
-and a ULID `mission_id`; from then, stored legacy `DecisionPointResolved` rows without `definition`
-are refused under the Events 12 refusal (`EVENTS_12_LOG`), which is not in place before #428 lands.
+`UNREGISTERED_TYPE`. #428 (#402, after #421) extends the same `v2` with a required `definition`
+and a ULID `mission_id`, so stored legacy `DecisionPointResolved` rows without `definition` are
+refused under the Events 12 refusal (`EVENTS_12_LOG`); see the amendment of 2026-12-26 for #428
+below.
 This package records no migration of those rows: Core's handling is close-and-keep for pre-S1b
 Missions ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)), and
 Core's 13.0.0 adoption is expected to write `v2` only, through the service.
+
+**Amended 2026-12-26 for #428 ([#402](https://github.com/open-kitty/spec-kitty-events/issues/402),
+[#427](https://github.com/open-kitty/spec-kitty-events/issues/427)):** the two decision-envelope
+rows Core writes to a Mission's history follow the same ruling. `decision.opened` moves to `.v2`
+and its `.v1` is removed; `decision.resolved.v2`, as #421 narrowed it, gains the same members rather
+than a `v3`. Both require `definition` and a ULID `mission_id` in `data`, lifted to `missionid`.
+Operator decisions, 2026-12-26: "Yes, all become .v2" and one `decision.resolved.v2`. Stored legacy
+`DecisionPointOpened` and `DecisionPointResolved` rows without `definition` are refused with
+`EVENTS_12_LOG`, in both upcasters. `DecisionPointDeferred` and `DecisionPointCanceled` become new
+`.v2` types (Operator ruling, 2026-12-26: "Define new v2 types") once Core S1b gives their shapes;
+until then they stay deferred kinds and pass through unmapped.
 
 **Open question (13.0.0, #421):** the Versioning consequence below makes the cutover release the
 major because the strict profile, pinned to `3.0.0`, starts accepting `4.0.0`. With the strict

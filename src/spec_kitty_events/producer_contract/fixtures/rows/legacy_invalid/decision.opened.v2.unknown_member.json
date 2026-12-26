@@ -1,8 +1,8 @@
 {
   "class": "producer_row_legacy_invalid",
   "expected": "invalid",
-  "type": "org.open-kitty.decision.opened.v1",
-  "base": "decision.opened.v1",
+  "type": "org.open-kitty.decision.opened.v2",
+  "base": "decision.opened.v2",
   "violation": "unknown_member",
   "expected_error_path": "/payload",
   "expected_keyword": "additionalProperties",
@@ -18,6 +18,10 @@
       "mission_slug": "041-reducer-unification",
       "mission_type": "software-dev",
       "phase": "SPECIFY",
+      "definition": {
+        "definition_ref": "evidence-review",
+        "revision": "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+      },
       "origin_flow": "specify",
       "question": "Which store?",
       "options": [

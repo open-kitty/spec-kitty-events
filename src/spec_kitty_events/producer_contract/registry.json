@@ -1218,16 +1218,21 @@
       }
     },
     {
-      "type": "org.open-kitty.decision.opened.v1",
-      "name": "decision.opened.v1",
-      "dataschema": "urn:org.open-kitty:schema:decision.opened.v1",
-      "schema": "data/decision.opened.v1.schema.json",
+      "type": "org.open-kitty.decision.opened.v2",
+      "name": "decision.opened.v2",
+      "dataschema": "urn:org.open-kitty:schema:decision.opened.v2",
+      "schema": "data/decision.opened.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "decision_envelope",
-        "discriminator_value": "DecisionPointOpened"
+        "discriminator_value": "DecisionPointOpened",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1241,6 +1246,11 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": null
@@ -1252,10 +1262,15 @@
       "schema": "data/decision.resolved.v2.schema.json",
       "scope": "mission",
       "subject": "none",
-      "required_attributes": [],
+      "required_attributes": [
+        "missionid"
+      ],
       "legacy": {
         "shape": "decision_envelope",
-        "discriminator_value": "DecisionPointResolved"
+        "discriminator_value": "DecisionPointResolved",
+        "data_members": [
+          "idempotency_key"
+        ]
       },
       "lifted": [
         {
@@ -1269,6 +1284,11 @@
         {
           "member": "event_type",
           "attribute": "type"
+        },
+        {
+          "member": "mission_id",
+          "attribute": "missionid",
+          "keep_in_data": true
         }
       ],
       "transport": null

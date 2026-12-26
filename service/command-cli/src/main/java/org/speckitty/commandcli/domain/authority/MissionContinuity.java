@@ -62,8 +62,8 @@ public final class MissionContinuity {
   }
 
   /**
-   * Judges the new rows of one write to the ledger {@code log} of the Mission {@code missionId}, in order: each row's {@code timestamp}
-   * against {@code now} (the write's instant), then the ledger (it must be readable), then the expected tail when one is named, then each
+   * Judges the new rows of one write to the ledger {@code log} of the Mission {@code missionId}, in order: each row's time ({@code
+   * timestamp}, or {@code at} in the decision envelope: {@link MissionPosition#recordedTime}) against {@code now} (the write's instant), then the ledger (it must be readable), then the expected tail when one is named, then each
    * move's {@code from_step} against the position held before it. A refusal names the row by its index.
    *
    * @throws UnreadableMissionLedger when the ledger holds a line that is no Mission-level row of the Mission
@@ -71,7 +71,7 @@ public final class MissionContinuity {
   public static Judgement judge(List<LogLine> log, List<Map<String, Object>> rows, String expectedPreviousEventId, String missionId,
       Instant now) {
     for (int index = 0; index < rows.size(); index++) {
-      Optional<Refusal> late = RecordedAt.checkTimestamp(rows.get(index).get("timestamp"), now);
+      Optional<Refusal> late = RecordedAt.checkTimestamp(MissionPosition.recordedTime(rows.get(index)), now);
       if (late.isPresent()) return refused(late.orElseThrow(), index);
     }
     Optional<MissionPosition> held = held(log, missionId);

@@ -1,0 +1,34 @@
+{
+  "class": "producer_row_legacy_invalid",
+  "expected": "invalid",
+  "type": "org.open-kitty.decision.resolved.v2",
+  "base": "decision.resolved.v2",
+  "violation": "definition_missing",
+  "expected_error_path": "/payload",
+  "expected_keyword": "required",
+  "input": {
+    "event_id": "01J0000000000000000000F020",
+    "at": "2026-01-01T00:00:00+00:00",
+    "event_type": "DecisionPointResolved",
+    "payload": {
+      "origin_surface": "planning_interview",
+      "decision_point_id": "01J0000000000000000000DP01",
+      "mission_id": "01J0000000000000000000MSN1",
+      "run_id": "01J0000000000000000000DP01",
+      "mission_slug": "041-reducer-unification",
+      "mission_type": "software-dev",
+      "terminal_outcome": "resolved",
+      "final_answer": "files",
+      "other_answer": false,
+      "rationale": null,
+      "summary": null,
+      "actual_participants": [],
+      "resolved_by": "claude",
+      "closed_locally_while_widened": false,
+      "closure_message": null,
+      "state_entered_at": "2026-01-01T00:00:00Z",
+      "recorded_at": "2026-01-01T00:00:00Z"
+    }
+  },
+  "notes": "A stored decision line without definition was written for Events 12 (what Core wrote before 13.0.0)."
+}
