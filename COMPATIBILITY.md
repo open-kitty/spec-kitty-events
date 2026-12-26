@@ -3274,7 +3274,7 @@ top of this document. Together they publish the canonical mission/build contract
 and the recursive forbidden-key gate.
 
 The full policy — what requires a major bump, what artifacts a bump must update,
-and why the two version numbers are distinct — lives in
+and the one lockstep version every contract module carries — lives in
 [`contracts/versioning-and-compatibility.md`](contracts/versioning-and-compatibility.md).
 
 - `2.x` additive compatibility language no longer applies.

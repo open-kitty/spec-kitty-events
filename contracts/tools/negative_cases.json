@@ -1513,7 +1513,7 @@
       "plant": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
@@ -1521,20 +1521,27 @@
           "--tag",
           "contract-no-heading-v1.2.0"
         ],
-        "code": "CHANGELOG_HEADING_MISSING"
+        "code": "CHANGELOG_HEADING_MISSING",
+        "keep": [
+          "no-heading"
+        ]
       },
       "control": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
           "1",
           "--tag",
           "contract-clean-v1.0.0"
+        ],
+        "keep": [
+          "clean"
         ]
-      }
+      },
+      "root": "contracts/tools/fixtures/release_check/root"
     },
     {
       "id": "release-version-mismatch",
@@ -1542,7 +1549,7 @@
       "plant": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
@@ -1550,20 +1557,27 @@
           "--tag",
           "contract-mismatch-v1.0.0"
         ],
-        "code": "VERSION_MISMATCH"
+        "code": "VERSION_MISMATCH",
+        "keep": [
+          "mismatch"
+        ]
       },
       "control": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
           "1",
           "--tag",
           "contract-clean-v1.0.0"
+        ],
+        "keep": [
+          "clean"
         ]
-      }
+      },
+      "root": "contracts/tools/fixtures/release_check/root"
     },
     {
       "id": "release-tag-form",
@@ -1571,7 +1585,7 @@
       "plant": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
@@ -1579,20 +1593,27 @@
           "--tag",
           "contract-clean-1.0.0"
         ],
-        "code": "TAG_FORM"
+        "code": "TAG_FORM",
+        "keep": [
+          "clean"
+        ]
       },
       "control": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
           "1",
           "--tag",
           "contract-clean-v1.0.0"
+        ],
+        "keep": [
+          "clean"
         ]
-      }
+      },
+      "root": "contracts/tools/fixtures/release_check/root"
     },
     {
       "id": "release-snapshot-refused",
@@ -1600,7 +1621,7 @@
       "plant": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
@@ -1608,20 +1629,27 @@
           "--tag",
           "contract-snapshot-v1.0.0-SNAPSHOT"
         ],
-        "code": "SNAPSHOT_RELEASE_REFUSED"
+        "code": "SNAPSHOT_RELEASE_REFUSED",
+        "keep": [
+          "snapshot"
+        ]
       },
       "control": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
           "1",
           "--tag",
           "contract-clean-v1.0.0"
+        ],
+        "keep": [
+          "clean"
         ]
-      }
+      },
+      "root": "contracts/tools/fixtures/release_check/root"
     },
     {
       "id": "release-module-unknown",
@@ -1629,7 +1657,7 @@
       "plant": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
@@ -1637,18 +1665,62 @@
           "--tag",
           "contract-absent-v1.0.0"
         ],
-        "code": "MODULE_UNKNOWN"
+        "code": "MODULE_UNKNOWN",
+        "keep": [
+          "clean"
+        ]
       },
       "control": {
         "args": [
           "--root",
-          "contracts/tools/fixtures/release_check/root",
+          "{root}",
           "--out",
           "{out}",
           "--min-paths",
           "1",
           "--tag",
           "contract-clean-v1.0.0"
+        ],
+        "keep": [
+          "clean"
+        ]
+      },
+      "root": "contracts/tools/fixtures/release_check/root"
+    },
+    {
+      "id": "release-version-not-lockstep",
+      "tool": "release_check.py",
+      "root": "contracts/tools/fixtures/release_check/root",
+      "plant": {
+        "args": [
+          "--root",
+          "{root}",
+          "--out",
+          "{out}",
+          "--min-paths",
+          "1",
+          "--tag",
+          "contract-clean-v1.0.0"
+        ],
+        "keep": [
+          "clean",
+          "mismatch"
+        ],
+        "code": "VERSION_NOT_LOCKSTEP"
+      },
+      "control": {
+        "args": [
+          "--root",
+          "{root}",
+          "--out",
+          "{out}",
+          "--min-paths",
+          "1",
+          "--tag",
+          "contract-clean-v1.0.0"
+        ],
+        "keep": [
+          "clean"
         ]
       }
     },
