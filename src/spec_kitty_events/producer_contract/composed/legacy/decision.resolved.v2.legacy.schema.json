@@ -116,14 +116,9 @@
           "type": "string"
         },
         "final_answer": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "description": "The answer the decision resolved to",
+          "minLength": 1,
+          "type": "string"
         },
         "other_answer": {
           "type": "boolean"
@@ -260,6 +255,7 @@
         "mission_type",
         "definition",
         "terminal_outcome",
+        "final_answer",
         "resolved_by",
         "state_entered_at",
         "recorded_at"

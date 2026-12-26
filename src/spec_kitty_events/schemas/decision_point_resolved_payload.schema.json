@@ -166,16 +166,10 @@
           "title": "Definition"
         },
         "final_answer": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Final Answer"
+          "description": "The answer the decision resolved to",
+          "minLength": 1,
+          "title": "Final Answer",
+          "type": "string"
         },
         "mission_id": {
           "description": "Canonical machine-facing mission identity (ULID): the Mission the row is addressed to (a ULID since 13.0.0, #402)",
@@ -263,6 +257,7 @@
         "mission_type",
         "definition",
         "terminal_outcome",
+        "final_answer",
         "resolved_by",
         "state_entered_at",
         "recorded_at"

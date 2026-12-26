@@ -49,6 +49,7 @@ refused by form. One representation per fact. Events checks no order or finality
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from enum import Enum
 from typing import (
@@ -64,10 +65,10 @@ from typing import (
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     TypeAdapter,
-    model_validator,
 )
 
 from spec_kitty_events.decision_moment import (
@@ -103,6 +104,34 @@ DECISION_POINT_EVENT_TYPES: FrozenSet[str] = frozenset(
         DECISION_POINT_CANCELED,
     }
 )
+
+#: The RFC 3339 form of a Mission-level decision row's times (13.0.0, #402): the persisted
+#: form's ``date-time`` pattern (the lifecycle envelope's ``timestamp`` rule, which
+#: ``scripts/generate_mission_row_data_schemas.py`` gives every ``date-time`` member): a
+#: date, ``T``, a time with at most nine fractional digits, and ``Z`` or a numeric offset.
+_RFC3339_RE = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})"
+)
+
+
+def _rfc3339(value: Any) -> Any:
+    """Refuse a time the persisted form refuses: text that is no RFC 3339 date-time with an
+    offset, a datetime without one, or any other kind (a number, say). Pydantic alone takes
+    more (a date, epoch seconds, a naive time), which the data schema would refuse."""
+    if isinstance(value, str):
+        if _RFC3339_RE.fullmatch(value) is None:
+            raise ValueError("must be an RFC 3339 date-time with an offset")
+        return value
+    if isinstance(value, datetime):
+        if value.utcoffset() is None:
+            raise ValueError("must carry an offset")
+        return value
+    raise ValueError("must be an RFC 3339 date-time")
+
+
+#: A Mission-level decision row's ``state_entered_at`` and ``recorded_at`` (13.0.0, #402):
+#: the model refuses what the data schema refuses.
+_RowTime = Annotated[datetime, BeforeValidator(_rfc3339)]
 
 # ── Section 3: Enums (FR-001) ────────────────────────────────────────────────
 
@@ -186,8 +215,8 @@ class DecisionPointOpenedInterviewPayload(BaseModel):
     actor_id: str = Field(..., min_length=1)
     actor_type: Literal["human", "llm", "service"] = Field(...)
 
-    state_entered_at: datetime
-    recorded_at: datetime
+    state_entered_at: _RowTime
+    recorded_at: _RowTime
 
 
 # The discriminated union type (for TypeAdapter and type annotations)
@@ -393,7 +422,9 @@ class DecisionPointResolvedInterviewPayload(BaseModel):
             "DecisionPointDeferred or DecisionPointCanceled"
         ),
     )
-    final_answer: Optional[str] = None
+    # A resolved decision has its answer: required and non-empty, in the model and so in the
+    # data schema derived from it (one statement of the rule).
+    final_answer: str = Field(..., min_length=1, description="The answer the decision resolved to")
     other_answer: bool = False
     rationale: Optional[str] = None
     summary: Optional[SummaryBlock] = None
@@ -405,14 +436,8 @@ class DecisionPointResolvedInterviewPayload(BaseModel):
     closed_locally_while_widened: bool = False
     closure_message: None = None
 
-    state_entered_at: datetime
-    recorded_at: datetime
-
-    @model_validator(mode="after")
-    def _enforce_outcome_fields(self) -> "DecisionPointResolvedInterviewPayload":
-        if self.final_answer is None or len(self.final_answer) == 0:
-            raise ValueError("final_answer is required when terminal_outcome=resolved")
-        return self
+    state_entered_at: _RowTime
+    recorded_at: _RowTime
 
 
 # ── 5d': DecisionPointDeferred and DecisionPointCanceled (13.0.0, #402, #428) ─
@@ -453,8 +478,8 @@ class _DecisionPointClosedWithoutAnswerPayload(BaseModel):
     )
     rationale: str = Field(..., min_length=1)
 
-    state_entered_at: datetime
-    recorded_at: datetime
+    state_entered_at: _RowTime
+    recorded_at: _RowTime
 
 
 class DecisionPointDeferredPayload(_DecisionPointClosedWithoutAnswerPayload):

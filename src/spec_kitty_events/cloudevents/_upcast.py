@@ -511,11 +511,11 @@ def upcast(
     so ingress that must reject such members has to also call :func:`validate_cloudevent`
     on the result.
 
-    A lane row (or ``WPStatusChanged`` payload), or a Mission-level row (``MissionCreated``
-    and the run-journal rows, #402), without ``definition`` was written for Events 12 and
-    is never mapped (13.0.0, #382): strict raises :class:`UpcastError` with
-    code ``EVENTS_12_LOG``, and permissive returns the row unchanged with that issue, as
-    for any row it cannot map.
+    A row of any type whose ``data`` schema requires ``definition`` (the lane row and its
+    ``WPStatusChanged`` payload, #382; every Mission-level row, #402), read from the registry,
+    without ``definition`` was written for Events 12 and is never mapped (13.0.0): strict
+    raises :class:`UpcastError` with code ``EVENTS_12_LOG``, and permissive returns the row
+    unchanged with that issue, as for any row it cannot map.
     """
     ctx = context if context is not None else UpcastContext()
     detection = detect(row)

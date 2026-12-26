@@ -639,6 +639,13 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "spec-kitty#8581).",
     ),
     (
+        "decision-opened-events-12-row",
+        _json_line(_legacy_row("decision.opened.v2", definition=_DROP)),
+        CTX,
+        "A DecisionPointOpened row as Core wrote it for Events 12 (no definition): not mapped "
+        "(EVENTS_12_LOG, #402, the scope widening of 26 Dec).",
+    ),
+    (
         "decision-mission-id-conflicts-with-context",
         _json_line(_legacy_row("decision.opened.v2", mission_id="01J0000000000000000000MSN2")),
         CTX,

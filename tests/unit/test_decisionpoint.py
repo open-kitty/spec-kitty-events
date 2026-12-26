@@ -473,7 +473,7 @@ class TestResolvedDiscriminatedUnion:
     def test_resolved_without_final_answer_fails(self) -> None:
         """terminal=resolved requires final_answer."""
         data = {**_valid_resolved_interview_base(), "terminal_outcome": "resolved"}
-        with pytest.raises(ValidationError, match="final_answer is required"):
+        with pytest.raises(ValidationError, match="final_answer\n  Field required"):
             DecisionPointResolvedInterviewPayload.model_validate(data)
 
     def test_resolved_with_empty_final_answer_fails(self) -> None:
@@ -483,7 +483,7 @@ class TestResolvedDiscriminatedUnion:
             "terminal_outcome": "resolved",
             "final_answer": "",
         }
-        with pytest.raises(ValidationError, match="final_answer is required"):
+        with pytest.raises(ValidationError, match="final_answer\n  String should have at least 1"):
             DecisionPointResolvedInterviewPayload.model_validate(data)
 
 
@@ -617,3 +617,54 @@ class TestDeferredAndCanceled:
     def test_no_outcome_or_widening_member(self, model: type, by: str, member: str) -> None:
         with pytest.raises(ValidationError, match=member):
             model.model_validate(dict(_closed(by), **{member: None}))
+
+
+# ── #402: a Mission-level decision row's times have the persisted form's RFC 3339 shape ──
+
+_MISSION_LEVEL_DECISION_ROWS: list[Callable[[], dict]] = [
+    _valid_interview_opened_dict,
+    _resolved_interview_resolved,
+    lambda: _closed("deferred_by"),
+    lambda: _closed("canceled_by"),
+]
+
+
+def _validate_mission_level(data: dict) -> object:
+    if "deferred_by" in data:
+        return DecisionPointDeferredPayload.model_validate(data)
+    if "canceled_by" in data:
+        return DecisionPointCanceledPayload.model_validate(data)
+    return _validate_interview(data)
+
+
+@pytest.mark.parametrize("base", _MISSION_LEVEL_DECISION_ROWS)
+@pytest.mark.parametrize("member", ["state_entered_at", "recorded_at"])
+class TestMissionLevelDecisionTimes:
+    """The model refuses what the data schema's date-time pattern refuses (squad finding on #428):
+    pydantic alone would take a date, a naive time or epoch seconds."""
+
+    @pytest.mark.parametrize(
+        "value",
+        ["2026-01-01T00:00:00Z", "2026-01-01t00:00:00.123456789+02:00", _NOW],
+    )
+    def test_an_rfc_3339_time_is_accepted(
+        self, base: Callable[[], dict], member: str, value: object
+    ) -> None:
+        _validate_mission_level(dict(base(), **{member: value}))
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "2026-01-01",
+            "2026-01-01T00:00:00",
+            "2026-01-01 00:00:00+00:00",
+            "2026-01-01T00:00:00Z\n",
+            1767225600,
+            datetime(2026, 1, 1),
+        ],
+    )
+    def test_anything_else_is_refused(
+        self, base: Callable[[], dict], member: str, value: object
+    ) -> None:
+        with pytest.raises(ValidationError, match=member):
+            _validate_mission_level(dict(base(), **{member: value}))
