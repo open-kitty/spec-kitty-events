@@ -36,6 +36,11 @@ public final class ContractSchemas {
     return Path.of(System.getProperty("commandCli.contractRoot", "../../contracts")).resolve("mission-write");
   }
 
+  /** The contract's {@code info.version} (spec-kitty-events#434: the endpoint file names it). */
+  public static String infoVersion() {
+    return yaml(root().resolve("openapi.yaml")).path("info").path("version").asString();
+  }
+
   /** The inlined schema of {@code schemas/<name>.yaml}. */
   public static JsonNode schema(String name) {
     return inline(root().resolve("schemas").resolve(name + ".yaml"));

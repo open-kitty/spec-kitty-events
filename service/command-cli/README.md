@@ -82,7 +82,10 @@ Startup runs in this order:
    disk and renames it into place, owner-only. The fields are `schema_version` 1, `host`, `port`,
    `token`, `instance_id`, `pid`, `protocol_versions` `[1]` and `started_at`. This matches what
    core's reader accepts (core `src/specify_cli/status/write_service_protocol.py`,
-   `read_endpoint_file`).
+   `read_endpoint_file`). Since #434 it also carries `contract` (`mission-write` and the contract's
+   `info.version`, which the build records in `META-INF/build-info.properties`) and `storage_dir`
+   (the real path of the storage directory), as the read service's endpoint file does, so one reader
+   parses both.
 
 The service logs to stdout and stderr, which the launcher appends to `service.log`. No log line
 carries the token, a request path or a header the caller sent. An unexpected failure on the write or

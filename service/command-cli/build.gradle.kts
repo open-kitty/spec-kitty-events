@@ -67,15 +67,24 @@ tasks.processResources {
 
 val contractRoot: String = providers.gradleProperty("contractRoot").orElse(file("../../contracts").path).get()
 
+// The contract the endpoint file names (spec-kitty-events#434): the info.version of contracts/mission-write/openapi.yaml, read from the
+// contract itself so it is never restated (the first `  version:` line under the top-level `info:`, as contracts/build.gradle reads it).
+val writeContractVersion: Provider<String> =
+    providers.fileContents(layout.projectDirectory.file(file("$contractRoot/mission-write/openapi.yaml").relativeTo(projectDir).path)).asText.map { text ->
+        Regex("""(?m)^info:\n(?:[ ].*\n)*?  version:\s*['"]?([^'"\s]+)""").find(text)?.groupValues?.get(1)
+            ?: throw GradleException("contracts/mission-write/openapi.yaml has no info.version")
+    }
+
 springBoot {
     mainClass.set("org.speckitty.commandcli.config.CommandCliMain")
-    // META-INF/build-info.properties carries the version the handshake reports; the native image has no jar manifest to read it from.
-    // The build time is left out so the jar stays reproducible.
+    // META-INF/build-info.properties carries the version the handshake reports and the contract version the endpoint file names; the
+    // native image has no jar manifest to read them from. The build time is left out so the jar stays reproducible.
     buildInfo {
         excludes.set(setOf("time"))
         properties {
             name.set("command-cli")
             version.set(serviceVersion)
+            additional.put("contract.version", writeContractVersion)
         }
     }
 }
