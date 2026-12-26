@@ -49,7 +49,7 @@
       "wp": null
     },
     "#425": {
-      "evidence_ref": "https://github.com/open-kitty/spec-kitty-events/issues/425",
+      "evidence_ref": "Follow-up: #425 (scoped change feed for Mission rows)",
       "fr": null,
       "nfr": null,
       "repo": null,
