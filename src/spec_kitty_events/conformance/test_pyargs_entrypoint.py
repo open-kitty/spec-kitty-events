@@ -67,30 +67,15 @@ def _event_fixture_entries() -> List[Dict[str, Any]]:
       timestamp_semantics) that are not raw envelope payloads to validate.
     - Forbidden-key class fixtures: they assert rejection with code
       FORBIDDEN_KEY from the recursive walker
-      (forbidden_keys.find_forbidden_keys), enforced by the strict profile;
-      the shipped assertion lives in
-      test_strict_profile_rejects_forbidden_key_class_fixtures below --
+      (forbidden_keys.find_forbidden_keys); the shipped assertion lives in
+      test_forbidden_key_class_fixtures_are_found_by_the_walker below --
       this generic, lenient entrypoint does not run the walker.
-    - Cutover-boundary strict-profile fixtures
-      (cutover_boundary/rejected_by_strict_profile/): they assert
-      validate_strict_envelope rejections on envelopes that validate_event
-      deliberately accepts since 8.0.0 removed the cutover gate; routing
-      them through this generic test would produce false failures.
     - Diagnostic-taxonomy fixtures whose event_type is a sentinel (e.g.
       "<missing>", "<wrong>") used only to label the class; the
       class-taxonomy suite asserts on them via a different code path.
-    - zeitgeist_attrs codec documents (E2): a document there is a
-      {payload, expected_attrs, envelope?} codec specification, not an
-      event envelope — validating the document itself as its named event
-      would fail every entry. Both codec directions are exercised by
-      test_zeitgeist_attrs_codec.py (packaged, alongside this module) and
-      by tests/test_zeitgeist_attrs_conformance.py (in-repo only), both via
-      load_fixtures("zeitgeist_attrs").
     """
 
     def _included(f: dict[str, Any]) -> bool:
-        if f["path"].startswith("zeitgeist_attrs/"):
-            return False
         if f.get("fixture_type") in (
             "replay_stream",
             "reducer_output",
@@ -102,21 +87,9 @@ def _event_fixture_entries() -> List[Dict[str, Any]]:
             # event_ordering (#120): {events, expected_order} documents, run by
             # the packaged test_event_ordering.py runner -- not envelopes.
             "event_ordering",
-            # envelope_strict_journal (F1-T1) class_taxonomy fixtures: these
-            # assert strict-profile-only rejections (e.g. an envelope-level
-            # extra key, a naive timestamp) that the lenient Event model /
-            # validate_event() deliberately do NOT reject (decision 3,
-            # COMPATIBILITY.md) -- routing them through this generic,
-            # weaker-validator entrypoint would produce false failures (or
-            # false passes that test nothing). They are validated by
-            # spec_kitty_events.strict.validate_strict_envelope in
-            # tests/test_envelope_strict_journal_class.py instead.
-            "strict_profile_only",
         ):
             return False
         if f["path"].startswith("class_taxonomy/envelope_invalid_forbidden_key/"):
-            return False
-        if f["path"].startswith("cutover_boundary/rejected_by_strict_profile/"):
             return False
         return f["event_type"] in _EVENT_TYPE_TO_MODEL
 
@@ -125,35 +98,6 @@ def _event_fixture_entries() -> List[Dict[str, Any]]:
 
 def _event_fixture_ids() -> List[str]:
     return [f["id"] for f in _event_fixture_entries()]
-
-
-def test_zeitgeist_attrs_codec_fixtures_stay_out_of_the_event_gate() -> None:
-    """Regression guard for the zeitgeist_attrs exclusion above.
-
-    The filter is load-bearing for every downstream consumer: if it regresses,
-    both the in-repo suite and the packaged
-    ``test_zeitgeist_attrs_codec.py`` runner stay green (they read codec
-    documents through ``load_fixtures("zeitgeist_attrs")`` and never collect
-    this module's event tests against them) while ``pytest --pyargs
-    spec_kitty_events.conformance`` fails every codec entry by validating a
-    ``{payload, expected_attrs}`` document as an event envelope. Both halves
-    are pinned: the category exists in the manifest, and none of it is
-    collected here.
-    """
-    manifest_paths = {
-        f["path"] for f in _MANIFEST["fixtures"] if f["path"].startswith("zeitgeist_attrs/")
-    }
-    assert manifest_paths, (
-        "zeitgeist_attrs codec fixtures vanished from the manifest; if the "
-        "category was renamed on purpose, update this guard with it"
-    )
-    collected_paths = {f["path"] for f in _event_fixture_entries()}
-    leaked = sorted(manifest_paths & collected_paths)
-    assert not leaked, (
-        "codec fixtures reached the event gate; validating them as envelopes "
-        "turns the packaged conformance entrypoint red for every consumer: "
-        f"{leaked}"
-    )
 
 
 def test_ledger_append_fixtures_stay_out_of_the_event_gate() -> None:
@@ -235,17 +179,13 @@ def test_schema_is_valid_json_schema(name: str) -> None:
 # tree, which downstream consumers running
 # `pytest --pyargs spec_kitty_events.conformance` never see.
 #
-# The fixtures live under cutover_boundary/:
-#
-# - accepted_by_validate_event/: envelopes the removed gate used to reject
-#   and validate_event now accepts. Each one differs from the canonical
-#   MissionCreated baseline by exactly the moved property.
-# - rejected_by_strict_profile/: full strict-profile envelopes (all 14
-#   STRICT_ENVELOPE_KEYS) carrying exactly one boundary defect, which
-#   validate_strict_envelope must reject with a pinned error-code list.
+# The fixtures live under cutover_boundary/accepted_by_validate_event/: envelopes
+# the removed gate used to reject and validate_event now accepts. Each one
+# differs from the canonical MissionCreated baseline by exactly the moved
+# property. (Their strict-profile counterparts went with the strict profile in
+# 13.0.0, #421.)
 
 _ACCEPT_DIR = "cutover_boundary/accepted_by_validate_event/"
-_STRICT_REJECT_DIR = "cutover_boundary/rejected_by_strict_profile/"
 _FORBIDDEN_KEY_CLASS_DIR = "class_taxonomy/envelope_invalid_forbidden_key/"
 
 
@@ -289,32 +229,6 @@ def test_cutover_boundary_accepted_by_validate_event(entry: dict[str, Any]) -> N
 
 @pytest.mark.parametrize(
     "entry",
-    _manifest_entries(_STRICT_REJECT_DIR),
-    ids=[e["id"] for e in _manifest_entries(_STRICT_REJECT_DIR)],
-)
-def test_cutover_boundary_rejected_by_strict_profile(entry: dict[str, Any]) -> None:
-    """validate_strict_envelope still fails closed on the moved boundary.
-
-    The fixture file carries ``expected_error_codes`` -- the exact,
-    deterministic code list validate_strict_envelope returns for that
-    single-defect envelope -- and the assertion is equality, so an
-    envelope that starts failing for some additional reason fails here.
-    """
-    from spec_kitty_events.strict import validate_strict_envelope
-
-    fixture_path = _FIXTURES_DIR / entry["path"]
-    wrapper: dict[str, Any] = json.loads(fixture_path.read_text(encoding="utf-8"))
-    expected_codes = wrapper["expected_error_codes"]
-    errors = validate_strict_envelope(wrapper["input"])
-    actual_codes = [error.code.value for error in errors]
-    assert actual_codes == expected_codes, (
-        f"Fixture {entry['path']}: expected strict-profile codes "
-        f"{expected_codes}, got {actual_codes}"
-    )
-
-
-@pytest.mark.parametrize(
-    "entry",
     [e for e in _MANIFEST["classes"]["entries"] if e["path"].startswith(_FORBIDDEN_KEY_CLASS_DIR)],
     ids=[
         e["id"]
@@ -322,25 +236,21 @@ def test_cutover_boundary_rejected_by_strict_profile(entry: dict[str, Any]) -> N
         if e["path"].startswith(_FORBIDDEN_KEY_CLASS_DIR)
     ],
 )
-def test_strict_profile_rejects_forbidden_key_class_fixtures(entry: dict[str, Any]) -> None:
-    """The forbidden-key class taxonomy stays enforced under the strict profile.
+def test_forbidden_key_class_fixtures_are_found_by_the_walker(entry: dict[str, Any]) -> None:
+    """The forbidden-key class taxonomy stays enforced by the recursive walker.
 
     The four class fixtures carry forbidden legacy keys at top level,
     nested, at depth >= 10, and inside an array element. validate_event()
-    does not run the walker since 8.0.0, so their rejection assertion must
-    come from validate_strict_envelope -- here in the shipped gate, where
-    consumers running `pytest --pyargs` can see it (their envelope shapes
-    predate the strict profile's closed key set, so FORBIDDEN_KEY is
-    asserted as present rather than as the sole error).
+    does not run the walker since 8.0.0, so the shipped assertion calls
+    forbidden_keys.find_forbidden_keys directly, where consumers running
+    `pytest --pyargs` can see it.
     """
-    from spec_kitty_events.strict import validate_strict_envelope
+    from spec_kitty_events.forbidden_keys import find_forbidden_keys
 
     fixture = _read_fixture(entry)
-    errors = validate_strict_envelope(fixture)
-    actual_codes = {error.code.value for error in errors}
-    assert ValidationErrorCode.FORBIDDEN_KEY.value in actual_codes, (
-        f"Fixture {entry['path']} must be rejected with FORBIDDEN_KEY by "
-        f"validate_strict_envelope; got {sorted(actual_codes)}"
+    actual_codes = {error.code.value for error in find_forbidden_keys(fixture)}
+    assert actual_codes == {ValidationErrorCode.FORBIDDEN_KEY.value}, (
+        f"Fixture {entry['path']} must be found by find_forbidden_keys; got {sorted(actual_codes)}"
     )
 
 

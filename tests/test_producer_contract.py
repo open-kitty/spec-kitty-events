@@ -17,18 +17,15 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from spec_kitty_events import decisionpoint as dp
-from spec_kitty_events import harness_observation as ho
 from spec_kitty_events import lifecycle as lc
 from spec_kitty_events import mission_next as mn
 from spec_kitty_events import producer_contract as pc
 from spec_kitty_events import project_lifecycle as pl
-from spec_kitty_events import work_observation as wo
 from spec_kitty_events.definition_reference import (
     DEFINITION_STRING_PATTERN,
     NO_SPACE_OR_CONTROL_PATTERN,
     WHITESPACE,
 )
-from spec_kitty_events.strict import STRICT_EVENT_TYPES
 
 _ROOT = Path(pc.__file__).resolve().parent
 _ROWS = _ROOT / "fixtures" / "rows"
@@ -53,7 +50,7 @@ EXPECTED_NAMES = {
     "mission.reopened.v1",
     "mission.followup.recorded.v1",
     "decision.opened.v1",
-    "decision.resolved.v1",
+    "decision.resolved.v2",
     "run.started.v1",
     "run.step.issued.v1",
     "run.step.autocompleted.v1",
@@ -76,8 +73,6 @@ TRANSPORT_ONLY = {
     "mission.closed.v1",
     "mission.phase.entered.v1",
     "wp.review.rolledback.v1",
-    "harness.observed.v1",
-    "work.observed.v1",
 }
 EXPECTED_NAMES = EXPECTED_NAMES | TRANSPORT_ONLY
 WITH_LEGACY = EXPECTED_NAMES - TRANSPORT_ONLY
@@ -109,7 +104,7 @@ def _valid_fixtures() -> List[Dict[str, Any]]:
 def test_registry_holds_exactly_the_producer_types() -> None:
     registry = pc.load_registry()
     assert {t["name"] for t in registry["types"]} == EXPECTED_NAMES
-    assert len(registry["types"]) == len(EXPECTED_NAMES) == 37
+    assert len(registry["types"]) == len(EXPECTED_NAMES) == 35
     assert pc.registered_types() == tuple(t["type"] for t in registry["types"])
 
 
@@ -160,12 +155,11 @@ def test_entry_is_well_formed(name: str) -> None:
             assert {"required", "legacy_schema"} <= set(lifted)
 
 
-def test_every_strict_type_has_exactly_one_transport_entry() -> None:
+def test_every_transport_event_type_has_exactly_one_entry() -> None:
     by_event_type: Dict[str, List[str]] = {}
     for entry in pc.load_registry()["types"]:
         if entry["transport"] is not None:
             by_event_type.setdefault(entry["transport"]["event_type"], []).append(entry["name"])
-    assert set(by_event_type) == set(STRICT_EVENT_TYPES)
     assert all(len(names) == 1 for names in by_event_type.values()), by_event_type
     assert by_event_type["WPStatusChanged"] == ["lane.transitioned.v2"]
     for name in TRANSPORT_ONLY:
@@ -223,7 +217,7 @@ def test_loaders_return_copies() -> None:
     pc.get_entry("lane.transitioned.v2")["lifted"].clear()
     pc.data_schema("lane.transitioned.v2")["properties"].clear()
     pc.envelope_schema()["properties"].clear()
-    assert len(pc.registered_types()) == 37
+    assert len(pc.registered_types()) == 35
     assert pc.get_entry("lane.transitioned.v2")["lifted"]
     assert pc.data_schema("lane.transitioned.v2")["properties"]
     assert pc.envelope_schema()["properties"]
@@ -389,10 +383,8 @@ def test_state_names_are_open_and_have_a_form() -> None:
     subtasks = pc.data_schema("wp.innerstate.changed.v1")["properties"]["delta"]["properties"][
         "subtasks"
     ]["additionalProperties"]
-    harness = pc.data_schema("harness.observed.v1")["properties"]["lane"]["anyOf"][0]
     lane = pc.data_schema("lane.transitioned.v2")["properties"]["to_lane"]
-    for member in (subtasks, harness):
-        assert "enum" not in member and member["pattern"] == lane["pattern"]
+    assert "enum" not in subtasks and subtasks["pattern"] == lane["pattern"]
 
 
 def _anchored(pattern: str) -> str:
@@ -455,7 +447,7 @@ _MODELS: Dict[str, Any] = {
     "mission.reopened.v1": lc.MissionReopenedPayload,
     "mission.followup.recorded.v1": lc.FollowUpRecordedPayload,
     "decision.opened.v1": dp.DecisionPointOpenedInterviewPayload,
-    "decision.resolved.v1": dp.DecisionPointResolvedInterviewPayload,
+    "decision.resolved.v2": dp.DecisionPointResolvedInterviewPayload,
     "run.started.v1": mn.MissionRunStartedPayload,
     "run.step.issued.v1": mn.NextStepIssuedPayload,
     "run.step.autocompleted.v1": mn.NextStepAutoCompletedPayload,
@@ -468,8 +460,6 @@ _MODELS: Dict[str, Any] = {
     "mission.closed.v1": lc.MissionClosedPayload,
     "mission.phase.entered.v1": lc.PhaseEnteredPayload,
     "wp.review.rolledback.v1": lc.ReviewRollbackPayload,
-    "harness.observed.v1": ho.HarnessObservationPayload,
-    "work.observed.v1": wo.WorkObservationPayload,
 }
 _LOCAL_ONLY = {
     "mission.specify.started.v1": {"artifact_path"},
@@ -851,7 +841,7 @@ def test_every_nested_object_is_closed_except_the_one_taken_from_a_model_that_is
         (name, path) for name in EXPECTED_NAMES for path in _open_objects(pc.data_schema(name))
     }
     # ParticipantIdentity is an open model in decisionpoint.py; the schema mirrors it.
-    assert open_ones == {("decision.resolved.v1", "/properties/actual_participants/items")}
+    assert open_ones == {("decision.resolved.v2", "/properties/actual_participants/items")}
 
 
 def test_nested_stray_members_are_rejected() -> None:
@@ -1027,7 +1017,7 @@ def test_composed_schemas_on_disk_equal_what_the_functions_return() -> None:
         assert on_disk("legacy", f"{name}.legacy.schema.json") == pc.legacy_row_form_schema(name), (
             name
         )
-    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 37 + 29
+    assert len(list((_ROOT / "composed").rglob("*.json"))) == 2 * 35 + 29
 
 
 def test_the_packaged_total_order_contract_is_a_copy_of_the_contract() -> None:

@@ -67,7 +67,7 @@ touched, and a `12.x` release of this package still reads them.
   are not judged). The conformance gate
   (`validate_event`) refuses such a payload with a model violation on `definition` (missing) and
   the schema's `required`; `strict.validate_strict_envelope` maps it, like any model violation,
-  to `PAYLOAD_SCHEMA_FAIL`.
+  to `PAYLOAD_SCHEMA_FAIL` (#421 removes the strict profile in this release).
 - **One fold, by record-level continuity.** `diary.reduce`/`reduce_parsed` and
   `reduce_status_events` fold every row the way #377 folded referenced rows: in `(at, event_id)`
   order (`reduce_status_events`: canonical order, Lamport clock first), a row applies when its
@@ -79,7 +79,7 @@ touched, and a `12.x` release of this package still reads them.
   is Core's write policy. `StatusTransitionPayload` no longer requires a `reason` with
   `force=True`, so `reduce_status_events` (which used to report such a payload as a validation
   anomaly) and `diary.reduce` (which applied it) now agree; `validate_event` and
-  `strict.validate_strict_envelope` accept it.
+  `strict.validate_strict_envelope` accept it (#421 removes the strict profile in this release).
 - **Removed from `spec_kitty_events.diary`:** `IMPLICIT_DEFINITION`; `Lane` and
   `NON_DISPLAY_LANES`; `TERMINAL_SUBTASK_STATUSES` and `is_terminal_subtask` (state logic with no
   user: which subtask status ends work is the methodology's); `StatusEvent.referenced`; and the 12.x fold with every rule in it: the
@@ -106,7 +106,8 @@ touched, and a `12.x` release of this package still reads them.
     `"uninitialized"`) and is not counted;
   - the mission-level markers come from all rows in `(at, event_id)` order.
 - **Zeitgeist attrs.** Every `WPStatusChanged` now carries `definition`, so every projection
-  carries its three `definition.*` attrs, as #377 already did for a referenced payload.
+  carries its three `definition.*` attrs, as #377 already did for a referenced payload (#421
+  removes `zeitgeist_attrs` in this release).
 - **The conformance class taxonomy** loses `envelope_invalid_unknown_lane` and
   `lane_mapping_legacy` (test-only classes): a state name is no longer judged against `Lane`.
 - **This repository's own logs.** 39 of the 40 `kitty-specs/*/status.events.jsonl` files (this
@@ -203,7 +204,8 @@ longer reads.
 - **Open names where a closed vocabulary was** (in place, widening): `wp.innerstate.changed.v1`'s
   `delta.subtasks` values and `harness.observed.v1`'s `lane`. The widening is compatible for
   producers (a previously valid `data` stays valid), not for readers: a reader that switches on
-  `harness.observed.v1`'s `lane`, or on a subtask status, now gets arbitrary state names.
+  `harness.observed.v1`'s `lane`, or on a subtask status, now gets arbitrary state names (#421
+  removes `harness.observed.v1` in this release).
 - **The transport alias is removed.** The registry's `transport.lane_aliases` member is gone from
   every entry: a `WPStatusChanged` payload's `from_lane`/`to_lane` are copied into `data` as written,
   so `doing` stays `doing` (it was rewritten to `in_progress`). The repro of the ruling (the
@@ -236,7 +238,8 @@ longer reads.
   fixture category (`load_fixtures("lane_mapping")` raises `ValueError`); the fixtures
   `lane-mapping-all-canonical` and `lane-mapping-unknown-lanes`.
 - **`HarnessObservationPayload.lane`** is an open state name (`Optional[str]`, the same form rule)
-  instead of `Optional[Lane]`; `harness_observation_payload.schema.json` follows.
+  instead of `Optional[Lane]`; `harness_observation_payload.schema.json` follows (#421 removes
+  `harness_observation` in this release).
 - **Subtask statuses are open names, recorded as written.** Removed from `spec_kitty_events.diary`:
   `SubtaskStatus`, `SubtaskValue` and `Status` (#396 already removed `TERMINAL_SUBTASK_STATUSES`
   and `is_terminal_subtask`: which subtask status ends work is the lifecycle's, not the ledger's).
@@ -267,7 +270,8 @@ longer reads.
   `edge/lane-open-state-names`, and the non-ASCII-space cases on which the bindings must agree
   (NO-BREAK SPACE and EM SPACE inside a state name and at its edges, at a `definition` string's
   edges and, valid, inside it; a harness `lane` and a subtask status): `edge/lane-state-name-*`,
-  `edge/lane-definition-*`, `edge/harness-lane-nbsp`, `edge/innerstate-subtask-status-em-space`.
+  `edge/lane-definition-*`, `edge/harness-lane-nbsp`, `edge/innerstate-subtask-status-em-space`
+  (#421 removes `edge/harness-lane-nbsp` with `harness.observed.v1` in this release).
 - Conformance: `status-diary-referenced-skipped-subtask-output` holds `T003: not_applicable`.
 
 **Migration**
@@ -278,8 +282,8 @@ longer reads.
   `src/specify_cli/cli/commands/agent/tasks_transition_core.py:274` (with `validate_transition`,
   already removed by #394) and `tests/integration/test_owned_reopen_feedback.py:19`; S1b replaces
   them with Core's own vocabulary. Core imports none of `SubtaskStatus`, `is_terminal_subtask` or
-  `HarnessObservationPayload`; it reads `State` through `diary.reduce_parsed`, so a `not_applicable`
-  subtask now reaches it as written.
+  `HarnessObservationPayload` (#421 removes it in this release); it reads `State` through
+  `diary.reduce_parsed`, so a `not_applicable` subtask now reaches it as written.
 - **A reader of producer rows** reads `lane.transitioned.v2`; a `v1` row is not a `13.0.0` row.
 - **A consumer of the sync lanes** maps state names itself; no projection is published.
 - **A strict ingress** that upcasts and then validates gets `EVENTS_12_LOG` for a 12.x row, before
@@ -822,7 +826,7 @@ record.
   `UNKNOWN_LANE` errors in `12.x` and returns none now. Every remaining model violation still maps
   to `PAYLOAD_SCHEMA_FAIL`. (#396: with open state names, no `WPStatusChanged` state is outside a
   vocabulary, so the strict profile reports no `UNKNOWN_LANE` for one; a payload without
-  `definition` is a `PAYLOAD_SCHEMA_FAIL`.)
+  `definition` is a `PAYLOAD_SCHEMA_FAIL`.) (#421 removes the strict profile in this release.)
 - **Accept boundary widened.** Every well-formed `WPStatusChanged` payload is valid, whatever the
   move: for example an unforced `for_review -> planned`, `for_review -> done` or
   `done -> in_progress`, and a rewind to `in_progress` without a `review_ref`, forced or not.
@@ -892,7 +896,8 @@ SaaS ingestion path, which is shut down (Operator ruling above).
   refused move and two `from_lane` mismatches); 13.0.0 ends in `in_progress` with none. Conversely,
   a row that continues from the lane 12.x held is now discontinuous and is reported.
 - **Callers of `strict.validate_strict_envelope`:** an `UNKNOWN_LANE` error no longer means a
-  refused move. Judge legality in the producer (core), not at the journal gate.
+  refused move. Judge legality in the producer (core), not at the journal gate. (#421 removes the
+  strict profile in this release.)
 
 ### Also in `13.0.0`: the domain reducers reduced to factual reconstruction (breaking API and fold boundary; spec-kitty-events#397)
 
@@ -916,7 +921,8 @@ fold rather than keeping the package's.
   of `WPStatusChanged` rows to `reduce_status_events`. None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search"): core imports the payload
   models and constants only (`MissionCreatedPayload`, `MissionReopenedPayload`,
   `FollowUpRecordedPayload`, `MISSION_REOPENED`, `FOLLOW_UP_RECORDED`, ...); the services do not
-  read the package. Every payload model, constant and schema is unchanged.
+  read the package. Every payload model, constant and schema is unchanged (#421 removes
+  `MissionOriginBound` in this release).
 - **`connector`: reducer retired.** Removed `reduce_connector_events`, `ReducedConnectorState`,
   `ConnectorAnomaly` and `UserConnectionStatus`, with the private `_ALLOWED_TRANSITIONS`,
   `_EVENT_TO_STATE`, `_EVENT_TO_PAYLOAD` and `_USER_LEVEL_EVENT_TYPES`. None found in this repository or core at `8ac64c4e`; the tracker, the SaaS and Charter were not checked (see "Consumer search"). This
@@ -925,7 +931,7 @@ fold rather than keeping the package's.
   (`kitty-specs/012-wp04-events-connector-sync-contracts/tasks/WP02-conformance-replay-compatibility.md:153`)
   and the SaaS reading the `UserConnectionStatus` roster
   (`kitty-specs/013-per-user-identity-connector-events/spec.md:30,64`). `ConnectorState` stays: it is the vocabulary of the recorded
-  `ConnectorReconnectedPayload.previous_state`. The generated schema
+  `ConnectorReconnectedPayload.previous_state` (#421 removes the whole `connector` module, `ConnectorState` included, in this release). The generated schema
   `user_connection_status.schema.json` and its schema page are removed.
 - **`decisionpoint`: reducers retired.** Removed `reduce_decision_point_events`,
   `reduce_decision_point_records`, `ReducedDecisionPointState`, `DecisionPointAnomaly`,
@@ -1015,7 +1021,8 @@ services (neither ported these reducers or the merge). `reduce_status_events` an
 - Removed the 23 retired reducer goldens from the manifest (`reducer_output` entries for the
   connector, DecisionPoint, mission audit, lifecycle and harness-observation streams) and their
   files, plus nine unlisted DecisionPoint `*_output.json` copies. The `replay_stream` entries stay;
-  the conformance tests now check that each line validates. The notes of the streams that
+  the conformance tests now check that each line validates (#421 removes the connector,
+  harness-observation and widened-decision streams in this release). The notes of the streams that
   described a fold say so.
 - No conformance fixture exercised the collaboration or glossary reducer or the merge; their
   own tests (unit, property, the collaboration benchmark, `tests/test_glossary_reducer.py`, and
@@ -1067,9 +1074,13 @@ two of them as consumers: the tracker (`reduce_connector_events`) and the SaaS
   - `tests/contract/spec_kitty_events_consumer/test_consumer_contract.py:46` pins
     `ConflictResolution` as a top-level symbol; no core source uses it. The entry goes when core
     moves to 13.
-  - Nothing else in core imports a removed name.
-- **Any other reader** that needs a mission's, a decision's, an audit's or a connector's state
-  folds the recorded events under the rules of the definition that applies.
+  - Nothing else in core imports a name #397 removes. #421 removes, in this release, two names
+    core does reach: `zeitgeist_attrs.ZEITGEIST_ATTRS_MAX_BYTES` (`src/specify_cli/status/lifecycle_events.py:620`,
+    outside a `try`) and, in its consumer-contract test, `strict.validate_strict_envelope`. Core's
+    `<13` pin protects it until its 13.0.0 adoption (WP15) drops both.
+- **Any other reader** that needs a mission's, a decision's or an audit's state folds the
+  recorded events under the rules of the definition that applies (#421 removes the connector
+  events in this release).
 
 ### Also in `13.0.0`: the 12.x status-transition parity corpus removed (breaking packaged conformance data; spec-kitty-events#380)
 
@@ -1127,6 +1138,141 @@ lifecycle definition. Core at `8ac64c4e` imports `status.Lane` (`status_lanes.py
   increasing in append order under the ledger lock, not in `at` order); a client no longer sends one.
   The row format is unchanged: `event_id` is still a ULID, and a reader orders rows by
   `(at, event_id)` as before.
+
+### Also in `13.0.0`: the hosted-product modules, their orphan event types and the strict profile removed (breaking API, accept and packaged-data boundary; spec-kitty-events#421)
+
+The hosted SaaS product, its per-team Zeitgeist relay and Team Kitty are discontinued (Operator: "The
+SaaS system is gone and will not be maintained any longer"). This release removes what served only
+them, with no compatibility layer. The Operator ruled on 2026-12-26 that the collaboration, widening
+and connector contracts go too ("Yes, all go"); that the seven event types whose only producer was
+Core's removed sync emitter go; that `decision.resolved.v1` is replaced by a single
+`decision.resolved.v2`; and that the strict journal profile goes, its loss accepted and documented
+below ("Accept and document"). No replacement gate is added.
+
+**Consumer search.** Core `src/` at `05e5bdcb` imports one removed name,
+`zeitgeist_attrs.ZEITGEIST_ATTRS_MAX_BYTES` (`src/specify_cli/status/lifecycle_events.py:620`,
+outside a `try`), and Core's consumer-contract test imports `strict.validate_strict_envelope`
+(`tests/contract/spec_kitty_events_consumer/test_consumer_contract.py:138`). Core retires the
+actor-email bound and drops the test in its 13.0.0 adoption; its `<13` pin protects it until then.
+Core `src/` neither imports nor emits any of the seven orphan types (its one `ErrorLogged` mention,
+`tasks_finalize.py:614-620`, calls an emitter that no longer exists). spec-kitty-tracker was not
+checked (the repository answered 403); this repository's planning names it as an importer of the
+connector reducer that #397 already removed. Charter was not checked.
+
+**Removed modules and names** (module and top-level package):
+- `zeitgeist_attrs` (`ZEITGEIST_ATTRS_MAX_BYTES`, `ZEITGEIST_ATTRS_MAX_KEYS`,
+  `ZEITGEIST_ATTR_KEY_MAX_CHARS`, `VOLATILE_EVENT_TYPES`, `VolatileMoment`, `to_zeitgeist_attrs`,
+  `from_zeitgeist_attrs`), `coordination_message`, `ops_invocation`, `harness_observation`,
+  `work_observation`, `work_replay`, `connector` (including `ConnectorState`, `HealthStatus`,
+  `ReconnectStrategy` and the `User*Connected` types), `collaboration` (the 14 multiplayer event
+  types, `AuthPrincipalBinding`, `ParticipantExternalRefs`, `FocusTarget`, the `cli_to_saas` link
+  types) and `build_lifecycle`.
+- `WP_ASSIGNED`, `HISTORY_ADDED`, `ERROR_LOGGED`, `DEPENDENCY_RESOLVED` and their payload models
+  (`project_lifecycle`); `MISSION_ORIGIN_BOUND` and `MissionOriginBoundPayload` (`lifecycle`).
+- From `decision_moment`/`decisionpoint`: `DECISION_POINT_WIDENED`, `DecisionPointWidenedPayload`,
+  `WideningChannel`, `TeamspaceRef`, `DefaultChannelRef`, `ThreadRef`, `ClosureMessageRef`,
+  `WideningProjection` and `SummarySource.SLACK_EXTRACTION`. `ParticipantIdentity` moves to
+  `decision_moment` (still exported at the top level) and models only `participant_id`,
+  `participant_type` and `display_name`; `session_id` and `external_refs` are not modelled: a
+  stored participant carrying them still reads (they are ignored) and re-dumping it drops them.
+  Nothing refuses them, on read or on write.
+- `strict`: `validate_strict_envelope`, `STRICT_PROFILE_ID`, `STRICT_ENVELOPE_KEYS`,
+  `STRICT_EVENT_TYPES`, `STRICT_TIMESTAMP_RULES`, `FORBIDDEN_LEGACY_AGGREGATE_NAMES`, `SupportRow`,
+  `SUPPORT_MATRIX`, `support_matrix_digest` and the packaged `support_matrix.json`.
+- `ValidationErrorCode.UNKNOWN_EVENT_TYPE`, `UNSUPPORTED_SCHEMA_VERSION` and
+  `FORBIDDEN_AGGREGATE_NAME`, which only the strict profile emitted. `PAYLOAD_SCHEMA_FAIL` stays in
+  the enum but has no emitter in the package any more (the strict profile was its only one); the
+  `envelope_invalid_payload_schema` class fixtures keep it as their class label, which the in-repo
+  class verdict assigns.
+
+**Changed membership.** `DECISION_POINT_EVENT_TYPES` has four members (no `DecisionPointWidened`);
+`WP_LIFECYCLE_EVENT_TYPES` is `{WPCreated, ReviewerSelfApproval}` (it loses `WPAssigned`,
+`HistoryAdded`, `ErrorLogged` and `DependencyResolved`), and `CANONICAL_LIFECYCLE_EVENT_TYPES`
+with it.
+
+**Removed event types.** `validate_event` raises `ValueError` ("Unknown event type") for
+`HarnessObservation`, `WorkObservation`, `CoordinationMessage`, `OpsInvocationStarted`,
+`OpsInvocationCompleted`, the connector and user-connection types, the 14 collaboration types,
+`DecisionPointWidened`, `WPAssigned`, `HistoryAdded`, `ErrorLogged`, `DependencyResolved`,
+`MissionOriginBound`, `BuildRegistered` and `BuildHeartbeat`. Their JSON Schemas and schema pages
+are removed (the docs' collaboration family goes), and `persistence.append_event` refuses them as
+unregistered. The producer registry drops `harness.observed.v1` and `work.observed.v1` and replaces
+`decision.resolved.v1` with `v2` (35 types).
+
+**Reading old rows.** A stored row of a removed type is read as written: the upcaster passes it
+through unmapped (`UNREGISTERED_TYPE`; strict use raises it) and the status-diary reader and the
+Events services skip it as a non-lane row. It is no longer validated.
+
+**`decision.resolved.v1` is removed and replaced by `decision.resolved.v2`** (Operator ruling,
+2026-12-26: one `v2` in 13.0.0, `v1` removed). `v2` narrows the interview resolution:
+`closure_message` is `null` only, `summary.source` no longer takes `slack_extraction`, and a
+participant models only `participant_id`, `participant_type` and `display_name`: `session_id` and
+`external_refs` are not modelled, so they are ignored on read and dropped on re-dump, not refused.
+`DecisionPointResolvedInterviewPayload` changes the same way, so `validate_event` refuses a stored
+payload with a Slack closure message or a `slack_extraction` summary. Core's own writer never
+produced either: it always wrote `summary: null`, `actual_participants: []`,
+`closed_locally_while_widened: false` and `closure_message: null`. `closed_locally_while_widened`
+stays a boolean because Core still writes it.
+
+What a stored decision row meets depends on its form. Core wrote decision rows in the legacy form
+(`{event_id, at, event_type: "DecisionPointResolved", payload}`), without `definition`; the
+upcaster maps such a row to `decision.resolved.v2`. A row already in CloudEvents form with `type`
+`org.open-kitty.decision.resolved.v1` is not refused by the upcaster, which passes it through as
+`ALREADY_CLOUDEVENT`, but `validate_cloudevent` reports it `UNREGISTERED_TYPE`. With #428 (planned,
+landing after this change in 13.0.0) the same `v2` gains a required `definition` and a ULID
+`mission_id`, and stored legacy `DecisionPointResolved` rows without `definition` (what Core wrote)
+are refused under the Events 12 refusal (`EVENTS_12_LOG`); that refusal is not in place until #428
+lands. This package records no migration of those rows; Core's handling is close-and-keep for
+pre-S1b Missions ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)),
+and Core's 13.0.0 adoption is expected to write `v2` only, through the service.
+
+**Packaged data.** `load_fixtures` no longer accepts the categories `collaboration`, `connector`,
+`harness_observation`, `zeitgeist_attrs` and `work_observation` (it raises `ValueError`); the wheel
+no longer ships their fixtures (78 of them `zeitgeist_attrs` codec documents), the
+`class_taxonomy/envelope_strict_journal/` and `cutover_boundary/rejected_by_strict_profile/`
+fixtures, or the decision-widening and orphan-type fixtures. The upcast corpus is regenerated (310
+cases): the cases that used `HarnessObservation`/`WorkObservation` as carriers now use
+`ProjectInitialized` and `MissionReopened`, and because conformance case names carry a running
+index, 117 case files are renamed (with their `case` member) and 45 removed, against the corpus
+before this change. Scenario promises `PR-EVENTS-ENVELOPE-007` and
+`PR-EVENTS-COMPATIBILITY-002` are retired.
+
+**What the strict profile enforced, and what holds now.** No check below is enforced by any
+package API any longer; for each, what still holds:
+- *Naive timestamps.* The profile refused an envelope `timestamp` without an offset. Now: the
+  upcaster refuses a non-RFC 3339 time with `INVALID_TIME` when it maps a row; `Event` itself
+  accepts a naive `datetime`.
+- *Legacy aggregate prefixes and event names* (`feature/`, `feature_catalog/`; `FeatureCreated`,
+  `FeatureClosed`). This reverses the earlier re-homing of the prefix rule. Now: nothing refuses
+  the prefix (the upcaster maps any prefix to `subject`); a legacy event name is unregistered, so
+  the upcaster passes it through (`UNREGISTERED_TYPE`) and `persistence.append_event` refuses it.
+  Legacy *keys* are still found by `forbidden_keys.find_forbidden_keys`.
+- *The closed envelope key set.* Now: the upcaster refuses an unknown transport-envelope member
+  (`UNEXPECTED_MEMBER`); `Event` ignores unknown keys.
+- *All 14 envelope keys present* (`STRICT_ENVELOPE_KEYS`, nullable ones as an explicit `null`,
+  defaulted ones such as `schema_version` and `data_tier` written out). Now: `Event` fills defaults
+  and accepts an absent nullable, and so does the upcaster; a row missing one of the members that
+  mark a transport envelope (such as `build_id`) is not recognised as one (`UNRECOGNISED_ROW`).
+- *The 26-type allowlist* (`STRICT_EVENT_TYPES`). Now: every type `validate_event` registers
+  passes; there is no narrower admitted set.
+- *The `3.0.0` pin.* Producers keep emitting `schema_version="3.0.0"`; the upcaster maps only a
+  `3.0.0` transport envelope (`UNSUPPORTED_SCHEMA_VERSION`). `validate_event` does not check it.
+- *Unknown event types.* Still refused on write (`persistence.append_event`) and by
+  `validate_event` (`ValueError`).
+
+The standing sections "Canonical On-Wire Policy" through "Quick Reference" (except "Cross-Repo
+Release Gates") and "Local-CLI compatibility vs TeamSpace ingress validity (5.0.0)" below describe
+the strict profile and the TeamSpace ingress; they are kept as history.
+
+**Migration.**
+- **Core** drops `ZEITGEIST_ATTRS_MAX_BYTES` and its `strict`/`ConflictResolution` consumer checks
+  when it adopts 13.0.0. Its three breaks from this change (the `ZEITGEIST_ATTRS_MAX_BYTES` import,
+  `strict` in its consumer-contract test, and its stored legacy decision rows) are tracked in
+  [open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581); for the
+  legacy decision rows, Core's handling is close-and-keep for pre-S1b Missions.
+- **Any other caller** of a removed name has no replacement in this package. A caller that wants
+  a fail-closed envelope gate composes it from `validate_event`, `find_forbidden_keys` and the
+  upcaster's strict use.
 
 ## `12.0.0` — event identifiers move to `org.open-kitty` (breaking, no alias)
 
@@ -2483,6 +2629,11 @@ re-homed from the deleted artifact per issue #10).
 Producers and ingress paths that relied on `validate_event` for the gate
 must switch to the strict profile.
 
+> **Historical (13.0.0, #421).** The strict profile, `STRICT_EVENT_TYPES` and
+> `strict.FORBIDDEN_LEGACY_AGGREGATE_NAMES` named in this section and in the recipe below were
+> removed in 13.0.0; the recipe's aggregate-prefix check has no package constant any more (the
+> prefixes were `feature` and `feature_catalog`).
+
 That switch is a single call only for the event types
 `spec_kitty_events.strict.STRICT_EVENT_TYPES` admits (the fixed
 lifecycle/WP/project/harness allowlist) — `validate_strict_envelope()`
@@ -2568,6 +2719,8 @@ release (tracked for the journal-writer work that consumes this contract).
 
 ## Canonical On-Wire Policy
 
+> **Historical (13.0.0, #421).** This section describes the strict journal profile and the hosted ingress it gated, both removed in 13.0.0; see that release's #421 section for what is still enforced.
+
 Note: the **envelope schema on the wire** is at version `3.0.0`, which is not
 the package version declared at the top of this document. The two are
 intentionally distinct (see the bump-rationale section below).
@@ -2589,6 +2742,8 @@ following are true:
   `feature_catalog`) — rejected with `FORBIDDEN_AGGREGATE_NAME`
 
 ## Forbidden Legacy Surfaces
+
+> **Historical (13.0.0, #421).** This section describes the strict journal profile and the hosted ingress it gated, both removed in 13.0.0; see that release's #421 section for what is still enforced.
 
 Legacy mission-domain surfaces rejected on live paths (as of `8.0.0`, by
 the strict profile / forbidden-key walker rather than `validate_event`):
@@ -2621,6 +2776,8 @@ Event envelopes distinguish build and node identity explicitly:
 
 ## Rollout Policy
 
+> **Historical (13.0.0, #421).** This section describes the strict journal profile and the hosted ingress it gated, both removed in 13.0.0; see that release's #421 section for what is still enforced.
+
 There are no runtime compatibility bridges in live ingestion.
 
 - New producers must emit canonical envelopes (`schema_version="3.0.0"`) from day one.
@@ -2639,6 +2796,8 @@ There are no runtime compatibility bridges in live ingestion.
 
 ## Consumer Guidance
 
+> **Historical (13.0.0, #421).** This section describes the strict journal profile and the hosted ingress it gated, both removed in 13.0.0; see that release's #421 section for what is still enforced.
+
 If you operate a producer:
 
 - emit `schema_version="3.0.0"` (see the note above)
@@ -2652,6 +2811,8 @@ If you operate a consumer:
 - treat pre-cutover data as migration input, not live traffic
 
 ## Quick Reference
+
+> **Historical (13.0.0, #421).** This section describes the strict journal profile and the hosted ingress it gated, both removed in 13.0.0; see that release's #421 section for what is still enforced.
 
 Accepted live envelope:
 
@@ -2724,6 +2885,8 @@ display/summary surfaces and `NON_DISPLAY_LANES` for explicit exclusions;
 `Lane.GENESIS` is canonical for validation/replay but is not displayable.
 
 ## Local-CLI compatibility vs TeamSpace ingress validity (5.0.0)
+
+> **Historical (13.0.0, #421).** This section describes the strict journal profile and the hosted ingress it gated, both removed in 13.0.0; see that release's #421 section for what is still enforced.
 
 The `5.0.0` major release sharpens a distinction that has always been implicit in
 `spec-kitty-events`: there are two distinct validity domains, and a row that is

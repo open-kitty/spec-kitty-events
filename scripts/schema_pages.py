@@ -66,7 +66,6 @@ FAMILY_IDS = (
     "work-and-status",
     "review-audit-decisions",
     "runtime-observation",
-    "collaboration",
     "semantics-and-analytics",
 )
 SHARED_ID = "shared"

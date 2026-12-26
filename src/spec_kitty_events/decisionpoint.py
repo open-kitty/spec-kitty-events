@@ -6,7 +6,6 @@ Lifecycle contract.
 Covers FR-001, FR-002, FR-004, FR-005, FR-007, FR-008, FR-010, FR-011, FR-015.
 
 V1 changes (spec-kitty-events 4.0.0):
-  - DecisionPointWidened event type.
   - Discriminated-union payloads for Opened, Discussing, Resolved keyed on
     origin_surface ∈ {adr, planning_interview}.
   - Optional origin_surface on DecisionPointOverriddenPayload.
@@ -20,6 +19,16 @@ and the deferred-to-resolved reopen rule ``DECISION_POINT_TERMINAL_REOPEN`` that
 chose which ``DecisionPointResolved`` stands. Those are decision and authorisation
 semantics, which belong to the applicable definition and its executor. No
 consumer found in this repository or core at ``8ac64c4e`` folded decisions through them; the payload contracts are unchanged.
+
+13.0.0 (#421) retired ``DecisionPointWidened`` (``DECISION_POINT_WIDENED``,
+``DecisionPointWidenedPayload``): it recorded a decision widened to a Slack
+thread through the discontinued hosted product. An old row of that type is not
+validated here; the upcaster passes it through unmapped and every log reader
+skips it like any other non-lane row. A resolved interview decision keeps its
+``closed_locally_while_widened`` and ``closure_message`` members because Core's
+writer still emits them, always as ``false`` and ``null``; the producer contract's
+``decision.resolved.v2`` (which replaces ``v1``) narrows ``closure_message`` to
+``null``.
 """
 
 from __future__ import annotations
@@ -45,18 +54,13 @@ from pydantic import (
     model_validator,
 )
 
-from spec_kitty_events.collaboration import ParticipantIdentity
 from spec_kitty_events.decision_moment import (
-    ClosureMessageRef,
-    DefaultChannelRef,
     DiscussingSnapshotKind,
     OriginFlow,
     OriginSurface,
+    ParticipantIdentity,
     SummaryBlock,
-    TeamspaceRef,
     TerminalOutcome,
-    ThreadRef,
-    WideningChannel,
 )
 
 # ── Section 1: Schema Version ─────────────────────────────────────────────────
@@ -66,7 +70,6 @@ DECISIONPOINT_SCHEMA_VERSION: str = "3.0.0"
 # ── Section 2: Event Type Constants (FR-001) ─────────────────────────────────
 
 DECISION_POINT_OPENED: str = "DecisionPointOpened"
-DECISION_POINT_WIDENED: str = "DecisionPointWidened"
 DECISION_POINT_DISCUSSING: str = "DecisionPointDiscussing"
 DECISION_POINT_RESOLVED: str = "DecisionPointResolved"
 DECISION_POINT_OVERRIDDEN: str = "DecisionPointOverridden"
@@ -74,7 +77,6 @@ DECISION_POINT_OVERRIDDEN: str = "DecisionPointOverridden"
 DECISION_POINT_EVENT_TYPES: FrozenSet[str] = frozenset(
     {
         DECISION_POINT_OPENED,
-        DECISION_POINT_WIDENED,
         DECISION_POINT_DISCUSSING,
         DECISION_POINT_RESOLVED,
         DECISION_POINT_OVERRIDDEN,
@@ -189,33 +191,6 @@ class _DecisionPointOpenedPayloadFactory:
 
 
 DecisionPointOpenedPayload = _DecisionPointOpenedPayloadFactory()
-
-# ── 5b: DecisionPointWidened ─────────────────────────────────────────────────
-
-
-class DecisionPointWidenedPayload(BaseModel):
-    """V1-only: one Slack thread created for an interview-origin Decision Moment."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    origin_surface: Literal[OriginSurface.PLANNING_INTERVIEW] = Field(...)
-
-    decision_point_id: str = Field(..., min_length=1)
-    mission_id: str = Field(..., min_length=1)
-    run_id: str = Field(..., min_length=1)
-    mission_slug: str = Field(..., min_length=1)
-    mission_type: str = Field(..., min_length=1)
-
-    channel: Literal[WideningChannel.SLACK] = Field(...)
-    teamspace_ref: TeamspaceRef
-    default_channel_ref: DefaultChannelRef
-    thread_ref: ThreadRef
-    invited_participants: Tuple[ParticipantIdentity, ...] = Field(default_factory=tuple)
-
-    widened_by: str = Field(..., min_length=1)
-    widened_at: datetime
-    recorded_at: datetime
-
 
 # ── 5c: DecisionPointDiscussing — discriminated union ────────────────────────
 
@@ -341,7 +316,7 @@ class DecisionPointResolvedAdrPayload(BaseModel):
 
 
 class DecisionPointResolvedInterviewPayload(BaseModel):
-    """V1 interview-origin Resolved payload."""
+    """Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -361,8 +336,10 @@ class DecisionPointResolvedInterviewPayload(BaseModel):
     actual_participants: Tuple[ParticipantIdentity, ...] = Field(default_factory=tuple)
 
     resolved_by: str = Field(..., min_length=1)
+    # Nothing widens a decision any more (13.0.0, #421); Core still writes
+    # these two members, always as false and null.
     closed_locally_while_widened: bool = False
-    closure_message: Optional[ClosureMessageRef] = None
+    closure_message: None = None
 
     state_entered_at: datetime
     recorded_at: datetime

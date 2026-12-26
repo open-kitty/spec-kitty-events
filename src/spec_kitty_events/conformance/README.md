@@ -23,7 +23,7 @@ taxonomy can coexist with the legacy fixture tree (which the existing
 | `envelope_valid_canonical` | accept | `class_taxonomy/envelope_valid_canonical/` | Canonical 3.0.x envelopes covering every supported event type; a `WPStatusChanged` payload carries `definition`. |
 | `envelope_valid_historical_synthesized` | accept | `class_taxonomy/envelope_valid_historical_synthesized/` | Envelopes synthesized by the CLI canonicalizer's planned dry-run output (cross-repo handshake for SC-001). |
 | `envelope_invalid_forbidden_key` | reject (`FORBIDDEN_KEY`) | `class_taxonomy/envelope_invalid_forbidden_key/` | Forbidden key at top level, nested object, depth >= 10, and inside an array element. |
-| `envelope_invalid_payload_schema` | reject (`PAYLOAD_SCHEMA_FAIL`) | `class_taxonomy/envelope_invalid_payload_schema/` | Payload fails its typed schema (extra field, missing required, wrong type). |
+| `envelope_invalid_payload_schema` | reject (`PAYLOAD_SCHEMA_FAIL`) | `class_taxonomy/envelope_invalid_payload_schema/` | Payload fails its typed schema (extra field, missing required, wrong type). `PAYLOAD_SCHEMA_FAIL` is the class label; since 13.0.0 (#421, the strict profile removed) no package API emits it: `validate_event` reports model and schema violations, and the in-repo class verdict assigns the code. |
 | `envelope_invalid_shape` | reject (`ENVELOPE_SHAPE_INVALID`) | `class_taxonomy/envelope_invalid_shape/` | Missing required envelope fields, wrong wrapper. |
 | `historical_row_raw` | reject (`RAW_HISTORICAL_ROW`) | `class_taxonomy/historical_row_raw/` | Real shapes from the epic #920 historical-row survey: pre-3.0 envelopes, rows containing `feature_slug`/`feature_number`/`mission_key`/`legacy_aggregate_id`, and rows using the legacy `awaiting-review` synonym. |
 
@@ -46,14 +46,10 @@ removed the cutover gate from `validate_event`
   `schema_version`, legacy `feature/` aggregate prefix, envelope-level
   legacy key). Each differs from the canonical MissionCreated baseline by
   exactly the moved property.
-- `rejected_by_strict_profile/` — full strict-profile envelopes carrying
-  exactly one boundary defect, which `validate_strict_envelope` must
-  reject; each file pins its exact `expected_error_codes` (missing/wrong
-  `schema_version`, top-level or payload-nested forbidden key, forbidden
-  legacy event name, and — re-homed from the deleted artifact per issue
-  #10 — a forbidden legacy aggregate-name prefix).
+Their strict-profile counterparts (`rejected_by_strict_profile/`) were removed with
+the strict profile in 13.0.0 (#421).
 
-Both sides are asserted inside the packaged entrypoint
+These are asserted inside the packaged entrypoint
 (`test_pyargs_entrypoint.py`), so consumers running
 `pytest --pyargs spec_kitty_events.conformance` see them without this
 repository's test tree. These files are not part of the eight-class

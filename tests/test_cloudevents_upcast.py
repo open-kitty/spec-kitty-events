@@ -257,9 +257,9 @@ def test_slug_and_unprefixed_aggregates_take_the_project_source() -> None:
     assert slug.row["data"] == payload  # a slug is never presented as a mission id
     session = upcast(
         _transport_row(
-            event_type="HarnessObservation",
+            event_type="MissionStarted",
             aggregate_id="session/sess-1",
-            payload={"kind": "presence", "harness": "claude", "session_id": "sess-1"},
+            payload=payload,
         )
     )
     assert session.row["subject"] == "session/sess-1"

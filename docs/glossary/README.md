@@ -1,6 +1,6 @@
 ---
 title: Glossary
-description: The vocabulary of the Spec Kitty event contract and its services — envelope, aggregate, reducer, journal and volatile, the strict profile, the relay, the service-v* line.
+description: The vocabulary of the Spec Kitty event contract and its services — envelope, aggregate, reducer, forbidden keys, the service-v* line.
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 kind: Glossary
@@ -69,23 +69,6 @@ legality, such as an authority violation or an event after a "terminal" state (#
 The CLI's append-only `status.events.jsonl` log, folded by the standalone
 `spec_kitty_events.diary` reducer. See [work & status](/events/work-and-status/).
 
-### Journal (durable) / Volatile (broadcast)
-The durability split. Journal events are admitted to the durable record fail-closed; volatile
-events are relayed as in-the-moment signals and not kept. See
-[durability and the relay](/architecture/durability-and-relay/).
-
-### Durable live-work
-The `WorkObservation` family — durable observations of live work that ride their own durable
-path, never the lossy volatile codec. See [runtime observation](/events/runtime-observation/).
-
-### Strict profile
-`validate_strict_envelope` (`journal/v1`), the opt-in fail-closed gate for the durable journal
-and ingress. See [the strict profile](/api/strict-profile/).
-
-### Zeitgeist relay
-The volatile transport carrying bounded `attrs`-shaped moments, encoded by
-`zeitgeist_attrs`. A lossy, retention-window projection, never a durable record.
-
 ### Total order
 The lexicographic `(h, c, t, i, s)` key over CloudEvents-form rows that makes reduction
 deterministic. See [ordering and reduction](/architecture/ordering-and-reduction/).
@@ -95,8 +78,8 @@ The packaged valid/invalid payloads, replay streams and golden reducer outputs �
 authoritative compatibility surface every consumer validates against.
 
 ### Forbidden keys
-Legacy key names and aggregate prefixes the strict profile rejects anywhere in an envelope,
-by a recursive walk. See [the strict profile](/api/strict-profile/).
+Legacy key names that `forbidden_keys.find_forbidden_keys` finds anywhere in an envelope, by a
+recursive walk.
 
 ### Producer / Consumer
 The producer is the one sanctioned emitter (the Spec Kitty CLI / runtime). A consumer is any

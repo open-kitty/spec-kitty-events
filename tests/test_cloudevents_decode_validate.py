@@ -18,7 +18,6 @@ from spec_kitty_events.cloudevents import (
     upcast,
     validate_cloudevent,
 )
-from spec_kitty_events.strict import validate_strict_envelope
 
 MSN = "01J0000000000000000000MSN1"
 _REPO = Path(__file__).resolve().parent.parent
@@ -122,14 +121,13 @@ def test_a_work_package_type_without_its_work_package_is_named() -> None:
 
 
 @pytest.mark.parametrize("path", sorted(_VALID.glob("*.json")), ids=lambda p: p.stem)
-def test_every_transport_row_is_a_strict_3_0_0_envelope_and_upcasts_to_its_input(
+def test_every_transport_row_upcasts_to_its_input(
     path: Path,
 ) -> None:
     fixture = json.loads(path.read_text(encoding="utf-8"))
     if "transport_row" not in fixture:
         pytest.skip("not a transport-only type")
     row = fixture["transport_row"]
-    validate_strict_envelope(row)
     event = upcast(row).row
     expected = fixture["input"]
     assert {k: v for k, v in event.items() if k in expected} == expected

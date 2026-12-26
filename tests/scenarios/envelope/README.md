@@ -10,7 +10,6 @@ no JVM counterpart to bind. Promises: [`PROMISES.md`](PROMISES.md).
 |-----------|--------|
 | `accepted-envelopes/` | Every `envelope_valid_*` fixture is accepted |
 | `refused-envelopes/` | Every `envelope_invalid_*` fixture is refused with its pinned code: forbidden key, payload schema, shape |
-| `unknown-event-type/` | The strict journal profile refuses an envelope of an unregistered event type (fails closed) |
 
 The envelope verdict is the test-only `tests/support/class_verdict.py`, shared with
 `tests/test_conformance_classes.py`; its fixed check order is pinned by
@@ -24,7 +23,6 @@ The envelope verdict is the test-only `tests/support/class_verdict.py`, shared w
 | Arrange | `Given every fixture of the class "<fixture_class>"` |
 | Arrange | `Given every fixture of the class "<fixture_class>" that pins the error code "<code>"` |
 | Act | `When each fixture's input is judged as an envelope` |
-| Act | `When each fixture's input is judged against the strict journal profile` |
 | Assert | `Then every fixture is accepted` |
 | Assert | `Then every fixture is refused with the error code it pins` |
 

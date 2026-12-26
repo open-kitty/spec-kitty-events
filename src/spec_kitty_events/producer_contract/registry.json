@@ -1076,10 +1076,10 @@
       "transport": null
     },
     {
-      "type": "org.open-kitty.decision.resolved.v1",
-      "name": "decision.resolved.v1",
-      "dataschema": "urn:org.open-kitty:schema:decision.resolved.v1",
-      "schema": "data/decision.resolved.v1.schema.json",
+      "type": "org.open-kitty.decision.resolved.v2",
+      "name": "decision.resolved.v2",
+      "dataschema": "urn:org.open-kitty:schema:decision.resolved.v2",
+      "schema": "data/decision.resolved.v2.schema.json",
       "scope": "mission",
       "subject": "none",
       "required_attributes": [],
@@ -1738,36 +1738,6 @@
         "event_type": "ReviewRollback",
         "lifted": []
       }
-    },
-    {
-      "type": "org.open-kitty.harness.observed.v1",
-      "name": "harness.observed.v1",
-      "dataschema": "urn:org.open-kitty:schema:harness.observed.v1",
-      "schema": "data/harness.observed.v1.schema.json",
-      "scope": "mission",
-      "subject": "none",
-      "required_attributes": [],
-      "legacy": null,
-      "lifted": [],
-      "transport": {
-        "event_type": "HarnessObservation",
-        "lifted": []
-      }
-    },
-    {
-      "type": "org.open-kitty.work.observed.v1",
-      "name": "work.observed.v1",
-      "dataschema": "urn:org.open-kitty:schema:work.observed.v1",
-      "schema": "data/work.observed.v1.schema.json",
-      "scope": "mission",
-      "subject": "none",
-      "required_attributes": [],
-      "legacy": null,
-      "lifted": [],
-      "transport": {
-        "event_type": "WorkObservation",
-        "lifted": []
-      }
     }
   ],
   "deferred": [
@@ -1777,7 +1747,7 @@
     },
     {
       "legacy": "DecisionPointWidened",
-      "reason": "registered kind with no emitter"
+      "reason": "retired with the hosted widening flow (13.0.0, #421); a row passes through unmapped"
     },
     {
       "legacy": "DecisionPointDeferred",

@@ -126,17 +126,17 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
   // ---- AC-16c -------------------------------------------------------------------------------------------------------------------
 
   @Test
-  void theDrainSettingChangesNothingAndThePersonalConfigIsNeverRead() throws Exception {
+  void anUnknownConfigKeyChangesNothingAndThePersonalConfigIsNeverRead() throws Exception {
     List<String> answers = new ArrayList<>();
-    for (String drain : new String[] {"hosted:\n  drain: true\n", "hosted:\n  drain: false\n", ""}) {
-      Path project = Files.createDirectory(sandbox.resolve("drain-" + answers.size()));
+    for (String key : new String[] {"example:\n  flag: true\n", "example:\n  flag: false\n", ""}) {
+      Path project = Files.createDirectory(sandbox.resolve("key-" + answers.size()));
       Path personal = sandbox.resolve("home-" + answers.size() + "/spec-kitty/config.toml");
-      AdapterServiceHarness.write(personal, "[hosted]\ndrain = true\n");
-      AdapterServiceHarness.write(project.resolve("config.toml"), "[hosted]\ndrain = true\n");
-      buildProject(project, drain);
+      AdapterServiceHarness.write(personal, "[example]\nflag = true\n");
+      AdapterServiceHarness.write(project.resolve("config.toml"), "[example]\nflag = true\n");
+      buildProject(project, key);
       AdapterServiceHarness h = new AdapterServiceHarness(project);
       runFlow(h);
-      assertThat(h.recorder.accesses()).as("drain=[" + drain.strip() + "]").noneMatch(access -> access.path().endsWith("config.toml"));
+      assertThat(h.recorder.accesses()).as("key=[" + key.strip() + "]").noneMatch(access -> access.path().endsWith("config.toml"));
       assertThat(h.recorder.violations()).isEmpty();
       answers.add(h.overviews().toString());
     }

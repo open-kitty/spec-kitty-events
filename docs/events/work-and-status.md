@@ -63,8 +63,6 @@ state, its `definition`, last event id, last transition time, optional
 `event_count` and `last_processed_event_id`.
 
 **Durability.** Journaled and reduced into durable work-package state.
-`WPStatusChanged` is also projected onto the volatile Zeitgeist relay
-(`VOLATILE_EVENT_TYPES` in `zeitgeist_attrs.py`) as a live lane moment.
 
 ## The status diary — `diary.py`
 

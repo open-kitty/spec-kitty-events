@@ -3,7 +3,6 @@
     "SummarySource": {
       "description": "Provenance of a SummaryBlock.",
       "enum": [
-        "slack_extraction",
         "manual",
         "mission_owner_override"
       ],
@@ -40,7 +39,7 @@
         }
       ],
       "default": null,
-      "description": "When the summary was extracted (if from Slack)",
+      "description": "When the summary was extracted",
       "title": "Extracted At"
     },
     "source": {

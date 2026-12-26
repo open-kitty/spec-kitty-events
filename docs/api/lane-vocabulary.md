@@ -23,8 +23,7 @@ mixed logs included, with `Events12LogError`, stable code `EVENTS_12_LOG`; read 
 a spec-kitty-events 12.x release. The log on disk is not changed.
 
 The package carries no `Lane` enum since 13.0.0: #396 removed it from the status row and the
-diary, #382 removed every recordable use (the sync-lane mappings; the harness observation's
-`lane`, the subtask statuses and the producer contract's `lane.transitioned.v2` carry open state
+diary, #382 removed every recordable use (the sync-lane mappings; the subtask statuses and the producer contract's `lane.transitioned.v2` carry open state
 names), and #380 removed the enum and its `lane.schema.json` with its last user, the 12.x
 status-transition parity corpus. Which names display, end a lifecycle or alias another is the
 lifecycle definition's: the package keeps no `DISPLAY_LANES`, `NON_DISPLAY_LANES`,

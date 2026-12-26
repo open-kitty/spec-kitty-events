@@ -1,6 +1,6 @@
 ---
 title: Event families
-description: The event families the Spec Kitty runtime emits, grouped by concern — mission lifecycle, work and status, review and audit, runtime observation, collaboration, semantics.
+description: The event families the Spec Kitty runtime emits, grouped by concern — mission lifecycle, work and status, review and audit, runtime observation, semantics.
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: Integration
@@ -17,7 +17,7 @@ This section groups the families by concern. For the envelope they all ride in, 
 [the envelope](/api/envelope/); for how a stream folds to state, see
 [ordering and reduction](/architecture/ordering-and-reduction/).
 
-## The six groups
+## The five groups
 
 - **[Mission lifecycle](/events/mission-lifecycle/)** — the mission from creation to close:
   lifecycle transitions and phases, the project/artifact phases (specify, plan, tasks) and
@@ -27,11 +27,7 @@ This section groups the families by concern. For the envelope they all ride in, 
   the CLI's `status.events.jsonl`.
 - **[Review, audit and decisions](/events/review-audit-decisions/)** — decision points,
   mission audit, retrospectives, mission-dossier artifact parity, and CI gates.
-- **[Runtime observation](/events/runtime-observation/)** — volatile harness presence,
-  durable work observation and replay, build lifecycle, profile and ops invocations, and
-  external-connector health.
-- **[Collaboration](/events/collaboration/)** — multi-participant presence, drive intent,
-  focus, comments and decisions, and bounded cross-mission coordination messages.
+- **[Runtime observation](/events/runtime-observation/)** — profile invocations.
 - **[Semantics and analytics](/events/semantics-and-analytics/)** — glossary semantic-integrity
   enforcement and step checkpoints, and token-usage and diff accounting.
 - **[Shared types](/events/shared/)** — the sub-models the payloads compose: identity
@@ -44,13 +40,17 @@ This section groups the families by concern. For the envelope they all ride in, 
 | [Mission lifecycle](/events/mission-lifecycle/) | `lifecycle`, `project_lifecycle`, `mission_next` | `reduce_mission_next_events` |
 | [Work and status](/events/work-and-status/) | `status`, `diary` | `reduce_status_events`, `diary.reduce` |
 | [Review, audit & decisions](/events/review-audit-decisions/) | `decisionpoint`, `mission_audit`, `retrospective`, `dossier`, `gates` | `reduce_mission_dossier` |
-| [Runtime observation](/events/runtime-observation/) | `harness_observation`, `work_observation`, `work_replay`, `build_lifecycle`, `profile_invocation`, `ops_invocation`, `connector` | `classify_work_stream` |
-| [Collaboration](/events/collaboration/) | `collaboration`, `coordination_message` | — |
+| [Runtime observation](/events/runtime-observation/) | `profile_invocation` | — |
 | [Semantics & analytics](/events/semantics-and-analytics/) | `glossary`, `analytics` | — |
 
 13.0.0 (#397) retired the mission lifecycle, DecisionPoint, mission audit, connector,
 collaboration and glossary reducers, which judged legality and supersession rather than reconstruct the record, and
-reduced `reduce_mission_next_events` to a factual view. See each family page.
+reduced `reduce_mission_next_events` to a factual view. See each family page. 13.0.0 (#421)
+removed the families that served only the discontinued hosted product: harness and work
+observation, work replay, ops invocations, connectors, the build lifecycle, collaboration and
+coordination messages, with `DecisionPointWidened`, `WPAssigned`, `HistoryAdded`,
+`ErrorLogged`, `DependencyResolved` and `MissionOriginBound`, whose only producer was Core's
+removed sync emitter.
 
 ## What changed in 11.0.0
 
@@ -63,11 +63,3 @@ and `COMPATIBILITY.md` for the migration.
 | [Review, audit & decisions](/events/review-audit-decisions/) | A deferred decision reopens on a later resolve, in either order. New fold over ledger records: `reduce_decision_point_records`. |
 | [Semantics & analytics](/events/semantics-and-analytics/) | Glossary payloads take core's emitted shapes. `StepCheckpointed` added. The reducer is re-keyed and gains `checkpoints`. |
 | [Envelope](/api/envelope/) | `lamport_clock` is optional. Unclocked envelopes sort first, as in ADR 0001's total order. They are local-ledger only. |
-
-## Durable or volatile?
-
-A family's [durability class](/architecture/durability-and-relay/) matters as much as its
-payload: journal families carry the durable record (gated by the
-[strict profile](/api/strict-profile/)), volatile families are relayed as in-the-moment
-signals, and the `WorkObservation` family is durable live-work on its own path. Each family
-page states which it is.

@@ -98,15 +98,12 @@ class TestValidEventFixtures:
         files = sorted(valid_dir.glob("*.json"))
         # 13 historical fixtures (envelope variants, status, gates, mission, phase, rollback)
         # + 8 canonical lifecycle fixtures (project init / specify / plan / tasks / WP created)
-        # + 7 new canonical contracts (WPAssigned, BuildRegistered, BuildHeartbeat,
-        #   HistoryAdded, ErrorLogged, DependencyResolved, MissionOriginBound) shipped
-        #   by mission canonical-producer-contracts-legacy-envelope-01KS7JM3 (WP02).
         # + 4 mission-lifecycle reconciliation fixtures (MissionReopened,
         #   FollowUpRecorded commit+pr, ReviewerSelfApproval) shipped by mission
         #   mission-lifecycle-reconciliation-01M574ET (WP01).
-        assert len(files) == 33, (
-            f"Expected 33 valid event fixtures (13 historical + 8 canonical lifecycle "
-            f"+ 7 WP02 + 4 lifecycle-reconciliation + 1 unclocked), got {len(files)}"
+        assert len(files) == 26, (
+            f"Expected 26 valid event fixtures (13 historical + 8 canonical lifecycle "
+            f"+ 4 lifecycle-reconciliation + 1 unclocked), got {len(files)}"
         )
 
 
@@ -309,13 +306,11 @@ class TestLoadFixtures:
         valid_cases = [c for c in cases if c.expected_valid]
         # 13 historical fixtures + 8 canonical lifecycle fixtures
         # (project init, specify/plan/tasks lifecycle, WPCreated)
-        # + 7 new canonical contracts shipped by mission
-        # canonical-producer-contracts-legacy-envelope-01KS7JM3 (WP02).
         # + 4 mission-lifecycle reconciliation fixtures (MissionReopened,
         # FollowUpRecorded commit+pr, ReviewerSelfApproval) shipped by WP01 of
         # mission-lifecycle-reconciliation-01M574ET.
         # + 1 unclocked envelope (lamport_clock absent, 11.0.0).
-        assert len(valid_cases) == 33
+        assert len(valid_cases) == 26
 
     def test_events_invalid_cases_expected_valid_false(self) -> None:
         cases = load_fixtures("events")
@@ -326,13 +321,13 @@ class TestLoadFixtures:
         # + 11 mission-lifecycle reconciliation invalid fixtures (4 MissionReopened,
         # 4 FollowUpRecorded, 3 ReviewerSelfApproval) shipped by WP01 of
         # mission-lifecycle-reconciliation-01M574ET.
-        # + 3 gates/build_lifecycle invalid fixtures (GatePassed, BuildRegistered,
-        # BuildHeartbeat) closing the fixture-breadth gap of #132.
+        # + 1 gates invalid fixture (GatePassed) closing the fixture-breadth gap of
+        # #132 (13.0.0, #421: the two build_lifecycle ones went with their types).
         # - 1 in 13.0.0 (#396): the closed-lane-vocabulary fixture
         # (wp_status_changed_invalid_lane) went with the closed vocabulary.
         # - 1 in 13.0.0 (#396): wp_status_changed_force_no_reason became a valid
         # edge case (Events records force and reason as written).
-        assert len(invalid_cases) == 19
+        assert len(invalid_cases) == 17
 
     def test_fixture_case_has_payload(self) -> None:
         cases = load_fixtures("events")

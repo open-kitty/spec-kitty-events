@@ -31,6 +31,47 @@ Events 12. Operator decision, 2026-12-25: "Remove v1, ship v2". The registry hol
 included for every type whose old rows the package still reads. Rows of the old type are read
 with a 12.x release of this package.
 
+**Amended 2026-12-26 ([#421](https://github.com/open-kitty/spec-kitty-events/issues/421)):** the
+hosted SaaS product is discontinued (Operator ruling: "The SaaS system is gone and will not be
+maintained any longer"), and with it the readers this ADR names under Consumers as
+`spec-kitty-saas` and the in-package Zeitgeist codec. Package 13.0.0 removes the codec
+(`zeitgeist_attrs`) and the hosted-only event types; no compatibility layer is kept for them.
+The Consumers entries for those two readers, the charter item's reference to the central
+CLI-SaaS contract and decided question 3b's mention of SaaS ingress are history, not
+obligations: no change to this envelope waits on a SaaS reader or a CLI-SaaS contract. A legacy
+row whose type the registry no longer holds is still read as written: the upcaster passes it
+through unmapped.
+
+The same release removes the 3.0.0 strict journal profile (`validate_strict_envelope`), which this
+ADR names as the gate that keeps requiring `3.0.0` until the cutover (Operator decision,
+2026-12-26: "Accept and document"; its only named readers were hosted). Producers keep emitting
+`3.0.0` envelopes, the upcaster still maps only a `3.0.0` transport envelope, and its own strict use
+(refusing a row that does not map) is unchanged; no package API now refuses a `3.0.0` envelope for
+its envelope keys, a naive timestamp or a legacy aggregate prefix.
+
+The new-type versioning rule is applied without its keep-the-old-type clause to
+`decision.resolved` (Operator decision, 2026-12-26: "one `v2`, `v1` removed"): `decision.resolved.v2`
+narrows the interview resolution (`closure_message` `null` only, no `slack_extraction` summary
+source; a participant's `session_id` and `external_refs` are no longer modelled, so they are ignored
+on read and dropped on re-dump, not refused) and `v1` is removed, as #382 did for
+`lane.transitioned`. Core wrote its decision rows in the legacy form without `definition`, and the
+upcaster maps them to `v2`; a row already in CloudEvents form with type `decision.resolved.v1`
+passes the upcaster as `ALREADY_CLOUDEVENT` and `validate_cloudevent` reports it
+`UNREGISTERED_TYPE`. #428 (planned, after #421) extends the same `v2` with a required `definition`
+and a ULID `mission_id`; from then, stored legacy `DecisionPointResolved` rows without `definition`
+are refused under the Events 12 refusal (`EVENTS_12_LOG`), which is not in place before #428 lands.
+This package records no migration of those rows: Core's handling is close-and-keep for pre-S1b
+Missions ([open-kitty/spec-kitty#8581](https://github.com/open-kitty/spec-kitty/issues/8581)), and
+Core's 13.0.0 adoption is expected to write `v2` only, through the service.
+
+**Open question (13.0.0, #421):** the Versioning consequence below makes the cutover release the
+major because the strict profile, pinned to `3.0.0`, starts accepting `4.0.0`. With the strict
+profile retired, that pin survives only in the versioning-contract text and in the upcaster, which
+maps only a `3.0.0` transport envelope. Which accept boundary makes the cutover release a major
+(that text, the upcaster, or a writer such as the Events write service) is open; design section 14
+records the same question. The rest of the CloudEvents decision (structured JSON, the read-time
+upcaster, the total order, the `type` and `dataschema` naming) stands.
+
 **Date:** 2026-10-27 (proposed 2026-10-13; accepted in part 2026-10-15)
 
 **Deciders:** Maintainer. Direction: maintainer approval, 2026-10-13. Accepted, with the
@@ -168,7 +209,8 @@ characters, so renames are part of the change.
 
 The two axes move independently and both move here.
 
-- **On-wire envelope schema version:** `3.0.0` to `4.0.0` in the cutover release (design
+- **On-wire envelope schema version** (13.0.0 retired the strict profile this rationale relies on;
+  see the open question in the 2026-12-26 amendment above): `3.0.0` to `4.0.0` in the cutover release (design
   section 14, Phase 4b), meaning a release of this package, not of the CLI. The upcaster's
   output carries `4.0.0` from the first library release, but it is for reading only. Until
   the cutover release `validate_strict_envelope` keeps requiring `3.0.0` and producers

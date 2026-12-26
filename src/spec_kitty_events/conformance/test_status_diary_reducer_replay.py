@@ -7,9 +7,7 @@ not raw envelope payloads to validate -- see that module's
 exclusion meant ``pytest --pyargs spec_kitty_events.conformance`` collected
 NO reducer goldens at all: the packaged golden-replay coverage lived only in
 ``tests/test_status_diary_reducer.py``, which ``pyproject.toml``'s
-``testpaths = ["tests"]`` never ships in the wheel (the same
-spec-kitty-events#145 gap ``test_zeitgeist_attrs_codec.py`` closed for the
-``zeitgeist_attrs`` category).
+``testpaths = ["tests"]`` never ships in the wheel (spec-kitty-events#145).
 
 This module drives :func:`~spec_kitty_events.diary.reduce` through the
 packaged golden pairs so a downstream consumer running the pyargs entrypoint

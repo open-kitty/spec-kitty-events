@@ -1,49 +1,5 @@
 {
   "$defs": {
-    "ClosureMessageRef": {
-      "additionalProperties": false,
-      "description": "Reference to a Slack closure message posted when a decision is resolved.",
-      "properties": {
-        "channel_id": {
-          "description": "Slack channel identifier",
-          "minLength": 1,
-          "title": "Channel Id",
-          "type": "string"
-        },
-        "message_ts": {
-          "description": "Message timestamp (Slack ts format)",
-          "minLength": 1,
-          "title": "Message Ts",
-          "type": "string"
-        },
-        "thread_ts": {
-          "description": "Thread timestamp (Slack ts format)",
-          "minLength": 1,
-          "title": "Thread Ts",
-          "type": "string"
-        },
-        "url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Permalink URL to the message",
-          "title": "Url"
-        }
-      },
-      "required": [
-        "channel_id",
-        "thread_ts",
-        "message_ts"
-      ],
-      "title": "ClosureMessageRef",
-      "type": "object"
-    },
     "DecisionAuthorityRole": {
       "enum": [
         "mission_owner",
@@ -173,7 +129,7 @@
     },
     "DecisionPointResolvedInterviewPayload": {
       "additionalProperties": false,
-      "description": "V1 interview-origin Resolved payload.",
+      "description": "Interview-origin Resolved payload (the ``decision.resolved.v2`` shape since 13.0.0).",
       "properties": {
         "actual_participants": {
           "items": {
@@ -188,15 +144,9 @@
           "type": "boolean"
         },
         "closure_message": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ClosureMessageRef"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "default": null,
+          "title": "Closure Message",
+          "type": "null"
         },
         "decision_point_id": {
           "minLength": 1,
@@ -302,55 +252,8 @@
       "title": "DecisionPointResolvedInterviewPayload",
       "type": "object"
     },
-    "ParticipantExternalRefs": {
-      "additionalProperties": false,
-      "description": "Optional cross-channel identity references for a ParticipantIdentity.",
-      "properties": {
-        "slack_team_id": {
-          "anyOf": [
-            {
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Slack Team Id"
-        },
-        "slack_user_id": {
-          "anyOf": [
-            {
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Slack User Id"
-        },
-        "teamspace_member_id": {
-          "anyOf": [
-            {
-              "minLength": 1,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Teamspace Member Id"
-        }
-      },
-      "title": "ParticipantExternalRefs",
-      "type": "object"
-    },
     "ParticipantIdentity": {
-      "description": "SaaS-minted, mission-scoped participant identity.",
+      "description": "A participant in a decision, scoped to its Mission.\n\nUnknown members are ignored rather than refused, so a row that carries\nmembers this model no longer names still reads (13.0.0, #421).",
       "properties": {
         "display_name": {
           "anyOf": [
@@ -365,20 +268,8 @@
           "description": "Human-readable name for display",
           "title": "Display Name"
         },
-        "external_refs": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ParticipantExternalRefs"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Optional cross-channel identity references (V1)"
-        },
         "participant_id": {
-          "description": "SaaS-minted, mission-scoped unique identifier",
+          "description": "Mission-scoped participant identifier",
           "minLength": 1,
           "title": "Participant Id",
           "type": "string"
@@ -391,19 +282,6 @@
           ],
           "title": "Participant Type",
           "type": "string"
-        },
-        "session_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "SaaS-issued session identifier",
-          "title": "Session Id"
         }
       },
       "required": [
@@ -441,7 +319,7 @@
             }
           ],
           "default": null,
-          "description": "When the summary was extracted (if from Slack)",
+          "description": "When the summary was extracted",
           "title": "Extracted At"
         },
         "source": {
@@ -465,7 +343,6 @@
     "SummarySource": {
       "description": "Provenance of a SummaryBlock.",
       "enum": [
-        "slack_extraction",
         "manual",
         "mission_owner_override"
       ],

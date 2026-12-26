@@ -302,10 +302,19 @@ def _payload(**overrides: Any) -> Dict[str, Any]:
     return payload
 
 
-_WORK = json.loads(
-    (CONFORMANCE / "work_observation" / "replay" / "late_and_gap_stream.jsonl")
-    .read_text(encoding="utf-8")
-    .splitlines()[0]
+# A transport envelope whose data holds free text (``reason``) and an open object
+# (``cleared_merge``): the carrier of the canonical-bytes cases below.
+_REOPENED = _envelope(
+    event_type="MissionReopened",
+    aggregate_id=f"mission/{MSN}",
+    payload={
+        "mission_id": MSN,
+        "mission_slug": "041-demo",
+        "reason": "regression found",
+        "reopened_by": "claude",
+        "reopened_at": "2026-01-01T00:00:00+00:00",
+        "cleared_merge": {},
+    },
 )
 
 
@@ -622,10 +631,14 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "transport-subnormal-floats",
         _json_line(
             dict(
-                _WORK,
+                _REOPENED,
                 payload=dict(
-                    _WORK["payload"],
-                    extensions={"x-min": 5e-324, "x-two": 1e-323, "x-max": 1.7976931348623157e308},
+                    _REOPENED["payload"],
+                    cleared_merge={
+                        "x-min": 5e-324,
+                        "x-two": 1e-323,
+                        "x-max": 1.7976931348623157e308,
+                    },
                 ),
             )
         ),
@@ -664,9 +677,15 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "transport-data-pattern-trailing-newline",
         _json_line(
             _envelope(
-                event_type="HarnessObservation",
-                aggregate_id="session/sess-1",
-                payload={"kind": "presence", "harness": "claude\n", "session_id": "sess-1"},
+                event_type="ProjectInitialized",
+                aggregate_id=PRJ,
+                payload={
+                    "project_uuid": PRJ,
+                    "project_slug": "demo",
+                    "actor": "cli",
+                    "runtime_version": "4.0.0",
+                    "initialized_at": "2026-01-01T00:00:00Z\n",
+                },
             )
         ),
         None,
@@ -703,23 +722,6 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
             ("leading", "first", f"{char}software-dev", False),
             ("trailing", "last", f"software-dev{char}", False),
         )
-    ),
-    (
-        "harness-lane-nbsp",
-        _json_line(
-            _envelope(
-                event_type="HarnessObservation",
-                aggregate_id="session/sess-1",
-                payload={
-                    "kind": "presence",
-                    "harness": "claude",
-                    "session_id": "sess-1",
-                    "lane": "in\u00a0review",
-                },
-            )
-        ),
-        None,
-        "Mapped, but not valid: a harness lane is a state name, and NO-BREAK SPACE is a space.",
     ),
     (
         "innerstate-subtask-status-em-space",
@@ -786,11 +788,11 @@ EDGE: List[Tuple[str, Any, Optional[Dict[str, str]], str]] = [
         "transport-floats-and-unicode",
         _json_line(
             dict(
-                _WORK,
+                _REOPENED,
                 payload=dict(
-                    _WORK["payload"],
-                    text='Groß\t→ 漢字   "q" \\ \u0001',
-                    extensions={
+                    _REOPENED["payload"],
+                    reason='Groß\t→ 漢字   "q" \\ \u0001',
+                    cleared_merge={
                         "x-score": 0.1,
                         "x-tiny": 1e-05,
                         "x-big": 1e16,

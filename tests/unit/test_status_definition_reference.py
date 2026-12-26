@@ -19,7 +19,6 @@ from spec_kitty_events.status import (
     StatusTransitionPayload,
     reduce_status_events,
 )
-from spec_kitty_events.zeitgeist_attrs import from_zeitgeist_attrs, to_zeitgeist_attrs
 
 DEFINITION = {
     "lifecycle_id": "research-inquiry",
@@ -102,17 +101,6 @@ def test_referenced_payloads_fold_by_continuity_only() -> None:
         (events[5].event_id, "discontinuous")
     ]
     assert state.model_dump()["definition"] == DEFINITION
-
-
-def test_a_referenced_payload_crosses_the_zeitgeist_codec() -> None:
-    payload = StatusTransitionPayload.model_validate(
-        _payload("investigating", "accepted", definition=DEFINITION)
-    )
-    event = _event(1, _payload("investigating", "accepted", definition=DEFINITION))
-    attrs = to_zeitgeist_attrs(payload, event)
-    assert attrs["to_lane"] == "accepted"
-    assert attrs["definition.revision"] == DEFINITION["revision"]
-    from_zeitgeist_attrs(WP_STATUS_CHANGED, attrs)
 
 
 def test_a_malformed_payload_reports_every_error() -> None:

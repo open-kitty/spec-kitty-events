@@ -20,18 +20,18 @@ sections:
     label: API & Contracts
     order: 30
     type: API
-    purpose: The consumable contract surface — the envelope, the Python package, lane vocabulary, versioning policy, the fail-closed strict profile, and the service reference hub for the mission-status read and mission-write write APIs.
+    purpose: The consumable contract surface — the envelope, the Python package, lane vocabulary, versioning policy, and the service reference hub for the mission-status read and mission-write write APIs.
 
   - id: architecture
     label: Architecture
     order: 40
     type: Architecture
-    purpose: How the contract is shaped — the CloudEvents envelope, total order and reduction, the journal-versus-volatile durability split, the read and write services, and the BDD scenario suite that proves the contract black-box.
+    purpose: How the contract is shaped — the CloudEvents envelope, total order and reduction, the read and write services, and the BDD scenario suite that proves the contract black-box.
 
   - id: glossary
     label: Glossary
     order: 50
-    purpose: The vocabulary of the event contract — envelope, aggregate, Lamport clock, lane, reducer, journal and volatile, and the relay.
+    purpose: The vocabulary of the event contract — envelope, aggregate, Lamport clock, lane, reducer and forbidden keys.
 
   - id: adr
     label: Decision Records

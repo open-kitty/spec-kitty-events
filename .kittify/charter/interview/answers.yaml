@@ -29,7 +29,7 @@ answers:
     conformance fixtures requires deliberate compatibility review.
   performance_targets: >-
     Validation and replay helpers should stay deterministic and efficient for
-    normal CLI and SaaS event volumes.
+    normal CLI and Events-service event volumes.
   deployment_constraints: >-
     Package must ship as a Python library with committed schemas and fixtures
     (GitHub releases, tag v*, no longer PyPI since 2026-12-16 (#339); pinned by SHA under the programme exception, see Package

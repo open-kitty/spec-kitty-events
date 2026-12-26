@@ -19,8 +19,8 @@ nothing is authored twice: :func:`row_schema` (a whole CloudEvents line of one t
 either profile) and :func:`legacy_row_form_schema` (the persisted CLI legacy line of one
 type, which is the data schema plus the registry's lifted members).
 
-Status: non-normative until the cutover release of ADR 0001. Nothing here changes what
-``validate_strict_envelope`` accepts. Validation against these schemas needs the optional
+Status: non-normative until the cutover release of ADR 0001. Validation against these
+schemas needs the optional
 ``jsonschema`` dependency (the ``conformance`` extra); loading them does not.
 """
 

@@ -37,30 +37,9 @@ from spec_kitty_events.project_lifecycle import (
     TasksStartedPayload,
     WPCreatedPayload,
 )
-from spec_kitty_events.harness_observation import HarnessObservationPayload
 from spec_kitty_events.gates import (
     GatePassedPayload,
     GateFailedPayload,
-)
-from spec_kitty_events.collaboration import (
-    ParticipantIdentity,
-    ParticipantExternalRefs,
-    AuthPrincipalBinding,
-    FocusTarget,
-    ParticipantInvitedPayload,
-    ParticipantJoinedPayload,
-    ParticipantLeftPayload,
-    PresenceHeartbeatPayload,
-    DriveIntentSetPayload,
-    FocusChangedPayload,
-    PromptStepExecutionStartedPayload,
-    PromptStepExecutionCompletedPayload,
-    ConcurrentDriverWarningPayload,
-    PotentialStepCollisionDetectedPayload,
-    WarningAcknowledgedPayload,
-    CommentPostedPayload,
-    DecisionCapturedPayload,
-    SessionLinkedPayload,
 )
 from spec_kitty_events.glossary import (
     GlossaryScopeActivatedPayload,
@@ -110,27 +89,14 @@ from spec_kitty_events.mission_audit import (
     MissionAuditFailedPayload,
 )
 from spec_kitty_events.decision_moment import (
+    ParticipantIdentity,
     SummaryBlock,
-    TeamspaceRef,
-    DefaultChannelRef,
-    ThreadRef,
-    ClosureMessageRef,
 )
 from spec_kitty_events.decisionpoint import (
-    DecisionPointWidenedPayload,
     DecisionPointOverriddenPayload,
     _OPENED_ADAPTER,
     _DISCUSSING_ADAPTER,
     _RESOLVED_ADAPTER,
-)
-from spec_kitty_events.connector import (
-    ConnectorProvisionedPayload,
-    ConnectorHealthCheckedPayload,
-    ConnectorDegradedPayload,
-    ConnectorRevokedPayload,
-    ConnectorReconnectedPayload,
-    UserConnectedPayload,
-    UserDisconnectedPayload,
 )
 from spec_kitty_events.profile_invocation import (
     ProfileInvocationStartedPayload,
@@ -150,36 +116,11 @@ from spec_kitty_events.retrospective import (
     RetrospectiveSkippedPayload,
     RetrospectiveStartedPayload,
 )
-from spec_kitty_events.work_observation import (
-    ActorIdentity,
-    ActivityRef,
-    AgentProfileRef,
-    ArtifactReference,
-    CoverageGap,
-    FactoryAttemptRef,
-    FileAction,
-    MissionIdentity,
-    PrincipalRef,
-    ProducerIdentity,
-    ProgrammeLink,
-    RepositoryIdentity,
-    SessionIdentity,
-    SourceProvenance,
-    TestAction,
-    ToolAction,
-    TypedRejection,
-    WorkContext,
-    WorkObservationPayload,
-)
 
 
 # Schema directory (same directory as this script)
 SCHEMA_DIR = Path(__file__).parent
 
-# Package root -- support_matrix.json lives beside the schemas/ subpackage,
-# not inside it (draft §3.4: "published copy: src/spec_kitty_events/support_matrix.json").
-PACKAGE_DIR = SCHEMA_DIR.parent
-SUPPORT_MATRIX_PATH = PACKAGE_DIR / "support_matrix.json"
 
 # Registry of models to generate schemas for
 PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
@@ -201,8 +142,6 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
     ("significance_evaluated_payload", SignificanceEvaluatedPayload),
     ("decision_timeout_expired_payload", DecisionTimeoutExpiredPayload),
     ("follow_up_recorded_payload", FollowUpRecordedPayload),
-    # HarnessObservation vocabulary (F1-T1, 7.0.0)
-    ("harness_observation_payload", HarnessObservationPayload),
     # Canonical project / artifact / WP lifecycle event contracts
     ("project_initialized_payload", ProjectInitializedPayload),
     ("specify_started_payload", SpecifyStartedPayload),
@@ -215,26 +154,6 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
     # Reviewer self-approval fallback (mission
     # mission-lifecycle-reconciliation-01M574ET, WP01)
     ("reviewer_self_approval_payload", ReviewerSelfApprovalPayload),
-    # Collaboration identity models (V1: ParticipantIdentity gains external_refs)
-    ("participant_identity", ParticipantIdentity),
-    ("participant_external_refs", ParticipantExternalRefs),
-    ("auth_principal_binding", AuthPrincipalBinding),
-    ("focus_target", FocusTarget),
-    # Collaboration payload models
-    ("participant_invited_payload", ParticipantInvitedPayload),
-    ("participant_joined_payload", ParticipantJoinedPayload),
-    ("participant_left_payload", ParticipantLeftPayload),
-    ("presence_heartbeat_payload", PresenceHeartbeatPayload),
-    ("drive_intent_set_payload", DriveIntentSetPayload),
-    ("focus_changed_payload", FocusChangedPayload),
-    ("prompt_step_execution_started_payload", PromptStepExecutionStartedPayload),
-    ("prompt_step_execution_completed_payload", PromptStepExecutionCompletedPayload),
-    ("concurrent_driver_warning_payload", ConcurrentDriverWarningPayload),
-    ("potential_step_collision_detected_payload", PotentialStepCollisionDetectedPayload),
-    ("warning_acknowledged_payload", WarningAcknowledgedPayload),
-    ("comment_posted_payload", CommentPostedPayload),
-    ("decision_captured_payload", DecisionCapturedPayload),
-    ("session_linked_payload", SessionLinkedPayload),
     # Glossary semantic integrity models
     ("glossary_scope_activated_payload", GlossaryScopeActivatedPayload),
     ("term_candidate_observed_payload", TermCandidateObservedPayload),
@@ -273,23 +192,11 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
     ("mission_audit_failed_payload", MissionAuditFailedPayload),
     # DecisionPoint shared models (V1 / 4.0.0)
     ("summary_block", SummaryBlock),
-    ("teamspace_ref", TeamspaceRef),
-    ("default_channel_ref", DefaultChannelRef),
-    ("thread_ref", ThreadRef),
-    ("closure_message_ref", ClosureMessageRef),
+    ("participant_identity", ParticipantIdentity),
     # DecisionPoint lifecycle contracts (V1 / 4.0.0)
     # NOTE: Opened, Discussing, Resolved are discriminated unions — generated via
     # UNION_ADAPTERS below using TypeAdapter.json_schema(); they are NOT listed here.
-    ("decision_point_widened_payload", DecisionPointWidenedPayload),
     ("decision_point_overridden_payload", DecisionPointOverriddenPayload),
-    # Connector lifecycle contracts (2.7.0) — extended in 2.8.0
-    ("connector_provisioned_payload", ConnectorProvisionedPayload),
-    ("connector_health_checked_payload", ConnectorHealthCheckedPayload),
-    ("connector_degraded_payload", ConnectorDegradedPayload),
-    ("connector_revoked_payload", ConnectorRevokedPayload),
-    ("connector_reconnected_payload", ConnectorReconnectedPayload),
-    ("user_connected_payload", UserConnectedPayload),
-    ("user_disconnected_payload", UserDisconnectedPayload),
     # Profile invocation contracts (3.1.0)
     ("profile_invocation_started_payload", ProfileInvocationStartedPayload),
     # Retrospective contracts (4.1.0)
@@ -307,28 +214,6 @@ PYDANTIC_MODELS: List[tuple[str, Type[BaseModel]]] = [
     # Legacy retrospective terminal contracts (3.1.0)
     ("retrospective_completed_payload", RetrospectiveCompletedPayload),
     ("retrospective_skipped_payload", RetrospectiveSkippedPayload),
-    # Durable live-work contracts (spec-kitty-events#55, 10.1.0) — the
-    # identity sub-models are published individually so TS/OpenAPI consumers
-    # can reference them ($ref) without reparsing the payload union.
-    ("producer_identity", ProducerIdentity),
-    ("session_identity", SessionIdentity),
-    ("agent_profile_ref", AgentProfileRef),
-    ("factory_attempt_ref", FactoryAttemptRef),
-    ("actor_identity", ActorIdentity),
-    ("principal_ref", PrincipalRef),
-    ("mission_identity", MissionIdentity),
-    ("repository_identity", RepositoryIdentity),
-    ("programme_link", ProgrammeLink),
-    ("work_context", WorkContext),
-    ("activity_ref", ActivityRef),
-    ("artifact_reference", ArtifactReference),
-    ("tool_action", ToolAction),
-    ("file_action", FileAction),
-    ("test_action", TestAction),
-    ("coverage_gap", CoverageGap),
-    ("source_provenance", SourceProvenance),
-    ("work_observation_payload", WorkObservationPayload),
-    ("typed_rejection", TypedRejection),
 ]
 
 # Enums (use TypeAdapter)
@@ -460,25 +345,6 @@ def write_all_schemas(schemas: Dict[str, Dict[str, Any]]) -> None:
         write_schema_file(name, schema)
 
 
-def generate_support_matrix_json() -> str:
-    """Canonical JSON serialization of `spec_kitty_events.strict.SUPPORT_MATRIX`.
-
-    Delegates to `strict._support_matrix_canonical_json()` so there is one
-    formatter, not two copies of the same `json.dumps(..., sort_keys=True)`
-    call that could silently diverge.
-    """
-    from spec_kitty_events.strict import _support_matrix_canonical_json
-
-    return _support_matrix_canonical_json()
-
-
-def write_support_matrix_json() -> None:
-    """Write the published support_matrix.json package-data copy."""
-    content = generate_support_matrix_json()
-    SUPPORT_MATRIX_PATH.write_text(content, encoding="utf-8")
-    print(f"Generated {SUPPORT_MATRIX_PATH}")
-
-
 def check_drift() -> int:
     """Check if generated schemas match committed files.
 
@@ -515,26 +381,11 @@ def check_drift() -> int:
         print(f"Orphaned schema {orphan}", file=sys.stderr)
         drift_detected = True
 
-    # support_matrix.json (draft §3.4): generated, not hand-authored, and
-    # covered by this same --check gate so it can never silently go stale.
-    expected_support_matrix = generate_support_matrix_json()
-    if not SUPPORT_MATRIX_PATH.exists():
-        print(f"ERROR: Missing support matrix file: {SUPPORT_MATRIX_PATH}", file=sys.stderr)
-        drift_detected = True
-    else:
-        actual_support_matrix = SUPPORT_MATRIX_PATH.read_text(encoding="utf-8")
-        if actual_support_matrix != expected_support_matrix:
-            print(
-                f"ERROR: support_matrix.json drift detected at {SUPPORT_MATRIX_PATH}",
-                file=sys.stderr,
-            )
-            drift_detected = True
-
     if drift_detected:
         print("\nSchema drift detected. Run without --check to regenerate.", file=sys.stderr)
         return 1
 
-    print(f"All {len(schemas)} schemas and support_matrix.json are up to date.")
+    print(f"All {len(schemas)} schemas are up to date.")
     return 0
 
 
@@ -559,8 +410,7 @@ def main() -> int:
 
     schemas = generate_all_schemas()
     write_all_schemas(schemas)
-    write_support_matrix_json()
-    print(f"\nSuccessfully generated {len(schemas)} schemas and support_matrix.json.")
+    print(f"\nSuccessfully generated {len(schemas)} schemas.")
     return 0
 
 

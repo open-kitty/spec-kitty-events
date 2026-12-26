@@ -66,21 +66,14 @@ def test_validation_error_is_frozen() -> None:
 
 
 def test_validation_error_codes_are_closed_set() -> None:
-    # F1-T1 (7.0.0) widened this closed set by exactly two members:
-    # UNKNOWN_EVENT_TYPE and UNSUPPORTED_SCHEMA_VERSION (see
-    # spec_kitty_events.strict / CHANGELOG.md [7.0.0] Added). 8.0.0 adds
-    # FORBIDDEN_AGGREGATE_NAME: the legacy aggregate-name prefix rule
-    # re-homed from the deleted cutover artifact onto the strict profile
-    # (issue #10).
+    # 13.0.0 (#421) removed the three codes only the strict profile emitted:
+    # UNKNOWN_EVENT_TYPE, UNSUPPORTED_SCHEMA_VERSION, FORBIDDEN_AGGREGATE_NAME.
     expected = {
         "FORBIDDEN_KEY",
-        "FORBIDDEN_AGGREGATE_NAME",
         "UNKNOWN_LANE",
         "PAYLOAD_SCHEMA_FAIL",
         "ENVELOPE_SHAPE_INVALID",
         "RAW_HISTORICAL_ROW",
-        "UNKNOWN_EVENT_TYPE",
-        "UNSUPPORTED_SCHEMA_VERSION",
     }
     actual = {member.value for member in ValidationErrorCode}
     assert actual == expected

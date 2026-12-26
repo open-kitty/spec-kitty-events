@@ -29,7 +29,7 @@ def _utc_iso(timestamp: datetime) -> str:
     """ISO text of the instant in UTC, so string order equals time order.
 
     An aware timestamp is converted to UTC; a naive one is left as given
-    (the strict profile refuses naive timestamps).
+    (its order against aware ones is then only textual).
     """
     if timestamp.tzinfo is None:
         return timestamp.isoformat()
