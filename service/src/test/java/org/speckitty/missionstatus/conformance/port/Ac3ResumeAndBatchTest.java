@@ -121,6 +121,26 @@ public class Ac3ResumeAndBatchTest {
     assertThat(batch.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(9));
   }
 
+  @PortLevelTest("AC-3g/resume-from-zero-ulid")
+  public void theZeroUlidResumesWithEveryForwardedRowFromTheStart() {
+    // Q-7: the all-zero ULID is the point before every row, never looked up; whatever the ledger holds, no reset
+    List<String> rows = rows();
+    MissionStatusQuery query = over(String.join("", rows));
+
+    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.of("00000000000000000000000000"));
+
+    List<StreamCursor> expected = new ArrayList<>();
+    FORWARDED.forEach(row -> expected.add(cursorAfterRow(rows, row)));
+    assertThat(batch.reset()).isFalse();
+    assertThat(batch.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(1), id(2), id(3), id(4), id(6), id(7));
+    assertThat(batch.changes()).extracting(Change::cursor).containsExactlyElementsOf(expected);
+    assertThat(batch.cursor()).isEqualTo(cursorAfterRow(rows, 7));
+
+    ChangeBatch empty = over(null).changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.of("00000000000000000000000000"));
+    assertThat(empty.reset()).as("an empty ledger: nothing yet, and no reset").isFalse();
+    assertThat(empty.changes()).isEmpty();
+  }
+
   @PortLevelTest("AC-3g/no-cursor-live-only")
   public void noCursorReceivesNoneOfTheExistingRows() {
     List<String> rows = rows();

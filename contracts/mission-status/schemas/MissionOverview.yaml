@@ -83,7 +83,8 @@ properties:
     $ref: StreamCursor.yaml
     description: >-
       The event_id of the last line of the work-package ledger, the point a client resumes the event stream
-      from (Q-6); null when the ledger holds no row or was not read.
+      from (Q-6); the all-zero ULID 00000000000000000000000000 when the ledger holds no row, from which a
+      resume delivers every row (Q-7); null when the ledger was not read.
   conflicts:
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
@@ -154,6 +155,7 @@ x-source:
   symbol: 'rows.#436'
 examples:
   - $ref: ../examples/MissionOverview.populated.yaml
+  - $ref: ../examples/MissionOverview.empty.yaml
   - $ref: ../examples/MissionOverview.unparseable.yaml
 x-invalid-examples:
   - $ref: ../examples/MissionOverview.invalid-events-12.yaml

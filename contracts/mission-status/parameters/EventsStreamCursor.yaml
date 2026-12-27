@@ -4,7 +4,9 @@ required: false
 description: >-
   Resumes the stream of one Mission after the row with this event_id (Q-6): the id of the last event
   consumed, or the streamCursor of the Mission's overview. The stream delivers the rows appended after the
-  line holding it. It requires missionId: a cursor sent without one is refused with the code
+  line holding it. The all-zero ULID 00000000000000000000000000, which an overview serves for a ledger with
+  no row, is the point before every row (Q-7): the stream delivers every row of the ledger from the start,
+  whatever the ledger holds, and never answers it with log-truncated. It requires missionId: a cursor sent without one is refused with the code
   cursor_without_mission. A text that is no event_id is refused with invalid_stream_cursor. An event_id the
   Mission's ledger does not hold is not refused: the stream opens with a log-truncated event.
 schema:

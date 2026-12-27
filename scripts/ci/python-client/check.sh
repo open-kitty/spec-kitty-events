@@ -22,7 +22,8 @@
 # read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
 # wrote is read back from the work package's history (each stored line with the first attempt's sent_at, round-tripping through the
 # generated items, paged by the event_id cursor; #436 WP04, Q-4, Q-5), the event stream is resumed from an event_id and a byte
-# cursor is refused 400 (Q-6), the read contract's open enums keep an unknown value and its closed
+# cursor is refused 400 (Q-6), a second Mission with an empty ledger serves the all-zero ULID as its streamCursor and the
+# stream resumed from that id serves the first row (Q-7), the read contract's open enums keep an unknown value and its closed
 # forms refuse an unknown member, the Mission's position and history are read from its own ledger,
 # whose stored rows round-trip through the generated StoredMissionRow, a call without the read service's token is
 # refused, and the service is stopped.
@@ -76,10 +77,13 @@ pip=("$work/venv/bin/python" -m pip --quiet --disable-pip-version-check)
 # write service keeps it, <root>/kitty-events/<mission_id>/status.events.jsonl (#418). The seeded row is a stored
 # line as the write service writes it (#436): {event_id, row, sent_at} in JCS (Q-5), the row a transition with its definition, naming
 # its Mission (both services take a ledger's identity from its rows). exercise.py writes under the same definition.
+# A second Mission's ledger is empty: its overview serves the all-zero ULID as its streamCursor (Q-7).
 mission_id=01J6XW9KQT7M0YB3N4R5CQZ2EX
+empty_id=01J6XW9KQT7M0YB3N4R5CQZ2EY
 repo="$work/repo"
 mission="$repo/kitty-events/$mission_id"
-mkdir -p "$mission" "$repo/.kittify"
+mkdir -p "$mission" "$repo/kitty-events/$empty_id" "$repo/.kittify"
+: > "$repo/kitty-events/$empty_id/status.events.jsonl"
 printf 'project:\n  slug: python-client-check\n' > "$repo/.kittify/config.yaml"
 printf 'spec_kitty:\n  version: 4.0.0\n  schema_version: 3\n' > "$repo/.kittify/metadata.yaml"
 printf '%s\n' '{"event_id":"00000000000000000000000001","row":{"actor":"python-client-check","at":"2026-11-07T09:00:00+00:00","definition":{"definition_ref":"kitty-specs/mission/mission-type/","lifecycle_id":"python-client-check","revision":"sha256:0"},"execution_mode":"direct_repo","force":false,"from_lane":null,"kind":"transition","mission_id":"01J6XW9KQT7M0YB3N4R5CQZ2EX","to_lane":"planned","wp_id":"WP01"},"sent_at":"2026-11-07T09:00:01+00:00"}' \

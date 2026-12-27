@@ -22,7 +22,8 @@ that file, checks the handshake and the health, lists the Mission with that row 
 Mission and the work package by their ids alone (#418: no location parameter), finds the row in the work package's
 history with the members #411 serves and the first attempt's sent_at, paged by its event_id cursor, resumes the event stream
 from an event_id (Q-6: the overview's streamCursor is the last line's event_id, the SSE id of a row its event_id, a byte
-cursor refused 400 invalid_stream_cursor), reads the Mission's position and history from its own ledger, and stops the
+cursor refused 400 invalid_stream_cursor) and from the all-zero ULID, which a Mission with an empty ledger serves as its
+streamCursor and from which the stream serves every row from the start (Q-7), reads the Mission's position and history from its own ledger, and stops the
 service; every line of that ledger then reads as a StoredMissionRow, keyed and unkeyed, and is written back by the
 client as the same JCS bytes (FR-006, SC-010). Each
 probe also decodes an answer carrying an enum value the client does not know: a WriteRefusal code, an open enum
@@ -38,6 +39,10 @@ import sys
 
 # The event_id of the row check.sh seeds; the service mints the id of the row the write probe appends.
 SEEDED = "00000000000000000000000001"
+# The Mission check.sh seeds with an empty work-package ledger, and the all-zero ULID its overview serves as its
+# streamCursor: the event stream's point before every row (Q-7).
+EMPTY_MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EY"
+ZERO_ULID = "0" * 26
 ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 KEY = "python-client-check.claim-1"
 MISSION_KEY = "python-client-check.advance-1"
@@ -485,6 +490,10 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
             check(refusal.code == "invalid_history_cursor", f"the cursor refusal reads {refusal}")
         # The event stream resumes from an event_id (Q-6): from the one before the last line, it serves the last.
         resumed = first_row_event(endpoint, mission_id, history.rows[-2].event_id)
+        # Q-7: a Mission whose ledger holds no row serves the all-zero ULID, and a stream resumed from it starts at
+        # the first row of the ledger.
+        empty = missions.get_mission(EMPTY_MISSION)
+        from_zero = first_row_event(endpoint, mission_id, ZERO_ULID)
         stream_refusal = stream_refused(endpoint, mission_id, "0:" + "0" * 64)
         check(
             stream_refusal[0] == 400,
@@ -515,6 +524,18 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
     check(
         resumed == (history.rows[-1].event_id, history.rows[-1].event_id),
         f"the resumed stream served {resumed}",
+    )
+    check(
+        empty.ledger == "read" and empty.stream_cursor == ZERO_ULID,
+        f"the overview of a Mission with an empty ledger reads {empty.ledger!r}, streamCursor {empty.stream_cursor!r}",
+    )
+    check(
+        EMPTY_MISSION in listed and listed[EMPTY_MISSION].stream_cursor == ZERO_ULID,
+        "the listing serves the empty Mission with the all-zero ULID as its streamCursor",
+    )
+    check(
+        from_zero == (SEEDED, SEEDED),
+        f"the stream resumed from the all-zero ULID served first {from_zero}",
     )
     # The row the write probe appended (once: its retry appended nothing) is the Mission's latest transition in record
     # order (event_id), and the ledger records two: the seeded row and the written one.
@@ -630,6 +651,7 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         " paged by its event_id cursor and round-tripping through the generated items; an unusable cursor is refused 400;"
         " the overview's streamCursor is the last line's event_id, and the event stream resumed from an event_id serves"
         " the next line with its event_id as the SSE id, a byte cursor refused 400 invalid_stream_cursor;"
+        " an empty ledger's streamCursor is the all-zero ULID, from which the stream serves the first row;"
         " the Mission's position and history read from its own ledger, whose stored rows round-trip through"
         " StoredMissionRow; an unknown ledger state and an unknown member of a closed form are refused, an unknown"
         " anomaly reason and read refusal code are kept; shutdown answered"

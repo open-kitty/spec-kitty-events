@@ -8,6 +8,11 @@
       },
       {
         "schema": "MissionOverview",
+        "example": "MissionOverview.empty.yaml",
+        "reason": "stream start: a read ledger with no row serves the all-zero ULID as its streamCursor (Q-7)"
+      },
+      {
+        "schema": "MissionOverview",
         "example": "MissionOverview.unparseable.yaml",
         "reason": "ledger state: a work-package ledger holding a line the fold cannot read"
       },

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.speckitty.missionstatus.domain.fold.LedgerFold;
 import org.speckitty.missionstatus.domain.model.MissionId;
+import org.speckitty.missionstatus.domain.wire.EventIds;
 
 /** Overviews for the listing's tests: Missions with synthetic ULIDs and an empty work-package ledger. */
 public final class Fixtures {
@@ -18,7 +19,7 @@ public final class Fixtures {
   /** The overview of Mission {@code number}: its ledgers read, with no line. */
   public static MissionOverview overview(int number) {
     LedgerFold.Read read = (LedgerFold.Read) LedgerFold.workPackages(List.of());
-    return new MissionOverview(new MissionId(ulid(number)), LedgerState.READ, read.ledger(), null, MissionLedgerState.READ, null,
+    return new MissionOverview(new MissionId(ulid(number)), LedgerState.READ, read.ledger(), EventIds.ZERO, MissionLedgerState.READ, null,
         List.of());
   }
 

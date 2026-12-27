@@ -45,14 +45,15 @@ public interface MissionStatusQuery {
   HistoryPage missionHistory(String missionId, HistoryRequest request);
 
   /**
-   * The forwarded rows appended after the line holding {@code lastEventId} (none without one), Q-6. An {@code event_id} the ledger does not
-   * hold gives a {@link ChangeBatch#reset() reset} batch; a text that is no {@code event_id} is refused with {@link StreamRefused}.
+   * The forwarded rows appended after the line holding {@code lastEventId} (none without one), Q-6; every row from the start for the
+   * all-zero ULID (Q-7). An {@code event_id} the ledger does not hold gives a {@link ChangeBatch#reset() reset} batch; a text that is no
+   * {@code event_id} is refused with {@link StreamRefused}.
    */
   ChangeBatch changesSince(StreamScope scope, Optional<String> lastEventId);
 
   /**
-   * A live stream, resuming after the line holding {@code lastEventId} when one is given (Q-6); an {@code event_id} the ledger does not hold
-   * opens it with a {@code log-truncated} reset. Every connect-time refusal is decided before it exists: it throws {@link StreamRefused} or
+   * A live stream, resuming after the line holding {@code lastEventId} when one is given (Q-6), from the start for the all-zero ULID (Q-7);
+   * an {@code event_id} the ledger does not hold opens it with a {@code log-truncated} reset. Every connect-time refusal is decided before it exists: it throws {@link StreamRefused} or
    * {@link MissionStatusUnavailable}.
    */
   Subscription subscribe(StreamScope scope, Optional<String> lastEventId);

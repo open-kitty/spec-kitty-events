@@ -11,6 +11,7 @@ import org.speckitty.missionstatus.domain.fold.LedgerLine;
 import org.speckitty.missionstatus.domain.fold.LineDecoder;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
+import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
@@ -18,8 +19,9 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
  * service mints each id above the ledger's greatest, so the append order is the {@code event_id} order; when several lines hold the id
  * (JCS-equal duplicates), the last of them is the one resumed after. The position after that line is internal: a position {@link
  * ResumePoints} kept is read from directly when the line ending there still hashes to it, and the ledger is scanned otherwise. An id the
- * ledger does not hold is reported ({@link Result#held()} false), and the caller resets the client with {@code log-truncated}. The same
- * code serves the batch call and the connect of a resuming stream.
+ * ledger does not hold is reported ({@link Result#held()} false), and the caller resets the client with {@code log-truncated}. The all-zero
+ * ULID ({@link EventIds#ZERO}, Q-7) is the point before every row, never looked up: a resume from it delivers every row from the start,
+ * whatever the ledger holds, and is never a reset. The same code serves the batch call and the connect of a resuming stream.
  */
 public final class Resume {
 
@@ -32,6 +34,9 @@ public final class Resume {
   private Resume() {}
 
   public static Result from(MissionEventSource source, MissionRef ref, MissionId id, String eventId, ResumePoints points) {
+    if (EventIds.ZERO.equals(eventId)) {
+      return forward(source.readLedgerFrom(ref, 0).lines(), StreamCursor.start(), ref, id, points);
+    }
     Optional<StreamCursor> kept = points.find(ref, eventId);
     if (kept.isPresent()) {
       StreamCursor after = kept.get();

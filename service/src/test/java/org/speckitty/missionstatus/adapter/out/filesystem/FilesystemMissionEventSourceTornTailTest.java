@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.testsupport.Rows;
 
@@ -91,7 +92,7 @@ class FilesystemMissionEventSourceTornTailTest {
   private static void assertPrefix(MissionOverview item, int k) {
     assertThat(item.transitionCount()).isEqualTo(k);
     assertThat(item.lastTransitionEventId()).isEqualTo(k == 0 ? null : Rows.id(k));
-    assertThat(item.streamCursor()).as("the event_id of the last terminated line (Q-6)").isEqualTo(k == 0 ? null : Rows.id(k));
+    assertThat(item.streamCursor()).as("the event_id of the last terminated line (Q-6)").isEqualTo(k == 0 ? EventIds.ZERO : Rows.id(k));
     int claimed = k == 0 ? 0 : k % 2 == 1 ? 1 : 0;
     int blocked = k == 0 ? 0 : k % 2 == 0 ? 1 : 0;
     assertThat(item.stateCounts().getOrDefault("claimed", 0)).isEqualTo(claimed);

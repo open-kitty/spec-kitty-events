@@ -43,7 +43,7 @@ final class EventData {
   }
 
   /**
-   * The {@code log-truncated} event: the reset cursor is null, the position of an empty ledger (Q-6), inside the data and never an id; the
+   * The {@code log-truncated} event: the reset cursor is null, no position to resume from (Q-6), inside the data and never an id; the
    * consumer resumes from the {@code streamCursor} of the Mission's overview.
    */
   Frame of(StreamSignal.Truncated truncated) {
