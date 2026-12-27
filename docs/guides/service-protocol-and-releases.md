@@ -15,8 +15,8 @@ related:
 > **Where the services live.** The services and their contracts live in this repository,
 > under `service/` and `contracts/`, imported from core at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with their history
 > ([ADR-0002](../adr/0002-events-domain-owns-its-services.md)).
-> - The write service, `command-cli`, is built (#156) and ships on the `service-v*` line since
->   `service-v0.1.0-rc.2`.
+> - The write service, `command-cli`, is built (#156); it shipped on the ended `service-v*` line from
+>   `service-v0.1.0-rc.2`, and ships on the `v*` line from 13.0.0.
 > - Its write core (#160, #161) ships from `service-v0.1.0-rc.3`, the release core's binding
 >   (#6195) pins. Since #404 the service runs no git and commits nothing (`coordination_ref_commit`
 >   is removed); since #418 it keeps each Mission's ledger in its own storage by `mission_id` and
@@ -28,6 +28,10 @@ related:
 >     ([the release notes](../changelog/2026-11-01-service-v0-1-0-rc-2.md)).
 >   - `service-v0.1.0-rc.3` adds the write core, built and tested against package `11.5.0`
 >     ([the release notes](../changelog/2026-11-30-service-v0-1-0-rc-3.md)).
+>   - `service-v0.1.0-rc.4` is a conformance fix for rc.3
+>     ([the release notes](../changelog/2026-12-03-service-v0-1-0-rc-4.md)).
+>   - `service-v0.1.0-rc.5` (17 December 2026), the line's last release, has no notes section of its own; its changes
+>     are in 13.0.0's notes.
 
 This page is the how-to. The reasons are in the architecture pages and the ADRs it links.
 
@@ -307,10 +311,10 @@ The workflow side is in `service-release.yml`: `publish` declares `environment: 
 (#152). The protection itself is repository settings, which only an administrator can change. Keep the environment
 in place: a run that names a missing environment makes GitHub create it with no protection.
 
-**Before the first `v13` tag the Operator changes two settings personally** (C-006 of Mission
-`events-13-full-cut-01MASNQX`; the ruling "I'll do them myself"). Neither is prepared or applied by a pull request;
-`scripts/release/release-protection-expected.json` already expects both, so the daily audit is red until they are
-applied:
+**Before the first `v13` tag the Operator changes three settings personally** (C-006 of Mission
+`events-13-full-cut-01MASNQX`; the ruling "I'll do them myself"; Q-28). None is prepared or applied by a pull request;
+`scripts/release/release-protection-expected.json` already expects all three, so the daily audit is red until they
+are applied:
 
 - **Add a tag ruleset protecting `v*`** (Settings → Rules → Rulesets → New tag ruleset): name `release-tags`, target
   `refs/tags/v*` (include only, no exclude), enforcement *Active*, with *Restrict creations*, *Restrict updates*,
@@ -320,9 +324,11 @@ applied:
   `service-release` → Deployment branches and tags): delete the tag rule `service-v*` and add the tag rule `v*`; keep
   *Selected branches and tags*, the reviewers, *Prevent self-review* off, admin bypass on and no wait timer. The
   environment keeps its name.
+- **Delete the `pypi` and `testpypi` environments** (Settings → Environments → the environment → Delete
+  environment). Nothing has published to PyPI since #339, and no workflow names either environment (ruling Q-28).
 
 Then run the audit by hand from `main` (see [Run and read the audit](#run-and-read-the-audit)); it must be green
-before the first tag. Items 1 and 2 below describe the settings once both acts are applied.
+before the first tag. Items 1 and 2 below describe the settings once these acts are applied.
 
 1. **The `service-release` environment** (Settings → Environments → New environment):
    - *Required reviewers*: `stijn-dejongh` and the `admins` team. While there is a single

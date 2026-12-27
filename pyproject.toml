@@ -20,9 +20,6 @@ dependencies = []
 Homepage = "https://github.com/open-kitty/spec-kitty-events"
 Changelog = "https://github.com/open-kitty/spec-kitty-events/blob/main/CHANGELOG.md"
 
-[tool.setuptools]
-license-files = ["LICENSE"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # tests/fixtures/ holds inputs of the tooling tests (the scenario contract's sample step files among them), not tests.
