@@ -61,6 +61,18 @@ jobs:
           # No post-build cleanup, as in service.yml (#363).
           cache-cleanup: never
 
+      # The read service's scenarios (`:mission-status-api`) serve the contract document, which the build takes from
+      # CONTRACT_BUNDLE and its sha256 (bundleContract): built once here, outside the repository, as
+      # scripts/verify_all.sh and service.yml build it (#436, landing review).
+      - name: Build the contract bundle
+        run: |
+          set -euo pipefail
+          uv run --frozen --no-sync python contracts/tools/bundle.py --root contracts --out "$RUNNER_TEMP/bundle-out" --bundle-only
+          bundle="$RUNNER_TEMP/bundle-out/bundle/mission-status/openapi.yaml"
+          test -s "$bundle"
+          echo "CONTRACT_BUNDLE=$bundle" >> "$GITHUB_ENV"
+          echo "CONTRACT_BUNDLE_SHA256=$(sha256sum "$bundle" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
       # Every project's `scenarios` task (tests/scenarios/jvm-runners.json names the runners). The
       # task fails when a scenario fails, a step is undefined, or the scenarios that ran differ in
       # count or set from what the @jvm/@jvm-only tags select, so it cannot pass running nothing.
