@@ -155,3 +155,5 @@ ten were open and that only this session had changed them since triage.
 
 Comments carrying the wrong ID: #151 (8120503771), #171 (8120504777), #203 (8120505752), #219 (8120506694),
 #253 (8120507685), #356 (8120508646), #370 (8120509683), #386 (8120510652), #409 (8120511663), #433 (8120512698).
+
+**Correction applied** on the Operator's "Correct the comments" (relayed). In each of the ten comments, `Op 01MAVQXDGDT4TQK1NWKAWT1RYN` is replaced by "done outside a governed Op; see the apply log", linked to this file. Nothing else in the comments changed. No comment still carries the wrong ID.
