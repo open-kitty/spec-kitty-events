@@ -460,13 +460,10 @@ Read against `1.0.0-SNAPSHOT`:
 
 ### How the state is reconstructed
 
-The latest recorded state is the package's `spec_kitty_events.diary.reduce` over referenced rows:
-duplicate `event_id`s keep their canonical-minimum row (disagreeing duplicates are reported), the rows
-are ordered by `(at, event_id)` as text, and a row applies when its `from_lane` names the state the
-record holds (null for none): record-level continuity only, with no lane-transition legality. A work
-package with annotations and no applied row is listed with no state. `stateCounts` counts the states
-held, by name as written, never classified. The service's goldens are checked against `diary.reduce`
-(`tests/test_read_service_goldens.py`).
+The latest recorded state is the read service's one fold (see "One fold and the read contract" above; #436 WP04),
+and its golden ledgers are the authority for it. The Python package's reducer, which this section named as the
+authority and which `tests/test_read_service_goldens.py` checked the goldens against, retired with the package
+(#436 WP05, ADR-0011).
 
 ## 1.0.0-SNAPSHOT
 

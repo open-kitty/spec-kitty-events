@@ -21,5 +21,5 @@ x-derived:
     complete line of it is no Mission-level row of the Mission (MissionLedgerLine, the rule the write
     service applies to the same ledger).
   inputs:
-    - path: src/spec_kitty_events/mission_next.py
-      symbol: MISSION_NEXT_EVENT_TYPES
+    - path: service/domain-model/src/main/java/org/speckitty/missionstatus/domain/model/MissionLedgerLine.java
+      symbol: MissionLedgerLine
