@@ -14,8 +14,10 @@ release has closed yet; it carries no version number and precedes every
 released section, regardless of when the gap it describes will close.
 
 > The single declaration above is the only place this document states the
-> package version; `tests/test_compatibility_doc.py` pins it to
-> `spec_kitty_events.__version__`. Do not restate it in prose.
+> version. The package it named retired in 13.0.0 (#436), and with it
+> `tests/test_compatibility_doc.py`, which pinned the line to the package's
+> `__version__`; the release that carries 13.0.0 (#436 WP07) decides what
+> the line names from then on. Do not restate it in prose.
 
 This document is the public compatibility policy for consumers of:
 
@@ -23,15 +25,20 @@ This document is the public compatibility policy for consumers of:
 - `spec-kitty`
 
 
-## Known gap (not yet closed) — the package no longer describes the services' wire
+## `13.0.0` — the Python Events domain package retires (breaking; pointer)
 
-Since #436 (WP03) the services read and write the stored rows of the OpenAPI contracts under
-[`contracts/`](contracts/), as JCS lines (RFC 8785) ordered by `event_id`
-([ADR-0012](docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md)). The Python models,
-JSON Schemas and conformance fixtures of this package still describe the earlier flat rows, so a line the
-services write does not validate against them and a line they describe is not read by the services as a
-work-package row. Use the contracts, or the generated clients each service release ships. The gap closes when
-the package retires in 13.0.0 ([ADR-0011](docs/adr/0011-events-becomes-java-only.md)).
+> **Pointer for the documentation work of #436 (WP06), which writes this section in full.** Until then the
+> changelog fragments `docs/changelog/unreleased/436-package-retired.md` and
+> `docs/changelog/unreleased-service/436-python-retired-cloudevents.md` list what WP05 retired and why.
+
+From 13.0.0 the OpenAPI contracts under [`contracts/`](contracts/) are the single source of truth
+([ADR-0011](docs/adr/0011-events-becomes-java-only.md)). The Python Events domain package (its models, schemas,
+conformance fixtures and packaged gate, reducers, dossier and upcaster), the Java binding and its upcaster, the
+upcast corpus, `lane-vocabulary.md` and `total-order.md` are retired; no transitional package or adapter is
+published. The earlier "known gap" (the unreleased package no longer described the services' wire) closes with the
+package. CloudEvents stays as a convention of the contract, with its registry in `contracts/cloudevents/`
+([ADR-0001](docs/adr/0001-cloudevents-envelope.md), amended). The sections below describe the package's own 13.0.0
+changes on the way to its retirement; they are history for readers of the 12.x and earlier package.
 
 ## `13.0.0` — Events records, Core decides: every status row carries `definition`, and Events 12 logs are refused (breaking)
 
