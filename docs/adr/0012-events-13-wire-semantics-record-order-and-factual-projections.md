@@ -61,6 +61,13 @@ be generated from, and several of them made the record depend on line position o
   equivalence: under an `Idempotency-Key`, the lines a retry finds stored keep the first attempt's `sent_at`,
   and the lines appended to complete a prefix carry the retry's own. The per-row writer record times
   (`recorded_at` on the DecisionPoint and FollowUpRecorded rows) are folded into it and removed.
+- **A state name is compared by code point** (Operator ruling Q-10, 27 December 2026, #386 item 2). A
+  `StateName` (and `TransitionRow`'s `from_lane`, of its form) is 1 to 64 Unicode code points with no whitespace
+  or control character; two names are the same exactly when their code points are, with no Unicode
+  normalisation and no case folding, so an NFC and an NFD spelling are two states. Every fold compares names so,
+  and both services count a name's length in code points: the write service refuses a longer name
+  (`400 REQUEST_MALFORMED`) and the one line rule (F0, `LineDecoder`) reads a stored line holding one as
+  unparseable.
 - **Host values are accepted and served as sent.** Events strips, redacts or refuses no host or developer value
   for what it is, at any depth; an actor's `profile_source` and its pairing with `profile` are the writer's own
   rules. The documentation warns that a ledger is not for publishing. (The read service's redaction is removed
@@ -90,7 +97,10 @@ used by the write service's continuity check and every read route alike. In shor
 `from_lane` names the state held, else it is reported as discontinuous (F3); the applied transition, force
 count, review result, claim slots, subtasks and review are projected from rows in record order (F4–F9) in one
 pass (F10); facts are kept as written and their consistency is reported, never refused (F11–F13); the Mission
-aggregates count what was recorded (F14).
+aggregates count what was recorded (F14). The members the Operator ruled into 13.0.0 on 27 December 2026 (Q-8,
+Q-9, Q-11: `agent` and `model` on the lifecycle rows, `guard_outcomes` and `authority` on the step rows) are
+recorded and served as written and feed no projection: the Mission position reads a step row's `from_step`,
+target and `event` alone.
 
 ### D-4: no line positions; the history cursor and the stream's resume point are the `event_id`
 
@@ -152,4 +162,8 @@ confirm D-4's resume from an `event_id`; `StreamStartTest`, `SubscribeConnectTes
 golden and the Python client check confirm the resume from the all-zero ULID, a row appended between the overview
 and the connect included, and `LedgerAppendTest` that the zero id is never minted. The write service's `SentAtHttpTest` and the Python client check
 (`scripts/ci/python-client/exercise.py`) confirm D-1's `sent_at`: a missing or malformed `Sent-At` is refused,
-and a keyed retry with a fresh one is recognised and appends nothing.
+and a keyed retry with a fresh one is recognised and appends nothing. `LineDecoderTest`, `WriteBodiesTest` and the
+Python client check confirm D-1's state names: 64 code points accepted, astral ones included, and 65 refused on
+both sides. `MissionRowAdditionsTest`, the `mission/step-additions` golden and the Python client check confirm
+that the 27 December additions are accepted on exactly the rows ruled, served as written and read by no
+projection.

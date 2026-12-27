@@ -13,9 +13,12 @@ claim recorded by its annotation, under an Idempotency-Key and with its Sent-At 
 and answers them in the DurabilityAck; the retry under the same key, sent later with a fresh Sent-At, is answered byte
 for byte as the first write and appends nothing (FR-037), a write without Sent-At is refused 400, the key reused for another request is refused IDEMPOTENCY_KEY_REUSED, and an annotation releasing the claim
 sends its members as null, which the client must send, not drop (a null clear). Through the Mission route (#436, FR-004),
-it then writes two typed Mission-level rows (a first NextStepIssued and a FollowUpRecorded pull request) under a key: its
-retry is answered byte for byte and appends nothing, the key reused for other rows is refused, a further unkeyed row is
-appended, and a retired type (MissionNextInvoked) is no row the client builds. It then stops the service. The read probe
+it then writes two typed Mission-level rows (a first NextStepIssued, with its authority and guard outcomes, and a
+FollowUpRecorded pull request) under a key: its retry is answered byte for byte and appends nothing, the key reused for
+other rows is refused, a further unkeyed row (a WPCreated with agent and model beside its actor) is appended, and a
+retired type (MissionNextInvoked) is no row the client builds; the client refuses what the 13.0.0 additions refuse (a
+state name over 64 code points, a guard result of no closed value, a verified authority without its source, agent on a
+step row). It then stops the service. The read probe
 (#434: the read service runs beside the write service on the same root and storage) reads its endpoint file, which has
 the write service's keys and the contract and storage it bound, is refused without the token the client sends from
 that file, checks the handshake and the health, lists the Mission with that row as its latest transition, reads the
@@ -23,7 +26,8 @@ Mission and the work package by their ids alone (#418: no location parameter), f
 history with the members #411 serves and the first attempt's sent_at, paged by its event_id cursor, resumes the event stream
 from an event_id (Q-6: the overview's streamCursor is the last line's event_id, the SSE id of a row its event_id, a byte
 cursor refused 400 invalid_stream_cursor) and from the all-zero ULID, which a Mission with an empty ledger serves as its
-streamCursor and from which the stream serves every row from the start (Q-7), reads the Mission's position and history from its own ledger, and stops the
+streamCursor and from which the stream serves every row from the start (Q-7), reads the Mission's position and history
+from its own ledger, the 13.0.0 additions served as sent, and stops the
 service; every line of that ledger then reads as a StoredMissionRow, keyed and unkeyed, and is written back by the
 client as the same JCS bytes (FR-006, SC-010). Each
 probe also decodes an answer carrying an enum value the client does not know: a WriteRefusal code, an open enum
@@ -62,6 +66,24 @@ UNKNOWN_CODE = "A_CODE_FROM_A_LATER_CONTRACT"
 UNKNOWN_LEDGER = "a_ledger_state_from_a_later_contract"
 UNKNOWN_REASON = "an_anomaly_from_a_later_contract"
 UNKNOWN_READ_CODE = "a_read_code_from_a_later_contract"
+# The 13.0.0 additions of 27 Dec (#436 WP09), which the write probe sends and the status probe reads back as sent: the
+# authority and the guard outcomes of a step transition (#429, #393), and the harness and model beside a lifecycle row's
+# actor (#261).
+STEP_AUTHORITY = {
+    "kind": "operator",
+    "basis": "verified",
+    "source": "https://example.org/authority/operator",
+}
+GUARD_OUTCOMES = [
+    {"guard": "transition-context-complete", "result": "pass", "blocking": True},
+    {
+        "guard": "review-ref",
+        "result": "fail",
+        "blocking": False,
+        "findings": [{"message": "no review reference", "path": "review_ref", "severity": "info"}],
+    },
+]
+PROVENANCE = {"agent": "codex", "model": None}
 
 
 def check(condition: bool, message: str) -> None:
@@ -102,14 +124,14 @@ def stop(endpoint: dict[str, object], protocol: int | None) -> None:
         launch.ServiceApi(api_client).shutdown(spec_kitty_write_protocol=protocol)
 
 
-def claim(mission_id: str, reason: str | None) -> dict[str, object]:
+def claim(mission_id: str, reason: str | None, to_lane: str = "claimed") -> dict[str, object]:
     """The transition the write probe sends: no event_id, which the service mints, and no claim member (FR-038)."""
     return {
         "kind": "transition",
         "mission_id": mission_id,
         "wp_id": "WP01",
         "from_lane": "planned",
-        "to_lane": "claimed",
+        "to_lane": to_lane,
         "at": "2026-11-07T10:00:00+00:00",
         "actor": "python-client-check",
         "force": False,
@@ -229,8 +251,10 @@ def write(endpoint_file: str, mission_id: str) -> None:
         f"write probe: handshake, health, one transition with its definition and its claim annotation, minted"
         f" {ack.event_ids}, its retry under the same Idempotency-Key with a fresh Sent-At answered byte for byte and appended"
         " nothing, a write without Sent-At refused 400, the key reused for another request refused 422, the claim released with null members; Mission rows"
-        f" {mission_ids} written, their keyed retry answered byte for byte, the key reused refused 422, MissionNextInvoked"
-        " no row; shutdown answered; an unknown refusal code is kept as written"
+        f" {mission_ids} written (a step with its authority and guard outcomes, a lifecycle row with agent and model), their"
+        " keyed retry answered byte for byte, the key reused refused 422, MissionNextInvoked no row; a state name over 64"
+        " code points, a guard result of no closed value, a verified authority without its source and agent on a step row"
+        " refused by the client; shutdown answered; an unknown refusal code is kept as written"
     )
 
 
@@ -288,6 +312,8 @@ def mission_rows(client, api_client, mission_id: str) -> list[str]:
             "actor": ACTOR,
             "from_step": None,
             "event": "next",
+            "authority": STEP_AUTHORITY,
+            "guard_outcomes": GUARD_OUTCOMES,
         },
     )
     follow_up = mission_row(
@@ -335,7 +361,15 @@ def mission_rows(client, api_client, mission_id: str) -> list[str]:
             WriteRefusal.from_json(refused.body).code == "IDEMPOTENCY_KEY_REUSED",
             f"the Mission refusal reads {refused.body}",
         )
-    unkeyed = missions.record_mission_rows(mission_id, WRITE_PROTOCOL, RETRY_SENT_AT, other)
+    # The unkeyed row is a lifecycle row naming its harness and, as unknown, no model (#261): null is sent, not dropped.
+    created = MissionRowsRequest.from_dict(
+        {"rows": [work_package_created(mission_id)], "context": {"actor": "python-client-check"}}
+    )
+    check(
+        created.to_dict()["rows"] == [work_package_created(mission_id)],
+        f"the client changed the lifecycle row it sends: {created.to_dict()['rows']}",
+    )
+    unkeyed = missions.record_mission_rows(mission_id, WRITE_PROTOCOL, RETRY_SENT_AT, created)
     check(
         len(unkeyed.event_ids) == 1 and unkeyed.event_ids[0] > ids[1],
         f"the unkeyed row was acknowledged as {unkeyed.event_ids}",
@@ -347,10 +381,74 @@ def mission_rows(client, api_client, mission_id: str) -> list[str]:
     except ValueError:
         pass
     mission_tolerance(mission_id)
+    additions_refused(mission_id)
     return ids + unkeyed.event_ids
 
 
 UNKNOWN_MEMBER = "a_member_no_contract_declares"
+
+
+def work_package_created(mission_id: str) -> dict[str, object]:
+    """A WPCreated row with agent and model beside its actor (#261)."""
+    return mission_row(
+        mission_id,
+        "WPCreated",
+        {
+            "mission_slug": "python-client-check",
+            "wp_id": "WP02",
+            "wp_title": "Second package",
+            "depends_on": [],
+            "actor": "python-client-check",
+            **PROVENANCE,
+        },
+    )
+
+
+def additions_refused(mission_id: str) -> None:
+    """The client refuses what the 13.0.0 additions refuse: a state name over 64 code points (#386), a guard result of no
+    closed value (#393), a verified authority without its source (#429), agent on a row with no actor handle (#261)."""
+    from openkitty_events_mission_write_client.models.mission_row import MissionRow
+    from openkitty_events_mission_write_client.models.transition_unit_request import (
+        TransitionUnitRequest,
+    )
+
+    longest = "\U0001f600" * 64
+    accepted = TransitionUnitRequest.from_dict({"transition": claim(mission_id, None, longest)})
+    check(
+        accepted.to_dict()["transition"]["to_lane"] == longest,
+        "a state name of 64 code points was not kept",
+    )
+    try:
+        TransitionUnitRequest.from_dict({"transition": claim(mission_id, None, longest + "s")})
+        check(False, "the client built a transition to a state name of 65 code points")
+    except ValueError:
+        pass
+    issued = mission_row(
+        mission_id,
+        "NextStepIssued",
+        {
+            "run_id": "run-1",
+            "step_id": "assess",
+            "agent_id": "python-client-check",
+            "actor": ACTOR,
+            "from_step": None,
+            "event": "next",
+        },
+    )
+    for name, value in (
+        ("guard_outcomes", [{"guard": "g", "result": "passed"}]),
+        ("authority", {"kind": "operator", "basis": "verified"}),
+    ):
+        try:
+            MissionRow.from_dict({**issued, "payload": {**issued["payload"], name: value}})
+            check(False, f"the client built a NextStepIssued with the {name} {value}")
+        except ValueError:
+            pass
+    try:
+        MissionRow.from_dict({**issued, "payload": {**issued["payload"], "agent": "codex"}})
+        check(False, "the client built a NextStepIssued with agent")
+    except ValueError:
+        pass
 
 
 def mission_tolerance(mission_id: str) -> None:
@@ -644,6 +742,23 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
     served = [item.event_id for item in mission_history.rows]
     check(len(served) == 3, f"the Mission's history holds {served}")
     stored_round_trip(os.path.join(storage_dir, mission_id, "mission.events.jsonl"), served)
+    # The 13.0.0 additions (#436 WP09) are served as the write probe sent them: the step's authority and guard outcomes
+    # (#429, #393) and the lifecycle row's agent and model, the unknown model as null (#261).
+    payloads = {
+        item.row.to_dict()["event_type"]: item.row.to_dict()["payload"]
+        for item in mission_history.rows
+    }
+    issued = payloads.get("NextStepIssued", {})
+    check(
+        issued.get("authority") == STEP_AUTHORITY
+        and issued.get("guard_outcomes") == GUARD_OUTCOMES,
+        f"the NextStepIssued is served as {issued}",
+    )
+    created = payloads.get("WPCreated", {})
+    check(
+        {name: created.get(name, "absent") for name in PROVENANCE} == PROVENANCE,
+        f"the WPCreated is served as {created}",
+    )
     print(
         f"status probe: the endpoint has both services' keys, a call without the token is refused 401, handshake and"
         f" health; Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
@@ -653,7 +768,8 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         " the next line with its event_id as the SSE id, a byte cursor refused 400 invalid_stream_cursor;"
         " an empty ledger's streamCursor is the all-zero ULID, from which the stream serves the first row;"
         " the Mission's position and history read from its own ledger, whose stored rows round-trip through"
-        " StoredMissionRow; an unknown ledger state and an unknown member of a closed form are refused, an unknown"
+        " StoredMissionRow, a step's authority and guard outcomes and a lifecycle row's agent and model served as sent;"
+        " an unknown ledger state and an unknown member of a closed form are refused, an unknown"
         " anomaly reason and read refusal code are kept; shutdown answered"
     )
 

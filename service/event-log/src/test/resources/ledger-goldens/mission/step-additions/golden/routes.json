@@ -1,0 +1,375 @@
+{
+  "/missions" : {
+    "status" : 200,
+    "body" : {
+      "items" : [ {
+        "conflicts" : [ ],
+        "lastTransition" : {
+          "actor" : "claude",
+          "at" : "2026-09-01T10:01:00+00:00",
+          "definition" : {
+            "definition_ref" : "kitty-specs/fixture/mission-type/",
+            "lifecycle_id" : "fixture-lanes",
+            "revision" : "sha256:0f1e"
+          },
+          "eventId" : "01K00000000000000000000030",
+          "executionMode" : null,
+          "force" : false,
+          "reason" : null,
+          "reasonSource" : null,
+          "reviewRef" : null,
+          "wpId" : "WP01"
+        },
+        "ledger" : "read",
+        "mid8" : "01K00000",
+        "missionId" : "01K00000000000000000000014",
+        "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
+        "missionPosition" : {
+          "at" : "2026-09-01T10:15:00+00:00",
+          "event" : "next",
+          "eventId" : "01K00000000000000000000035",
+          "state" : "ended",
+          "step" : "specify"
+        },
+        "missionPositionConflicts" : [ ],
+        "stateCounts" : {
+          "planned" : 1
+        },
+        "streamCursor" : "01K00000000000000000000030",
+        "transitionCount" : 1,
+        "unparseableLines" : null,
+        "workPackages" : null,
+        "wpTotal" : 1
+      } ],
+      "pageInfo" : {
+        "hasNextPage" : false,
+        "nextPageCursor" : null,
+        "pageSize" : 50
+      }
+    }
+  },
+  "/missions/01K00000000000000000000014" : {
+    "status" : 200,
+    "body" : {
+      "conflicts" : [ ],
+      "lastTransition" : {
+        "actor" : "claude",
+        "at" : "2026-09-01T10:01:00+00:00",
+        "definition" : {
+          "definition_ref" : "kitty-specs/fixture/mission-type/",
+          "lifecycle_id" : "fixture-lanes",
+          "revision" : "sha256:0f1e"
+        },
+        "eventId" : "01K00000000000000000000030",
+        "executionMode" : null,
+        "force" : false,
+        "reason" : null,
+        "reasonSource" : null,
+        "reviewRef" : null,
+        "wpId" : "WP01"
+      },
+      "ledger" : "read",
+      "mid8" : "01K00000",
+      "missionId" : "01K00000000000000000000014",
+      "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
+      "missionPosition" : {
+        "at" : "2026-09-01T10:15:00+00:00",
+        "event" : "next",
+        "eventId" : "01K00000000000000000000035",
+        "state" : "ended",
+        "step" : "specify"
+      },
+      "missionPositionConflicts" : [ ],
+      "stateCounts" : {
+        "planned" : 1
+      },
+      "streamCursor" : "01K00000000000000000000030",
+      "transitionCount" : 1,
+      "unparseableLines" : null,
+      "workPackages" : [ {
+        "anomalyCount" : 0,
+        "conflicts" : [ ],
+        "factCount" : 0,
+        "forceCount" : 0,
+        "lastTransition" : {
+          "actor" : "claude",
+          "at" : "2026-09-01T10:01:00+00:00",
+          "definition" : {
+            "definition_ref" : "kitty-specs/fixture/mission-type/",
+            "lifecycle_id" : "fixture-lanes",
+            "revision" : "sha256:0f1e"
+          },
+          "eventId" : "01K00000000000000000000030",
+          "executionMode" : null,
+          "force" : false,
+          "reason" : null,
+          "reasonSource" : null,
+          "reviewRef" : null,
+          "wpId" : "WP01"
+        },
+        "review" : null,
+        "reviewResult" : null,
+        "slots" : {
+          "agent" : null,
+          "agentProfile" : null,
+          "agentProfileVersion" : null,
+          "assignee" : null,
+          "implementer" : null,
+          "model" : null,
+          "provider" : null,
+          "role" : null,
+          "shellPid" : null,
+          "shellPidCreatedAt" : null
+        },
+        "state" : "planned",
+        "subtasks" : { },
+        "wpId" : "WP01"
+      } ],
+      "wpTotal" : 1
+    }
+  },
+  "/missions/01K00000000000000000000014/work-packages/history?limit=500" : {
+    "status" : 200,
+    "body" : {
+      "anomalies" : [ ],
+      "missionId" : "01K00000000000000000000014",
+      "next" : null,
+      "rows" : [ {
+        "event_id" : "01K00000000000000000000030",
+        "row" : {
+          "actor" : "claude",
+          "at" : "2026-09-01T10:01:00+00:00",
+          "definition" : {
+            "definition_ref" : "kitty-specs/fixture/mission-type/",
+            "lifecycle_id" : "fixture-lanes",
+            "revision" : "sha256:0f1e"
+          },
+          "force" : false,
+          "from_lane" : null,
+          "kind" : "transition",
+          "mission_id" : "01K00000000000000000000014",
+          "to_lane" : "planned",
+          "wp_id" : "WP01"
+        },
+        "sent_at" : "2026-09-01T10:00:01+00:00"
+      } ]
+    }
+  },
+  "/missions/01K00000000000000000000014/history?limit=500" : {
+    "status" : 200,
+    "body" : {
+      "anomalies" : [ ],
+      "missionId" : "01K00000000000000000000014",
+      "next" : null,
+      "rows" : [ {
+        "event_id" : "01K00000000000000000000031",
+        "row" : {
+          "at" : "2026-09-01T10:11:00+00:00",
+          "definition" : {
+            "definition_ref" : "evidence-review",
+            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+          },
+          "event_type" : "MissionCreated",
+          "mission_id" : "01K00000000000000000000014",
+          "payload" : {
+            "actor" : "claude",
+            "agent" : "codex",
+            "created_at" : "2026-01-01T00:00:00+00:00",
+            "friendly_name" : "Step additions",
+            "mission_number" : null,
+            "mission_slug" : "042-step-additions",
+            "mission_type" : "software-dev",
+            "model" : "example-model-2",
+            "purpose_context" : "Rows carrying the 13.0.0 additions.",
+            "purpose_tldr" : "Serve them as written.",
+            "target_branch" : "main",
+            "wp_count" : 1
+          }
+        },
+        "sent_at" : "2026-09-01T10:00:01+00:00"
+      }, {
+        "event_id" : "01K00000000000000000000032",
+        "row" : {
+          "at" : "2026-09-01T10:12:00+00:00",
+          "definition" : {
+            "definition_ref" : "evidence-review",
+            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+          },
+          "event_type" : "SpecifyStarted",
+          "mission_id" : "01K00000000000000000000014",
+          "payload" : {
+            "actor" : "spec-kitty agent mission setup-plan",
+            "agent" : "claude",
+            "artifact_path" : "kitty-specs/042-step-additions/spec.md",
+            "at" : "2026-09-01T10:12:00Z",
+            "mission_number" : null,
+            "mission_slug" : "042-step-additions",
+            "model" : null
+          }
+        },
+        "sent_at" : "2026-09-01T10:00:01+00:00"
+      }, {
+        "event_id" : "01K00000000000000000000033",
+        "row" : {
+          "at" : "2026-09-01T10:13:00+00:00",
+          "definition" : {
+            "definition_ref" : "evidence-review",
+            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+          },
+          "event_type" : "NextStepIssued",
+          "mission_id" : "01K00000000000000000000014",
+          "payload" : {
+            "actor" : {
+              "actor_id" : "agent-1",
+              "actor_type" : "llm",
+              "display_name" : "Agent 1",
+              "model" : null,
+              "provider" : null,
+              "tool" : null
+            },
+            "agent_id" : "agent-1",
+            "authority" : {
+              "basis" : "verified",
+              "kind" : "operator",
+              "source" : "https://github.com/open-kitty/spec-kitty-events/issues/429"
+            },
+            "event" : "next",
+            "from_step" : null,
+            "guard_outcomes" : [ {
+              "blocking" : true,
+              "guard" : "transition-context-complete",
+              "result" : "pass"
+            }, {
+              "blocking" : false,
+              "findings" : [ {
+                "message" : "no review reference on a step transition"
+              } ],
+              "guard" : "review-ref",
+              "result" : "fail"
+            } ],
+            "mission_slug" : null,
+            "run_id" : "01J0000000000000000000RUN1",
+            "step_id" : "specify"
+          }
+        },
+        "sent_at" : "2026-09-01T10:00:01+00:00"
+      }, {
+        "event_id" : "01K00000000000000000000034",
+        "row" : {
+          "at" : "2026-09-01T10:14:00+00:00",
+          "definition" : {
+            "definition_ref" : "evidence-review",
+            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+          },
+          "event_type" : "NextStepAutoCompleted",
+          "mission_id" : "01K00000000000000000000014",
+          "payload" : {
+            "actor" : {
+              "actor_id" : "agent-1",
+              "actor_type" : "llm",
+              "display_name" : "Agent 1",
+              "model" : null,
+              "provider" : null,
+              "tool" : null
+            },
+            "agent_id" : "agent-1",
+            "authority" : {
+              "basis" : "asserted",
+              "kind" : "implementer"
+            },
+            "mission_slug" : null,
+            "result" : "success",
+            "run_id" : "01J0000000000000000000RUN1",
+            "step_id" : "specify"
+          }
+        },
+        "sent_at" : "2026-09-01T10:00:01+00:00"
+      }, {
+        "event_id" : "01K00000000000000000000035",
+        "row" : {
+          "at" : "2026-09-01T10:15:00+00:00",
+          "definition" : {
+            "definition_ref" : "evidence-review",
+            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+          },
+          "event_type" : "MissionRunCompleted",
+          "mission_id" : "01K00000000000000000000014",
+          "payload" : {
+            "actor" : {
+              "actor_id" : "agent-1",
+              "actor_type" : "llm",
+              "display_name" : "Agent 1",
+              "model" : null,
+              "provider" : null,
+              "tool" : null
+            },
+            "authority" : {
+              "basis" : "asserted",
+              "kind" : "operator"
+            },
+            "event" : "next",
+            "from_step" : "specify",
+            "guard_outcomes" : [ {
+              "blocking" : false,
+              "findings" : [ {
+                "message" : "the actor was not named",
+                "path" : "actor",
+                "severity" : "warning"
+              } ],
+              "guard" : "transition-context-complete",
+              "result" : "indeterminate"
+            } ],
+            "mission_slug" : null,
+            "mission_type" : "software-dev",
+            "run_id" : "01J0000000000000000000RUN1"
+          }
+        },
+        "sent_at" : "2026-09-01T10:00:01+00:00"
+      } ]
+    }
+  },
+  "/missions/01K00000000000000000000014/work-packages/WP01" : {
+    "status" : 200,
+    "body" : {
+      "anomalyCount" : 0,
+      "conflicts" : [ ],
+      "factCount" : 0,
+      "forceCount" : 0,
+      "lastTransition" : {
+        "actor" : "claude",
+        "at" : "2026-09-01T10:01:00+00:00",
+        "definition" : {
+          "definition_ref" : "kitty-specs/fixture/mission-type/",
+          "lifecycle_id" : "fixture-lanes",
+          "revision" : "sha256:0f1e"
+        },
+        "eventId" : "01K00000000000000000000030",
+        "executionMode" : null,
+        "force" : false,
+        "reason" : null,
+        "reasonSource" : null,
+        "reviewRef" : null,
+        "wpId" : "WP01"
+      },
+      "review" : null,
+      "reviewResult" : null,
+      "slots" : {
+        "agent" : null,
+        "agentProfile" : null,
+        "agentProfileVersion" : null,
+        "assignee" : null,
+        "implementer" : null,
+        "model" : null,
+        "provider" : null,
+        "role" : null,
+        "shellPid" : null,
+        "shellPidCreatedAt" : null
+      },
+      "state" : "planned",
+      "subtasks" : { },
+      "wpId" : "WP01"
+    }
+  }
+}
