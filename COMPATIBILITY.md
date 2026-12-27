@@ -260,7 +260,9 @@ checks, `REVIEW_NOT_INDEPENDENT` and `IMPLEMENTATION_MISSING`, until definitions
 
 The sections from here down to `12.0.0` record what the Python package changed on `main` on its way to 13.0.0,
 before the cut retired it. No package release carried them. They are kept as history, and the section above
-supersedes them wherever they differ.
+supersedes them wherever they differ. Where one of them says that Core keeps, owns or takes over a rule Events
+dropped (forcing rejections, approval or verdict handling, lifecycle rules), it described Core's code at the time; it
+does not commission Core to keep or reproduce that rule (see "Retired mechanisms are not moved to Core" above).
 
 ## `13.0.0` — Events records, Core decides: every status row carries `definition`, and Events 12 logs are refused (breaking)
 
