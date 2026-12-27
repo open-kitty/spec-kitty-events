@@ -5,6 +5,15 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### `authority` on the step rows (#429, #436 WP09, Q-11)
+
+**Added.** `NextStepIssued`, `NextStepAutoCompleted` and `MissionRunCompleted` take an optional payload member
+`authority`, the `AuthorityRecord` a work-package transition carries (Charter ADR-0097 decision 5): `{kind,
+basis: asserted}` or `{kind, basis: verified, source}`, closed, `source` a URI and present exactly when the basis
+is `verified`. Absent when the step declares no authority; never `null`. Events records and serves it as written,
+judges none of it, and no projection (the Mission position included) reads it. #429's work-package half shipped
+earlier in this release on `TransitionRow` and `AnnotationRow`.
+
 ### `agent` and `model` beside `actor` on the Mission lifecycle rows (#261, #436 WP09, Q-8)
 
 **Added.** The 13 Mission-level rows whose payload carries the handle `actor` (`MissionCreated`, `MissionStarted`,

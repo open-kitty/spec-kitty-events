@@ -46,6 +46,31 @@ class MissionRowAdditionsTest {
         "TasksCompleted", "WPCreated");
   }
 
+  /**
+   * #429 (Q-11): the optional {@code authority} record of a work-package transition goes on the step rows Core writes it on
+   * (NextStepIssued, NextStepAutoCompleted, MissionRunCompleted), in its two closed forms, and on no other row.
+   */
+  @Test
+  void anAuthorityRecordGoesOnTheThreeStepRowsInItsTwoClosedForms() throws IOException {
+    JsonNode asserted = JSON.readTree("{\"kind\":\"implementer\",\"basis\":\"asserted\"}");
+    JsonNode verified = JSON.readTree("{\"kind\":\"operator\",\"basis\":\"verified\",\"source\":\"https://example.org/authority\"}");
+    Set<String> accepting = new TreeSet<>();
+    for (String type : MissionPosition.LEDGER_TYPES) {
+      JsonNode row = example(type);
+      if (!accepts(withPayload(row, "authority", asserted))) continue;
+      accepting.add(type);
+      assertThat(accepts(withPayload(row, "authority", verified))).as(type + ": verified, with its source").isTrue();
+      assertThat(accepts(withPayload(row, "authority", JSON.readTree("{\"kind\":\"operator\",\"basis\":\"verified\"}"))))
+          .as(type + ": verified without a source").isFalse();
+      assertThat(accepts(withPayload(row, "authority", JSON.readTree("{\"kind\":\"operator\",\"basis\":\"asserted\",\"source\":\"https://x\"}"))))
+          .as(type + ": asserted with a source").isFalse();
+      assertThat(accepts(withPayload(row, "authority", JSON.readTree("{\"kind\":\"operator\",\"basis\":\"delegated\"}"))))
+          .as(type + ": a basis of no closed form").isFalse();
+      assertThat(accepts(withPayload(row, "authority", null))).as(type + ": null is no record").isFalse();
+    }
+    assertThat(accepting).containsExactlyInAnyOrder("NextStepIssued", "NextStepAutoCompleted", "MissionRunCompleted");
+  }
+
   private boolean accepts(JsonNode row) {
     ObjectNode body = JSON.createObjectNode();
     body.putArray("rows").add(row);
