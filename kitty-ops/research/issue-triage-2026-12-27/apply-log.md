@@ -157,3 +157,48 @@ Comments carrying the wrong ID: #151 (8120503771), #171 (8120504777), #203 (8120
 #253 (8120507685), #356 (8120508646), #370 (8120509683), #386 (8120510652), #409 (8120511663), #433 (8120512698).
 
 **Correction applied** on the Operator's "Correct the comments" (relayed). In each of the ten comments, `Op 01MAVQXDGDT4TQK1NWKAWT1RYN` is replaced by "done outside a governed Op; see the apply log", linked to this file. Nothing else in the comments changed. No comment still carries the wrong ID.
+
+# Fourth write: after #443 landed (merge `f141778e`, 21:03Z), 27 Dec 2026
+
+Op `01MAWNAV8T16KYBPQD32WC0V4Y` (planner-priti), on the dispatcher's relay of the Operator's instruction. Everything
+was re-checked against `main` at `f141778`.
+
+## Already disposed of by another session on this account (21:03–21:07Z), so not touched here
+
+Each closing comment cites an Operator ruling of 27 Dec.
+
+| Issue | Disposition |
+|---|---|
+| #163, #166, #167 | closed as not planned (ADR-0011, C-008) |
+| #72 | closed as not planned (diary retired; ordering by service-minted `event_id`, ADR-0012) |
+| #316 | closed as completed (the F7 per-slot fold) |
+| #413 | kept open as a post-13.0.0 simplification |
+
+## Applied
+
+- **#413:** narrowed to what landed. The body has a "Scope narrowed" section on top and keeps the original
+  description; a comment was added.
+  - Done: the stock enum check is kept (`contracts/build.gradle:108`).
+  - Still in scope: the model view and the two changed generator templates (`:100-160`), and the 376-line wheel
+    packer.
+  - **Slip, disclosed:** the scratchpad had been cleared, so the first edit posted the comment while the body was
+    still unchanged. The body was fixed about a minute later, and comment and body now agree.
+- **#392 and #406:** asked through AskUserQuestion, and closed as completed on the Operator's answer, each with
+  per-item evidence.
+  - In #392, items 1, 2, 3 and 5 are met. Item 4's `_checks_out_core` gap (`tests/test_service_workflows.py:300`)
+    is accepted.
+  - In #406, items 1–8 are met or moot. Item 9's unlinked ADR-0002:112 reference and the unchecked transcript
+    strings are accepted as historical cleanup.
+
+## The Refs items closed by #443 at merge: each residual is met on `main`
+
+| Issue | Evidence on `main` at `f141778` |
+|---|---|
+| #165 | the Retrospective rows are in the Mission row's `oneOf` (`contracts/mission-write/schemas/MissionRow.yaml:47-48`) |
+| #169 | the native replay set requests `/api/v1/missions/{id}` and `/missions/{id}/work-packages/WP01` (`service/src/test/resources/nativesmoke/requests.json`) |
+| #180 | `scripts/check_version_not_amended.py` is gone |
+| #365 | no dossier page and no `python-package.md` under `docs/` |
+| #376 | the ledger goldens (`service/event-log/src/test/resources/ledger-goldens/`) name no exception class |
+| #384 | the listing marks a ledger `unparseable` per Mission (`contracts/mission-status/examples/MissionOverviewPage.first.yaml:4`; `MissionRoutesTest.java:58-72`) |
+
+Op records: branch `op/triage-post-443-2026-12-27` (`8d9d4b9`).
