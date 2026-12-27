@@ -2,7 +2,7 @@
 title: 'ADR-0011: Events 13.0.0 is a full cut to Java services with authoritative OpenAPI contracts; the Python Events domain package is retired'
 description: 'Accepted: Java services are the sole Events implementation; OpenAPI contracts are authoritative; consumers use generated clients; the Python domain package retires in 13.0.0.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -17,7 +17,12 @@ related:
 
 # ADR-0011: Events 13.0.0 is a full cut to Java services with authoritative OpenAPI contracts; the Python Events domain package is retired
 
-**Status:** Accepted. The decision is made, and the work that carries it out is in progress (see Open points).
+**Status:** Accepted; carried out by #436. WP05 of its Mission (27 December 2026) deleted the Python
+Events domain package (`src/spec_kitty_events/`), its tests and generators, the upcasters, the Java binding
+(`java/`) and the packaged conformance gate, re-homed the CloudEvents registry to `contracts/cloudevents/`
+([ADR-0001](./0001-cloudevents-envelope.md), amended 2026-12-27) and amended the charter (Language Bindings,
+Package Boundary, Policy Summary). `pyproject.toml` describes development tooling only. The release line that
+carries 13.0.0 is #436's WP07; the Open points below record what was open when the decision was taken.
 
 **Date:** 2026-12-26
 

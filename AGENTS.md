@@ -1,15 +1,15 @@
 # Agent Guide: open-kitty/spec-kitty-events
 
-This repo is `open-kitty/spec-kitty-events` (formerly `spec-kitty/spec-kitty-events`), the only development line for the package.
-A former fork of this package is fully merged here and archived read-only; its issue and PR
-numbers cited in the changelog history, docs and docstrings still refer to that archive. The repo
-also hosts the events-domain Java services
-(`service/` and `contracts/`, from cutover), released on a `service-v*` line separate
-from the package `v*` line ([ADR-0002](./docs/adr/0002-events-domain-owns-its-services.md)).
+This repo is `open-kitty/spec-kitty-events` (formerly `spec-kitty/spec-kitty-events`), the only development line of
+the Events domain: the events-domain Java services (`service/`), their OpenAPI contracts (`contracts/`, with the
+CloudEvents convention in `contracts/cloudevents/`) and the Python clients generated from them
+([ADR-0002](./docs/adr/0002-events-domain-owns-its-services.md)). The Python Events domain package, the upcasters
+and the Java binding (`java/`) retired in 13.0.0 ([ADR-0011](./docs/adr/0011-events-becomes-java-only.md), #436); the
+Python left here is development tooling. A former fork of the package is fully merged here and archived read-only;
+its issue and PR numbers cited in the changelog history, docs and docstrings still refer to that archive.
 There is no branch ladder here: **`main` IS the integration branch** — every PR targets `main`,
 nothing deploys on merge except the docs site (`docs-site.yml` publishes GitHub Pages on
 a push to `main` that touches `docs/**`, `site/**`, `contracts/**`,
-`src/spec_kitty_events/schemas/**`, `src/spec_kitty_events/producer_contract/**`,
 `scripts/schema_pages.py`, `scripts/schema_pages_map.json`, `scripts/docs/requirements.txt`,
 `scripts/docs_index.py` or the workflow itself; changelog fragments never count), and nothing on GitHub enforces
 anything beyond the operator's ruleset on `main`: required checks only (`acceptance`,
@@ -20,21 +20,21 @@ check, and with it the fork-PR harness re-run of #95, was retired on 2026-12-15:
 repository stays outside open-kitty
 ([contributing guide](./docs/guides/contributing.md#pull-requests-from-forks)). The deterministic CI suite is
 `.github/workflows/ci.yml` (`make test-full` on a GitHub-hosted runner, #341); the other workflows run the
-acceptance check (`acceptance.yml`)
-and the daily read-only release-protection audit
-(`release-protection-audit.yml`), build and deploy the docs site, and
-publish the package as a GitHub release on `v*` tags (`publish-release.yml`; no longer
-to PyPI, #339). `service.yml` runs the Gradle build (`./gradlew verifyAll`: the Java
-binding with its Cucumber-JVM `@jvm` scenarios, the services under `service/` and the contracts)
-on `main` pushes that touch the Java, Gradle, service, contract, producer-contract or
+acceptance check (`acceptance.yml`: the scenario contract, the Cucumber-JVM `@jvm` scenarios through Gradle and the
+tooling tests) and the daily read-only release-protection audit
+(`release-protection-audit.yml`), and build and deploy the docs site. No workflow publishes a Python package
+(`publish-release.yml` retired with the package, #436; never to PyPI since #339). `service.yml` runs the Gradle build
+(`./gradlew verifyAll`: the services under `service/`, the contracts with the CloudEvents registry check, and the
+`@jvm` scenarios) on `main` pushes that touch the Java, Gradle, service, contract or
 `tests/scenarios/` paths, and on every pull request, where its `detect` job
 skips the build unless the change touches those paths; through the same workflow,
 `service-release.yml` (`service-v*` tags) builds, attests and publishes the service releases
 ([ADR-0003](./docs/adr/0003-gradle-build-and-service-release-line.md)).
 The binding process is the rules below, together with the project charter
-(`.kittify/charter/charter.md`), whose programme exception (`.kittify/charter/charter.md:70`) is
-superseded by [`contracts/versioning-and-compatibility.md`](./contracts/versioning-and-compatibility.md)
-(operator ruling of 2026-10-19). Where a question turns on something they do not carry, ask a
+(`.kittify/charter/charter.md`) and
+[`contracts/versioning-and-compatibility.md`](./contracts/versioning-and-compatibility.md), which superseded the
+charter's former programme exception (operator ruling of 2026-10-19; the exception left the charter with the package,
+#436). Where a question turns on something they do not carry, ask a
 maintainer rather than infer it.
 
 - Cut a branch from `main` (for example `issue-<n>-<slug>`) and open a PR targeting `main`. A PR
@@ -44,8 +44,8 @@ maintainer rather than infer it.
   commands, their results, and what they leave unverified (#326). Do **not**
   run a whole-repo suite before opening the PR — that is ci.yml's `suite` job (`make test-full`).
 - Record the change as a fragment in the folder of the line it ships on:
-  `docs/changelog/unreleased/<issue>-<slug>.md` for the package (`v*`: `src/`, schemas, fixtures,
-  `java/`), `docs/changelog/unreleased-service/<issue>-<slug>.md` for the services (`service-v*`:
+  `docs/changelog/unreleased/<issue>-<slug>.md` for the package line (`v*`; the package retired in 13.0.0, #436),
+  `docs/changelog/unreleased-service/<issue>-<slug>.md` for the services (`service-v*`:
   `service/`, `contracts/`, the service release); a change on both lines adds one to each. Never add
   entries to `[Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md` by hand — only the release
   PR's `scripts/changelog.py collect` (`--version` or `--service-version`) writes their subsections
@@ -82,7 +82,8 @@ under `packs/foundation/procedures/`.
 
 Binding by operator instruction of 2026-12-08 (#326). Where other guidance in this repository
 conflicts with it, the directive wins. These stay in force regardless: the required checks,
-the conformance gate, and the release gates and protections. The foundation pack is getting the
+the conformance gate (the packaged gate retired with the package by the charter amendment of 2026-12-27, #436; the
+contract tools and the services' conformance tests remain), and the release gates and protections. The foundation pack is getting the
 directive's authoritative text. Once it lands there, this section shrinks to a pointer. Until
 then, the text is held here verbatim:
 
@@ -127,18 +128,18 @@ then, the text is held here verbatim:
 
 | Purpose | Command |
 |---|---|
-| Implementer blast-radius baseline | `make test-fast` |
-| Whole suite with coverage — ci.yml's `suite` runs it | `make test-full` |
-| Packaged conformance gate — every PR | `uv run pytest --pyargs spec_kitty_events.conformance` |
+| Implementer blast-radius baseline (the tooling tests) | `make test-fast` |
+| Whole suite — ci.yml's `suite` runs it | `make test-full` |
+| Contract tools on the contracts, e.g. the CloudEvents registry check | `uv run --frozen python contracts/tools/cloudevents_check.py --root contracts` |
 | Lint (whole repo, part of "Tests run") | `ruff check . && ruff format --check .` |
 | Changelog fragments of both lines well formed, neither `[Unreleased]` hand-edited (both in `make lint`) | `uv run python scripts/changelog.py check && uv run python scripts/changelog.py guard` |
-| Java build and tests, every Gradle module (binding, services, contracts), with the contract bundle — part of `make test-full` | `make test-gradle` |
+| Java build and tests, every Gradle module (services, contracts, `@jvm` scenarios), with the contract bundle — part of `make test-full` | `make test-gradle` |
 | The same by hand: export `CONTRACT_BUNDLE` and `CONTRACT_BUNDLE_SHA256` first ([runbook §5](./docs/guides/service-cutover-runbook.md#5-verification)) | `./gradlew verifyAll` |
-| Java binding check alone, through the JDK 25 helper | `make test-java` |
+| The `@jvm` BDD scenarios alone (what `acceptance` runs) | `./gradlew scenarios` |
 | Docs frontmatter and source links (the doc-toolkit `site/package.json` pins, natively excluding the changelog fragments) | `cd site && npm run validate` |
 
-The conformance gate is the packaged contract other repos consume; the in-repo suite does
-not collect it, so run it explicitly on every PR.
+The packaged conformance gate (`pytest --pyargs` over the package's conformance module) retired with the Python
+package in 13.0.0 (#436); there is no Python package to test or type-check.
 
 ## Documentation
 
