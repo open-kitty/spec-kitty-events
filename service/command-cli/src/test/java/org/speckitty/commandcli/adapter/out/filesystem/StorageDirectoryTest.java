@@ -79,14 +79,15 @@ class StorageDirectoryTest {
 
   @Test
   void anExistingIgnoreFileIsLeftAsItIs() throws Exception {
-    Path storage = Files.createDirectory(root.resolve("kitty-events"));
+    Path real = root.toRealPath(); // the synced directory is the real path, which on Windows may spell the temporary root differently (8.3)
+    Path storage = Files.createDirectory(real.resolve("kitty-events"));
     Files.writeString(storage.resolve(".gitignore"), "mine\n");
     List<Path> synced = new ArrayList<>();
 
     StorageDirectory.prepare(storage, synced::add);
 
     assertThat(storage.resolve(".gitignore")).hasContent("mine");
-    assertThat(synced).containsExactly(storage, root);
+    assertThat(synced).containsExactly(storage, real);
   }
 
   /** The ignore file keeps lock and quarantine files out of commits and nothing else: git itself answers which paths it ignores. */
@@ -124,8 +125,11 @@ class StorageDirectoryTest {
   }
 
   /**
-   * {@code <link>/.} and {@code <link>/sub/..} name a link's target through a last segment that is no link itself: the real path is checked
-   * against the parent's, so the link is refused and nothing is written through it (the command line refuses such paths before this).
+   * {@code <link>/.} and {@code <link>/sub/..} reach a link through a dot segment, and the link is refused with nothing written through it
+   * (the command line refuses such paths before this). Which check refuses it depends on the platform's path semantics, and both reasons
+   * are true: on POSIX the dot segments are resolved through the link, so the last segment is no link itself and the real path, checked
+   * against the parent's, is "not where its path names it"; on Windows the dot segments are removed from the path before it reaches the
+   * file system, so the path names the link itself, which "is a symbolic link" and is refused before anything is created.
    */
   @Test
   void aPathThatReachesALinkThroughADotSegmentIsRefusedAndNothingIsWrittenThroughIt() throws Exception {
@@ -140,7 +144,7 @@ class StorageDirectoryTest {
 
     for (Path through : List.of(link.resolve("."), link.resolve("sub").resolve(".."))) {
       assertThatThrownBy(() -> StorageDirectory.prepare(through, directory -> {})).as(through.toString())
-          .isInstanceOf(StateDirectoryRefused.class).hasMessageContaining("not where its path names it");
+          .isInstanceOf(StateDirectoryRefused.class).message().containsAnyOf("not where its path names it", "is a symbolic link");
     }
     try (var written = Files.list(elsewhere)) {
       assertThat(written).extracting(path -> path.getFileName().toString()).containsExactly("sub");
