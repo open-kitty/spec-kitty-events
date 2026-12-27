@@ -640,6 +640,29 @@ class MissionRowsIntegrationTest {
   }
 
   /**
+   * A number whose exponent lies outside int range ({@code 1e2147483648}) is no number the exact reader holds: on a request it is a
+   * malformed body (400), never a fault (500), and a ledger line holding one is unparseable (409 LEDGER_UNPARSEABLE), never a fault.
+   */
+  @Test
+  void aNumberOutsideTheReadersRangeIsMalformedOnWriteAndUnparseableOnTheLedger() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      rig.replaceMission(WriteRig.MISSION, null);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.created())), 1);
+      byte[] before = Files.readAllBytes(rig.missionLedger());
+      String resolved = MissionRows.row("DecisionPointResolved");
+      for (String number : List.of("1e2147483648", "0.1e-99999999999")) {
+        assertRefusal(rig.post("mission-rows",
+            MissionRows.body(resolved.replace("\"participant_id\":\"claude\"", "\"participant_id\":\"claude\",\"weight\":" + number))),
+            400, "REQUEST_MALFORMED", null);
+        assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(before);
+      }
+      Files.writeString(rig.missionLedger(), Files.readString(rig.missionLedger())
+          + "{\"event_id\":\"01MZZZZZZZZZZZZZZZZZZZZZZZ\",\"row\":{\"n\":1e2147483648},\"sent_at\":\"2026-12-27T10:00:00+00:00\"}\n");
+      assertRefusal(rig.post("mission-rows", MissionRows.body(MissionRows.runStarted())), 409, "LEDGER_UNPARSEABLE", null);
+    }
+  }
+
+  /**
    * A complete line that is no row of the Mission is no torn tail: the write is the defined refusal LEDGER_UNPARSEABLE, and the repair
    * leaves the ledger as it is and reports it unreadable, the documented path being a correction by hand.
    */
