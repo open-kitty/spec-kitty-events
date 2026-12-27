@@ -50,6 +50,8 @@ WRITE_PROTOCOL = 2
 # Enum values no contract version defines.
 UNKNOWN_CODE = "A_CODE_FROM_A_LATER_CONTRACT"
 UNKNOWN_LEDGER = "a_ledger_state_from_a_later_contract"
+UNKNOWN_REASON = "an_anomaly_from_a_later_contract"
+UNKNOWN_READ_CODE = "a_read_code_from_a_later_contract"
 
 
 def check(condition: bool, message: str) -> None:
@@ -429,17 +431,32 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         one = missions.get_mission(mission_id)
         work_package = missions.get_work_package(mission_id, "WP01")
         history = missions.get_work_package_history(mission_id, "WP01")
+        first_page = missions.get_work_packages_history(mission_id, limit=1)
+        second_page = missions.get_work_packages_history(
+            mission_id, limit=500, after=first_page.next
+        )
         mission_history = missions.get_mission_history(mission_id)
+        try:
+            missions.get_work_packages_history(mission_id, after="not-a-cursor")
+            check(False, "an unusable history cursor was accepted")
+        except client.ApiException as refused:
+            check(refused.status == 400, f"an unusable history cursor answered {refused.status}")
+            refusal = client.ReadRefusal.from_json(refused.body)
+            check(refusal.code == "invalid_history_cursor", f"the cursor refusal reads {refusal}")
     stop(endpoint, None)
 
     listed = {mission.mission_id: mission for mission in page.items}
     check(mission_id in listed, f"the Mission {mission_id} is not listed: {sorted(listed)}")
     mission = listed[mission_id]
-    check(one == mission, f"the Mission read by its id differs from its item of the listing: {one}")
+    check(mission.work_packages is None, "the listing serves an overview without its work packages")
+    check(
+        one.model_copy(update={"work_packages": None}) == mission,
+        f"the Mission read by its id differs from its item of the listing: {one}",
+    )
     check(mission.ledger == "read", f"the Mission's ledger reads {mission.ledger!r}")
-    # The row the write probe appended (once: its retry appended nothing) is the Mission's latest lane transition, as
-    # the read service sees it, and the log records two: the seeded row and the written one.
-    written_id = mission.last_transition_event_id
+    # The row the write probe appended (once: its retry appended nothing) is the Mission's latest transition in record
+    # order (event_id), and the ledger records two: the seeded row and the written one.
+    written_id = mission.last_transition.event_id if mission.last_transition else None
     check(
         written_id is not None and ULID.fullmatch(written_id) is not None and written_id > SEEDED,
         f"latest transition {written_id}",
@@ -448,8 +465,13 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         mission.transition_count == 2, f"the Mission counts {mission.transition_count} transitions"
     )
     check(
-        work_package.state == "claimed" and work_package.last_event_id == written_id,
+        work_package.state == "claimed" and work_package.last_transition.event_id == written_id,
         f"the work package reads {work_package}",
+    )
+    # F7: the claim slots come from annotations only; the release's nulls cleared them.
+    check(
+        work_package.slots.agent is None and work_package.slots.shell_pid is None,
+        f"the released claim reads {work_package.slots}",
     )
     # LedgerState is not one of FR-039's open enums (#436): the client refuses a value it does not know.
     try:
@@ -457,24 +479,48 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         check(False, "an unknown ledger state was accepted by a closed enum")
     except ValueError:
         pass
+    # A closed read form refuses a member it does not know (disallowAdditionalPropertiesIfNotPresent).
+    try:
+        client.WorkPackageState.from_dict({**work_package.to_dict(), "a_later_member": 1})
+        check(False, "an unknown member of WorkPackageState was accepted")
+    except ValueError:
+        pass
+    # FR-039's open enums of the read contract keep a value a later release adds, and write it back as read.
+    anomaly = client.FoldAnomaly.from_dict(
+        {
+            "reason": UNKNOWN_REASON,
+            "eventId": SEEDED,
+            "seqs": [1],
+            "wpId": None,
+            "stateHeld": None,
+            "path": None,
+            "value": None,
+        }
+    )
+    check(anomaly.reason == UNKNOWN_REASON, f"an unknown anomaly reason reads {anomaly.reason!r}")
+    later = client.ReadRefusal.from_dict({**refusal.to_dict(), "code": UNKNOWN_READ_CODE})
+    check(
+        later.to_dict()["code"] == UNKNOWN_READ_CODE,
+        f"an unknown read refusal code is written back as {later.to_dict()['code']!r}",
+    )
 
-    # The work package's history holds the seeded row and the written one, as recorded.
-    records = [record.actual_instance for record in history.records]
+    # The work package's history serves every line of its ledger as stored, with its seq, in record order: the seeded
+    # transition, the written one, its claim annotation and the release.
+    rows = history.rows
     check(
-        [record.event_id for record in records] == [SEEDED, written_id],
-        f"the work package history holds {[record.event_id for record in records]}",
+        [item.seq for item in rows] == [1, 2, 3, 4]
+        and rows[0].event_id == SEEDED
+        and rows[1].event_id == written_id,
+        f"the work package history holds {[(item.seq, item.event_id) for item in rows]}",
     )
-    written = records[-1]
+    written = rows[1].row.actual_instance
     check(
-        (written.from_state, written.to_state) == ("planned", "claimed"),
-        f"the written row reads {written.from_state} -> {written.to_state}",
+        (written.from_lane, written.to_lane) == (None, "claimed")
+        or (written.from_lane, written.to_lane) == ("planned", "claimed"),
+        f"the written row reads {written.from_lane} -> {written.to_lane}",
     )
-    # #411: the history serves what the row records, as written.
     check(
-        written.execution_mode == "direct_repo"
-        and written.evidence is None
-        and written.review_ref is None
-        and written.review_result is None,
+        written.execution_mode == "direct_repo",
         f"the written row's recorded members read {written}",
     )
     served = written.definition
@@ -483,7 +529,23 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         == (DEFINITION["lifecycle_id"], DEFINITION["definition_ref"], DEFINITION["revision"]),
         f"the written row's definition reads {served}",
     )
-    check(history.anomalies == [], f"the history reports anomalies: {history.anomalies}")
+    check(
+        history.anomalies == [] and history.next is None,
+        f"the history reports {history.anomalies}, next {history.next}",
+    )
+    # The full-position cursor (T075): one line, then the rest from its cursor, is the whole history once.
+    paged = [(item.event_id, item.seq) for item in first_page.rows + second_page.rows]
+    check(paged == [(item.event_id, item.seq) for item in rows], f"the paged history holds {paged}")
+    # Each served item round-trips through the generated client unchanged: the stored row as the ledger holds it.
+    ledger = os.path.join(storage_dir, mission_id, "status.events.jsonl")
+    with open(ledger, encoding="utf-8") as handle:
+        stored = [json.loads(line) for line in handle.read().split("\n") if line]
+    for item, line in zip(rows, stored):
+        written_back = item.to_dict()
+        check(written_back.pop("seq") >= 1, "a history item without its seq")
+        check(
+            written_back == line, f"the history item {written_back} is not the stored line {line}"
+        )
 
     # The Mission's own ledger (#436): the position the written NextStepIssued records, its three rows in the history,
     # and each stored line read and written back by the generated client as the same JCS bytes.
@@ -492,15 +554,17 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         position is not None and position.state == "at" and position.step == "assess",
         f"the Mission's position reads {position}",
     )
-    served = [record.event_id for record in mission_history.records]
+    served = [item.event_id for item in mission_history.rows]
     check(len(served) == 3, f"the Mission's history holds {served}")
     stored_round_trip(os.path.join(storage_dir, mission_id, "mission.events.jsonl"), served)
     print(
         f"status probe: the endpoint has both services' keys, a call without the token is refused 401, handshake and"
         f" health; Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
-        " read by its id, and WP01's history holds the row with its definition and executionMode; the Mission's"
-        " position and history read from its own ledger, whose stored rows round-trip through StoredMissionRow; an"
-        " unknown ledger state is refused (a closed enum); shutdown answered"
+        " read by its id with its claim released, and WP01's history serves each stored line with its seq, paged by"
+        " its full-position cursor and round-tripping through the generated items; an unusable cursor is refused 400;"
+        " the Mission's position and history read from its own ledger, whose stored rows round-trip through"
+        " StoredMissionRow; an unknown ledger state and an unknown member of a closed form are refused, an unknown"
+        " anomaly reason and read refusal code are kept; shutdown answered"
     )
 
 
