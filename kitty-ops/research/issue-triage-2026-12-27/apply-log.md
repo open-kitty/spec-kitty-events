@@ -128,3 +128,5 @@ Open issues that still have no priority label. None of them had one before this 
 - **In flight in Cloud Kitty** (left alone): #429, #432, #436, #438, #440.
 - **Held** (E-D, E-E, after #443): #43, #151, #180, #254, #316, #356, #386, #393, #403, #423.
 - **Closing with #443**, for which the triage proposed none: #146, #268, #300, #320, #321, #365, #376, #384, #392, #406. Under Q4 each needs one. P3 would be the default; #384 is a live defect on `main`.
+
+Then, on the dispatcher's relay of the Operator's Q4: set P3 on #146, #268, #300, #320, #321, #365, #376, #392 and #406, and P2 on #384, which is a live defect on `main`. The in-flight and held groups are left alone. Cloud Kitty sets priorities on the in-flight five and on the E-D items.
