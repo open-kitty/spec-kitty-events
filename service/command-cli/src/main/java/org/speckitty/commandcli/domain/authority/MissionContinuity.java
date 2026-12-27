@@ -17,7 +17,8 @@ import org.speckitty.missionstatus.domain.model.MissionPosition;
  * must name it as its {@code from_step}: a {@code NextStepIssued} names null only when nothing is held, and a {@code MissionRunCompleted}
  * always names a step (Operator ruling of 26 December 2026, "from_step required on end"; its form refuses a null one, and so does this
  * check). An ended position still counts as the step it ended from, so it always names one. Within one write each move is checked against
- * the position the write's earlier moves leave. Every other Mission-level row has no continuity.
+ * the position the write's earlier moves leave. Every other Mission-level row has no continuity, a {@code StepTransitionRefused} (#393,
+ * Q-13) included: it names a {@code from_step}, but records a transition not taken, so its {@code from_step} is recorded as written.
  *
  * <p>The ledger is read by the one fold the read service reads it by ({@code LedgerFold.mission}, F0 and F2): every complete line must be a
  * stored Mission-level row, else the ledger is unparseable and nothing is appended. A stale refusal's

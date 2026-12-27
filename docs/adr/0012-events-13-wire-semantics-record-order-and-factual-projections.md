@@ -100,7 +100,9 @@ pass (F10); facts are kept as written and their consistency is reported, never r
 aggregates count what was recorded (F14). The members the Operator ruled into 13.0.0 on 27 December 2026 (Q-8,
 Q-9, Q-11: `agent` and `model` on the lifecycle rows, `guard_outcomes` and `authority` on the step rows) are
 recorded and served as written and feed no projection: the Mission position reads a step row's `from_step`,
-target and `event` alone.
+target and `event` alone. So does the row the Operator ruled in for a refused step transition (Q-13,
+`StepTransitionRefused`, #393): it names the `from_step` and `event` of a transition that was not taken, and moves
+no position and has no continuity check; only `NextStepIssued` and `MissionRunCompleted` move it.
 
 ### D-4: no line positions; the history cursor and the stream's resume point are the `event_id`
 
@@ -166,4 +168,5 @@ and a keyed retry with a fresh one is recognised and appends nothing. `LineDecod
 Python client check confirm D-1's state names: 64 code points accepted, astral ones included, and 65 refused on
 both sides. `MissionRowAdditionsTest`, the `mission/step-additions` golden and the Python client check confirm
 that the 27 December additions are accepted on exactly the rows ruled, served as written and read by no
-projection.
+projection; `MissionPositionTest`, `MissionContinuityTest` and `MissionLedgerRoutesTest` that a
+`StepTransitionRefused` moves no position.

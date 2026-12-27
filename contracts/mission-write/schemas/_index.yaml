@@ -62,6 +62,7 @@ files:
   - StatusLogRepairAck.yaml
   - StatusLogRepairAction.yaml
   - StatusLogRepairRequest.yaml
+  - StepTransitionRefusedRow.yaml
   - StoredMissionRow.yaml
   - StoredWorkPackageRow.yaml
   - TasksCompletedRow.yaml

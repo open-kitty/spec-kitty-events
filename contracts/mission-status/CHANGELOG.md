@@ -5,6 +5,12 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Mission history serves `StepTransitionRefused`, which moves no position (#393, #436 WP09, Q-13)
+
+`MissionHistoryItem`'s row may be the new `mission-write` variant `StepTransitionRefused` (a step transition
+refused because no guard set passes, with its guard outcomes), served as stored. `MissionPosition` states that it
+moves nothing: the position is still the last `NextStepIssued` or `MissionRunCompleted`.
+
 ### The rows it serves carry the 27 December additions (#436 WP09, Q-8 to Q-11)
 
 The history items type their `row` by the `mission-write` row schemas, so they follow that module's 13.0.0

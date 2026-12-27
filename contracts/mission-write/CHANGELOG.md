@@ -5,6 +5,18 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### `StepTransitionRefused`: a step transition refused because no guard set passes (#393, #436 WP09, Q-13)
+
+**Added.** A 33rd `MissionRow` variant, `StepTransitionRefused`, records a step transition the runtime refused
+because no guard set passes (Core's `STEP_TRANSITION_NO_GUARD_PASSES`): payload `{run_id, from_step, event, actor,
+guard_outcomes, authority?}`, closed. `run_id`, `from_step` (text, or `null` when no step was held), `event` and
+`actor` (`RunActor`) have `NextStepIssued`'s types and patterns; `guard_outcomes` is a list of `GuardOutcome`,
+required and never empty (`minItems: 1`); `authority` is the optional `AuthorityRecord`. It moves no position: the
+Mission position is still the last `NextStepIssued` or `MissionRunCompleted`, and the row has no continuity check, so
+its `from_step` is recorded as written. Core may write it when it refuses; Events records and serves it as written,
+judges none of it, and no projection reads it. A client that knows the 32 earlier variants refuses this one, as any
+new variant of the closed `oneOf`.
+
 ### Guard outcomes on the step rows that record a transition (#393, #436 WP09, Q-9)
 
 **Added.** `NextStepIssued` and `MissionRunCompleted`, the two rows that record a step transition taken (from
@@ -14,8 +26,8 @@ pass|fail|indeterminate, blocking?, findings?: [{message, path?, severity?}]}`, 
 schema of its own, and `ProgressionOutcomeFact`'s `guard_outcomes` refers to it; its form is unchanged. The
 definition the guards were evaluated under is the row's own `definition`. `NextStepAutoCompleted` records the
 step left, not the transition, and takes none. Events records and serves the outcomes as written, judges none of
-them, and no projection reads them. A refused step transition (no guard set passes) is recorded by no row: Core
-writes nothing for it.
+them, and no projection reads them. A refused step transition (no guard set passes) is recorded by its own row,
+`StepTransitionRefused` (Q-13, above).
 
 ### `authority` on the step rows (#429, #436 WP09, Q-11)
 

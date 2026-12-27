@@ -10,7 +10,9 @@ import java.util.Set;
  * The position a Mission-level row records for its Mission, as written (spec-kitty-events#402, Operator rulings of 25 December 2026):
  * a fact of the row, never a state computed from a lifecycle. Exactly two row types move the position, each as its {@code event_type}
  * names it: {@code NextStepIssued} puts the Mission {@link State#AT at} its {@code step_id}, and {@code MissionRunCompleted} records that
- * the Mission {@link State#ENDED ended} from its {@code from_step}. Every other Mission-level row moves nothing.
+ * the Mission {@link State#ENDED ended} from its {@code from_step}. Every other Mission-level row moves nothing,
+ * {@code StepTransitionRefused} included: it names a {@code from_step} and an {@code event} as a move does, but records a transition that
+ * was not taken (#393, Q-13).
  *
  * <p>A row is the {@code MissionRow} of the write contract (FR-004, #436): the envelope {@code event_type}, {@code mission_id}, {@code at},
  * {@code definition} and its typed {@code payload}, stored under {@code row} beside its {@code event_id}. The write service holds the last
@@ -52,18 +54,26 @@ public record MissionPosition(State state, String step, String event, String eve
   public static final String MISSION_RUN_COMPLETED = "MissionRunCompleted";
 
   /**
-   * The {@code event_type}s of the Mission-level rows a Mission's ledger records: the 32 variants of the write contract's {@code MissionRow}
-   * (FR-004, #436), the eleven lifecycle rows, the four decision rows, the six run-journal rows, the eight further Mission-scope rows and the
-   * three Retrospective rows. A contract set: it encodes no lifecycle and no decision rule, none but {@link #NEXT_STEP_ISSUED} and
-   * {@link #MISSION_RUN_COMPLETED} moves the position ({@code PhaseEntered} records a phase, not a step), and adding a type is a contract
+   * The {@code event_type} of the row that records a step transition refused because no guard set passes (#393, Operator ruling Q-13 of
+   * 27 December 2026). It names the {@code from_step} and {@code event} of the transition, as a move does, yet moves nothing: the Mission
+   * stays where its last move put it, and the row has no continuity check.
+   */
+  public static final String STEP_TRANSITION_REFUSED = "StepTransitionRefused";
+
+  /**
+   * The {@code event_type}s of the Mission-level rows a Mission's ledger records: the 33 variants of the write contract's
+   * {@code MissionRow} (FR-004, #436), the eleven lifecycle rows, the four decision rows, the seven run-journal rows ({@link #STEP_TRANSITION_REFUSED} among
+   * them), the eight further Mission-scope rows and the three Retrospective rows. A contract set: it encodes no lifecycle and no decision
+   * rule, none but {@link #NEXT_STEP_ISSUED} and {@link #MISSION_RUN_COMPLETED} moves the position ({@code PhaseEntered} records a phase,
+   * not a step; {@link #STEP_TRANSITION_REFUSED} a transition not taken), and adding a type is a contract
    * change. {@code MissionNextInvoked} (retired, FR-047) and {@code ProjectInitialized} (a project-level row, FR-045) are none of them.
    */
   public static final List<String> LEDGER_TYPES = List.of("MissionCreated", "SpecifyStarted", "SpecifyCompleted", "PlanStarted",
       "PlanCompleted", "TasksStarted", "TasksCompleted", "WPCreated", "ReviewerSelfApproval", "MissionReopened", "FollowUpRecorded",
       "DecisionPointOpened", "DecisionPointResolved", "DecisionPointDeferred", "DecisionPointCanceled", "MissionRunStarted", NEXT_STEP_ISSUED,
-      "NextStepAutoCompleted", "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED, "SignificanceEvaluated",
-      "DecisionTimeoutExpired", "DecisionAuthorityDenied", "MissionStarted", "MissionClosed", "MissionCompleted", "MissionCancelled",
-      "PhaseEntered", "RetrospectiveCaptured", "RetrospectiveCaptureFailed", "RetrospectiveSkipped");
+      "NextStepAutoCompleted", "DecisionInputRequested", "DecisionInputAnswered", MISSION_RUN_COMPLETED, STEP_TRANSITION_REFUSED,
+      "SignificanceEvaluated", "DecisionTimeoutExpired", "DecisionAuthorityDenied", "MissionStarted", "MissionClosed", "MissionCompleted",
+      "MissionCancelled", "PhaseEntered", "RetrospectiveCaptured", "RetrospectiveCaptureFailed", "RetrospectiveSkipped");
 
   private static final Set<String> MOVES = Set.of(NEXT_STEP_ISSUED, MISSION_RUN_COMPLETED);
 

@@ -398,6 +398,28 @@ class MissionLedgerRoutesTest {
     }
   }
 
+  /**
+   * #393 (Q-13): a refused step transition names the from_step and event of a move, and is served in the history as written, but it moves
+   * nothing: the position read after it is the last move's, at or ended.
+   */
+  @Test
+  void aRefusedStepTransitionIsServedInTheHistoryAndMovesNothing() throws IOException {
+    FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
+    Path ledger = missionLedger(built, GAMMA);
+    write(ledger, issued("01J0000000000000000000G003", null, "assess") + refused("01J0000000000000000000G004", "assess"));
+    try (HttpHarness server = HttpHarness.start(built)) {
+      assertPosition(overview(server, GAMMA).get("missionPosition"), "at", "assess", "01J0000000000000000000G003");
+      HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
+      assertConforms("/missions/{missionId}/history", history);
+      JsonNode last = RouteSupport.tree(history).get("rows").get(1);
+      assertThat(last.get("row").get("event_type").asString()).isEqualTo("StepTransitionRefused");
+      assertThat(last.get("row").get("payload").get("guard_outcomes")).isNotEmpty();
+
+      append(ledger, completed("01J0000000000000000000G005", "assess") + refused("01J0000000000000000000G006", "assess"));
+      assertPosition(overview(server, GAMMA).get("missionPosition"), "ended", "assess", "01J0000000000000000000G005");
+    }
+  }
+
   private static long mismatches(FilesystemFixtureFactory.Built built) {
     return built.handles().diagnostics().stream().filter(diagnostic -> diagnostic.code() == DiagnosticCode.MISSION_ID_MISMATCH).count();
   }
@@ -468,6 +490,13 @@ class MissionLedgerRoutesTest {
     payload.put("event", "next");
     payload.put("from_step", from);
     return MissionRows.stored(id, "MissionRunCompleted", GAMMA, AT, payload);
+  }
+
+  private static String refused(String id, String from) {
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("event", "next");
+    payload.put("from_step", from);
+    return MissionRows.stored(id, "StepTransitionRefused", GAMMA, AT, payload);
   }
 
   /** A stored Mission-level row of GAMMA (#436): the contract's example row of {@code type}, at {@code at}. */
