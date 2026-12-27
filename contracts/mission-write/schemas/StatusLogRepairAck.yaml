@@ -15,10 +15,12 @@ if:
 then:
   properties:
     quarantinedFile:
+      description: The quarantine of the Mission's own ledger.
       pattern: '^mission\.events\.jsonl\.torn(?![\s\S])'
 else:
   properties:
     quarantinedFile:
+      description: The quarantine of the work-package ledger.
       pattern: '^status\.events\.jsonl\.torn(?![\s\S])'
 required:
   - ledger
