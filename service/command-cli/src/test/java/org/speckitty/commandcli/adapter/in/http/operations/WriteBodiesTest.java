@@ -43,7 +43,7 @@ class WriteBodiesTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"TransitionUnitRequest.invalid-event-id.yaml", "TransitionUnitRequest.invalid-idempotency-key.yaml",
-      "TransitionUnitRequest.invalid-claim-on-transition.yaml"})
+      "TransitionUnitRequest.invalid-claim-on-transition.yaml", "TransitionUnitRequest.invalid-state-name-too-long.yaml"})
   void theUnitsTheContractRefusesAreRefused(String example) {
     assertThat(failure(bodies.parseUnit(MISSION, example(example))).detail()).isEqualTo(WriteBodies.NOT_OF_FORM);
   }
@@ -94,6 +94,22 @@ class WriteBodiesTest {
     assertThat(bodies.parseUnit(MISSION, bytes(body.replace("2026-12-26T10:00:00+00:00", "9999-12-31T23:59:59.999999999+00:00"))))
         .isInstanceOf(WriteBodies.Parsed.Success.class);
     assertThat(failure(bodies.parseUnit(MISSION, bytes(body.replace("2026-12-26T10:00:00+00:00", "2026-12-26T10:00:00Z")))).detail())
+        .isEqualTo(WriteBodies.NOT_OF_FORM);
+  }
+
+  /**
+   * #386 item 2 (Q-10): a StateName is 1 to 64 code points, counted as JSON Schema counts them, so a name of 64 astral characters (128
+   * UTF-16 units) is accepted and one of 65 code points refused, on to_lane and on from_lane alike.
+   */
+  @Test
+  void aStateNameIsBoundedAt64CodePoints() {
+    String body = new String(example("TransitionUnitRequest.move.yaml"), StandardCharsets.UTF_8);
+    String astral64 = "\uD83D\uDE00".repeat(64);
+    assertThat(bodies.parseUnit(MISSION, bytes(body.replace("\"in_progress\"", "\"" + astral64 + "\"")))).isInstanceOf(WriteBodies.Parsed.Success.class);
+    assertThat(bodies.parseUnit(MISSION, bytes(body.replace("\"claimed\"", "\"" + "s".repeat(64) + "\"")))).isInstanceOf(WriteBodies.Parsed.Success.class);
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(body.replace("\"in_progress\"", "\"" + astral64 + "s\"")))).detail())
+        .isEqualTo(WriteBodies.NOT_OF_FORM);
+    assertThat(failure(bodies.parseUnit(MISSION, bytes(body.replace("\"claimed\"", "\"" + "s".repeat(65) + "\"")))).detail())
         .isEqualTo(WriteBodies.NOT_OF_FORM);
   }
 
