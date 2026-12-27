@@ -3,7 +3,8 @@ description: >-
   Where a Mission's own ledger records it (spec-kitty-events#402): the position its last position-moving
   row records in record order, as written. Exactly two row types move it: NextStepIssued puts the Mission
   at its step_id (state at), and MissionRunCompleted records that it ended from its from_step (state
-  ended). A conflicting identity moves nothing (FR-016; missionPositionConflicts beside it names it). A
+  ended). Every other row moves nothing, a StepTransitionRefused included: it records a transition refused
+  because no guard set passes (#393), and the Mission stays where it was. A conflicting identity moves nothing (FR-016; missionPositionConflicts beside it names it). A
   record, not a status: Events derives no next action, legality or completion from it. Null when no row
   moves the position or the ledger was not read. Closed.
 type:

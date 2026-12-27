@@ -327,6 +327,44 @@
           }
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
+      }, {
+        "event_id" : "01K00000000000000000000036",
+        "row" : {
+          "at" : "2026-09-01T10:16:00+00:00",
+          "definition" : {
+            "definition_ref" : "evidence-review",
+            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+          },
+          "event_type" : "StepTransitionRefused",
+          "mission_id" : "01K00000000000000000000014",
+          "payload" : {
+            "actor" : {
+              "actor_id" : "agent-1",
+              "actor_type" : "llm",
+              "display_name" : "Agent 1",
+              "model" : null,
+              "provider" : null,
+              "tool" : null
+            },
+            "authority" : {
+              "basis" : "asserted",
+              "kind" : "operator"
+            },
+            "event" : "next",
+            "from_step" : "specify",
+            "guard_outcomes" : [ {
+              "blocking" : true,
+              "findings" : [ {
+                "message" : "the run has ended",
+                "severity" : "error"
+              } ],
+              "guard" : "run-open",
+              "result" : "fail"
+            } ],
+            "run_id" : "01J0000000000000000000RUN1"
+          }
+        },
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },

@@ -1,7 +1,7 @@
 title: MissionRow
 description: >-
   One Mission-level row (FR-004), as Core sends it and as the ledger stores it (the row of a StoredMissionRow):
-  one of 32 closed variants, told apart by event_type, each the envelope event_type, mission_id, at, definition
+  one of 33 closed variants, told apart by event_type, each the envelope event_type, mission_id, at, definition
   and its own typed payload. The set of types is fixed: the eleven lifecycle rows, the four decision rows, the six
   run-journal rows, the eight further Mission-scope rows (the ten rows of no Core writer, DecisionPointDeferred
   and DecisionPointCanceled among them, are kept as enablers, FR-033) and the three Retrospective rows. event_type
@@ -11,7 +11,8 @@ description: >-
   request's Idempotency-Key as the other, beside the row (StoredMissionRow). The service checks each row's form,
   that mission_id is the path's missionId and that at is a date the calendar has; at is the occurrence time the
   writer asserts and is never compared with the service clock. Only NextStepIssued and MissionRunCompleted move
-  the Mission's position (stale_from_step); every other row moves nothing and is recorded as sent.
+  the Mission's position (stale_from_step); every other row moves nothing and is recorded as sent, StepTransitionRefused
+  (a transition refused, which names a from_step and an event but takes no step) included.
 oneOf:
   - $ref: MissionCreatedRow.yaml
   - $ref: SpecifyStartedRow.yaml
@@ -34,6 +35,7 @@ oneOf:
   - $ref: DecisionInputRequestedRow.yaml
   - $ref: DecisionInputAnsweredRow.yaml
   - $ref: MissionRunCompletedRow.yaml
+  - $ref: StepTransitionRefusedRow.yaml
   - $ref: SignificanceEvaluatedRow.yaml
   - $ref: DecisionTimeoutExpiredRow.yaml
   - $ref: DecisionAuthorityDeniedRow.yaml

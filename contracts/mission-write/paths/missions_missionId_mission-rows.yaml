@@ -4,7 +4,7 @@ post:
   description: >-
     The Mission-level rows of one write (spec-kitty-events#402): MissionCreated, the step-progression rows
     and the further rows of a Mission's history, of a Mission with or without work packages. Each row is a
-    MissionRow (FR-004): one of 32 closed variants, told apart by event_type, validated against this
+    MissionRow (FR-004): one of 33 closed variants, told apart by event_type, validated against this
     contract's schema; any other event_type (MissionNextInvoked, retired, FR-047; ProjectInitialized, a
     project-level row, FR-045) and any work-package row is REQUEST_MALFORMED, as is a row that carries
     event_id or idempotency_key or any other member its form does not declare. Each row names the Mission of
@@ -25,7 +25,7 @@ post:
     NextStepIssued may name null only when no position is held, and a MissionRunCompleted always names a
     step. An ended position still counts as the step it ended from, with no reserved value. Within one write
     each move is checked against the position the write's earlier moves leave. Every other row has no
-    continuity. Otherwise the write is TRANSITION_REJECTED (409) with reason stale_from_step; its detail is
+    continuity, a StepTransitionRefused (a refused transition, which takes no step) included. Otherwise the write is TRANSITION_REJECTED (409) with reason stale_from_step; its detail is
     fixed text and names no step, and the caller re-reads the Mission's missionPosition and decides again.
     The service knows no step graph, terminal set or legal move. With expectedPreviousEventId the write is
     also refused (409, stale_previous_event) unless that is the greatest event_id of the Mission's ledger;
