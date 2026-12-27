@@ -46,31 +46,24 @@ The vocabulary is closed: any other tag is an `UNKNOWN_TAG` error.
 
 | Tag | Rule |
 |-----|------|
-| `@promise:<id>` | Required on every scenario. `<id>` matches `PR-EVENTS-<AREA>-NNN`, for example `PR-EVENTS-ENVELOPE-001`, and tags one scenario in the whole suite (an outline counts once). |
-| `@wip` | The scenario is a draft. Needs `@wip-owner:<handle>` and `@wip-since:<YYYY-MM-DD>`. It runs as a non-strict xfail and does not gate; its unbound steps are reported as `info`. |
+| `@promise:<id>` | Required on every scenario. `<id>` matches `PR-EVENTS-<AREA>-NNN`, for example `PR-EVENTS-MISSION-ROWS-001`, and tags one scenario in the whole suite (an outline counts once). |
+| `@wip` | The scenario is a draft. Needs `@wip-owner:<handle>` and `@wip-since:<YYYY-MM-DD>`. The `scenarios` task does not run it, so it does not gate; its unbound steps are reported as `info`. |
 | `@wip-owner:<handle>` | Who owns the draft. `<handle>` matches `[A-Za-z0-9][A-Za-z0-9._-]*`. |
 | `@wip-since:<YYYY-MM-DD>` | The date the scenario was marked `@wip` (a valid date). |
-| `@manual` | A real, specified promise that this repo's CI cannot run automatically: it needs a host, an OS or a peer CI lacks, or an operator-run step. Not for unfinished work (that is `@wip`), and never combined with `@wip`. Needs `@manual-reason:<text>`. It does not gate: pytest-bdd skips it with its reason, its unbound steps are reported as `info`, and its promise still counts in `PROMISES.md` with Binding `manual`. It stays until the environment changes. Never combined with `@jvm` or `@jvm-only` (`MANUAL_WITH_JVM`): a `@manual` scenario runs in no binding. A Feature- or Rule-level `@jvm` has no opt-out, so to make one scenario under it `@manual`, move `@jvm` down to its other scenarios. |
+| `@manual` | A real, specified promise that this repo's CI cannot run automatically: it needs a host, an OS or a peer CI lacks, or an operator-run step. Not for unfinished work (that is `@wip`), and never combined with `@wip`. Needs `@manual-reason:<text>`. It does not gate: no runner runs it, its unbound steps are reported as `info`, and its promise still counts in `PROMISES.md` with Binding `manual`. It stays until the environment changes. Never combined with `@jvm` or `@jvm-only` (`MANUAL_WITH_JVM`). A Feature- or Rule-level `@jvm-only` has no opt-out, so to make one scenario under it `@manual`, move the tag down to its other scenarios. |
 | `@manual-reason:<text>` | Why CI cannot run the `@manual` scenario. Only with `@manual`. `<text>` is non-empty and, as a Gherkin tag, has no spaces (for example `@manual-reason:needs-a-macos-host`). |
 | `@defect:<issue>` | Links a known defect. `<issue>` is a positive integer. |
-| `@jvm` | The binding tag: the scenario is bound by Cucumber-JVM as well, and every step must match exactly one Java step definition. Without a `jvm` step folder it is a `BAD_BINDING_DECLARATION`. |
-| `@jvm-only` | The scenario is bound by Cucumber-JVM **alone**: a promise only the JVM services implement (the mirror of an area bound in Python only; operator ruling on #289). Python needs no step for it, pytest-bdd skips it, and its row's Binding is `jvm`. It never combines with `@jvm` (`JVM_ONLY_WITH_JVM`), and like `@jvm` it is a `BAD_BINDING_DECLARATION` without a `jvm` step folder. |
+| `@jvm-only` | The binding tag of this tree: Cucumber-JVM binds the scenario, and every step must match exactly one Java step definition of its runner. Its row's Binding is `jvm`. Never combined with `@jvm` (`JVM_ONLY_WITH_JVM`). |
+| `@jvm` | Cucumber-JVM binds the scenario as well as a second binding. With no second binding left (the pytest-bdd binding retired with the Python package, #436), the contract check refuses its `python` half; use `@jvm-only`. |
 
 Tags on a `Feature` or `Rule` apply to every scenario under it. No tag goes on an `Examples:`
-block (`EXAMPLES_TAG`, #290, #302): pytest-bdd 9 turns an `Examples:` block's tags into raw
-pytest marks without passing them to `conftest.py`, so none can work there. `@wip`, `@manual`
-and `@jvm-only` would lose their effect, and `@promise:` or `@defect:` raise
-`PytestUnknownMarkWarning`. The check gives such a tag to no row, so a promise on an `Examples:`
-block alone leaves the outline `MISSING_PROMISE`. Tag the Scenario Outline instead.
-
-Scenario, Feature and Rule tags never become pytest marks: `tests/scenarios/conftest.py` consumes them, so the closed
-vocabulary above, enforced by the contract check's `UNKNOWN_TAG` rule, is what stands in for
-`--strict-markers`. `tests/test_scenario_contract.py` also runs this tree under
-`-W error::pytest.PytestUnknownMarkWarning`.
+block (`EXAMPLES_TAG`, #290, #302): the rule dates from the retired pytest-bdd binding, which turned such tags
+into raw marks, and it stays so that a tag has one meaning wherever it sits. The check gives such a tag to no row,
+so a promise on an `Examples:` block alone leaves the outline `MISSING_PROMISE`. Tag the Scenario Outline instead.
 
 ## The JVM binding
 
-Cucumber-JVM (the version core's `acceptance-jvm/` uses, pinned in `gradle/libs.versions.toml`)
+Cucumber-JVM (pinned in `gradle/libs.versions.toml`)
 runs through Cucumber's own CLI, once per runner in [`jvm-runners.json`](jvm-runners.json) (#284):
 
 | Runner | Areas | Glue (the step classes) |
@@ -96,9 +89,9 @@ variable before it starts; its `--tags`, feature paths and `--glue` are CLI argu
 Cucumber's CLI applies over the environment, system properties and `cucumber.properties`, and the
 count check fails any run another setting (such as `cucumber.execution.limit`) narrows. An area belongs to at most
 one runner, and a new JVM-bound area gets a runner entry before its first `@jvm` tag. Step code
-stays in test sources, never in a service's production sources. A JVM step has the same
-text as its Python twin. Cucumber-JVM ignores the keyword when it matches a step, so two Java
-definitions with the same text are ambiguous even under different annotations.
+stays in test sources, never in a service's production sources. Cucumber-JVM ignores the keyword
+when it matches a step, so two Java definitions with the same text are ambiguous even under different
+annotations.
 
 ## Contract check
 
@@ -110,10 +103,8 @@ a JDK, through `tests/test_scenario_contract.py` and the required `acceptance` c
 
 - a feature is outside `<area>/<behaviour>/<behaviour>.feature`, fails to parse, or has no
   scenarios, or a scenario has no steps;
-- a step of a gating scenario matches no step definition, or more than one, in a binding it
-  claims (an area's `conftest.py` serves only that area, as in pytest-bdd; an `@jvm` scenario is
-  matched against the Java step definitions too), or a scenario's first step is not Given, When
-  or Then;
+- a step of a gating scenario matches no Java step definition of its runner, or more than one,
+  or a scenario's first step is not Given, When or Then;
 - a gating scenario claims the JVM (`@jvm`, `@jvm-only`) in an area no runner runs
   (`JVM_SCENARIO_NOT_RUN`), or `jvm-runners.json` is malformed, names a glue package with no
   folder, gives two runners overlapping areas, or keeps a runner with no gating JVM scenario

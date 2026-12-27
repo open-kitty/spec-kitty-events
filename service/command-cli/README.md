@@ -9,23 +9,22 @@ native binary for linux-x64, linux-arm64 and windows-x64 and as a jar for Java 2
 Mac runs it, [ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), on the
 `service-v*` release line ([ADR 0003](../../docs/adr/0003-gradle-build-and-service-release-line.md)).
 
-**State of this release.** The write core is built and served (#160, #161):
-
-- the durable status writer: one `O_APPEND` write of encoded JSON lines plus `fsync`, under the
-  ledger's own lock (`<ledger>.lock`), with rollback and a torn-tail refusal;
-- the ledger checks, in `domain.authority`: the form of every row, the `at` gate and record
-  continuity of every transition row, against the state the record holds as the package's reader
-  folds the log (#380, Operator ruling "Ledger checks only", 25 December 2026);
-- the protocol edge and its typed body checks (`adapter.in.http.operations`), the write service
-  (`application.write.WriteService`) and the durability acknowledgements.
+**What it does.** It validates each request against the `mission-write` contract (I-JSON, closed forms,
+networknt JSON Schema 2020-12), mints every row's `event_id`, checks that the record continues (a transition's
+`from_lane`, a Mission move's `from_step`) on the ledger folded in `event_id` order by the one fold both services
+share (`LedgerFold`, `domain-model`), and appends each row as one JCS line `{event_id, idempotency_key?, sent_at,
+row}` with one `O_APPEND` write and `fsync`, under the ledger's own lock (`<ledger>.lock`), with rollback and a
+torn-tail refusal ([ADR-0012](../../docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md);
+#380, Operator ruling "Ledger checks only", 25 December 2026).
 
 **Ledgers addressed by `mission_id` (#418).** The service is started on a root (`--root`) and keeps
 each Mission's status log at `<storage>/<mission_id>/status.events.jsonl`, in the storage directory
 it was started with (`--storage-dir`, by default `<root>/kitty-events`). A request names its Mission in
 the path and nothing else: no location travels, so there is nothing to verify, and the request
 context is the actor only. Every row must carry the path's `mission_id`. The first write of a Mission
-creates its ledger. The service mints every row's `event_id` and answers it; a client retries a write
-safely by sending an `Idempotency-Key`, which the service stores in the rows it appends. It runs no
+creates its ledger. The service mints every row's `event_id` and answers it; a client that may retry a write
+sends an `Idempotency-Key`, which the service stores in the rows it appends, so the ledger alone recognises the
+retry. A write without one, retried, appends again. It runs no
 git, reads no `meta.json` and scans no `kitty-specs/`; the user's ordinary commits carry the storage
 folder, which holds a `.gitignore` for the lock and quarantine files, and neither Core nor the service
 commits it (`LAUNCHER.md`). A storage directory that is a symbolic link exits 1. The handshake, the health check, the request guard, the bearer token, the protocol
@@ -35,9 +34,13 @@ The service is a ledger: it records, and does not adjudicate (wayfinder ADR-0008
 may follow which, who may move a work package, and its dependencies and evidence are Core's to
 decide; the service runs no lane state machine, guard, claim rule or dependency gate, and reads no
 task file: a well-formed `wpId` is the work package's identity (Operator ruling, 25 December 2026),
-and the Mission's ledger is the one its storage keeps for the path's `mission_id` (#418). The write fold in `domain.authority.WriteFold` computes
-only what record continuity needs (the state held per work package and its last row), and it is
-separate from the read service's `StatusReducer` (spec constraint C-010).
+and the Mission's ledger is the one its storage keeps for the path's `mission_id` (#418). Its continuity check
+reads the same fold as every read route (`LedgerFold`), so the two services cannot disagree about a line.
+
+Retiring a rule from Events does not move it to Core. The rules Events no longer applies (an approval lift,
+clearing a verdict on a forced exit from review, approval bounds and evidence windows, claim sidecars and special
+transition rules) are not commissioned in Core either: a guarantee behind one is kept only if it is necessary, and
+then through definition-driven execution in Charter and Core (spec C-008 of #436).
 
 ## How to run
 
@@ -83,9 +86,7 @@ that it creates the storage directory under the lock:
 4. **Server.** It binds `127.0.0.1` on a port the OS picks. BindGuard refuses any other address.
 5. **Endpoint file.** It publishes `endpoint.json`: it writes a temporary file, forces it to
    disk and renames it into place, owner-only. The fields are `schema_version` 1, `host`, `port`,
-   `token`, `instance_id`, `pid`, `protocol_versions` `[1]` and `started_at`. This matches what
-   core's reader accepts (core `src/specify_cli/status/write_service_protocol.py`,
-   `read_endpoint_file`). Since #434 it also carries `contract` (`mission-write` and the contract's
+   `token`, `instance_id`, `pid`, `protocol_versions` `[2]` and `started_at`. Since #434 it also carries `contract` (`mission-write` and the contract's
    `info.version`, which the build records in `META-INF/build-info.properties`) and `storage_dir`
    (the real path of the storage directory), as the read service's endpoint file does, so one reader
    parses both.
@@ -102,38 +103,24 @@ Every path is under `/api/v1`, the contract's server prefix
 
 | Operation | Answer |
 |---|---|
-| `GET /api/v1/handshake` | `protocolVersions` `[1]`, `serviceVersion`, `instanceId`, `repositoryId` (sha256 of the forward-slash real path of the root, #404) |
+| `GET /api/v1/handshake` | `protocolVersions` `[2]`, `serviceVersion`, `instanceId`, `repositoryId` (sha256 of the forward-slash real path of the root, #404) |
 | `GET /api/v1/health` | `status` `ready` or `draining`, `instanceId` |
 | `POST /api/v1/shutdown` | `202`, then drain and exit 0 |
-| `POST /api/v1/missions/{missionId}/work-package-transitions` | `201` `DurabilityAck` after one synced append, or a refusal |
+| `POST /api/v1/missions/{missionId}/work-package-transitions` | `201` `DurabilityAck` after one synced append of a transition and its optional annotation, or a refusal |
 | `POST /api/v1/missions/{missionId}/work-package-transitions/batch` | `201` `BatchDurabilityAck` after one synced append (1 to 64 units; a bad unit is named as `#/units/<i>`), or a refusal |
 | `POST /api/v1/missions/{missionId}/inner-state-annotations` | `201` `DurabilityAck` after one synced append, or a refusal |
-| `POST /api/v1/missions/{missionId}/operational-facts` | `201` `DurabilityAck` after one synced append of one operational fact, checked for structure only (#380), or a refusal |
+| `POST /api/v1/missions/{missionId}/operational-facts` | `201` `DurabilityAck` after one synced append of one operational fact, checked for its form only (#380), or a refusal |
 | `POST /api/v1/missions/{missionId}/mission-rows` | `201` `DurabilityAck` after one synced append of 1 to 64 Mission-level rows to the Mission's own ledger (#402; a bad row is named as `#/rows/<i>`), or a refusal |
 | `POST /api/v1/missions/{missionId}/status-log-repairs` | `200` `StatusLogRepairAck` (`action` `none`, `completed` or `quarantined`), or a refusal; explicit and operator-invoked, never part of a write (#222); `ledger: mission` repairs the Mission's own ledger (#402) |
 
-The service reads and writes Events 13 logs only (Operator ruling of 25 December 2026: "Require
-definition, we will not support 12.x versions anymore"). Every transition row gets the same ledger
-checks and nothing else (#380):
+The handshake, the health and the shutdown are the `service-launch` contract's, which the read service serves too;
+the write routes are `mission-write`'s. Every write route but the repair requires `Sent-At`.
 
-- **Form.** The row carries a non-null `definition` (package `13.0.0`); a row without one is an
-  Events 12 row, `400 REQUEST_MALFORMED`. Its state names are open, kept as written, and its
-  `from_lane` is `null` when no state is held.
-- **An Events 12 log is refused whole.** A Mission whose log holds any transition row without a
-  `definition` answers `409 EVENTS_12_LOG` to every write and to the status-log repair,
-  and nothing is written; the detail says to use `service-v0.1.0-rc.5`, the last release of the
-  write service that served Events 12.
-- **The `at` gate.** An RFC 3339 UTC date-time with an upper-case `T` and `+00:00`, range-checked,
-  no more than five minutes ahead of the service's clock (`REQUEST_MALFORMED` otherwise), because
-  the record orders a work package's rows by `at` as text. A row already in the log is read as
-  before; the service has no route that removes one.
-- **Record continuity.** The row's `from_lane` names the state the record holds for the work package,
-  exactly as written, as the package's reader folds the log (rows sharing an `event_id` keep the
-  canonical minimum; the rest apply in `(at, event_id)` order when their `from_lane` names the state
-  held), and the row comes after the work package's last transition row in that order. Otherwise it
-  is `TRANSITION_REJECTED` with `stale_from_lane`. Neither `force` nor any actor is exempt. `force` and
-  `reason` are recorded as written: no row is refused because of them, so a forced row with a null or
-  blank `reason` is recorded (Operator ruling of 25 December 2026; Core's write policy owns that rule).
+The service reads and writes Events 13 ledgers only (Operator ruling of 25 December 2026: "Require definition,
+we will not support 12.x versions anymore"): a line written for Events 12, or a flat line of an earlier 13.0.0
+snapshot, is no stored row, so a ledger holding one is `409 LEDGER_UNPARSEABLE` to every write. A ledger written
+for Events 12 is read with a 12.x release; `service-v0.1.0-rc.5` was the last release of this service that served
+one.
 
 A request meets the checks in the contract's order. The first one that fails answers:
 
@@ -148,189 +135,113 @@ A request meets the checks in the contract's order. The first one that fails ans
 | 7 | Body shape | `400 REQUEST_MALFORMED` |
 
 Every refusal is the contract's `WriteRefusal`, as `application/problem+json`. It never echoes
-the token, a host path, a header or row content. A `TRANSITION_REJECTED` refusal also carries `type`,
-the `urn:spec-kitty:write-refusal:<reason>` of `RefusalReason` (`stale_from_lane`);
-every other refusal omits it.
+the token, a host path, a header or row content. A `TRANSITION_REJECTED` refusal also carries its `reason`
+(`stale_from_lane`, `stale_from_step`, `stale_previous_event`).
 
 ## The write path
 
-Four operations append to the status log `<storage>/<missionId>/status.events.jsonl` (a fifth, the
-Mission-level route, appends to the Mission's own ledger beside it; see below):
+Five operations append rows. Four write the Mission's work-package ledger,
+`<storage>/<missionId>/status.events.jsonl`: one unit (`TransitionUnitRequest`, a transition and an optional
+annotation that records a claim), a batch of 1 to 64 units, one standalone `AnnotationRow` and one
+`OperationalFactRow`. The fifth, `POST /missions/{missionId}/mission-rows`, writes the Mission's own ledger,
+`<storage>/<missionId>/mission.events.jsonl`, with 1 to 64 `MissionRow`s. Every row names the path's Mission in
+`mission_id` and carries no `event_id`: the service mints it. A request carries `Spec-Kitty-Write-Protocol: 2`, a
+`Sent-At` time and optionally an `Idempotency-Key`; a write is one append and one sync.
 
-| Operation | Body | What it writes |
-|---|---|---|
-| one unit | `TransitionUnit` | the first row is the transition, later rows are its annotations |
-| a batch | `TransitionBatch`, 1 to 64 units | the same, for several work packages, in one write |
-| a standalone annotation | `AnnotationRequest` | one `kind: annotation` row |
-| an operational fact | `OperationalFactRequest` | one `kind: operational_fact` row |
+`application.write.WriteService` runs the checks in this order. The first failure answers, and nothing before the
+append is written:
 
-### Mission-level rows (#402)
+1. **Edge and shape** — the Host/Origin guard, the bearer token, a canonical request target, the protocol header,
+   the 1 MiB cap, draining, the `Sent-At` and `Idempotency-Key` headers' forms, then the body: I-JSON (no duplicate
+   member, non-finite number or unpaired surrogate) validated against the contract's schemas (`WriteSchemas`), and every
+   row names the path's Mission. A unit's annotation is written with its transition's `mission_id`, `wp_id`, `at`
+   and `actor`. See [the refusal codes](#the-refusal-codes).
+2. **The other ledger** — a row of another Mission in the Mission's other ledger makes the Mission unknown
+   (`404 MISSION_NOT_FOUND`), as the read service answers for it.
+3. **A first write** — when the storage holds no ledger for the Mission, the write is judged against the empty
+   record first, so a refused first write leaves no folder, ledger or lock.
+4. **The turn, then the ledger lock** — one fair in-process turn, then the ledger's own lock (`<ledger>.lock`), both
+   inside one 10 s deadline.
+5. **The ledger, by the one fold** (`LedgerFold`, F0) — a row of another Mission is `404 MISSION_NOT_FOUND`; a
+   complete line that is no stored row of the ledger is `409 LEDGER_UNPARSEABLE`, corrected by hand; a torn tail
+   (an unterminated last line, not yet written) is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
+6. **The key and the ids** — with an `Idempotency-Key` the ledger holds, the rows stored under it are compared, as
+   JCS, with the rows the request makes (`event_id`, `idempotency_key` and `sent_at` take no part): equal, nothing is
+   appended; a strict prefix, only the missing rows are appended; otherwise `422 IDEMPOTENCY_KEY_REUSED`. Each new
+   row gets a ULID minted above every id of the ledger, the key when one was sent, and the request's `Sent-At` as
+   `sent_at`.
+7. **Continuity**, over the new rows in order, on the ledger folded in `event_id` order: a transition's `from_lane`
+   names the state the record holds for its work package (`null` for none held), else
+   `409 TRANSITION_REJECTED` with reason `stale_from_lane`; a Mission move (`NextStepIssued`,
+   `MissionRunCompleted`) names the Mission's position as its `from_step`, else `stale_from_step`; an
+   `expectedPreviousEventId` that is not the Mission ledger's greatest `event_id` is `stale_previous_event`. No force
+   or actor is exempt; `force` and `reason` are recorded as written. `at` is never compared with a clock or with
+   another row's `at`.
+8. **One append and one sync** of the new lines, each the JCS form of `{event_id, idempotency_key?, sent_at, row}`,
+   then `201` with `{eventIds}`. The append is the last step. A retry that appends nothing still syncs the ledger
+   before it answers, since the write that first appended the rows may have ended before its own sync.
 
-`POST /missions/{missionId}/mission-rows` (`MissionRowsRequest`: `rows`, `context`, optional
-`expectedPreviousEventId`) appends the Mission's own rows to `<storage>/<missionId>/mission.events.jsonl`,
-under its own lock `mission.events.jsonl.lock`; it never writes the status ledger (it reads it only for a row of
-another Mission, which answers `404 MISSION_NOT_FOUND`, check 2), and the work-package routes refuse a
-Mission-level row. Each row is a `MissionRow` of the contract (#436, FR-004): one of 33 closed variants told
-apart by `event_type`, each the envelope `event_type`, `mission_id`, `at`, `definition` and its typed
-`payload`. The body is validated against the contract's `MissionRowsRequest` (`WriteSchemas`, as for the
-other routes; no schema is read from the Python package), every row must name the path's Mission in
-`mission_id`, and its `at` must be a date the calendar has (never compared with the service clock). A row is
-stored as a `StoredMissionRow`, `{event_id, idempotency_key?, row}`, one JCS line. The authority then holds the
-Mission as a subject (`MissionContinuity`, beside `RecordContinuity`, over `MissionLedgerLine` and
-`MissionPosition` of `domain-model`): the last `NextStepIssued` (at its `step_id`) or `MissionRunCompleted`
-(ended from its `from_step`) in `event_id` order is the recorded position, and a new move must name it as its
-`from_step` (a `NextStepIssued`'s null only when none is held; a `MissionRunCompleted` always names a step);
-otherwise `409 TRANSITION_REJECTED` with reason `stale_from_step` and a fixed detail that names no step (the
-client re-reads `missionPosition`). Every other row moves nothing and has no continuity, `StepTransitionRefused`
-(a step transition refused because no guard set passes, #393) included, though it names a `from_step`. The ledger is read by the rule the read service applies to it
-(`MissionLedgerLine`): a complete line that is no stored Mission-level row of the Mission answers
-`409 LEDGER_UNPARSEABLE` and nothing is appended. A named `expectedPreviousEventId` that is not the ledger's
-greatest `event_id` is `409` `stale_previous_event`. Ids, the `Idempotency-Key` (a keyed retry decided from the
-ledger: equal, a prefix completed once, otherwise `422`), the lock and the single synced append are
-`LedgerAppend`'s and the write path's, as for the other routes. No step graph, terminal set or legal move is
-known.
-
-A unit has exactly the members `wpId`, `rows` and `context`. The body checks in
-`adapter.in.http.operations.WriteBodies` are written against the contract's schemas and add the
-cross-field and row rules: the members are exactly the schema's, a unit's `wpId` must match every
-row's `wp_id`, a transition row carries only persisted lane spellings and no `kind`, an
-annotation row carries `kind: annotation`, a `delta` with a non-empty value, and a number is
-finite. Every row carries the path's `mission_id` and no `event_id` or `idempotency_key` (the service
-mints the one and stores the other). The context is exactly `actor`. A batch is one append to one
-ledger: every unit's rows name the path's Mission.
-
-### The checks, in order (FR-026)
-
-The first failure answers, and nothing before the lock is written. `WriteService.write` runs
-them in this order:
-
-1. **Edge and shape** (outside `WriteService`): the Host/Origin guard, the bearer token, a
-   canonical target, the protocol header, the 1 MiB cap, draining, then the body's schema and
-   row rules. A failure is one of `403 REQUEST_REFUSED`, `401 WRITE_TOKEN_INVALID`,
-   `400 PROTOCOL_VERSION_UNSUPPORTED`, `413 REQUEST_TOO_LARGE`, `503 SERVICE_DRAINING` or
-   `400 REQUEST_MALFORMED`. The log codec's row check (`EventLogRowCodec.refusal`) also runs
-   first inside the service and answers `400 REQUEST_MALFORMED`.
-2. **The Mission.** The path's `missionId` is an upper-case ULID, and every row names it
-   (`400 REQUEST_MALFORMED` otherwise, #418). When the storage holds no ledger for it, the write is
-   judged against the empty record first; a refusal there creates nothing (no folder, no lock file).
-   Before that, and before the turn, the Mission's other ledger (`OtherLedger`: the Mission's own
-   ledger for a work-package write, the status ledger for a `mission-rows` write) is read without its
-   lock; a complete row of it naming another Mission answers `404 MISSION_NOT_FOUND`, as the read
-   service answers 404 for the Mission on every route (Operator ruling of 26 December 2026, "Write
-   routes too"). An absent other ledger, or one that cannot be read, has nothing to contradict.
-3. *(retired: the surface, Mission lookup and location checks of ADR-0007, `meta.json` and #404's
-   `missionDirectory`)*
-4. *(retired)*
-5. *(retired with client-sent ids, #418: an `event_id` twice in a request)*
-6. **The turn, then the ledger lock.** One fair in-process turn per service instance, then the
-   ledger's own lock, both bounded by the same deadline.
-7. **Read the log.** A row of the log whose `mission_id` is not the request's Mission answers
-   `404 MISSION_NOT_FOUND` (the ledger is another Mission's; an empty or absent log has nothing to
-   contradict, and a first write creates it). A log that holds a transition row without a `definition` (an Events 12 log)
-   answers `409 EVENTS_12_LOG`. A complete line the fold cannot read (not JSON, no object, a row
-   the status reader refuses) answers `409 LEDGER_UNPARSEABLE` (#431), as the Mission route answers
-   its own ledger: the line is corrected by hand. A torn tail (an unterminated last line, not yet
-   written) and a read fault answer `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
-8. **Ids and the key** (`application.write.LedgerAppend`, #418). With an `Idempotency-Key` the
-   ledger holds, the request is a replay when its rows, given those rows' ids and the key, encode to
-   exactly the rows stored under the key (`201`, nothing appended), and `422
-   IDEMPOTENCY_KEY_REUSED` otherwise. Else the service mints each row's `event_id`, greater than
-   every id of the ledger, and stores the key, when one was sent, as each row's `idempotency_key`.
-9. **The ledger checks over the new units, in order** (`domain.authority.BatchJudge`): the row's
-    `at`, then the log folded with the unit appended (a row the fold cannot read is `400
-    REQUEST_MALFORMED`), then record continuity (`stale_from_lane`). A later unit sees the earlier units of the same request as
-    if they had landed.
-10. **Read-back** (`application.write.AppendVerifier`). Before anything is appended, the encoded
-    bytes of every new row are decoded with the log reader's codec, each to exactly one row, and
-    the log followed by those rows is folded with the fold the next write uses. A row that fails
-    either is `400 REQUEST_MALFORMED`, with `instance: #/units/<i>` for a batch unit, and nothing
-    is written. The read-back refuses JSON nesting beyond 256, an integer beyond 4300 digits, an
-    actor object the fold cannot decode, and a unit the fold rejects.
-11. **One append and one sync** of every new unit, then `201`. The append is the last step.
+An unexpected exception anywhere is `500 SERVICE_FAULT`, a defect of the service, never a refusal of the request.
 
 ### Durability
 
-`StatusLogAppender` and its `LockedStatusLogSession` (in `service/event-log`, package
-`adapter.out.statuslog`) do the write:
+All new rows go out in one `O_APPEND` write of complete lines, then `fsync`; when the ledger is created, its parent directory is
+synced too. A failed or short write is rolled back (the ledger is
+truncated to its size before the write and forced) and answers `500`. Writes are LF-only. A ledger whose last byte is
+not LF is a torn tail: every write refuses it, and only the explicit repair operation changes it
+([#222](https://github.com/open-kitty/spec-kitty-events/issues/222)).
 
-- The lock is the ledger's own, `<storage>/<missionId>/status.events.jsonl.lock` (`LedgerLockPath`):
-  keyed by the ledger file, so every service writing the same storage takes the same lock (several
-  services started on one root with different state directories included). It is a sibling file, never the ledger: a first write takes it
-  before the ledger exists, and on Windows a byte-range lock is mandatory, so a lock on the ledger
-  would block its readers. It is created on first use and never removed. **It is not Core's
-  `feature_status_lock`** (`<gcd>/spec-kitty-locks/<basename>.status.lock`, which this service took
-  until #404). Under the Operator's "services only" ruling Core writes status rows through the
-  service and its client and knows no ledger path; nothing enforces that order, so a process that
-  appends to a ledger file directly is not excluded.
-- Under the lock the whole log is read and its tail checked. A last byte that is not LF is a
-  torn tail: every write refuses it (`500`), and no write repairs it. The explicit repair
-  operation does, under the same lock; see [The status-log repair](#the-status-log-repair)
-  ([#222](https://github.com/open-kitty/spec-kitty-events/issues/222)).
-- All new rows — one unit or a whole batch — go out in one `O_APPEND` write of complete JSON
-  lines, then `force()`. When the log did not exist, its parent directory is synced too.
-- If the write or the sync fails (a short write included), the log is truncated back to the size it
-  had before the write and forced, then the answer is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
-  If the log's size is not the one read under the lock, nothing is written and the answer is `500`
-  as well. One session permits one append.
-- Writes are LF-only on every OS; a CR before the LF is tolerated on read. A log holding a raw U+0085,
-  U+2028, U+2029, VT, FF, FS, GS or RS is unreadable (`409 LEDGER_UNPARSEABLE`, #431), because core's row splitter
-  would break on it. JSON nesting is capped at 256 and integers at 4300 digits; floats are
-  unbounded, as in Python. The request parser takes the same limits, set on its own token factory
-  (not a JVM-wide default), so the edge and the log reader agree. The read-back check (step 10)
-  decides whether an encoded row can be read back before anything is appended.
+### Status-log repair
 
-### The status-log repair
+`POST /missions/{missionId}/status-log-repairs` (`repairStatusLog`) is explicit and operator-invoked, never part of a
+write, and takes no `Sent-At`. It finds the ledger as a write does (a Mission with no ledger is
+`404 MISSION_NOT_FOUND`, and nothing is created), takes the same turn and lock under the same budget, and answers one
+action: `none` (the ledger is empty or ends in LF) or `quarantined` (the fragment after the last LF goes to
+`<ledger>.torn`, written and synced before the ledger is cut back to its last LF). The work-package ledger's torn
+tail is always quarantined, never completed: a row is appended only by a write, which a keyed retry repeats exactly
+once. With `"ledger": "mission"` the repair acts on the Mission's own ledger, where a tail that is exactly one
+Mission row of the Mission is still `completed`. `readableAfterRepair` reports whether the ledger now reads by the
+one fold; a complete line that is no row is never repaired, and is corrected by hand.
 
-`POST /api/v1/missions/{missionId}/status-log-repairs` is the only operation that changes a torn
-status log. It is never part of a write:
+### The acknowledgement
 
-- It finds the Mission's ledger in the storage as a write does; a Mission the storage holds no
-  ledger of is `404 MISSION_NOT_FOUND`, and nothing is created. It takes the same in-process turn
-  and the same ledger lock under the same 10 s budget. A Mission with a row of another Mission in
-  either of its ledgers, the one repaired or the other, is not repaired (`404 MISSION_NOT_FOUND`;
-  Operator ruling of 26 December 2026, "Write routes too").
-- An Events 12 log (one that holds a transition row without a `definition`) is not repaired: the
-  answer is `409 EVENTS_12_LOG` and no byte changes.
-- It answers one of three actions. An empty or LF-terminated log is `none`, and nothing is
-  touched. A tail that is exactly one status row, with an `event_id` no earlier row has, which folds after the log's prefix, is
-  `completed`: one LF is appended. Any other tail is `quarantined`: the fragment is moved to
-  `status.events.jsonl.torn` beside the log, and the log is cut back to its last LF.
-- The quarantine copy is written and synced before the log is truncated. The truncate is the only
-  step that removes bytes from the log.
-- `readableAfterRepair` says whether the log, as it now stands, decodes and folds as the next write
-  would. A repair that leaves it `false` is still answered `200`.
-- **The Mission's own ledger (#402).** With `"ledger": "mission"` in the request (the default is
-  `"status"`) the repair acts on `mission.events.jsonl` under its own lock instead, the same way: a
-  tail that is exactly one Mission-level row of the Mission, with a new `event_id`, which the ledger
-  reads with (`MissionContinuity.held`, the `MissionLedgerLine` rule) is `completed`; any other tail
-  is quarantined to `mission.events.jsonl.torn`. A torn tail of that ledger refuses every
-  Mission-level write (`500`) until it is repaired. A complete line that is no row of the Mission
-  (`409 LEDGER_UNPARSEABLE` on a write) is not a torn tail: the repair answers `none` with
-  `readableAfterRepair: false`, and the line is corrected by hand. The acknowledgement's `ledger`
-  echoes the ledger the repair acted on (`status` when the request named none).
+A write answers [`DurabilityAck`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/DurabilityAck.yaml),
+`{eventIds}`: the ids of the request's rows in row order, minted now or by the first attempt. A batch answers
+[`BatchDurabilityAck`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/BatchDurabilityAck.yaml),
+`{units}`, one `DurabilityAck` per unit in request order. The answer to a first write, to a retry that completes it
+and to a retry that finds it complete are byte-identical: nothing tells them apart, by design (FR-037). A retry
+**without** a key is a new write and appends again.
 
-### Ids and idempotency (#418)
+### The refusal codes
 
-- **The service mints every `event_id`.** A request row carries none (`400 REQUEST_MALFORMED`
-  otherwise). Under the ledger lock each new row gets a ULID greater, as text, than every
-  ULID-shaped id the ledger holds and than the ids minted before it in the write: the clock's
-  millisecond and 80 random bits, or the last id plus one when that would not be greater (the same
-  millisecond, a clock that went back, or an id a client minted ahead of the clock before #418). A
-  ledger's ids therefore increase in append order, so rows of equal `at` read in append order; the id's
-  time part is the service's clock, not the row's `at`. The acknowledgement names the ids in row order.
-- **`Idempotency-Key`** (optional header on the four write routes; 1 to 128 of
-  `A-Z a-z 0-9 . _ : -`, sent once) names one write in the Mission's ledger. The service stores it as
-  the `idempotency_key` of every row the write appends, so the ledger alone recognises a retry, after a
-  restart and in a clone of the storage.
-- A request whose key the ledger holds is a **replay** when its rows, given those rows' ids and the
-  key, encode to exactly the rows stored under the key, in order: `201` with the first write's
-  `eventIds`, `replayed: true`, `appendedLines: 0` (and `fsyncs: 0` for a batch). Nothing is written
-  and nothing is synced. Equality is byte equality of the sanitized, sorted-key encoding, so `1` and
-  `1.0` stay distinct. The key names a whole batch.
-- Any other request with that key is `422 IDEMPOTENCY_KEY_REUSED`, and nothing is written.
-- A request without a key is always new. Retrying it after a lost answer appends its rows again with
-  new ids; a repeated transition row is then refused by record continuity, a repeated annotation or
-  fact is recorded twice. Send a key.
+Every refusal is a `WriteRefusal` problem document with a `code` from
+[`WriteRefusalCode`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/WriteRefusalCode.yaml)
+and, for a stale write, a `reason` from `WriteRefusalReason`. Both enums are open (`x-enum-open`): a client routes a
+code or reason it does not know to generic handling. The service records, and does not adjudicate: it checks the
+form of every row and the continuity of the record, and legality is Core's
+([#380](https://github.com/open-kitty/spec-kitty-events/issues/380), Operator rulings "Recorder only" and "Ledger
+checks only"; wayfinder ADR-0008 §3).
+
+| Code | Status | When |
+|---|---|---|
+| `REQUEST_REFUSED` | 403 | the Host/Origin guard |
+| `WRITE_TOKEN_INVALID` | 401 | the bearer token (`WWW-Authenticate: Bearer`) |
+| `PROTOCOL_VERSION_UNSUPPORTED` | 400 | the protocol header (only major `2` is spoken) |
+| `REQUEST_TOO_LARGE` | 413 | a body over 1 MiB |
+| `REQUEST_MALFORMED` | 400 | a body or header not of the contract's form: not I-JSON, an undeclared member, a row with an `event_id`, a missing `Sent-At` |
+| `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
+| `TRANSITION_REJECTED` | 409 | the row does not continue the record (`reason`: `stale_from_lane`, `stale_from_step`, `stale_previous_event`) |
+| `LEDGER_UNPARSEABLE` | 409 | the ledger holds a complete line that is no stored row; fixed by hand, never by a re-read or retry |
+| `MISSION_NOT_FOUND` | 404 | a ledger of the Mission holds a row of another Mission, or a repair finds no ledger |
+| `STATUS_LOCK_HELD` | 409 | the ledger lock was not free within the 10 s budget |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | the key names an earlier write whose rows are neither this request's nor their first rows |
+| `SERVICE_BUSY` | 503 | the in-process turn was not free; `Retry-After: 1` |
+| `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` | 500 | a torn tail, or a write or sync that was rolled back |
+| `SERVICE_FAULT` | 500 | a defect of the service; nothing was acknowledged |
+
+A client routes a `409` on its `code`, never its status: `TRANSITION_REJECTED` means re-read the record and decide
+again (never retry the same row); `LEDGER_UNPARSEABLE` means the ledger needs a fix by hand. `EVENTS_12_LOG` is gone:
+a line written for Events 12 is no stored row, so such a ledger is `LEDGER_UNPARSEABLE`.
 
 ### The 10 s budget
 
@@ -339,80 +250,46 @@ constructs `WriteService` with `Duration.ofSeconds(10)`). Waiting out the turn a
 SERVICE_BUSY` with `Retry-After: 1`; waiting out the ledger lock answers `409 STATUS_LOCK_HELD`. The repair operation shares this
 budget, the turn and the lock. The service never waits unbounded.
 
-### The acknowledgement
+## Notes for a client
 
-The acknowledgement is a `DurabilityAck` per unit (`eventIds`, the ids the service minted for the
-unit's rows in row order; `appendedLines`; `fsynced` always true; `replayed`; `statusCommit` is
-removed, #404), and a `BatchDurabilityAck` for a batch (`fsyncs` plus one `DurabilityAck` per unit,
-in request order).
+Core writes through the generated `mission-write` client
+([Python client of the services](../../docs/guides/python-client.md)). These rules keep a client on the supported
+path:
 
-### The refusal codes this release answers
+- **Write rows only through the service** (Operator ruling "services only"). A client knows no ledger path; the
+  service takes the ledger's own lock, which a direct append to a ledger file does not take.
+- **Decide legality before you write.** The service records any move that continues the record; which move is
+  legal, the guards, the claim rules and dependency gating are Core's, under the definitions Charter provides.
+- **Name the Mission in the path, and in every row's `mission_id`.** Send `context` as `actor` only. Send no
+  `event_id`: read each row's id from the acknowledgement (an operational fact's `lane_event_id` is the id the
+  service answered for that transition). Send `Sent-At` with every write.
+- **Send one `Idempotency-Key` per logical write** if a lost answer may be retried, and retry with that key and the
+  same rows: the retry appends nothing, or completes a write cut short. Without a key a retry appends again.
+- **Name the state you move from.** A writer that decided on a stale read gets `409 TRANSITION_REJECTED` with reason
+  `stale_from_lane` (or `stale_from_step` for a Mission move), and nothing is written. Re-read the record and decide
+  again; never retry the same row, which is refused the same way.
+- **Repair a torn ledger only through the repair operation.**
+- **Commit and publish the storage folder yourself, if at all**: the service commits nothing (#404). The ledgers
+  are unredacted; **do not publish event ledgers.**
 
-It answers every one of the contract's 13 codes. The ten coordination, placement and commit codes
-of ADR-0007's surface are removed (#404), and so are `WRITE_LOCATION_UNVERIFIED`,
-`BOOKKEEPING_DOUBLE_EVENT_ID` and `EVENT_ID_CONFLICT` (#418).
+A `201` means the rows are durable.
 
-| Code | Status | When |
-|---|---|---|
-| `REQUEST_REFUSED` | 403 | the Host or Origin guard |
-| `WRITE_TOKEN_INVALID` | 401 | the bearer token |
-| `PROTOCOL_VERSION_UNSUPPORTED` | 400 | the protocol header |
-| `REQUEST_TOO_LARGE` | 413 | a body over 1 MiB |
-| `REQUEST_MALFORMED` | 400 | the body's shape, a row rule (a row without the path's `mission_id`, or with an `event_id` or `idempotency_key`), an `Idempotency-Key` not of its form, or a row the read-back cannot read |
-| `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
-| `TRANSITION_REJECTED` | 409 | the row does not continue the record (`stale_from_lane`): re-read the record and decide again; never retry the same row |
-| `EVENTS_12_LOG` | 409 | the Mission's log holds a transition row without a `definition`: it was written for Events 12 |
-| `LEDGER_UNPARSEABLE` | 409 | the ledger written holds a complete line it cannot be read with: in the Mission's own ledger (#402) a line that is no Mission-level row of the Mission, in the status log (#431) a line the status reader cannot read; fix the line by hand (the repair reports `readableAfterRepair: false`; a re-read or retry changes nothing: route a `409` on its code) |
-| `MISSION_NOT_FOUND` | 404 | a repair of a Mission the storage holds no ledger of, or a row of another Mission in either of the Mission's ledgers, whichever one the request writes or repairs |
-| `STATUS_LOCK_HELD` | 409 | the ledger lock was not free within the 10 s budget |
-| `IDEMPOTENCY_KEY_REUSED` | 422 | the `Idempotency-Key` names an earlier write with other rows |
-| `SERVICE_BUSY` | 503 | the in-process turn was not free; `Retry-After: 1` |
-| `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` | 500 | a torn tail, or a write/sync that was rolled back |
+## Recorded rulings
 
-## Binding notes for core's client
-
-The client is core's `transition_port` (#6195). These rules keep it on the supported path:
-
-- **Write status rows only through the service** (Operator ruling "services only"). Core knows no
-  ledger path; the service takes the ledger's own lock, which a direct append to a ledger file does
-  not take.
-- **Decide legality before you write.** The service records any move that continues the record;
-  the lane machine, the guards, the claim rules and dependency gating are Core's. Send no
-  `operation` and no `implementationEvidencePresent`: `TransitionUnit` is closed, and either
-  answers `400 REQUEST_MALFORMED` (#380).
-- **Name the Mission in the path, and in every row's `mission_id`.** Send `context` as `actor` only.
-  Send no `event_id`: read each row's id from the acknowledgement (an operational fact's
-  `lane_event_id` is the id the service answered for that lane row). Send an `Idempotency-Key` with
-  every write and reuse it only to retry that write. Commit and publish the storage folder yourself:
-  the service commits nothing (#404).
-- **Repair a torn status log only through the repair operation.** Send `context` as a write does. Core's CLI verb that calls it is a core follow-up (open-kitty/spec-kitty#7482).
-- **Name the state you move from, and stamp `at` in `+00:00`.** Continuity is checked against the
-  state the record holds, so a writer that decided on a stale read gets `409 TRANSITION_REJECTED`
-  with `type` `urn:spec-kitty:write-refusal:stale_from_lane`, and nothing is written. Re-read the
-  record and decide again; never retry the same row, which is refused the same way.
-
-A `201` means the rows are durable. A lost answer is retried with the same `Idempotency-Key` and the
-same rows: a replay answers `replayed: true` with the first write's ids and writes nothing.
-
-## Deliberate divergences from core
-
-Every one is a recorded ruling, and each is enforced in the service. The wire-visible half is
-described above; this table is the compact list.
+Each is a recorded ruling, enforced in the service; the wire-visible half is described above.
 
 | Where | Behaviour | Ruling |
 |---|---|---|
-| Log | torn tail refused by every write, repaired only by the explicit repair operation; LF-only writes, a CR before the LF tolerated on read | C-006, decision 10, [#222](https://github.com/open-kitty/spec-kitty-events/issues/222) |
-| Log | a raw U+0085/U+2028/U+2029/VT/FF/FS/GS/RS makes the log unreadable (`409 LEDGER_UNPARSEABLE`, #431) | R24, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
-| Log | JSON nesting capped at 256, integers at 4300 digits, floats unbounded | decision 16, [core #7439](https://github.com/open-kitty/spec-kitty/issues/7439) |
-| Request | a row either of core's read paths (`read_events`, `materialize`) or the fold cannot read back (nesting over 256, a structured actor core's `decode_actor` refuses, the five-key `profile_source` actor no writer may emit, a subtask `uninitialized`, a `shell_pid` that is not absent, null, empty, an integer, or 1–4300 ASCII digits with an optional sign (R28), a transition core would skip as non-lane) is `REQUEST_MALFORMED`; an unexpected failure is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`, never a Problem without a code | PR #230 squad, decision 22 |
-| Request | a non-finite number, or a mixed naive/aware session pair, is `REQUEST_MALFORMED` | decision 9, [core #7440](https://github.com/open-kitty/spec-kitty/issues/7440), [#7441](https://github.com/open-kitty/spec-kitty/issues/7441) |
-| Request | a stale `from_lane` is `TRANSITION_REJECTED` + `stale_from_lane`, for every transition row, without a force or actor exemption | decision 17; #380 |
-| Request | a transition row without a `definition` is `REQUEST_MALFORMED`, and a log holding one is `409 EVENTS_12_LOG`: Events 12 is not supported | #380, Operator ruling of 25 December 2026 |
-| Request | no lane machine, guard, claim rule or dependency gate runs; the WP task-file frontmatter is not read (R15, R18–R23, R25–R30 retired with it) | #380, Operator ruling "Ledger checks only" |
-| Request | no task file is read: a write for a well-formed `wpId` with no `tasks/` file is recorded, where core's CLI answers `WP_NOT_FOUND` | #380, Operator ruling "Drop it" (25 December 2026) |
-| Location | the service keeps each ledger in its own storage at `<storage>/<mission_id>/`; no `meta.json`, `kitty-specs/` scan or git is consulted, and Mission identity comes from the path and the log's rows (R16, R17 and R31 retired) | #404, #418, ADR-0010 |
-| Ids | the service mints every `event_id`; a retry is recognised by its `Idempotency-Key`, stored in the rows, not by client ids | #418, Operator rulings of 25 December 2026 |
-| Lock | the ledger's own `<ledger>.lock`, not core's `feature_status_lock`: a direct core append is not excluded | #404, "Events lock by the ledger" |
+| Wire | requests are I-JSON and validated against the contract's closed forms; a ledger line is the JCS form of a stored row | ADR-0012 D-1, #436 |
+| Order | the record order is ascending `event_id`; `at` is the occurrence time and is compared with no clock and no other row | ADR-0012 D-2, #436 |
+| Values | host values are recorded as sent; nothing is stripped, redacted or refused for what it is | ADR-0012 D-1, ADR-0010 D-8 (amended) |
+| Retries | a keyed retry is decided from the ledger (equal, a prefix completed once, otherwise `422`); an unkeyed retry appends again; the acknowledgement is `{eventIds}` | FR-037, ADR-0010 D-4 (amended) |
+| Log | a torn tail is refused by every write and quarantined only by the explicit repair; LF-only writes | C-006, [#222](https://github.com/open-kitty/spec-kitty-events/issues/222), #436 |
+| Request | a stale `from_lane` or `from_step` is `TRANSITION_REJECTED`, for every row, without a force or actor exemption | decision 17; #380, #402 |
+| Request | no lane machine, guard, claim rule or dependency gate runs, and no task file is read: a well-formed `wpId` is the work package's identity | #380, Operator rulings "Ledger checks only" and "Drop it" (25 December 2026) |
+| Location | each ledger is kept in the service's own storage at `<storage>/<mission_id>/`; no `meta.json`, `kitty-specs/` scan or git is consulted | #404, #418, ADR-0010 |
+| Ids | the service mints every `event_id`; a retry is recognised by its `Idempotency-Key`, stored in the rows | #418, Operator rulings of 25 December 2026 |
+| Lock | the ledger's own `<ledger>.lock`, not core's `feature_status_lock`: a direct append by another process is not excluded | #404, "Events lock by the ledger" |
 
 ## Lifecycle
 
@@ -428,48 +305,14 @@ described above; this table is the compact list.
 - **Signal exit.** On `SIGTERM`, the launcher's fallback after 10 s, the service still removes its
   own endpoint file.
 
-## How core binds it
+## How Core starts it
 
-This section describes the binding core's code implements (#6195; core
-`docs/plans/events-domain-move/plan.md` §4 step 7), as read at core `main` `75752b6`. Every
-`service-v*` release since `service-v0.1.0-rc.2` carries this write service. Core's `pins/`
-holds only `read-service` there: core does not pin the write service, so no core release
-launches it today.
-
-- **Pin.** `spec-kitty service vendor` writes `pins/<service>.source.yaml` from the release's
-  `SHA256SUMS`. The asset prefix is `command-cli` (core `src/kernel/service_pin.py`,
-  `DEFAULT_ASSET_PREFIXES`). The release carries `linux-x64`, `linux-arm64`,
-  `windows-x64` and `jvm`; core's `macos-arm64` target has no build (ADR 0009), so a Mac
-  resolves to the jar.
-- **Resolve.** Core resolves the binary in this order (core
-  `src/specify_cli/services/resolution.py`):
-  1. `SPEC_KITTY_WRITE_SERVICE_BINARY`, accepted only when its bytes are the pinned host build or
-     the pinned jar;
-  2. the pinned native build for the host, from the cache, an offline asset directory or a
-     download, digest-checked;
-  3. the jar on Java 25, only when no native build is pinned for the host, or when the native
-     build is unavailable and the jar is already in the cache or the asset directory;
-  4. otherwise, a refusal.
-
-  Core re-hashes the chosen file just before it runs it. The `spec_kitty.service_binaries`
-  entry-point slot that once stood second is gone (open-kitty/spec-kitty#8366, #361).
-- **Launch.** Core starts the binary with
-  `<argv prefix> serve --git-common-dir <abs> [--idle-timeout <s>]` (core
-  `src/specify_cli/services/policies.py` `WRITE_SERVICE` and `launcher.py`), as read at `75752b6`.
-  From #404 the command line is `serve --root <abs> --state-dir <abs> [--idle-timeout <s>]`, and from
-  #418 it takes `[--storage-dir <abs>]` too, with the root being the repository's main working tree:
-  core's launcher has to change to start this release (see LAUNCHER.md).
-- **Bind.** Core calls
-  `bind_event_bridge(*, emitter_factory, transition_port)` (core
-  `src/runtime/next/_internal_runtime/events.py`).
-  - The transition port's `record_work_package_transition(transition)` (core
-    `src/runtime/next/event_bridge.py`) sends one `TransitionUnit` to
-    `POST /api/v1/missions/{missionId}/work-package-transitions`.
-  - It builds the unit with `transition_unit_from` (core
-    `src/specify_cli/status/write_service_protocol.py`).
-  - The runtime emitter half has no operation in protocol major 1.
-- **Path prefix.** The contract's `/api/v1` prefix is the one core's launcher calls
-  (open-kitty/spec-kitty#6910, fixed on core `main` at `3dc4ca94f7`).
+Core's launcher resolves a pinned asset of a release (a native build for the host, or the jar on Java 25), starts
+it with the command line above, waits until it is ready and stops it, as
+[`LAUNCHER.md`](../../contracts/service-launch/LAUNCHER.md) states. How Core pins and resolves the binary is Core's
+and is not verified from this repository. The release carries `linux-x64`, `linux-arm64`, `windows-x64` and the
+jar; there is no macOS native build ([ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), so a Mac runs
+the jar.
 
 ## Build and test
 
