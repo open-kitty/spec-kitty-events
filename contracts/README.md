@@ -1,58 +1,66 @@
 # spec-kitty-events Contracts
 
-This directory is the canonical entry point for the contracts published by the
-`spec-kitty-events` library.
+This directory holds the OpenAPI contracts of Events and the tools that check them. From 13.0.0 they are the single
+source of truth ([ADR-0011](../docs/adr/0011-events-becomes-java-only.md)): the two services implement them, the
+Python clients are generated from them, and no other definition of a row, a route or a projection exists. Their
+wire rules are [ADR-0012](../docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md).
+
+| Directory | What it holds |
+|---|---|
+| [`mission-write/`](./mission-write/openapi.yaml) | The write service's routes and every row form, request and stored: `WorkPackageRow` (a transition, an annotation or an operational fact, on `kind`), `MissionRow` (33 variants, on `event_type`), `StoredWorkPackageRow` and `StoredMissionRow` (`{event_id, idempotency_key?, sent_at, row}`), the acknowledgement and the refusals. |
+| [`mission-status/`](./mission-status/openapi.yaml) | The read service's routes: the Mission overview, the work-package state, the history items (the stored rows, by `$ref` to `mission-write`), the change stream and the read refusals and anomalies. |
+| [`service-launch/`](./service-launch/openapi.yaml) | What both services serve for their launcher: `/handshake`, `/health`, `/shutdown`, the `endpoint.json` schema (`schemas/EndpointFile.yaml`, which no route reaches, so the bundle does not carry it) and [`LAUNCHER.md`](./service-launch/LAUNCHER.md). |
+| `_shared/` | Vocabulary more than one module uses (`Problem`, `PageInfo`, `PageCursor`, `ProtocolVersion`). |
+| [`cloudevents/`](./cloudevents/) | The CloudEvents convention (below). Not a module. |
+| `tools/`, `lint/` | The Python checks and the vacuum ruleset. Not modules. |
+
+Each module has its `CHANGELOG.md`, which lists every change in full; the release's breaks and their reasons are in
+[`../COMPATIBILITY.md`](../COMPATIBILITY.md).
 
 ---
 
 ## Durable Contracts
 
-Policy documents that apply to **every** release. These govern; per-mission
-contract folders under `kitty-specs/*/contracts/` are historical artifacts
-recording one application of a policy.
-
 | Contract | Governs |
 |---|---|
-| [`versioning-and-compatibility.md`](./versioning-and-compatibility.md) | The one lockstep release version of every module; what requires a major; required artifacts on a release |
+| [`versioning-and-compatibility.md`](./versioning-and-compatibility.md) | The one lockstep release version of every module; what requires a major; "adds only in a major"; required artifacts on a release |
 
-See also [`../COMPATIBILITY.md`](../COMPATIBILITY.md), the public compatibility policy.
-
-`lane-vocabulary.md` and `total-order.md` retired in 13.0.0 with the Python package (#436,
-ADR-0011): state names are the open `StateName` of the contracts, and the services order a
-ledger by the `event_id` they mint (ADR-0012).
+`lane-vocabulary.md` and `total-order.md` retired in 13.0.0 with the Python package (#436, ADR-0011): state names
+are the open `StateName` of the contracts, and the services order a ledger by the `event_id` they mint (ADR-0012).
 
 ---
 
 ## The CloudEvents convention
 
-[`cloudevents/`](./cloudevents/) holds the CloudEvents 1.0 envelope of a stored row
-(`envelope.schema.json`) and the hand-written type registry (`registry.json`): one type per
-stored row form, the three work-package kinds and the 33 Mission-level variants. Each entry's
-`dataschema` is a `$ref` to the stored-row component of `mission-write` (`StoredWorkPackageRow`,
-`StoredMissionRow`) and its `row` a `$ref` to the variant that form holds, so no schema is
-copied. No route speaks CloudEvents and nothing upcasts (ADR-0001, amended for 13.0.0).
-`tools/cloudevents_check.py`, run with the other contract tools and by `:contracts:check`,
-proves that every `$ref` resolves and that every stored row form has exactly one type.
-`cloudevents/` is not a module: it has no `openapi.yaml`.
+[`cloudevents/`](./cloudevents/) holds the CloudEvents 1.0 envelope of a stored row (`envelope.schema.json`, `$id`
+`urn:org.open-kitty:schema:envelope.v2`) and the hand-written type registry (`registry.json`): one type per stored row
+form, the three work-package kinds and the 33 Mission-level variants, 36 in all. Each entry's `dataschema` is a `$ref`
+to the stored-row component of `mission-write` (`StoredWorkPackageRow`, `StoredMissionRow`) and its `row` a `$ref` to
+the variant that form holds, so no schema is copied. Record order is the ULID `event_id`, carried as `id`; there is
+no `lamportclock`, `nodeid` or `schemaversion` attribute. No route speaks CloudEvents and nothing upcasts (ADR-0001,
+amended for 13.0.0). `tools/cloudevents_check.py`, run with the other contract tools and by `:contracts:check`, proves
+that every `$ref` resolves and that every stored row form has exactly one type.
 
 ---
 
-## Service contracts
+## Open and closed forms
 
-The OpenAPI modules below (`mission-status`, `mission-write`, `_shared`, with `tools/`, `lint/` and
-their Gradle build) came from `open-kitty/spec-kitty` with their history
-([ADR-0002](../docs/adr/0002-events-domain-owns-its-services.md)). The text that follows is
-core's contracts README as imported; its paths are relative to this `contracts/` directory.
+Every object schema is closed (`additionalProperties: false`) except the named open objects, marked
+`x-open: writer-vocabulary` with the reason they are open: `policy_metadata`, `evidence`, `review_result` and
+`review` on the work-package rows, and `cleared_merge`, `significance_score`, the items of `actual_participants` and
+`policy_source` on the Mission rows. Every enum is closed except the open enums marked `x-enum-open: true`:
+`WriteRefusalCode`, `WriteRefusalReason`, `ReadRefusalCode` and `FoldAnomalyReason`. A discriminator (`kind`,
+`event_type`, `fact_type`) is never open: a new row type is a new variant. The services and the generated clients
+follow the marks: they keep an unknown member or value where the contract is open and refuse one everywhere else
+(FR-039). The `lint/ruleset.yaml` rule `response-schema-closed` exempts a declared open object.
 
-`service-launch` (spec-kitty-events#436) holds what both services serve for their launcher:
-`/handshake`, `/health`, `/shutdown`, the `endpoint.json` schema (`schemas/EndpointFile.yaml`, a schema
-no route reaches, so the bundle does not carry it) and `LAUNCHER.md`. The ledger modules,
-`mission-write` and `mission-status`, carry ledger routes only.
+---
 
-This directory holds machine-readable contracts that other programs build on,
-plus the small Python tools that check them. Each contract is a *module*: a
-directory with a root `openapi.yaml`. The sections below fix the conventions
-every module follows. Each section carries one example.
+## Conventions of a module
+
+The OpenAPI modules came from `open-kitty/spec-kitty` with their history
+([ADR-0002](../docs/adr/0002-events-domain-owns-its-services.md)). The sections below fix the conventions every
+module follows; each carries one example.
 
 ### Layout
 
@@ -229,25 +237,14 @@ operation path) appears there as a whole word.
 
 ### Lane terminology
 
-Three things are called a lane in conversation, and this tree keeps them apart.
+A work package's recorded state is a `StateName`, an open name its definition authors, 1 to 64 code points, compared
+by code point, and served as written. The closed 12.x status lanes (`planned`, `claimed`, `in_progress`,
+`for_review`, `in_review`, `approved`, `done`, `blocked`, `canceled`) are no part of any contract here: a state spelt
+like a lane is not that lane. A **code lane** (a lane worktree and branch of Core's `lanes.json`) is Core's layout
+and is not part of any contract here either.
 
-- The **status lane** was the closed 12.x display state of a work package (`planned`,
-  `claimed`, `in_progress`, `for_review`, `in_review`, `approved`, `done`, `blocked`,
-  `canceled`), the glossary term `lane`. `mission-status` `1.0.1-SNAPSHOT` no longer carries it
-  (Operator rulings of 25 December 2026): a work package's state is a `StateName`, an open name
-  its definition authors, and is served as written (`WorkPackageSummary.state`,
-  `HistoryTransitionRecord.fromState` and `toState`). A state spelt like a lane is not that lane.
-  The write contract keeps its own vocabulary.
-- A **code lane** is a lane that resolves to a `.worktrees/` lane worktree and a lane
-  branch. The **repo-root lane** is the single-lane manifest of a `single_branch`
-  Mission. Both come from the glossary page `docs/context/topology.md`.
-- **Execution lane** is only the umbrella phrase for what a Mission's `lanes.json`
-  records across both (`docs/architecture/execution-lanes.md`). It is not a glossary
-  term.
-
-Execution-lane data is not part of version 1 of any contract here. Example: a work
-package payload carries `"state": "for_review"`, which says nothing about which
-worktree the work happens in.
+Example: a transition row carries `"to_lane": "for_review"`, which says nothing about which worktree the work
+happens in, nor what `for_review` means.
 
 ### Workflow phase and glossary phase
 
@@ -257,28 +254,22 @@ mission primitives).
 
 - The **workflow phase** of a Mission is a step of its workflow. Its steps are defined by
   the Mission's Mission Type, not by these contracts, so no contract carries a fixed list
-  of them. `mission-status` `1.0.0-SNAPSHOT` carried one, `MissionDetail.phases` (specify,
-  plan, tasks, implement, review); it was retired in `1.0.1-SNAPSHOT` (Operator ruling of
-  25 December 2026). Where a progression is recorded, the authored state names and the
-  operational facts are served instead (`MissionHead.stateCounts`, the work package
-  history route).
-- The **phase label** is the optional free-text `phase` key in a work package's
-  frontmatter. The contract field is `phaseLabel`.
+  of them (`MissionDetail.phases` was retired before 13.0.0, Operator ruling of 25 December 2026). Where a progression
+  is recorded, the rows and the operational facts are served instead (the Mission's position, the histories).
+- `PhaseEntered` is a Mission row that records a phase as the writer names it; it moves no position.
 - The glossary `phase` is neither of these.
 
-Example: `WorkPackage.phaseLabel` is whatever grouping text the plan's author wrote,
-or null; it names no workflow step.
+Example: a `PhaseEntered` row's phase is whatever the writer recorded; Events interprets none.
 
 ### Topology enum
 
-`mission-status` `1.0.1-SNAPSHOT` removed the `Topology` enum (`lanes`, `single_branch`,
-`coord`, `lanes_with_coord`, `unknown`), the shape Core stores in a Mission's `meta.json`. The
-read service neither serves it nor reads it: a Mission's status log is in the write service's own
-storage, `<storage>/<mission_id>/status.events.jsonl`, found by the Mission's id alone
+The `Topology` enum (`lanes`, `single_branch`, `coord`, `lanes_with_coord`, `unknown`), the shape Core stores in a
+Mission's `meta.json`, is in no contract here. The read service neither serves it nor reads it: a Mission's ledgers are
+in the write service's own storage, `<storage>/<mission_id>/`, found by the Mission's id alone
 ([ADR-0010](../docs/adr/0010-events-services-keep-ledgers-in-their-own-storage.md), #418).
 
-Example: to read the history of a Mission, Core sends `GET /missions/<missionId>/history`; no
-coordination directory, checkout or branch enters the request.
+Example: to read the history of a Mission, Core sends `GET /missions/<missionId>/history`; no coordination
+directory, checkout or branch enters the request.
 
 ### The bundle is a build product
 
@@ -303,13 +294,14 @@ split tree from there. This is advice, not something CI checks: the Contracts wo
 generates its TypeScript client from the bundle only, so generating from the split root
 is a path CI does not exercise.
 
-A Python consumer need not generate at all: each `service-v*` release publishes a Python client of
-each module, generated from the bundle and checked against the services in CI (#388; see
+A Python consumer need not generate at all: every release publishes a Python client of each of the three
+modules, generated from the bundle and checked against the services in CI (#388; see
 [Python client of the services](../docs/guides/python-client.md)). It is generated from a model
-view of the bundle, in which each titled object schema is one named type, so none of its type names
-is numbered. A title in a module must therefore name one schema: occurrences may differ in their
-annotations (a `$ref`'s sibling `description` or `x-source`), and the build fails on two that differ
-in anything else, until one of them gets a distinct title.
+view of the bundle, in which each titled object schema, titled enum and titled `oneOf` is one named type, and each
+`oneOf`'s discriminator is derived from its variants' `const` tags, so none of its type names is numbered. A title
+in a module must therefore name one schema: occurrences may differ in their annotations (a `$ref`'s sibling
+`description` or `x-source`), and the build fails on two that differ in anything else, until one of them gets a
+distinct title.
 
 ### Validate and bundle locally
 
@@ -365,10 +357,8 @@ output. `install_tools.py` reports a Python without tarfile extraction filters a
 
 ### Markdown lint is advisory
 
-The repository's markdown lint job (the router's `markdownlint` job) ends in
-`|| true`, so it is advisory and cannot fail a change. This README and each module's
-`CHANGELOG.md` are checked for required headings by a separate structural check,
-`contracts/tools/structure_check.py`, which no workflow in this repository runs yet (#151):
+No markdown lint gates this tree. This README and each module's `CHANGELOG.md` are checked for required headings by a
+structural check, `contracts/tools/structure_check.py`, which no workflow in this repository runs yet (#151):
 
 ```bash
 .venv/bin/python contracts/tools/structure_check.py --root contracts
@@ -376,17 +366,12 @@ The repository's markdown lint job (the router's `markdownlint` job) ends in
 
 ### Not the CLI contract registry
 
-`src/specify_cli/contracts/` is the CLI's shared-contract registry. It is
-unrelated to this top-level `contracts/` tree.
+Core's `src/specify_cli/contracts/` is the CLI's shared-contract registry. It is unrelated to this tree.
 
 ### Board columns are a consumer convention
 
-The contract reports the nine status lanes and their raw counts, with no
-grouping. Which lanes a screen puts in which board column is a convention of that
-consumer, not part of any contract here. The dashboard this contract replaces, for
-instance, showed `claimed` and `in_progress` together as "doing", `for_review` and
-`in_review` together as "for review", and `blocked` under "planned". Another
-consumer may group them differently and is still reading the same contract.
+The contract reports state names and their counts, with no grouping. Which states a screen puts in which board
+column is a convention of that consumer and its definitions, not part of any contract here.
 
 ### Versioning rule
 
@@ -516,76 +501,32 @@ token. Before it publishes, it confirms that the tag still resolves to the commi
 
 ### Residual risk: handle-shaped strings
 
-A handle-shaped string can still be a person's account name: the status domain has
-recorded an operating-system or git user name in actor-like fields before. The
-contract cannot prove that a handle is not a person's name. The shape rule on
-`ActorHandle` and the leak scan over the examples and over every payload the reality
-check projects reduce that risk and do not remove it. Do not read a clean scan as a
-guarantee.
+The services record and serve what a writer sends, host values included: nothing is stripped, redacted or refused
+for what it is (ADR-0012 D-1; ADR-0010 D-8, amended). An actor handle can be a person's account name, and a row can
+hold a host path; the authority sources rows name are identifiable. **Do not publish event ledgers**, or what the
+read service serves from them. The contract's own text is held to a stricter rule: `tools/leak_scan.py` finds host
+paths, e-mail addresses, secrets and identity-bearing property names anywhere under this tree (not yet wired into a
+workflow).
 
-Example: the shape rule accepts the handle `claude` and, equally, a string such as
-`jdoe`; only a person can say which of them is an account name.
+### Pattern matching is ECMA 262, and every pattern is anchored
 
-### Pattern matching is ECMA 262
-
-Every `pattern` in the schemas (`WpId`, `ActorHandle`, `MissionId`, `StreamCursor` and the
-other `$`-anchored ones) is an ECMA 262 regular expression, as OpenAPI and JSON Schema
-define. In ECMA 262 a non-multiline `$` matches only at the very end of the input, so
-`WP01` followed by a line feed does not match `^WP[0-9]{2,}$`. Python `re.search` and
-Java `Matcher.find` treat `$` as also matching before a final line feed, so a validator
-built on them accepts that value. A consumer that validates inbound values must use ECMA
-262 semantics, or full-string matching (`re.fullmatch`, `Matcher.matches`), or reject a
-value with a trailing line feed first. No producer of this contract ships yet. The
-projection that the reality check validates matches with `fullmatch`, so it never emits
-such a value, and a future producer must do the same. The patterns are not changed.
+Every `pattern` in the schemas is an ECMA 262 regular expression, as OpenAPI and JSON Schema define. In ECMA 262 a
+non-multiline `$` matches only at the very end of the input, but Python's `re` (`re.match`, `re.search`) and Java's
+`Matcher.find` also match it before a final line feed, so a validator built on them would accept `WP01` followed by
+a line feed for `^WP[0-9]{2,}$`. **Every pattern therefore ends with `(?![\s\S])` ("no character follows") instead
+of a bare `$`** (Operator ruling Q-15 of 27 December 2026, #386 item (b)), which means the same in every engine: a
+value with a trailing line break is of no form, for the services, the generated clients and any other validator.
+Hand-written checks that repeat a pattern match the whole text (`Matcher.matches`, `re.fullmatch`). No `\p{…}` class
+is used.
 
 ### Reader-author warning
 
-The reality check projects every Mission in the repository (546 Missions, 3,193 work
-package payloads and 24,419 events when slice 5 landed) through the status readers and
-validates each projection against the contract. If you edit a status reader, run it
-locally first:
-
-```bash
-PWHEADLESS=1 .venv/bin/python -m pytest -q tests/contract/test_mission_status_reality.py
-```
-
-CI will not run it for you on the pull request. These changes select no job that runs
-the reality check: an edit under `src/specify_cli/status/**` (the readers the check
-imports), an edit to the reality check's own test files or its fixture, and an edit to a
-Mission's `meta.json` or `status.events.jsonl`. The reality check runs in the router job
-`tests (corpus-blocking)`, and the router's `corpus` filter matches `contracts/**`
-rather than any of those paths. An edit under `tests/contract/**` selects the router job
-`tests (contract tools)`, which runs the unit tests of the contract tools and not the
-reality check. The Packs run on a push to `main` does not cover the gap either: it
-deselects these modules, which run once, in the router jobs. This is an accepted risk,
-tracked in issue #5623. The safety net is the nightly run
-(`ci-nightly.yml`, shard 4, scheduled daily at 03:17 UTC), which runs `tests/contract`
-on its full-mode cadence, so a reader that drifts from the contract is caught the
-next night, not on the pull request. To catch it sooner, dispatch the router in full
-mode on your branch:
-
-```bash
-gh workflow run ci-router.yml -f mode=full --ref <branch>
-```
-
-The check is read-only and never writes Mission state. It lets the status snapshot
-and the work package files disagree for the Missions named in a shrink-only list (a
-ratchet, `header.disagreeing_missions` in
-`tests/contract/fixtures/mission_status_expected.json`, tracked in #5579, to drain by
-2026-12-31); a Mission that is not on the list and disagrees fails it, and the stored
-ceiling must equal the length of the list.
+The read projections and the write service's continuity check are one fold (`LedgerFold`, `service/domain-model`).
+If you change it, or a schema it reads, run the fold's tests and the golden ledgers before you open the pull request:
+`./gradlew :domain-model:test`, then `./gradlew :mission-status-api:test --tests '*LedgerGoldenTest'` (with the
+contract bundle exported, as `make test-gradle` does). A served answer is a contract: a golden that changes is a contract change.
 
 ### Preview tags
 
-Before a release exists, three lightweight tags in the namespace
-`preview/mission-status/p<N>` were prepared as stable references for a consumer, but
-have not been published; until a maintainer pushes them, a consumer pins a commit.
-`p0` is the unvalidated shape, a preview with no stability promise; `p1` marks the
-first commit whose Contracts workflow run is green, when generating a client for
-development is reasonable; `p2` is the pin-grade point, with the reality check green
-too. The namespace is outside the (retired) `contract-<module>-v<semver>` line and the
-CLI's `v*.*.*`, so
-no release workflow reacts to it. Every shape change after `p0` and before the first
-release is listed in the module's `CHANGELOG.md` under a `Pre-release shape change`
-line.
+No preview tags are published. A consumer pins a release tag and the bundle's sha256, or, for development only, a
+commit of `main`.
