@@ -27,7 +27,8 @@ import org.speckitty.missionstatus.domain.model.MissionPosition;
  * <p>Ledger checks only: no step graph, terminal set or legal move is known here, a back-edge and a move after the end are recorded like any
  * other move that names the held position, no row's {@code at} is compared with another's or with a clock (FR-026), and nothing reads the
  * work packages' ledger. A write may also name the {@code event_id} it expects the ledger's last row, in record order, to have (optional;
- * Core does not send it): another one is refused.
+ * Core does not send it): another one is refused. The last row is the last history record, so lines that share an {@code event_id} and
+ * differ (a conflicting identity, F2, which is no record) are never the tail, even when their id is the ledger's greatest.
  */
 public final class MissionContinuity {
 

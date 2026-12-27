@@ -8,7 +8,9 @@ post:
     nothing is written. More than 64 units is REQUEST_MALFORMED.
     The service mints every row's event_id and answers with them. An optional Idempotency-Key makes a
     retry of the same request record each row exactly once (see the parameter); without one, a retry appends
-    the rows again.
+    the rows again. A key names one
+    logical write: reusing it for a different, longer request is the client's error, which the service
+    completes as a retry and cannot tell apart.
   tags:
     - WorkPackages
   parameters:

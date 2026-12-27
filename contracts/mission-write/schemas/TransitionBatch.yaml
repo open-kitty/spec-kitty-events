@@ -3,7 +3,9 @@ description: >-
   Several transition units persisted in one write and one fsync, in order. A refusal of any unit refuses the
   batch and writes nothing; a refused unit is named in the refusal's instance as #/units/<index>. Every
   transition names the Mission of the request path, so a batch is one append to one Mission's ledger. Under
-  an Idempotency-Key the whole batch is one write: a retry is decided from the ledger as for one unit.
+  an Idempotency-Key the whole batch is one write: a retry is decided from the ledger as for one unit. The units
+  are appended in one write, so an acknowledged batch holds all of them; a batch cut short before its answer
+  may hold only its first rows, and only a keyed retry completes it.
 type: object
 additionalProperties: false
 required:

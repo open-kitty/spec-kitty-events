@@ -22,6 +22,12 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
  * ledger does not hold is reported ({@link Result#held()} false), and the caller resets the client with {@code log-truncated}. The all-zero
  * ULID ({@link EventIds#ZERO}, Q-7) is the point before every row, never looked up: a resume from it delivers every row from the start,
  * whatever the ledger holds, and is never a reset. The same code serves the batch call and the connect of a resuming stream.
+ *
+ * <p><b>Assumption: file order is {@code event_id} order.</b> A resume serves the lines after the one holding the id in file order, not the
+ * rows with a greater {@code event_id}. The service's own appends keep the two the same; a ledger whose lines were reordered or inserted by
+ * hand breaks it, and a resume over it can skip rows (a greater id written before the resumed one) or serve a row again (a smaller id
+ * written after it). The history and the overview fold in {@code event_id} order and are not affected. Editing a ledger by hand is
+ * unsupported.
  */
 public final class Resume {
 

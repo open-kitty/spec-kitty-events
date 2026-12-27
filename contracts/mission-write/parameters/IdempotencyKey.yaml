@@ -14,8 +14,11 @@ description: >-
   ids; a retry after a write cut short (the service stopped between a unit's rows) appends only the missing
   rows, with new ids for them alone, and answers all the ids; the three answers are byte-identical. A
   completed unit need not be contiguous: a write that landed between the cut and the retry sorts before the
-  completing row in event_id order. Any other request under a key the ledger holds is IDEMPOTENCY_KEY_REUSED
-  (422) and nothing is written. A write without a key is never recognised as a retry: retried after a lost
+  completing row in event_id order. A key names one logical write: the prefix rule cannot tell a retry of a
+  write cut short from a different, longer request whose first rows equal the stored ones, so reusing a key for
+  such a request is the client's error, and the service completes it as a retry. Any other request under a key
+  the ledger holds is IDEMPOTENCY_KEY_REUSED (422) and nothing is written, as is any request under a key two of
+  whose stored lines share an event_id and differ (a conflicting identity is never resolved by line position). A write without a key is never recognised as a retry: retried after a lost
   response, it appends its rows again, with new ids. That is the caller's choice; a client that may retry
   sends a key with every logical write. A key not of the form is REQUEST_MALFORMED. The mission-rows route follows
   the same rule over its own ledger. A keyed retry is recognised before any ledger check: the continuity check
