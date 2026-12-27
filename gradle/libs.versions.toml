@@ -2,18 +2,19 @@
 # strict verification of each artifact lives in gradle/verification-metadata.xml.
 # Exact versions only (no '+', no 'latest', no ranges).
 #
-# Two version authorities share this file. The Java binding (java/) pins its own versions here. The service modules
-# (service/, imported from core at cutover, #147) take most library versions from the Spring Boot BOM, whose version
-# is the Boot plugin version below: their entries carry no version of their own, and a version added to one would
-# override the BOM for that module. Where both sides use the same artifact at the same version, they share one entry.
+# The service modules (service/, imported from core at cutover, #147) take most library versions from the Spring Boot
+# BOM, whose version is the Boot plugin version below: their entries carry no version of their own, and a version added
+# to one would override the BOM for that module. The rest are pinned here. The Java binding (java/), which pinned its
+# own versions here too, retired in 13.0.0 (ADR-0011, #436); the entries only it used (jackson, junit-bom, slf4j-nop)
+# are referenced by no build file now.
 [versions]
-# The Java binding's Jackson 3. The services use the Boot-managed Jackson 3 (see jackson-core below).
+# The retired Java binding's Jackson 3 (unused). The services use the Boot-managed Jackson 3 (see jackson-core below).
 jackson = "3.2.4"
-# Shared: the binding's schema validator and the service tests' (core's networknt-json-schema entry, same version).
+# The write service's schema validator (command-cli) and the read service's tests (core's networknt-json-schema entry).
 json-schema-validator = "3.0.8"
 # The JCS writer's number formatting (domain-model's wire package, FR-024): ECMAScript Number::toString of a binary64 value.
 json-canonicalization = "1.1"
-# The Java binding's JUnit BOM. The services use the Boot-managed JUnit.
+# The retired Java binding's JUnit BOM (unused). The services use the Boot-managed JUnit.
 junit = "6.1.3"
 slf4j = "2.0.17"
 spring-boot = "4.1.1"
@@ -24,14 +25,14 @@ openapi-generator = "7.25.0"
 graalvm-native = "1.1.8"
 jacoco = "0.8.15"
 archunit = "1.4.2"
-# The Java binding's Cucumber-JVM, for the @jvm BDD scenarios (spec-kitty-events#199). Matches core's acceptance-jvm/.
+# Cucumber-JVM for the @jvm BDD scenarios (spec-kitty-events#199), run by command-cli. Matches core's acceptance-jvm/.
 cucumber = "7.20.1"
 
 [libraries]
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
-# Versionless: the binding takes the version from junit-bom, the services from the Spring Boot BOM.
+# Versionless: the services take the version from the Spring Boot BOM.
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 # Gradle needs the launcher on the test runtime classpath to run JUnit 6; without it no test is found.
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
@@ -47,7 +48,7 @@ snakeyaml = { module = "org.yaml:snakeyaml" }
 jackson-core = { module = "tools.jackson.core:jackson-core" }
 # The services' data-binding tree: domain-model's wire package (the strict I-JSON reader and the JCS writer, FR-023/FR-024) builds
 # on it; test-only in event-log, where its boundary test plants a data-binding violation. Boot-managed, so a separate entry from the
-# binding's versioned jackson-databind.
+# retired binding's versioned jackson-databind.
 jackson-databind-bootmanaged = { module = "tools.jackson.core:jackson-databind" }
 json-canonicalization = { module = "io.github.erdtman:java-json-canonicalization", version.ref = "json-canonicalization" }
 assertj-core = { module = "org.assertj:assertj-core" }
