@@ -57,9 +57,14 @@ class MissionRowFormTest {
   void everyTypeHasAValidAndAnInvalidFixture() throws IOException {
     List<Path> files = fixtures().toList();
     for (String type : MissionRowForm.SCHEMA_OF.values()) {
-      assertThat(files).as(type).anyMatch(file -> file.toString().contains("cli/" + type + "."));
-      assertThat(files).as(type).anyMatch(file -> file.toString().contains("legacy_invalid/" + type + "."));
+      assertThat(files).as(type).anyMatch(file -> isFixtureOf(file, "cli", type));
+      assertThat(files).as(type).anyMatch(file -> isFixtureOf(file, "legacy_invalid", type));
     }
+  }
+
+  /** Matched by path segments, not by a separator in the path's text, so the check holds on Windows too. */
+  private static boolean isFixtureOf(Path file, String directory, String type) {
+    return file.getParent().getFileName().toString().equals(directory) && file.getFileName().toString().startsWith(type + ".");
   }
 
   @ParameterizedTest
