@@ -87,7 +87,8 @@ The service never answers a fault as a healthy success. Each condition has an ob
 | L6 Mission folder or ledger vanishes during a read | the Mission is omitted from the page, diagnostic `mission_vanished` |
 | L9 Mission path refused (symbolic link or outside the storage directory) | the Mission is omitted from the page, diagnostic `path_refused` |
 | L10 bad terminated line on a stream | stream rows S4: a scoped stream closes, an unscoped one drops the Mission |
-| L11 OS failure listing or stat-ing the storage directory or a Mission folder | 500 on the listing, diagnostic `mission_dir_unreadable` |
+| L11 OS failure listing the storage directory | 500 on the listing, diagnostic `mission_dir_unreadable` |
+| L11 OS failure stat-ing or resolving one Mission folder | 200 item with `ledger: unreadable` and `missionLedger: unreadable`, nothing of its ledgers served, the other Missions served ([#384](https://github.com/open-kitty/spec-kitty-events/issues/384), the Operator's ruling Q-19); diagnostic `mission_dir_unreadable` with its short id; `GET /missions/{missionId}` for that Mission still answers `500 mission_dir_unreadable` |
 | L12 ledger holding a row of another Mission | the Mission is omitted from the page, diagnostic `mission_id_mismatch`; `404` on a per-Mission route |
 
 Cases decided beyond the table:

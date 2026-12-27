@@ -18,6 +18,7 @@ import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceF
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
+import org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
 import org.speckitty.missionstatus.testsupport.InMemoryMissionEventSource.Op;
@@ -255,22 +256,39 @@ class FailLoudMappingTest {
     assertThat(fx.handles.diagnostics()).allSatisfy(d -> assertThat(d).isEqualTo(new Diagnostic(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null)));
   }
 
+  /**
+   * L11 for one Mission folder (#384, the Operator's ruling Q-19): a folder that cannot be read is listed with both ledgers unreadable and
+   * nothing of them served, with one {@code mission_dir_unreadable} diagnostic naming its mid8; the other Missions are served, on the first
+   * page and on a one-item page alike.
+   */
   @Test
-  void l11AnUnreadableMissionDirectoryRefusesBothRoutes() {
+  void l11AnUnreadableMissionDirectoryIsListedAsUnreadableAndTheOthersAreServed() {
     Fx fx = new Fx(twoMissions(null));
     fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.DIR_UNREADABLE);
 
-    assertListingRefused(fx, DiagnosticCode.MISSION_DIR_UNREADABLE);
+    assertListedUnreadable(fx);
+    assertThat(fx.handles.diagnostics()).isNotEmpty().allSatisfy(d -> assertThat(d).isEqualTo(new Diagnostic(DiagnosticCode.MISSION_DIR_UNREADABLE, MID8_ALPHA, null)));
   }
 
   @Test
-  void l11AnUnreadableDirectoryFoundWhileStampingRefusesWithTheMid8() {
+  void l11AnUnreadableDirectoryFoundWhileStampingListsTheMissionAsUnreadable() {
     Fx fx = new Fx(twoMissions(Fx.twoMoves("WP01", 1)));
     fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.DIR_UNREADABLE);
 
-    assertListingRefused(fx, DiagnosticCode.MISSION_DIR_UNREADABLE);
+    assertListedUnreadable(fx);
+    assertThat(fx.service.missions(new PageRequest(1, null)).missionCount()).isEqualTo(2);
+  }
 
-    assertThat(fx.handles.diagnostics()).allSatisfy(d -> assertThat(d.mid8()).isEqualTo(MID8_ALPHA));
+  private static void assertListedUnreadable(Fx fx) {
+    MissionOverview alpha = find(fx, "alpha");
+    assertThat(alpha.ledger()).isEqualTo(LedgerState.UNREADABLE);
+    assertThat(alpha.missionLedger()).isEqualTo(MissionLedgerState.UNREADABLE);
+    assertThat(alpha.ledgerFold()).isNull();
+    assertThat(alpha.streamCursor()).isNull();
+    assertThat(alpha.missionPosition()).isNull();
+    MissionOverview beta = find(fx, "beta");
+    assertThat(beta.ledger()).isEqualTo(LedgerState.READ);
+    assertThat(beta.ledgerFold()).isNotNull();
   }
 
   private static MissionOverview find(Fx fx, String slug) {

@@ -31,6 +31,9 @@ class RefusalRowsTest {
 
   private static final String ALPHA_MID8 = Rows.ALPHA_ID.substring(0, 8);
 
+  private static final org.speckitty.missionstatus.adapter.in.http.contract.ContractValidator CONTRACT =
+      org.speckitty.missionstatus.adapter.in.http.contract.ContractValidator.fromClasspath();
+
   private static FilesystemFixtureFactory.Built recorded(FixtureSpec spec) {
     return FilesystemFixtureFactory.over(FilesystemFixtureFactory.fromSpec(spec).root(), RecordingAllowlistAccess::new);
   }
@@ -181,14 +184,30 @@ class RefusalRowsTest {
     }
   }
 
+  /**
+   * L11 for one Mission folder (#384, the Operator's ruling Q-19): a folder that cannot be resolved is listed with both ledgers
+   * {@code unreadable} and nothing of them served, and the readable Mission beside it is served. The body, on the first page and on a one-item
+   * page, is the golden {@code listing-goldens/one-unreadable-mission.json} and conforms to the contract; one {@code mission_dir_unreadable}
+   * diagnostic names the folder's mid8.
+   */
   @Test
-  void l11AMissionFolderThatCannotBeResolvedIsA500OnBothRoutes() {
+  void l11AMissionFolderThatCannotBeResolvedIsListedAsUnreadableAndTheOtherIsServed() throws IOException {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 1)));
     built.handles().allowlistRecorder().failWhen(a -> a.pathClass() == PathClass.MISSION_DIR && a.mode() == OpenMode.REALPATH && a.path().contains(Rows.ALPHA_ID), () -> new AccessDeniedException("injected"));
+    JsonNode golden = RouteSupport.JSON.readTree(new String(
+        java.util.Objects.requireNonNull(RefusalRowsTest.class.getResourceAsStream("/listing-goldens/one-unreadable-mission.json"), "the golden").readAllBytes(),
+        java.nio.charset.StandardCharsets.UTF_8));
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/missions?pageSize=1"), 500, "mission_dir_unreadable", built);
-      RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "mission_dir_unreadable", built);
+      HttpHarness.Response whole = server.get("/api/v1/missions");
+      assertThat(whole.status()).isEqualTo(200);
+      assertThat(CONTRACT.validateMissions(new String(whole.body(), java.nio.charset.StandardCharsets.UTF_8))).isEmpty();
+      assertThat(RouteSupport.tree(whole)).isEqualTo(golden);
+      HttpHarness.Response first = server.get("/api/v1/missions?pageSize=1");
+      assertThat(first.status()).isEqualTo(200);
+      assertThat(RouteSupport.tree(first).get("items").get(0)).isEqualTo(golden.get("items").get(0));
+      assertThat(RouteSupport.tree(first).get("pageInfo").get("hasNextPage").asBoolean()).isTrue();
     }
+    assertThat(built.diagnostics()).isNotEmpty().allMatch(d -> d.code() == DiagnosticCode.MISSION_DIR_UNREADABLE && d.mid8().equals(ALPHA_MID8));
   }
 
   @Test

@@ -2,7 +2,8 @@ title: LedgerState
 description: >-
   Whether a Mission's record members were read from its work-package ledger (status.events.jsonl). read:
   the ledger was read (an absent ledger reads as one with no line). unreadable: the ledger exists but could
-  not be read (a link, no regular file, a file that cannot be opened or read, one over the size cap).
+  not be read (a link, no regular file, a file that cannot be opened or read, one over the size cap), or
+  the Mission folder holding it cannot be read (spec-kitty-events#384).
   unparseable: the ledger holds a terminated line the one fold cannot read (F0: no I-JSON, no stored row,
   or a stored row of no known kind or without the members the fold reads); the work-package routes answer
   409 ledger_unparseable and the write routes LEDGER_UNPARSEABLE for the same ledger. In both of the last
