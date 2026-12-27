@@ -5,6 +5,17 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### `agent` and `model` beside `actor` on the Mission lifecycle rows (#261, #436 WP09, Q-8)
+
+**Added.** The 13 Mission-level rows whose payload carries the handle `actor` (`MissionCreated`, `MissionStarted`,
+`MissionClosed`, `MissionCompleted`, `MissionCancelled`, `PhaseEntered`, `SpecifyStarted`, `SpecifyCompleted`,
+`PlanStarted`, `PlanCompleted`, `TasksStarted`, `TasksCompleted`, `WPCreated`) take two optional payload
+members beside it: `agent`, the harness that ran the operation, and `model`, the model behind it as the harness
+reports it. Each is text of at least one character, or `null`; absent or `null` means the writer does not know
+it, and Events infers neither. `actor` keeps its meaning. They are the vocabulary of `ActorRecord`'s and
+`RunActor`'s `tool` and `model` in another carrier; Events records and serves them as written and no projection
+reads them. A row that leaves them out is unchanged.
+
 ### `StateName`: at most 64 code points, compared by code point (#386 item 2, #436 WP09, Q-10)
 
 **Breaking.** `StateName` (`to_lane`, a subtask status, a progression's `from_state` and `transition.to`) and the
