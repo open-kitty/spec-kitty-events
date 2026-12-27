@@ -301,7 +301,7 @@ wire rules are [ADR-0012](./0012-events-13-wire-semantics-record-order-and-factu
   caller's choice. The acknowledgement is `{eventIds}` only, with no `replayed` or `fsynced` member, so the
   first answer, the answer that completes a write cut short and the answer to a retry are byte-identical; each is
   given only after the ledger file, its folder and the storage directory are synced. The Mission-level route
-  keeps its own rule (a prefix is refused) until its rows are re-specified.
+  follows the same rule (FR-037).
 - **D-8, no redaction; do not publish ledgers.** Host and developer values are served as written: no member is
   dropped for its name and no value is nulled for its shape, in `evidence`, `review_result`, a Mission-level row's
   payload or anywhere else, on every read route and on the stream (the appendix rulings Q2 and "host values" of

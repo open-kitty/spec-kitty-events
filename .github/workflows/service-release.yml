@@ -7,7 +7,8 @@
 # and the Python package's publish workflow have ended.
 #
 # One version: every contract module's info.version is the release version (full lockstep, FR-052). The release pull
-# request of each tag sets it, with `scripts/changelog.py collect --version <ver>`; the gate checks that the tag names
+# request of each tag sets it by hand in every module's openapi.yaml and CHANGELOG heading, and folds the release notes
+# with `scripts/changelog.py collect --version <ver>` (which sets no version); the gate checks that the tag names
 # exactly that version, and the natives, the jars and the wheels are named from it.
 #
 # If the checkout has no service/ the `gate` fails loudly, so nothing is built or published.

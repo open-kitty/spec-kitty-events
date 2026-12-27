@@ -1,9 +1,7 @@
 {
   "environments": [
     "github-pages",
-    "pypi",
-    "service-release",
-    "testpypi"
+    "service-release"
   ],
   "repository": "open-kitty/spec-kitty-events",
   "rulesets": {

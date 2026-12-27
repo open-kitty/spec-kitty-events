@@ -39,11 +39,16 @@ be generated from, and several of them made the record depend on line position o
 ### D-1: the wire
 
 - **Requests are I-JSON** (RFC 7493): a duplicate member name, a non-finite number, an unpaired surrogate, an
-  integer beyond ±(2^53−1) or bytes that are not UTF-8 are `400 REQUEST_MALFORMED`. Every request is validated
-  against the contract's schemas before the ledger is touched.
+  integer beyond ±(2^53−1) or bytes that are not UTF-8 are `400 REQUEST_MALFORMED`. So is a number not written as an
+  integer (`1e16`, `1.0e16`) whose magnitude lies above 2^53−1 and below 1e21: its JCS form is an integer literal beyond the I-JSON range,
+  which the reader refuses, so the write edge refuses it and no accepted write stores a line its own reader refuses
+  (the Operator's ruling Q-23 of 27 December 2026, "Refuse at write"; the reader stays strict I-JSON). Every request
+  is validated against the contract's schemas before the ledger is touched.
 - **Every form is closed** (`additionalProperties: false`) except the named open objects
-  (`x-open: writer-vocabulary`: `policy_metadata`, `evidence`, `review_result`, `review`), which hold the
-  writer's own vocabulary. A closed form refuses an undeclared member whatever its name; the generated clients
+  (`x-open: writer-vocabulary`), which hold the writer's own vocabulary: on the work-package rows
+  `policy_metadata`, `evidence`, `review_result` and `review`; on the Mission rows `cleared_merge`,
+  `significance_score`, the items of `actual_participants` and the Retrospective rows' `policy_source`
+  (the `contracts/README.md` list is the authority). A closed form refuses an undeclared member whatever its name; the generated clients
   refuse one too, so a member added to a served closed form waits for a major release.
 - **A ledger line is JCS** (RFC 8785) of a stored row. A work-package line is
   `{event_id, idempotency_key?, sent_at, row}`, where `row` is the request's `WorkPackageRow` (a transition, an

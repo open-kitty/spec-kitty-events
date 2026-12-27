@@ -39,7 +39,8 @@
 # this twice on the same commit gives the same sha256 for every asset. Each client wheel must pass
 # python-client-wheel.py verify for its bundle's version (name, METADATA, WHEEL, a self-consistent RECORD, no
 # numbered class); that it was generated from that bundle rests on the run that built it and the attestation.
-# It publishes nothing. Needs python3 3.11+ (tomllib).
+# It publishes nothing. Needs python3 3.10+ (python-client-wheel.py reads TOML with tomllib, or with tomli below
+# 3.11; #447).
 set -euo pipefail
 
 TAG_RE='^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'
