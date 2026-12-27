@@ -13,35 +13,20 @@ required:
   - next
 properties:
   missionId:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: MissionId.yaml
     description: The Mission, the one the request named.
   rows:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: array
     description: The history items of the page, in record order.
     items:
       $ref: WorkPackageHistoryItem.yaml
   anomalies:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: array
     description: The anomalies about the event_ids the page spans, in record order.
     items:
       $ref: FoldAnomaly.yaml
   next:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: HistoryCursor.yaml
     description: The cursor of the next page; null when this page reaches the end.
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'
 examples:
   - $ref: ../examples/WorkPackageHistoryPage.duplicates.yaml

@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: NextStepAutoCompleted
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -42,31 +39,19 @@ properties:
         description: Run identifier
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       step_id:
         description: Step that completed
         type: string
         minLength: 1
         pattern: ^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       agent_id:
         description: Agent that completed the step
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       result:
         description: Step result (e.g., 'success', 'failed')
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor:
         $ref: RunActor.yaml
         description: Actor context for the completion
@@ -83,18 +68,9 @@ properties:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/NextStepAutoCompletedRow.row.yaml
 - $ref: ../examples/NextStepAutoCompletedRow.authority-asserted.yaml
 x-invalid-examples:
 - $ref: ../examples/NextStepAutoCompletedRow.invalid-row-version.yaml
 - $ref: ../examples/NextStepAutoCompletedRow.invalid-guard-outcomes.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

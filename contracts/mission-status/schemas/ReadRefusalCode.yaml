@@ -24,6 +24,3 @@ enum:
   - token_invalid
   - request_refused
 x-enum-open: true
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

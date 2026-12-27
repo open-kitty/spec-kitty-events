@@ -11,17 +11,8 @@ properties:
     type: string
     const: contribution_boundary
     description: The fact type; it selects this payload.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   contribution_id:
     type: string
     minLength: 1
     pattern: '^[^\u0000-\u0020\u007f-\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]+(?![\s\S])'
     description: The contribution's id.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

@@ -19,40 +19,22 @@ required:
   - at
 properties:
   state:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: string
     enum:
       - at
       - ended
     description: at for a NextStepIssued, ended for a MissionRunCompleted.
   step:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: string
     minLength: 1
     description: The step, a NextStepIssued's step_id or the from_step a MissionRunCompleted ended from, as written.
   event:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: string
     minLength: 1
     description: The row's event, the trigger of the move, as written.
   eventId:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/EventId.yaml
     description: The event_id of the row that set the position.
   at:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/Instant.yaml
     description: The row's at, as written.
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

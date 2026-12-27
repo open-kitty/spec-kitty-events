@@ -53,12 +53,12 @@ properties:
     description: The repair action selected from the state of the Mission's status log.
     x-derived:
       rule: >-
-        Classify the status log selected by the repair context, replacing core's implicit LF-healing
-        with an explicit none, completed or quarantined action.
+        Classify the tail of the ledger the request names as none, completed or quarantined
+        (StatusLogRepairAction).
       inputs:
         - StatusLogRepairRequest.context
-        - path: src/specify_cli/status/store.py
-          symbol: append_raw_rows_atomic
+        - path: service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/statuslog/TailClassifier.java
+          symbol: TailClassifier
   movedBytes:
     type: integer
     minimum: 0

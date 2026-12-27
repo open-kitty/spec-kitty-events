@@ -5,6 +5,3 @@ description: >-
   display-only and repeats.
 type: string
 pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
-x-source:
-  path: src/specify_cli/status/models.py
-  symbol: ULID_PATTERN

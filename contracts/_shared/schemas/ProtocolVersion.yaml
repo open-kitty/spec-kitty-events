@@ -7,6 +7,3 @@ description: >-
   Events 13 wire; major 1 is refused), the read service major 1. Shared by mission-write and service-launch.
 type: integer
 minimum: 1
-x-source:
-  path: src/specify_cli/status/write_service_protocol.py
-  symbol: SUPPORTED_PROTOCOL_VERSIONS

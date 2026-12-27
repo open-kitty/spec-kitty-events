@@ -184,49 +184,20 @@ security:
   - writeToken: []
 ```
 
-### x-source, x-derived and x-provisional
+### x-derived and x-provisional
 
-Three extensions say where a property comes from, how it is computed, and that it
-is not yet stable. The lint rule `resource-property-cited` requires a citation on every
-property of a resource schema, and `provisional_check.py` enforces `x-provisional`. The
-resolution of a citation's `path` and `symbol` was checked by `citation_check.py`, which
-retired in 13.0.0 (#436, FR-046); the grammar below stands as
-the convention.
+Two extensions say how a property is computed and that it is not yet stable. `provisional_check.py` enforces
+`x-provisional`. No property needs a citation: the contract is itself the authority over the wire (ADR-0011), and
+the per-property citation rule (`resource-property-cited`, with `x-source`) retired with the Python sources it
+pointed at (#436, Operator ruling Q-24).
 
-**x-source** is `{path, symbol}` (an optional `line` is allowed and never checked).
-`path` is a repository-relative file that git tracks. `symbol` resolves by defined
-name, never by text. In a Python file it is a `class`, a `def` or an assignment
-target at module or class level, found in the syntax tree, including an annotated
-target without a value (`content_invariant: str`); write it bare
-(`content_invariant`) or dotted (`TailCursor.content_invariant`). A name that occurs
-only in a comment, a string, a function body or as a substring of another name does
-not resolve. In a YAML or JSON file it is a dotted key path that must exist, for
-example `{path: .kittify/config.yaml, symbol: project.slug}`.
-
-**x-derived** is `{rule, inputs}`. `rule` is non-empty prose. `inputs` is a non-empty
-list whose items are either contract-field property paths (strings) or code inputs
-`{path, symbol}` resolved exactly like an `x-source`; a list may mix both. A bare
-property path (`stateCounts`, `items`) is relative to the property's own
-schema: its siblings first, then the schema root. A path segment that is not a property
-of the node it is on steps through that node's array items or its map value schema, up
-to three steps per segment, so `workPackages.wpId` resolves through the array's items.
-`Schema.property`
-(`MissionIdentity.createdAt`) names a property of another schema of the same module.
-Free text, an empty rule, empty or missing inputs and an input that does not resolve
-are each a failure.
-
-**One citation per property.** Every property of every resource schema carries
-exactly one of `x-source` and `x-derived`, at any depth: nested objects, array
-`items`, map values, `allOf`/`oneOf`/`anyOf` branches and properties reached only
-through a `$ref`. A citation written on the root of a referenced schema file is
-inherited by every property that refers to it, unless the property states the other
-kind itself. A property that an `allOf` branch redeclares only to narrow it (a
-`const` or `enum` refinement of a property declared earlier) is a refinement, not a
-new property, and needs no citation of its own. The pieces under `_shared/`
-(`Problem`, `PageInfo`, the cursors) are cross-module vocabulary, not resource
-schemas of the module that uses them: they are not counted and need no citations.
-The check reports, without failing, any single citation shared by more than five
-properties, so reuse stays visible.
+**x-derived** is `{rule, inputs}`, written only where a property is computed by a rule the description does not
+already state. `rule` is non-empty prose stating that rule. `inputs` is a non-empty list whose items are contract
+property paths (strings) or `{path, symbol}` naming the Java class of the services, or the ADR, that carries the
+rule; a list may mix both. A bare property path (`items`) is relative to the property's own schema;
+`Schema.property` (`StoredWorkPackageRow.event_id`) names a property of another schema of the same module. No tool
+resolves an input, so an input names only what is really there: never a header or a minted value as if it came
+from a row, and never a scratch file of a Mission.
 
 **x-provisional** is `{open_decision: <text>}` on a property, a schema, a parameter or
 an operation, and the text names what is undecided (at least four words). The
@@ -300,7 +271,7 @@ modules, generated from the bundle and checked against the services in CI (#388;
 view of the bundle, in which each titled object schema, titled enum and titled `oneOf` is one named type, and each
 `oneOf`'s discriminator is derived from its variants' `const` tags, so none of its type names is numbered. A title
 in a module must therefore name one schema: occurrences may differ in their annotations (a `$ref`'s sibling
-`description` or `x-source`), and the build fails on two that differ in anything else, until one of them gets a
+`description`), and the build fails on two that differ in anything else, until one of them gets a
 distinct title.
 
 ### Validate and bundle locally

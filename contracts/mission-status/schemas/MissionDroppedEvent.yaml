@@ -28,8 +28,5 @@ properties:
       mission_vanished: the Mission's folder or ledger is gone. mission_id_mismatch: a row naming another
       Mission in its mission_id was appended (a ledger not written through the write service; #418); the
       row is not sent. A consumer that meets another value treats it as unknown.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
 examples:
   - $ref: ../examples/MissionDroppedEvent.unparseable.yaml

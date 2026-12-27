@@ -193,9 +193,6 @@ allOf:
       code:
         $ref: WriteRefusalCode.yaml
         description: The reason class of the refusal. It fixes the status.
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: 'rows.#440'
       reason:
         $ref: WriteRefusalReason.yaml
         description: The reason of a TRANSITION_REJECTED refusal; absent otherwise.

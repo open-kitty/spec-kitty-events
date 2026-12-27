@@ -17,9 +17,6 @@ properties:
     type: string
     const: annotation
     description: The row kind.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -43,9 +40,6 @@ properties:
     description: >-
       The writer's policy metadata for the annotation (Core's canceled-superseded attestation, for example). It projects into no slot. Open (x-open writer-vocabulary): it holds the writer's own vocabulary, which Events does not
       interpret; every member is stored and served as sent.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   authority:
     $ref: AuthorityRecord.yaml
     description: The authority the annotation was made under (#429). Optional; it projects into no slot.
@@ -55,6 +49,3 @@ examples:
 x-invalid-examples:
   - $ref: ../examples/AnnotationRow.invalid-event-id.yaml
   - $ref: ../examples/AnnotationRow.invalid-authority-source.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

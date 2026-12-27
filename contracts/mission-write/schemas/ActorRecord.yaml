@@ -15,41 +15,23 @@ properties:
       - string
       - 'null'
     description: The actor's role.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   profile:
     type:
       - string
       - 'null'
     description: The agent profile the actor ran under.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   tool:
     type:
       - string
       - 'null'
     description: The tool that acted.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   model:
     type:
       - string
       - 'null'
     description: The model behind the tool.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   profile_source:
     type:
       - string
       - 'null'
     description: Where the profile came from, in the writer's vocabulary. Optional.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'
