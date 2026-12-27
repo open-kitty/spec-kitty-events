@@ -59,7 +59,7 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T040 | Golden ledgers, request examples, native golden requests | WP04 | |
 | T041 | Changelog fragment | WP04 | |
 | T042 | Verification, perf budgets, compatibility review | WP04 | |
-| T043 | `contracts/cloudevents/`: envelope, 35-entry registry, registry check | WP05 | |
+| T043 | `contracts/cloudevents/`: envelope, 36-entry registry, registry check | WP05 | |
 | T044 | `src/spec_kitty_events/` and its tests, generators and scripts deleted | WP05 | |
 | T045 | `java/`, the Java upcaster and the upcast corpus deleted | WP05 | [P] |
 | T046 | Remaining retirements (lane vocabulary, total order, `x-source`, `citation_check`) | WP05 | |
@@ -211,7 +211,7 @@ Prompt: [tasks/WP05-retire-python-rehome-cloudevents.md](./tasks/WP05-retire-pyt
 
 **Dependencies**: WP04, WP08, WP09
 
-Summary: `contracts/cloudevents/` with the envelope and a 35-entry registry whose `dataschema`s `$ref`
+Summary: `contracts/cloudevents/` with the envelope and a 36-entry registry whose `dataschema`s `$ref`
 the `Stored*Row` components, checked in Gradle and by a contract tool; `src/spec_kitty_events/`,
 `java/`, both upcasters, the upcast corpus, the generators, `scripts/conformance/`, `lane-vocabulary.md`,
 `total-order.md`, `citation_check.py` deleted; `acceptance`, `ci`, `sonar`, `docs-site` moved to the

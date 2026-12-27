@@ -118,8 +118,8 @@ registries. Amend every rule that governed what goes, in this WP (C-002).
 ## Subtasks
 
 - **T043 - CloudEvents re-homed**: `contracts/cloudevents/envelope.schema.json` (ADR-0001 envelope)
-  and a hand-written type registry of 35 entries (3 work-package kinds: `lane.transitioned.v2`,
-  `wp.innerstate.changed.v1`, `wp.fact.recorded.v1`; 32 Mission variants under their current names),
+  and a hand-written type registry of 36 entries (3 work-package kinds: `lane.transitioned.v2`,
+  `wp.innerstate.changed.v1`, `wp.fact.recorded.v1`; 33 Mission variants under their current names),
   each `dataschema` a `$ref` to its `Stored*Row` component. A contract tool and a Gradle check prove
   every `$ref` resolves and every stored form has exactly one type, with negative cases (FR-031, SC-005).
   Note (open): FR-006's nested stored form (WP01) leaves two stored components,
@@ -162,7 +162,7 @@ registries. Amend every rule that governed what goes, in this WP (C-002).
 ## Acceptance
 
 - SC-002: `test ! -e src/spec_kitty_events && test ! -e java`; `grep -rn "spec_kitty_events\|src/spec_kitty_events" contracts service .github build-logic settings.gradle.kts` is empty.
-- SC-005 / FR-031: the registry check passes with 35 entries and fails on a planted dangling `$ref`
+- SC-005 / FR-031: the registry check passes with 36 entries and fails on a planted dangling `$ref`
   and on a stored form with two types.
 - C-003: `acceptance`, `service-gate`, `docs-build` keep their names; `acceptance` runs without
   Python packaging.

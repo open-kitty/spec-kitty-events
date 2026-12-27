@@ -122,7 +122,7 @@ contracts/
   mission-write/                ledger write routes only (13.0.0); CHANGELOG.md; examples/ (valid + invalid per form)
   mission-status/               read routes (13.0.0); examples/
   service-launch/               /handshake, /health, /shutdown, endpoint.json schema, LAUNCHER.md   (WP02)
-  cloudevents/                  envelope.schema.json, registry (35 entries, $ref to Stored*Row)   (WP05)
+  cloudevents/                  envelope.schema.json, registry (36 entries, $ref to Stored*Row)   (WP05)
   tools/                        bundle, layout/structure/lint/example/enum-pin/breaking/release checks,
                                 client_smoke, registry check (citation_check.py removed in WP05)
   versioning-and-compatibility.md   full lockstep: every module carries exactly the release version
