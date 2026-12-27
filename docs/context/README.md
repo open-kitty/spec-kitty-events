@@ -2,7 +2,7 @@
 title: Context
 description: Why spec-kitty-events exists, where it sits in the Build Kitty product line, and the producer-contract-consumer model that keeps its consumers orthogonal.
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Context
 kind: Hub
 okf_version: "0.2"
@@ -65,7 +65,7 @@ flowchart LR
 
 ## Where to go next
 
-- [Event families](/events/) — what events exist, grouped by concern.
+- Event families — what events exist, grouped by concern.
 - [API & Contracts](/api/) — how to consume the contract from Python, and the
   [Service APIs](/api/services/) for the read and write services the repository ships.
 - [Architecture](/architecture/) — how the contract is shaped and ordered, including

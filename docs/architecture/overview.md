@@ -2,7 +2,7 @@
 title: Overview
 description: The shape of the spec-kitty-events repository — the contract package's five parts, its two events-domain services, and the producer-consumer flow.
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Architecture
 kind: Explanation
 related:
@@ -36,7 +36,7 @@ flowchart TB
 1. **The envelope.** `Event` is the single top-level envelope every family rides in — stable
    context fields carrying an opaque `payload`. See [the envelope](/api/envelope/).
 2. **Payload families.** One module per family defines its typed payload models and its
-   event-type string constants. See [Event families](/events/).
+   event-type string constants. See Event families.
 3. **Reducers.** Pure, deterministic functions that fold an ordered stream into a frozen
    state snapshot. They all share one pipeline — see
    [ordering and reduction](/architecture/ordering-and-reduction/).

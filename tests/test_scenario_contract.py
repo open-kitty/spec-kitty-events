@@ -13,7 +13,6 @@ import importlib.util
 import json
 import random
 import re
-import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -775,37 +774,31 @@ def _real_runners() -> list:
     return runners
 
 
-def test_real_tree_is_clean_and_binds_through_python() -> None:
-    problems = contract.check_tree(
-        REAL_FEATURES, {"python": REAL_FEATURES}, jvm_runners=_real_runners()
-    )
+def test_real_tree_is_clean_and_binds_through_the_jvm_alone() -> None:
+    """#436 (ADR-0011): the pytest-bdd binding retired with the Python package. The real tree
+    holds no Python step definition, and every scenario binds through a JVM runner."""
+    problems = contract.check_tree(REAL_FEATURES, {}, jvm_runners=_real_runners())
     assert problems == []
-    defs, problems = contract.load_python_step_definitions(REAL_FEATURES)
-    assert problems == []
-    assert {d.binding for d in defs} == {"python"}
-    assert any(p.parent.name == "envelope" for p in REAL_FEATURES.glob("*/README.md"))
+    assert not list(REAL_FEATURES.rglob("*.py"))
 
 
 def test_real_jvm_scenarios_bind_through_each_runners_java_steps() -> None:
     """#199, #270, #284: each runner's glue folder holds its step classes; without them the
-    JVM-bound areas fail. #436 retired the event-log runner with the Python-parity append path:
-    status/append is the package's alone; WP08 added the command-cli runner of the Mission route."""
+    JVM-bound areas fail. #436 retired the event-log runner with the Python-parity append path,
+    and the java-binding runner with the upcaster (WP05); WP08 added the command-cli runner of the
+    Mission route."""
     runners = _real_runners()
-    assert {r.project: r.areas for r in runners} == {
-        ":java-binding": ("upcast",),
-        ":command-cli": ("mission-rows",),
-    }
+    assert {r.project: r.areas for r in runners} == {":command-cli": ("mission-rows",)}
     files = set()
     for runner in runners:
         defs, problems = contract.load_jvm_step_definitions(runner.steps)
         assert problems == []
         files |= {Path(d.source.split(":")[0]).name for d in defs}
-    assert files == {"UpcastSteps.java", "MissionRowSteps.java"}
-    python_only = contract.check_tree(REAL_FEATURES, {"python": REAL_FEATURES})
-    without_jvm = [p for p in python_only if p.severity == "error"]
+    assert files == {"MissionRowSteps.java"}
+    without_runners = contract.check_tree(REAL_FEATURES, {})
+    without_jvm = [p for p in without_runners if p.severity == "error"]
     assert without_jvm and {p.code for p in without_jvm} == {"BAD_BINDING_DECLARATION"}
     assert {Path(p.file).relative_to(REAL_FEATURES).parts[0] for p in without_jvm} == {
-        "upcast",
         "mission-rows",
     }
 
@@ -1077,7 +1070,6 @@ def test_the_real_registry_matches_the_real_build() -> None:
     projects, reasons = contract.gradle_projects(REPO_ROOT / "settings.gradle.kts")
     assert reasons == []
     assert {r.project: projects[r.project] for r in _real_runners()} == {
-        ":java-binding": Path("java"),
         ":command-cli": Path("service/command-cli"),
     }
 
@@ -1109,7 +1101,7 @@ def test_a_runners_count_expands_outline_rows_and_ignores_examples_tags(tmp_path
 def test_the_cli_prints_each_runners_count(capsys: pytest.CaptureFixture[str]) -> None:
     """What each Gradle scenarios task asserts: one line, a positive integer, exit 0. The real
     counts are not pinned here: a pinned number is the shared counter --jvm-count replaces."""
-    for project in (":java-binding", ":command-cli"):
+    for project in (":command-cli",):
         assert contract.main(["--jvm-count", project]) == 0
         assert int(capsys.readouterr().out.strip()) > 0
     assert contract.main(["--jvm-count", ":no-such-runner"]) == 1
@@ -1137,7 +1129,7 @@ def test_two_scenarios_one_runner_would_report_under_one_name_are_refused(tmp_pa
 def test_the_cli_writes_each_runners_expected_set(tmp_path: Path) -> None:
     """What each Gradle scenarioPickles task writes (#304): the selected scenarios, one per
     outline row, unique by (classname, name), as many as --jvm-count prints."""
-    for project in (":java-binding", ":command-cli"):
+    for project in (":command-cli",):
         out = tmp_path / f"{project.strip(':')}.json"
         assert contract.main(["--jvm-pickles", project, "--output", str(out)]) == 0
         document = json.loads(out.read_text(encoding="utf-8"))
@@ -1158,23 +1150,24 @@ def test_an_unreadable_runner_registry_is_refused(tmp_path: Path) -> None:
 def test_the_cli_reads_the_jvm_steps_by_default(capsys: pytest.CaptureFixture[str]) -> None:
     assert contract.main([]) == 0
     assert "scenario contract: ok" in capsys.readouterr().out
+    # The real tree holds no Python step definition (#436): naming it as a python step folder is refused.
     explicit = ["--steps", f"python={REAL_FEATURES}", "--jvm-runners", str(REAL_RUNNERS)]
-    assert contract.main(explicit) == 0
-    capsys.readouterr()
+    assert contract.main(explicit) == 1
+    assert "NO_STEP_DEFINITIONS" in capsys.readouterr().out
     python_only = ["--steps", f"python={REAL_FEATURES}"]
     assert contract.main(python_only) == 1
     assert "BAD_BINDING_DECLARATION" in capsys.readouterr().out
 
 
 def test_check_tree_defaults_are_the_clis(capsys: pytest.CaptureFixture[str]) -> None:
-    """#288: with no step sources, check_tree reads what the CLI reads: python plus, for the
-    real tree, the JVM runner registry."""
+    """#288: with no step sources, check_tree reads what the CLI reads: for the real tree, the
+    JVM runner registry alone (#436: no python binding is left there)."""
     assert contract.check_tree(REAL_FEATURES) == []
     runners, problems = contract.load_jvm_runners(REAL_RUNNERS)
-    explicit = contract.check_tree(REAL_FEATURES, {"python": REAL_FEATURES}, jvm_runners=runners)
+    explicit = contract.check_tree(REAL_FEATURES, {}, jvm_runners=runners)
     assert contract.check_tree(REAL_FEATURES) == contract.sort_problems(problems + explicit)
     step_dirs, loaded, registry_problems = contract.default_bindings(REAL_FEATURES)
-    assert step_dirs == {"python": [REAL_FEATURES]} and loaded == runners
+    assert step_dirs == {} and loaded == runners
     assert registry_problems == []
 
 
@@ -1217,115 +1210,3 @@ def test_the_contract_check_needs_only_the_standard_library() -> None:
         if isinstance(node, ast.ImportFrom) and node.module and node.level == 0
     }
     assert imported - {"__future__"} <= set(sys.stdlib_module_names)
-
-
-def test_scenarios_raise_no_unknown_mark_warning() -> None:
-    """Tags are consumed by tests/scenarios/conftest.py, so the run is clean under -W error."""
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            str(REAL_FEATURES),
-            "-q",
-            "--no-cov",
-            "-p",
-            "no:cacheprovider",
-            "-W",
-            "error::pytest.PytestUnknownMarkWarning",
-        ],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-
-
-# --- the runtime tag hook (tests/scenarios/conftest.py) --------------------------------------
-
-
-def _scenario_conftest() -> ModuleType:
-    path = REAL_FEATURES / "conftest.py"
-    spec = importlib.util.spec_from_file_location("scenarios_root_conftest", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _marks_after(tags: list[str]) -> list[tuple[str, dict]]:
-    hook = _scenario_conftest().pytest_bdd_apply_tag
-
-    def scenario() -> None: ...
-
-    for tag in tags:
-        assert hook(tag, scenario) is True
-    return [(m.name, dict(m.kwargs)) for m in getattr(scenario, "pytestmark", [])]
-
-
-def test_manual_scenario_is_skipped_with_its_reason() -> None:
-    marks = _marks_after(["promise:PR-EVENTS-FIXTURE-001", "manual", "manual-reason:needs-a-peer"])
-    assert marks == [("skip", {"reason": "@manual: needs-a-peer"})]
-
-
-def test_wip_scenario_is_a_non_strict_xfail_and_other_tags_add_no_mark() -> None:
-    assert _marks_after(["wip", "wip-owner:someone", "jvm", "defect:1"]) == [
-        ("xfail", {"reason": "@wip draft scenario", "strict": False})
-    ]
-
-
-_RUNTIME_STEPS = """
-from pytest_bdd import given, scenarios
-
-scenarios(".")
-
-
-@given("a thing")
-def a_thing() -> None: ...
-"""
-
-_RUNTIME_FEATURE = """Feature: Runtime tags
-
-  @manual @manual-reason:needs-a-peer
-  Scenario: Manual
-    Given a thing
-
-  @manual-reason:stray
-  Scenario: Stray reason
-    Given a thing
-
-  @manual
-  Scenario: Manual without a reason
-    Given a thing
-
-  @jvm-only
-  Scenario: Bound by the JVM alone
-    Given a step no python definition binds
-
-  Rule: A rule-level manual tag
-    @manual @manual-reason:rule-level
-    Scenario: Under the rule
-      Given a thing
-"""
-
-
-def test_the_tag_hook_skips_manual_scenarios_in_a_real_pytest_bdd_run(tmp_path: Path) -> None:
-    """Only @manual with its reason skips; a stray reason, or @manual alone, still runs."""
-    (tmp_path / "conftest.py").write_text((REAL_FEATURES / "conftest.py").read_text())
-    (tmp_path / "test_runtime.py").write_text(_RUNTIME_STEPS)
-    (tmp_path / "runtime.feature").write_text(_RUNTIME_FEATURE)
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--no-cov", "-rA", "-q", "."],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    out = result.stdout
-    assert result.returncode == 0, out + result.stderr
-    assert "@manual: needs-a-peer" in out
-    assert "@manual: rule-level" in out
-    assert "@jvm-only: bound by Cucumber-JVM" in out
-    assert "2 passed, 3 skipped" in out, out
-    assert "@manual: stray" not in out

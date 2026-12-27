@@ -2,12 +2,11 @@
 title: Lane vocabulary
 description: Open state names under a definition on every status row since 13.0.0, the refusal of Events 12 logs, and the removal of the Lane enum.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: API
 kind: Reference
 related:
   - api/versioning-and-compatibility
-  - events/work-and-status
 ---
 
 # Lane vocabulary

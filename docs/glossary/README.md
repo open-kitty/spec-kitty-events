@@ -2,7 +2,7 @@
 title: Glossary
 description: The vocabulary of the Spec Kitty event contract and its services — envelope, aggregate, reducer, forbidden keys, the service-v* line.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 kind: Glossary
 okf_version: "0.2"
 ---
@@ -17,7 +17,7 @@ The single top-level structure every event rides in: stable context fields carry
 
 ### Payload
 The event-specific data inside the envelope, opaque to the envelope and validated against the
-family's own typed model. See [Event families](/events/).
+family's own typed model. See Event families.
 
 ### Event type
 The string (for example `WPStatusChanged`) that selects which payload contract applies. Each
@@ -67,7 +67,7 @@ legality, such as an authority violation or an event after a "terminal" state (#
 
 ### Status diary
 The CLI's append-only `status.events.jsonl` log, folded by the standalone
-`spec_kitty_events.diary` reducer. See [work & status](/events/work-and-status/).
+`spec_kitty_events.diary` reducer. See work & status.
 
 ### Total order
 The lexicographic `(h, c, t, i, s)` key over CloudEvents-form rows that makes reduction

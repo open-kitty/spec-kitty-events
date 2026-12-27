@@ -3142,6 +3142,60 @@
           "{root}"
         ]
       }
+    },
+    {
+      "id": "cloudevents-dangling-ref",
+      "tool": "cloudevents_check.py",
+      "build": "cloudevents:dangling-ref",
+      "plant": {
+        "args": [
+          "--root",
+          "{root}"
+        ],
+        "code": "REF_UNRESOLVED"
+      },
+      "control": {
+        "args": [
+          "--root",
+          "{root}"
+        ]
+      }
+    },
+    {
+      "id": "cloudevents-two-types",
+      "tool": "cloudevents_check.py",
+      "build": "cloudevents:two-types",
+      "plant": {
+        "args": [
+          "--root",
+          "{root}"
+        ],
+        "code": "STORED_FORM_WITH_TWO_TYPES"
+      },
+      "control": {
+        "args": [
+          "--root",
+          "{root}"
+        ]
+      }
+    },
+    {
+      "id": "cloudevents-no-type",
+      "tool": "cloudevents_check.py",
+      "build": "cloudevents:no-type",
+      "plant": {
+        "args": [
+          "--root",
+          "{root}"
+        ],
+        "code": "STORED_FORM_WITHOUT_TYPE"
+      },
+      "control": {
+        "args": [
+          "--root",
+          "{root}"
+        ]
+      }
     }
   ]
 }

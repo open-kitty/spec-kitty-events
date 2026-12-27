@@ -15,7 +15,6 @@ from sonar_java_modules import java_modules, line_counter  # noqa: E402
 
 
 EXPECTED_MODULES = {
-    (":java-binding", "java", "java/build/reports/jacoco/test/jacocoTestReport.xml"),
     (":mission-status-api", "service", "service/build/reports/jacoco/test/jacocoTestReport.xml"),
     (
         ":domain-model",

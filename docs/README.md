@@ -2,7 +2,7 @@
 title: spec-kitty-events documentation
 description: Documentation home for the Spec Kitty event contracts — the envelope, event families, reducers and compatibility policy — and the events-domain services it ships.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 kind: Hub
 okf_version: "0.2"
 ---
@@ -35,7 +35,7 @@ in [`_meta/sections.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/
 
 - **New to the package?** Read [Context](/context/) for what it is, where it sits in the
   product lines, and the producer → contract → consumer model.
-- **Looking for a specific event?** [Event families](/events/) groups every family by
+- **Looking for a specific event?** Event families groups every family by
   concern, each with its event types, payloads, generated schema pages and, where it has
   one, its reducer; the normative envelope is under [The envelope](/api/envelope/).
 - **Integrating as a consumer?** [API & Contracts](/api/) is the envelope, the Python
@@ -49,7 +49,7 @@ in [`_meta/sections.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/
 | Section | What it holds |
 |---|---|
 | [Context](/context/) | What the package is, the Build Kitty line, and how it is produced and consumed. |
-| [Event families](/events/) | The event families the runtime emits, grouped by concern. |
+| Event families | The event families the runtime emits, grouped by concern. |
 | [API & Contracts](/api/) | The envelope, the Python package, the lane vocabulary, versioning and the service APIs. |
 | [Architecture](/architecture/) | The envelope design, total order and reduction, the journal-versus-volatile durability split, and the services. |
 | [Glossary](/glossary/) | The vocabulary of the event contract. |

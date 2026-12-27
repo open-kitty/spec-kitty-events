@@ -1,17 +1,15 @@
 // Stages the build inputs the docsite reads from outside docs/ (run as `predev` and `prebuild`).
 //   1. $SKE_CONTRACT_BUNDLES_DIR/{mission-status,mission-write,service-launch}/openapi.yaml -> site/openapi/
 //      plus a sha256sum-format sidecar per file (read by the `openapi` option in astro.config.mjs).
-//   2. the in-scope schemas -> site/schemas/  (the `kind: Schematic` pages' schematic_path):
-//      src/spec_kitty_events/schemas/*.schema.json        -> site/schemas/<name>
-//      producer_contract/data/*.schema.json               -> site/schemas/producer-rows/<name>
-//      producer_contract/envelope{,.read}.schema.json     -> site/schemas/<name>
-//      (Out-of-map on WP03: WP04 extends staging here so ONE script owns every staged
-//      input and the npm prebuild stays a single call.)
+//   2. the contract schemas -> site/schemas/  (the `kind: Schematic` pages' schematic_path):
+//      each schema scripts/schema_pages_map.json maps (contracts/**/*.schema.json; #436 retired
+//      the Python package's schemas) -> site/schemas/<page stem>.schema.json, so the staged name,
+//      the page's route and its built directory share one stem. ONE script owns every staged
+//      input and the npm prebuild stays a single call.
 //   3. assert parity, fail closed: the staged schema set must equal the set of
-//      `schematic_path:` values across docs/events/**,
-//      docs/architecture/producer-row-schemas/** and docs/api/envelope/** (FR-007's
-//      build-time backstop; scripts/schema_pages.py --check is the source-of-truth drift
-//      check). Offenders are named.
+//      `schematic_path:` values across the mapped pages' directories (FR-007's build-time
+//      backstop; scripts/schema_pages.py --check is the source-of-truth drift check).
+//      Offenders are named.
 // The contract bundles are NEVER inside the repository: bundle.py refuses in-tree output
 // (OUT_INSIDE_REPOSITORY), so the script reads SKE_CONTRACT_BUNDLES_DIR (default
 // ${RUNNER_TEMP:-/tmp}/bundle-out/bundle) and is fail-closed: a missing bundle fails the
@@ -20,7 +18,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
@@ -55,36 +53,27 @@ if (problems.length === 0) {
   }
 }
 
-// WP04 (#195): stage the schemas the 168 `kind: Schematic` pages read via schematic_path.
-// Excluded by rule (FR-005 edge cases) and here by glob shape: producer_contract/composed/**,
-// producer_contract/registry.json, producer_contract/fixtures/**, schemas/generate.py,
-// schemas/__init__.py.
-const schemasRoot = join('..', 'src', 'spec_kitty_events');
+// #195, #436: stage the schemas the `kind: Schematic` pages read via schematic_path, as the map names them.
+const pageMap = JSON.parse(readFileSync(join('..', 'scripts', 'schema_pages_map.json'), 'utf8')).pages ?? {};
 const stagedPaths = [];
+const pageTrees = new Set();
 rmSync('schemas', { recursive: true, force: true });
-mkdirSync(join('schemas', 'producer-rows'), { recursive: true });
-for (const f of readdirSync(join(schemasRoot, 'schemas')).filter((f) => f.endsWith('.schema.json')).sort()) {
-  cpSync(join(schemasRoot, 'schemas', f), join('schemas', f));
-  stagedPaths.push(`schemas/${f}`);
-}
-for (const f of readdirSync(join(schemasRoot, 'producer_contract', 'data')).filter((f) => f.endsWith('.schema.json')).sort()) {
-  cpSync(join(schemasRoot, 'producer_contract', 'data', f), join('schemas', 'producer-rows', f));
-  stagedPaths.push(`schemas/producer-rows/${f}`);
-}
-for (const f of ['envelope.schema.json', 'envelope.read.schema.json']) {
-  cpSync(join(schemasRoot, 'producer_contract', f), join('schemas', f));
-  stagedPaths.push(`schemas/${f}`);
+mkdirSync('schemas', { recursive: true });
+for (const [source, entry] of Object.entries(pageMap).sort(([a], [b]) => a.localeCompare(b))) {
+  const stem = basename(entry.page, '.md');
+  if (!existsSync(join('..', source))) {
+    problems.push(`mapped schema missing: ${source}`);
+    continue;
+  }
+  cpSync(join('..', source), join('schemas', `${stem}.schema.json`));
+  stagedPaths.push(`schemas/${stem}.schema.json`);
+  pageTrees.add(join('..', dirname(entry.page)));
 }
 stagedPaths.sort();
 
 // 3. Parity (fail closed): the staged set must equal the set of `schematic_path:` values
-// found across the schematic-page trees. A staged schema without a page (or a page naming
+// found across the schematic-page directories. A staged schema without a page (or a page naming
 // an unstaged path) breaks the build naming the offenders.
-const pageTrees = [
-  join('..', 'docs', 'events'),
-  join('..', 'docs', 'architecture', 'producer-row-schemas'),
-  join('..', 'docs', 'api', 'envelope'),
-];
 const namedPaths = new Set();
 function collect(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

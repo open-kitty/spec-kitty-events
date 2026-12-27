@@ -194,6 +194,34 @@ def build_no_pytest(work: Path) -> tuple[Path, Path]:
     return plant, TOOLS_DIR / "fixtures" / "no_pytest_scan" / "clean"
 
 
+CLOUDEVENTS_PLANTS = ("dangling-ref", "two-types", "no-type")
+
+
+def build_cloudevents(plant_name: str, work: Path) -> tuple[Path, Path]:
+    """A copy of the real contracts root (without ``tools/``) whose registry is planted, and the real root as control.
+
+    ``dangling-ref`` points one entry's ``row`` at a file that does not exist; ``two-types`` gives a second type to the
+    stored form of the first Mission-level entry; ``no-type`` drops the last entry, leaving its stored form without a type.
+    """
+    if plant_name not in CLOUDEVENTS_PLANTS:
+        raise CannotRun("BUILD_UNKNOWN", f"cloudevents:{plant_name}: not one of {CLOUDEVENTS_PLANTS}")
+    contracts = REPO_ROOT / "contracts"
+    plant = work / f"cloudevents-{plant_name}"
+    shutil.copytree(contracts, plant, ignore=shutil.ignore_patterns("tools", "build", ".gradle"))
+    registry_path = plant / "cloudevents" / "registry.json"
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    types = registry["types"]
+    if plant_name == "dangling-ref":
+        types[0]["row"] = {"$ref": "../mission-write/schemas/NoSuchRow.yaml"}
+    elif plant_name == "two-types":
+        mission = next(entry for entry in types if entry["dataschema"]["$ref"].endswith("/StoredMissionRow"))
+        types.append({**mission, "type": "org.open-kitty.planted.second.v1"})
+    else:
+        types.pop()
+    registry_path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
+    return plant, contracts
+
+
 def build_parity(view: str, work: Path) -> tuple[Path, Path]:
     """Two staged directories for ``resolver_parity.py``: the written bundle of the clean module with the planted Java view, and with the clean one."""
     import bundle  # noqa: PLC0415 -- sibling script, importable only once the tools directory is on sys.path
@@ -216,6 +244,8 @@ def assemble(case: dict[str, Any], work: Path) -> tuple[Path | None, Path | None
     if build is not None:
         if isinstance(build, str) and build.startswith("leak:"):
             return build_leak(build.removeprefix("leak:"), work)
+        if isinstance(build, str) and build.startswith("cloudevents:"):
+            return build_cloudevents(build.removeprefix("cloudevents:"), work)
         if isinstance(build, str) and build.startswith("parity:"):
             return build_parity(build.removeprefix("parity:"), work)
         if build == "no-pytest":

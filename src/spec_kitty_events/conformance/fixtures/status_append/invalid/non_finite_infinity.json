@@ -1,8 +1,0 @@
-{
-  "input_json": "{\"nested\":[{\"n\":Infinity}]}",
-  "expected_error": "NonFiniteNumber",
-  "core_behaviour": "writes Infinity",
-  "covers": [
-    "non_finite_number"
-  ]
-}

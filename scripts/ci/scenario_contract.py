@@ -2352,15 +2352,16 @@ def _check_layout(features_dir: Path, path: Path) -> list[Problem]:
 def default_bindings(
     features_dir: Path,
 ) -> tuple[dict[str, list[Path]], list[JvmRunner] | None, list[Problem]]:
-    """The step sources :func:`check_tree` and the CLI read when given none (#288): ``python``
-    from ``features_dir``, and for the real tree (``tests/scenarios``) the ``jvm`` runners of
-    ``jvm-runners.json`` as well, with the registry's own findings. Another tree, a fixture,
-    gets ``python`` alone: the real runners' areas are not in it."""
-    step_dirs = {PYTHON: [features_dir]}
+    """The step sources :func:`check_tree` and the CLI read when given none (#288). The real tree
+    (``tests/scenarios``) gets the ``jvm`` runners of ``jvm-runners.json`` alone, with the
+    registry's own findings: its pytest-bdd binding retired with the Python package (#436,
+    ADR-0011), so no ``python`` binding is registered and a scenario that claims one fails.
+    Another tree, a fixture, gets ``python`` from ``features_dir`` alone: the real runners' areas
+    are not in it."""
     if features_dir.resolve() != DEFAULT_FEATURES.resolve():
-        return step_dirs, None, []
+        return {PYTHON: [features_dir]}, None, []
     runners, problems = load_jvm_runners(DEFAULT_JVM_RUNNERS)
-    return step_dirs, runners, problems
+    return {}, runners, problems
 
 
 def check_tree(

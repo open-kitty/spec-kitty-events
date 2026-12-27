@@ -2,7 +2,7 @@
 title: API & Contracts
 description: The consumable contract surface of spec-kitty-events — the envelope, the Python package, the lane vocabulary and the versioning policy.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: API
 kind: Hub
 okf_version: "0.2"
@@ -12,7 +12,7 @@ okf_version: "0.2"
 
 This section is the surface a **consumer** depends on: how to emit a well-formed envelope,
 validate a payload, reduce a stream, gate a durable record, and know what a version number
-promises. The event families the payloads belong to are in [Event families](/events/); this
+promises. The event families the payloads belong to are in Event families; this
 section is the machinery around them.
 
 The normative contract lives in code (`src/spec_kitty_events/`) and in the repository-root
@@ -26,8 +26,6 @@ contract, that root file governs.
   in, and each of its context fields.
 - [Service APIs](/api/services/) — the `mission-status` read service and `mission-write`
   write service, the `service-v*` line they ship on, and their OpenAPI reference pages.
-- [The Python package](/api/python-package/) — the import surface: emitting, validating,
-  reducing, and loading JSON Schemas and conformance fixtures.
 - [Lane vocabulary](/api/lane-vocabulary/) — open state names under a definition, the
   Events 12 refusal, and the removed `Lane` enum.
 - [Versioning & compatibility](/api/versioning-and-compatibility/) — the one lockstep contract version,
@@ -46,4 +44,5 @@ contract, that root file governs.
 | Validate a payload | `spec_kitty_events.conformance.validate_event(payload, event_type)` | checking one event's payload against its contract |
 | Reduce a stream | a family reducer, e.g. `reduce_status_events(events)` | folding an ordered stream into state |
 
-See [The Python package](/api/python-package/) for worked examples of each.
+The Python package these operations belonged to retired in 13.0.0 (#436): use the contracts and the
+[generated Python clients](/guides/python-client/).
