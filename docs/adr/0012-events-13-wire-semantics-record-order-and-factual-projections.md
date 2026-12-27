@@ -92,7 +92,7 @@ count, review result, claim slots, subtasks and review are projected from rows i
 pass (F10); facts are kept as written and their consistency is reported, never refused (F11–F13); the Mission
 aggregates count what was recorded (F14).
 
-### D-4: no line positions; the history cursor is the `event_id`
+### D-4: no line positions; the history cursor and the stream's resume point are the `event_id`
 
 Amended by Operator ruling Q-4 (27 December 2026): no projection, history item, page, cursor, stream event or
 anomaly carries a line position (the former `seq`). With it gone, the same lines in any order fold to the same
@@ -105,6 +105,18 @@ state exactly (FR-010).
 - **A line no row can be read from has no `event_id`**: a read reports such lines by count alone
   (`unparseableLines`, `missionLedgerUnparseableLines` on the overview); a write to that ledger stays
   `409 LEDGER_UNPARSEABLE`.
+- **The event stream resumes from an `event_id`** (Operator ruling Q-6, 27 December 2026, "event_id outward").
+  Clients see and send only `event_id`s on `GET /events`: a row event's SSE `id` is its `event_id`, a client
+  resumes with it as `Last-Event-ID` or `streamCursor`, and the overview's `streamCursor` is the `event_id` of
+  the last line of the work-package ledger (null when it holds none). A resume delivers the rows appended after
+  the line holding that `event_id` (after the last of them when JCS-equal duplicates share it); the service
+  mints each id above the ledger's greatest, so the append order is the `event_id` order. An `event_id` the
+  ledger does not hold is no refusal: the stream opens with a `log-truncated` event (reason
+  `unknown_event_id`, reset cursor null), as when the ledger shrinks or is rewritten under an open stream.
+  A cursor that is no `event_id` is `400 invalid_stream_cursor`. The byte offset and the digest of the last
+  consumed line (the former `offset:digest` cursor) stay an internal detail of the read service and are never
+  served: the service keeps the position after recently served lines by their `event_id` (the overview's last
+  line, each streamed row) and reads from it when that line still hashes to it, and scans the ledger otherwise.
 
 ## Consequences
 
@@ -125,6 +137,8 @@ vectors on the JVM and in the native image (`JcsTest`, `WireInImageTest`), and t
 own tests (`LedgerFoldTest`, every permutation of the lines of each duplicate case giving the same folded ledger)
 and the golden ledgers served over HTTP (`service/event-log/src/test/resources/ledger-goldens`,
 `LedgerGoldenTest`, with a page boundary at every position of a run of duplicates and a conflicting identity
-served from two orders of its lines). The write service's `SentAtHttpTest` and the Python client check
+served from two orders of its lines). The stream tests over HTTP (`StreamDeliveryTest`, `StreamTruncationTest`,
+`StreamRefusalTest`), the port legs `Ac3ResumeAndBatchTest` and `SubscribeConnectTest` and the Python client check
+confirm D-4's resume from an `event_id`. The write service's `SentAtHttpTest` and the Python client check
 (`scripts/ci/python-client/exercise.py`) confirm D-1's `sent_at`: a missing or malformed `Sent-At` is refused,
 and a keyed retry with a fresh one is recognised and appends nothing.

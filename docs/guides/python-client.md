@@ -333,7 +333,7 @@ A work package's history holds lane-transition rows and operational facts, so ea
 
 Every object schema with a title is one class named after that title, in both clients:
 `EventRow`, `RequestContext` and `DefinitionReference` in the write client, `Actor`,
-`HistoryTransitionRecord`, `StreamCursor` and `LandingPayload` in the read client, and so on. No
+`HistoryTransitionRecord`, `WorkPackageState` and `LandingPayload` in the read client, and so on. No
 class name is numbered (Core's request, #388): a numbered name such as `EventRow1` could stand for
 another type after a contract change, and a consumer importing it would break silently. A schema
 without a title is named after its place (`WorkPackageHistoryRecordsInner`,
