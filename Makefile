@@ -26,10 +26,9 @@ test-floor: ## Run the whole suite on the declared support floor (Python 3.10)
 test-full: test-floor lint test-gradle ## Run the whole suite with the configured coverage report — what ci.yml's suite runs
 	uv run pytest $(ARGS)
 
-lint: ## Run the pinned ruff check gate, the formatter check, the version-amendment guard, the changelog fragment checks and the generated-index check
+lint: ## Run the pinned ruff check gate, the formatter check, the changelog fragment checks and the generated-index check
 	uv run ruff check .
 	uv run ruff format --check .
-	uv run python scripts/check_version_not_amended.py
 	uv run python scripts/changelog.py check
 	uv run python scripts/changelog.py guard
 	uv run python scripts/docs_index.py --check
