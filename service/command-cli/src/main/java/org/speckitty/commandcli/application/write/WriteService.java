@@ -199,7 +199,7 @@ public final class WriteService {
     }
     // F0: a complete line that is no stored Mission-level row is a result of the one fold, refused by the rule the read service applies
     // (ledger_unparseable); a row of another Mission was refused above
-    LedgerFold.Result folded = LedgerFold.mission(log.values(), request.missionId());
+    LedgerFold.MissionResult folded = LedgerFold.mission(log.values(), request.missionId());
     if (!(folded instanceof LedgerFold.MissionRead read)) {
       return refused(RefusalCode.LEDGER_UNPARSEABLE, MISSION_LEDGER_UNPARSEABLE_DETAIL, null);
     }
