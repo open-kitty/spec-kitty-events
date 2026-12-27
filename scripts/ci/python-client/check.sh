@@ -21,7 +21,8 @@
 # through the Mission route under a key, retried byte for byte, refused under a reused key and appended unkeyed (#436); against the
 # read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
 # wrote is read back from the work package's history (each stored line with the first attempt's sent_at, round-tripping through the
-# generated items, paged by the event_id cursor; #436 WP04, Q-4, Q-5), the read contract's open enums keep an unknown value and its closed
+# generated items, paged by the event_id cursor; #436 WP04, Q-4, Q-5), the event stream is resumed from an event_id and a byte
+# cursor is refused 400 (Q-6), the read contract's open enums keep an unknown value and its closed
 # forms refuse an unknown member, the Mission's position and history are read from its own ledger,
 # whose stored rows round-trip through the generated StoredMissionRow, a call without the read service's token is
 # refused, and the service is stopped.

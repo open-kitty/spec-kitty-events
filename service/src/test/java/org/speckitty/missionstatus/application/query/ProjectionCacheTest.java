@@ -92,7 +92,7 @@ class ProjectionCacheTest {
 
     assertThat(cache.lookup(ref, first)).isEmpty();
     LedgerFold.Read folded = (LedgerFold.Read) cache.fold(lines);
-    ProjectionCache.Entry stored = cache.put(ref, first, new ProjectionCache.Entry(LedgerState.READ, folded.ledger(), ProjectionCache.cursorOf(lines), null));
+    ProjectionCache.Entry stored = cache.put(ref, first, new ProjectionCache.Entry(LedgerState.READ, folded.ledger(), ProjectionCache.lastRowOf(lines), null));
 
     assertThat(cache.lookup(ref, first)).contains(stored);
     assertThat(cache.lookup(ref, LedgerStamp.of(1, 2))).as("a changed stamp is a miss").isEmpty();
@@ -121,7 +121,7 @@ class ProjectionCacheTest {
     LedgerFold.Read empty = (LedgerFold.Read) LedgerFold.workPackages(List.of());
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.READ, null, null, null))
         .isInstanceOf(IllegalArgumentException.class);
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.UNPARSEABLE, empty.ledger(), StreamCursor.start(), 1L))
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.UNPARSEABLE, empty.ledger(), null, 1L))
         .isInstanceOf(IllegalArgumentException.class);
     ProjectionCache cache = new ProjectionCache();
     MissionRef ref = new MissionRef("m");

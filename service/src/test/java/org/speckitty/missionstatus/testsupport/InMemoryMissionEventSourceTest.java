@@ -89,7 +89,7 @@ class InMemoryMissionEventSourceTest {
     assertThat(whole.precedingLineSha256()).isEqualTo(StreamCursor.start().invariant());
     assertThat(second.lines()).hasSize(1);
     assertThat(second.aligned()).isTrue();
-    assertThat(second.precedingLineSha256()).isEqualTo(StreamCursor.digestOf(firstLineText.getBytes(StandardCharsets.UTF_8)));
+    assertThat(second.precedingLineSha256()).isEqualTo(org.speckitty.missionstatus.testsupport.Sha256.hex(firstLineText.getBytes(StandardCharsets.UTF_8)));
     assertThat(second.size()).isEqualTo(LEDGER.length());
     assertThat(middle.aligned()).isFalse();
     assertThat(beyond.size()).isEqualTo(LEDGER.length());

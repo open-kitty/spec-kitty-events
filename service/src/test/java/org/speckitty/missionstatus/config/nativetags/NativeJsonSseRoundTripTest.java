@@ -65,7 +65,7 @@ class NativeJsonSseRoundTripTest {
 
       assertThat(event).as("the appended row, within the ceiling").isNotNull();
       assertThat(event.name()).isEqualTo("row");
-      assertThat(event.id()).matches("[0-9]+:[0-9a-f]{64}");
+      assertThat(event.id()).as("the row's event_id (Q-6)").matches("[0-9A-HJKMNP-TV-Z]{26}");
       assertThat(event.data()).as("members in sorted order, the row as written").startsWith("{\"event_id\":\"" + Rows.id(2) + "\",\"missionId\":\"" + NativeProject.MISSION_ID + "\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-09-01T10:01:00+00:00\"");
     }
   }

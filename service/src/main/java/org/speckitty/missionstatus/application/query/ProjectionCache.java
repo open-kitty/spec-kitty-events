@@ -8,17 +8,19 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
+import org.speckitty.missionstatus.application.query.stream.ResumePoints;
 import org.speckitty.missionstatus.domain.fold.FoldedLedger;
 import org.speckitty.missionstatus.domain.fold.LedgerFold;
 import org.speckitty.missionstatus.domain.fold.LedgerLine;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
  * What each Mission's ledgers gave, keyed by the {@link LedgerStamp} the source reported: whether the work-package ledger was read and, when
- * it was, the one fold of it ({@link FoldedLedger}: its history items, projections, anomalies and aggregates) and the change-feed position of
- * its end. An equal stamp is a hit: the ledger is not read and not folded again, also for a history page, and a ledger holding a line the
+ * it was, the one fold of it ({@link FoldedLedger}: its history items, projections, anomalies and aggregates) and its last stored line:
+ * that line's {@code event_id} (the overview's {@code streamCursor}, Q-6) and the internal position after it. An equal stamp is a hit: the ledger is not read and not folded again, also for a history page, and a ledger holding a line the
  * fold cannot read is not read again either (its verdict is kept like a fold). A changed stamp invalidates that Mission only. The stamp is
  * compared with {@code equals}; its fields are never read.
  */
@@ -26,15 +28,21 @@ final class ProjectionCache {
 
   /**
    * What is kept per Mission: whether the ledger was read ({@link LedgerState#READ} or {@link LedgerState#UNPARSEABLE}; an unreadable ledger
-   * is never kept), and for a read ledger its fold and the position of its end (null otherwise).
+   * is never kept), for a read ledger its fold and its last stored line ({@code last}, null when it holds none), and for an unparseable one
+   * the count of its unparseable lines.
    */
-  record Entry(LedgerState ledger, FoldedLedger fold, StreamCursor cursor, Long unparseableLines) {
+  record Entry(LedgerState ledger, FoldedLedger fold, ResumePoints.Point last, Long unparseableLines) {
 
     Entry {
-      if ((ledger == LedgerState.READ) != (fold != null) || (fold != null) != (cursor != null)
+      if ((ledger == LedgerState.READ) != (fold != null) || (fold == null && last != null)
           || (ledger == LedgerState.UNPARSEABLE) != (unparseableLines != null)) {
-        throw new IllegalArgumentException("a read ledger keeps its fold and its end, an unparseable one its count, any other none");
+        throw new IllegalArgumentException("a read ledger keeps its fold and its last line, an unparseable one its count, any other none");
       }
+    }
+
+    /** The {@code event_id} of the last stored line: the overview's {@code streamCursor}; null when the ledger holds none or was not read. */
+    String lastEventId() {
+      return last == null ? null : last.eventId();
     }
   }
 
@@ -161,7 +169,23 @@ final class ProjectionCache {
     return entries.size();
   }
 
-  /** The cursor after the last terminated line: its byte offset, and the digest of that single line (of nothing at offset 0). */
+  /**
+   * The last stored line of the terminated lines and the position after it, or null when there is none. The position is after that line,
+   * not after a blank line that may follow it, so it is bound to the line holding the id.
+   */
+  static ResumePoints.Point lastRowOf(List<LedgerLine> lines) {
+    long offset = 0;
+    ResumePoints.Point last = null;
+    for (LedgerLine line : lines) {
+      offset += line.byteLength();
+      if (line.line() instanceof StoredLine.Stored stored) {
+        last = new ResumePoints.Point(stored.eventId(), new StreamCursor(offset, line.rawLineSha256()));
+      }
+    }
+    return last;
+  }
+
+  /** The position after the last terminated line: its byte offset, and the digest of that single line (of nothing at offset 0). */
   static StreamCursor cursorOf(List<LedgerLine> lines) {
     if (lines.isEmpty()) {
       return StreamCursor.start();

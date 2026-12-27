@@ -30,10 +30,7 @@
         "stateCounts" : {
           "in_progress" : 1
         },
-        "streamCursor" : {
-          "invariant" : "36f1dba1a7ae374ce448084abbdd90fd1e95a875085a6199f2eee3c3641efcc9",
-          "offset" : 987
-        },
+        "streamCursor" : "000000000000000000000002B2",
         "transitionCount" : 2,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -66,10 +63,7 @@
         "stateCounts" : {
           "for_review" : 1
         },
-        "streamCursor" : {
-          "invariant" : "2336f0e15fef01e0107162b7b1e33544490b9f1283d7ef9aed8d4c8ccdbe9b67",
-          "offset" : 1488
-        },
+        "streamCursor" : "0000000000000000000000027Z",
         "transitionCount" : 3,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -112,10 +106,7 @@
       "stateCounts" : {
         "for_review" : 1
       },
-      "streamCursor" : {
-        "invariant" : "2336f0e15fef01e0107162b7b1e33544490b9f1283d7ef9aed8d4c8ccdbe9b67",
-        "offset" : 1488
-      },
+      "streamCursor" : "0000000000000000000000027Z",
       "transitionCount" : 3,
       "unparseableLines" : null,
       "workPackages" : [ {
@@ -319,10 +310,7 @@
       "stateCounts" : {
         "in_progress" : 1
       },
-      "streamCursor" : {
-        "invariant" : "36f1dba1a7ae374ce448084abbdd90fd1e95a875085a6199f2eee3c3641efcc9",
-        "offset" : 987
-      },
+      "streamCursor" : "000000000000000000000002B2",
       "transitionCount" : 2,
       "unparseableLines" : null,
       "workPackages" : [ {

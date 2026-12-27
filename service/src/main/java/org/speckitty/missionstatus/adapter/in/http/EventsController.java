@@ -33,7 +33,6 @@ import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRe
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.model.MissionId;
@@ -41,8 +40,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@code GET /api/v1/events}: the change stream. Hand-written because the contract describes a stream of named events, which a
- * generated interface cannot (decision D-Q2). Every connect-time outcome is decided before the response starts: a refused cursor, an
- * unknown Mission and an unreadable ledger leave through the advice as a Problem, with no event sent.
+ * generated interface cannot (decision D-Q2). Every connect-time refusal is decided before the response starts: a cursor that is no
+ * {@code event_id}, an unknown Mission and an unreadable ledger leave through the advice as a Problem, with no event sent. An
+ * {@code event_id} the ledger does not hold is no refusal: the stream opens with a {@code log-truncated} reset (Q-6).
  *
  * <p>Each connection owns one virtual thread that blocks on {@link Subscription#next} for one heartbeat interval; an idle wait
  * becomes the comment line {@code : heartbeat}. The emitter has no timeout ({@code new SseEmitter(0L)} and
@@ -104,7 +104,8 @@ class EventsController {
     if (cursorText != null && missionId == null) {
       throw new StreamRefused(StreamRefused.Kind.CURSOR_WITHOUT_MISSION);
     }
-    Optional<StreamCursor> cursor = cursorText == null ? Optional.empty() : Optional.of(parse(cursorText));
+    // an event_id (Q-6); any other text is 400 invalid_stream_cursor
+    Optional<String> lastEvent = cursorText == null ? Optional.empty() : Optional.of(StreamCursorText.parse(cursorText));
     StreamScope scope = scope(missionId);
     // Admission bound (pre-merge fold J3): checked before subscribe(), which costs a full listing for an unscoped stream
     if (admitted.incrementAndGet() > maxConnections) {
@@ -113,7 +114,7 @@ class EventsController {
     }
     boolean started = false;
     try {
-      SseEmitter emitter = open(scope, cursor, response);
+      SseEmitter emitter = open(scope, lastEvent, response);
       started = true;
       return emitter;
     } finally {
@@ -123,8 +124,8 @@ class EventsController {
     }
   }
 
-  private SseEmitter open(StreamScope scope, Optional<StreamCursor> cursor, HttpServletResponse response) {
-    Subscription subscription = query.subscribe(scope, cursor);
+  private SseEmitter open(StreamScope scope, Optional<String> lastEvent, HttpServletResponse response) {
+    Subscription subscription = query.subscribe(scope, lastEvent);
     // Registered before the response starts, and the closing flag read after: a shutdown that races this connection either sweeps the
     // subscription from live or is seen here, so no stream is left for the container's grace period. The pump then ends the stream.
     live.add(subscription);
@@ -161,18 +162,6 @@ class EventsController {
   void endStreams() {
     closing = true;
     live.forEach(Subscription::close);
-  }
-
-  private static StreamCursor parse(String text) {
-    try {
-      return StreamCursorText.parse(text);
-    } catch (StreamRefused refused) {
-      if (refused.kind() == StreamRefused.Kind.MISALIGNED) {
-        // a text that does not parse is misaligned, with the fixed unparseable detail
-        throw new UnparseableCursor();
-      }
-      throw refused;
-    }
   }
 
   /** Every Mission of the storage, or the one the caller names by its id (spec-kitty-events#418: no location parameter). */
@@ -249,11 +238,11 @@ class EventsController {
     }
   }
 
-  /** The id line is the cursor after the row, on a Mission-scoped stream only; a log-truncated event never has one. */
+  /** The id line is the row's {@code event_id} (Q-6), on a Mission-scoped stream only; a log-truncated event never has one. */
   private static void emit(SseEmitter emitter, EventData.Frame frame, boolean scoped) throws IOException {
     SseEmitter.SseEventBuilder builder = SseEmitter.event().name(" " + frame.name());
-    if (scoped && frame.resumeCursor() != null) {
-      builder.id(" " + frame.resumeCursor().toText());
+    if (scoped && frame.id() != null) {
+      builder.id(" " + frame.id());
     }
     emitter.send(builder.data(" " + frame.data(), UTF8_TEXT));
   }
@@ -264,15 +253,6 @@ class EventsController {
 
     StreamCapacityReached() {
       super("stream capacity reached", null, false, false);
-    }
-  }
-
-  /** A cursor text that is not {@code offset:digest}: misaligned, with the fixed detail (the advice maps it). */
-  static final class UnparseableCursor extends RuntimeException {
-    private static final long serialVersionUID = 1L;
-
-    UnparseableCursor() {
-      super("stream cursor did not parse", null, false, false);
     }
   }
 }

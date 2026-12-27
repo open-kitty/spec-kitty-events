@@ -219,12 +219,12 @@ class RefusalRowsTest {
           }
 
           public org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch changesSince(
-              org.speckitty.missionstatus.application.query.port.in.dto.StreamScope scope, java.util.Optional<org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor> cursor) {
+              org.speckitty.missionstatus.application.query.port.in.dto.StreamScope scope, java.util.Optional<String> cursor) {
             throw new UnsupportedOperationException();
           }
 
           public org.speckitty.missionstatus.application.query.port.in.Subscription subscribe(
-              org.speckitty.missionstatus.application.query.port.in.dto.StreamScope scope, java.util.Optional<org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor> cursor) {
+              org.speckitty.missionstatus.application.query.port.in.dto.StreamScope scope, java.util.Optional<String> cursor) {
             throw new UnsupportedOperationException();
           }
         };

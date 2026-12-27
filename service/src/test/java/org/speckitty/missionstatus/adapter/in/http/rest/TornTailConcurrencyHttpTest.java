@@ -55,10 +55,7 @@ class TornTailConcurrencyHttpTest {
       item.put("transitionCount", alpha.transitionCount());
       item.set("stateCounts", RouteSupport.JSON.valueToTree(alpha.stateCounts()));
       item.put("lastTransition", alpha.lastTransitionEventId());
-      tools.jackson.databind.node.ObjectNode cursor = RouteSupport.JSON.createObjectNode();
-      cursor.put("invariant", alpha.streamCursor().invariant());
-      cursor.put("offset", alpha.streamCursor().offset());
-      item.set("streamCursor", cursor);
+      item.put("streamCursor", alpha.streamCursor());
       tuples.add(tuple(item));
     }
     return tuples;

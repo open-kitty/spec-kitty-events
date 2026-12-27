@@ -17,7 +17,7 @@
     }
    ],
    "parity": "golden",
-   "property": "a ledger that shrank and one rewritten in place: the stream sends log-truncated (size_shrink, content_mismatch) with the reset cursor",
+   "property": "a ledger that shrank and one rewritten in place: the stream sends log-truncated (size_shrink, content_mismatch) with the reset cursor, null",
    "tag": "log-truncated"
   },
   {

@@ -31,10 +31,7 @@
           "claimed" : 1,
           "in_progress" : 1
         },
-        "streamCursor" : {
-          "invariant" : "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
-          "offset" : 1477
-        },
+        "streamCursor" : "0000000000000000000000030Z",
         "transitionCount" : 3,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -78,10 +75,7 @@
         "claimed" : 1,
         "in_progress" : 1
       },
-      "streamCursor" : {
-        "invariant" : "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
-        "offset" : 1477
-      },
+      "streamCursor" : "0000000000000000000000030Z",
       "transitionCount" : 3,
       "unparseableLines" : null,
       "workPackages" : [ {

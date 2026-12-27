@@ -12,7 +12,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.domain.readmodel.cursor.InvalidPageCursor;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
@@ -65,16 +64,14 @@ class MissionStatusQueryServiceTest {
   }
 
   @Test
-  void theStreamCursorOfAnOverviewDescribesTheTerminatedPrefix() {
-    String ledger = Fx.twoMoves("WP01", 1);
+  void theStreamCursorOfAnOverviewIsTheEventIdOfTheLastLine() {
+    // Q-6: the last line by position, not the greatest event_id, and a blank line after it changes nothing
+    String ledger = Rows.status(Rows.id(5), Fx.T0, "WP01", "planned", "claimed") + Rows.annotation(Rows.id(3), Fx.T0, "WP01") + "\n";
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, CREATED_OLD, ledger)));
 
-    StreamCursor cursor = fx.service.missions(new PageRequest(null, null)).items().getFirst().streamCursor();
+    String cursor = fx.service.missions(new PageRequest(null, null)).items().getFirst().streamCursor();
 
-    byte[] bytes = ledger.getBytes(StandardCharsets.UTF_8);
-    String lastLine = ledger.substring(ledger.indexOf('\n') + 1);
-    assertThat(cursor.offset()).isEqualTo(bytes.length);
-    assertThat(cursor.invariant()).isEqualTo(StreamCursor.digestOf(lastLine.getBytes(StandardCharsets.UTF_8)));
+    assertThat(cursor).isEqualTo(Rows.id(3));
   }
 
   @Test
@@ -85,7 +82,7 @@ class MissionStatusQueryServiceTest {
 
     assertThat(gamma.workPackages()).isEmpty();
     assertThat(gamma.ledger()).isEqualTo(LedgerState.READ);
-    assertThat(gamma.streamCursor()).isEqualTo(StreamCursor.start());
+    assertThat(gamma.streamCursor()).as("no row, no point to resume from (Q-6)").isNull();
     assertThat(gamma.transitionCount()).isZero();
     assertThat(fx.handles.diagnostics()).isEmpty();
   }

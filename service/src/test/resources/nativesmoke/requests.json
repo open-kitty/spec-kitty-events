@@ -37,22 +37,22 @@
           "expectedContentType": "application/problem+json"
         },
         {
-          "id": "stream-negative",
+          "id": "stream-byte-cursor",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=-1:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 400,
-          "expectedProblemCode": "negative",
+          "expectedProblemCode": "invalid_stream_cursor",
           "expectedContentType": "application/problem+json",
           "headers": {
             "Accept": "text/event-stream"
           }
         },
         {
-          "id": "stream-misaligned",
+          "id": "stream-lowercase-event-id",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=5:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=01j01000000000000000000001",
           "expectedStatus": 400,
-          "expectedProblemCode": "misaligned",
+          "expectedProblemCode": "invalid_stream_cursor",
           "expectedContentType": "application/problem+json",
           "headers": {
             "Accept": "text/event-stream"
@@ -61,7 +61,7 @@
         {
           "id": "stream-cursor-without-mission",
           "method": "GET",
-          "path": "/api/v1/events?streamCursor=0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?streamCursor=01J01000000000000000000001",
           "expectedStatus": 400,
           "expectedProblemCode": "cursor_without_mission",
           "expectedContentType": "application/problem+json",
@@ -70,25 +70,26 @@
           }
         },
         {
-          "id": "stream-out-of-range",
+          "id": "stream-short-event-id",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=4442:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "expectedStatus": 409,
-          "expectedProblemCode": "out_of_range",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=01J0100000000000000000000",
+          "expectedStatus": 400,
+          "expectedProblemCode": "invalid_stream_cursor",
           "expectedContentType": "application/problem+json",
           "headers": {
             "Accept": "text/event-stream"
           }
         },
         {
-          "id": "stream-content-mismatch",
+          "id": "stream-last-event-id-not-an-event-id",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=489:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "expectedStatus": 409,
-          "expectedProblemCode": "content_mismatch",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001",
+          "expectedStatus": 400,
+          "expectedProblemCode": "invalid_stream_cursor",
           "expectedContentType": "application/problem+json",
           "headers": {
-            "Accept": "text/event-stream"
+            "Accept": "text/event-stream",
+            "Last-Event-ID": "489:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
           }
         },
         {
@@ -187,7 +188,7 @@
           "stream": {
             "file": "kitty-events/01K00000000000000000000010/status.events.jsonl",
             "append": "{\"event_id\":\"01K00000000000000000000020\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-09-01T10:20:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/fixture/mission-type/\",\"lifecycle_id\":\"fixture-lanes\",\"revision\":\"sha256:0f1e\"},\"force\":false,\"from_lane\":\"claimed\",\"kind\":\"transition\",\"mission_id\":\"01K00000000000000000000010\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP02\"},\"sent_at\":\"2026-09-01T10:00:01+00:00\"}\n",
-            "expectedEventId": "5924:7b06c4a51ac0a43dd387825b78460bf78b061f41f496b911670172f2eec0ad25"
+            "expectedEventId": "01K00000000000000000000020"
           }
         }
       ]

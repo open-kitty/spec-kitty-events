@@ -28,14 +28,17 @@ import org.speckitty.missionstatus.testsupport.FixtureSpec;
 import org.speckitty.missionstatus.testsupport.InMemoryMissionEventSource.Op;
 import org.speckitty.missionstatus.testsupport.Rows;
 
-/** Every connect-time outcome is decided in the service, before a subscription exists (rows S1, S2, the cursor refusals, AC-3g, AC-3i). */
+/**
+ * Every connect-time outcome is decided in the service, before a subscription exists (rows S1, S2, the cursor refusals, AC-3g, AC-3i);
+ * a cursor is an {@code event_id} (Q-6).
+ */
 class SubscribeConnectTest {
 
   private static final String MID8_ALPHA = Rows.ALPHA_ID.substring(0, 8);
   private static final String MID8_BETA = Rows.BETA_ID.substring(0, 8);
   private static final MissionId UNKNOWN = new MissionId("01JZZZZZZZZZZZZZZZZZZZZZZZ".replace('Z', '9'));
 
-  private static StreamRefused refusal(Fx fx, StreamScope scope, Optional<StreamCursor> cursor) {
+  private static StreamRefused refusal(Fx fx, StreamScope scope, Optional<String> cursor) {
     Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(() -> fx.service.subscribe(scope, cursor));
     assertThat(thrown).isInstanceOf(StreamRefused.class);
     return (StreamRefused) thrown;
@@ -137,62 +140,61 @@ class SubscribeConnectTest {
   void aCursorWithoutAMissionIsRefused400() {
     Fx fx = new Fx(StreamFx.twoMissions());
 
-    StreamRefused refused = refusal(fx, StreamScope.all(), Optional.of(StreamCursor.start()));
+    StreamRefused refused = refusal(fx, StreamScope.all(), Optional.of(Rows.id(1)));
 
     assertThat(refused.kind()).isEqualTo(StreamRefused.Kind.CURSOR_WITHOUT_MISSION);
-    assertThatThrownBy(() -> fx.service.changesSince(StreamScope.all(), Optional.of(StreamCursor.start()))).isInstanceOf(StreamRefused.class);
+    assertThatThrownBy(() -> fx.service.changesSince(StreamScope.all(), Optional.of(Rows.id(1)))).isInstanceOf(StreamRefused.class);
   }
 
   @Test
-  void outOfRangeIsRefused409() {
+  void aCursorThatIsNoEventIdIsRefusedBeforeAnyMissionIsLookedAt() {
     Fx fx = new Fx(StreamFx.twoMissions());
-    long size = StreamFx.alphaHistory().getBytes(StandardCharsets.UTF_8).length;
-
-    StreamRefused refused = refusal(fx, Directories.scope(ALPHA), Optional.of(new StreamCursor(size + 1, StreamCursor.start().invariant())));
-
-    assertThat(refused.kind()).isEqualTo(StreamRefused.Kind.OUT_OF_RANGE);
-    assertThat(refused.code()).isEqualTo("out_of_range");
-  }
-
-  @Test
-  void anOffsetInTheMiddleOfALineIsMisaligned400() {
-    Fx fx = new Fx(StreamFx.twoMissions());
-
-    StreamRefused refused = refusal(fx, Directories.scope(ALPHA), Optional.of(new StreamCursor(7, StreamCursor.start().invariant())));
-
-    assertThat(refused.kind()).isEqualTo(StreamRefused.Kind.MISALIGNED);
-  }
-
-  @Test
-  void aDigestThatDoesNotMatchTheLastLineIsAContentMismatch409() {
-    Fx fx = new Fx(StreamFx.twoMissions());
-    StreamCursor right = StreamFx.cursorAfter(StreamFx.alphaHistory(), 2);
-
-    StreamRefused refused = refusal(fx, Directories.scope(ALPHA), Optional.of(new StreamCursor(right.offset(), StreamCursor.digestOf(new byte[] {1}))));
-
-    assertThat(refused.kind()).isEqualTo(StreamRefused.Kind.CONTENT_MISMATCH);
-  }
-
-  @Test
-  void aCursorFromAnotherMissionsLogIsAContentMismatch() {
-    Fx fx = new Fx(StreamFx.twoMissions());
-    StreamCursor alphaPosition = StreamFx.cursorAfter(StreamFx.alphaHistory(), 2);
-    StreamCursor betaDigest = StreamFx.cursorAfter(StreamFx.betaHistory(), 1);
-
-    assertThat(refusal(fx, Directories.scope(ALPHA), Optional.of(new StreamCursor(alphaPosition.offset(), betaDigest.invariant()))).kind())
-        .isEqualTo(StreamRefused.Kind.CONTENT_MISMATCH);
-  }
-
-  @Test
-  void aNegativeAndAnUnparseableCursorTextAreRefusedBeforeAnyMissionIsLookedAt() {
-    assertThat(org.assertj.core.api.Assertions.catchThrowableOfType(StreamRefused.class, () -> org.speckitty.missionstatus.application.query.port.in.dto.StreamCursorText.parse("-5:" + "a".repeat(64))).kind())
-        .isEqualTo(StreamRefused.Kind.NEGATIVE);
-    for (String text : List.of("-5:zz", "nonsense", "5:" + "g".repeat(64), "99999999999999999999:" + "a".repeat(64), "", "5")) {
-      assertThat(org.assertj.core.api.Assertions.catchThrowableOfType(StreamRefused.class, () -> org.speckitty.missionstatus.application.query.port.in.dto.StreamCursorText.parse(text)).kind())
-          .as(text)
-          .isEqualTo(StreamRefused.Kind.MISALIGNED);
+    for (String text : List.of("0:" + "a".repeat(64), "nonsense", "", "01j01000000000000000000001", Rows.id(1) + "0", "0000000000000000000000000U")) {
+      assertThat(refusal(fx, Directories.scope(UNKNOWN), Optional.of(text)).kind()).as(text).isEqualTo(StreamRefused.Kind.INVALID_STREAM_CURSOR);
+      assertThat(refusal(fx, StreamScope.all(), Optional.of(text)).kind()).as(text).isEqualTo(StreamRefused.Kind.INVALID_STREAM_CURSOR);
+      assertThatThrownBy(() -> fx.service.changesSince(Directories.scope(ALPHA), Optional.of(text))).isInstanceOf(StreamRefused.class);
     }
-    assertThat(org.speckitty.missionstatus.application.query.port.in.dto.StreamCursorText.parse("0:" + StreamCursor.start().invariant())).isEqualTo(StreamCursor.start());
+    assertThat(refusal(fx, Directories.scope(UNKNOWN), Optional.of("x")).code()).isEqualTo("invalid_stream_cursor");
+    assertThat(fx.handles.diagnostics()).isEmpty();
+  }
+
+  @Test
+  void anEventIdTheLedgerDoesNotHoldOpensTheStreamWithALogTruncatedReset() {
+    // Q-6: not a refusal; the client's position is gone, and the stream goes on live from the end of the ledger
+    Fx fx = new Fx(StreamFx.twoMissions());
+
+    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(50)))) {
+      assertThat(StreamFx.drain(subscription)).as("an id of another Mission's ledger is not held by this one")
+          .containsExactly(new StreamSignal.Truncated(ALPHA, StreamSignal.Truncated.Reason.UNKNOWN_EVENT_ID));
+
+      fx.source.appendLedger("alpha", Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review"));
+      fx.executor.tick();
+      assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(subscription)))).containsExactly(Rows.id(4));
+    }
+    ChangeBatch batch = fx.service.changesSince(Directories.scope(ALPHA), Optional.of(Rows.id(50)));
+    assertThat(batch.reset()).isTrue();
+    assertThat(batch.changes()).isEmpty();
+    assertThat(fx.handles.diagnostics()).isEmpty();
+  }
+
+  @Test
+  void aResumeFromAnIdTheServiceServedReadsFromItsPositionWithoutAScanAndAStalePositionFallsBackToTheScan() {
+    Fx fx = new Fx(StreamFx.twoMissions());
+    // the overview keeps where its streamCursor ends
+    assertThat(fx.service.mission(Rows.ALPHA_ID).streamCursor()).isEqualTo(Rows.id(3));
+    fx.source.appendLedger("alpha", Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review"));
+    List<Long> reads = new java.util.ArrayList<>();
+    fx.source.onWindowRead(reads::add);
+
+    assertThat(StreamFx.eventIds(fx.service.changesSince(Directories.scope(ALPHA), Optional.of(Rows.id(3))).changes())).containsExactly(Rows.id(4));
+    assertThat(reads).as("one read, from the position after the line holding the id").containsExactly(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3).offset());
+
+    // the ledger is rewritten so that the kept position no longer holds: the scan finds the id where it is now
+    reads.clear();
+    String rewritten = Rows.status(Rows.id(3), Fx.T1, "WP01", "claimed", "in_progress") + Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review");
+    fx.source.replaceLedger("alpha", rewritten.getBytes(StandardCharsets.UTF_8));
+    assertThat(StreamFx.eventIds(fx.service.changesSince(Directories.scope(ALPHA), Optional.of(Rows.id(3))).changes())).containsExactly(Rows.id(4));
+    assertThat(reads).as("the kept position, then the scan from the start").containsExactly(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3).offset(), 0L);
   }
 
   // ---- AC-3g and AC-3i, the port leg ----------------------------------------------------------------------------------------
@@ -202,7 +204,7 @@ class SubscribeConnectTest {
     Fx fx = new Fx(StreamFx.twoMissions());
     String history = StreamFx.alphaHistory();
 
-    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(history, 1)))) {
+    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(1)))) {
       List<StreamSignal> signals = StreamFx.drain(subscription);
 
       var changes = StreamFx.changes(signals);
@@ -222,7 +224,7 @@ class SubscribeConnectTest {
     Fx fx = new Fx(StreamFx.twoMissions());
     String history = StreamFx.alphaHistory();
 
-    try (Subscription atEnd = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(history, 3)));
+    try (Subscription atEnd = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(3)));
         Subscription live = fx.service.subscribe(Directories.scope(ALPHA), Optional.empty())) {
       StreamFx.assertIdle(atEnd);
       StreamFx.assertIdle(live);
@@ -230,12 +232,12 @@ class SubscribeConnectTest {
   }
 
   @Test
-  void aCursorAtOffsetZeroReplaysTheWholeLogAnnotationAndMissionLevelRowsIncluded() throws Exception {
+  void aResumeFromTheFirstRowReplaysTheRestOfTheLogAnnotationAndMissionLevelRowsIncluded() throws Exception {
     String ledger = StreamFx.alphaHistory() + Rows.annotation(Rows.id(4), Fx.T2, "WP01") + Rows.unknownType(Rows.id(5));
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
 
-    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamCursor.start()))) {
-      assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(subscription)))).containsExactly(Rows.id(1), Rows.id(2), Rows.id(3), Rows.id(4), Rows.id(5));
+    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(1)))) {
+      assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(subscription)))).containsExactly(Rows.id(2), Rows.id(3), Rows.id(4), Rows.id(5));
     }
   }
 
@@ -249,7 +251,7 @@ class SubscribeConnectTest {
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
 
     try (org.speckitty.missionstatus.application.query.port.in.Subscription subscription =
-        fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamCursor.start()))) {
+        fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(1)))) {
       assertThat(fx.handles.diagnostics()).anySatisfy(d -> assertThat(d.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
     }
   }
@@ -275,7 +277,7 @@ class SubscribeConnectTest {
     Fx fx = new Fx(StreamFx.twoMissions());
     String history = StreamFx.alphaHistory();
 
-    ChangeBatch batch = fx.service.changesSince(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(history, 1)));
+    ChangeBatch batch = fx.service.changesSince(Directories.scope(ALPHA), Optional.of(Rows.id(1)));
 
     assertThat(StreamFx.eventIds(batch.changes())).containsExactly(Rows.id(2), Rows.id(3));
     assertThat(batch.cursor()).isEqualTo(StreamFx.cursorAfter(history, 3));
@@ -299,7 +301,7 @@ class SubscribeConnectTest {
     String ledger = StreamFx.alphaHistory() + "not json\n";
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
 
-    assertThatThrownBy(() -> fx.service.changesSince(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(ledger, 2))))
+    assertThatThrownBy(() -> fx.service.changesSince(Directories.scope(ALPHA), Optional.of(Rows.id(2))))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
     assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, null));
   }
@@ -309,7 +311,7 @@ class SubscribeConnectTest {
     Fx fx = new Fx(StreamFx.twoMissions());
     fx.source.inject("alpha", Op.WINDOW, SourceFault.Kind.LEDGER_UNREADABLE);
 
-    assertThatThrownBy(() -> fx.service.changesSince(Directories.scope(ALPHA), Optional.of(StreamCursor.start())))
+    assertThatThrownBy(() -> fx.service.changesSince(Directories.scope(ALPHA), Optional.of(Rows.id(1))))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNREADABLE));
     assertThatThrownBy(() -> fx.service.changesSince(Directories.scope(ALPHA), Optional.empty()))
         .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNREADABLE));
@@ -322,7 +324,7 @@ class SubscribeConnectTest {
     String ledger = StreamFx.alphaHistory() + Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review") + "garbage\n" + Rows.status(Rows.id(6), Fx.T2, "WP01", "for_review", "approved");
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
 
-    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(ledger, 2)))) {
+    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(2)))) {
       List<StreamSignal> signals = StreamFx.drain(subscription);
 
       assertThat(StreamFx.eventIds(StreamFx.changes(signals))).containsExactly(Rows.id(3), Rows.id(4));
@@ -339,7 +341,7 @@ class SubscribeConnectTest {
     String ledger = StreamFx.alphaHistory() + "\n";
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
 
-    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(ledger, 3)))) {
+    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(3)))) {
       assertThat(StreamFx.drain(subscription)).isEmpty();
     }
     assertThat(fx.handles.diagnostics()).isEmpty();

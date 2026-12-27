@@ -1,6 +1,6 @@
 files:
-  - LogTruncatedEvent.content-mismatch.yaml
   - LogTruncatedEvent.size-shrink.yaml
+  - LogTruncatedEvent.unknown-event-id.yaml
   - MissionDroppedEvent.unparseable.yaml
   - MissionHistoryItem.invalid-flat.yaml
   - MissionHistoryItem.next-step-issued.yaml
@@ -14,11 +14,8 @@ files:
   - ReadRefusal.invalid-history-cursor.yaml
   - ReadRefusal.ledger-unparseable.yaml
   - RowEvent.annotation.yaml
-  - StreamRefusal.content-mismatch.yaml
   - StreamRefusal.cursor-without-mission.yaml
-  - StreamRefusal.misaligned.yaml
-  - StreamRefusal.negative.yaml
-  - StreamRefusal.out-of-range.yaml
+  - StreamRefusal.invalid-stream-cursor.yaml
   - WorkPackageHistoryItem.invalid-wrapped.yaml
   - WorkPackageHistoryItem.transition.yaml
   - WorkPackageHistoryPage.duplicates.yaml

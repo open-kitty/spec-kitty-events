@@ -92,8 +92,9 @@ class ContractValidatorTest {
     assertThat(validator.validateProblem("{\"status\":500,\"title\":\"x\",\"nope\":1}")).isNotEmpty();
     assertThat(validator.validatePageCursorRefusal("{\"status\":400,\"title\":\"x\",\"code\":\"invalid_page_cursor\"}")).isEmpty();
     assertThat(validator.validatePageCursorRefusal("{\"status\":400,\"title\":\"x\",\"code\":\"other\"}")).isNotEmpty();
-    assertThat(validator.validateStreamRefusal(409, "{\"status\":409,\"title\":\"x\",\"code\":\"out_of_range\",\"detail\":\"d\"}")).isEmpty();
-    assertThat(validator.validateStreamRefusal(409, "{\"status\":400,\"title\":\"x\",\"code\":\"out_of_range\",\"detail\":\"d\"}")).isNotEmpty();
+    assertThat(validator.validateStreamRefusal(400, "{\"status\":400,\"title\":\"x\",\"code\":\"invalid_stream_cursor\",\"detail\":\"d\"}")).isEmpty();
+    assertThat(validator.validateStreamRefusal(400, "{\"status\":409,\"title\":\"x\",\"code\":\"invalid_stream_cursor\",\"detail\":\"d\"}")).isNotEmpty();
+    assertThat(validator.validateStreamRefusal(400, "{\"status\":400,\"title\":\"x\",\"code\":\"out_of_range\",\"detail\":\"d\"}")).as("a retired byte-cursor code").isNotEmpty();
   }
 
   @Test

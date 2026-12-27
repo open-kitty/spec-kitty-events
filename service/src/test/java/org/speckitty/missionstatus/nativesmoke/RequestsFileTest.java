@@ -64,7 +64,7 @@ class RequestsFileTest {
   void theBaseStageHoldsEveryRefusalCodeTheContractNamesAndTheRowsOfTheFailureTable() {
     List<String> codes = requests.allRequests().stream().map(SmokeRequests.Request::expectedProblemCode).filter(c -> c != null).toList();
     assertThat(codes)
-        .contains("invalid_page_cursor", "negative", "misaligned", "cursor_without_mission", "out_of_range", "content_mismatch")
+        .contains("invalid_page_cursor", "invalid_stream_cursor", "cursor_without_mission")
         .contains("ledger_unparseable");
     assertThat(requests.allRequests()).anySatisfy(r -> assertThat(r.expectedStatus()).isEqualTo(404));
     assertThat(requests.allRequests()).anySatisfy(r -> assertThat(r.path()).isEqualTo("/api/v1/openapi.yaml"));
