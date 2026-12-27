@@ -149,3 +149,8 @@ make lint
   `contracts/tools/breaking_check.py` (or print "N more" and add `--all`); test it.
 - Labels: `squad:passed`/`squad:exhausted` retire together with `ci.yml`'s dependency on them, if the CI
   rework removes it (Lab note of 27 Dec).
+- **T090 - Listing fault isolation (#384, Q-19).** One unreadable Mission directory no longer fails
+  the whole listing with 500 `mission_dir_unreadable`: it is listed with `ledger: unreadable` and the
+  other Missions are served (`FailLoudMappingTest.l11…` changes accordingly; a golden with one readable
+  and one unreadable Mission). Fragment on the service line. Owned beyond the WP07 list: `service/src/**`
+  for this fix only.

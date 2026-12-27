@@ -106,6 +106,7 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T087 | Release workflow runs the changelog release-check and the contract lockstep check (#314, Q-12) | WP07 | |
 | T088 | `breaking_check` on contract PRs, baseline from the latest `v*` tag (#151 runner part, Q-12) | WP07 | |
 | T089 | `breaking_check` prints every finding (#403, Q-12) | WP07 | |
+| T090 | An unreadable Mission directory is listed as `unreadable`; the rest are served (#384, Q-19) | WP07 | |
 
 ## WP01 - Generator and native spike
 
