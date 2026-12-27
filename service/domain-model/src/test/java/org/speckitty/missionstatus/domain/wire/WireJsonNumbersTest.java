@@ -31,8 +31,18 @@ class WireJsonNumbersTest {
   }
 
   @Test
+  void aNonZeroNumberThatBinary64RoundsToZeroIsRefused() {
+    // JCS would write it as 0, another value, so the stored line would not say what was sent
+    for (String number : List.of("1e-400", "-1e-400", "2.4703282292062327e-324")) {
+      assertThatThrownBy(() -> parse("{\"n\":" + number + "}")).as(number)
+          .isInstanceOf(WireJson.Refused.class)
+          .hasMessage("a non-zero number that binary64 rounds to zero");
+    }
+  }
+
+  @Test
   void everyAcceptedNumberIsReadBackFromItsOwnJcsForm() {
-    for (String number : List.of("1e21", "-1e21", "1.7976931348623157e308", "5e-324", "1.0", "0.5", "-0.0", "1.5e15",
+    for (String number : List.of("0e-400", "0.0", "-0.0e5", "1e21", "-1e21", "1.7976931348623157e308", "5e-324", "1.0", "0.5", "-0.0", "1.5e15",
         "9007199254740991.0", "-9007199254740991.0", "9007199254740991", "1e15", "123.456")) {
       JsonNode read = parse("{\"n\":" + number + "}");
       byte[] written = Jcs.bytes(read);

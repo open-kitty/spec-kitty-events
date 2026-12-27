@@ -11,12 +11,14 @@ description: >-
   retry changes nothing. MISSION_NOT_FOUND (404): a repair names a Mission with no ledger, or a ledger of the
   Mission holds a row of another Mission. STATUS_LOCK_HELD (409): the ledger's lock is held by another writer
   beyond the wait. IDEMPOTENCY_KEY_REUSED (422): the rows stored under the request's Idempotency-Key are
-  neither the request's rows nor a strict prefix of them (see the IdempotencyKey parameter).
+  neither the request's rows nor a strict prefix of them, or two lines stored under it share an event_id and
+  differ (see the IdempotencyKey parameter).
   STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED (500): the append or its sync failed and nothing was
   acknowledged, or the ledger has a torn tail, which the status-log repair quarantines. REQUEST_MALFORMED
   (400): the body is not I-JSON (a duplicate member name, a non-finite number, an unpaired surrogate, an
   integer beyond +/-(2^53-1), or a number that is no integer literal but whose magnitude lies above 2^53-1 and
-  below 1e21, which JCS writes as such an integer, so its stored line could not be read back), does not validate against the request's schema (a member a closed form does
+  below 1e21, which JCS writes as such an integer, so its stored line could not be read back, or a non-zero
+  number that binary64 rounds to zero, such as 1e-400, which JCS would write as 0), does not validate against the request's schema (a member a closed form does
   not declare included, event_id and idempotency_key in a row among them), names another Mission than the
   path, has an at the calendar does not have, or the path's missionId or the Idempotency-Key header is not of
   its form, or one of its rows would be stored as a ledger line the ledger's reader does not read (the service

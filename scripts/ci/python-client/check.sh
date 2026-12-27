@@ -18,7 +18,9 @@
 # written under an Idempotency-Key with its Sent-At, its retry with a fresh Sent-At is answered byte for byte and appends
 # nothing, a write without Sent-At is refused 400 (Q-5), a reuse of the key for
 # another request is refused, and the claim is released with null members (#436); typed Mission-level rows are written
-# through the Mission route under a key, retried byte for byte, refused under a reused key and appended unkeyed (#436); against the
+# through the Mission route under a key, retried byte for byte, refused under a reused key and appended unkeyed (#436), and the
+# stored-row forms StoredWorkPackageRow and StoredMissionRow refuse an undeclared member and every optional member that is not
+# nullable refuses null (landing review M2, e); against the
 # read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
 # wrote is read back from the work package's history (each stored line with the first attempt's sent_at, round-tripping through the
 # generated items, paged by the event_id cursor; #436 WP04, Q-4, Q-5), the event stream is resumed from an event_id and a byte

@@ -20,7 +20,9 @@ import tools.jackson.databind.json.JsonMapper;
  * number that is not finite (the {@code NaN} family is no JSON, and a literal such as {@code 1e400} overflows binary64); an integer literal
  * outside ±(2^53−1), which binary64 cannot hold exactly, so its JCS form would change the value; a number that is no integer literal but
  * whose magnitude lies above 2^53−1 and below 1e21 (such as {@code 1e16} or {@code 9007199254740992.0}), because JCS writes it as an
- * integer literal outside ±(2^53−1), which this reader refuses, so a line written from it could not be read back (Q-23); and an unpaired
+ * integer literal outside ±(2^53−1), which this reader refuses, so a line written from it could not be read back (Q-23); a non-zero
+ * number whose magnitude binary64 cannot hold, such as {@code 1e-400}, which it rounds to zero, so its JCS form ({@code 0}) would be
+ * another value; and an unpaired
  * surrogate, in a member name
  * or a string, which the strict Jackson tree accepts as an escape (a backslash, {@code u}, then {@code d800}) and I-JSON does not. A refusal carries no text of the
  * input.
@@ -44,6 +46,8 @@ public final class WireJson {
   private static final JsonMapper MAPPER = JsonMapper.builder()
       .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+      // the literal's exact value, so a non-zero number that binary64 rounds to zero (1e-400) is seen and refused
+      .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
       .build();
 
   /** The text is no I-JSON document. Carries no text of the input. */
@@ -110,13 +114,17 @@ public final class WireJson {
         throw new Refused("an integer outside +/-(2^53-1)");
       }
     } else if (node.isNumber()) {
-      double value = node.doubleValue();
+      java.math.BigDecimal exact = node.decimalValue();
+      double value = exact.doubleValue();
       if (!Double.isFinite(value)) {
         throw new Refused("a number that is not finite");
       }
       double magnitude = Math.abs(value);
       if (magnitude > MAX_SAFE_INTEGER && magnitude < ES6_EXPONENT_FROM) {
         throw new Refused("a number whose JCS form is an integer outside +/-(2^53-1)");
+      }
+      if (value == 0 && exact.signum() != 0) {
+        throw new Refused("a non-zero number that binary64 rounds to zero");
       }
     }
   }

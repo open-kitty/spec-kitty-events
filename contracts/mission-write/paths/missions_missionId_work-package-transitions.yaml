@@ -19,7 +19,9 @@ post:
     The service mints every row's event_id and answers with them. An optional Idempotency-Key makes a
     retry of the same request record each row exactly once (see the parameter); without one, a retry appends
     the rows again. A keyed retry is recognised before the continuity check, which judges only a unit none of
-    whose rows is stored, so an equal replay is never stale.
+    whose rows is stored, so an equal replay is never stale. A key names one
+    logical write: reusing it for a different, longer request is the client's error, which the service
+    completes as a retry and cannot tell apart.
   tags:
     - WorkPackages
   parameters:

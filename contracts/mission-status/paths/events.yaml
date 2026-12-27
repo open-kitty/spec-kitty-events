@@ -51,7 +51,9 @@ get:
     overview, as streamCursor, or let the browser send it as Last-Event-ID. The stream first
     delivers the rows appended after the line holding that event_id (after the last such line when
     JCS-equal duplicates share it), then goes on live. The service mints each event_id above the
-    ledger's greatest, so the append order is the event_id order. The all-zero ULID
+    ledger's greatest, so the append order is the event_id order; a resume relies on it, serving the
+    lines after the resumed one in the ledger's order, so over a ledger whose lines were reordered or
+    inserted by hand (unsupported) it can skip a row or serve one again. The all-zero ULID
     00000000000000000000000000 is the point before every row (Q-7): the overview of a ledger with no
     row serves it as its streamCursor, the service never mints it, and a resume from it delivers every
     row of the ledger from the start, whether or not the ledger holds rows by then, and is never
