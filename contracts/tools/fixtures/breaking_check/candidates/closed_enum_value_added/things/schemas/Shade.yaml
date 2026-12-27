@@ -1,0 +1,7 @@
+title: Shade
+description: A closed enum.
+type: string
+enum:
+  - light
+  - dark
+  - grey

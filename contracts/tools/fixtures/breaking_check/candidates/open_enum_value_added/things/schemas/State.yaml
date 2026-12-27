@@ -1,0 +1,8 @@
+title: State
+description: An open enum; a later release may add a value.
+type: string
+enum:
+  - ready
+  - busy
+  - away
+x-enum-open: true

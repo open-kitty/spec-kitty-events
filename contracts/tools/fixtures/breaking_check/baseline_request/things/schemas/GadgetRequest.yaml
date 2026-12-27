@@ -1,0 +1,10 @@
+title: GadgetRequest
+description: A request to make a gadget, a closed form.
+type: object
+additionalProperties: false
+required:
+  - name
+properties:
+  name:
+    type: string
+    description: The name.

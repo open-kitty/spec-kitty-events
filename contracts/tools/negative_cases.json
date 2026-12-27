@@ -2360,6 +2360,54 @@
       }
     },
     {
+      "id": "breaking-open-enum-value-added",
+      "tool": "breaking_check.py",
+      "tags": [
+        "oasdiff"
+      ],
+      "plant": {
+        "args": [
+          "--root",
+          "contracts/tools/fixtures/breaking_check/candidates/closed_enum_value_added",
+          "--baseline-root",
+          "contracts/tools/fixtures/breaking_check/baseline_request"
+        ],
+        "code": "BREAKING_WITHOUT_MAJOR"
+      },
+      "control": {
+        "args": [
+          "--root",
+          "contracts/tools/fixtures/breaking_check/candidates/open_enum_value_added",
+          "--baseline-root",
+          "contracts/tools/fixtures/breaking_check/baseline_request"
+        ]
+      }
+    },
+    {
+      "id": "breaking-request-property-added",
+      "tool": "breaking_check.py",
+      "tags": [
+        "oasdiff"
+      ],
+      "plant": {
+        "args": [
+          "--root",
+          "contracts/tools/fixtures/breaking_check/candidates/request_property_added",
+          "--baseline-root",
+          "contracts/tools/fixtures/breaking_check/baseline_request"
+        ],
+        "code": "BREAKING_WITHOUT_MAJOR"
+      },
+      "control": {
+        "args": [
+          "--root",
+          "contracts/tools/fixtures/breaking_check/candidates/request_clean_minor",
+          "--baseline-root",
+          "contracts/tools/fixtures/breaking_check/baseline_request"
+        ]
+      }
+    },
+    {
       "id": "leak-scan-strict-id",
       "tool": "leak_scan.py",
       "build": "leak:strict-id",

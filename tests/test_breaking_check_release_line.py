@@ -1,7 +1,7 @@
-"""breaking_check on the one v* release line: its baseline is the latest v13+ tag, and it prints every finding (#151, #403).
+"""breaking_check on the one v* release line: its baseline is the latest final v13+ tag, and it prints every finding (#151, #403).
 
-The baseline of every module is the module at the latest ``v<semver>`` tag of the release line (major 13 or higher) reachable
-from the commit checked; the ``v1`` to ``v12`` tags of the retired Python package never are. Before the first such tag the check
+The baseline of every module is the module at the latest final ``vX.Y.Z`` tag of the release line (major 13 or higher) reachable
+from the commit checked, never a release candidate (Q-27); the ``v1`` to ``v12`` tags of the retired Python package never are. Before the first such tag the check
 reports the initial line. Every finding is printed, none capped (#403). The repository and its tags are real; only oasdiff is
 replaced, by a runner that answers its ``breaking`` command with a fixed list of changes.
 """
@@ -106,7 +106,13 @@ def test_the_baseline_is_the_latest_release_line_tag_and_every_finding_is_printe
     tmp_path: Path,
 ) -> None:
     repo = _repo(
-        tmp_path, [("1.0.0", "v12.0.0"), ("13.0.0-rc.1", "v13.0.0-rc.1"), ("13.0.0", "v13.0.0")]
+        tmp_path,
+        [
+            ("1.0.0", "v12.0.0"),
+            ("13.0.0-rc.1", "v13.0.0-rc.1"),
+            ("13.0.0", "v13.0.0"),
+            ("13.0.1-rc.1", "v13.0.1-rc.1"),
+        ],
     )
     # a change on the same major: oasdiff's 25 breaking changes are each a finding, none capped (#403)
     _set_version(repo / "contracts" / "mission-write", "13.0.1", description="changed")
@@ -131,6 +137,17 @@ def test_before_the_first_release_line_tag_the_initial_line_is_reported(tmp_path
     assert printed[-1].startswith("counts: modules=1 baselines=0 "), printed
 
 
+def test_a_release_candidate_tag_is_never_the_baseline(tmp_path: Path) -> None:
+    # Q-27, "Final tags only": between the candidates of 13.0.0 the contracts may change, so with only rc tags every module
+    # reports its initial line, and a change on the SNAPSHOT is no finding
+    repo = _repo(tmp_path, [("13.0.0-rc.1", "v13.0.0-rc.1"), ("13.0.0-rc.2", "v13.0.0-rc.2")])
+    _set_version(repo / "contracts" / "mission-write", "13.0.0-SNAPSHOT", description="changed")
+    status, printed = _run(repo, 25)
+    assert status == 0, printed
+    assert any("NO_BASELINE_INITIAL_VERSION: mission-write" in line for line in printed), printed
+    assert printed[-1].startswith("counts: modules=1 baselines=0 breaking=0 "), printed
+
+
 def test_a_baseline_module_reaches_its_sibling_modules_at_the_tag(tmp_path: Path) -> None:
     # mission-status takes schemas from mission-write: the baseline is the whole contracts root at the tag, so the
     # resolver finds them (with only the module and _shared/ it refused the baseline, BASELINE_UNBUILDABLE).
@@ -146,8 +163,10 @@ def test_a_baseline_module_reaches_its_sibling_modules_at_the_tag(tmp_path: Path
 @pytest.mark.parametrize(
     ("tags", "exclude", "latest"),
     [
-        (["v12.0.0", "v13.0.0-rc.1", "v13.0.0-rc.10", "v13.0.0-rc.2"], None, "v13.0.0-rc.10"),
+        # final tags only (Q-27): a release candidate is never the baseline
+        (["v12.0.0", "v13.0.0-rc.1", "v13.0.0-rc.10", "v13.0.0-rc.2"], None, None),
         (["v13.0.0", "v13.0.0-rc.3", "v13.1.0-SNAPSHOT"], None, "v13.0.0"),
+        (["v13.0.0", "v13.1.0-rc.1", "v13.0.1"], None, "v13.0.1"),
         (["v13.0.0", "v13.1.0"], "v13.1.0", "v13.0.0"),
         (
             [
