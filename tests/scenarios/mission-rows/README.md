@@ -12,7 +12,7 @@ Driven by the contract's own examples, `contracts/mission-write/examples/<Type>R
 
 Every scenario is `@jvm-only`: the Mission route is the Java write service's, bound by Cucumber-JVM through
 `MissionRowSteps.java` (`service/command-cli`, the `:command-cli` runner of [`../jvm-runners.json`](../jvm-runners.json)),
-which writes through a running service over HTTP. pytest-bdd skips them.
+which writes through a running service over HTTP.
 
 ## Available steps
 
