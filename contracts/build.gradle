@@ -349,8 +349,23 @@ modules.each { module ->
     }
 }
 
-// `check` validates every module's split root document. The bundle tasks need the bundle bundle.py writes first, so they
-// stay out of it: bundle.py and client_smoke.py run them.
+// The CloudEvents convention (#436, FR-031, SC-005): tools/cloudevents_check.py proves that every $ref of
+// cloudevents/registry.json resolves and that every stored row form of mission-write has exactly one type. The contract
+// tool is the one implementation of the rule; this task runs it so that `check` (and verifyAll) fails with it.
+// -Pcontracts.python=<exe> names another interpreter (it needs PyYAML), as -Pscenarios.python does for the scenarios.
+def registryCheck = tasks.register('cloudEventsRegistry', Exec) {
+    group = 'verification'
+    description = 'Checks the CloudEvents registry against the stored-row components (tools/cloudevents_check.py).'
+    def script = new File(projectDir, 'tools/cloudevents_check.py')
+    inputs.file(script).withPropertyName('script')
+    inputs.dir(new File(contractsRoot, 'cloudevents')).withPropertyName('registry')
+    inputs.dir(new File(contractsRoot, 'mission-write')).withPropertyName('writeModule')
+    commandLine((findProperty('contracts.python') ?: 'python3').toString(), script.absolutePath, '--root', contractsRoot.absolutePath)
+}
+
+// `check` validates every module's split root document and the CloudEvents registry. The bundle tasks need the bundle
+// bundle.py writes first, so they stay out of it: bundle.py and client_smoke.py run them.
 tasks.named('check') {
     dependsOn(modules.collect { "validate_${it.name}" })
+    dependsOn(registryCheck)
 }

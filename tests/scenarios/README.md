@@ -1,14 +1,14 @@
 # Event-contract scenarios
 
-Black-box Gherkin scenarios for what the event contract promises every language binding
-(epic #121, scope D of #117). They describe the committed fixtures and schemas; they never copy
-them. pytest-bdd is the reference binding: it binds every step and runs on every PR, as part
-of `make test-fast` and the CI suite. Cucumber-JVM binds the `@jvm` subset on the same feature
-files (D3 #199; D4 #270 adds more). Nothing under this folder ships in the wheel.
+Black-box Gherkin scenarios for what the Events contract promises (epic #121, scope D of #117).
+They describe the contract's examples; they never copy them. Since 13.0.0 Cucumber-JVM is the only
+binding: the pytest-bdd binding, with the Python package and the areas it alone bound (`envelope/`,
+`ledger/`, `upcast/`, `compatibility/`, `status/`), retired (#436, ADR-0011), so every scenario
+here is `@jvm-only`. The contract check refuses a scenario that claims a `python` binding.
 
-Run them alone with `uv run pytest --no-cov tests/scenarios`, and the JVM-bound subset with each
-runner's `scenarios` task (see [The JVM binding](#the-jvm-binding); JDK 25; all part of
-`verifyAll`, so of `make test-gradle`).
+Run them with each runner's `scenarios` task, `./gradlew scenarios` (see
+[The JVM binding](#the-jvm-binding); JDK 25). The required `acceptance` check runs it on every PR,
+and it is part of `verifyAll`, so of `make test-gradle`.
 
 ## Layout
 
@@ -18,17 +18,11 @@ One folder per area; one folder per behaviour, holding `<behaviour>.feature`:
 tests/scenarios/<area>/<behaviour>/<behaviour>.feature
 tests/scenarios/<area>/README.md     # index of the area and its available-steps table
 tests/scenarios/<area>/PROMISES.md   # promise id -> guarantee, authority and binding
-tests/scenarios/<area>/conftest.py   # the area's pytest-bdd step definitions
-tests/scenarios/<area>/test_*.py     # binds the area's features (pytest_bdd.scenarios)
 ```
 
 | Area | Covers | Binding |
 |------|--------|---------|
-| [`envelope/`](envelope/README.md) | Accepting canonical envelopes, refusing invalid ones with the code their fixture pins, resolving legacy lanes | python |
-| [`ledger/`](ledger/README.md) | Appending to a local JSONL ledger: the exact line an accepted append adds, a refused append leaving the ledger byte-identical, refusing a torn tail and NaN | python |
-| [`upcast/`](upcast/README.md) | Reading legacy log rows into the exact CloudEvent bytes their corpus case pins, passing through what cannot be mapped, idempotence, strict use | python, jvm |
-| [`compatibility/`](compatibility/README.md) | The 8.0.0 cutover boundary: `validate_event` accepts what the removed gate refused | python |
-| [`status/`](status/README.md) | Appending a status row as its pinned bytes or refusing it, replaying a status diary to its recorded output, the structured status actor | python; `APPEND-003` also jvm |
+| [`mission-rows/`](mission-rows/README.md) | The Mission route of the write service: every variant's valid example recorded unchanged, every invalid one refused, retired and project-level types refused, keyed retries | jvm |
 
 ## Writing a scenario
 
@@ -81,8 +75,7 @@ runs through Cucumber's own CLI, once per runner in [`jvm-runners.json`](jvm-run
 
 | Runner | Areas | Glue (the step classes) |
 |--------|-------|-------------------------|
-| `:java-binding` | `upcast/` | `ai.speckitty.events.cloudevents` in `java/src/test/java/` |
-| `:event-log` | `status/append/` | `org.speckitty.missionstatus.adapter.out.filesystem.codec` in `service/event-log/src/test/java/` |
+| `:command-cli` | `mission-rows/` | `org.speckitty.commandcli.adapter.in.http.operations` in `service/command-cli/src/test/java/` |
 
 The build-logic plugin `events.scenarios` gives each runner's project a `scenarios` task (part of
 `check`, so `verifyAll` and `service-gate` run it). It reads only its areas' features, in place,
@@ -111,8 +104,7 @@ definitions with the same text are ambiguous even under different annotations.
 
 `scripts/ci/scenario_contract.py` checks this tree on every PR, without running it and without
 a JDK, through `tests/test_scenario_contract.py` and the required `acceptance` check. By hand:
-`uv run python scripts/ci/scenario_contract.py`, which reads the `python` steps from this folder and
-each runner's `jvm` steps (Cucumber annotations, as source text) from its glue package's folder, as
+`uv run python scripts/ci/scenario_contract.py`, which reads each runner's `jvm` steps (Cucumber annotations, as source text) from its glue package's folder, as
 `jvm-runners.json` names it; a runner's steps serve only its areas, as its Cucumber run does.
 `check_tree()` called without step sources reads the same. It fails when:
 

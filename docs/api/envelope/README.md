@@ -1,75 +1,38 @@
 ---
 title: The envelope
-description: Reference for Event, the single top-level envelope every spec-kitty-events family rides in, and the meaning of each of its context fields.
+description: The CloudEvents 1.0 envelope of a stored Events row, a convention of the contract, and its type registry in contracts/cloudevents/.
 doc_status: active
-updated: 2026-11-03T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: API
 kind: Hub
 okf_version: "0.2"
 related:
   - architecture/cloudevents-envelope
-  - architecture/ordering-and-reduction
 ---
 
 # The envelope
 
-`Event` is the single top-level envelope. Every event family rides in it: a stable set of
-context fields identifying, ordering and scoping the event, carrying an opaque per-family
-`payload`. It is an immutable (`frozen=True`) Pydantic model; the package validates the
-context fields and leaves the `payload` to the family's own model. The generated
-[schema page](/api/envelope/event-envelope/) renders the normative envelope schema with
-diagram, properties and source.
+The services store and serve rows in the forms the OpenAPI contracts define: a work-package row
+as a `StoredWorkPackageRow`, a Mission-level row as a `StoredMissionRow` (`event_id`, the
+optional `idempotency_key`, `sent_at` and the `row` as the writer sent it). No route speaks
+CloudEvents.
 
-**Source:** [`src/spec_kitty_events/models.py`](https://github.com/open-kitty/spec-kitty-events/blob/main/src/spec_kitty_events/models.py).
+CloudEvents 1.0 stays the contract's envelope **convention** (ADR-0001, amended for 13.0.0): a
+stored row can be written as a CloudEvent whose `type` is a type of the registry, whose
+`dataschema` is that registry entry's `$ref` and whose `data` is the stored row. Nothing in
+Events reads or upcasts CloudEvents.
 
-## Fields
-
-| Field | Type | Meaning |
-|---|---|---|
-| `event_id` | `str` | Unique id. Accepts a 26-char ULID, 32-char hex, or 36-char hyphenated UUID; normalised by `normalize_event_id` (ULID upper-cased, UUID lower-cased and hyphenated). |
-| `event_type` | `str` | The event-type string, e.g. `"WPStatusChanged"`. Selects the payload contract. |
-| `aggregate_id` | `str` | Identity of the entity this event modifies, e.g. `mission/WP01`. |
-| `payload` | `dict[str, Any]` | Event-specific data, opaque to the envelope (default `{}`). Validated against the family's payload model. |
-| `timestamp` | `datetime` | Producer-assigned wall-clock occurrence time (ISO-8601 UTC). Consumers preserve it and record receipt time separately. **Not used for ordering.** |
-| `build_id` | `str` | Canonical checkout/worktree identity that produced the event. |
-| `node_id` | `str` | Causal emitter identity; used for Lamport ordering and deterministic tie-breaking. |
-| `lamport_clock` | `int \| None` (≥0) | Optional since 11.0.0. Lamport logical clock; owns ordering together with `node_id` when present. |
-| `causation_id` | `str \| None` | Parent event id (ULID/UUID); `None` for roots. |
-| `project_uuid` | `uuid.UUID` | The project this event belongs to. |
-| `project_slug` | `str \| None` | Human-readable project id. |
-| `correlation_id` | `str` | Correlation id (ULID/UUID) tying related events together. |
-| `schema_version` | `str` | On-wire envelope schema version, default `"3.0.0"`. Producers emit exactly `3.0.0`. |
-| `data_tier` | `int` (0–4) | Progressive data-sharing tier (0 = local … 4 = telemetry), default `0`. |
-
-`to_dict()` / `from_dict()` move between the model and a plain JSON-ready mapping.
-
-## Identity and ordering
-
-- **`build_id` is the only canonical build identity.** It is build/checkout scoped, never
-  team scoped; routing is not part of the envelope. See [system context](/context/system-context/).
-- **Unclocked envelopes (11.0.0).** `lamport_clock` may be `None` for local ledgers. They
-  order before clocked envelopes by `(timestamp, event_id)`, as in ADR 0001's total order, and are never concurrent with
-  another envelope.
-- **Ordering is by `(lamport_clock, node_id)`, not time, for clocked envelopes.** Wall-clock `timestamp` can skew
-  between nodes, so it never orders a stream. For the total order over CloudEvents-form rows,
-  see [ordering and reduction](/architecture/ordering-and-reduction/).
-
-## Schema version versus package version
-
-`schema_version` is the on-wire compatibility signal and is held at `3.0.0` across package
-major versions. It is **not** the package version. The two move independently; see
-[versioning & compatibility](/api/versioning-and-compatibility/).
-
-## See also
-
-- [CloudEvents envelope design](/architecture/cloudevents-envelope/) — the proposed
-  CloudEvents 1.0 form and the read-time upcaster.
-- The producer contract's CloudEvents profiles (non-normative until 12.0.0):
-  [write](/architecture/producer-row-schemas/producer-envelope-write/) ·
-  [read](/architecture/producer-row-schemas/producer-envelope-read/).
+- **Envelope schema:** [`contracts/cloudevents/envelope.schema.json`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/cloudevents/envelope.schema.json).
+- **Type registry:** [`contracts/cloudevents/registry.json`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/cloudevents/registry.json),
+  written by hand: one type per stored row form, the three work-package kinds and the 33
+  Mission-level variants. Each entry's `dataschema` is a `$ref` to its stored-row component and
+  its `row` a `$ref` to the variant, so no schema is copied.
+- **The check:** `contracts/tools/cloudevents_check.py`, run by the contract tools and by
+  `./gradlew :contracts:check`, proves that every `$ref` resolves and that every stored row form
+  has exactly one type.
 
 <!-- BEGIN GENERATED: schemas -->
 ## Schemas
 
-- [Schema: event envelope](/api/envelope/event-envelope/) — Immutable event with causal metadata for distributed conflict detection.
+- [Schema: CloudEvents envelope](/api/envelope/cloudevents-envelope/) — The CloudEvents 1.0 structured-JSON envelope of a stored Events row (ADR-0001, amended 2026-12-27; spec-kitty-events#436, FR-031): a convention of the contract, not a wire format.
 <!-- END GENERATED: schemas -->

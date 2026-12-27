@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:org.open-kitty:schema:envelope.v2",
+  "title": "CloudEvents envelope of the Events contract",
+  "description": "The CloudEvents 1.0 structured-JSON envelope of a stored Events row (ADR-0001, amended 2026-12-27; spec-kitty-events#436, FR-031): a convention of the contract, not a wire format. No route of the services speaks CloudEvents, and no upcaster reads one. type is a type of contracts/cloudevents/registry.json; dataschema is that entry's dataschema $ref, and data is the stored row it names (StoredWorkPackageRow or StoredMissionRow), holding a row of the entry's variant. id is the stored row's event_id. Cross-attribute rules JSON Schema cannot state (missionid equals the id in source and the row's mission_id; subject is the row's wp_id where the entry names one) are stated in the registry.",
+  "type": "object",
+  "properties": {
+    "specversion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}(?![\\s\\S])",
+      "description": "The stored row's event_id: an upper-case 26-character ULID."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^/spec-kitty/missions/[^/\\s]+(?![\\s\\S])",
+      "description": "/spec-kitty/missions/<mission_id>: every registered type is a row of a Mission's ledger."
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^org\\.open-kitty\\.[a-z0-9]+(\\.[a-z0-9]+)*\\.v[0-9]+(?![\\s\\S])"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\\s\\S])"
+    },
+    "datacontenttype": {
+      "type": "string",
+      "const": "application/json"
+    },
+    "dataschema": {
+      "type": "string",
+      "format": "uri-reference",
+      "minLength": 1,
+      "description": "The dataschema $ref of the type's registry entry, relative to contracts/cloudevents/ (for example ../mission-write/openapi.yaml#/components/schemas/StoredMissionRow)."
+    },
+    "missionid": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}(?![\\s\\S])"
+    },
+    "missionslug": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "executionmode": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lamportclock": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "nodeid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}(?![\\s\\S])"
+    },
+    "data": {
+      "type": "object",
+      "description": "The stored row the entry's dataschema names, as the ledger stores it."
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "dataschema",
+    "lamportclock",
+    "nodeid",
+    "data"
+  ],
+  "propertyNames": {
+    "pattern": "^[a-z0-9]{1,20}(?![\\s\\S])"
+  },
+  "additionalProperties": false
+}

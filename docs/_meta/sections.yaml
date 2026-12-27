@@ -10,12 +10,6 @@ sections:
     type: Context
     purpose: What spec-kitty-events is, where it sits in the Build Kitty product line, and how the CLI produces events, the read and write services move them, and other systems consume the contract.
 
-  - id: events
-    label: Event families
-    order: 20
-    type: Integration
-    purpose: The event families the Spec Kitty runtime emits, grouped by concern, each with its event types, payloads and reducer.
-
   - id: api
     label: API & Contracts
     order: 30

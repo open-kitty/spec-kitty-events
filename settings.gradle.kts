@@ -1,6 +1,5 @@
-// spec-kitty-events: one Gradle build for the JVM side of the events domain (ADR 0003).
-// The Python package (src/, pyproject.toml) is not part of this build; the Java binding reads its
-// producer_contract directory in place. Conventions live under build-logic/.
+// spec-kitty-events: one Gradle build for the events domain (ADR 0003, ADR-0011): the services and the contracts.
+// Conventions live under build-logic/.
 pluginManagement {
     includeBuild("build-logic")
     repositories {
@@ -17,10 +16,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "spec-kitty-events"
-
-// The Java binding of the CloudEvents contract (spec-kitty-events#92), built from java/.
-include(":java-binding")
-project(":java-binding").projectDir = file("java")
 
 // The events services (ADR 0002), imported from core at cutover with their history (#147). The Mission Status API
 // is the query-service deployable; domain-model and event-log are its framework-free libraries (core #6117 decision
