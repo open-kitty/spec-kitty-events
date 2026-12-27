@@ -1,0 +1,27 @@
+missionId: 01J0000000000000000000MSN1
+rows:
+  - seq: 7
+    event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KP
+    row:
+      event_type: RetrospectiveCaptured
+      mission_id: 01J0000000000000000000MSN1
+      at: '2026-01-01T00:00:00+00:00'
+      definition:
+        definition_ref: evidence-review
+        revision: sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be
+      payload:
+        actor:
+          kind: runtime
+          id: retro-runner
+          display: null
+        findings_status: has_findings
+        record_path: kitty-specs/demo/retrospective.yaml
+        generator_version: 4.0.0
+        policy_source:
+          timing: default
+        provenance_kind: runtime_post_completion
+        proposal_count: 2
+        evidence_ref_count: 5
+lastSeq: 7
+anomalies: []
+next: MDFNNVo3QTFCMkMzRDRFNUY2RzdIOEo5S1AuNw

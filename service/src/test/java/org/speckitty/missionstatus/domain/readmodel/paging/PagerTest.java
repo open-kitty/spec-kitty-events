@@ -21,7 +21,7 @@ class PagerTest {
   }
 
   private static List<MissionOverview> five() {
-    return Fixtures.overviews("", "", "", "", "");
+    return Fixtures.overviews(5);
   }
 
   @Test
@@ -52,7 +52,7 @@ class PagerTest {
 
   @Test
   void aNextCursorIsTheLastIdAndIsOnlyOfferedWhenMoreItemsRemain() {
-    List<MissionOverview> listing = Fixtures.overviews("", "", "");
+    List<MissionOverview> listing = Fixtures.overviews(3);
     MissionPage first = Pager.page(listing, 2, null);
     assertThat(ids(first)).containsExactly(Fixtures.ulid(3), Fixtures.ulid(2));
     assertThat(first.nextPageCursor()).isEqualTo(PageCursor.encode(Fixtures.ulid(2))).startsWith("v2.");
@@ -84,7 +84,7 @@ class PagerTest {
   void aCursorThatIsNoMissionIdOrOfTheFormerVersionIsRefused() {
     String notAnId = "v2." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("kitty-specs/x".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     assertThatThrownBy(() -> Pager.page(five(), 50, notAnId)).isInstanceOfSatisfying(InvalidPageCursor.class, e -> assertThat(e.reason()).isEqualTo(InvalidPageCursor.Reason.UNLISTED));
-    String v1 = "v1." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(("2026-09-01T10:00:00Z\n" + Fixtures.ulid(2) + "\nkitty-specs/x").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    String v1 = "v1." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(("2026-09-01T10:00:00+00:00\n" + Fixtures.ulid(2) + "\nkitty-specs/x").getBytes(java.nio.charset.StandardCharsets.UTF_8));
     assertThatThrownBy(() -> Pager.page(five(), 50, v1)).isInstanceOfSatisfying(InvalidPageCursor.class, e -> assertThat(e.reason()).isEqualTo(InvalidPageCursor.Reason.WRONG_VERSION));
   }
 

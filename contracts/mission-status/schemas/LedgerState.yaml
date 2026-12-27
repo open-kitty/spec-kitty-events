@@ -1,21 +1,18 @@
 title: LedgerState
 description: >-
-  Whether a Mission's record members were read from its status log. read: the log was read (an absent
-  log reads as one with no row). unreadable: the log exists but could not be read, so nothing of it is
-  served and the counts beside it are 0 because nothing was read. events_12: the log holds a lane row
-  without a definition, so it was written for Events 12, which this release does not read (Operator
-  ruling of 25 December 2026, "Require definition"); nothing of it is served or folded, the counts beside
-  it are 0 for that reason, and a 12.x release reads it. A consumer that meets another value treats it as
-  unknown and does not fail.
+  Whether a Mission's record members were read from its work-package ledger (status.events.jsonl). read:
+  the ledger was read (an absent ledger reads as one with no line). unreadable: the ledger exists but could
+  not be read (a link, no regular file, a file that cannot be opened or read, one over the size cap).
+  unparseable: the ledger holds a terminated line the one fold cannot read (F0: no I-JSON, no stored row,
+  or a stored row of no known kind or without the members the fold reads); the work-package routes answer
+  409 ledger_unparseable and the write routes LEDGER_UNPARSEABLE for the same ledger. In both of the last
+  two, every record member beside it is null because nothing was read. Closed (FR-039): a new value is a
+  breaking change, in a major release.
 type: string
 enum:
   - read
   - unreadable
-  - events_12
-x-derived:
-  rule: >-
-    read when the status log was read or is absent; unreadable when it exists and cannot be read; events_12
-    when a lane row of it carries no definition (the first unreadable row of the log decides).
-  inputs:
-    - path: src/spec_kitty_events/diary.py
-      symbol: parse_diary
+  - unparseable
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

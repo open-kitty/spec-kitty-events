@@ -1,0 +1,14 @@
+name: eventType
+in: query
+required: false
+description: >-
+  Repeatable: serve only the rows of these event_types (for the latest Retrospective row,
+  eventType=RetrospectiveCaptured&eventType=RetrospectiveCaptureFailed&eventType=RetrospectiveSkipped&order=desc&limit=1).
+  Absent: every row.
+style: form
+explode: true
+schema:
+  type: array
+  items:
+    type: string
+    minLength: 1

@@ -64,13 +64,13 @@ final class Flow {
         SseClient unscoped = rig.unscoped()) {
       rig.append(
           slug,
-          "{\"actor\":\"claude\",\"at\":\"2026-09-01T11:00:00Z\",\"event_id\":\"" + Rows.id(900) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\","
+          "{\"actor\":\"claude\",\"at\":\"2026-09-01T11:00:00+00:00\",\"event_id\":\"" + Rows.id(900) + "\",\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"claimed\","
               + "\"reason\":\"" + reason + "\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP01\"}\n");
-      rig.append(otherSlug, Rows.lifecycle(Rows.id(901), "PlanStarted", "2026-09-01T11:01:00Z"));
+      rig.append(otherSlug, Rows.lifecycle(Rows.id(901), "PlanStarted", "2026-09-01T11:01:00+00:00"));
       rig.tick();
       scoped.events(1, Duration.ofSeconds(2));
       unscoped.events(2, Duration.ofSeconds(2));
-      rig.replace(slug, Rows.status(Rows.id(902), "2026-09-01T11:02:00Z", "WP01", "planned", "claimed"));
+      rig.replace(slug, Rows.status(Rows.id(902), "2026-09-01T11:02:00+00:00", "WP01", "planned", "claimed"));
       rig.tick();
       scoped.events(1, Duration.ofSeconds(2));
       unscoped.events(1, Duration.ofSeconds(2));

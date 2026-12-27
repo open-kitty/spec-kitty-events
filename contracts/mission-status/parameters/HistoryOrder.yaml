@@ -1,0 +1,10 @@
+name: order
+in: query
+required: false
+description: asc serves the record order (event_id, then seq); desc its reverse.
+schema:
+  type: string
+  enum:
+    - asc
+    - desc
+  default: asc

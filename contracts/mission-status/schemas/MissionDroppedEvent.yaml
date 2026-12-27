@@ -3,8 +3,8 @@ description: >-
   The data of a mission-dropped event: the stream no longer carries the Mission. On a Mission-scoped
   stream it is the last event, and the connection ends after it; on an unscoped stream the connection
   goes on with the other Missions and sends nothing more of this one. It carries no id line. A consumer
-  that needs the Mission again reads its overview or its history routes, which answer for the same log
-  the way the code says (a 422 EVENTS_12_LOG, or a 500 with the code). The schema is closed.
+  that needs the Mission again reads its overview or its history routes, which answer for the same ledger
+  the way the code says (409 ledger_unparseable, or 500 with the code). The schema is closed.
 type: object
 additionalProperties: false
 required:
@@ -17,25 +17,19 @@ properties:
     x-derived:
       rule: The id of the storage folder that holds the Mission's ledger (spec-kitty-events#418).
       inputs:
-        - MissionHead.missionId
+        - MissionOverview.missionId
   code:
     type: string
     minLength: 1
     description: >-
-      Why, as the diagnostic code the service writes for it. One of EVENTS_12_LOG (spelt as the package
-      spells it), ledger_unparseable, ledger_unreadable, mission_vanished, mission_id_mismatch and projection_refused. EVENTS_12_LOG: a row without a definition was appended (an Events 12 row, which this release
-      does not read). ledger_unparseable: a blank line or a line that is not a JSON object was appended.
-      ledger_unreadable: the log can no longer be read. mission_vanished: the Mission's folder or ledger
-      is gone. mission_id_mismatch: a row naming another Mission in its mission_id was appended (a ledger
-      not written through the write service, which refuses such a row; spec-kitty-events#418); the row is
-      not sent.
-      projection_refused: a row holds a value that cannot be served (shaped like a host path, an address
-      or a secret where the contract has no redaction for it); the row is not sent and the stream does
-      not go on past it. A consumer that meets another value treats it as unknown.
-    x-derived:
-      rule: The diagnostic code the service writes for the same fault; EVENTS_12_LOG is spelt as the package spells it.
-      inputs:
-        - path: src/spec_kitty_events/diary.py
-          symbol: EVENTS_12_LOG
+      Why, as the diagnostic code the service writes for it: ledger_unparseable, ledger_unreadable,
+      mission_vanished or mission_id_mismatch. ledger_unparseable: a line the one fold cannot read was
+      appended (F0); it is not sent. ledger_unreadable: the ledger can no longer be read.
+      mission_vanished: the Mission's folder or ledger is gone. mission_id_mismatch: a row naming another
+      Mission in its mission_id was appended (a ledger not written through the write service; #418); the
+      row is not sent. A consumer that meets another value treats it as unknown.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
 examples:
-  - $ref: ../examples/MissionDroppedEvent.events-12.yaml
+  - $ref: ../examples/MissionDroppedEvent.unparseable.yaml

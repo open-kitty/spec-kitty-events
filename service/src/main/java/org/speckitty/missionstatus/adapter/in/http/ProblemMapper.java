@@ -23,22 +23,27 @@ public final class ProblemMapper {
   private ProblemMapper() {}
 
   /**
-   * The whole-read rows and the projection refusal: 500 with the diagnostic code. A log written for Events 12 is no fault of the service: 422
-   * {@code EVENTS_12_LOG}, with a fixed detail that says which release reads it.
+   * The whole-read refusals. A ledger holding a line the one fold cannot read (F0, FR-030) is a conflict with the ledger's content, not a
+   * fault of the service: 409 {@code ledger_unparseable}, as a write route answers {@code LEDGER_UNPARSEABLE} for the same ledger. A ledger or
+   * a directory that cannot be read is 500 with its code.
    */
   public static ResponseEntity<ProblemBody> unavailable(MissionStatusUnavailable refusal) {
-    if (refusal.code() == DiagnosticCode.EVENTS_12_LOG) {
-      return respond(new ProblemBody(refusal.code().wire(), EVENTS_12_DETAIL, 422, "The Mission's status log was written for Events 12."));
+    if (refusal.code() == DiagnosticCode.LEDGER_UNPARSEABLE) {
+      return respond(new ProblemBody(refusal.code().wire(), UNPARSEABLE_DETAIL, 409, "The Mission's ledger holds a line that cannot be read."));
     }
     return respond(new ProblemBody(refusal.code().wire(), null, 500, "The Mission status could not be read."));
   }
 
-  /**
-   * The package's message for {@code Events12LogError} (#396) without its row count and event id: a problem body carries no text read from
-   * the log, and the {@code EVENTS_12_LOG} diagnostic names the first such line.
-   */
-  static final String EVENTS_12_DETAIL =
-      "EVENTS_12_LOG: this log was written for Events 12: its status rows carry no definition. spec-kitty-events 13 reads only rows that carry definition; read this log with a spec-kitty-events 12.x release.";
+  /** The fixed detail of a ledger the fold cannot read; it names no line content. */
+  static final String UNPARSEABLE_DETAIL = "A terminated line of the Mission's ledger is no stored row the service reads; a line so damaged is"
+      + " corrected by hand.";
+
+  static final String INVALID_HISTORY_CURSOR = "invalid_history_cursor";
+
+  /** A history cursor this service did not issue: 400 {@code invalid_history_cursor}. */
+  public static ResponseEntity<ProblemBody> historyCursor() {
+    return respond(new ProblemBody(INVALID_HISTORY_CURSOR, "The after cursor is not one this service issued.", 400, "The history cursor was refused."));
+  }
 
   /** A forged, malformed or no-longer-valid page cursor: 400 {@code invalid_page_cursor}. */
   public static ResponseEntity<ProblemBody> pageCursor(InvalidPageCursor refusal) {

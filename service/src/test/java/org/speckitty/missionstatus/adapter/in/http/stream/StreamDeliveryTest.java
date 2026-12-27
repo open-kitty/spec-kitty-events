@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 class StreamDeliveryTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final String HISTORY = Rows.lifecycle(Rows.id(1), "MissionCreated", "2026-09-01T10:00:00Z") + Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "planned", "claimed");
+  private static final String HISTORY = Rows.lifecycle(Rows.id(1), "MissionCreated", "2026-09-01T10:00:00+00:00") + Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "planned", "claimed");
 
   private StreamRig rig;
 
@@ -31,7 +31,7 @@ class StreamDeliveryTest {
         StreamRig.of(
             FixtureSpec.of(
                 PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, HISTORY),
-                PortFixtures.mission("beta", Rows.BETA_ID, "2026-09-03T10:00:00+00:00", Rows.status(Rows.id(50), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"))));
+                PortFixtures.mission("beta", Rows.BETA_ID, "2026-09-03T10:00:00+00:00", Rows.status(Rows.id(50), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed"))));
   }
 
   @AfterEach
@@ -40,107 +40,60 @@ class StreamDeliveryTest {
   }
 
   @Test
-  void ac3aOneAppendedTransitionIsExactlyOneEventWithTheCursorAfterItAsItsId() {
+  void ac3aOneAppendedRowIsExactlyOneRowEventCarryingTheStoredRowAsWrittenWithItsSeq() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       assertThat(client.status()).isEqualTo(200);
       assertThat(client.header("Content-Type")).startsWith("text/event-stream");
-      String row = Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP01", "claimed", "in_progress");
+      String row = Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP01", "claimed", "in_progress");
       rig.append("alpha", row);
       rig.tick();
 
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
 
-      assertThat(event.name()).isEqualTo("transition");
+      assertThat(event.name()).isEqualTo("row");
       assertThat(event.id()).isEqualTo(Cursors.text(HISTORY + row, 3));
-      assertThat(event.raw()).startsWith("event: transition\nid: " + event.id() + "\ndata: {");
+      assertThat(event.raw()).startsWith("event: row\nid: " + event.id() + "\ndata: {");
       JsonNode data = JSON.readTree(event.data());
       assertThat(data.get("missionId").asString()).isEqualTo(Rows.ALPHA_ID);
-      assertThat(data.get("wpId").asString()).isEqualTo("WP01");
-      JsonNode record = data.get("record");
-      assertThat(record.get("kind").asString()).isEqualTo("transition");
-      assertThat(record.get("eventId").asString()).isEqualTo(Rows.id(3));
-      assertThat(record.get("fromState").asString()).isEqualTo("claimed");
-      assertThat(record.get("toState").asString()).isEqualTo("in_progress");
-      assertThat(record.get("definition").get("lifecycleId").asString()).isEqualTo("software-dev");
-      assertThat(record.get("at").asString()).isEqualTo("2026-09-01T10:02:00Z");
-      assertThat(record.get("force").asBoolean()).isFalse();
-      assertThat(JSON.writeValueAsString(data.get("streamCursor"))).isEqualTo(JSON.writeValueAsString(JSON.readTree("{\"invariant\":\"" + Cursors.after(HISTORY + row, 3).invariant() + "\",\"offset\":" + Cursors.after(HISTORY + row, 3).offset() + "}")));
+      assertThat(data.get("seq").asLong()).isEqualTo(3);
+      assertThat(data.get("event_id").asString()).isEqualTo(Rows.id(3));
+      assertThat(data.has("idempotency_key")).as("absent when the stored row has none").isFalse();
+      JsonNode stored = JSON.readTree(row).get("row");
+      assertThat(data.get("row")).as("the row as written").isEqualTo(stored);
       assertThat(client.next(QUIET)).as("not a second event").isNull();
     }
   }
 
   @Test
-  void theActorOfTheRowIsAThreeHandleObjectAndNeverOmitted() {
-    try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      rig.append("alpha", Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP01", "claimed", "in_progress"));
-      rig.tick();
-
-      JsonNode data = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data()).get("record");
-
-      assertThat(data.has("actor")).isTrue();
-      assertThat(data.get("actor").get("tool").asString()).isEqualTo("claude");
-      assertThat(data.get("actor").get("role").isNull()).isTrue();
-      assertThat(data.get("actor").get("profile").isNull()).isTrue();
-    }
-  }
-
-  @Test
-  void aStructuredActorKeepsItsThreeHandlesAndDropsTheModelAndTheResolverSentinels() {
+  void aStructuredActorIsServedAsWrittenModelAndSentinelsIncluded() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       rig.append(
           "alpha",
-          Rows.nest("{\"actor\":{\"model\":\"m\",\"profile\":\"__resolved_profile_absent__\",\"role\":\"implementer\",\"tool\":\"claude\"},\"at\":\"2026-09-01T10:02:00Z\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(3)
-              + "\",\"execution_mode\":\"worktree\",\"force\":true,\"from_lane\":null,\"to_lane\":\"planned\",\"wp_id\":\"WP07\"}\n"));
+          Rows.nest("{\"actor\":{\"model\":\"m\",\"profile\":\"__resolved_profile_absent__\",\"role\":\"implementer\",\"tool\":\"claude\"},\"at\":\"2026-09-01T10:02:00+00:00\",\"definition\":" + Rows.DEFINITION + ",\"event_id\":\"" + Rows.id(3)
+              + "\",\"execution_mode\":\"worktree\",\"force\":true,\"from_lane\":null,\"kind\":\"transition\",\"to_lane\":\"planned\",\"wp_id\":\"WP07\"}\n"));
       rig.tick();
 
-      JsonNode data = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data()).get("record");
+      JsonNode actor = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data()).get("row").get("actor");
 
-      assertThat(data.get("actor").get("tool").asString()).isEqualTo("claude");
-      assertThat(data.get("actor").get("role").asString()).isEqualTo("implementer");
-      assertThat(data.get("actor").get("profile").isNull()).as("a resolver sentinel is not a handle").isTrue();
-      assertThat(data.get("actor").has("model")).isFalse();
-      assertThat(data.get("fromState").isNull()).as("no state held").isTrue();
-      assertThat(data.get("force").asBoolean()).isTrue();
+      assertThat(actor.get("model").asString()).isEqualTo("m");
+      assertThat(actor.get("profile").asString()).isEqualTo("__resolved_profile_absent__");
+      assertThat(actor.get("role").asString()).isEqualTo("implementer");
     }
   }
 
   @Test
-  void aMissionLevelRowIsAMissionEventWithItsRecord() {
+  void ac3bEveryStoredRowIsForwardedAsARowEventWhateverItsKindAndTheConnectionStaysOpen() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      String row = Rows.lifecycle(Rows.id(3), "SpecifyStarted", "2026-09-01T10:03:00Z");
-      rig.append("alpha", row);
-      rig.tick();
-
-      SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
-
-      assertThat(event.name()).isEqualTo("mission-event");
-      assertThat(event.id()).isEqualTo(Cursors.text(HISTORY + row, 3));
-      JsonNode data = JSON.readTree(event.data()).get("record");
-      assertThat(data.get("eventId").asString()).isEqualTo(Rows.id(3));
-      assertThat(data.get("eventType").asString()).isEqualTo("SpecifyStarted");
-      assertThat(data.get("at").asString()).isEqualTo("2026-09-01T10:03:00Z");
-      assertThat(data.get("row").get("event_type").asString()).isEqualTo("SpecifyStarted");
-    }
-  }
-
-  @Test
-  void ac3bAnAnnotationAndADecisionRowAreForwardedAnUnknownKindIsNotAndTheConnectionStaysOpen() {
-    try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      rig.append("alpha", Rows.annotation(Rows.id(3), "2026-09-01T10:02:00Z", "WP01"));
+      rig.append("alpha", Rows.annotation(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP01"));
       rig.append("alpha", Rows.unknownType(Rows.id(4)));
-      rig.append("alpha", "{\"event_id\":\"" + Rows.id(5) + "\",\"kind\":\"something-new\",\"wp_id\":\"WP01\"}\n");
       rig.tick();
 
-      SseClient.Event annotation = ValidatedEvents.valid(client.nextEvent(BOUND));
-      assertThat(annotation.name()).isEqualTo("annotation");
-      assertThat(annotation.eventId()).isEqualTo(Rows.id(3));
-      SseClient.Event decision = ValidatedEvents.valid(client.nextEvent(BOUND));
-      assertThat(decision.name()).isEqualTo("mission-event");
-      assertThat(decision.eventId()).isEqualTo(Rows.id(4));
-      assertThat(client.next(QUIET)).as("no event for the unknown kind").isNull();
+      List<SseClient.Event> events = client.events(2, BOUND);
+      assertThat(events).extracting(SseClient.Event::name).containsExactly("row", "row");
+      assertThat(events).extracting(event -> ValidatedEvents.valid(event).eventId()).containsExactly(Rows.id(3), Rows.id(4));
       assertThat(client.awaitEnd(java.time.Duration.ofMillis(100))).as("the connection stays open").isFalse();
 
-      String control = Rows.status(Rows.id(6), "2026-09-01T10:05:00Z", "WP01", "claimed", "in_progress");
+      String control = Rows.status(Rows.id(6), "2026-09-01T10:05:00+00:00", "WP01", "claimed", "in_progress");
       rig.append("alpha", control);
       rig.tick();
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
@@ -149,25 +102,15 @@ class StreamDeliveryTest {
   }
 
   @Test
-  void ac3bEveryMissionLevelRowIsForwardedWhateverItsType() {
+  void aRowWhoseWorkPackageIdIsNoWpIdIsUnparseableAndEndsTheMissionOnTheStream() {
+    // F0: the row is no WorkPackageRow (its wp_id is no WpId), so the ledger is unparseable from that line on
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      rig.append("alpha", "{\"event_id\":\"" + Rows.id(3) + "\",\"event_type\":\"WPCreated\",\"timestamp\":\"2026-09-01T10:02:00Z\"}\n");
-      rig.append("alpha", "{\"event_id\":\"" + Rows.id(4) + "\",\"event_type\":\"RetrospectiveCaptured\",\"timestamp\":\"2026-09-01T10:02:00Z\"}\n");
-      rig.tick();
-      List<SseClient.Event> events = client.events(2, BOUND);
-      assertThat(events).extracting(SseClient.Event::name).containsExactly("mission-event", "mission-event");
-      assertThat(events).extracting(event -> ValidatedEvents.valid(event).eventId()).containsExactly(Rows.id(3), Rows.id(4));
-    }
-  }
-
-  @Test
-  void aTransitionWhoseWorkPackageIdIsNotShapedLikeWpNnIsServedAsWritten() {
-    // the record's wp_id is served as written (#380): the WPnn shape is Core's planning convention, not a rule of the record
-    try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      rig.append("alpha", Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "T001", null, "in_progress"));
+      rig.append("alpha", Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "T001", null, "in_progress"));
       rig.tick();
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
-      assertThat(JSON.readTree(event.data()).get("wpId").asString()).isEqualTo("T001");
+      assertThat(event.name()).isEqualTo("mission-dropped");
+      assertThat(JSON.readTree(event.data()).get("code").asString()).isEqualTo("ledger_unparseable");
+      assertThat(client.awaitEnd(BOUND)).isTrue();
     }
   }
 
@@ -175,8 +118,8 @@ class StreamDeliveryTest {
   void ac3eAnUnscopedStreamSendsNoIdLinesAndReplaysNothing() {
     try (SseClient client = rig.unscoped()) {
       assertThat(client.next(QUIET)).as("no replay of the history of either Mission").isNull();
-      rig.append("alpha", Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP01", "claimed", "in_progress"));
-      rig.append("beta", Rows.lifecycle(Rows.id(51), "PlanStarted", "2026-09-01T10:03:00Z"));
+      rig.append("alpha", Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP01", "claimed", "in_progress"));
+      rig.append("beta", Rows.lifecycle(Rows.id(51), "PlanStarted", "2026-09-01T10:03:00+00:00"));
       rig.tick();
 
       List<SseClient.Event> events = client.events(2, BOUND);
@@ -187,13 +130,13 @@ class StreamDeliveryTest {
         assertThat(event.id()).as("no id on an unscoped stream").isNull();
         assertThat(event.raw()).doesNotContain("id:");
       }
-      assertThat(events).extracting(SseClient.Event::name).containsExactlyInAnyOrder("transition", "mission-event");
+      assertThat(events).extracting(SseClient.Event::name).containsExactly("row", "row");
     }
   }
 
   @Test
   void ac3gAResumeDeliversTheRowsAfterTheCursorInOrderEachWithItsOwnCursorAndThenTheLiveOnes() {
-    String rows = Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP01", "claimed", "in_progress") + Rows.status(Rows.id(4), "2026-09-01T10:03:00Z", "WP02", "planned", "claimed");
+    String rows = Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP01", "claimed", "in_progress") + Rows.status(Rows.id(4), "2026-09-01T10:03:00+00:00", "WP02", "planned", "claimed");
     rig.append("alpha", rows);
     String ledger = HISTORY + rows;
     try (SseClient client = rig.scopedFrom(Rows.ALPHA_ID, Cursors.after(ledger, 2))) {
@@ -203,7 +146,7 @@ class StreamDeliveryTest {
       replay.forEach(ValidatedEvents::valid);
       assertThat(client.next(QUIET)).as("nothing at or before the cursor is replayed").isNull();
 
-      String live = Rows.status(Rows.id(5), "2026-09-01T10:04:00Z", "WP02", "claimed", "in_progress");
+      String live = Rows.status(Rows.id(5), "2026-09-01T10:04:00+00:00", "WP02", "claimed", "in_progress");
       rig.append("alpha", live);
       rig.tick();
       assertThat(ValidatedEvents.valid(client.nextEvent(BOUND)).id()).isEqualTo(Cursors.text(ledger + live, 5));
@@ -219,7 +162,7 @@ class StreamDeliveryTest {
 
   @Test
   void ac3hStreamCursorWinsOverLastEventId() {
-    String rows = Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP01", "claimed", "in_progress") + Rows.status(Rows.id(4), "2026-09-01T10:03:00Z", "WP02", "planned", "claimed");
+    String rows = Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP01", "claimed", "in_progress") + Rows.status(Rows.id(4), "2026-09-01T10:03:00+00:00", "WP02", "planned", "claimed");
     rig.append("alpha", rows);
     String ledger = HISTORY + rows;
     try (SseClient client =
@@ -232,7 +175,7 @@ class StreamDeliveryTest {
 
   @Test
   void aLastEventIdAloneResumesLikeTheQueryCursor() {
-    String rows = Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP01", "claimed", "in_progress");
+    String rows = Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP01", "claimed", "in_progress");
     rig.append("alpha", rows);
     String ledger = HISTORY + rows;
     try (SseClient client = rig.scoped(Rows.ALPHA_ID, "Last-Event-ID", Cursors.text(ledger, 2))) {
@@ -244,10 +187,10 @@ class StreamDeliveryTest {
   void ac3iKRowsAppendedInOneWriteArriveAsKEventsInLogOrderEachWithTheCursorAfterItsOwnRow() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       String rows =
-          Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP01", "claimed", "in_progress")
-              + Rows.lifecycle(Rows.id(4), "SpecifyCompleted", "2026-09-01T10:03:00Z")
-              + Rows.status(Rows.id(5), "2026-09-01T10:04:00Z", "WP02", "planned", "claimed")
-              + Rows.status(Rows.id(6), "2026-09-01T10:05:00Z", "WP02", "claimed", "in_progress");
+          Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP01", "claimed", "in_progress")
+              + Rows.lifecycle(Rows.id(4), "SpecifyCompleted", "2026-09-01T10:03:00+00:00")
+              + Rows.status(Rows.id(5), "2026-09-01T10:04:00+00:00", "WP02", "planned", "claimed")
+              + Rows.status(Rows.id(6), "2026-09-01T10:05:00+00:00", "WP02", "claimed", "in_progress");
       rig.append("alpha", rows);
       rig.tick();
 

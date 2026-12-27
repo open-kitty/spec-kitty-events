@@ -1,48 +1,34 @@
 package org.speckitty.missionstatus.domain.readmodel.overview;
 
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.DefinitionRef;
+import org.speckitty.missionstatus.domain.fold.LedgerFold;
 import org.speckitty.missionstatus.domain.model.MissionId;
-import org.speckitty.missionstatus.domain.model.StatusSnapshot;
-import org.speckitty.missionstatus.domain.model.WpState;
+import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 
-/** Test builders with synthetic ULIDs. */
+/** Overviews for the listing's tests: Missions with synthetic ULIDs and an empty work-package ledger. */
 public final class Fixtures {
 
   private Fixtures() {}
 
+  /** A synthetic ULID whose order follows {@code number}. */
   public static String ulid(int number) {
-    return "01J0" + String.format("%022d", number);
+    return String.format("01J0000000000000000000%04d", number);
   }
 
-  /** The id of the Nth synthetic Mission (#418: a Mission is its id; no meta.json member is served). */
-  public static MissionId meta(int number, String createdAt) {
-    return new MissionId(ulid(number));
+  /** The overview of Mission {@code number}: its ledgers read, with no line. */
+  public static MissionOverview overview(int number) {
+    LedgerFold.Read read = (LedgerFold.Read) LedgerFold.workPackages(List.of());
+    return new MissionOverview(new MissionId(ulid(number)), LedgerState.READ, read.ledger(), StreamCursor.start(), MissionLedgerState.READ, null,
+        List.of());
   }
 
-  public static MissionId meta(String slug, String friendly) {
-    return new MissionId(ulid(1));
-  }
-
-  public static final DefinitionRef DEFINITION = new DefinitionRef("research-inquiry", "charter:research-inquiry", "1");
-
-  /** A snapshot of work packages WP01.. in the given states, all entered at the same instant under {@link #DEFINITION}. */
-  public static StatusSnapshot snapshot(String... states) {
-    Map<String, WpState> wps = new LinkedHashMap<>();
-    for (int i = 0; i < states.length; i++) {
-      wps.put(String.format("WP%02d", i + 1), WpState.of(states[i], DEFINITION, "2026-09-01T10:00:00Z", "E-" + states[i]));
+  /** The overviews of Missions 1 to {@code count}. */
+  public static List<MissionOverview> overviews(int count) {
+    List<MissionOverview> out = new ArrayList<>();
+    for (int number = 1; number <= count; number++) {
+      out.add(overview(number));
     }
-    return new StatusSnapshot(wps, states.length, states.length == 0 ? null : "LAST", states.length == 0 ? "" : "2026-09-01T10:00:00Z");
-  }
-
-  public static MissionOverview overview(int number, String createdAt) {
-    return OverviewDeriver.derive(meta(number, createdAt), snapshot(), StreamCursor.start());
-  }
-
-  public static List<MissionOverview> overviews(String... createdAtByNumber) {
-    return java.util.stream.IntStream.range(0, createdAtByNumber.length).mapToObj(i -> overview(i + 1, createdAtByNumber[i])).toList();
+    return out;
   }
 }

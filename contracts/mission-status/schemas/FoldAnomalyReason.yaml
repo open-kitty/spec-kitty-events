@@ -1,0 +1,26 @@
+title: FoldAnomalyReason
+description: >-
+  Why the fold reports a line (F2, F3, F12, F13), never refusing it. duplicate_event_id_disagrees: lines
+  share an event_id and are not JCS-equal, a conflicting identity, none of which folds (FR-016).
+  discontinuous: a transition whose from_lane is not the state held. lane_event_id_unknown: a fact's
+  lane_event_id names no transition of its work package earlier in record order (FR-011).
+  taken_without_lane_event_id and refused_with_lane_event_id: a progression outcome taken without a
+  lane_event_id, or refused with one. event_id_shared_with_lane_row: a fact and a transition share an
+  event_id (reported beside the conflict). fact_type_unknown and value_unknown: a fact of a fact_type,
+  or with a closed value, this reader does not know, served as written. Open (x-enum-open): a reader
+  shows a reason it does not know as an anomaly of unknown kind and does not fail, so a later release can
+  report a new kind of anomaly; the generated client keeps such a value.
+type: string
+enum:
+  - duplicate_event_id_disagrees
+  - discontinuous
+  - lane_event_id_unknown
+  - taken_without_lane_event_id
+  - refused_with_lane_event_id
+  - event_id_shared_with_lane_row
+  - fact_type_unknown
+  - value_unknown
+x-enum-open: true
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

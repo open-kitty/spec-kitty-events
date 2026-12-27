@@ -122,7 +122,7 @@ class FilesystemFixtureFactoryTest {
 
   @Test
   void anUnterminatedTailIsNotYetWrittenThroughTheFilesystemSource() {
-    String torn = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed") + "{\"actor\":\"claude\",\"at\":\"2026-09-01T10:10:";
+    String torn = Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed") + "{\"actor\":\"claude\",\"at\":\"2026-09-01T10:10:";
     Built built = FilesystemFixtureFactory.fromSpec(FixtureSpec.of(PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, torn)));
 
     assertThat(built.query().missions(new PageRequest(null, null)).items().getFirst().transitionCount()).isEqualTo(1);

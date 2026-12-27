@@ -5,11 +5,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.speckitty.commandcli.domain.authority.FoldView;
 import org.speckitty.commandcli.domain.authority.Judgement;
-import org.speckitty.commandcli.domain.authority.LogLine;
 import org.speckitty.commandcli.domain.authority.Refusal;
 import org.speckitty.commandcli.domain.authority.UnitInput;
 import org.speckitty.commandcli.domain.authority.UnitJudge;
-import org.speckitty.commandcli.domain.authority.WriteFold;
 
 /**
  * Judges each new unit against the ledger plus the earlier units of the same request (an atomic batch is judged as the sequence of its
@@ -23,8 +21,9 @@ public final class BatchJudge {
     this.unitJudge = unitJudge;
   }
 
-  public Judgement judge(List<LogLine> log, List<UnitInput> newUnits, boolean batch) {
-    FoldView state = WriteFold.fold(log);
+  /** {@code ledger} is the work-package ledger as the one fold reads it ({@code LedgerFold}, FR-010). */
+  public Judgement judge(FoldView ledger, List<UnitInput> newUnits, boolean batch) {
+    FoldView state = ledger;
     for (int index = 0; index < newUnits.size(); index++) {
       UnitInput unit = newUnits.get(index);
       Optional<Refusal> refusal = unitJudge.recorded(unit, state);

@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The committed conformance tree of the golden work package ({@code src/test/resources/conformance}): the manifest, the fixture trees
- * and their goldens, {@code resolver-cases.json}. Read from the test classpath, which Gradle serves as a directory. Nothing here
+ * The committed golden ledgers ({@code service/event-log/src/test/resources/ledger-goldens}, #436 T040): the manifest, the fixture trees
+ * and their goldens. Read from the test classpath, which Gradle serves as a directory. Nothing here
  * writes; the fixtures are copied into scratch directories by {@link FixtureMaterialisation} before anything reads them.
  */
 public final class ConformanceTree {
@@ -54,9 +54,9 @@ public final class ConformanceTree {
 
   /** The directory that holds {@code manifest.json}. */
   public static Path root() {
-    URL url = ConformanceTree.class.getResource("/conformance/" + MANIFEST);
+    URL url = ConformanceTree.class.getResource("/ledger-goldens/" + MANIFEST);
     if (url == null) {
-      throw new IllegalStateException("conformance/manifest.json is not on the test classpath");
+      throw new IllegalStateException("ledger-goldens/manifest.json is not on the test classpath");
     }
     try {
       return Path.of(url.toURI()).getParent();

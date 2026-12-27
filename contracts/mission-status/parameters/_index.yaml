@@ -1,6 +1,11 @@
 files:
+  - EventTypeFilter.yaml
   - EventsMissionId.yaml
   - EventsStreamCursor.yaml
+  - HistoryAfter.yaml
+  - HistoryLimit.yaml
+  - HistoryOrder.yaml
   - LastEventId.yaml
   - MissionId.yaml
   - WpId.yaml
+  - WpIdFilter.yaml

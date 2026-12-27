@@ -37,8 +37,6 @@ import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.model.MissionId;
-import org.speckitty.missionstatus.domain.redaction.LeakClasses;
-import org.speckitty.missionstatus.domain.redaction.ProjectionError;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -52,15 +50,6 @@ import tools.jackson.databind.json.JsonMapper;
  * that finds the client gone, which is how a disconnect is noticed (at the next heartbeat or event write).
  */
 @RestController
-// The event data is a map of these records, so the native image cannot infer them from a return type: bind them for reflection (#387).
-@RegisterReflectionForBinding({
-  HistoryBodies.Transition.class,
-  HistoryBodies.Fact.class,
-  HistoryBodies.MissionRecord.class,
-  HistoryBodies.Definition.class,
-  HistoryBodies.ActorBody.class,
-  HistoryBodies.FactReadingAnomaly.class
-})
 class EventsController {
 
   private static final Logger LOG = LoggerFactory.getLogger(EventsController.class);
@@ -81,7 +70,6 @@ class EventsController {
   EventsController(
       MissionStatusQuery query,
       JsonMapper mapper,
-      LeakClasses leaks,
       Consumer<Diagnostic> diagnostics,
       @Value("${mission-status.stream.heartbeat-interval:PT30S}") Duration heartbeat,
       @Value("${mission-status.stream.max-connections:128}") int maxConnections) {
@@ -93,7 +81,7 @@ class EventsController {
     }
     this.maxConnections = maxConnections;
     this.query = query;
-    this.data = new EventData(mapper, leaks);
+    this.data = new EventData(mapper);
     this.diagnostics = diagnostics;
     this.heartbeat = heartbeat;
   }
@@ -204,8 +192,8 @@ class EventsController {
 
   /**
    * Runs on the connection's own thread until the stream is over or the client is gone. {@code scopedId} is the Mission of a Mission-scoped
-   * stream, null for an unscoped one. A Mission the stream stops carrying is announced with a {@code mission-dropped} event: a fault the
-   * feed found, or a row this connection cannot serve (a value with no redaction). A row is never skipped while the stream goes on past it.
+   * stream, null for an unscoped one. A Mission the stream stops carrying is announced with a {@code mission-dropped} event naming the fault
+   * the feed found. Every row is served as stored (FR-014, FR-027): no row is skipped while the stream goes on past it.
    */
   private void pump(Subscription subscription, SseEmitter emitter, MissionId scopedId) {
     boolean scoped = scopedId != null;
@@ -220,19 +208,12 @@ class EventsController {
               if (dropped.contains(change.missionId())) {
                 continue;
               }
-              if (!send(emitter, change, scoped)) {
-                // the row cannot be served: the stream does not go on past it as if it were not there
-                emit(emitter, data.dropped(change.missionId(), DiagnosticCode.PROJECTION_REFUSED.wire()), false);
-                if (scoped) {
-                  return;
-                }
-                dropped.add(change.missionId());
-              }
+              emit(emitter, data.of(change), scoped);
             }
           }
           case StreamSignal.Truncated truncated -> {
             if (!dropped.contains(truncated.missionId())) {
-              sendTruncation(emitter, truncated);
+              emit(emitter, data.of(truncated), false);
             }
           }
           case StreamSignal.Dropped gone -> {
@@ -266,30 +247,6 @@ class EventsController {
         // the response had already ended
       }
     }
-  }
-
-  /** Sends the row's event; false, with one {@code projection_refused} diagnostic, when a value of it cannot be served. */
-  private boolean send(SseEmitter emitter, Change change, boolean scoped) throws IOException {
-    EventData.Frame frame;
-    try {
-      frame = data.of(change);
-    } catch (ProjectionError refused) {
-      diagnostics.accept(new Diagnostic(DiagnosticCode.PROJECTION_REFUSED, change.missionId().mid8(), null));
-      return false;
-    }
-    emit(emitter, frame, scoped);
-    return true;
-  }
-
-  private void sendTruncation(SseEmitter emitter, StreamSignal.Truncated truncated) throws IOException {
-    EventData.Frame frame;
-    try {
-      frame = data.of(truncated);
-    } catch (ProjectionError refused) {
-      diagnostics.accept(new Diagnostic(DiagnosticCode.PROJECTION_REFUSED, truncated.missionId().mid8(), null));
-      return;
-    }
-    emit(emitter, frame, false);
   }
 
   /** The id line is the cursor after the row, on a Mission-scoped stream only; a log-truncated event never has one. */

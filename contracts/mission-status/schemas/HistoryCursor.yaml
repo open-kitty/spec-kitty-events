@@ -1,0 +1,15 @@
+title: HistoryCursor
+description: >-
+  The opaque cursor of a history page (FR-021, FR-022): it names the full position of the last item
+  served, its event_id and its seq, so the next page continues right after it in the request's order and
+  every line is served exactly once, also when a page boundary splits lines that share an event_id
+  (SC-011). A client passes it back unchanged as after and never reads it. Null: no next page.
+type:
+  - string
+  - 'null'
+minLength: 1
+maxLength: 128
+pattern: '^[A-Za-z0-9_-]+$'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

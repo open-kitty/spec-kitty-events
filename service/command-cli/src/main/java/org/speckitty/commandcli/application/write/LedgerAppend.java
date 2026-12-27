@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.random.RandomGenerator;
 import java.util.regex.Pattern;
 import org.speckitty.commandcli.application.write.port.RowCodec;
-import org.speckitty.commandcli.domain.authority.LogLine;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.commandcli.domain.service.IdempotencyKey;
 
 /**
@@ -98,7 +98,7 @@ public final class LedgerAppend {
   /** The append of {@code request} to the ledger {@code log}. */
   public Plan plan(WriteRequest request, RowCodec.DecodedLog log, RowCodec codec) {
     String key = request.idempotencyKey();
-    List<LogLine.Stored> stored = key == null ? List.of() : storedUnder(log, key);
+    List<StoredLine.Stored> stored = key == null ? List.of() : storedUnder(log, key);
     if (stored == null) return new KeyReused();
     List<Map<String, Object>> requested = new ArrayList<>();
     request.units().forEach(unit -> unit.rows().forEach(row -> requested.add(rowValue(row))));
@@ -135,15 +135,15 @@ public final class LedgerAppend {
    * The stored rows under {@code key}, in record order, JCS-equal duplicates of one row once; null when two lines share an {@code event_id}
    * under the key and differ (a conflicting identity is never resolved by line position, FR-016).
    */
-  private static List<LogLine.Stored> storedUnder(RowCodec.DecodedLog log, String key) {
-    Map<String, LogLine.Stored> byId = new LinkedHashMap<>();
+  private static List<StoredLine.Stored> storedUnder(RowCodec.DecodedLog log, String key) {
+    Map<String, StoredLine.Stored> byId = new LinkedHashMap<>();
     for (RowCodec.Line line : log.lines()) {
-      if (!(line.value() instanceof LogLine.Stored stored) || !key.equals(stored.idempotencyKey())) continue;
-      LogLine.Stored seen = byId.putIfAbsent(stored.eventId(), stored);
-      if (seen != null && !seen.sameAs(stored)) return null;
+      if (!(line.value() instanceof StoredLine.Stored stored) || !key.equals(stored.idempotencyKey())) continue;
+      StoredLine.Stored seen = byId.putIfAbsent(stored.eventId(), stored);
+      if (seen != null && !Arrays.equals(seen.canonical(), stored.canonical())) return null;
     }
-    List<LogLine.Stored> ordered = new ArrayList<>(byId.values());
-    ordered.sort(Comparator.comparing(LogLine.Stored::eventId));
+    List<StoredLine.Stored> ordered = new ArrayList<>(byId.values());
+    ordered.sort(Comparator.comparing(StoredLine.Stored::eventId));
     return ordered;
   }
 
@@ -172,7 +172,7 @@ public final class LedgerAppend {
   private static String lastId(RowCodec.DecodedLog log) {
     String last = null;
     for (RowCodec.Line line : log.lines()) {
-      String id = line.value() instanceof LogLine.Stored stored ? stored.eventId() : null;
+      String id = line.value() instanceof StoredLine.Stored stored ? stored.eventId() : null;
       if (id != null && ULID_TEXT.matcher(id).matches() && (last == null || id.compareTo(last) > 0)) last = id;
     }
     return last;

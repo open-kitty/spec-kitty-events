@@ -63,7 +63,7 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
   /** The whole fixture flow: the listing and a Mission history through {@code MissionStatusQuery}, plus Mission-scoped and unscoped streams. */
   static void runFlow(AdapterServiceHarness h) throws Exception {
     h.overviews();
-    h.query.missionHistory(Rows.ALPHA_ID);
+    h.query.missionHistory(Rows.ALPHA_ID, new org.speckitty.missionstatus.application.query.port.in.dto.HistoryRequest(List.of(), false, null, null));
     h.query.mission(Rows.BETA_ID);
     h.query.changesSince(new StreamScope.All(), Optional.empty());
     for (StreamScope scope : List.of(StreamScope.mission(new MissionId(Rows.ALPHA_ID)), StreamScope.mission(new MissionId(Rows.BETA_ID)))) {

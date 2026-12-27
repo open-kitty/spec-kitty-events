@@ -18,7 +18,8 @@ public record FixtureSpec(List<Mission> missions) {
   public record Mission(String name, String missionId, byte[] ledger) {
 
     public static Mission of(String name, String missionId, String ledgerText) {
-      return new Mission(name, missionId, ledgerText == null ? null : ledgerText.getBytes(StandardCharsets.UTF_8));
+      String text = Rows.forMission(missionId, ledgerText);
+      return new Mission(name, missionId, text == null ? null : text.getBytes(StandardCharsets.UTF_8));
     }
 
     public static Mission ofBytes(String name, String missionId, byte[] ledger) {

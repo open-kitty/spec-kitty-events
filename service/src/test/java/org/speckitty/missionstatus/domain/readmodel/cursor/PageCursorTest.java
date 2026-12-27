@@ -46,7 +46,7 @@ class PageCursorTest {
   void aPositionThatIsNoMissionIdIsRefused() {
     assertRefused("v2.", InvalidPageCursor.Reason.UNLISTED);
     assertRefused(forged(ID.toLowerCase(java.util.Locale.ROOT)), InvalidPageCursor.Reason.UNLISTED);
-    assertRefused(forged("2026-09-01T10:00:00Z\n" + ID + "\nkitty-specs/x"), InvalidPageCursor.Reason.UNLISTED);
+    assertRefused(forged("2026-09-01T10:00:00+00:00\n" + ID + "\nkitty-specs/x"), InvalidPageCursor.Reason.UNLISTED);
   }
 
   @Test

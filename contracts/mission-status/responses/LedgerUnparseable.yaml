@@ -1,0 +1,8 @@
+description: >-
+  A ledger the route reads holds a terminated line the one fold cannot read (F0, FR-030), refused with
+  409 and the code ledger_unparseable, as a write route refuses the same ledger with LEDGER_UNPARSEABLE.
+  The body names no line content.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/ReadRefusal.yaml

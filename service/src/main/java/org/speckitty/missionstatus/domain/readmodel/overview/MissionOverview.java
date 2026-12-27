@@ -3,63 +3,67 @@ package org.speckitty.missionstatus.domain.readmodel.overview;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.speckitty.missionstatus.domain.fold.FoldedLedger;
+import org.speckitty.missionstatus.domain.fold.WorkPackageProjection;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 
 /**
- * One Mission overview, member names as the contract's {@code MissionOverview}: the Mission's id, whether its status log could be read, and
- * what the log records ({@link RecordView}). Nothing in it is calculated beyond counting what the record holds (Operator ruling of 25
- * December 2026, "Records + factual views"), and nothing comes from {@code meta.json} (spec-kitty-events#418: the display members it gave,
- * a slug, a friendly name, a number, a type, a target branch and a creation time, left the API pending a storage-domain decision). When the
- * log was not read ({@link LedgerState#UNREADABLE}, {@link LedgerState#EVENTS_12}) the record members are null: nothing was read, so nothing
- * is served in their place. {@code missionPosition} is read from the Mission's own ledger, not the status log (spec-kitty-events#402): the
- * position its last position-moving row records, as written, or null when none does; it is served whatever the status log's state.
- * {@code missionLedger} says whether that ledger was read: when it was not, the position is null because nothing was read, not because
- * nothing is recorded.
+ * One Mission overview (F14, FR-013): the Mission's id, whether each of its ledgers was read, the one fold of its work-package ledger
+ * ({@code ledgerFold}, null unless {@code ledger} is {@link LedgerState#READ}) with the change-feed position of its end, and the position
+ * and conflicting identities of its own ledger (null unless {@code missionLedger} is {@link MissionLedgerState#READ}). Nothing in it is
+ * judged and nothing comes from {@code meta.json}.
  */
 public record MissionOverview(
-    MissionId missionId, String mid8, LedgerState ledger, RecordView record, MissionLedgerState missionLedger, MissionPosition missionPosition) {
+    MissionId missionId,
+    LedgerState ledger,
+    FoldedLedger ledgerFold,
+    StreamCursor streamCursor,
+    MissionLedgerState missionLedger,
+    MissionPosition missionPosition,
+    List<String> missionPositionConflicts) {
 
   public MissionOverview {
     Objects.requireNonNull(missionId, "missionId");
     Objects.requireNonNull(ledger, "ledger");
     Objects.requireNonNull(missionLedger, "missionLedger");
-    if (missionLedger != MissionLedgerState.READ && missionPosition != null) {
-      throw new IllegalArgumentException("a position is served only from a Mission ledger that was read");
+    if ((ledger == LedgerState.READ) != (ledgerFold != null) || (ledgerFold != null) != (streamCursor != null)) {
+      throw new IllegalArgumentException("the ledger's members are served exactly when it was read");
     }
-    if ((ledger == LedgerState.READ) != (record != null)) {
-      throw new IllegalArgumentException("the record members are served exactly when the log was read");
+    if ((missionLedger == MissionLedgerState.READ) != (missionPositionConflicts != null)
+        || (missionLedger != MissionLedgerState.READ && missionPosition != null)) {
+      throw new IllegalArgumentException("the Mission ledger's members are served exactly when it was read");
     }
+    missionPositionConflicts = missionPositionConflicts == null ? null : List.copyOf(missionPositionConflicts);
   }
 
-  /** The recorded state of each work package; null when the log was not read. */
-  public List<WorkPackageState> workPackages() {
-    return record == null ? null : record.workPackages();
+  public String mid8() {
+    return missionId.mid8();
   }
 
-  /** The count of the recorded states by name; null when the log was not read. */
+  /** What the record holds for each work package (F4 to F11), by id in code-point order; null when the ledger was not read. */
+  public List<WorkPackageProjection> workPackages() {
+    return ledgerFold == null ? null : ledgerFold.workPackages();
+  }
+
+  /** The number of work packages holding each state (F14); null when the ledger was not read. */
   public Map<String, Integer> stateCounts() {
-    return record == null ? null : record.stateCounts();
+    return ledgerFold == null ? null : ledgerFold.stateCounts();
   }
 
-  /** The number of work packages the log records a row of; null when the log was not read. */
+  /** The number of work packages the ledger holds a line of; null when the ledger was not read. */
   public Integer wpTotal() {
-    return record == null ? null : record.wpTotal();
+    return ledgerFold == null ? null : ledgerFold.wpTotal();
   }
 
-  /** The {@code event_id} of the last lane-transition row in fold order; null when there is none or the log was not read. */
-  public String lastTransitionEventId() {
-    return record == null ? null : record.lastTransitionEventId();
-  }
-
-  /** The number of distinct lane-transition rows; null when the log was not read. */
+  /** The number of distinct transition {@code event_id}s, applied or not (F14); null when the ledger was not read. */
   public Integer transitionCount() {
-    return record == null ? null : record.transitionCount();
+    return ledgerFold == null ? null : ledgerFold.transitionCount();
   }
 
-  /** The position at the end of the log; null when the log was not read. */
-  public StreamCursor streamCursor() {
-    return record == null ? null : record.streamCursor();
+  /** The {@code event_id} of the applied transition latest in record order; null when none, or when the ledger was not read. */
+  public String lastTransitionEventId() {
+    return ledgerFold == null || ledgerFold.lastTransition() == null ? null : ledgerFold.lastTransition().eventId();
   }
 }

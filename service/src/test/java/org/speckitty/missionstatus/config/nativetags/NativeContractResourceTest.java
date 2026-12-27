@@ -40,11 +40,11 @@ class NativeContractResourceTest {
   @Autowired ResourceLoader resourceLoader;
 
   @Test
-  void theBundledContractAndTheLeakPatternsAreReadableAndTheDocumentIsServedUnchanged() throws Exception {
+  void theBundledContractIsReadableAndTheDocumentIsServedUnchanged() throws Exception {
     Resource contract = resourceLoader.getResource("classpath:contract/openapi.yaml");
-    Resource patterns = resourceLoader.getResource("classpath:leak-patterns.json");
     assertThat(contract.exists()).isTrue();
-    assertThat(patterns.exists()).isTrue();
+    // no redaction (#436): the leak-pattern file is gone from the image
+    assertThat(resourceLoader.getResource("classpath:leak-patterns.json").exists()).isFalse();
 
     HttpResponse<byte[]> served =
         HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/openapi.yaml")).header("Authorization", "Bearer " + runtime.token()).GET().build(), HttpResponse.BodyHandlers.ofByteArray());

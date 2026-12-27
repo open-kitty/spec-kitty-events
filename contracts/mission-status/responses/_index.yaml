@@ -1,8 +1,9 @@
 files:
-  - Events12Ledger.yaml
+  - HistoryCursorRefused.yaml
+  - LedgerUnparseable.yaml
   - MissionHistoryNotFound.yaml
   - PageCursorRefused.yaml
+  - ReadFailed.yaml
   - StreamRefused.yaml
   - TokenInvalid.yaml
-  - WorkPackageHistoryNotFound.yaml
-  - WorkPackageHistoryUnreadable.yaml
+  - WorkPackageNotFound.yaml

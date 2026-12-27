@@ -1,0 +1,49 @@
+title: WorkPackageHistoryItem
+description: >-
+  One terminated line of a work-package ledger as history serves it (FR-021): the stored row exactly as
+  the ledger holds it (StoredWorkPackageRow: event_id, idempotency_key when the write sent one, and the
+  row as the writer sent it), with the line's seq. Nothing else wraps it, and nothing of it is redacted:
+  host and developer values are served as written (FR-027). Closed. A line a newer writer stored with an
+  operational fact of a fact_type or closed value this release does not know is served as written and
+  reported as an F13 anomaly (Operator ruling of 26 December 2026, "Serve with anomaly"); such a line is
+  outside what a 13.x client reads, so a strict client refuses that item.
+type: object
+additionalProperties: false
+required:
+  - seq
+  - event_id
+  - row
+properties:
+  seq:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: integer
+    minimum: 1
+    maximum: 9007199254740991
+    description: The line's position, its 1-based line number in the ledger (blank lines counted, never served). Not the record order.
+  event_id:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/EventId.yaml
+    description: The id the service minted for the row.
+  idempotency_key:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/IdempotencyKeyText.yaml
+    description: The Idempotency-Key of the write that appended the row; absent when the write sent none.
+  row:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/WorkPackageRow.yaml
+    description: The row as the writer sent it.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'
+examples:
+  - $ref: ../examples/WorkPackageHistoryItem.transition.yaml
+x-invalid-examples:
+  - $ref: ../examples/WorkPackageHistoryItem.invalid-wrapped.yaml

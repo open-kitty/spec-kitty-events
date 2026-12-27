@@ -15,7 +15,7 @@ class FixtureFactoryTest {
 
   private static FixtureSpec spec() {
     return FixtureSpec.of(
-        FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
+        FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed")));
   }
 
   @Test
@@ -39,10 +39,5 @@ class FixtureFactoryTest {
     assertThat(built.handles().clock().instant()).isEqualTo(Instant.parse("2026-10-01T12:00:00Z"));
     built.handles().clock().advance(Duration.ofSeconds(5));
     assertThat(built.handles().clock().instant()).isEqualTo(Instant.parse("2026-10-01T12:00:05Z"));
-  }
-
-  @Test
-  void theLeakClassesAreLoaded() {
-    assertThat(FixtureFactory.leakClasses()).isNotNull();
   }
 }

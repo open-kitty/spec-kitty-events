@@ -53,9 +53,9 @@ class StatusLogRepairController {
     try {
       return checkedRepair(missionId, body);
     } catch (RuntimeException unexpected) {
-      LOG.log(System.Logger.Level.WARNING,
-          FailureRecord.describe("repairStatusLog", RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED.name(), unexpected));
-      return refuse(RefusalBody.of(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, UNEXPECTED_DETAIL));
+      // a defect of the service (#440): SERVICE_FAULT, as the write routes answer one
+      LOG.log(System.Logger.Level.WARNING, FailureRecord.describe("repairStatusLog", RefusalCode.SERVICE_FAULT.name(), unexpected));
+      return refuse(RefusalBody.of(RefusalCode.SERVICE_FAULT, UNEXPECTED_DETAIL));
     }
   }
 

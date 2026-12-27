@@ -42,23 +42,23 @@ public final class PortFixtures {
    * fractional-second lengths whose text order differs from their instant order.
    */
   public static String alphaLedger() {
-    return Rows.status(id(8), "2026-09-01T10:00:00Z", "WP01", "planned", "blocked")
-        + Rows.status(id(7), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")
+    return Rows.status(id(8), "2026-09-01T10:00:00+00:00", "WP01", "planned", "blocked")
+        + Rows.status(id(7), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed")
         + Rows.status(id(9), "2026-09-01T12:00:00+02:00", "WP02", "planned", "claimed")
-        + Rows.status(id(10), "2026-09-01T10:30:00Z", "WP03", "planned", "claimed")
-        + Rows.status(id(12), "2026-09-01T11:00:00.12345Z", "WP05", "planned", "claimed")
-        + Rows.status(id(11), "2026-09-01T11:00:00.123456Z", "WP04", "planned", "claimed")
-        + Rows.status(id(12), "2026-09-01T12:30:00Z", "WP05", "planned", "in_progress");
+        + Rows.status(id(10), "2026-09-01T10:30:00+00:00", "WP03", "planned", "claimed")
+        + Rows.status(id(12), "2026-09-01T11:00:00.12345+00:00", "WP05", "planned", "claimed")
+        + Rows.status(id(11), "2026-09-01T11:00:00.123456+00:00", "WP04", "planned", "claimed")
+        + Rows.status(id(12), "2026-09-01T12:30:00+00:00", "WP05", "planned", "in_progress");
   }
 
   /** "interleaved-beta": rows whose {@code at} order is not their event-id order, so {@code at} decides before the id does. */
   public static String betaLedger() {
-    return Rows.status(id(21), "2026-09-01T09:00:00Z", "WP01", "planned", "claimed")
-        + Rows.status(id(23), "2026-09-01T09:10:00Z", "WP01", "claimed", "in_progress")
-        + Rows.status(id(22), "2026-09-01T09:20:00Z", "WP01", "in_progress", "for_review")
-        + Rows.status(id(24), "2026-09-01T09:30:00Z", "WP02", "planned", "claimed")
-        + Rows.status(id(26), "2026-09-01T09:40:00Z", "WP02", "claimed", "in_progress")
-        + Rows.status(id(25), "2026-09-01T09:05:00Z", "WP02", "planned", "claimed");
+    return Rows.status(id(21), "2026-09-01T09:00:00+00:00", "WP01", "planned", "claimed")
+        + Rows.status(id(23), "2026-09-01T09:10:00+00:00", "WP01", "claimed", "in_progress")
+        + Rows.status(id(22), "2026-09-01T09:20:00+00:00", "WP01", "in_progress", "for_review")
+        + Rows.status(id(24), "2026-09-01T09:30:00+00:00", "WP02", "planned", "claimed")
+        + Rows.status(id(26), "2026-09-01T09:40:00+00:00", "WP02", "claimed", "in_progress")
+        + Rows.status(id(25), "2026-09-01T09:05:00+00:00", "WP02", "planned", "claimed");
   }
 
   public static FixtureSpec interleavedPair() {

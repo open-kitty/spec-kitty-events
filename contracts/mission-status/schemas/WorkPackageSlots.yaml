@@ -1,0 +1,104 @@
+title: WorkPackageSlots
+description: >-
+  F7: the claim and binding slots of a work package. Each is set only by an annotation (FR-038): the
+  latest annotation in record order that carries the member wins, and null clears it. No slot is read
+  from a transition or its policy_metadata. Closed.
+type: object
+additionalProperties: false
+required:
+  - agent
+  - shellPid
+  - shellPidCreatedAt
+  - assignee
+  - role
+  - agentProfile
+  - agentProfileVersion
+  - model
+  - provider
+  - implementer
+properties:
+  agent:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's agent in record order; null when none set it or the latest cleared it.
+  shellPid:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - integer
+      - 'null'
+    minimum: 0
+    maximum: 9007199254740991
+    description: The latest annotation's shell_pid in record order; null when none set it or the latest cleared it.
+  shellPidCreatedAt:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's shell_pid_created_at in record order; null when none set it or the latest cleared it.
+  assignee:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's assignee in record order; null when none set it or the latest cleared it.
+  role:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's role in record order; null when none set it or the latest cleared it.
+  agentProfile:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's agent_profile in record order; null when none set it or the latest cleared it.
+  agentProfileVersion:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's agent_profile_version in record order; null when none set it or the latest cleared it.
+  model:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's model in record order; null when none set it or the latest cleared it.
+  provider:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's provider in record order; null when none set it or the latest cleared it.
+  implementer:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The latest annotation's implementer in record order; null when none set it or the latest cleared it.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

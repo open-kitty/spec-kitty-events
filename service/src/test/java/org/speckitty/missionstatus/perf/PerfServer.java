@@ -10,7 +10,6 @@ import org.speckitty.missionstatus.adapter.out.filesystem.FilesystemMissionEvent
 import org.speckitty.missionstatus.application.query.MissionStatusQueryService;
 import org.speckitty.missionstatus.application.query.stream.StreamSettings;
 import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
-import org.speckitty.missionstatus.testsupport.LeakPatternsFile;
 import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 
 /**
@@ -44,7 +43,7 @@ public final class PerfServer implements AutoCloseable {
               return thread;
             });
     MissionStatusQueryService service =
-        new MissionStatusQueryService(source, Clock.systemUTC(), diagnostic -> {}, executor, StreamSettings.defaults(), LeakPatternsFile.load());
+        new MissionStatusQueryService(source, Clock.systemUTC(), diagnostic -> {}, executor, StreamSettings.defaults());
     // the handles are not needed: the harness only reads the root and the (optional) handles of the built record
     FilesystemFixtureFactory.Built built = new FilesystemFixtureFactory.Built(service, null, null, root);
     HttpHarness http = HttpHarness.startOver(built, service);

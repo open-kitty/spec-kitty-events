@@ -1,7 +1,7 @@
 {
   "stages": {
     "base": {
-      "requestCountFloor": 26
+      "requestCountFloor": 24
     },
     "hostOrigin": {
       "requestCountFloor": 12
@@ -17,7 +17,7 @@
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions",
           "expectedContentType": "application/json"
         },
         {
@@ -72,7 +72,7 @@
         {
           "id": "stream-out-of-range",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=3555:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=4176:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 409,
           "expectedProblemCode": "out_of_range",
           "expectedContentType": "application/problem+json",
@@ -83,7 +83,7 @@
         {
           "id": "stream-content-mismatch",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=481:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=451:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 409,
           "expectedProblemCode": "content_mismatch",
           "expectedContentType": "application/problem+json",
@@ -113,7 +113,7 @@
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions",
           "expectedContentType": "application/json"
         }
       ]
@@ -127,7 +127,7 @@
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions",
           "expectedContentType": "application/json"
         }
       ]
@@ -141,38 +141,43 @@
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "smoke:secret-canaries-missions.json",
-          "expectedContentType": "application/json",
-          "mustNotContain": [
-            "CANARY-NOT-A-SECRET"
-          ]
+          "expectedGolden": "tree:/missions",
+          "expectedContentType": "application/json"
         }
       ]
     },
     {
       "stage": "base",
-      "tree": "referenced/research-inquiry",
+      "tree": "fold/facts",
       "requests": [
         {
-          "id": "research-wp-history",
+          "id": "facts-wp-history",
           "method": "GET",
-          "path": "/api/v1/missions/01J38000000000000000000001/work-packages/WP01/history",
+          "path": "/api/v1/missions/01K00000000000000000000010/work-packages/history?limit=500",
           "expectedStatus": 200,
-          "expectedGolden": "tree:history/WP01.json",
+          "expectedGolden": "tree:/missions/01K00000000000000000000010/work-packages/history?limit=500",
           "expectedContentType": "application/json"
         },
         {
-          "id": "research-missions",
+          "id": "facts-work-package",
+          "method": "GET",
+          "path": "/api/v1/missions/01K00000000000000000000010/work-packages/WP01",
+          "expectedStatus": 200,
+          "expectedGolden": "tree:/missions/01K00000000000000000000010/work-packages/WP01",
+          "expectedContentType": "application/json"
+        },
+        {
+          "id": "facts-missions",
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions",
           "expectedContentType": "application/json"
         },
         {
           "id": "stream-append-one-row",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J38000000000000000000001",
+          "path": "/api/v1/events?missionId=01K00000000000000000000010",
           "expectedStatus": 200,
           "expectedGolden": "smoke:stream-append-one-row.frame",
           "expectedContentType": "text/event-stream",
@@ -180,60 +185,32 @@
             "Accept": "text/event-stream"
           },
           "stream": {
-            "file": "kitty-events/01J38000000000000000000001/status.events.jsonl",
-            "append": "{\"event_id\":\"01JRSRCH000000000000000008\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-12-24T10:07:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/044-crossroads/mission-type/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d\"},\"evidence\":null,\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":null,\"kind\":\"transition\",\"mission_slug\":\"044-research-inquiry\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"investigating\",\"wp_id\":\"WP03\"}}\n",
-            "expectedEventId": "5256:a4edbb2e32042d0a2a29b527c60b5a64b69943e474d276bab72bc996539611c0"
+            "file": "kitty-events/01K00000000000000000000010/status.events.jsonl",
+            "append": "{\"event_id\":\"01K00000000000000000000020\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-09-01T10:20:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/fixture/mission-type/\",\"lifecycle_id\":\"fixture-lanes\",\"revision\":\"sha256:0f1e\"},\"force\":false,\"from_lane\":\"claimed\",\"kind\":\"transition\",\"mission_id\":\"01K00000000000000000000010\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP02\"}}\n",
+            "expectedEventId": "5430:83615c818952876883fb1be0970259712521ddb9eb1697f61ce59548c4c01635"
           }
         }
       ]
     },
     {
       "stage": "base",
-      "tree": "projection/human-text-redaction",
+      "tree": "mission/position",
       "requests": [
         {
-          "id": "redaction-missions",
+          "id": "position-mission",
           "method": "GET",
-          "path": "/api/v1/missions?pageSize=50",
+          "path": "/api/v1/missions/01K00000000000000000000012",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
-          "expectedContentType": "application/json"
-        }
-      ]
-    },
-    {
-      "stage": "base",
-      "tree": "lifecycle-only/seven-lifecycle-types",
-      "requests": [
-        {
-          "id": "lifecycle-only-missions",
-          "method": "GET",
-          "path": "/api/v1/missions?pageSize=50",
-          "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions/01K00000000000000000000012",
           "expectedContentType": "application/json"
         },
         {
-          "id": "lifecycle-only-mission-history",
+          "id": "position-mission-history",
           "method": "GET",
-          "path": "/api/v1/missions/01J1000000000000000000000A/history",
+          "path": "/api/v1/missions/01K00000000000000000000012/history?limit=500",
           "expectedStatus": 200,
-          "expectedGolden": "tree:mission-history.json",
+          "expectedGolden": "tree:/missions/01K00000000000000000000012/history?limit=500",
           "expectedContentType": "application/json"
-        }
-      ]
-    },
-    {
-      "stage": "base",
-      "tree": "projection/strict-field-refused",
-      "requests": [
-        {
-          "id": "strict-field-refused-missions",
-          "method": "GET",
-          "path": "/api/v1/missions?pageSize=50",
-          "expectedStatus": 500,
-          "expectedProblemCode": "projection_refused",
-          "expectedContentType": "application/problem+json"
         }
       ]
     },
@@ -246,7 +223,7 @@
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions",
           "expectedContentType": "application/json"
         }
       ]
@@ -260,7 +237,7 @@
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions",
           "expectedContentType": "application/json"
         }
       ]
@@ -273,56 +250,45 @@
           "id": "malformed-invalid-json-missions",
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
-          "expectedStatus": 500,
+          "expectedStatus": 200,
+          "expectedGolden": "tree:/missions",
+          "expectedContentType": "application/json"
+        }
+      ]
+    },
+    {
+      "stage": "base",
+      "tree": "refusal/unparseable-line",
+      "requests": [
+        {
+          "id": "unparseable-missions",
+          "method": "GET",
+          "path": "/api/v1/missions?pageSize=50",
+          "expectedStatus": 200,
+          "expectedGolden": "tree:/missions",
+          "expectedContentType": "application/json"
+        },
+        {
+          "id": "unparseable-wp-history",
+          "method": "GET",
+          "path": "/api/v1/missions/01K00000000000000000000011/work-packages/history",
+          "expectedStatus": 409,
+          "expectedProblemCode": "ledger_unparseable",
+          "expectedContentType": "application/problem+json"
+        },
+        {
+          "id": "unparseable-work-package",
+          "method": "GET",
+          "path": "/api/v1/missions/01K00000000000000000000011/work-packages/WP01",
+          "expectedStatus": 409,
           "expectedProblemCode": "ledger_unparseable",
           "expectedContentType": "application/problem+json"
         }
       ]
     },
     {
-      "stage": "base",
-      "tree": "referenced/mixed-log",
-      "requests": [
-        {
-          "id": "events12-missions",
-          "method": "GET",
-          "path": "/api/v1/missions?pageSize=50",
-          "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
-          "expectedContentType": "application/json"
-        },
-        {
-          "id": "events12-mission-history",
-          "method": "GET",
-          "path": "/api/v1/missions/01J38000000000000000000003/history",
-          "expectedStatus": 422,
-          "expectedProblemCode": "EVENTS_12_LOG",
-          "expectedContentType": "application/problem+json"
-        },
-        {
-          "id": "events12-wp-history",
-          "method": "GET",
-          "path": "/api/v1/missions/01J38000000000000000000003/work-packages/WP01/history",
-          "expectedStatus": 422,
-          "expectedProblemCode": "EVENTS_12_LOG",
-          "expectedContentType": "application/problem+json"
-        },
-        {
-          "id": "events12-stream",
-          "method": "GET",
-          "path": "/api/v1/events?missionId=01J38000000000000000000003",
-          "expectedStatus": 422,
-          "expectedProblemCode": "EVENTS_12_LOG",
-          "expectedContentType": "application/problem+json",
-          "headers": {
-            "Accept": "text/event-stream"
-          }
-        }
-      ]
-    },
-    {
       "stage": "hostOrigin",
-      "tree": "referenced/research-inquiry",
+      "tree": "fold/facts",
       "requests": [
         {
           "id": "host-foreign-missions-listing",
@@ -451,7 +417,7 @@
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions",
           "expectedContentType": "application/json",
           "headers": {
             "Host": "localhost:<port>"
@@ -462,7 +428,7 @@
           "method": "GET",
           "path": "/api/v1/missions?pageSize=50",
           "expectedStatus": 200,
-          "expectedGolden": "tree:missions.json",
+          "expectedGolden": "tree:/missions",
           "expectedContentType": "application/json",
           "headers": {
             "Origin": "http://127.0.0.1:<port>"

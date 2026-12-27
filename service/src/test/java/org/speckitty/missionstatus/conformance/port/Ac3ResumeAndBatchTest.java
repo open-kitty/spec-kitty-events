@@ -16,7 +16,7 @@ import org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.LineKind;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
 import org.speckitty.missionstatus.testsupport.PortFixtures;
 import org.speckitty.missionstatus.testsupport.PortLevelTest;
@@ -30,17 +30,17 @@ import org.speckitty.missionstatus.testsupport.Rows;
  */
 public class Ac3ResumeAndBatchTest {
 
-  private static final String T0 = "2026-09-01T10:00:00Z";
-  private static final String T1 = "2026-09-01T10:05:00Z";
+  private static final String T0 = "2026-09-01T10:00:00+00:00";
+  private static final String T1 = "2026-09-01T10:05:00+00:00";
 
-  /** Seven physical rows; row 5 (an object of an unknown kind, no usable row) is never forwarded, every recorded row is. */
+  /** Seven physical lines; line 5 (a blank line, no row and no fault, F0) is never forwarded, every stored row is. */
   private static List<String> rows() {
     return List.of(
         Rows.lifecycle(id(1), "MissionCreated", T0),
         Rows.status(id(2), T0, "WP01", "planned", "claimed"),
         Rows.annotation(id(3), T0, "WP01"),
         Rows.status(id(4), T1, "WP01", "claimed", "in_progress"),
-        "{\"event_id\":\"" + id(5) + "\",\"kind\":\"never-heard-of\"}\n",
+        "\n",
         Rows.lifecycle(id(6), "SpecifyStarted", T1),
         Rows.status(id(7), T1, "WP01", "in_progress", "for_review"));
   }
@@ -65,12 +65,7 @@ public class Ac3ResumeAndBatchTest {
   }
 
   private static String eventId(Change change) {
-    return switch (change.kind()) {
-      case LineKind.Referenced status -> status.event().eventId();
-      case LineKind.Mission mission -> mission.event().eventId();
-      case LineKind.Annotation annotation -> annotation.eventId();
-      default -> throw new AssertionError("the resume rows are lane, annotation and Mission-level rows");
-    };
+    return change.stored().eventId();
   }
 
   private static MissionStatusQuery over(String ledger) {
@@ -83,7 +78,7 @@ public class Ac3ResumeAndBatchTest {
     MissionStatusQuery query = over(String.join("", rows));
     StreamScope scope = StreamScope.mission(PortFixtures.ALPHA);
 
-    // After row 3 (k = 3) and after the skipped row 5 (k = 5): each resumes with the forwarded rows after it.
+    // After row 3 (k = 3) and after the blank line 5 (k = 5): each resumes with the forwarded rows after it.
     ChangeBatch afterThree = query.changesSince(scope, Optional.of(cursorAfterRow(rows, 3)));
     assertThat(afterThree.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(4), id(6), id(7));
     assertThat(afterThree.changes()).extracting(Change::cursor).containsExactly(cursorAfterRow(rows, 4), cursorAfterRow(rows, 6), cursorAfterRow(rows, 7));

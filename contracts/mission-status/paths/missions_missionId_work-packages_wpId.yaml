@@ -1,13 +1,11 @@
 get:
   operationId: getWorkPackage
-  summary: Read the latest recorded state of one work package of a Mission.
+  summary: Read what the record holds for one work package of a Mission.
   description: >-
-    Returns the latest recorded state of one work package, the same members as its entry in the Mission
-    overview's workPackages (served since spec-kitty-events#418; spec-kitty-events#385); its rows are read
-    on the work package history route. An unknown Mission, or a work package the Mission's log records no
-    row of, is a 404. Unlike the overview, a log that was not read is refused, since there is no entry to
-    serve in its place: a log written for Events 12 with 422 EVENTS_12_LOG, and a log that cannot be read
-    with 500, as the history routes refuse them.
+    Returns the WorkPackageState of one work package (F4 to F11, FR-012), the same as its entry in the
+    Mission overview's workPackages. An unknown Mission, or a work package the Mission's work-package ledger
+    holds no line of, is a 404. A ledger that holds a line the one fold cannot read is refused with 409
+    ledger_unparseable, and one that cannot be read with 500.
   tags:
     - Missions
   parameters:
@@ -15,17 +13,17 @@ get:
     - $ref: ../parameters/WpId.yaml
   responses:
     '200':
-      description: The work package.
+      description: The work package's state.
       content:
         application/json:
           schema:
-            $ref: ../schemas/WorkPackage.yaml
+            $ref: ../schemas/WorkPackageState.yaml
     '404':
-      $ref: ../../_shared/responses/Problem.yaml
-    '422':
-      $ref: ../responses/Events12Ledger.yaml
+      $ref: ../responses/WorkPackageNotFound.yaml
+    '409':
+      $ref: ../responses/LedgerUnparseable.yaml
     '500':
-      $ref: ../responses/WorkPackageHistoryUnreadable.yaml
+      $ref: ../responses/ReadFailed.yaml
     '401':
       $ref: ../responses/TokenInvalid.yaml
     default:

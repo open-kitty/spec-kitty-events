@@ -47,7 +47,7 @@ class AuthorityPurityTest {
         resideInAnyPackage(authorityPackage,
             "org.speckitty.commandcli.domain.service..", "org.speckitty.missionstatus.domain.model..",
             // the at profile (OccurrenceTime) both services share (#436, FR-026): pure, it reads no clock
-            "org.speckitty.missionstatus.domain.wire..")
+            "org.speckitty.missionstatus.domain.wire..", "org.speckitty.missionstatus.domain.fold..")
             .or(allowedjdk()))
         .because("domain.authority is pure: no frameworks, IO, NIO, networking, concurrency or clock");
   }
@@ -55,7 +55,7 @@ class AuthorityPurityTest {
   @Test
   void realAuthorityIsPureAndNotVacuous() {
     assertThat(main.contain("org.speckitty.commandcli.domain.authority.UnitJudge")).isTrue();
-    assertThat(main.contain("org.speckitty.commandcli.domain.authority.WriteFold")).isTrue();
+    assertThat(main.contain("org.speckitty.commandcli.domain.authority.FoldView")).isTrue();
     assertThat(authorityRule(AUTHORITY).evaluate(main).hasViolation())
         .as("violations:%n%s", authorityRule(AUTHORITY).evaluate(main).getFailureReport()).isFalse();
   }

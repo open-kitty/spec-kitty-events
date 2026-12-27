@@ -1,39 +1,26 @@
 files:
-  - AnnotationEvent.subtask.yaml
-  - Events12Refusal.events-12-log.yaml
   - LogTruncatedEvent.content-mismatch.yaml
   - LogTruncatedEvent.size-shrink.yaml
-  - MissionDroppedEvent.events-12.yaml
-  - MissionHistory.lifecycle.yaml
-  - MissionLevelEvent.mission-created.yaml
-  - MissionOverview.mission-ledger-unparseable.yaml
-  - MissionOverview.mission-ledger-unreadable.yaml
+  - MissionDroppedEvent.unparseable.yaml
+  - MissionHistoryItem.invalid-flat.yaml
+  - MissionHistoryItem.next-step-issued.yaml
+  - MissionHistoryPage.latest-retrospective.yaml
+  - MissionOverview.invalid-events-12.yaml
   - MissionOverview.populated.yaml
-  - MissionOverview.referenced.yaml
-  - MissionOverview.sparse.yaml
-  - MissionOverview.unreadable.yaml
+  - MissionOverview.unparseable.yaml
   - MissionOverviewPage.exhausted.yaml
   - MissionOverviewPage.first.yaml
-  - MissionOverviewPage.last.yaml
-  - MissionOverviewPage.middle.yaml
-  - OperationalFactEvent.landing.yaml
-  - OperationalFactRecord.admission.yaml
-  - OperationalFactRecord.contribution-boundary.yaml
-  - OperationalFactRecord.landing.yaml
-  - OperationalFactRecord.progression-refused.yaml
-  - OperationalFactRecord.progression-taken.yaml
   - PageCursorRefusal.invalid.yaml
+  - ReadRefusal.invalid-history-cursor.yaml
+  - ReadRefusal.ledger-unparseable.yaml
+  - RowEvent.annotation.yaml
   - StreamRefusal.content-mismatch.yaml
   - StreamRefusal.cursor-without-mission.yaml
   - StreamRefusal.misaligned.yaml
   - StreamRefusal.negative.yaml
   - StreamRefusal.out-of-range.yaml
-  - TransitionEvent.moved.yaml
-  - TransitionEvent.referenced.yaml
-  - WorkPackage.no-transition.yaml
-  - WorkPackage.populated.yaml
-  - WorkPackageHistory.anomalies.yaml
-  - WorkPackageHistory.operational-facts.yaml
-  - WorkPackageHistory.research-inquiry.yaml
-  - WorkPackageHistory.tolerant-reading.yaml
+  - WorkPackageHistoryItem.invalid-wrapped.yaml
+  - WorkPackageHistoryItem.transition.yaml
+  - WorkPackageHistoryPage.duplicates.yaml
   - WorkPackageHistoryRefusal.not-found.yaml
+  - WorkPackageState.claimed.yaml

@@ -13,7 +13,6 @@ import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
-import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
 
@@ -68,9 +67,10 @@ public final class SpyQuery implements MissionStatusQuery {
   }
 
   @Override
-  public java.util.List<org.speckitty.missionstatus.domain.model.MissionEvent> missionHistory(String missionId) {
+  public org.speckitty.missionstatus.domain.readmodel.paging.HistoryPage missionHistory(String missionId,
+      org.speckitty.missionstatus.application.query.port.in.dto.HistoryRequest request) {
     historyThreads.add(Thread.currentThread().isVirtual());
-    return delegate.missionHistory(missionId);
+    return delegate.missionHistory(missionId, request);
   }
 
   @Override
@@ -79,7 +79,7 @@ public final class SpyQuery implements MissionStatusQuery {
   }
 
   @Override
-  public org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState workPackage(String missionId, String wpId) {
+  public org.speckitty.missionstatus.domain.fold.WorkPackageProjection workPackage(String missionId, String wpId) {
     return delegate.workPackage(missionId, wpId);
   }
 
@@ -90,8 +90,10 @@ public final class SpyQuery implements MissionStatusQuery {
   }
 
   @Override
-  public WorkPackageHistory workPackageHistory(String missionId, String wpId) {
-    return delegate.workPackageHistory(missionId, wpId);
+  public org.speckitty.missionstatus.domain.readmodel.paging.HistoryPage workPackageHistory(String missionId, String wpId,
+      org.speckitty.missionstatus.application.query.port.in.dto.HistoryRequest request) {
+    historyThreads.add(Thread.currentThread().isVirtual());
+    return delegate.workPackageHistory(missionId, wpId, request);
   }
 
   @Override

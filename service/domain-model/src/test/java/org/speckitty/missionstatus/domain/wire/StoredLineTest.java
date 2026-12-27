@@ -60,11 +60,10 @@ class StoredLineTest {
   }
 
   @Test
-  void anObjectWithoutARowIsFlatAndKeptAsPlainValues() {
+  void anObjectWithoutARowIsNoStoredRowAndUnparseable() {
+    // a flat row of an earlier release, whatever it holds: neither ledger reads one (FR-006, FR-030)
     assertThat(read("{\"event_id\":\"e1\",\"event_type\":\"MissionCreated\",\"n\":1.5,\"ok\":true,\"list\":[1,null]}"))
-        .isInstanceOfSatisfying(StoredLine.Flat.class, flat -> assertThat(flat.value())
-            .containsEntry("event_type", "MissionCreated").containsEntry("n", 1.5).containsEntry("ok", true)
-            .containsEntry("list", Arrays.asList(BigInteger.ONE, null)));
+        .isEqualTo(new StoredLine.Unparseable(StoredLine.NOT_A_STORED_ROW));
   }
 
   @Test

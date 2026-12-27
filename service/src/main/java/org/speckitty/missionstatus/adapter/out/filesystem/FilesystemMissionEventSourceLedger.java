@@ -84,7 +84,7 @@ final class FilesystemMissionEventSourceLedger {
       long terminated = previousNewlineEnd(open.channel(), limit);
       String digest = terminated == 0 ? EMPTY_DIGEST : digestOfLineEndingAt(open.channel(), terminated);
       LedgerStamp stamp = LedgerStamp.of(size, open.attributes().lastModifiedTime(), String.valueOf(open.attributes().fileKey()), terminated, digest);
-      return new LedgerEnd(terminated, digest, stamp);
+      return new LedgerEnd(terminated, digest, stamp, newlinesBefore(open.channel(), terminated));
     } catch (IOException failure) {
       throw new SourceFault(Kind.LEDGER_UNREADABLE);
     }
@@ -172,6 +172,25 @@ final class FilesystemMissionEventSourceLedger {
       end = start;
     }
     return 0;
+  }
+
+  /** The number of {@code \n} bytes before {@code end}: the terminated lines a watch starting there has passed. Reads forward in chunks. */
+  private static long newlinesBefore(SeekableByteChannel channel, long end) throws IOException {
+    ByteBuffer buffer = ByteBuffer.allocate(CHUNK);
+    long count = 0;
+    long position = 0;
+    while (position < end) {
+      buffer.clear().limit((int) Math.min(CHUNK, end - position));
+      fill(channel, position, buffer);
+      if (buffer.position() == 0) {
+        break;
+      }
+      for (int i = 0; i < buffer.position(); i++) {
+        if (buffer.array()[i] == '\n') count++;
+      }
+      position += buffer.position();
+    }
+    return count;
   }
 
   /** The SHA-256 of the physical line that ends at {@code end} (just after a newline), its newline included. */

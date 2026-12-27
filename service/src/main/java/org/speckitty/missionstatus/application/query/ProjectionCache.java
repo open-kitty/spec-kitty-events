@@ -2,59 +2,55 @@ package org.speckitty.missionstatus.application.query;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
-import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
+import org.speckitty.missionstatus.domain.fold.FoldedLedger;
+import org.speckitty.missionstatus.domain.fold.LedgerFold;
+import org.speckitty.missionstatus.domain.fold.LedgerLine;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
-import org.speckitty.missionstatus.domain.model.StatusSnapshot;
-import org.speckitty.missionstatus.domain.model.WorkPackageHistory;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState;
-import org.speckitty.missionstatus.domain.readmodel.overview.RecordView;
-import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
 
 /**
- * What each Mission's ledger gave, keyed by the {@link LedgerStamp} the source reported: whether it was read, and the record members the
- * overview serves from it, already projected. An equal stamp is a hit: the ledger is not read, not reduced and not projected again, and
- * an Events 12 log is not read again either (its verdict is kept like a reduction). A changed stamp invalidates that Mission only. The
- * stamp is compared with {@code equals}; its fields are never read.
+ * What each Mission's ledgers gave, keyed by the {@link LedgerStamp} the source reported: whether the work-package ledger was read and, when
+ * it was, the one fold of it ({@link FoldedLedger}: its history items, projections, anomalies and aggregates) and the change-feed position of
+ * its end. An equal stamp is a hit: the ledger is not read and not folded again, also for a history page, and a ledger holding a line the
+ * fold cannot read is not read again either (its verdict is kept like a fold). A changed stamp invalidates that Mission only. The stamp is
+ * compared with {@code equals}; its fields are never read.
  */
 final class ProjectionCache {
 
   /**
-   * What is kept per Mission: whether the log was read ({@link LedgerState#READ} or {@link LedgerState#EVENTS_12}; an unreadable log is
-   * never kept), and for a read log the projected record members ({@code view}, null otherwise).
+   * What is kept per Mission: whether the ledger was read ({@link LedgerState#READ} or {@link LedgerState#UNPARSEABLE}; an unreadable ledger
+   * is never kept), and for a read ledger its fold and the position of its end (null otherwise).
    */
-  record Entry(LedgerState ledger, RecordView view) {
+  record Entry(LedgerState ledger, FoldedLedger fold, StreamCursor cursor) {
 
     Entry {
-      if ((ledger == LedgerState.READ) != (view != null)) {
-        throw new IllegalArgumentException("a read log keeps its view, any other keeps none");
+      if ((ledger == LedgerState.READ) != (fold != null) || (fold != null) != (cursor != null)) {
+        throw new IllegalArgumentException("a read ledger keeps its fold and its end, any other keeps none");
       }
     }
   }
 
   private record Keyed(LedgerStamp stamp, Entry entry) {}
 
-  /** Whether a log is an Events 12 log, judged under a stamp without its record being kept (a stream connect). */
-  private record Verdict(LedgerStamp stamp, boolean events12) {}
-
   /**
    * What a Mission's own ledger gave under a stamp (spec-kitty-events#402): whether it was read ({@link MissionLedgerState#UNREADABLE} is
-   * never kept, so it is tried again on the next call), the position it records (null: none, or not read), and whether a row of it names
-   * another Mission ({@code foreign}: the Mission is unknown on every route, Operator ruling of 26 December 2026).
+   * never kept, so it is tried again on the next call), its fold when it was (its items, position and conflicting identities), and whether a
+   * row of it names another Mission ({@code foreign}: the Mission is unknown on every route, Operator ruling of 26 December 2026).
    */
-  record MissionLedgerReading(MissionLedgerState state, MissionPosition position, boolean foreign) {
+  record MissionLedgerReading(MissionLedgerState state, LedgerFold.MissionLedger ledger, boolean foreign) {
 
     MissionLedgerReading {
-      // a position only from a ledger that was read: MissionOverview holds that invariant for what is served
       java.util.Objects.requireNonNull(state, "state");
+      if ((state == MissionLedgerState.READ && !foreign) != (ledger != null)) {
+        throw new IllegalArgumentException("a fold is kept exactly for a Mission ledger that was read");
+      }
     }
   }
 
@@ -63,9 +59,7 @@ final class ProjectionCache {
   /** The Missions a log's rows name ({@code mission_id}), judged under a stamp: whose ledger it is (spec-kitty-events#404). */
   private record Named(LedgerStamp stamp, Set<String> missionIds) {}
 
-  private final StatusReducer reducer;
   private final Map<MissionRef, Keyed> entries = new ConcurrentHashMap<>();
-  private final Map<MissionRef, Verdict> verdicts = new ConcurrentHashMap<>();
   private final Map<MissionRef, Named> named = new ConcurrentHashMap<>();
   private final Map<MissionRef, Positioned> positions = new ConcurrentHashMap<>();
 
@@ -73,9 +67,7 @@ final class ProjectionCache {
   private final Map<MissionRef, LedgerStamp> torn = new ConcurrentHashMap<>();
   private final AtomicInteger reductions = new AtomicInteger();
 
-  ProjectionCache(StatusReducer reducer) {
-    this.reducer = Objects.requireNonNull(reducer, "reducer");
-  }
+  ProjectionCache() {}
 
   /** The entry for this stamp, if the cache holds exactly this stamp for the Mission. */
   Optional<Entry> lookup(MissionRef ref, LedgerStamp stamp) {
@@ -83,50 +75,17 @@ final class ProjectionCache {
     return keyed != null && keyed.stamp().equals(stamp) ? Optional.of(keyed.entry()) : Optional.empty();
   }
 
-  /**
-   * Reduces the lines, counting the reduction. Nothing is kept: the caller keeps the projected result with {@link #put}.
-   *
-   * @throws org.speckitty.missionstatus.domain.readmodel.reducer.UnreducibleLedgerException when a line is malformed
-   */
-  StatusSnapshot reduce(List<LedgerLine> lines) {
-    StatusSnapshot snapshot = reducer.reduceLines(lines);
+  /** Folds the work-package ledger's lines (F0 to F14), counting the fold. Nothing is kept: the caller keeps the result with {@link #put}. */
+  LedgerFold.Result fold(List<LedgerLine> lines) {
+    LedgerFold.Result result = LedgerFold.workPackages(lines.stream().map(LedgerLine::line).toList());
     reductions.incrementAndGet();
-    return snapshot;
+    return result;
   }
 
   /** Keeps the entry under the stamp (replacing what the Mission had) and returns it. */
   Entry put(MissionRef ref, LedgerStamp stamp, Entry entry) {
     entries.put(ref, new Keyed(stamp, entry));
     return entry;
-  }
-
-  /**
-   * The history of one work package over the lines, reduced on every call and never kept: a history read is rare and its records are the
-   * rows themselves, which the cache does not hold.
-   *
-   * @throws org.speckitty.missionstatus.domain.readmodel.reducer.UnreducibleLedgerException when a line is malformed
-   */
-  WorkPackageHistory history(List<LedgerLine> lines, String wpId) {
-    return reducer.historyOf(lines, wpId);
-  }
-
-  /**
-   * Whether the log is an Events 12 log under this stamp, as far as the cache knows: from the kept entry, or from a verdict kept by
-   * {@link #judged}; empty when neither is for this stamp.
-   */
-  Optional<Boolean> events12(MissionRef ref, LedgerStamp stamp) {
-    Optional<Entry> entry = lookup(ref, stamp);
-    if (entry.isPresent()) {
-      return Optional.of(entry.get().ledger() == LedgerState.EVENTS_12);
-    }
-    Verdict verdict = verdicts.get(ref);
-    return verdict != null && verdict.stamp().equals(stamp) ? Optional.of(verdict.events12()) : Optional.empty();
-  }
-
-  /** Keeps a verdict judged from the whole log under the stamp, so the next connect or listing does not read the log again for it. */
-  boolean judged(MissionRef ref, LedgerStamp stamp, boolean events12) {
-    verdicts.put(ref, new Verdict(stamp, events12));
-    return events12;
   }
 
   /** The Missions the log's rows name under this stamp, when a read under it was kept by {@link #named}; empty otherwise. */
@@ -188,12 +147,11 @@ final class ProjectionCache {
   void retainOnly(Set<MissionRef> live) {
     positions.keySet().retainAll(live);
     entries.keySet().retainAll(live);
-    verdicts.keySet().retainAll(live);
     named.keySet().retainAll(live);
     torn.keySet().retainAll(live);
   }
 
-  /** How many times a ledger was reduced. */
+  /** How many times a work-package ledger was folded. */
   int reductions() {
     return reductions.get();
   }

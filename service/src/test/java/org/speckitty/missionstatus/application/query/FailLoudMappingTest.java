@@ -44,9 +44,26 @@ class FailLoudMappingTest {
     return out.toByteArray();
   }
 
-  private static void assertRefusedFromBothRoutes(Fx fx, DiagnosticCode code) {
+  private static void assertListingRefused(Fx fx, DiagnosticCode code) {
     for (java.util.function.Supplier<Object> route : List.<java.util.function.Supplier<Object>>of(() -> fx.service.missions(new PageRequest(null, null)), () -> fx.service.missions(new PageRequest(1, null)))) {
       assertThatThrownBy(route::get).isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(code));
+    }
+  }
+
+  /**
+   * F0 (FR-030): a work-package ledger holding a line the one fold cannot read is listed with {@code ledger: unparseable} and nothing of it
+   * served, and every route that reads it refuses it with {@code ledger_unparseable} (409); the other Missions are served.
+   */
+  private static void assertListedUnparseableAndRefused(Fx fx) {
+    MissionOverview alpha = find(fx, "alpha");
+    assertThat(alpha.ledger()).isEqualTo(LedgerState.UNPARSEABLE);
+    assertThat(alpha.ledgerFold()).isNull();
+    assertThat(alpha.streamCursor()).isNull();
+    assertThat(find(fx, "beta").ledger()).isEqualTo(LedgerState.READ);
+    for (java.util.function.Supplier<Object> route : List.<java.util.function.Supplier<Object>>of(() -> fx.service.workPackage(Rows.ALPHA_ID, "WP01"),
+        () -> fx.service.workPackageHistory(Rows.ALPHA_ID, null, new org.speckitty.missionstatus.application.query.port.in.dto.HistoryRequest(List.of(), false, null, null)))) {
+      assertThatThrownBy(route::get).isInstanceOfSatisfying(MissionStatusUnavailable.class,
+          refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
     }
   }
 
@@ -106,13 +123,15 @@ class FailLoudMappingTest {
   // ---- L3a and L3b -----------------------------------------------------------------------------------------------------------
 
   @Test
-  void l3aAndL3bABadTerminatedLineRefusesBothRoutesWithItsLineNumber() {
+  void l3aAndL3bABadTerminatedLineIsListedUnparseableWithItsLineNumberAndRefusedByTheRoutesThatReadIt() {
     String bad = Rows.status(Rows.id(1), Fx.T0, "WP01", "planned", "claimed") + "this is not json\n" + Rows.status(Rows.id(3), Fx.T1, "WP01", "claimed", "in_progress");
     Fx fx = new Fx(twoMissions(bad));
 
-    assertRefusedFromBothRoutes(fx, DiagnosticCode.LEDGER_UNPARSEABLE);
+    assertListedUnparseableAndRefused(fx);
 
-    assertThat(fx.handles.diagnostics()).hasSize(2).allSatisfy(d -> assertThat(d).isEqualTo(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 2)));
+    // judged once per state of the ledger: one diagnostic naming the line, however many routes read it
+    assertThat(fx.handles.diagnostics()).filteredOn(d -> d.line() != null)
+        .containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 2));
   }
 
   @ParameterizedTest(name = "bad line {0}")
@@ -120,67 +139,46 @@ class FailLoudMappingTest {
   void everyMalformedReasonMapsToTheOneCodeAndNeverServesTheEnumName(String line) {
     Fx fx = new Fx(twoMissions(line));
 
-    assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, null)))
+    assertThat(find(fx, "alpha").ledger()).isEqualTo(LedgerState.UNPARSEABLE);
+    assertThatThrownBy(() -> fx.service.workPackage(Rows.ALPHA_ID, "WP01"))
         .isInstanceOfSatisfying(
             MissionStatusUnavailable.class,
             refusal -> {
               assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE);
               assertThat(refusal.getMessage()).doesNotContain("NOT_").doesNotContain("not_");
             });
-    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 1));
+    assertThat(fx.handles.diagnostics()).contains(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 1));
   }
 
   /**
-   * Operator ruling of 25 December 2026: a log holding a lane row without a definition, here after a referenced row of the same work
-   * package, was written for Events 12. The listing keeps the Mission, with no work package and {@code ledger: events_12}, and notes one
-   * {@code EVENTS_12_LOG} diagnostic naming the row; the history routes and the scoped stream refuse it with that code. Nothing is folded.
+   * A lane row without a definition (written for Events 12) is a line the one fold cannot read (F0): the ledger is unparseable like any
+   * other, with no code of its own (FR-029: {@code EVENTS_12_LOG} is retired).
    */
   @Test
-  void aLogWrittenForEvents12IsListedAsSuchAndRefusedByEveryRouteThatWouldReadIt() {
+  void aRowWithoutADefinitionIsUnparseableLikeAnyOtherLine() {
     String mixed = Rows.status(Rows.id(1), Fx.T0, "WP01", null, "claimed") + Rows.events12(Rows.id(2), Fx.T1, "WP01", "claimed", "in_progress");
     Fx fx = new Fx(twoMissions(mixed));
 
-    List<MissionOverview> page = fx.service.missions(new PageRequest(null, null)).items();
-    MissionOverview alpha = page.stream().filter(item -> item.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)).findFirst().orElseThrow();
-    assertThat(alpha.ledger()).isEqualTo(LedgerState.EVENTS_12);
-    // nothing was read, so nothing is served in place of the record: null, never an empty list, a zero or a cursor at offset 0
-    assertThat(alpha.record()).isNull();
-    assertThat(alpha.workPackages()).isNull();
-    assertThat(alpha.stateCounts()).isNull();
-    assertThat(alpha.wpTotal()).isNull();
-    assertThat(alpha.transitionCount()).isNull();
-    assertThat(alpha.lastTransitionEventId()).isNull();
-    assertThat(alpha.streamCursor()).isNull();
-    assertThat(page.stream().filter(item -> item.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.BETA_ID)).findFirst().orElseThrow().ledger()).isEqualTo(LedgerState.READ);
-    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.EVENTS_12_LOG, MID8_ALPHA, 2));
-
-    for (java.util.function.Supplier<Object> route :
-        List.<java.util.function.Supplier<Object>>of(
-            () -> fx.service.workPackageHistory(Rows.ALPHA_ID, "WP01"),
-            () -> fx.service.missionHistory(Rows.ALPHA_ID),
-            () -> fx.service.changesSince(Directories.scope(new org.speckitty.missionstatus.domain.model.MissionId(Rows.ALPHA_ID)), java.util.Optional.empty()))) {
-      assertThatThrownBy(route::get).isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.EVENTS_12_LOG));
-    }
+    assertListedUnparseableAndRefused(fx);
+    assertThat(fx.handles.diagnostics()).contains(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 2));
   }
 
   @Test
-  void aNonUtf8LineHasNoLineNumber() {
+  void aNonUtf8LineIsUnparseableAndNamedByItsSeq() {
     byte[] ledger = join(Rows.status(Rows.id(1), Fx.T0, "WP01", "planned", "claimed").getBytes(StandardCharsets.UTF_8), new byte[] {(byte) 0xFF, (byte) 0xFE}, NEWLINE);
     Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.ofBytes("alpha", Rows.ALPHA_ID, ledger)));
 
-    assertRefusedFromBothRoutes(fx, DiagnosticCode.LEDGER_UNPARSEABLE);
-
-    assertThat(fx.handles.diagnostics()).allSatisfy(d -> assertThat(d).isEqualTo(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, null)));
+    assertThat(find(fx, "alpha").ledger()).isEqualTo(LedgerState.UNPARSEABLE);
+    // the line is numbered: the fold names the seq of the line it cannot read, a line of bytes that are no UTF-8 included
+    assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 2));
   }
 
   @Test
-  void aRowWhoseTimestampIsNoInstantIsServedAsWrittenLikeTheHistoryServesIt() {
-    // the package never parses a row's at (DD-79): it orders it as text, and the record serves it as written; the overview derived no
-    // instant from it since lastActivityAt was retired (#380)
+  void aTransitionWhoseTimestampIsNoInstantIsUnparseable() {
+    // F0: a transition's at is the contract's Instant (the fold serves it as lastTransition.at); a row that is no TransitionRow is no row
     Fx fx = new Fx(twoMissions(Rows.status(Rows.id(1), "not a time", "WP01", "planned", "claimed")));
 
-    assertThat(find(fx, "alpha").workPackages()).singleElement().satisfies(wp -> assertThat(wp.lastTransitionAt()).isEqualTo("not a time"));
-    assertThat(fx.handles.diagnostics()).isEmpty();
+    assertListedUnparseableAndRefused(fx);
   }
 
   // ---- L4 and L4b ------------------------------------------------------------------------------------------------------------
@@ -203,8 +201,7 @@ class FailLoudMappingTest {
   void aBadTerminatedLineIsReportedBeforeALaterTornTail() {
     Fx fx = new Fx(twoMissions("garbage line\n{\"half\":"));
 
-    assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, null)))
-        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
+    assertThat(find(fx, "alpha").ledger()).isEqualTo(LedgerState.UNPARSEABLE);
     assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 1));
   }
 
@@ -253,7 +250,7 @@ class FailLoudMappingTest {
     Fx fx = new Fx(twoMissions(null));
     fx.source.failListing(SourceFault.Kind.DIR_UNREADABLE);
 
-    assertRefusedFromBothRoutes(fx, DiagnosticCode.MISSION_DIR_UNREADABLE);
+    assertListingRefused(fx, DiagnosticCode.MISSION_DIR_UNREADABLE);
 
     assertThat(fx.handles.diagnostics()).allSatisfy(d -> assertThat(d).isEqualTo(new Diagnostic(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null)));
   }
@@ -263,7 +260,7 @@ class FailLoudMappingTest {
     Fx fx = new Fx(twoMissions(null));
     fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.DIR_UNREADABLE);
 
-    assertRefusedFromBothRoutes(fx, DiagnosticCode.MISSION_DIR_UNREADABLE);
+    assertListingRefused(fx, DiagnosticCode.MISSION_DIR_UNREADABLE);
   }
 
   @Test
@@ -271,7 +268,7 @@ class FailLoudMappingTest {
     Fx fx = new Fx(twoMissions(Fx.twoMoves("WP01", 1)));
     fx.source.inject("alpha", Op.STAMP, SourceFault.Kind.DIR_UNREADABLE);
 
-    assertRefusedFromBothRoutes(fx, DiagnosticCode.MISSION_DIR_UNREADABLE);
+    assertListingRefused(fx, DiagnosticCode.MISSION_DIR_UNREADABLE);
 
     assertThat(fx.handles.diagnostics()).allSatisfy(d -> assertThat(d.mid8()).isEqualTo(MID8_ALPHA));
   }
@@ -282,41 +279,19 @@ class FailLoudMappingTest {
   }
 
   /**
-   * #387: the Events 12 verdict is kept per state of the log like a reduction. A second listing reads no log and writes no second diagnostic,
-   * and a Mission-scoped stream takes the kept verdict instead of reading the whole log again.
+   * #387: the verdict on a ledger the fold cannot read is kept per state of the ledger like a fold: a second listing reads no ledger and
+   * writes no second diagnostic.
    */
   @Test
-  void anEvents12VerdictIsKeptSoTheLogIsReadOnceAndTheScopedStreamUsesIt() {
-    String mixed = Rows.status(Rows.id(1), Fx.T0, "WP01", null, "claimed") + Rows.events12(Rows.id(2), Fx.T1, "WP01", "claimed", "in_progress");
+  void anUnparseableVerdictIsKeptSoTheLedgerIsReadOnce() {
+    String mixed = Rows.status(Rows.id(1), Fx.T0, "WP01", null, "claimed") + "not json\n";
     Fx fx = new Fx(twoMissions(mixed));
 
     fx.service.missions(new PageRequest(null, null));
     int reads = fx.source.calls("readLedger");
-    int windows = fx.source.calls("readLedgerFrom");
     fx.service.missions(new PageRequest(null, null));
-    assertThatThrownBy(() -> fx.service.subscribe(Directories.scope(new org.speckitty.missionstatus.domain.model.MissionId(Rows.ALPHA_ID)), java.util.Optional.empty()))
-        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.EVENTS_12_LOG));
 
-    assertThat(fx.source.calls("readLedger") - reads).as("no log read again by the listing or the scoped connect").isZero();
-    assertThat(fx.source.calls("readLedgerFrom") - windows).isZero();
-    assertThat(fx.handles.diagnostics()).filteredOn(d -> d.code() == DiagnosticCode.EVENTS_12_LOG).as("one diagnostic when the log was judged, one for the refused connect").hasSize(2);
-  }
-
-  /**
-   * #387: a Mission-level row is redacted value by value. A secret-shaped value is served as null; it does not refuse the Mission history.
-   */
-  @Test
-  void aSecretInAMissionLevelRowNullsThatValueAndTheHistoryIsServed() {
-    String token = "ghp_" + "a".repeat(36);
-    String row = "{\"event_id\":\"" + Rows.id(7) + "\",\"event_type\":\"MissionCreated\",\"note\":\"" + token + "\",\"title\":\"plain\",\"timestamp\":\"2026-09-01T10:00:00Z\"}\n";
-    Fx fx = new Fx(twoMissions(row));
-
-    var history = fx.service.missionHistory(Rows.ALPHA_ID);
-
-    assertThat(history).singleElement().satisfies(event -> {
-      assertThat(event.row()).containsEntry("title", "plain").containsKey("note");
-      assertThat(event.row().get("note")).isNull();
-    });
-    assertThat(fx.handles.diagnostics()).isEmpty();
+    assertThat(fx.source.calls("readLedger") - reads).as("no ledger read again by the listing").isZero();
+    assertThat(fx.handles.diagnostics()).filteredOn(d -> d.code() == DiagnosticCode.LEDGER_UNPARSEABLE).hasSize(1);
   }
 }

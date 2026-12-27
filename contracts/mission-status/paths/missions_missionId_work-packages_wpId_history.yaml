@@ -1,38 +1,36 @@
 get:
   operationId: getWorkPackageHistory
-  summary: Get the recorded history of one work package of a Mission.
+  summary: Page the history of one work package of a Mission.
   description: >-
-    Returns what the status diary records for one work package: every lane-transition row the record
-    keeps, applied or not, and every operational fact, in record order (at, then eventId, each as text),
-    with the anomalies the record reports for it. Rows are read as the spec-kitty-events package reads
-    them (diary.reduce): every row carries a definition and open state names (StateName) and folds by
-    record-level continuity only. A log that holds a lane row without a definition was written for
-    Events 12, which this release does not read: the Mission is refused with 422 EVENTS_12_LOG, and a
-    12.x release reads it.
-    Events records and does not adjudicate: nothing here says whether a move or a fact should have
-    happened. The Mission is selected by its missionId only. A log that cannot be read whole (a malformed
-    or unknown row) is refused with 500, as the Mission overview is. An unterminated last line is not yet
-    written: the rows before it are served with 200 and it is neither served nor refused; a torn tail that
-    persists is reported as a ledger_torn_tail diagnostic, as on the Mission overview. The event stream
-    (GET /events) forwards the same rows as they are appended, each in the same record shape.
+    Serves every terminated non-blank line of the Mission's work-package ledger that names the work
+    package, duplicates included, as a history item (the stored row as written plus its seq), in record
+    order (event_id, then seq), unredacted, with the anomalies the fold reports about the lines of the page
+    (FR-021). Pages continue from the opaque next cursor, which names the full position of the last item
+    served, so a page boundary inside lines that share an event_id loses none (SC-011). A work package
+    the ledger holds no line of is a 404; a ledger that holds a line the one fold cannot read is refused
+    with 409 ledger_unparseable. An unterminated last line is not yet written and is not served.
   tags:
     - Missions
   parameters:
     - $ref: ../parameters/MissionId.yaml
     - $ref: ../parameters/WpId.yaml
+    - $ref: ../parameters/HistoryAfter.yaml
+    - $ref: ../parameters/HistoryLimit.yaml
   responses:
     '200':
-      description: The history of the work package.
+      description: One page of the work package's history.
       content:
         application/json:
           schema:
-            $ref: ../schemas/WorkPackageHistory.yaml
+            $ref: ../schemas/WorkPackageHistoryPage.yaml
+    '400':
+      $ref: ../responses/HistoryCursorRefused.yaml
     '404':
-      $ref: ../responses/WorkPackageHistoryNotFound.yaml
-    '422':
-      $ref: ../responses/Events12Ledger.yaml
+      $ref: ../responses/WorkPackageNotFound.yaml
+    '409':
+      $ref: ../responses/LedgerUnparseable.yaml
     '500':
-      $ref: ../responses/WorkPackageHistoryUnreadable.yaml
+      $ref: ../responses/ReadFailed.yaml
     '401':
       $ref: ../responses/TokenInvalid.yaml
     default:

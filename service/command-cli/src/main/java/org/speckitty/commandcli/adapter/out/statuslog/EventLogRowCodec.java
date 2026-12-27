@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.speckitty.commandcli.application.write.port.RowCodec;
-import org.speckitty.commandcli.domain.authority.LogLine;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.missionstatus.domain.wire.WireValues;
 
@@ -49,13 +48,6 @@ public final class EventLogRowCodec implements RowCodec {
   }
 
   private static Line line(byte[] raw) {
-    LogLine value = switch (StoredLine.read(raw)) {
-      case StoredLine.Blank ignored -> new LogLine.Blank();
-      case StoredLine.Stored stored -> new LogLine.Stored(stored.eventId(), stored.idempotencyKey(), stored.row(), stored.canonical(),
-          stored.rowCanonical());
-      case StoredLine.Flat flat -> new LogLine.Value(flat.value());
-      case StoredLine.Unparseable ignored -> new LogLine.Unparseable();
-    };
-    return new Line(value, raw);
+    return new Line(StoredLine.read(raw), raw);
   }
 }

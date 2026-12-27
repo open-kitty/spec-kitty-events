@@ -1,0 +1,57 @@
+title: MissionHistoryPage
+description: >-
+  One page of a Mission's history (FR-022): the history items of the Mission's own ledger, in record
+  order (event_id, then seq), or its reverse with order=desc, filtered by eventType when the request
+  names any, with the anomalies the fold reports about the lines of the page (F2: a conflicting identity).
+  The work-package ledger's rows are not here. next is the opaque cursor of the last served item's full
+  position; null when the page reaches the end. Closed.
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - rows
+  - lastSeq
+  - anomalies
+  - next
+properties:
+  missionId:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: MissionId.yaml
+    description: The Mission, the one the request named.
+  rows:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: array
+    description: The history items of the page, in the request's order.
+    items:
+      $ref: MissionHistoryItem.yaml
+  lastSeq:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    description: The number of terminated lines of the Mission's own ledger when it was read (0 for an empty or absent one).
+  anomalies:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: array
+    description: The anomalies about the lines of the page.
+    items:
+      $ref: FoldAnomaly.yaml
+  next:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: HistoryCursor.yaml
+    description: The cursor of the next page; null when this page reaches the end.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'
+examples:
+  - $ref: ../examples/MissionHistoryPage.latest-retrospective.yaml

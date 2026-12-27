@@ -13,13 +13,12 @@ import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.Authority;
+import org.speckitty.commandcli.domain.authority.FoldView;
 import org.speckitty.commandcli.domain.authority.Judgement;
 import org.speckitty.commandcli.domain.authority.LedgerIdentity;
 import org.speckitty.commandcli.domain.authority.Refusal;
 import org.speckitty.commandcli.domain.authority.UnitInput;
-import org.speckitty.commandcli.domain.authority.UnreadableMissionLedger;
-import org.speckitty.commandcli.domain.authority.UnreducibleLog;
-import org.speckitty.commandcli.domain.authority.WriteFold;
+import org.speckitty.missionstatus.domain.fold.LedgerFold;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 import org.speckitty.commandcli.domain.service.RefusalReason;
 
@@ -39,6 +38,10 @@ public final class WriteService {
   static final String STATUS_LOG_UNPARSEABLE_DETAIL = "The Mission's work-package ledger holds a line that is no stored work-package row, so"
       + " the record cannot be established; nothing was written. A line so damaged is corrected by hand (the status-log repair quarantines"
       + " only an unterminated last line).";
+  /** The refusal detail of a Mission's own ledger that holds a complete line the fold cannot read: fixed text, as above. */
+  static final String MISSION_LEDGER_UNPARSEABLE_DETAIL = "The Mission's ledger holds a line that is no stored Mission-level row, so its"
+      + " position cannot be read; nothing was written. A line so damaged is corrected by hand (the status-log repair, with ledger mission,"
+      + " completes or quarantines only an unterminated last line).";
 
   private final StatusLog statusLog;
   private final RowCodec codec;
@@ -166,18 +169,17 @@ public final class WriteService {
     if (LedgerIdentity.holdsAnotherMission(log.values(), request.missionId())) {
       return refused(RefusalCode.MISSION_NOT_FOUND, LedgerIdentity.DETAIL, null);
     }
-    try {
-      WriteFold.fold(log.values());
-    } catch (UnreducibleLog exception) {
-      // a complete line that is no stored work-package row (an Events 12 row included, #431, #436): the read service refuses the same ledger
-      // (ledger_unparseable). A torn tail never gets here: the session refuses it before the ledger is read.
+    // F0 (FR-030): a complete line that is no stored work-package row (an Events 12 row included, #431, #436) is a result of the one fold,
+    // answered LEDGER_UNPARSEABLE, as the read service answers ledger_unparseable for the same ledger; any exception is a defect (#440). A
+    // torn tail never gets here: the session refuses it before the ledger is read.
+    if (!(LedgerFold.workPackages(log.values()) instanceof LedgerFold.Read read)) {
       return refused(RefusalCode.LEDGER_UNPARSEABLE, STATUS_LOG_UNPARSEABLE_DETAIL, null);
     }
     LedgerAppend.Plan plan = append.plan(request, log, codec);
     if (plan instanceof LedgerAppend.KeyReused) return refused(RefusalCode.IDEMPOTENCY_KEY_REUSED, KEY_REUSED_DETAIL, null);
     List<LedgerAppend.Unit> units = ((LedgerAppend.Append) plan).units();
     List<LedgerAppend.Unit> judged = units.stream().filter(LedgerAppend.Unit::whollyNew).toList();
-    Judgement judgement = authority.judge(log.values(), judged.stream().map(WriteService::input).toList(),
+    Judgement judgement = authority.judge(FoldView.of(read.ledger()), judged.stream().map(WriteService::input).toList(),
         request.kind() == WriteRequest.Kind.BATCH);
     if (judgement instanceof Judgement.Refused refused) return authorityRefusal(request, judged, refused.refusal());
     appendNewUnits(appendAndSync, units);
@@ -195,19 +197,18 @@ public final class WriteService {
     if (LedgerIdentity.holdsAnotherMissionLevel(log.values(), request.missionId())) {
       return refused(RefusalCode.MISSION_NOT_FOUND, LedgerIdentity.MISSION_LEDGER_DETAIL, null);
     }
-    try {
-      authority.judgeMission(log.values(), List.of(), null, request.missionId());
-    } catch (UnreadableMissionLedger exception) {
-      // a complete line that is no stored row of the Mission: the same rule the read service refuses it by (ledger_unparseable)
-      return refused(RefusalCode.LEDGER_UNPARSEABLE, UnreadableMissionLedger.DETAIL, null);
+    // F0: a complete line that is no stored Mission-level row is a result of the one fold, refused by the rule the read service applies
+    // (ledger_unparseable); a row of another Mission was refused above
+    LedgerFold.Result folded = LedgerFold.mission(log.values(), request.missionId());
+    if (!(folded instanceof LedgerFold.MissionRead read)) {
+      return refused(RefusalCode.LEDGER_UNPARSEABLE, MISSION_LEDGER_UNPARSEABLE_DETAIL, null);
     }
     LedgerAppend.Plan plan = append.plan(request, log, codec);
     if (plan instanceof LedgerAppend.KeyReused) return refused(RefusalCode.IDEMPOTENCY_KEY_REUSED, MISSION_KEY_REUSED_DETAIL, null);
     LedgerAppend.Unit unit = ((LedgerAppend.Append) plan).units().getFirst();
     if (unit.encodedRows().isEmpty()) return acknowledged(request, List.of(unit));
     List<Map<String, Object>> rows = unit.rows().subList(unit.rows().size() - unit.encodedRows().size(), unit.rows().size());
-    Judgement judgement = authority.judgeMission(log.values(), rows, unit.whollyNew() ? request.expectedPreviousEventId() : null,
-        request.missionId());
+    Judgement judgement = authority.judgeMission(read.ledger(), rows, unit.whollyNew() ? request.expectedPreviousEventId() : null);
     if (judgement instanceof Judgement.Refused refused) {
       Refusal refusal = refused.refusal();
       Integer index = refusal.unitIndex() == null ? null : refusal.unitIndex() + unit.rows().size() - rows.size();

@@ -22,12 +22,12 @@ import org.speckitty.missionstatus.testsupport.http.StreamRig;
 @ExtendWith(OutputCaptureExtension.class)
 class StreamLifecycleTest {
 
-  private static final String A1 = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed");
+  private static final String A1 = Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed");
 
   private static FixtureSpec spec() {
     return FixtureSpec.of(
         PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, A1),
-        PortFixtures.mission("beta", Rows.BETA_ID, "2026-09-03T10:00:00+00:00", Rows.status(Rows.id(50), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
+        PortFixtures.mission("beta", Rows.BETA_ID, "2026-09-03T10:00:00+00:00", Rows.status(Rows.id(50), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed")));
   }
 
   /**
@@ -47,9 +47,9 @@ class StreamLifecycleTest {
       // Tomcat checks asynchronous timeouts about once a second, so a stream with a 30 s timeout is only seen to end a moment after it
       assertThat(client.awaitEnd(Duration.ofMillis(2500))).as("still open after the heartbeat, past the container's own 30 s").isFalse();
 
-      rig.append("alpha", Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress"));
+      rig.append("alpha", Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "claimed", "in_progress"));
       rig.tick();
-      assertThat(ValidatedEvents.valid(client.nextEvent(BOUND)).name()).isEqualTo("transition");
+      assertThat(ValidatedEvents.valid(client.nextEvent(BOUND)).name()).isEqualTo("row");
     }
   }
 
@@ -80,7 +80,7 @@ class StreamLifecycleTest {
         // the fast consumer is read after every tick, so its own queue (also two deep) never holds more than one signal
         List<SseClient.Event> received = new ArrayList<>();
         for (int i = 2; i <= 4; i++) {
-          rig.append("alpha", Rows.status(Rows.id(i), "2026-09-01T10:0" + i + ":00Z", "WP0" + i, "planned", "claimed"));
+          rig.append("alpha", Rows.status(Rows.id(i), "2026-09-01T10:0" + i + ":00+00:00", "WP0" + i, "planned", "claimed"));
           rig.tick();
           received.add(ValidatedEvents.valid(fast.nextEvent(BOUND)));
         }
@@ -113,14 +113,14 @@ class StreamLifecycleTest {
         assertThat(rig.diagnostics(DiagnosticCode.MISSION_VANISHED).get(0).mid8()).isEqualTo(Rows.ALPHA_ID.substring(0, 8));
         assertThat(rig.spy.openSubscriptions()).as("no connection was closed").isEqualTo(100);
 
-        rig.append("beta", Rows.status(Rows.id(51), "2026-09-01T10:01:00Z", "WP02", "planned", "claimed"));
+        rig.append("beta", Rows.status(Rows.id(51), "2026-09-01T10:01:00+00:00", "WP02", "planned", "claimed"));
         rig.tick();
         for (SseClient client : clients) {
           // each connection is told once that alpha is no longer carried, then gets beta's row
           SseClient.Event dropped = ValidatedEvents.valid(client.nextEvent(Duration.ofSeconds(5)));
           assertThat(dropped.name()).isEqualTo("mission-dropped");
           assertThat(dropped.data()).contains("\"code\":\"mission_vanished\"");
-          assertThat(ValidatedEvents.valid(client.nextEvent(Duration.ofSeconds(5))).name()).isEqualTo("transition");
+          assertThat(ValidatedEvents.valid(client.nextEvent(Duration.ofSeconds(5))).name()).isEqualTo("row");
         }
       } finally {
         clients.forEach(SseClient::close);

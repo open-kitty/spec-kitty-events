@@ -68,7 +68,7 @@ class MissionAndWorkPackageQueryTest {
 
   @Test
   void aLedgerNamingAnotherMissionIsUnknownOnBothRoutesAndLeftOutOfTheListing() {
-    Fx fx = twoMissions(Fx.twoMoves("WP01", 1).replace("}}\n", ",\"mission_id\":\"" + Rows.BETA_ID + "\"}}\n"));
+    Fx fx = twoMissions(Fx.twoMoves("WP01", 1).replace("\"mission_id\":\"" + Rows.ALPHA_ID + "\"", "\"mission_id\":\"" + Rows.BETA_ID + "\""));
 
     assertThatThrownBy(() -> fx.service.mission(Rows.ALPHA_ID)).isInstanceOf(MissionHistoryNotFound.class);
     assertThatThrownBy(() -> fx.service.workPackage(Rows.ALPHA_ID, "WP01")).isInstanceOf(WorkPackageHistoryNotFound.class);
@@ -77,15 +77,15 @@ class MissionAndWorkPackageQueryTest {
   }
 
   @Test
-  void anEvents12LogIsServedAsTheListingServesItAndRefusedOnTheWorkPackageRoute() {
+  void anUnparseableLedgerIsServedAsTheListingServesItAndRefusedOnTheWorkPackageRoute() {
     Fx fx = twoMissions(Rows.events12(Rows.id(1), Fx.T0, "WP01", "planned", "claimed"));
 
     MissionOverview one = fx.service.mission(Rows.ALPHA_ID);
 
-    assertThat(one.ledger()).isEqualTo(LedgerState.EVENTS_12);
+    assertThat(one.ledger()).isEqualTo(LedgerState.UNPARSEABLE);
     assertThat(one.workPackages()).isNull();
     assertThatThrownBy(() -> fx.service.workPackage(Rows.ALPHA_ID, "WP01"))
-        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.EVENTS_12_LOG));
+        .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
   }
 
   @Test
