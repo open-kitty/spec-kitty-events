@@ -1,0 +1,70 @@
+title: GuardOutcome
+description: >-
+  The outcome of one guard evaluated on a progression or a step transition: the guard, its result, whether it
+  blocks, and its findings. Closed. Events records what the writer evaluated and judges none of it.
+type: object
+additionalProperties: false
+required:
+  - guard
+  - result
+properties:
+  guard:
+    type: string
+    minLength: 1
+    description: The guard evaluated.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  result:
+    type: string
+    enum:
+      - pass
+      - fail
+      - indeterminate
+    description: The guard's outcome. Closed.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  blocking:
+    type: boolean
+    description: Whether the guard blocks the progression or the step transition. Optional.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+  findings:
+    type: array
+    items:
+      title: GuardFinding
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          description: The finding.
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#436'
+        path:
+          type: string
+          minLength: 1
+          description: Where it was found. Optional.
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#436'
+        severity:
+          type: string
+          minLength: 1
+          description: Its severity, in the writer's vocabulary. Optional.
+          x-source:
+            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+            symbol: 'rows.#436'
+    description: The guard's findings. Optional.
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

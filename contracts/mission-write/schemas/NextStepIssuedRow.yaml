@@ -71,6 +71,18 @@ properties:
           transition: asserted by the actor, or verified against the source the record names. Optional: absent when
           the step declares no authority. Recorded and served as written; Events judges none of it and no projection
           reads it.
+      guard_outcomes:
+        type: array
+        items:
+          $ref: GuardOutcome.yaml
+        description: >-
+          The outcome of each guard of the transition taken, as the writer evaluated it (#393): the transition this
+          row records, from from_step on event, with the row's definition. The same GuardOutcome as a progression's
+          (ProgressionOutcomeFact). Optional: absent when the transition has no guard or the writer records none.
+          Recorded and served as written; Events judges none of it and no projection reads it.
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
       mission_slug:
         description: Canonical mission slug (display; mission_id is the identity)
         type:
@@ -105,9 +117,11 @@ properties:
 examples:
 - $ref: ../examples/NextStepIssuedRow.row.yaml
 - $ref: ../examples/NextStepIssuedRow.authority-verified.yaml
+- $ref: ../examples/NextStepIssuedRow.guarded.yaml
 x-invalid-examples:
 - $ref: ../examples/NextStepIssuedRow.invalid-no-event.yaml
 - $ref: ../examples/NextStepIssuedRow.invalid-authority-verified-without-source.yaml
+- $ref: ../examples/NextStepIssuedRow.invalid-guard-result.yaml
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
   symbol: rows.#436
