@@ -218,8 +218,9 @@ Every refusal is a `WriteRefusal` problem document with a `code` from
 [`WriteRefusalCode`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/WriteRefusalCode.yaml)
 and, for a stale write, a `reason` from `WriteRefusalReason`. Both enums are open (`x-enum-open`): a client routes a
 code or reason it does not know to generic handling. The service records, and does not adjudicate: it checks the
-form of every row and the continuity of the record, and legality is Core's
-([#380](https://github.com/open-kitty/spec-kitty-events/issues/380), Operator rulings "Recorder only" and "Ledger
+form of every row and the continuity of the record. Core evaluates the guards the definitions declare;
+authorisation is Charter's (C-008;
+[#380](https://github.com/open-kitty/spec-kitty-events/issues/380), Operator rulings "Recorder only" and "Ledger
 checks only"; wayfinder ADR-0008 §3).
 
 | Code | Status | When |
