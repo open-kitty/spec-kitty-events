@@ -2,7 +2,7 @@
 title: 'ADR-0003: one Gradle build and the service-v* release line'
 description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; the release asset contract. Amended: Groovy contracts build; no macOS natives (ADR-0009); one v* line.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: ADR
 authors:

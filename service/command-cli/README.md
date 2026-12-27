@@ -6,8 +6,8 @@ ledgers in its own storage directory ([ADR-0010](../../docs/adr/0010-events-serv
 [#418](https://github.com/open-kitty/spec-kitty-events/issues/418)). Core's launcher starts
 it, checks that it is ready, talks to it over loopback HTTP and stops it. It ships as a GraalVM
 native binary for linux-x64, linux-arm64 and windows-x64 and as a jar for Java 25 (the way a
-Mac runs it, [ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), on the
-`service-v*` release line ([ADR 0003](../../docs/adr/0003-gradle-build-and-service-release-line.md)).
+Mac runs it, [ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), on the one
+`v*` release line ([ADR 0003](../../docs/adr/0003-gradle-build-and-service-release-line.md), amendment of 2026-12-27).
 
 **What it does.** It validates each request against the `mission-write` contract (I-JSON, closed forms,
 networknt JSON Schema 2020-12), mints every row's `event_id`, checks that the record continues (a transition's

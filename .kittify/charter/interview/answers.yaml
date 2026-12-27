@@ -31,14 +31,15 @@ answers:
     Validation and replay helpers should stay deterministic and efficient for
     normal CLI and Events-service event volumes.
   deployment_constraints: >-
-    Package must ship as a Python library with committed schemas and fixtures
-    (GitHub releases, tag v*, no longer PyPI since 2026-12-16 (#339); pinned by SHA under the programme exception, see Package
-    Boundary), and the Java binding is versioned with it (see Language
-    Bindings). The services ship on a separate service-v* line of GitHub
-    releases carrying per-OS native binaries, a JVM jar, contract bundles,
-    contract tools and conformance fixtures, each with a sha256 and build
-    provenance (ADR 0003); the two lines are versioned independently (ADR
-    0004). Live consumers rely on fail-closed compatibility behavior.
+    Events ships on one release line, v* tags, as GitHub releases only, never
+    on PyPI (#339; ADR 0003, amendment of 2026-12-27): a tag publishes the
+    services' native binaries for linux-x64, linux-arm64 and windows-x64 (no
+    macOS) and their JVM jars, the contract bundles, the contract tools and the
+    generated Python clients, each with a sha256 and build provenance, all at
+    one lockstep version (contracts/versioning-and-compatibility.md). The
+    service-v* line has ended. No Python Events domain package ships from
+    13.0.0 (ADR-0011). Live consumers rely on fail-closed compatibility
+    behavior.
   documentation_policy: >-
     Update README, compatibility notes, and shipped fixtures whenever an event
     contract or conformance rule changes.

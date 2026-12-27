@@ -55,8 +55,8 @@ A change is major if it is a behaviour change for **any** role, writer or reader
 
 The work package that lands a breaking change MUST update:
 
-1. **The changelog**: a fragment in the folder of the line it ships on (`docs/changelog/unreleased-service/` for the
-   services and contracts; ADR 0004 as amended, ADR 0005), naming each breaking change with a one-line summary and the
+1. **The changelog**: a fragment in `docs/changelog/unreleased/` (the one `v*` release line, ADR-0003 amendment of
+   2026-12-27; ADR 0005), naming each breaking change with a one-line summary and the
    consumer-visible consequence. The release pull request folds the fragments in with `scripts/changelog.py collect`;
    no pull request edits `[Unreleased]` by hand.
 2. **`COMPATIBILITY.md`**: a section explaining the change and the migration each affected role must perform.
@@ -87,8 +87,7 @@ pre-13 ledger reads it with a 12.x release of the package; the services read 13.
 
 - Changing a released module without a new release version (`VERSION_NOT_LOCKSTEP`, `BREAKING_WITHOUT_MAJOR`).
 - Releasing without a changelog fragment for each change.
-- Editing `[Unreleased]` in `CHANGELOG.md` (or `service/CHANGELOG.md`) by hand instead of adding a fragment under
-  `docs/changelog/unreleased/` (or `docs/changelog/unreleased-service/`).
+- Editing `[Unreleased]` in `CHANGELOG.md` by hand instead of adding a fragment under `docs/changelog/unreleased/`.
 - Documenting a breaking change as additive.
 - A second, hand-copied definition of a row (NFR-006): a stored form nests its request form, and the CloudEvents
   registry `$ref`s both.
