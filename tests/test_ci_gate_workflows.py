@@ -174,6 +174,14 @@ def test_acceptance_runs_the_scenario_contract_and_the_jvm_scenarios() -> None:
     )
     uses = [s.get("uses", "") for s in job["steps"]]
     assert any(u.startswith("actions/setup-java@") for u in uses)
+    # The read service's scenarios serve the contract document: the job builds it outside the
+    # repository and exports it with its sha256 before the scenarios run (#436, landing review).
+    bundle = _step(ACCEPTANCE, "acceptance", "Build the contract bundle")
+    assert "contracts/tools/bundle.py" in bundle["run"] and "$RUNNER_TEMP" in bundle["run"]
+    assert "CONTRACT_BUNDLE=" in bundle["run"] and "CONTRACT_BUNDLE_SHA256=" in bundle["run"]
+    assert names.index("Build the contract bundle") < names.index(
+        "Run the BDD scenarios on the JVM"
+    )
     text = ACCEPTANCE.read_text(encoding="utf-8")
     # No Python package is built, installed or type-checked (ADR-0011).
     for retired in ("uv build", "mypy", "--extra", "spec_kitty_events", "pytest tests/scenarios"):
