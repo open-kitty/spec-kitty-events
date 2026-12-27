@@ -219,6 +219,9 @@ jobs:
   # install_tools.py installs Gradle, vacuum and oasdiff as pins.json pins them, each checked against its sha256
   # before it is unpacked. verify_pins.py does not run: it judges core's contracts*.yml workflows and install form,
   # which this repository does not have; the action pins are checked by tests/test_service_workflows.py.
+  # codeowners_check.py does not run: it requires a CODEOWNERS rule for contracts/, which this repository's
+  # .github/CODEOWNERS does not carry (RULE_MISSING on the real tree), and code owners are not enforced here.
+  # event_mapping_check.py does not run: it reads core's src/specify_cli lifecycle sources, which are not here.
   contract-tools:
     needs: [detect, contract-bundle]
     if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true'

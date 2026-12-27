@@ -83,11 +83,18 @@ public final class WireJson {
       root = MAPPER.readTree(text);
     } catch (JacksonException notJson) {
       throw new Refused("not JSON");
+    } catch (NumberFormatException | ArithmeticException numberOutOfRange) {
+      // USE_BIG_DECIMAL_FOR_FLOATS: a literal whose exponent lies outside int range (1e2147483648) is no number BigDecimal holds
+      throw new Refused("a number outside the range the reader holds");
     }
     if (root == null || root.isMissingNode()) {
       throw new Refused("no JSON value");
     }
-    check(root);
+    try {
+      check(root);
+    } catch (NumberFormatException | ArithmeticException numberOutOfRange) {
+      throw new Refused("a number outside the range the reader holds");
+    }
     return root;
   }
 

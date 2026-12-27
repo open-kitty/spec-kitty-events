@@ -210,6 +210,10 @@ def test_the_contract_tools_run_under_the_required_gate() -> None:
     # every check runs even when one fails, and any failure fails the job
     assert "set -e" not in text.replace("set -uo pipefail", "")
     assert "exit 1" in text
+    # no step may swallow a failure
+    assert all("continue-on-error" not in step for step in job["steps"])
+    assert "continue-on-error" not in job
+    assert "|| true" not in text
 
 
 def test_gradle_job_runs_the_aggregate_verify_on_jdk_25() -> None:
