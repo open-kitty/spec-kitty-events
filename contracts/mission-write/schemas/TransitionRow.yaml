@@ -37,8 +37,11 @@ properties:
       - string
       - 'null'
     minLength: 1
+    maxLength: 64
     pattern: '^[^\s\u0000-\u001f\u007f-\u009f]+$'
-    description: The state the writer holds the work package in before the move, an open state name; null when none is held.
+    description: >-
+      The state the writer holds the work package in before the move, an open state name of StateName's form
+      (at most 64 code points, compared by code point); null when none is held.
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
       symbol: 'rows.#436'

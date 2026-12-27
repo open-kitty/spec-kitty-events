@@ -131,9 +131,12 @@ public final class LineDecoder {
     return text.length() <= 64 && WP_ID.matcher(text).matches();
   }
 
-  /** The contract's {@code StateName}: an open name, at least one character, none of them whitespace or a control character. */
+  /**
+   * The contract's {@code StateName}: an open name of 1 to 64 code points (JSON Schema counts code points, not UTF-16 units), none of them
+   * whitespace or a control character.
+   */
   static boolean stateName(Object value) {
-    return value instanceof String text && STATE_NAME.matcher(text).matches();
+    return value instanceof String text && text.codePointCount(0, text.length()) <= 64 && STATE_NAME.matcher(text).matches();
   }
 
   private static boolean text(Object value) {

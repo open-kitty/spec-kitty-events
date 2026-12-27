@@ -24,6 +24,7 @@ x-invalid-examples:
   - $ref: ../examples/TransitionUnitRequest.invalid-event-id.yaml
   - $ref: ../examples/TransitionUnitRequest.invalid-claim-on-transition.yaml
   - $ref: ../examples/TransitionUnitRequest.invalid-idempotency-key.yaml
+  - $ref: ../examples/TransitionUnitRequest.invalid-state-name-too-long.yaml
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
   symbol: 'rows.#436'

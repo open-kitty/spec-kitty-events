@@ -1,9 +1,13 @@
 title: StateName
 description: >-
-  An open state name, kept as written: non-empty, with no whitespace and no control character. Events names
-  no state and keeps no vocabulary of them; what a state means is the writer's.
+  An open state name, kept as written: 1 to 64 characters, with no whitespace and no control character.
+  Its length counts Unicode code points, as JSON Schema does. Two names are the same name exactly when their
+  code points are the same: Events applies no Unicode normalisation and no case folding, so an NFC and an NFD
+  spelling of one name are two names. Events names no state and keeps no vocabulary of them; what a state
+  means is the writer's.
 type: string
 minLength: 1
+maxLength: 64
 pattern: '^[^\s\u0000-\u001f\u007f-\u009f]+$'
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
