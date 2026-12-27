@@ -21,10 +21,11 @@ public final class EventLogRowCodec implements RowCodec {
   }
 
   @Override
-  public byte[] encodeStored(String eventId, String idempotencyKey, Map<String, Object> row) {
+  public byte[] encodeStored(String eventId, String idempotencyKey, String sentAt, Map<String, Object> row) {
     Map<String, Object> stored = new LinkedHashMap<>();
     stored.put("event_id", eventId);
     if (idempotencyKey != null) stored.put("idempotency_key", idempotencyKey);
+    stored.put("sent_at", java.util.Objects.requireNonNull(sentAt, "sentAt"));
     stored.put("row", row);
     return WireValues.line(stored);
   }

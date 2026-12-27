@@ -18,7 +18,7 @@ import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The history routes' own parameters (FR-021, FR-022): the opaque full-position cursor, the work-package filter of the all-work-packages
+ * The history routes' own parameters (FR-021, FR-022): the opaque event_id cursor, the work-package filter of the all-work-packages
  * route, and Mission history's {@code eventType} filter and {@code order}. A cursor this service did not issue is 400
  * {@code invalid_history_cursor} on every history route.
  */
@@ -34,7 +34,7 @@ class HistoryRoutesTest {
   @Test
   void aCursorThisServiceDidNotIssueIsRefusedOnEveryHistoryRoute() {
     FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 2));
-    List<String> forged = List.of("%21%21%21", encoded("not a position"), encoded(Rows.id(1)), encoded(Rows.id(1) + ".0"),
+    List<String> forged = List.of("%21%21%21", encoded("not a position"), encoded(Rows.id(1) + ".1"), encoded(Rows.id(1) + ".0"),
         encoded(Rows.ALPHA_ID.toLowerCase(java.util.Locale.ROOT) + ".1"), encoded(Rows.id(1) + ".-1"), "A".repeat(200), "");
     Map<String, String> routes = Map.of(
         "/missions/" + Rows.ALPHA_ID + "/work-packages/history", "/missions/{missionId}/work-packages/history",
@@ -61,7 +61,6 @@ class HistoryRoutesTest {
       List<String> served = new ArrayList<>();
       page.get("rows").forEach(item -> served.add(item.get("row").get("wp_id").asString()));
       assertThat(served).containsExactly("WP01", "WP03");
-      assertThat(page.get("lastSeq").asLong()).as("the ledger's last line, whatever the filter").isEqualTo(3);
     }
   }
 

@@ -9,8 +9,8 @@ import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The data of one stream event, as the contract writes it: a {@code row} event is the stored row as written with the Mission and the line's
- * {@code seq} ({@code RowEvent}, FR-014), unredacted; {@code log-truncated} and {@code mission-dropped} carry their positions and codes.
+ * The data of one stream event, as the contract writes it: a {@code row} event is the stored row as written with the Mission
+ * ({@code RowEvent}, FR-014), unredacted; {@code log-truncated} and {@code mission-dropped} carry their positions and codes.
  * Members are written in sorted order with explicit nulls, like every other document of the adapter.
  */
 final class EventData {

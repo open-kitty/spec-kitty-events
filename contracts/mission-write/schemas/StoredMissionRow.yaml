@@ -8,6 +8,7 @@ type: object
 additionalProperties: false
 required:
   - event_id
+  - sent_at
   - row
 properties:
   event_id:
@@ -22,6 +23,17 @@ properties:
     description: The Idempotency-Key of the write that appended the row; absent when the write sent none.
     x-derived:
       rule: The Idempotency-Key header of the write that appended the row, as sent.
+      inputs:
+        - row
+  sent_at:
+    $ref: Instant.yaml
+    description: >-
+      The Sent-At header of the write that appended the row: the writer's claim of when it sent the write (Q-5),
+      stored as sent. It is not the occurrence time (at) and not the receipt order (event_id); the service never
+      compares it with its clock or with at, no projection reads it, and a retry's equivalence ignores it (the
+      lines a retry finds stored keep the first attempt's sent_at).
+    x-derived:
+      rule: The Sent-At header of the write that appended the row, as sent.
       inputs:
         - row
   row:

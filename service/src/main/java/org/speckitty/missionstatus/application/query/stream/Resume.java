@@ -16,7 +16,7 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
 /**
  * Reading a Mission's work-package ledger from a cursor: the refusals that make a cursor untrustworthy (checked in the order of the tail
  * reader: {@code out_of_range}, {@code misaligned}, {@code content_mismatch}; a negative offset cannot reach here) and the forwarded rows
- * after it, each with its line's {@code seq}. The same code serves the batch call and the connect of a resuming stream.
+ * after it. The same code serves the batch call and the connect of a resuming stream.
  */
 public final class Resume {
 
@@ -36,7 +36,6 @@ public final class Resume {
     if (!window.precedingLineSha256().equals(from.invariant())) {
       throw new StreamRefused(StreamRefused.Kind.CONTENT_MISMATCH);
     }
-    long seq = linesBefore(source, ref, from.offset());
     List<Change> changes = new ArrayList<>();
     long offset = from.offset();
     String invariant = from.invariant();
@@ -47,24 +46,10 @@ public final class Resume {
       }
       offset += line.byteLength();
       invariant = line.rawLineSha256();
-      seq++;
       if (read instanceof StoredLine.Stored stored) {
-        changes.add(new Change(id, seq, stored, new StreamCursor(offset, invariant)));
+        changes.add(new Change(id, stored, new StreamCursor(offset, invariant)));
       }
     }
     return new Result(changes, new StreamCursor(offset, invariant), false);
-  }
-
-  /** The number of terminated lines that end at or before {@code offset}, an aligned position: the {@code seq} of the line before it. */
-  static long linesBefore(MissionEventSource source, MissionRef ref, long offset) {
-    if (offset == 0) return 0;
-    long consumed = 0;
-    long count = 0;
-    for (LedgerLine line : source.readLedgerFrom(ref, 0).lines()) {
-      if (consumed >= offset) break;
-      consumed += line.byteLength();
-      count++;
-    }
-    return count;
   }
 }

@@ -16,18 +16,18 @@ class FoldValuesTest {
   @Test
   void twoStoredRowsAreEqualExactlyWhenTheirJcsFormsAre() {
     // F2's equality: the same members in another order and spacing are one row; another value is another row
-    StoredLine first = raw("{\"event_id\":\"" + id(1) + "\",\"row\":{\"b\":1,\"a\":\"x\"}}");
-    StoredLine reordered = raw("{ \"row\": {\"a\": \"x\", \"b\": 1}, \"event_id\": \"" + id(1) + "\" }");
-    StoredLine other = raw("{\"event_id\":\"" + id(1) + "\",\"row\":{\"a\":\"y\",\"b\":1}}");
+    StoredLine first = raw("{\"event_id\":\"" + id(1) + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"b\":1,\"a\":\"x\"}}");
+    StoredLine reordered = raw("{ \"row\": {\"a\": \"x\", \"b\": 1}, \"sent_at\": \"2026-12-26T10:00:01+00:00\", \"event_id\": \"" + id(1) + "\" }");
+    StoredLine other = raw("{\"event_id\":\"" + id(1) + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"a\":\"y\",\"b\":1}}");
 
     assertThat(first).isEqualTo(reordered).hasSameHashCodeAs(reordered).isNotEqualTo(other).isNotEqualTo(new StoredLine.Blank());
-    assertThat(first.toString()).as("its JCS form").contains("{\"event_id\":\"" + id(1) + "\",\"row\":{\"a\":\"x\",\"b\":1}}");
+    assertThat(first.toString()).as("its JCS form").contains("{\"event_id\":\"" + id(1) + "\",\"row\":{\"a\":\"x\",\"b\":1},\"sent_at\":\"2026-12-26T10:00:01+00:00\"}");
   }
 
   @Test
   void aLineNamesTheMissionItsStoredRowNamesAndNoneOtherwise() {
-    StoredLine named = raw("{\"event_id\":\"" + id(1) + "\",\"row\":{\"mission_id\":\"" + Rows.MISSION + "\"}}");
-    StoredLine unnamed = raw("{\"event_id\":\"" + id(1) + "\",\"row\":{\"mission_id\":7}}");
+    StoredLine named = raw("{\"event_id\":\"" + id(1) + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"mission_id\":\"" + Rows.MISSION + "\"}}");
+    StoredLine unnamed = raw("{\"event_id\":\"" + id(1) + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"mission_id\":7}}");
 
     assertThat(new LedgerLine(1, "d", 1, named).missionId()).isEqualTo(Rows.MISSION);
     assertThat(new LedgerLine(1, "d", 1, unnamed).missionId()).isNull();
@@ -42,8 +42,8 @@ class FoldValuesTest {
   }
 
   @Test
-  void anAnomalyNamesTheLinesItIsAbout() {
-    assertThatThrownBy(() -> new FoldAnomaly(FoldAnomaly.Reason.DISCONTINUOUS, id(1), List.of(), "WP01", null, null, null))
-        .isInstanceOf(IllegalArgumentException.class);
+  void anAnomalyNamesItsReasonAndTheRowsItIsAbout() {
+    assertThatThrownBy(() -> new FoldAnomaly(FoldAnomaly.Reason.DISCONTINUOUS, null, "WP01", null, null, null)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new FoldAnomaly(null, id(1), "WP01", null, null, null)).isInstanceOf(NullPointerException.class);
   }
 }

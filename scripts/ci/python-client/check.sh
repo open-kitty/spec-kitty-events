@@ -15,12 +15,13 @@
 # siblings <common>/spec-kitty-write-service and <common>/spec-kitty-read-service, and the same --storage-dir
 # (kitty-events/, #418), which holds one Mission. Each service is checked and stopped through the launch client (#436). Against
 # the write service, one transition with its definition and its claim annotation is
-# written under an Idempotency-Key, its retry is answered byte for byte and appends nothing, a reuse of the key for
+# written under an Idempotency-Key with its Sent-At, its retry with a fresh Sent-At is answered byte for byte and appends
+# nothing, a write without Sent-At is refused 400 (Q-5), a reuse of the key for
 # another request is refused, and the claim is released with null members (#436); typed Mission-level rows are written
 # through the Mission route under a key, retried byte for byte, refused under a reused key and appended unkeyed (#436); against the
 # read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
-# wrote is read back from the work package's history (each stored line with its seq, round-tripping through the generated
-# items, paged by the full-position cursor; #436 WP04), the read contract's open enums keep an unknown value and its closed
+# wrote is read back from the work package's history (each stored line with the first attempt's sent_at, round-tripping through the
+# generated items, paged by the event_id cursor; #436 WP04, Q-4, Q-5), the read contract's open enums keep an unknown value and its closed
 # forms refuse an unknown member, the Mission's position and history are read from its own ledger,
 # whose stored rows round-trip through the generated StoredMissionRow, a call without the read service's token is
 # refused, and the service is stopped.
@@ -72,7 +73,7 @@ pip=("$work/venv/bin/python" -m pip --quiet --disable-pip-version-check)
 
 # The throwaway repository: a project whose storage holds one Mission with one planned work package, kept where the
 # write service keeps it, <root>/kitty-events/<mission_id>/status.events.jsonl (#418). The seeded row is a stored
-# line as the write service writes it (#436): {event_id, row} in JCS, the row a transition with its definition, naming
+# line as the write service writes it (#436): {event_id, row, sent_at} in JCS (Q-5), the row a transition with its definition, naming
 # its Mission (both services take a ledger's identity from its rows). exercise.py writes under the same definition.
 mission_id=01J6XW9KQT7M0YB3N4R5CQZ2EX
 repo="$work/repo"
@@ -80,7 +81,7 @@ mission="$repo/kitty-events/$mission_id"
 mkdir -p "$mission" "$repo/.kittify"
 printf 'project:\n  slug: python-client-check\n' > "$repo/.kittify/config.yaml"
 printf 'spec_kitty:\n  version: 4.0.0\n  schema_version: 3\n' > "$repo/.kittify/metadata.yaml"
-printf '%s\n' '{"event_id":"00000000000000000000000001","row":{"actor":"python-client-check","at":"2026-11-07T09:00:00+00:00","definition":{"definition_ref":"kitty-specs/mission/mission-type/","lifecycle_id":"python-client-check","revision":"sha256:0"},"execution_mode":"direct_repo","force":false,"from_lane":null,"kind":"transition","mission_id":"01J6XW9KQT7M0YB3N4R5CQZ2EX","to_lane":"planned","wp_id":"WP01"}}' \
+printf '%s\n' '{"event_id":"00000000000000000000000001","row":{"actor":"python-client-check","at":"2026-11-07T09:00:00+00:00","definition":{"definition_ref":"kitty-specs/mission/mission-type/","lifecycle_id":"python-client-check","revision":"sha256:0"},"execution_mode":"direct_repo","force":false,"from_lane":null,"kind":"transition","mission_id":"01J6XW9KQT7M0YB3N4R5CQZ2EX","to_lane":"planned","wp_id":"WP01"},"sent_at":"2026-11-07T09:00:01+00:00"}' \
   > "$mission/status.events.jsonl"
 
 dump_logs() { for log in "$work"/*.log; do [[ -f "$log" ]] && { echo "--- $log" >&2; cat "$log" >&2; }; done; return 0; }

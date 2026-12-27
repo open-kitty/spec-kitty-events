@@ -33,7 +33,7 @@ class StatusLogRepairServiceTest {
     java.util.Map<String, Object> transition = new java.util.LinkedHashMap<>(
         org.speckitty.commandcli.domain.authority.Lines.transition("WP01", from, to));
     transition.put("mission_id", "01J6XW9KQT7M0YB3N4R5CQZ2EX");
-    return new String(new EventLogRowCodec().encodeStored(id, null, transition), StandardCharsets.UTF_8).strip();
+    return new String(new EventLogRowCodec().encodeStored(id, null, "2026-12-26T10:00:01+00:00", transition), StandardCharsets.UTF_8).strip();
   }
 
   private static byte[] bytes(String text) {
@@ -331,7 +331,7 @@ class StatusLogRepairServiceTest {
   }
 
   private static final class ThrowingCodec implements RowCodec {
-    @Override public byte[] encodeStored(String id, String key, java.util.Map<String, Object> row) { throw new IllegalStateException("codec"); }
+    @Override public byte[] encodeStored(String id, String key, String sentAt, java.util.Map<String, Object> row) { throw new IllegalStateException("codec"); }
     @Override public byte[] canonical(java.util.Map<String, Object> row) { throw new IllegalStateException("codec"); }
     @Override public byte[] encodeLine(java.util.Map<String, Object> row) { throw new IllegalStateException("codec"); }
     @Override public DecodedLog decode(byte[] log) { throw new IllegalStateException("codec"); }

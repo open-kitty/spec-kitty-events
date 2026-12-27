@@ -335,7 +335,7 @@ class SubscribeConnectTest {
 
   @Test
   void aBlankLineAfterTheCursorIsNoRowAndNoFaultOnAStream() throws Exception {
-    // F0: a blank line is skipped (and counted in seq); a resume past it forwards nothing and does not close
+    // F0: a blank line is skipped (and counted in the line numbers); a resume past it forwards nothing and does not close
     String ledger = StreamFx.alphaHistory() + "\n";
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
 

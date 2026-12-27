@@ -5,10 +5,11 @@ import java.util.Objects;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
- * One line of a ledger as history serves it (FR-021, FR-022): its {@code seq} and the stored row as written ({@code event_id},
- * {@code idempotency_key} when present, {@code row}), unredacted. Every terminated non-blank line is one, duplicates included.
+ * One record of a ledger as history serves it (FR-021, FR-022): the stored row as written ({@code event_id}, {@code idempotency_key}
+ * when present, {@code sent_at}, {@code row}), unredacted. Lines sharing an {@code event_id} that are JCS-equal are one record; lines
+ * sharing one that differ are a conflicting identity, served as no record and reported by its {@code event_id} (Q-4).
  */
-public record HistoryItem(long seq, StoredLine.Stored stored) {
+public record HistoryItem(StoredLine.Stored stored) {
 
   public HistoryItem {
     Objects.requireNonNull(stored, "stored");
@@ -22,9 +23,8 @@ public record HistoryItem(long seq, StoredLine.Stored stored) {
     return stored.row();
   }
 
-  /** The order history serves items in: {@code event_id}, then {@code seq} (FR-021). */
+  /** Record order: {@code event_id} (FR-020); the ids of served records are unique. */
   public static int compare(HistoryItem left, HistoryItem right) {
-    int byId = left.eventId().compareTo(right.eventId());
-    return byId != 0 ? byId : Long.compare(left.seq(), right.seq());
+    return left.eventId().compareTo(right.eventId());
   }
 }

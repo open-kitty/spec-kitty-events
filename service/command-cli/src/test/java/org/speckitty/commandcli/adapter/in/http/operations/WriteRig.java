@@ -155,7 +155,9 @@ final class WriteRig implements AutoCloseable {
       default -> throw new IllegalArgumentException(operation);
     };
     List<String> headers = new java.util.ArrayList<>(List.of(host(), bearer(), "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json"));
-    headers.addAll(List.of(extraHeaders));
+    // every write carries the client's Sent-At (Q-5) unless a test sends its own, or none ("Sent-At:" with no value leaves it out)
+    if (java.util.Arrays.stream(extraHeaders).noneMatch(header -> header.startsWith("Sent-At:"))) headers.add("Sent-At: " + SENT_AT);
+    java.util.Arrays.stream(extraHeaders).filter(header -> !header.equals("Sent-At:")).forEach(headers::add);
     return RawClient.request(port(), "POST /api/v1/missions/" + targetMission + path + " HTTP/1.1", body, headers.toArray(String[]::new));
   }
 
@@ -314,8 +316,11 @@ final class WriteRig implements AutoCloseable {
 
   /**
    * The ledger line the service writes for a row a test wrote with its {@code event_id} (#436, FR-006, FR-024): the JCS form of the stored
-   * row {@code {event_id, row}}, the id taken out of the row, and a newline.
+   * row {@code {event_id, sent_at, row}} (the rig's {@link #SENT_AT}), the id taken out of the row, and a newline.
    */
+  /** The Sent-At every write of these tests sends unless a test sends its own (Q-5), and so the sent_at of the lines they expect. */
+  static final String SENT_AT = "2026-12-26T10:00:01+00:00";
+
   static String encodedRow(String raw) {
     return storedLine(raw, null);
   }
@@ -329,6 +334,7 @@ final class WriteRig implements AutoCloseable {
     java.util.Map<String, Object> stored = new java.util.LinkedHashMap<>();
     stored.put("event_id", id);
     if (key != null) stored.put("idempotency_key", key);
+    stored.put("sent_at", SENT_AT);
     stored.put("row", row);
     return new String(org.speckitty.missionstatus.domain.wire.WireValues.line(stored), java.nio.charset.StandardCharsets.UTF_8);
   }

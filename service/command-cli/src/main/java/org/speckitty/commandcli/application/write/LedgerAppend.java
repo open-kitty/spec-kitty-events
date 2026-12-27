@@ -122,7 +122,8 @@ public final class LedgerAppend {
         } else {
           last = next(last);
           ids.add(last);
-          encoded.add(codec.encodeStored(last, key, value));
+          // a line appended by this write carries this write's Sent-At; lines a retry finds stored keep the first attempt's (Q-5)
+          encoded.add(codec.encodeStored(last, key, request.sentAt(), value));
         }
         position++;
       }

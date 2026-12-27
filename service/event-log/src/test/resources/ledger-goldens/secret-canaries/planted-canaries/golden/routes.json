@@ -4,7 +4,6 @@
     "body" : {
       "items" : [ {
         "conflicts" : [ ],
-        "lastSeq" : 1,
         "lastTransition" : {
           "actor" : "claude",
           "at" : "2026-09-01T10:01:00+00:00",
@@ -19,23 +18,24 @@
           "reason" : "CANARY-NOT-A-SECRET-EVENT-PAYLOAD",
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 1,
           "wpId" : "WP01"
         },
         "ledger" : "read",
         "mid8" : "01J60000",
         "missionId" : "01J6000000000000000000001W",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : null,
         "missionPositionConflicts" : [ ],
         "stateCounts" : {
           "claimed" : 1
         },
         "streamCursor" : {
-          "invariant" : "4c8b255e3b68fe5016d09c95f47613a905ad7c16d6374bbeb6d805de9e22c02c",
-          "offset" : 482
+          "invariant" : "dc4cc2cfaf6b882fba004914bd46ebe33630e9e932bdba593e9c3be177b772fb",
+          "offset" : 520
         },
         "transitionCount" : 1,
+        "unparseableLines" : null,
         "workPackages" : null,
         "wpTotal" : 1
       } ],
@@ -50,7 +50,6 @@
     "status" : 200,
     "body" : {
       "conflicts" : [ ],
-      "lastSeq" : 1,
       "lastTransition" : {
         "actor" : "claude",
         "at" : "2026-09-01T10:01:00+00:00",
@@ -65,23 +64,24 @@
         "reason" : "CANARY-NOT-A-SECRET-EVENT-PAYLOAD",
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 1,
         "wpId" : "WP01"
       },
       "ledger" : "read",
       "mid8" : "01J60000",
       "missionId" : "01J6000000000000000000001W",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : null,
       "missionPositionConflicts" : [ ],
       "stateCounts" : {
         "claimed" : 1
       },
       "streamCursor" : {
-        "invariant" : "4c8b255e3b68fe5016d09c95f47613a905ad7c16d6374bbeb6d805de9e22c02c",
-        "offset" : 482
+        "invariant" : "dc4cc2cfaf6b882fba004914bd46ebe33630e9e932bdba593e9c3be177b772fb",
+        "offset" : 520
       },
       "transitionCount" : 1,
+      "unparseableLines" : null,
       "workPackages" : [ {
         "anomalyCount" : 0,
         "conflicts" : [ ],
@@ -101,7 +101,6 @@
           "reason" : "CANARY-NOT-A-SECRET-EVENT-PAYLOAD",
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 1,
           "wpId" : "WP01"
         },
         "review" : null,
@@ -129,7 +128,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 1,
       "missionId" : "01J6000000000000000000001W",
       "next" : null,
       "rows" : [ {
@@ -154,7 +152,7 @@
           "to_lane" : "claimed",
           "wp_id" : "WP01"
         },
-        "seq" : 1
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -162,7 +160,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 0,
       "missionId" : "01J6000000000000000000001W",
       "next" : null,
       "rows" : [ ]
@@ -189,7 +186,6 @@
         "reason" : "CANARY-NOT-A-SECRET-EVENT-PAYLOAD",
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 1,
         "wpId" : "WP01"
       },
       "review" : null,

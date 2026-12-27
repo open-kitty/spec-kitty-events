@@ -78,8 +78,6 @@ public final class ChangeFeed {
     final String mid8;
     long offset;
     String invariant = EMPTY_DIGEST;
-    /** The {@code seq} of the last terminated line consumed: the number of lines before {@code offset}. */
-    long seq;
     LedgerStamp stamp;
 
     Watch(MissionRef ref, MissionId id) {
@@ -275,12 +273,11 @@ public final class ChangeFeed {
         throw new Skipped(new Diagnostic(refused.get(), watch.mid8, null));
       }
       if (!fromStart) {
-        // the end of the ledger and the number of lines before it, so the watch knows the seq of the lines appended later (FR-014)
+        // the end of the ledger: the watch forwards what is appended after it
         LedgerEnd end = source.ledgerEnd(ref);
         watch.offset = end.offset();
         watch.invariant = end.invariant();
         watch.stamp = end.stamp();
-        watch.seq = end.lines();
       }
     } catch (SourceFault fault) {
       throw new Skipped(new Diagnostic(ledgerStageCode(fault.kind()), watch.mid8, null));
@@ -297,7 +294,6 @@ public final class ChangeFeed {
     }
     watch.offset = terminatedEnd(whole);
     watch.invariant = invariant;
-    watch.seq = whole.lines().size();
   }
 
   /** The byte offset just after the last terminated line of a window read from offset 0. */
@@ -449,9 +445,8 @@ public final class ChangeFeed {
       }
       watch.offset += line.byteLength();
       watch.invariant = line.rawLineSha256();
-      watch.seq++;
       if (read instanceof StoredLine.Stored stored) {
-        changes.add(new Change(watch.id, watch.seq, stored, new StreamCursor(watch.offset, watch.invariant)));
+        changes.add(new Change(watch.id, stored, new StreamCursor(watch.offset, watch.invariant)));
       }
     }
     watch.stamp = stamp;

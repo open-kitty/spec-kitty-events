@@ -4,7 +4,6 @@
     "body" : {
       "items" : [ {
         "conflicts" : [ ],
-        "lastSeq" : 1,
         "lastTransition" : {
           "actor" : "claude",
           "at" : "2026-09-01T10:01:00+00:00",
@@ -19,13 +18,13 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 1,
           "wpId" : "WP01"
         },
         "ledger" : "read",
         "mid8" : "01K00000",
         "missionId" : "01K00000000000000000000013",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : {
           "at" : "2026-09-01T10:12:00+00:00",
           "event" : "next",
@@ -38,10 +37,11 @@
           "planned" : 1
         },
         "streamCursor" : {
-          "invariant" : "1c291bf50a2fd21eaca440f809071a02a80edd1a88ca3b6ca4cceccf9f8e7082",
-          "offset" : 352
+          "invariant" : "8122328ceacb6a940ea1de897d5d12c1c9068e850b29a1471ddaef2f3471d2f8",
+          "offset" : 390
         },
         "transitionCount" : 1,
+        "unparseableLines" : null,
         "workPackages" : null,
         "wpTotal" : 1
       } ],
@@ -56,7 +56,6 @@
     "status" : 200,
     "body" : {
       "conflicts" : [ ],
-      "lastSeq" : 1,
       "lastTransition" : {
         "actor" : "claude",
         "at" : "2026-09-01T10:01:00+00:00",
@@ -71,13 +70,13 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 1,
         "wpId" : "WP01"
       },
       "ledger" : "read",
       "mid8" : "01K00000",
       "missionId" : "01K00000000000000000000013",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : {
         "at" : "2026-09-01T10:12:00+00:00",
         "event" : "next",
@@ -90,10 +89,11 @@
         "planned" : 1
       },
       "streamCursor" : {
-        "invariant" : "1c291bf50a2fd21eaca440f809071a02a80edd1a88ca3b6ca4cceccf9f8e7082",
-        "offset" : 352
+        "invariant" : "8122328ceacb6a940ea1de897d5d12c1c9068e850b29a1471ddaef2f3471d2f8",
+        "offset" : 390
       },
       "transitionCount" : 1,
+      "unparseableLines" : null,
       "workPackages" : [ {
         "anomalyCount" : 0,
         "conflicts" : [ ],
@@ -113,7 +113,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 1,
           "wpId" : "WP01"
         },
         "review" : null,
@@ -141,7 +140,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 1,
       "missionId" : "01K00000000000000000000013",
       "next" : null,
       "rows" : [ {
@@ -161,7 +159,7 @@
           "to_lane" : "planned",
           "wp_id" : "WP01"
         },
-        "seq" : 1
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -172,12 +170,10 @@
         "eventId" : "01K00000000000000000000013",
         "path" : null,
         "reason" : "duplicate_event_id_disagrees",
-        "seqs" : [ 2, 3 ],
         "stateHeld" : null,
         "value" : null,
         "wpId" : null
       } ],
-      "lastSeq" : 3,
       "missionId" : "01K00000000000000000000013",
       "next" : null,
       "rows" : [ {
@@ -207,63 +203,7 @@
             "step_id" : "specify"
           }
         },
-        "seq" : 1
-      }, {
-        "event_id" : "01K00000000000000000000013",
-        "row" : {
-          "at" : "2026-09-01T10:13:00+00:00",
-          "definition" : {
-            "definition_ref" : "evidence-review",
-            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
-          },
-          "event_type" : "NextStepIssued",
-          "mission_id" : "01K00000000000000000000013",
-          "payload" : {
-            "actor" : {
-              "actor_id" : "agent-1",
-              "actor_type" : "llm",
-              "display_name" : "Agent 1",
-              "model" : null,
-              "provider" : null,
-              "tool" : null
-            },
-            "agent_id" : "agent-1",
-            "event" : "next",
-            "from_step" : "specify",
-            "mission_slug" : null,
-            "run_id" : "01J0000000000000000000RUN1",
-            "step_id" : "plan"
-          }
-        },
-        "seq" : 2
-      }, {
-        "event_id" : "01K00000000000000000000013",
-        "row" : {
-          "at" : "2026-09-01T10:13:00+00:00",
-          "definition" : {
-            "definition_ref" : "evidence-review",
-            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
-          },
-          "event_type" : "NextStepIssued",
-          "mission_id" : "01K00000000000000000000013",
-          "payload" : {
-            "actor" : {
-              "actor_id" : "agent-1",
-              "actor_type" : "llm",
-              "display_name" : "Agent 1",
-              "model" : null,
-              "provider" : null,
-              "tool" : null
-            },
-            "agent_id" : "agent-1",
-            "event" : "next",
-            "from_step" : "specify",
-            "mission_slug" : null,
-            "run_id" : "01J0000000000000000000RUN1",
-            "step_id" : "review"
-          }
-        },
-        "seq" : 3
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -288,7 +228,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 1,
         "wpId" : "WP01"
       },
       "review" : null,

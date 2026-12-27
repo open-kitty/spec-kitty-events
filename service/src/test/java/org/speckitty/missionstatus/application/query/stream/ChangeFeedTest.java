@@ -315,7 +315,6 @@ class ChangeFeedTest {
         assertThat(signals).allSatisfy(signal -> assertThat(signal).isInstanceOf(StreamSignal.Forwarded.class));
         assertThat(StreamFx.eventIds(StreamFx.changes(signals))).containsExactly(Rows.id(4));
         assertThat(StreamFx.changes(signals).getFirst().cursor()).isEqualTo(StreamFx.cursorAfter(ledger, 5));
-        assertThat(StreamFx.changes(signals).getFirst().seq()).as("the blank line is counted").isEqualTo(5);
       }
     }
     assertThat(fx.handles.diagnostics()).isEmpty();
@@ -717,7 +716,7 @@ class ChangeFeedTest {
     fx.source.resetCalls();
 
     try (Subscription cold = unscoped(fx)) {
-      // each new watch starts at the ledger end, with the number of lines before it (the seq of later rows, FR-014): no window read and
+      // each new watch starts at the ledger end: no window read and
       // no whole read is materialised for it
       assertThat(fx.source.calls("readLedgerFrom")).as("a new watch starts at the ledger end, not at a materialised whole-ledger baseline").isZero();
       assertThat(fx.source.calls("readLedger")).as("no whole read of a work-package ledger at connect").isZero();

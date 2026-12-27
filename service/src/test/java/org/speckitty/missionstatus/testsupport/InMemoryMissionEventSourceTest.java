@@ -134,7 +134,7 @@ class InMemoryMissionEventSourceTest {
     assertThat(end.invariant()).isEqualTo(whole.lines().getLast().rawLineSha256());
     assertThat(end.stamp()).isEqualTo(source.stampLedger(ref));
     InMemoryMissionEventSource absent = source(null);
-    assertThat(absent.ledgerEnd(ref)).as("an absent ledger ends at zero with the digest of nothing").isEqualTo(new LedgerEnd(0, StreamCursor.start().invariant(), absent.stampLedger(ref), 0));
+    assertThat(absent.ledgerEnd(ref)).as("an absent ledger ends at zero with the digest of nothing").isEqualTo(new LedgerEnd(0, StreamCursor.start().invariant(), absent.stampLedger(ref)));
   }
 
   @Test

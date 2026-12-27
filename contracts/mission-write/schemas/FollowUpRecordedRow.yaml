@@ -41,7 +41,6 @@ properties:
         - commit_sha
         - mission_slug
         - recorded_by
-        - recorded_at
       properties:
         follow_up_type:
           description: The follow-up kind; it selects this form.
@@ -71,13 +70,6 @@ properties:
           x-source:
             path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
             symbol: 'rows.#432'
-        recorded_at:
-          description: When the follow-up was recorded, as Core wrote it.
-          type: string
-          minLength: 1
-          x-source:
-            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-            symbol: 'rows.#432'
       x-source:
         path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
         symbol: 'rows.#432'
@@ -90,7 +82,6 @@ properties:
         - pr_number
         - mission_slug
         - recorded_by
-        - recorded_at
       properties:
         follow_up_type:
           description: The follow-up kind; it selects this form.
@@ -116,13 +107,6 @@ properties:
             symbol: 'rows.#432'
         recorded_by:
           description: Who recorded the follow-up.
-          type: string
-          minLength: 1
-          x-source:
-            path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-            symbol: 'rows.#432'
-        recorded_at:
-          description: When the follow-up was recorded, as Core wrote it.
           type: string
           minLength: 1
           x-source:

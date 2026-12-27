@@ -4,12 +4,12 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * What the fold reports and never refuses (F2, F3, F12, F13): the reason, the {@code event_id} of the rows concerned, every {@code seq} of
- * the lines concerned (all the lines of a duplicate identity), and, where the reason has them, the work package ({@code wpId}, null when
+ * What the fold reports and never refuses (F2, F3, F12, F13): the reason, the {@code event_id} of the rows concerned (an anomaly names no
+ * line position, Q-4), and, where the reason has them, the work package ({@code wpId}, null when
  * the lines name several), the state held ({@code discontinuous}), and the dotted path and the value as written ({@code value_unknown}).
  * Each is reported once.
  */
-public record FoldAnomaly(Reason reason, String eventId, List<Long> seqs, String wpId, String stateHeld, String path, String value) {
+public record FoldAnomaly(Reason reason, String eventId, String wpId, String stateHeld, String path, String value) {
 
   /** {@code FoldAnomalyReason}: open in the contract (a reader shows a reason it does not know), each named by its wire value. */
   public enum Reason {
@@ -44,7 +44,5 @@ public record FoldAnomaly(Reason reason, String eventId, List<Long> seqs, String
   public FoldAnomaly {
     Objects.requireNonNull(reason, "reason");
     Objects.requireNonNull(eventId, "eventId");
-    seqs = List.copyOf(seqs);
-    if (seqs.isEmpty()) throw new IllegalArgumentException("an anomaly names the lines it is about");
   }
 }

@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Work-package history (FR-021): {@code GET /api/v1/missions/{missionId}/work-packages/{wpId}/history} ({@code getWorkPackageHistory}) and
  * {@code GET /api/v1/missions/{missionId}/work-packages/history} ({@code getWorkPackagesHistory}, every work package in one record order, or
- * those the repeatable {@code wpId} names). Each page is the stored rows as written plus their {@code seq}, in record order, with its
- * anomalies and the full-position cursor of the next page. A refusal leaves through the advice.
+ * those the repeatable {@code wpId} names). Each page is the stored records as written, in record order, with its
+ * anomalies and the event_id cursor of the next page. A refusal leaves through the advice.
  */
 @RestController
 class WorkPackageHistoryController {

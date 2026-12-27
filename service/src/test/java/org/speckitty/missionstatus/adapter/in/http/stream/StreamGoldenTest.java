@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
  * the log as it was when the stream connected. The test installs it as the ledger, opens a Mission-scoped stream (which starts at the end
  * of that log), replaces the ledger with {@code status.events.jsonl} and lets the feed poll once. A log that shrank or was rewritten sends
  * one {@code log-truncated} event (reason, the offset at detection, the reset cursor); a log that grew by lines with a blank line among
- * them sends a {@code row} event for each terminated non-blank line, the blank line counted in {@code seq} and never served (F0).
+ * them sends a {@code row} event for each terminated non-blank line; the blank line is never served (F0).
  */
 class StreamGoldenTest {
 
@@ -87,23 +87,21 @@ class StreamGoldenTest {
     assertThat(data.get("missionId").asString()).isEqualTo(scenario.missionId());
   }
 
-  /** F0: a blank line is no row and no fault; every terminated non-blank line after the start is one row event, with its line number. */
+  /** F0: a blank line is no row and no fault; every terminated non-blank line after the start is one row event. */
   private static void expectRowsPastTheBlankLine(StreamRig rig, Scenario scenario) {
     List<String> expected = new ArrayList<>();
     String[] lines = scenario.current().split("(?<=\n)");
-    long seq = scenario.before().split("(?<=\n)").length;
     for (String line : scenario.current().substring(scenario.before().length()).split("(?<=\n)")) {
-      seq++;
       if (!line.endsWith("\n") || line.strip().isEmpty()) continue;
-      expected.add(JSON.readTree(line).get("event_id").asString() + "#" + seq);
+      expected.add(JSON.readTree(line).get("event_id").asString());
     }
     assertThat(lines.length).isPositive();
     List<String> delivered = new ArrayList<>();
     for (SseClient.Event event : scenario.client().events(expected.size(), BOUND)) {
       JsonNode data = ValidatedEvents.valid(event).tree();
-      delivered.add(data.get("event_id").asString() + "#" + data.get("seq").asLong());
+      delivered.add(data.get("event_id").asString());
     }
-    assertThat(delivered).as("every terminated non-blank line, the blank one counted").isEqualTo(expected);
+    assertThat(delivered).as("every terminated non-blank line").isEqualTo(expected);
     assertThat(scenario.client().awaitEnd(java.time.Duration.ofMillis(200))).as("the stream stays open").isFalse();
     assertThat(rig.built.handles().diagnostics().stream().filter(d -> d.code() == DiagnosticCode.LEDGER_UNPARSEABLE)).isEmpty();
   }

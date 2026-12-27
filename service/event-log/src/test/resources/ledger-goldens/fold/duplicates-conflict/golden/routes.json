@@ -4,7 +4,6 @@
     "body" : {
       "items" : [ {
         "conflicts" : [ "01K00000000000000000000002" ],
-        "lastSeq" : 5,
         "lastTransition" : {
           "actor" : "claude",
           "at" : "2026-09-01T10:04:00+00:00",
@@ -19,13 +18,13 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 3,
           "wpId" : "WP02"
         },
         "ledger" : "read",
         "mid8" : "01K00000",
         "missionId" : "01K00000000000000000000005",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : null,
         "missionPositionConflicts" : [ ],
         "stateCounts" : {
@@ -33,15 +32,15 @@
           "planned" : 1
         },
         "streamCursor" : {
-          "invariant" : "8a60416ff98dbce034d2e1b9b704b7f8013eb6d85fc87e17ce25c016d86d510d",
-          "offset" : 1776
+          "invariant" : "c121abb007a6aab45196aad3ea233f370b1f5d7630246a08568f3063febc0e69",
+          "offset" : 1966
         },
         "transitionCount" : 4,
+        "unparseableLines" : null,
         "workPackages" : null,
         "wpTotal" : 2
       }, {
         "conflicts" : [ "01K00000000000000000000002" ],
-        "lastSeq" : 5,
         "lastTransition" : {
           "actor" : "claude",
           "at" : "2026-09-01T10:04:00+00:00",
@@ -56,13 +55,13 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 5,
           "wpId" : "WP02"
         },
         "ledger" : "read",
         "mid8" : "01K00000",
         "missionId" : "01K00000000000000000000004",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : null,
         "missionPositionConflicts" : [ ],
         "stateCounts" : {
@@ -70,10 +69,11 @@
           "planned" : 1
         },
         "streamCursor" : {
-          "invariant" : "4d945d31af48e982a26980457697998f8157b78b24d88dd3b88d53a00fa5c260",
-          "offset" : 1776
+          "invariant" : "0763ed2313e81874453858267da80d9ce8aadeca808c6fc8dcd66830ae198a74",
+          "offset" : 1966
         },
         "transitionCount" : 4,
+        "unparseableLines" : null,
         "workPackages" : null,
         "wpTotal" : 2
       } ],
@@ -88,7 +88,6 @@
     "status" : 200,
     "body" : {
       "conflicts" : [ "01K00000000000000000000002" ],
-      "lastSeq" : 5,
       "lastTransition" : {
         "actor" : "claude",
         "at" : "2026-09-01T10:04:00+00:00",
@@ -103,13 +102,13 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 5,
         "wpId" : "WP02"
       },
       "ledger" : "read",
       "mid8" : "01K00000",
       "missionId" : "01K00000000000000000000004",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : null,
       "missionPositionConflicts" : [ ],
       "stateCounts" : {
@@ -117,10 +116,11 @@
         "planned" : 1
       },
       "streamCursor" : {
-        "invariant" : "4d945d31af48e982a26980457697998f8157b78b24d88dd3b88d53a00fa5c260",
-        "offset" : 1776
+        "invariant" : "0763ed2313e81874453858267da80d9ce8aadeca808c6fc8dcd66830ae198a74",
+        "offset" : 1966
       },
       "transitionCount" : 4,
+      "unparseableLines" : null,
       "workPackages" : [ {
         "anomalyCount" : 1,
         "conflicts" : [ "01K00000000000000000000002" ],
@@ -140,7 +140,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 4,
           "wpId" : "WP01"
         },
         "review" : null,
@@ -179,7 +178,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 5,
           "wpId" : "WP02"
         },
         "review" : null,
@@ -210,12 +208,10 @@
         "eventId" : "01K00000000000000000000002",
         "path" : null,
         "reason" : "duplicate_event_id_disagrees",
-        "seqs" : [ 2, 3 ],
         "stateHeld" : null,
         "value" : null,
         "wpId" : "WP01"
       } ],
-      "lastSeq" : 5,
       "missionId" : "01K00000000000000000000004",
       "next" : null,
       "rows" : [ {
@@ -235,43 +231,7 @@
           "to_lane" : "planned",
           "wp_id" : "WP01"
         },
-        "seq" : 1
-      }, {
-        "event_id" : "01K00000000000000000000002",
-        "row" : {
-          "actor" : "claude",
-          "at" : "2026-09-01T10:02:00+00:00",
-          "definition" : {
-            "definition_ref" : "kitty-specs/fixture/mission-type/",
-            "lifecycle_id" : "fixture-lanes",
-            "revision" : "sha256:0f1e"
-          },
-          "force" : false,
-          "from_lane" : "planned",
-          "kind" : "transition",
-          "mission_id" : "01K00000000000000000000004",
-          "to_lane" : "claimed",
-          "wp_id" : "WP01"
-        },
-        "seq" : 2
-      }, {
-        "event_id" : "01K00000000000000000000002",
-        "row" : {
-          "actor" : "claude",
-          "at" : "2026-09-01T10:02:00+00:00",
-          "definition" : {
-            "definition_ref" : "kitty-specs/fixture/mission-type/",
-            "lifecycle_id" : "fixture-lanes",
-            "revision" : "sha256:0f1e"
-          },
-          "force" : false,
-          "from_lane" : "planned",
-          "kind" : "transition",
-          "mission_id" : "01K00000000000000000000004",
-          "to_lane" : "in_progress",
-          "wp_id" : "WP01"
-        },
-        "seq" : 3
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "01K00000000000000000000003",
         "row" : {
@@ -289,7 +249,7 @@
           "to_lane" : "done",
           "wp_id" : "WP01"
         },
-        "seq" : 4
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "01K00000000000000000000004",
         "row" : {
@@ -307,7 +267,7 @@
           "to_lane" : "planned",
           "wp_id" : "WP02"
         },
-        "seq" : 5
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -315,7 +275,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 0,
       "missionId" : "01K00000000000000000000004",
       "next" : null,
       "rows" : [ ]
@@ -342,7 +301,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 4,
         "wpId" : "WP01"
       },
       "review" : null,
@@ -385,7 +343,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 5,
         "wpId" : "WP02"
       },
       "review" : null,
@@ -411,7 +368,6 @@
     "status" : 200,
     "body" : {
       "conflicts" : [ "01K00000000000000000000002" ],
-      "lastSeq" : 5,
       "lastTransition" : {
         "actor" : "claude",
         "at" : "2026-09-01T10:04:00+00:00",
@@ -426,13 +382,13 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 3,
         "wpId" : "WP02"
       },
       "ledger" : "read",
       "mid8" : "01K00000",
       "missionId" : "01K00000000000000000000005",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : null,
       "missionPositionConflicts" : [ ],
       "stateCounts" : {
@@ -440,10 +396,11 @@
         "planned" : 1
       },
       "streamCursor" : {
-        "invariant" : "8a60416ff98dbce034d2e1b9b704b7f8013eb6d85fc87e17ce25c016d86d510d",
-        "offset" : 1776
+        "invariant" : "c121abb007a6aab45196aad3ea233f370b1f5d7630246a08568f3063febc0e69",
+        "offset" : 1966
       },
       "transitionCount" : 4,
+      "unparseableLines" : null,
       "workPackages" : [ {
         "anomalyCount" : 1,
         "conflicts" : [ "01K00000000000000000000002" ],
@@ -463,7 +420,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 1,
           "wpId" : "WP01"
         },
         "review" : null,
@@ -502,7 +458,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 3,
           "wpId" : "WP02"
         },
         "review" : null,
@@ -533,12 +488,10 @@
         "eventId" : "01K00000000000000000000002",
         "path" : null,
         "reason" : "duplicate_event_id_disagrees",
-        "seqs" : [ 2, 5 ],
         "stateHeld" : null,
         "value" : null,
         "wpId" : "WP01"
       } ],
-      "lastSeq" : 5,
       "missionId" : "01K00000000000000000000005",
       "next" : null,
       "rows" : [ {
@@ -558,43 +511,7 @@
           "to_lane" : "planned",
           "wp_id" : "WP01"
         },
-        "seq" : 4
-      }, {
-        "event_id" : "01K00000000000000000000002",
-        "row" : {
-          "actor" : "claude",
-          "at" : "2026-09-01T10:02:00+00:00",
-          "definition" : {
-            "definition_ref" : "kitty-specs/fixture/mission-type/",
-            "lifecycle_id" : "fixture-lanes",
-            "revision" : "sha256:0f1e"
-          },
-          "force" : false,
-          "from_lane" : "planned",
-          "kind" : "transition",
-          "mission_id" : "01K00000000000000000000005",
-          "to_lane" : "in_progress",
-          "wp_id" : "WP01"
-        },
-        "seq" : 2
-      }, {
-        "event_id" : "01K00000000000000000000002",
-        "row" : {
-          "actor" : "claude",
-          "at" : "2026-09-01T10:02:00+00:00",
-          "definition" : {
-            "definition_ref" : "kitty-specs/fixture/mission-type/",
-            "lifecycle_id" : "fixture-lanes",
-            "revision" : "sha256:0f1e"
-          },
-          "force" : false,
-          "from_lane" : "planned",
-          "kind" : "transition",
-          "mission_id" : "01K00000000000000000000005",
-          "to_lane" : "claimed",
-          "wp_id" : "WP01"
-        },
-        "seq" : 5
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "01K00000000000000000000003",
         "row" : {
@@ -612,7 +529,7 @@
           "to_lane" : "done",
           "wp_id" : "WP01"
         },
-        "seq" : 1
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "01K00000000000000000000004",
         "row" : {
@@ -630,7 +547,7 @@
           "to_lane" : "planned",
           "wp_id" : "WP02"
         },
-        "seq" : 3
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -638,7 +555,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 0,
       "missionId" : "01K00000000000000000000005",
       "next" : null,
       "rows" : [ ]
@@ -665,7 +581,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 1,
         "wpId" : "WP01"
       },
       "review" : null,
@@ -708,7 +623,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 3,
         "wpId" : "WP02"
       },
       "review" : null,

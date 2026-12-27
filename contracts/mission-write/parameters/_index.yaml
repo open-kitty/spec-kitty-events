@@ -1,4 +1,5 @@
 files:
   - IdempotencyKey.yaml
   - MissionId.yaml
+  - SentAt.yaml
   - WriteProtocolVersion.yaml

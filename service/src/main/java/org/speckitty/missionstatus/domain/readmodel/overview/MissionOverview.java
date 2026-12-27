@@ -12,7 +12,8 @@ import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 /**
  * One Mission overview (F14, FR-013): the Mission's id, whether each of its ledgers was read, the one fold of its work-package ledger
  * ({@code ledgerFold}, null unless {@code ledger} is {@link LedgerState#READ}) with the change-feed position of its end, and the position
- * and conflicting identities of its own ledger (null unless {@code missionLedger} is {@link MissionLedgerState#READ}). Nothing in it is
+ * and conflicting identities of its own ledger (null unless {@code missionLedger} is {@link MissionLedgerState#READ}), and, for a ledger
+ * that is unparseable, how many unparseable lines it holds (F0, Q-4: a read reports their count, never their position). Nothing in it is
  * judged and nothing comes from {@code meta.json}.
  */
 public record MissionOverview(
@@ -22,7 +23,9 @@ public record MissionOverview(
     StreamCursor streamCursor,
     MissionLedgerState missionLedger,
     MissionPosition missionPosition,
-    List<String> missionPositionConflicts) {
+    List<String> missionPositionConflicts,
+    Long unparseableLines,
+    Long missionLedgerUnparseableLines) {
 
   public MissionOverview {
     Objects.requireNonNull(missionId, "missionId");
@@ -35,7 +38,17 @@ public record MissionOverview(
         || (missionLedger != MissionLedgerState.READ && missionPosition != null)) {
       throw new IllegalArgumentException("the Mission ledger's members are served exactly when it was read");
     }
+    if ((ledger != LedgerState.UNPARSEABLE && unparseableLines != null)
+        || (missionLedger != MissionLedgerState.UNPARSEABLE && missionLedgerUnparseableLines != null)) {
+      throw new IllegalArgumentException("a count of unparseable lines is served for an unparseable ledger only");
+    }
     missionPositionConflicts = missionPositionConflicts == null ? null : List.copyOf(missionPositionConflicts);
+  }
+
+  /** An overview without the counts of unparseable lines (none of its ledgers is unparseable, or they were not counted). */
+  public MissionOverview(MissionId missionId, LedgerState ledger, FoldedLedger ledgerFold, StreamCursor streamCursor, MissionLedgerState missionLedger,
+      MissionPosition missionPosition, List<String> missionPositionConflicts) {
+    this(missionId, ledger, ledgerFold, streamCursor, missionLedger, missionPosition, missionPositionConflicts, null, null);
   }
 
   public String mid8() {

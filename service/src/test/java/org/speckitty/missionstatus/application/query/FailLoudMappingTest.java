@@ -169,7 +169,7 @@ class FailLoudMappingTest {
     Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.ofBytes("alpha", Rows.ALPHA_ID, ledger)));
 
     assertThat(find(fx, "alpha").ledger()).isEqualTo(LedgerState.UNPARSEABLE);
-    // the line is numbered: the fold names the seq of the line it cannot read, a line of bytes that are no UTF-8 included
+    // the line is numbered: the diagnostic names the line number it cannot read (internal, never served), a line of bytes that are no UTF-8 included
     assertThat(fx.handles.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_ALPHA, 2));
   }
 

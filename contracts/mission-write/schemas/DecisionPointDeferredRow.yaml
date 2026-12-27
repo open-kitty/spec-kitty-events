@@ -39,7 +39,6 @@ properties:
     - mission_type
     - rationale
     - state_entered_at
-    - recorded_at
     - deferred_by
     properties:
       decision_point_id:
@@ -88,13 +87,6 @@ properties:
           symbol: rows.#436
       state_entered_at:
         description: When the decision point entered the state this row records, as Core wrote it.
-        type: string
-        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\s\S])
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-      recorded_at:
-        description: When Core recorded the row, as it wrote it.
         type: string
         pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\s\S])
         x-source:

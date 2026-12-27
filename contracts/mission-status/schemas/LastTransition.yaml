@@ -1,7 +1,7 @@
 title: LastTransition
 description: >-
   F4: an applied transition, its members as the row wrote them: the work package, the stored event_id,
-  the seq of its first line, at (the occurrence time the writer asserts), the full actor, force, reason,
+  at (the occurrence time the writer asserts), the full actor, force, reason,
   reasonSource (the row's reason_source), reviewRef, executionMode, the definition it was made under,
   and authority when the row carries one (absent otherwise). Null where no transition applied. Closed.
 type:
@@ -11,7 +11,6 @@ additionalProperties: false
 required:
   - wpId
   - eventId
-  - seq
   - at
   - actor
   - force
@@ -33,14 +32,6 @@ properties:
       symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/EventId.yaml
     description: The transition's event_id.
-  seq:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
-    type: integer
-    minimum: 1
-    maximum: 9007199254740991
-    description: The seq of the transition's first line.
   at:
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json

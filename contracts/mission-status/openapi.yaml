@@ -5,7 +5,7 @@ info:
   summary: Read-only records of the Missions of one project.
   description: >-
     The contract of the Mission Status read API (Events 13): the rows of each Mission's two ledgers,
-    served as stored and unredacted in record order (event_id, then seq), and the factual projections one
+    served as stored and unredacted in record order (event_id), and the factual projections one
     fold gives of them (F0 to F14: what the record holds for each work package, and the Mission's
     aggregates). It serves projections, not judgement: no lifecycle status, readiness, legality, approval
     bound, window or next action; interpreting the records is Core's. Ledgers hold host and developer

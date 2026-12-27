@@ -68,13 +68,14 @@ final class ReadBodies {
     body.put("wpTotal", fold == null ? null : fold.wpTotal());
     body.put("transitionCount", fold == null ? null : fold.transitionCount());
     body.put("lastTransition", fold == null ? null : lastTransition(fold.lastTransition()));
-    body.put("lastSeq", fold == null ? null : fold.lastSeq());
+    body.put("unparseableLines", overview.unparseableLines());
     body.put("streamCursor", cursor(overview.streamCursor()));
     body.put("conflicts", fold == null ? null : fold.conflicts());
     body.put("workPackages", fold == null || !withWorkPackages ? null : fold.workPackages().stream().map(ReadBodies::workPackage).toList());
     body.put("missionLedger", overview.missionLedger().wire());
     body.put("missionPosition", position(overview.missionPosition()));
     body.put("missionPositionConflicts", overview.missionPositionConflicts());
+    body.put("missionLedgerUnparseableLines", overview.missionLedgerUnparseableLines());
     return body;
   }
 
@@ -103,7 +104,6 @@ final class ReadBodies {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("wpId", last.wpId());
     body.put("eventId", last.eventId());
-    body.put("seq", last.seq());
     body.put("at", last.at());
     body.put("actor", last.actor());
     body.put("force", last.force());
@@ -121,7 +121,6 @@ final class ReadBodies {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("value", result.value());
     body.put("eventId", result.eventId());
-    body.put("seq", result.seq());
     body.put("at", result.at());
     return body;
   }
@@ -151,21 +150,20 @@ final class ReadBodies {
     body.put("missionId", missionId);
     List<Map<String, Object>> rows = new ArrayList<>();
     for (HistoryItem item : page.items()) {
-      rows.add(stored(item.seq(), item.stored()));
+      rows.add(stored(item.stored()));
     }
     body.put("rows", rows);
-    body.put("lastSeq", page.lastSeq());
     body.put("anomalies", page.anomalies().stream().map(ReadBodies::anomaly).toList());
     body.put("next", page.next());
     return body;
   }
 
-  /** A history item (FR-021): the stored row as written plus its {@code seq}, with no further wrapper. */
-  static Map<String, Object> stored(long seq, StoredLine.Stored stored) {
+  /** A history item (FR-021): the stored row exactly as written, with no further wrapper. */
+  static Map<String, Object> stored(StoredLine.Stored stored) {
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("seq", seq);
     body.put("event_id", stored.eventId());
     if (stored.idempotencyKey() != null) body.put("idempotency_key", stored.idempotencyKey());
+    body.put("sent_at", stored.sentAt());
     body.put("row", stored.row());
     return body;
   }
@@ -174,7 +172,6 @@ final class ReadBodies {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("reason", anomaly.reason().wire());
     body.put("eventId", anomaly.eventId());
-    body.put("seqs", anomaly.seqs());
     body.put("wpId", anomaly.wpId());
     body.put("stateHeld", anomaly.stateHeld());
     body.put("path", anomaly.path());
@@ -182,9 +179,9 @@ final class ReadBodies {
     return body;
   }
 
-  /** {@code RowEvent} (FR-014): the stored row as written, with the Mission and the line's {@code seq}. */
+  /** {@code RowEvent} (FR-014): the stored row as written, with the Mission. */
   static Map<String, Object> rowEvent(Change change) {
-    Map<String, Object> body = stored(change.seq(), change.stored());
+    Map<String, Object> body = stored(change.stored());
     body.put("missionId", change.missionId().value());
     return body;
   }

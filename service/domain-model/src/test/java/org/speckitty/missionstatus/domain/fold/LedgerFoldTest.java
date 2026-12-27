@@ -20,8 +20,8 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
  * The one fold's rules (FR-010, F0 to F14), each pinned by a ledger whose expected projection follows from the rule as the spec states it.
- * Where a rule claims independence of line order (FR-010, FR-016, SC-011), every order of the lines is folded and the projections compared,
- * the {@code seq} members aside: a {@code seq} is the position of its line, so it is the one thing a reordering changes.
+ * Where a rule claims independence of line order (FR-010, FR-016, SC-011), every order of the lines is folded and the whole folded ledgers
+ * compared: no member of them names a line position (Q-4), so every order gives an equal result.
  */
 class LedgerFoldTest {
 
@@ -39,11 +39,11 @@ class LedgerFoldTest {
   }
 
   @Test
-  void f2JcsEqualDuplicatesFoldOnceAndAreAllServed() {
+  void f2JcsEqualDuplicatesFoldOnceAndAreOneRecord() {
     StoredLine claim = line(id(1), transition("WP01", null, "claimed"));
     // the same row written by hand with its members in another order: JCS-equal, so one row
     StoredLine again = Rows.raw("{\"row\":" + new String(org.speckitty.missionstatus.domain.wire.WireValues.jcs(transition("WP01", null, "claimed")),
-        java.nio.charset.StandardCharsets.UTF_8) + ",\"event_id\":\"" + id(1) + "\"}");
+        java.nio.charset.StandardCharsets.UTF_8) + ",\"sent_at\":\"" + Rows.SENT_AT + "\",\"event_id\":\"" + id(1) + "\"}");
     StoredLine start = line(id(2), with(transition("WP01", "claimed", "in_progress"), "force", true));
     for (List<StoredLine> order : permutations(List.of(claim, again, start))) {
       FoldedLedger ledger = fold(order);
@@ -52,17 +52,17 @@ class LedgerFoldTest {
       assertThat(wp.forceCount()).isEqualTo(1);
       assertThat(ledger.transitionCount()).isEqualTo(2);
       assertThat(ledger.anomalies()).isEmpty();
-      assertThat(ledger.items()).hasSize(3).extracting(HistoryItem::eventId).containsExactly(id(1), id(1), id(2));
+      assertThat(ledger.items()).as("JCS-equal duplicates are one record").extracting(HistoryItem::eventId).containsExactly(id(1), id(2));
     }
   }
 
   @Test
-  void f2AConflictingIdentityFoldsNoLineIsReportedWithEverySeqAndMarkedWhateverTheOrder() {
+  void f2AConflictingIdentityFoldsNoLineIsServedAsNoRecordIsReportedAndMarkedWhateverTheOrder() {
     StoredLine claim = line(id(1), transition("WP01", null, "claimed"));
     StoredLine start = line(id(2), transition("WP01", "claimed", "in_progress"));
     StoredLine other = line(id(2), transition("WP01", "claimed", "blocked"));
     StoredLine review = line(id(3), transition("WP01", "in_progress", "for_review"));
-    Map<String, Object> first = null;
+    FoldedLedger first = null;
     for (List<StoredLine> order : permutations(List.of(claim, start, other, review))) {
       FoldedLedger ledger = fold(order);
       WorkPackageProjection wp = ledger.workPackage("WP01").orElseThrow();
@@ -73,13 +73,12 @@ class LedgerFoldTest {
       FoldAnomaly conflict = ledger.anomalies().get(0);
       assertThat(conflict.reason()).isEqualTo(FoldAnomaly.Reason.DUPLICATE_EVENT_ID_DISAGREES);
       assertThat(conflict.eventId()).isEqualTo(id(2));
-      assertThat(conflict.seqs()).hasSize(2);
+      assertThat(ledger.items()).as("a conflicting identity is no record").extracting(HistoryItem::eventId).containsExactly(id(1), id(3));
       assertThat(ledger.anomalies().get(1).reason()).isEqualTo(FoldAnomaly.Reason.DISCONTINUOUS);
       assertThat(ledger.anomalies().get(1).stateHeld()).isEqualTo("claimed");
       assertThat(ledger.transitionCount()).isEqualTo(3);
-      Map<String, Object> projection = withoutSeq(ledger);
-      if (first == null) first = projection;
-      assertThat(projection).isEqualTo(first);
+      if (first == null) first = ledger;
+      assertThat(ledger).as("FR-010: an equal fold for every order").isEqualTo(first);
     }
   }
 
@@ -90,7 +89,7 @@ class LedgerFoldTest {
     assertThat(ledger.anomalies()).singleElement().satisfies(anomaly -> {
       assertThat(anomaly.reason()).isEqualTo(FoldAnomaly.Reason.DISCONTINUOUS);
       assertThat(anomaly.stateHeld()).isEqualTo("claimed");
-      assertThat(anomaly.seqs()).containsExactly(2L);
+      assertThat(anomaly.eventId()).isEqualTo(id(2));
     });
     assertThat(ledger.lastTransition().eventId()).isEqualTo(id(1));
   }
@@ -115,7 +114,6 @@ class LedgerFoldTest {
     // a later transition without a review_result never clears it
     assertThat(wp.reviewResult().value()).isEqualTo(verdict);
     assertThat(wp.reviewResult().eventId()).isEqualTo(id(2));
-    assertThat(wp.reviewResult().seq()).isEqualTo(2L);
     LastTransition last = wp.lastTransition();
     assertThat(last.reason()).isEqualTo("superseded");
     assertThat(last.reasonSource()).isEqualTo("operator");
@@ -233,16 +231,16 @@ class LedgerFoldTest {
     assertThat(ledger.wpTotal()).isEqualTo(3);
     assertThat(ledger.transitionCount()).isEqualTo(3);
     assertThat(ledger.lastTransition().eventId()).isEqualTo(id(3));
-    assertThat(ledger.lastSeq()).isEqualTo(5);
     assertThat(ledger.workPackages()).extracting(WorkPackageProjection::wpId).containsExactly("WP01", "WP02", "WP03");
   }
 
   @Test
-  void f0TheFirstUnparseableLineInFileOrderMakesTheLedgerUnparseableAsAResult() {
+  void f0UnparseableLinesMakeTheLedgerUnparseableAsAResultThatCountsThem() {
     List<StoredLine> lines = new ArrayList<>(List.of(line(id(1), transition("WP01", null, "claimed"))));
-    lines.add(Rows.raw("{\"event_id\":\"" + id(2) + "\",\"row\":{\"kind\":\"lane\",\"wp_id\":\"WP01\"}}"));
+    lines.add(Rows.raw("{\"event_id\":\"" + id(2) + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"kind\":\"lane\",\"wp_id\":\"WP01\"}}"));
     lines.add(Rows.raw("not json"));
-    assertThat(LedgerFold.workPackages(lines)).isEqualTo(new LedgerFold.Unparseable(2, "a stored row of no known kind"));
+    // a read reports how many (Q-4); the first line and its reason are for the operator's log
+    assertThat(LedgerFold.workPackages(lines)).isEqualTo(new LedgerFold.Unparseable(2, 2, "a stored row of no known kind"));
     // a flat row of an earlier release, a stored Mission-level row, a transition without a definition: each unparseable
     Map<String, Object> noDefinition = transition("WP01", null, "claimed");
     noDefinition.remove("definition");
@@ -274,7 +272,7 @@ class LedgerFoldTest {
     Map<String, Object> foreign = new LinkedHashMap<>(first);
     foreign.put("mission_id", "01J0000000000000000000MSN2");
     // a row of another Mission outranks an unparseable line
-    assertThat(LedgerFold.mission(List.of(Rows.raw("[]"), line(id(3), foreign)), Rows.MISSION)).isEqualTo(new LedgerFold.OtherMission(2));
+    assertThat(LedgerFold.mission(List.of(Rows.raw("[]"), line(id(3), foreign)), Rows.MISSION)).isEqualTo(new LedgerFold.OtherMission());
     assertThat(LedgerFold.mission(List.of(Rows.raw("[]")), Rows.MISSION)).isInstanceOf(LedgerFold.Unparseable.class);
   }
 
@@ -292,17 +290,4 @@ class LedgerFoldTest {
     return row;
   }
 
-  /** The projections and aggregates with every {@code seq} member masked: what must not depend on the lines' order. */
-  private static Map<String, Object> withoutSeq(FoldedLedger ledger) {
-    Map<String, Object> out = new LinkedHashMap<>();
-    for (WorkPackageProjection wp : ledger.workPackages()) {
-      out.put(wp.wpId(), List.of(String.valueOf(wp.state()), wp.slots(), wp.subtasks(), String.valueOf(wp.review()), wp.forceCount(), wp.factCount(),
-          wp.anomalyCount(), wp.conflicts(), wp.lastTransition() == null ? "none" : wp.lastTransition().eventId()));
-    }
-    out.put("stateCounts", ledger.stateCounts());
-    out.put("transitionCount", ledger.transitionCount());
-    out.put("conflicts", ledger.conflicts());
-    out.put("anomalies", ledger.anomalies().stream().map(a -> a.reason() + ":" + a.eventId() + ":" + a.seqs().size()).toList());
-    return out;
-  }
 }

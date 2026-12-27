@@ -92,7 +92,7 @@ class ProjectionCacheTest {
 
     assertThat(cache.lookup(ref, first)).isEmpty();
     LedgerFold.Read folded = (LedgerFold.Read) cache.fold(lines);
-    ProjectionCache.Entry stored = cache.put(ref, first, new ProjectionCache.Entry(LedgerState.READ, folded.ledger(), ProjectionCache.cursorOf(lines)));
+    ProjectionCache.Entry stored = cache.put(ref, first, new ProjectionCache.Entry(LedgerState.READ, folded.ledger(), ProjectionCache.cursorOf(lines), null));
 
     assertThat(cache.lookup(ref, first)).contains(stored);
     assertThat(cache.lookup(ref, LedgerStamp.of(1, 2))).as("a changed stamp is a miss").isEmpty();
@@ -119,14 +119,14 @@ class ProjectionCacheTest {
   @Test
   void anEntryKeepsAFoldExactlyForAReadLedger() {
     LedgerFold.Read empty = (LedgerFold.Read) LedgerFold.workPackages(List.of());
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.READ, null, null))
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.READ, null, null, null))
         .isInstanceOf(IllegalArgumentException.class);
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.UNPARSEABLE, empty.ledger(), StreamCursor.start()))
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.UNPARSEABLE, empty.ledger(), StreamCursor.start(), 1L))
         .isInstanceOf(IllegalArgumentException.class);
     ProjectionCache cache = new ProjectionCache();
     MissionRef ref = new MissionRef("m");
     LedgerStamp stamp = LedgerStamp.of(1, 1);
-    cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.UNPARSEABLE, null, null));
+    cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.UNPARSEABLE, null, null, 1L));
     assertThat(cache.lookup(ref, stamp)).map(ProjectionCache.Entry::ledger).contains(LedgerState.UNPARSEABLE);
     assertThat(cache.lookup(ref, LedgerStamp.of(1, 2))).as("a changed stamp has no verdict").isEmpty();
     cache.retainOnly(Set.of());
@@ -137,12 +137,12 @@ class ProjectionCacheTest {
   void aMissionLedgerFoldIsKeptExactlyForALedgerThatWasReadAndIsNoOtherMissions() {
     LedgerFold.MissionLedger folded = ((LedgerFold.MissionRead) LedgerFold.mission(List.of(), Rows.ALPHA_ID)).ledger();
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.READ, null, false))
+            () -> new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.READ, null, false, null))
         .as("a read ledger without its fold").isInstanceOf(IllegalArgumentException.class);
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.READ, folded, true))
+            () -> new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.READ, folded, true, null))
         .as("a fold of a ledger that holds another Mission's row").isInstanceOf(IllegalArgumentException.class);
-    assertThat(new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.UNPARSEABLE, null, false).ledger())
+    assertThat(new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.UNPARSEABLE, null, false, 2L).ledger())
         .isNull();
   }
 }
