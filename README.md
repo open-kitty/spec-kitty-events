@@ -53,7 +53,8 @@ Two services under [`service/`](service/README.md) implement the contracts. Both
 `127.0.0.1` and answer to no other address), take a bearer token on every route, and are started by Core's launcher
 with one command line and one launcher contract
 ([`contracts/service-launch/LAUNCHER.md`](contracts/service-launch/LAUNCHER.md)). Both keep to the record: they
-judge no lifecycle, legality or readiness; that is Core's.
+judge no lifecycle, legality or readiness. Charter defines which moves are allowed and who may make them, and Core
+executes those definitions and evaluates the guards they declare (spec C-008 of Mission `events-13-full-cut-01MASNQX`).
 
 - **Write: `command-cli`** ([`service/command-cli/README.md`](service/command-cli/README.md)) validates each request
   against `mission-write`, mints every row's `event_id` and appends the rows as JCS lines to the Mission's ledgers in

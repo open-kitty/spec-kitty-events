@@ -24,7 +24,7 @@ they are its only implementation ([ADR-0011](../../adr/0011-events-becomes-java-
   mints every `event_id` and appends JCS lines under the ledger's own lock
   ([`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md),
   [write-service protocol](./write-service-protocol.md)). It checks the record only (form and continuity) and runs
-  no lane machine, guard, claim rule or dependency gate: Core decides legality (#380).
+  no lane machine, guard, claim rule or dependency gate (#380). Charter defines which moves are allowed and who may make them, and Core executes those definitions and evaluates the guards they declare (spec C-008).
 - **The read service** (`mission-status-api`) serves the stored lines and the factual projections of
   [`contracts/mission-status`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-status)
   ([`service/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md)).
