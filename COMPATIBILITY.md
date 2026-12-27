@@ -132,6 +132,15 @@ the three published wheels.
   form is an integer literal beyond the I-JSON range, which the reader refuses, so accepting it would store a line
   that made every later read and write of the Mission's ledger answer `409`; the reader stays strict I-JSON
   (Operator ruling Q-23, "Refuse at write"; ADR-0012 D-1).
+- **An `event_id` is a ULID within 128 bits.** `event_id`, `expectedPreviousEventId`, the stream cursor and the
+  CloudEvents `id` take the form `^[0-7][0-9A-HJKMNP-TV-Z]{25}$`; a cursor above it is `400 invalid_stream_cursor`,
+  and a stored line whose id is above it is unparseable (`409`). *Why:* the service mints ids above the ledger's
+  greatest; an id beyond the ULID range would sort above every id it can mint and freeze the Mission's order
+  (squad review of #443).
+- **One unreadable Mission folder no longer fails the listing.** The listing serves it with `ledger: unreadable` and
+  a `mission_dir_unreadable` or `ledger_unreadable` diagnostic, and serves the other Missions; a storage directory
+  that cannot be listed still answers `500` (#384, Operator ruling Q-19). *Why:* one fault must not hide every
+  other Mission.
 - **Host values are accepted and served as sent: nothing is redacted.** The read service's redaction and its
   `leak-patterns.json` are removed, and an actor's `profile_source` is no longer checked against `profile` or a
   closed list. *Why:* the Architect's appendix ruling "host values": Events records and serves what it is given,
