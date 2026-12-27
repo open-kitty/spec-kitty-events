@@ -19,7 +19,11 @@ description: >-
   below 1e21, which JCS writes as such an integer, so its stored line could not be read back), does not validate against the request's schema (a member a closed form does
   not declare included, event_id and idempotency_key in a row among them), names another Mission than the
   path, has an at the calendar does not have, or the path's missionId or the Idempotency-Key header is not of
-  its form; instance names a batch unit (#/units/<index>) or a Mission-level row (#/rows/<index>).
+  its form, or one of its rows would be stored as a ledger line the ledger's reader does not read (the service
+  reads every line it would append back by that reader first; a stored row carries the row one level deeper than
+  a standalone annotation or fact body, or a transition unit's annotation, does, so such a body nested to the
+  reader's limit of 500 levels is refused here); instance names a batch unit (#/units/<index>) or a Mission-level
+  row (#/rows/<index>).
   PROTOCOL_VERSION_UNSUPPORTED (400): the Spec-Kitty-Write-Protocol header is missing or names a major the
   service does not speak. WRITE_TOKEN_INVALID (401): the bearer token is missing or wrong. REQUEST_REFUSED
   (403): the Host, Origin or Sec-Fetch-Site guard refused the request. REQUEST_TOO_LARGE (413): the body
