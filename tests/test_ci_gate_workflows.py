@@ -14,6 +14,7 @@ so they pin what the runner executes, not a copy of it.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -153,39 +154,47 @@ def test_single_job_gates_are_pausable_on_prs_only() -> None:
     assert condition == f"github.event_name != 'pull_request' || {PAUSE_GUARD}"
 
 
-def test_acceptance_runs_the_scenario_contract_and_the_scenarios_before_pytest() -> None:
-    """#197: the required, ungated, JDK-free check runs both, whatever ci.yml's label gate does."""
+def test_acceptance_runs_the_scenario_contract_and_the_jvm_scenarios() -> None:
+    """#197, #436 (WP05): the required, ungated check runs the scenario contract and every Gradle
+    project's `scenarios` task, which fails when the scenarios that ran differ in count or set from
+    what the @jvm tags select, so the check cannot pass running nothing. It builds no package."""
     job = _load(ACCEPTANCE)["jobs"]["acceptance"]
     names = [s.get("name") for s in job["steps"]]
     contract = _step(ACCEPTANCE, "acceptance", "Check the scenario contract")
-    scenarios = _step(ACCEPTANCE, "acceptance", "Run the BDD scenarios")
-    # #199, #284: both step sources, read as source text; the jvm ones (one per runner in the
-    # registry, each scoped to its areas) need no JDK.
-    assert contract["run"].strip() == (
-        "python scripts/ci/scenario_contract.py"
-        " --steps python=tests/scenarios --jvm-runners tests/scenarios/jvm-runners.json"
-    )
-    assert scenarios["run"].split()[:2] == ["pytest", "tests/scenarios"]
-    assert "error::pytest.PytestUnknownMarkWarning" in scenarios["run"]
-    for step in (contract, scenarios):
+    scenarios = _step(ACCEPTANCE, "acceptance", "Run the BDD scenarios on the JVM")
+    tooling = _step(ACCEPTANCE, "acceptance", "Run the tooling tests")
+    # The defaults: the JVM runners of tests/scenarios/jvm-runners.json, no python binding.
+    assert contract["run"].strip() == "python3 scripts/ci/scenario_contract.py"
+    assert scenarios["run"].strip() == "./gradlew --no-daemon scenarios"
+    assert tooling["run"].strip() == "uv run --frozen pytest -q"
+    for step in (contract, scenarios, tooling):
         assert "if" not in step and "continue-on-error" not in step
-    assert names.index("Install test and build tooling") < names.index(
-        "Check the scenario contract"
+    assert names.index("Check the scenario contract") < names.index(
+        "Run the BDD scenarios on the JVM"
     )
-    assert names.index("Run the BDD scenarios") < names.index("Run pytest")
-    # No JDK in this job: the jvm step source is read as text, never compiled or run. "java"
-    # covers a `java -jar` step (the job names no java path since the runner registry, #284)
-    # and "sdk" an SDKMAN install (#288).
-    assert "runs-on" in job
-    for step in job["steps"]:
-        assert "setup-java" not in step.get("uses", "")
-        run = step.get("run", "")
-        assert not any(tool in run for tool in ("gradle", "javac", "mvn", "java", "sdk"))
+    uses = [s.get("uses", "") for s in job["steps"]]
+    assert any(u.startswith("actions/setup-java@") for u in uses)
+    text = ACCEPTANCE.read_text(encoding="utf-8")
+    # No Python package is built, installed or type-checked (ADR-0011).
+    for retired in ("uv build", "mypy", "--extra", "spec_kitty_events", "pytest tests/scenarios"):
+        assert retired not in text, retired
+
+
+def test_the_scenarios_task_exists_wherever_a_runner_names_a_project() -> None:
+    """`./gradlew scenarios` runs the task of every project that applies events.scenarios; each
+    runner of the registry is such a project, so the acceptance step reaches every @jvm scenario."""
+    runners = json.loads((ROOT / "tests" / "scenarios" / "jvm-runners.json").read_text())["runners"]
+    assert runners
+    settings = (ROOT / "settings.gradle.kts").read_text(encoding="utf-8")
+    for runner in runners:
+        assert f'include("{runner["project"]}")' in settings
+        build = ROOT / Path(runner["testSources"]).parents[2] / "build.gradle.kts"
+        assert 'id("events.scenarios")' in build.read_text(encoding="utf-8"), build
 
 
 def test_acceptance_installs_the_locked_environment() -> None:
     # #341: the required check runs the tools uv.lock pins, not whatever the index serves today.
-    install = _step(ACCEPTANCE, "acceptance", "Install test and build tooling")
+    install = _step(ACCEPTANCE, "acceptance", "Install the locked tooling environment")
     assert install["run"].split()[:3] == ["uv", "sync", "--frozen"]
     assert "pip install" not in ACCEPTANCE.read_text(encoding="utf-8")
 
@@ -227,33 +236,23 @@ DOCS_DETECT = (DOCS, "build", "Decide whether the change touches the docs")
         (SERVICE_DETECT, "service/command-cli/Main.java", "true"),
         (SERVICE_DETECT, "contracts/mission-write/openapi.yaml", "true"),
         (SERVICE_DETECT, "gradlew", "true"),
-        (SERVICE_DETECT, "src/spec_kitty_events/producer_contract/rows.py", "true"),
-        (
-            SERVICE_DETECT,
-            "src/spec_kitty_events/conformance/fixtures/status_append/valid/case.json",
-            "true",
-        ),
-        (SERVICE_DETECT, "scripts/conformance/generate_status_append.py", "true"),
+        (SERVICE_DETECT, "tests/scenarios/mission-rows/retry/retry.feature", "true"),
+        (SERVICE_DETECT, "scripts/ci/scenario_contract.py", "true"),
+        (SERVICE_DETECT, "scripts/changelog.py", "false"),
         (SERVICE_DETECT, "docs/guides/contributing.md", "false"),
-        (SERVICE_DETECT, "src/spec_kitty_events/status.py", "false"),
         (DOCS_DETECT, "docs/guides/contributing.md", "true"),
         (DOCS_DETECT, "scripts/schema_pages_map.json", "true"),
         (DOCS_DETECT, "scripts/docs/requirements.txt", "true"),
         (DOCS_DETECT, "site/package.json", "true"),
         (DOCS_DETECT, ".github/workflows/docs-site.yml", "true"),
         (DOCS_DETECT, "contracts/mission-status/openapi.yaml", "true"),
-        (DOCS_DETECT, "src/spec_kitty_events/schemas/mission_created_payload.schema.json", "true"),
-        (
-            DOCS_DETECT,
-            "src/spec_kitty_events/producer_contract/data/mission.created.v2.schema.json",
-            "true",
-        ),
+        (DOCS_DETECT, "contracts/cloudevents/envelope.schema.json", "true"),
         (DOCS_DETECT, "docs/changelog/unreleased/177-x.md", "false"),
         (DOCS_DETECT, "docs/changelog/unreleased-service/196-x.md", "false"),
         # Only the fragment folders are left out; a look-alike folder is a page folder.
         (DOCS_DETECT, "docs/changelog/unreleased-services/x.md", "true"),
         (DOCS_DETECT, "service/README.md", "false"),
-        (DOCS_DETECT, "src/spec_kitty_events/analytics.py", "false"),
+        (DOCS_DETECT, "scripts/changelog.py", "false"),
         # A rename out of a watched path is still a change there (no rename detection).
         (SERVICE_DETECT, "service/old.java>elsewhere/old.txt", "true"),
         (DOCS_DETECT, "docs/old.md>elsewhere/old.txt", "true"),
@@ -322,7 +321,6 @@ def test_service_jobs_skip_through_detect_and_the_gate_still_always_reports() ->
         "gradle",
         "native",
         "native-command-cli",
-        "fromisoformat-vectors",
         "ledger-lock-windows",
     ):
         assert "needs.detect.outputs.run == 'true'" in jobs[name]["if"], name
