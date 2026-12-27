@@ -52,7 +52,7 @@ went.
   services are the sole implementation and that consumers use clients generated from published contracts, as
   Charter does (ADR-0011, decisions 1 and 2).
 - **The packaged conformance gate and its fixtures are retired** (`pytest --pyargs spec_kitty_events.conformance`).
-  *Why:* they assured the package's own models, which are gone. The contracts and the services' tests are the
+  *Why:* they assured the package's own models, which are gone. The contract tools and the services' tests are the
   assurance now (below).
 - **The reducers are retired**: the status diary (`diary.reduce`), the dossier reducer and the other family folds.
   *Why:* the Operator rejected both moving the status fold into Core and replacing it with another consumer-owned
@@ -100,7 +100,8 @@ write journeys over HTTP (`WorkPackageJourneysHttpTest`: a delayed observation, 
 two lines only JCS tells apart, the keyed retry, the write cut short); the RFC 8785 vectors on the JVM and in the
 native image (`JcsTest`, `WireInImageTest`); the tolerance agreement (`ToleranceAgreementTest`); the Cucumber-JVM
 `@jvm` scenarios; and the Python client check (`scripts/ci/python-client/`), which drives both services through
-the three published wheels.
+the three published wheels. On the contracts themselves, the contract tools (`contracts/tools/`) run in
+`service.yml`, under the required `service-gate` check, in place of the packaged gate.
 
 ### The wire and the record
 
@@ -152,6 +153,17 @@ the three published wheels.
   and `OperationalFactRow` on `kind`. `TransitionUnitRequest` `{transition, annotation?}` replaces
   `TransitionUnit`: a claim is recorded only by its annotation. *Why:* a typed discriminator gives each row form
   its own closed schema and a generated type (FR-001, FR-038).
+- **The work-package request bodies lose their envelope.** The bodies were `{wpId, row, context}` (an annotation, a
+  fact) and `{wpId, rows, context}` (a transition unit). Now `inner-state-annotations` takes a bare `AnnotationRow`,
+  `operational-facts` a bare `OperationalFactRow`, `work-package-transitions` a `TransitionUnitRequest`
+  `{transition, annotation?}`, and the batch `{units: [TransitionUnitRequest]}`; a body that still sends `wpId` or
+  `context` is `400 REQUEST_MALFORMED`. *Why:* each row names its `wp_id` and its `actor` itself, so `wpId` and
+  `context` repeated what the row says, and two places could disagree. `POST .../mission-rows` keeps
+  `{rows, context, expectedPreviousEventId?}`: it writes a group of rows, so it needs a body around them anyway, and
+  not every Mission row names an actor (the `DecisionPointResolved`, `DecisionPointDeferred`,
+  `DecisionPointCanceled` and `FollowUpRecorded` rows carry none), so `context.actor` names who sends the group.
+  The status-log repair keeps `context` for the same reason: it carries no row. The context is checked and is not
+  stored.
 - **One Mission envelope.** `POST /missions/{missionId}/mission-rows` takes `MissionRow`, a `oneOf` of 33 closed
   variants on `event_type`, each `{event_type, mission_id, at, definition, payload}`. The journal, lifecycle and
   decision envelopes (`row_version`, `timestamp`, `aggregate_id`, `aggregate_type`, `schema_version`,
@@ -193,6 +205,23 @@ the three published wheels.
   interrupted keyed write ends with each logical row recorded exactly once (FR-037; ADR-0010 D-4, amended).
   **A retry without a key appends again**: an annotation or a fact is then recorded twice. Send one key per
   logical write, and retry with the same key and the same rows.
+- **A key names one logical write.** Reusing a key for a different request is the client's error. If the new request
+  is longer and the rows stored under the key are its beginning, the service cannot tell it from a retry of a write
+  cut short: it completes it as one, appending the extra rows and answering the earlier ids with the new ones. Any
+  other different request under a stored key is `422 IDEMPOTENCY_KEY_REUSED`.
+- **"Together or not at all" holds through a keyed retry.** A write that is answered `201` has stored all its rows.
+  A write cut short before its answer (the service stopped between the rows of a unit, a batch or a Mission group)
+  can leave its first rows stored; only a retry with the same key and the same request completes it. Without a key,
+  nothing completes such a write, and a retry appends every row again.
+- **No accepted write stores a line its own reader refuses.** A request the reader could not read back once stored
+  (too deeply nested, for example, or a large non-integer number, above) is refused and nothing is written, so an
+  accepted write never makes the Mission's later reads and writes answer `409`.
+- **A conflict is reported, not resolved, and writes continue** (Operator ruling Q-30, "Accept and report"). Two
+  lines that share an `event_id` and differ (`duplicate_event_id_disagrees`) fold as neither, so the work
+  package's state is folded without them and can fall back to an earlier state (`planned`, if they held its only
+  transitions). Writes to that work package stay accepted against that state, and the conflict stays reported in
+  every read. *Why:* Events records and serves projections, not judgement; Core or an operator decides what the
+  conflict means.
 - **Refusals.** The reason is a `reason` member (`stale_from_lane`, `stale_from_step`, `stale_previous_event`),
   not part of the `type`; `WriteRefusalCode` and `WriteRefusalReason` are open enums; `EVENTS_12_LOG` is removed
   and `SERVICE_FAULT` (500) is added for a defect of the service. *Why:* a client routes a code it does not know to
@@ -230,6 +259,12 @@ the three published wheels.
 - **A stored fact of an unknown `fact_type` or closed value is served as written and reported** (anomaly F13).
   *Why:* Operator ruling Q-2, "Serve with anomaly": the ledger stays readable. Such a line is outside what a 13.x
   client reads.
+- **The read side checks a stored line only for the members its fold reads (a known gap).** A line the fold can
+  read but that the contract refuses, such as one with an undeclared member or a `null` where none is allowed (from
+  hand-editing, or a leftover `recorded_at`), is served as stored. A strict generated client then
+  refuses the whole history page or stream that carries it. The write service never stores such a line;
+  hand-editing a ledger is unsupported. *Why:* Operator ruling Q-29, "Document the gap": the read side is not made
+  a second write gate, and the gap is stated instead (the read service's failure table, `service/README.md`).
 
 ### Contracts, clients and versions
 
