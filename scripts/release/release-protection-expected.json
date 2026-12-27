@@ -71,6 +71,32 @@
       ],
       "target": "branch"
     },
+    "release-tags": {
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": [
+            "refs/tags/v*"
+          ]
+        }
+      },
+      "enforcement": "active",
+      "rules": [
+        {
+          "type": "creation"
+        },
+        {
+          "type": "deletion"
+        },
+        {
+          "type": "non_fast_forward"
+        },
+        {
+          "type": "update"
+        }
+      ],
+      "target": "tag"
+    },
     "service-release-tags": {
       "conditions": {
         "ref_name": {
@@ -106,7 +132,7 @@
     },
     "deployment_policies": [
       {
-        "name": "service-v*",
+        "name": "v*",
         "type": "tag"
       }
     ],

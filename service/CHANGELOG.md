@@ -1,22 +1,19 @@
 # Service changelog
 
-All notable changes to the events-domain services (`service/`) and their contracts
-(`contracts/`), released on the `service-v*` line, are documented in this file
+The released history of the `service-v*` line: the events-domain services (`service/`) and their contracts
+(`contracts/`) from `service-v0.1.0-rc.1` to `service-v0.1.0-rc.4`. `service-v0.1.0-rc.5` (17 December 2026) was
+released without a section here; the service fragments still pending when the line ended, which include its changes,
+fold into 13.0.0's notes in [`CHANGELOG.md`](../CHANGELOG.md)
 ([ADR-0002](../docs/adr/0002-events-domain-owns-its-services.md),
-[ADR-0003](../docs/adr/0003-gradle-build-and-service-release-line.md)). The package line (PyPI
-`v*`, with the Java binding) is versioned independently and has its own changelog,
-[`CHANGELOG.md`](../CHANGELOG.md) ([ADR-0004](../docs/adr/0004-dual-artifact-line.md)).
+[ADR-0003](../docs/adr/0003-gradle-build-and-service-release-line.md)). **The `service-v*` line has ended**
+(#436, the Operator's ruling "One v13.0.0 line"; ADR-0003, amendment of 2026-12-27, and
+[ADR-0004](../docs/adr/0004-dual-artifact-line.md), superseded): from 13.0.0 the services, the contract bundles and
+the client wheels ship together on the one `v*` line, whose notes are in [`CHANGELOG.md`](../CHANGELOG.md). Nothing
+is folded into this file any more, and its released sections stay as written.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Versions
-follow the service SemVer rules of ADR-0004, decision 4. Each release section names the package
-version whose schemas and fixtures the release was built and tested against (ADR-0004,
-decision 2), and links its dated notes page under `docs/changelog/`, which lists the assets.
-
-Entries arrive as fragments in `docs/changelog/unreleased-service/` and are folded in by the
-release pull request with `scripts/changelog.py collect --service-version service-vX.Y.Z`
-(`docs/changelog/unreleased/README.md`). Do not edit `[Unreleased]` by hand.
-
-## [Unreleased]
+The sections below follow Keep a Changelog. Each names the package version whose schemas and fixtures the release
+was built and tested against (ADR-0004, decision 2, superseded), and links its dated notes page under
+`docs/changelog/`, which lists the assets.
 
 ## [service-v0.1.0-rc.4] - 2026-12-03
 

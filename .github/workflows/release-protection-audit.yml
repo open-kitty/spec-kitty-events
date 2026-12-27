@@ -3,9 +3,10 @@
 # Daily and on demand, read-only:
 #  - the live release-protection settings (environments, the service-release environment's
 #    reviewers and tag policy, the rulesets) must equal scripts/release/release-protection-expected.json;
-#  - every service-v* release must be authored by github-actions[bot], and every non-checksum asset must
-#    pass `gh attestation verify` as signed by service-release.yml at refs/tags/<tag>. A final release
-#    fails the run; a prerelease only warns (D8).
+#  - every release of the line, v13 and later on the one v* line and the ended service-v* line before it
+#    (#436 WP07), must be authored by github-actions[bot], and every non-checksum asset must pass
+#    `gh attestation verify` as signed by service-release.yml at refs/tags/<tag>. A final release fails
+#    the run; a prerelease only warns (D8). The retired package's v1 to v12 releases are not audited.
 # The token is contents: read: it cannot see the rulesets' bypass lists (accepted risk D6) and it can
 # change nothing. A red run is the signal; nothing is filed. See docs/guides/service-protocol-and-releases.md,
 # "Release-protection posture".
@@ -32,7 +33,7 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           persist-credentials: false
-      - name: Audit the release-protection settings and the service-v* releases
+      - name: Audit the release-protection settings and the release line's releases
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

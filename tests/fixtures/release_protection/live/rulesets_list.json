@@ -36,5 +36,24 @@
     },
     "created_at": "2026-11-07T10:38:11.505+01:00",
     "updated_at": "2026-11-07T10:38:11.576+01:00"
+  },
+  {
+    "id": 99999999,
+    "name": "release-tags",
+    "target": "tag",
+    "source_type": "Repository",
+    "source": "spec-kitty/spec-kitty-events",
+    "enforcement": "active",
+    "node_id": "x",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/open-kitty/spec-kitty-events/rulesets/99999999"
+      },
+      "html": {
+        "href": "https://github.com/open-kitty/spec-kitty-events/rules/99999999"
+      }
+    },
+    "created_at": "2026-12-27T00:00:00.000+00:00",
+    "updated_at": "2026-12-27T00:00:00.000+00:00"
   }
 ]

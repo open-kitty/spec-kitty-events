@@ -1,13 +1,11 @@
-# Service changelog fragments
+# Fragments filed for the ended service line
 
-Fragments for the **service line** (`service-v*`: the services under `service/`, the contracts
-under `contracts/`, their release workflow and release protection). They fold into
-`service/CHANGELOG.md` when a service release is cut
-(`scripts/changelog.py collect --service-version service-vX.Y.Z`). Package-line entries (PyPI
-`v*`, the Java binding) go in [`../unreleased/`](../unreleased/README.md) instead; which line a
-change belongs to is decided in [ADR 0004](../../adr/0004-dual-artifact-line.md) (amendment of
-2026-11-29).
+The `service-v*` line has ended (#436; [ADR-0003](../../adr/0003-gradle-build-and-service-release-line.md), amendment
+of 2026-12-27): the services, the contract bundles and the client wheels ship on the one `v*` line. This folder holds
+the fragments filed for the `service-v*` line before it ended, and those filed since by work that started under it.
+`scripts/changelog.py collect` folds them, with those of [`../unreleased/`](../unreleased/README.md), into one section
+of `CHANGELOG.md`; none needs a move. File new entries in [`../unreleased/`](../unreleased/README.md). Once a release
+pull request has collected this folder empty, it can be removed.
 
-The format, the naming and the rules are those of
-[`../unreleased/README.md`](../unreleased/README.md). This folder holds entries, not pages: the
-docs site and its local gates leave it out.
+The format, the naming and the rules are those of [`../unreleased/README.md`](../unreleased/README.md). This folder
+holds entries, not pages: the docs site and its local gates leave it out.

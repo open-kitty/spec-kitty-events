@@ -1,19 +1,24 @@
-# Publishes a service release (ADR 0003): a tag service-vX.Y.Z[-pre] on a commit of main builds the
-# three natives (no macos-arm64: wayfinder#81 option C), the JVM jar, the contract bundles, the contract tools, the conformance fixtures
-# and the Python client wheel of each contract module (#388),
-# with one .sha256 per asset and SHA256SUMS (scripts/release/service-release-assets.sh; the asset
-# table in ADR 0003 is the contract), attests their build provenance and creates the GitHub release.
+# Publishes a release of the one v* line (#436; ADR 0003, amendment of 2026-12-27): a tag vX.Y.Z[-pre] on a commit of
+# main builds, all at the tag's version, the three natives of each service (linux-x64, linux-arm64, windows-x64; no
+# macOS: ADR-0009, FR-051), their JVM jars, the contract bundles, the contract tools and the Python client wheel of each
+# contract module (#388), with one .sha256 per asset and SHA256SUMS (scripts/release/service-release-assets.sh; the
+# asset table in ADR 0003 is the contract), attests their build provenance and creates the GitHub release. GitHub only,
+# never PyPI. This workflow is the only one that runs on v* tags (tests/test_service_workflows.py); the service-v* line
+# and the Python package's publish workflow have ended.
 #
-# If the checkout has no service/ the `gate` fails loudly, so nothing is built or
-# published. The tag pattern is disjoint from the package line's v* (publish-release.yml): GitHub's glob
-# v* does not match service-v1.0.0 (tests/test_service_workflows.py checks both).
+# One version: every contract module's info.version is the release version (full lockstep, FR-052). The release pull
+# request of each tag sets it, with `scripts/changelog.py collect --version <ver>`; the gate checks that the tag names
+# exactly that version, and the natives, the jars and the wheels are named from it.
+#
+# If the checkout has no service/ the `gate` fails loudly, so nothing is built or published.
 #
 # A manual run (workflow_dispatch) is a rehearsal: it builds and assembles the assets under the tag it
-# is given and uploads them as the artifact `service-release`. The publish job does not run.
+# is given and uploads them as the artifact `service-release`. The publish job does not run. Its release notes and
+# lockstep checks only warn; the snapshot refusal still stops it.
 #
 # Jobs: gate -> build (service.yml, workflow_call) -> assemble (read-only) -> publish (tag push only,
 # the only job with a write token). publish runs in the `service-release` environment, so it waits for
-# a required reviewer, and the environment admits only service-v* tags (#152; the settings are listed in
+# a required reviewer, and the environment admits only v* tags (#152; the settings are listed in
 # docs/guides/service-protocol-and-releases.md, "Release protection").
 # The environment holds only `publish`: the paths it does not hold (another workflow with `contents: write`,
 # settings drift) are watched by the daily read-only `release-protection-audit.yml` (#221, #239).
@@ -21,11 +26,11 @@ name: service-release
 
 on:
   push:
-    tags: ["service-v*"]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "The release tag to rehearse (service-vX.Y.Z[-pre]). Nothing is published."
+        description: "The release tag to rehearse (vX.Y.Z[-pre]). Nothing is published."
         required: true
         type: string
 
@@ -46,7 +51,6 @@ jobs:
       ver: ${{ steps.tag.outputs.ver }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
       commit: ${{ steps.tag.outputs.commit }}
-      package-version: ${{ steps.tag.outputs.package-version }}
     steps:
       # Full history: the ancestor check reads origin/main.
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -56,7 +60,7 @@ jobs:
       - name: Require the imported services
         run: |
           if [ ! -d service ]; then
-            echo "::error::service-v* releases need the events-domain service tree: service/ does not exist at $GITHUB_SHA"
+            echo "::error::v* releases need the events-domain service tree: service/ does not exist at $GITHUB_SHA"
             exit 1
           fi
       - name: Check the tag and derive the version
@@ -68,21 +72,49 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ]; then tag="$PUSHED"; else tag="$REHEARSED"; fi
-          if ! printf '%s' "$tag" | grep -Eq '^service-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
-            echo "::error::'$tag' is not a service release tag (service-vX.Y.Z[-pre])"
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::'$tag' is not a release tag (vX.Y.Z[-pre])"
             exit 1
           fi
-          ver="${tag#service-v}"
+          ver="${tag#v}"
           case "$ver" in *-*) prerelease=true ;; *) prerelease=false ;; esac
-          package_version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
           {
             echo "tag=$tag"
             echo "ver=$ver"
             echo "prerelease=$prerelease"
             echo "commit=$(git rev-parse HEAD)"
-            echo "package-version=$package_version"
           } >> "$GITHUB_OUTPUT"
-      # Every contract ships at a released version (1.0.Z-rc.N or final), never -SNAPSHOT (Operator decision of
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.13.6"
+          python-version: "3.12"
+      # release_check.py imports PyYAML (uv.lock), as the contract-bundle job's bundle.py does.
+      - name: Install the locked Python environment
+        run: uv sync --frozen --no-install-project
+      # #314: the release notes and the contract versions, before anything is built. The tag's version must have its
+      # section in CHANGELOG.md with no fragment pending (scripts/changelog.py release-check), and every contract module
+      # must carry exactly that version with its CHANGELOG heading (release_check.py --release-version; full lockstep,
+      # FR-052). A tag push fails on either; a rehearsal only warns, so the assets of a release pull request can be
+      # rehearsed before it is collected.
+      - name: Check the release notes and the contract versions
+        env:
+          EVENT: ${{ github.event_name }}
+          VER: ${{ steps.tag.outputs.ver }}
+        run: |
+          set -uo pipefail
+          failed=()
+          uv run --frozen --no-sync python scripts/changelog.py release-check --version "$VER" || failed+=("scripts/changelog.py release-check")
+          uv run --frozen --no-sync python contracts/tools/release_check.py --root contracts --out "$RUNNER_TEMP/release-check" \
+            --release-version "$VER" || failed+=("contracts/tools/release_check.py")
+          if [ "${#failed[@]}" -eq 0 ]; then
+            echo "release notes and contract versions: ready for $VER"
+          elif [ "$EVENT" = push ]; then
+            echo "::error::v$VER is not ready to release: ${failed[*]} refused it (see above)"
+            exit 1
+          else
+            echo "::warning::rehearsal: ${failed[*]} would refuse the tag v$VER (see above); a tag push fails here"
+          fi
+      # Every contract ships at a released version (13.0.Z-rc.N or final), never -SNAPSHOT (Operator decision of
       # 2026-12-24, "Finalise contracts on release"; #388), so a snapshot's client wheel is never published. The
       # name alone does not identify a wheel's bytes (a toolchain change can rebuild them under it): consumers pin
       # the tag and the sha256. Refused here, on the tag push and the rehearsal alike, before anything is built;
@@ -187,7 +219,7 @@ jobs:
             exit 1
           fi
       # --verify-tag refuses a tag missing on the remote; an existing release of the tag fails the step,
-      # so a release is never replaced. Never marked latest, so it cannot displace a package release.
+      # so a release is never replaced.
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -195,15 +227,14 @@ jobs:
           TAG: ${{ needs.gate.outputs.tag }}
           VER: ${{ needs.gate.outputs.ver }}
           PRERELEASE: ${{ needs.gate.outputs.prerelease }}
-          PACKAGE_VERSION: ${{ needs.gate.outputs.package-version }}
         run: |
           set -euo pipefail
-          flags=(--latest=false)
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          # A prerelease is never marked latest; a final release of the one line is.
+          if [ "$PRERELEASE" = true ]; then flags=(--prerelease --latest=false); else flags=(--latest); fi
           {
-            echo "Events domain services ${VER}: the Mission Status API and the write service (command-cli) natives (linux-x64, linux-arm64, windows-x64) and JVM jars (expected to run on macOS with Java 25, but this release is not qualified there), the contract bundles, the contract tools, the conformance fixtures and the Python client wheel of each contract (openkitty-events-mission-status-client, openkitty-events-mission-write-client, openkitty-events-service-launch-client; ADR 0003). The wheels are on no package index: pin this tag and each wheel's .sha256."
+            echo "Events ${VER}: the Mission Status API and the write service (command-cli) natives (linux-x64, linux-arm64, windows-x64) and JVM jars, the contract bundles, the contract tools and the Python client wheel of each contract (openkitty-events-mission-status-client, openkitty-events-mission-write-client, openkitty-events-service-launch-client; ADR 0003), all at ${VER}: every contract module's info.version is ${VER}. The wheels are on no package index: pin this tag and each wheel's .sha256."
             echo
-            echo "Built and tested against the spec-kitty-events package version ${PACKAGE_VERSION} (pyproject.toml at this tag; ADR 0004)."
+            echo "No macOS native: a Mac runs the JVM jar on Java 25, which this release does not qualify on macOS (ADR-0009)."
             echo
             echo "Check a download with: sha256sum --check --ignore-missing SHA256SUMS"
             echo "Check its provenance with: gh attestation verify <asset> --repo ${REPO} --signer-workflow ${REPO}/.github/workflows/service-release.yml --source-ref refs/tags/${TAG}"
