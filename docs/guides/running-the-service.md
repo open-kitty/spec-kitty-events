@@ -1,6 +1,6 @@
 ---
 title: Running the Mission Status Read API
-description: 'How to run the Mission Status Read API from a service-v* release or from source: verify the download, start it, configure it, and which routes it serves.'
+description: 'How to run the Mission Status Read API from a v* release or from source: verify the download, start it, configure it, and which routes it serves.'
 doc_status: active
 updated: 2026-12-27T00:00:00Z
 type: Guide
@@ -45,13 +45,14 @@ Pick one:
 ## Run a release
 
 1. **Download** the asset for your platform and its checksum file from the
-   `service-v<ver>` release. The names are fixed by
+   `v<ver>` release of the one release line (13.0.0 and later; the ended `service-v*` releases are named
+   `service-v<ver>`). The names are fixed by
    [ADR-0003](../adr/0003-gradle-build-and-service-release-line.md):
 
    ```bash
-   ver=0.1.0-rc.3        # the tag without the service-v prefix
+   ver=13.0.0-rc.1       # the tag without its leading v
    asset=mission-status-api-${ver}-linux-x64
-   gh release download "service-v${ver}" --repo open-kitty/spec-kitty-events \
+   gh release download "v${ver}" --repo open-kitty/spec-kitty-events \
      --pattern "$asset" --pattern "$asset.sha256"
    ```
 
@@ -65,7 +66,7 @@ Pick one:
    sha256sum -c "$asset.sha256"
    gh attestation verify "$asset" --repo open-kitty/spec-kitty-events \
      --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml \
-     --source-ref "refs/tags/service-v$ver"
+     --source-ref "refs/tags/v$ver"
    ```
 
    Expected: `<asset>: OK`, then a verification that names this repository and the
@@ -251,7 +252,7 @@ release.
   must start it with the launcher's command line and read its endpoint file for the port and the token; a UI
   that still passes the removed `mission-status.*` keys or calls without the token breaks (not verified in
   those repositories).
-- **Core CI only.** Core pins a `service-v*` release by tag and sha256 for its own CI
+- **Core CI only.** Core pins a `v*` release by tag and sha256 for its own CI
   ([ADR-0002](../adr/0002-events-domain-owns-its-services.md), decision 3); see
   [service protocol and releases](./service-protocol-and-releases.md).
 - **This repository's CI.** `service.yml` builds it, serves the golden ledgers over HTTP, and replays the golden

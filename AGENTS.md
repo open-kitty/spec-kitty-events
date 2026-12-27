@@ -23,13 +23,17 @@ repository stays outside open-kitty
 acceptance check (`acceptance.yml`: the scenario contract, the Cucumber-JVM `@jvm` scenarios through Gradle and the
 tooling tests) and the daily read-only release-protection audit
 (`release-protection-audit.yml`), and build and deploy the docs site. No workflow publishes a Python package
-(`publish-release.yml` retired with the package, #436; never to PyPI since #339). `service.yml` runs the Gradle build
+(`publish-release.yml` retired with the package, #436), and nothing is published to PyPI (#339). `service.yml` runs the Gradle build
 (`./gradlew verifyAll`: the services under `service/`, the contracts with the CloudEvents registry check, and the
 `@jvm` scenarios) on `main` pushes that touch the Java, Gradle, service, contract or
 `tests/scenarios/` paths, and on every pull request, where its `detect` job
-skips the build unless the change touches those paths; through the same workflow,
-`service-release.yml` (`service-v*` tags) builds, attests and publishes the service releases
-([ADR-0003](./docs/adr/0003-gradle-build-and-service-release-line.md)).
+skips the build unless the change touches those paths; on a pull request that touches `contracts/` its advisory
+`contract-compatibility` job runs `breaking_check.py` and `release_check.py` (#151). Through the same workflow,
+`service-release.yml`, the only workflow that runs on a tag, builds, attests and publishes on GitHub the releases of the
+one release line, `v*` tags: the services' natives and jars, the contract bundles and tools and the three client
+wheels, all at one version (every contract module's `info.version`). The `service-v*` line has ended
+([ADR-0003](./docs/adr/0003-gradle-build-and-service-release-line.md), amendment of 2026-12-27; ADR-0004 superseded).
+Tags, releases, rulesets and the release environment are the Operator's.
 The binding process is the rules below, together with the project charter
 (`.kittify/charter/charter.md`) and
 [`contracts/versioning-and-compatibility.md`](./contracts/versioning-and-compatibility.md), which superseded the
@@ -43,14 +47,12 @@ maintainer rather than infer it.
 - Run every test you write or change plus your blast radius, and record in the PR the
   commands, their results, and what they leave unverified (#326). Do **not**
   run a whole-repo suite before opening the PR — that is ci.yml's `suite` job (`make test-full`).
-- Record the change as a fragment in the folder of the line it ships on:
-  `docs/changelog/unreleased/<issue>-<slug>.md` for the package line (`v*`; the package retired in 13.0.0, #436),
-  `docs/changelog/unreleased-service/<issue>-<slug>.md` for the services (`service-v*`:
-  `service/`, `contracts/`, the service release); a change on both lines adds one to each. Never add
-  entries to `[Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md` by hand — only the release
-  PR's `scripts/changelog.py collect` (`--version` or `--service-version`) writes their subsections
-  ([ADR 0005](./docs/adr/0005-parallel-landing.md), [ADR 0004](./docs/adr/0004-dual-artifact-line.md)
-  amendment of 2026-11-29, `docs/changelog/unreleased/README.md`).
+- Record the change as a fragment, `docs/changelog/unreleased/<issue>-<slug>.md`. There is one release line, `v*`;
+  the fragments filed for the ended `service-v*` line wait in `docs/changelog/unreleased-service/`, and a release
+  folds both folders into one section of `CHANGELOG.md` (file nothing new there). Never add entries to
+  `[Unreleased]` in `CHANGELOG.md` by hand — only the release PR's `scripts/changelog.py collect --version` writes its
+  subsections ([ADR 0005](./docs/adr/0005-parallel-landing.md), `docs/changelog/unreleased/README.md`);
+  `service/CHANGELOG.md` is the ended line's released history.
 - Review in proportion to the change's risk. The charter's deliberate compatibility review of
   any change to envelopes, payload fields, schema versioning or conformance fixtures stays
   mandatory (`.kittify/charter/charter.md`). The adversarial squad is a recommended way to
@@ -131,8 +133,9 @@ then, the text is held here verbatim:
 | Implementer blast-radius baseline (the tooling tests) | `make test-fast` |
 | Whole suite — ci.yml's `suite` runs it | `make test-full` |
 | Contract tools on the contracts, e.g. the CloudEvents registry check | `uv run --frozen python contracts/tools/cloudevents_check.py --root contracts` |
+| Contract compatibility against the latest `v*` release tag (oasdiff from `install_tools.py --only oasdiff`), and the release dry run | `uv run --frozen python contracts/tools/breaking_check.py --root contracts` and `uv run --frozen python contracts/tools/release_check.py --root contracts --out <dir outside the repo>` |
 | Lint (whole repo, part of "Tests run") | `ruff check . && ruff format --check .` |
-| Changelog fragments of both lines well formed, neither `[Unreleased]` hand-edited (both in `make lint`) | `uv run python scripts/changelog.py check && uv run python scripts/changelog.py guard` |
+| Changelog fragments of both folders well formed, `CHANGELOG.md`'s `[Unreleased]` not hand-edited (both in `make lint`) | `uv run python scripts/changelog.py check && uv run python scripts/changelog.py guard` |
 | Java build and tests, every Gradle module (services, contracts, `@jvm` scenarios), with the contract bundle — part of `make test-full` | `make test-gradle` |
 | The same by hand: export `CONTRACT_BUNDLE` and `CONTRACT_BUNDLE_SHA256` first ([runbook §5](./docs/guides/service-cutover-runbook.md#5-verification)) | `./gradlew verifyAll` |
 | The `@jvm` BDD scenarios alone (what `acceptance` runs) | `./gradlew scenarios` |

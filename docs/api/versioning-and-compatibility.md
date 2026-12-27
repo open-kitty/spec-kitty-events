@@ -61,7 +61,7 @@ value of an open enum, a new optional request parameter.
 
 ## Artifacts a breaking change must ship
 
-A changelog fragment under `docs/changelog/unreleased-service/` naming the change and its consequence (the release
+A changelog fragment under `docs/changelog/unreleased/` naming the change and its consequence (the release
 folds it into the changelog, ADR 0005); a section in `COMPATIBILITY.md` explaining the change and what each affected
 role does; each changed module's `CHANGELOG.md` under the release version; and examples covering the new
 accept/refuse boundary. Forbidden: changing a released module without a new release version, editing

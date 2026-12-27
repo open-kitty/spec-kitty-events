@@ -324,7 +324,7 @@ modules.each { module ->
 
     // The published Python client of this module (#388, operator decision of 2026-12-24): generated from the model view
     // of the released bundle with the options of docs/guides/python-client.md, at the PEP 440 form of the bundle's
-    // info.version. scripts/release/python-client-wheel.py packs it as a wheel; each service-v* release attaches it.
+    // info.version. scripts/release/python-client-wheel.py packs it as a wheel; each v* release attaches it.
     tasks.register("pythonClient_${module.name}", GenerateTask) {
         group = 'build'
         description = "Generates the Python client of ${module.name} (${pythonPackage(module.name)}) from its bundle."
