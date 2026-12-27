@@ -13,139 +13,27 @@ recording one application of a policy.
 
 | Contract | Governs |
 |---|---|
-| [`lane-vocabulary.md`](./lane-vocabulary.md) | Open state names under a `definition`, the Events 12 refusal, and the removed `Lane` enum (13.0.0) |
-| [`versioning-and-compatibility.md`](./versioning-and-compatibility.md) | Package version vs on-wire envelope schema version; what requires a major bump; required artifacts on bump |
-| [`total-order.md`](./total-order.md) | The total order over event-log rows in CloudEvents form (Lamport clock, time, id, source), its error rows and dedupe rule (proposed; non-normative until the ADR 0001 cutover), and its agreement with the 11.0.0 envelope ordering key (clockless first) |
+| [`versioning-and-compatibility.md`](./versioning-and-compatibility.md) | The one lockstep release version of every module; what requires a major; required artifacts on a release |
 
-See also [`../COMPATIBILITY.md`](../COMPATIBILITY.md) — the public compatibility
-policy and the single declaration of the current package version.
+See also [`../COMPATIBILITY.md`](../COMPATIBILITY.md), the public compatibility policy.
 
----
-
-## Event Contracts
-
-Event contracts are defined in Python using Pydantic v2 models and are available
-from the top-level package. The mission-audit family documented below has been
-available since **v2.5.0**; this section has not been extended to cover families
-added in later releases — consult `CHANGELOG.md` and the package's
-`__all__` for the current surface.
+`lane-vocabulary.md` and `total-order.md` retired in 13.0.0 with the Python package (#436,
+ADR-0011): state names are the open `StateName` of the contracts, and the services order a
+ledger by the `event_id` they mint (ADR-0012).
 
 ---
 
-## 11.0.0 contract changes
+## The CloudEvents convention
 
-`11.0.0` is a major release (#120). The full migration for each role is in
-[`../COMPATIBILITY.md`](../COMPATIBILITY.md); in short:
-
-- **Envelope clock:** `Event.lamport_clock` is optional. Unclocked envelopes sort before
-  clocked ones (see [`total-order.md`](./total-order.md)), are never concurrent, and are
-  valid for local ledgers only.
-- **Glossary family:** the payloads take the shapes core emits, and
-  `StepCheckpointedPayload` is added. `SemanticConflictEntry` and its schema are removed.
-- **DecisionPoint family:** a deferred decision can be reopened by a resolve, and the
-  `reduce_decision_point_records` fold reads ledger records (both retired in 13.0.0, #397:
-  the reopen rule and the folds are the decision executor's, not the record's).
-- **Removed:** `LOCAL_ONLY_EVENT_TYPES`.
-
-The normative bytes are the committed schemas under `src/spec_kitty_events/schemas/` and the
-fixtures under `src/spec_kitty_events/conformance/fixtures/`.
-
----
-
-## Mission Audit Lifecycle Contracts (v2.5.0)
-
-The mission-audit lifecycle contracts describe the full audit workflow for a Spec
-Kitty mission from request through verdict.
-
-### Python Models
-
-**Source**: [`src/spec_kitty_events/mission_audit.py`](../src/spec_kitty_events/mission_audit.py)
-
-| Symbol | Description |
-|---|---|
-| `MissionAuditRequestedPayload` | Payload for `mission.audit.requested` |
-| `MissionAuditStartedPayload` | Payload for `mission.audit.started` |
-| `MissionAuditDecisionRequestedPayload` | Payload for `mission.audit.decision_requested` |
-| `MissionAuditCompletedPayload` | Payload for `mission.audit.completed` |
-| `MissionAuditFailedPayload` | Payload for `mission.audit.failed` |
-| `AuditVerdict` | Enum: `pass`, `fail`, `inconclusive` |
-| `AuditSeverity` | Enum: `blocker`, `major`, `minor`, `informational` |
-| `AuditArtifactRef` | Value object — audited artefact reference |
-| `MISSION_AUDIT_REQUESTED` | Event-type constant: `"mission.audit.requested"` |
-| `MISSION_AUDIT_STARTED` | Event-type constant: `"mission.audit.started"` |
-| `MISSION_AUDIT_DECISION_REQUESTED` | Event-type constant: `"mission.audit.decision_requested"` |
-| `MISSION_AUDIT_COMPLETED` | Event-type constant: `"mission.audit.completed"` |
-| `MISSION_AUDIT_FAILED` | Event-type constant: `"mission.audit.failed"` |
-| `MISSION_AUDIT_EVENT_TYPES` | Frozenset of all five event-type constants above |
-| `AUDIT_SCHEMA_VERSION` | String: current schema version (e.g. `"1.0"`) |
-
-#### Quick start
-
-```python
-from spec_kitty_events import (
-    MissionAuditRequestedPayload,
-    MissionAuditCompletedPayload,
-    AuditVerdict,
-    MISSION_AUDIT_REQUESTED,
-)
-```
-
-13.0.0 (#397) retired the audit reducer (`reduce_mission_audit_events`,
-`ReducedMissionAuditState`, `AuditStatus`, `TERMINAL_AUDIT_STATUSES`, `PendingDecision`,
-`MissionAuditAnomaly`): it treated a completed or failed audit as terminal and dropped later
-events, an audit lifecycle rule rather than a record fact.
-
-### JSON Schemas
-
-**Source**: [`src/spec_kitty_events/schemas/`](../src/spec_kitty_events/schemas/)
-
-Pre-generated JSON Schema files (Draft 2020-12) for each payload model:
-
-| File | Model |
-|---|---|
-| `mission_audit_requested_payload.schema.json` | `MissionAuditRequestedPayload` |
-| `mission_audit_started_payload.schema.json` | `MissionAuditStartedPayload` |
-| `mission_audit_decision_requested_payload.schema.json` | `MissionAuditDecisionRequestedPayload` |
-| `mission_audit_completed_payload.schema.json` | `MissionAuditCompletedPayload` |
-| `mission_audit_failed_payload.schema.json` | `MissionAuditFailedPayload` |
-
-Load at runtime:
-
-```python
-from spec_kitty_events.schemas import load_schema
-
-schema = load_schema("mission_audit_requested_payload")
-```
-
-### Conformance Fixtures
-
-**Source**: [`src/spec_kitty_events/conformance/fixtures/mission_audit/`](../src/spec_kitty_events/conformance/fixtures/mission_audit/)
-
-| Subdirectory | Contents |
-|---|---|
-| `valid/` | 7 valid event payload fixtures (must pass validation) |
-| `invalid/` | 4 invalid event payload fixtures (must fail validation) |
-| `replay/` | 3 JSONL replay streams + 3 golden reducer output JSON files |
-
-Run the conformance test suite:
-
-```bash
-python3.11 -m pytest tests/test_mission_audit_conformance.py -v
-```
-
----
-
-## Feature-Level Contract Documentation
-
-Additional design rationale, decision log, and lane-mapping specs are located in the
-feature spec directory:
-
-```
-kitty-specs/010-mission-audit-lifecycle-contracts/contracts/
-```
-
-See [`kitty-specs/010-mission-audit-lifecycle-contracts/`](../kitty-specs/010-mission-audit-lifecycle-contracts/)
-for the full specification, plan, and task breakdown.
+[`cloudevents/`](./cloudevents/) holds the CloudEvents 1.0 envelope of a stored row
+(`envelope.schema.json`) and the hand-written type registry (`registry.json`): one type per
+stored row form, the three work-package kinds and the 33 Mission-level variants. Each entry's
+`dataschema` is a `$ref` to the stored-row component of `mission-write` (`StoredWorkPackageRow`,
+`StoredMissionRow`) and its `row` a `$ref` to the variant that form holds, so no schema is
+copied. No route speaks CloudEvents and nothing upcasts (ADR-0001, amended for 13.0.0).
+`tools/cloudevents_check.py`, run with the other contract tools and by `:contracts:check`,
+proves that every `$ref` resolves and that every stored row form has exactly one type.
+`cloudevents/` is not a module: it has no `openapi.yaml`.
 
 ---
 
@@ -178,6 +66,7 @@ contracts/
     CHANGELOG.md
     LAUNCHER.md            service-launch only: the launcher process contract (prose, not bundled)
     paths/  schemas/  parameters/  responses/  examples/
+  cloudevents/             the CloudEvents envelope schema and type registry; not a module
   tools/                   Python checks and libraries; not a module
 ```
 
@@ -290,8 +179,11 @@ security:
 ### x-source, x-derived and x-provisional
 
 Three extensions say where a property comes from, how it is computed, and that it
-is not yet stable. `citation_check.py` and `provisional_check.py` enforce the
-grammar below.
+is not yet stable. The lint rule `resource-property-cited` requires a citation on every
+property of a resource schema, and `provisional_check.py` enforces `x-provisional`. The
+resolution of a citation's `path` and `symbol` was checked by `citation_check.py`, which
+retired in 13.0.0 (#436, FR-046); the grammar below stands as
+the convention.
 
 **x-source** is `{path, symbol}` (an optional `line` is allowed and never checked).
 `path` is a repository-relative file that git tracks. `symbol` resolves by defined

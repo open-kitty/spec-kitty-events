@@ -20,8 +20,10 @@ allOf:
             The Mission is unknown, or (on the work package history route) its log holds no lane row and no
             operational fact of the work package.
           inputs:
-            - path: src/spec_kitty_events/diary.py
-              symbol: reduce_parsed
+            - path: service/src/main/java/org/speckitty/missionstatus/application/query/port/in/exceptions/WorkPackageHistoryNotFound.java
+              symbol: WorkPackageHistoryNotFound
+            - path: service/src/main/java/org/speckitty/missionstatus/application/query/port/in/exceptions/MissionHistoryNotFound.java
+              symbol: MissionHistoryNotFound
       status:
         const: 404
 examples:
