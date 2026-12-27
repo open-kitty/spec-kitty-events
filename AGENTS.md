@@ -86,7 +86,8 @@ under `packs/foundation/procedures/`.
 Binding by operator instruction of 2026-12-08 (#326). Where other guidance in this repository
 conflicts with it, the directive wins. These stay in force regardless: the required checks,
 the conformance gate (the packaged gate retired with the package by the charter amendment of 2026-12-27, #436; the
-contract tools and the services' conformance tests remain), and the release gates and protections. The foundation pack is getting the
+contract tools, which `service.yml` runs on the contracts under `service-gate`, and the services' conformance tests
+replace it), and the release gates and protections. The foundation pack is getting the
 directive's authoritative text. Once it lands there, this section shrinks to a pointer. Until
 then, the text is held here verbatim:
 
@@ -143,7 +144,8 @@ then, the text is held here verbatim:
 | Docs frontmatter and source links (the doc-toolkit `site/package.json` pins, natively excluding the changelog fragments) | `cd site && npm run validate` |
 
 The packaged conformance gate (`pytest --pyargs` over the package's conformance module) retired with the Python
-package in 13.0.0 (#436); there is no Python package to test or type-check.
+package in 13.0.0 (#436); there is no Python package to test or type-check. Its replacement is the contract tools
+(`contracts/tools/`), which `service.yml` runs on the contracts under `service-gate`, and the services' own tests.
 
 ## Documentation
 
