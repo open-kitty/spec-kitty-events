@@ -6,7 +6,7 @@ import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.LedgerIdentity;
-import org.speckitty.commandcli.domain.authority.LogLine;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
  * The identity check of a Mission's other ledger (spec-kitty-events#402, Operator ruling of 26 December 2026, "Write routes too"): before a
@@ -18,7 +18,7 @@ import org.speckitty.commandcli.domain.authority.LogLine;
  * writer outside it, and the check guards the record's integrity rather than a race. Its complete lines are judged (an unterminated last
  * line is not yet written), each by the rule of its ledger: a status-ledger row names its Mission in its {@code mission_id}
  * ({@link LedgerIdentity#holdsAnotherMission}), a Mission-level row in its {@code payload}'s ({@link LedgerIdentity#holdsAnotherMissionLevel}).
- * An absent other ledger, and one that cannot be read or decoded, has no row to contradict: its fault is its own, reported by its own
+ * An absent other ledger, one that cannot be read, and a line that is no stored row have no row to contradict: its fault is its own, reported by its own
  * routes, and does not refuse a write of the other ledger.
  */
 public final class OtherLedger {
@@ -31,12 +31,7 @@ public final class OtherLedger {
    */
   public static String anotherMissionDetail(StatusLog statusLog, RowCodec codec, MissionRef mission) {
     MissionRef.Ledger other = mission.ledger() == MissionRef.Ledger.STATUS ? MissionRef.Ledger.MISSION : MissionRef.Ledger.STATUS;
-    List<LogLine> lines;
-    try {
-      lines = codec.decode(completeLines(statusLog.storedBytesOf(new MissionRef(mission.missionId(), other)))).values();
-    } catch (RuntimeException unreadable) {
-      return null;
-    }
+    List<StoredLine> lines = codec.decode(completeLines(statusLog.storedBytesOf(new MissionRef(mission.missionId(), other)))).values();
     if (other == MissionRef.Ledger.STATUS) {
       return LedgerIdentity.holdsAnotherMission(lines, mission.missionId()) ? LedgerIdentity.DETAIL : null;
     }

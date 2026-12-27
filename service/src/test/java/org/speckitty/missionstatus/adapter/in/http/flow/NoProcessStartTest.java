@@ -27,8 +27,8 @@ class NoProcessStartTest {
 
   private static FixtureSpec spec() {
     return FixtureSpec.of(
-        PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")),
-        PortFixtures.mission("beta", Rows.BETA_ID, "2026-09-03T10:00:00+00:00", Rows.status(Rows.id(50), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
+        PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed")),
+        PortFixtures.mission("beta", Rows.BETA_ID, "2026-09-03T10:00:00+00:00", Rows.status(Rows.id(50), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed")));
   }
 
   private static List<RecordedEvent> record(Path dir, Runnable work) throws Exception {

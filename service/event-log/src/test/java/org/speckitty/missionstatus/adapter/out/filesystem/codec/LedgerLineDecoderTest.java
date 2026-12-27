@@ -9,18 +9,14 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.speckitty.missionstatus.domain.model.Actor;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
-import org.speckitty.missionstatus.domain.model.MissionEvent;
-import org.speckitty.missionstatus.domain.model.LineKind;
-import org.speckitty.missionstatus.domain.model.MalformedReason;
-import org.speckitty.missionstatus.domain.model.ReferencedEvent;
-import org.speckitty.missionstatus.domain.model.DefinitionRef;
+import org.speckitty.missionstatus.domain.fold.LedgerLine;
 import org.speckitty.missionstatus.domain.model.TailClassification;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
- * Framing, hashing, tail classification, and the line rule both services share (#436, T022): a work-package line is a stored row
- * {@code {event_id, idempotency_key?, row}} read as I-JSON, and a valid line that is not in JCS form is read. Synthetic ULIDs only.
+ * Framing, hashing and tail classification of the read service's ledger lines, each line read by the rule both services share
+ * ({@link StoredLine#read}, #436): blank, a stored row {@code {event_id, idempotency_key?, row}}, or unparseable. Which stored rows a ledger
+ * reads is the one fold's rule ({@code LineDecoder}, tested with the fold). Synthetic ULIDs only.
  */
 class LedgerLineDecoderTest {
 
@@ -30,8 +26,9 @@ class LedgerLineDecoderTest {
           + "\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"planned\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"}";
   /** A stored work-package line (FR-006): the row nested under its event_id. */
   private static final String STATUS = "{\"event_id\":\"01HXYZ0000000000000000000B\",\"row\":" + TRANSITION + "}";
-  private static final String LIFECYCLE =
-      "{\"aggregate_id\":\"x\",\"event_id\":\"01HXYZ0000000000000000000C\",\"event_type\":\"MissionCreated\",\"timestamp\":\"2026-02-08T11:00:00+00:00\"}";
+  /** A stored Mission-level row (FR-006). */
+  private static final String LIFECYCLE = "{\"event_id\":\"01HXYZ0000000000000000000C\",\"row\":{\"event_type\":\"MissionCreated\","
+      + "\"mission_id\":\"01HXYZ0000000000000000000M\",\"at\":\"2026-02-08T11:00:00+00:00\",\"payload\":{}}}";
   private static final String IGNORED = "{\"event_type\":\"DecisionPointOpened\"}";
 
   private static byte[] bytes(String text) {
@@ -42,17 +39,8 @@ class LedgerLineDecoderTest {
     return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
   }
 
-  private static LineKind kindOf(String line) {
-    return LedgerLineDecoder.decodeLine(1, bytes(line + "\n")).kind();
-  }
-
-  private static java.util.function.Consumer<LineKind> annotationOf(String wpId) {
-    return kind -> assertThat(kind).isInstanceOfSatisfying(LineKind.Annotation.class, annotation -> assertThat(annotation.wpId()).isEqualTo(wpId));
-  }
-
-  /** The Mission-level row a line decodes to. */
-  private static MissionEvent missionOf(String line) {
-    return ((LineKind.Mission) kindOf(line)).event();
+  private static StoredLine kindOf(String line) {
+    return LedgerLineDecoder.decodeLine(1, bytes(line + "\n")).line();
   }
 
   // ---- framing, numbering, digest ---------------------------------------------------------------------------------------
@@ -81,27 +69,9 @@ class LedgerLineDecoderTest {
     assertThat(two.rawLineSha256()).isEqualTo(sha256(second));
     assertThat(one.byteLength()).isEqualTo(first.length);
     assertThat(two.byteLength()).isEqualTo(second.length);
-    assertThat(one.kind()).isInstanceOf(LineKind.Referenced.class);
-    assertThat(two.kind()).isInstanceOf(LineKind.Mission.class);
-  }
-
-  /**
-   * A stored Mission-level row (#436, FR-006) is a Mission-level row: its id is the stored event_id, its type and time the row's event_type
-   * and at, its row the stored document as served, and it keeps the line's JCS form, by which lines that share an id are compared. A stored
-   * row with a kind is a work-package row, whatever else it carries.
-   */
-  @Test
-  void aStoredMissionLevelRowIsAMissionLevelRowWithItsStoredDocument() {
-    String line = "{\"event_id\":\"01J0000000000000000000G001\",\"idempotency_key\":\"k-1\",\"row\":{\"at\":\"2026-12-26T10:00:00+00:00\","
-        + "\"event_type\":\"MissionRunStarted\",\"mission_id\":\"01J0000000000000000000MSN1\",\"payload\":{}}}";
-    MissionEvent event = missionOf(line);
-    assertThat(event.eventId()).isEqualTo("01J0000000000000000000G001");
-    assertThat(event.eventType()).isEqualTo("MissionRunStarted");
-    assertThat(event.at()).isEqualTo("2026-12-26T10:00:00+00:00");
-    assertThat(event.row()).containsKeys("event_id", "idempotency_key", "row");
-    assertThat(event.canonical()).isEqualTo(line);
-    assertThat(LedgerLineDecoder.decodeLine(1, bytes(line + "\n")).missionId()).isEqualTo("01J0000000000000000000MSN1");
-    assertThat(kindOf(line.replace("\"event_type\"", "\"kind\":\"annotation\",\"event_type\""))).isNotInstanceOf(LineKind.Mission.class);
+    assertThat(one.line()).isInstanceOf(StoredLine.Stored.class);
+    assertThat(two.line()).isInstanceOf(StoredLine.Stored.class);
+    assertThat(one.missionId()).isEqualTo("01HXYZ0000000000000000000M");
   }
 
   @Test
@@ -121,7 +91,7 @@ class LedgerLineDecoderTest {
     for (int i = 0; i < lfDecoded.lines().size(); i++) {
       LedgerLine plain = lfDecoded.lines().get(i);
       LedgerLine windows = crlfDecoded.lines().get(i);
-      assertThat(windows.kind()).isEqualTo(plain.kind());
+      assertThat(windows.line().getClass()).isEqualTo(plain.line().getClass());
       assertThat(windows.rawLineSha256()).isNotEqualTo(plain.rawLineSha256());
       assertThat(windows.byteLength()).isEqualTo(plain.byteLength() + 1);
     }
@@ -135,7 +105,7 @@ class LedgerLineDecoderTest {
     // is the stream cursor's definition, so this is one line that is not one JSON value. Decision D6, a known divergence.
     LedgerLineDecoder.Decoded decoded = LedgerLineDecoder.decode(bytes(IGNORED + "\r" + IGNORED + "\n"));
     assertThat(decoded.lines()).hasSize(1);
-    assertThat(decoded.lines().get(0).kind()).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
+    assertThat(decoded.lines().get(0).line()).isInstanceOf(StoredLine.Unparseable.class);
   }
 
   @Test
@@ -189,13 +159,13 @@ class LedgerLineDecoderTest {
   @Test
   void aBlankTerminatedLineHoldsJsonWhitespaceOnly() {
     LedgerLine plain = LedgerLineDecoder.decodeLine(3, bytes("\n"));
-    assertThat(plain.kind()).isEqualTo(new LineKind.Blank());
+    assertThat(plain.line()).isEqualTo(new StoredLine.Blank());
     assertThat(plain.byteLength()).isEqualTo(1);
     for (String blank : List.of("   ", "\t\r")) {
-      assertThat(kindOf(blank)).as(blank).isEqualTo(new LineKind.Blank());
+      assertThat(kindOf(blank)).as(blank).isEqualTo(new StoredLine.Blank());
     }
     for (String other : List.of("\u00a0", "\u3000", "\u0085", "\u001c")) {
-      assertThat(kindOf(other)).as("RFC 8259 whitespace only; %s is no JSON", other).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
+      assertThat(kindOf(other)).as("RFC 8259 whitespace only; %s is no JSON", other).isInstanceOf(StoredLine.Unparseable.class);
     }
   }
 
@@ -214,24 +184,24 @@ class LedgerLineDecoderTest {
       byte[] ledger = concat(bytes(STATUS + "\n"), bad, bytes("\n" + LIFECYCLE + "\n"));
       LedgerLineDecoder.Decoded decoded = LedgerLineDecoder.decode(ledger);
       assertThat(decoded.lines()).hasSize(3);
-      assertThat(decoded.lines().get(0).kind()).isInstanceOf(LineKind.Referenced.class);
-      assertThat(decoded.lines().get(1).kind()).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_UTF8));
+      assertThat(decoded.lines().get(0).line()).isInstanceOf(StoredLine.Stored.class);
+      assertThat(decoded.lines().get(1).line()).isEqualTo(new StoredLine.Unparseable("not UTF-8"));
       assertThat(decoded.lines().get(1).lineNumber()).isEqualTo(2);
-      assertThat(decoded.lines().get(2).kind()).isInstanceOf(LineKind.Mission.class);
+      assertThat(decoded.lines().get(2).line()).isInstanceOf(StoredLine.Stored.class);
     }
   }
 
   @Test
   void invalidUtf8InsideAnOtherwiseValidObjectIsStillNotUtf8() {
     byte[] raw = concat(bytes("{\"event_type\":\"X\",\"a\":\""), new byte[] {(byte) 0xff}, bytes("\"}\n"));
-    assertThat(LedgerLineDecoder.decodeLine(1, raw).kind()).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_UTF8));
+    assertThat(LedgerLineDecoder.decodeLine(1, raw).line()).isEqualTo(new StoredLine.Unparseable("not UTF-8"));
   }
 
   @Test
   void validMultiByteTextIsFineAndHashedAsBytes() throws Exception {
-    byte[] raw = bytes("{\"event_type\":\"X\",\"a\":\"\u00e9\u20ac\ud83d\ude00\"}\n");
+    byte[] raw = bytes("{\"event_id\":\"01HXYZ0000000000000000000C\",\"row\":{\"a\":\"\u00e9\u20ac\ud83d\ude00\"}}\n");
     LedgerLine line = LedgerLineDecoder.decodeLine(1, raw);
-    assertThat(line.kind()).isInstanceOf(LineKind.Mission.class);
+    assertThat(line.line()).isInstanceOfSatisfying(StoredLine.Stored.class, stored -> assertThat(stored.row()).containsEntry("a", "\u00e9\u20ac\ud83d\ude00"));
     assertThat(line.byteLength()).isEqualTo(raw.length);
     assertThat(line.rawLineSha256()).isEqualTo(sha256(raw));
   }
@@ -241,67 +211,20 @@ class LedgerLineDecoderTest {
   @Test
   void aLineThatIsNoIJsonIsNotJson() {
     for (String line : List.of("{\"a\":1,\"a\":2}", "{\"x\":NaN}", "{\"x\":1e400}", "[\"\\ud800\"]", "{\"x\":9007199254740992}", "{} {}", "{")) {
-      assertThat(kindOf(line)).as(line).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
+      assertThat(kindOf(line)).as(line).isInstanceOf(StoredLine.Unparseable.class);
     }
-    assertThat(kindOf("42")).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_OBJECT));
+    assertThat(kindOf("42")).isEqualTo(new StoredLine.Unparseable(StoredLine.NOT_AN_OBJECT));
+    assertThat(kindOf(IGNORED)).as("a flat row of an earlier release").isEqualTo(new StoredLine.Unparseable(StoredLine.NOT_A_STORED_ROW));
   }
 
   @Test
-  void aStoredTransitionIsReadWithItsEventIdAndAValidNonJcsLineIsRead() {
-    LineKind kind = kindOf("{ \"row\" : " + TRANSITION + " , \"idempotency_key\": \"k-1\", \"event_id\": \"01HXYZ0000000000000000000B\" }");
-
-    assertThat(kind).isInstanceOfSatisfying(LineKind.Referenced.class, referenced -> {
-      assertThat(referenced.event().eventId()).isEqualTo("01HXYZ0000000000000000000B");
-      assertThat(referenced.event().fromState()).isEqualTo("planned");
-      assertThat(referenced.event().toState()).isEqualTo("claimed");
-      assertThat(referenced.event().detail().canonicalKey()).as("the JCS form of the stored line (FR-025)")
-          .startsWith("{\"event_id\":\"01HXYZ0000000000000000000B\",\"idempotency_key\":\"k-1\",\"row\":{\"actor\":\"claude\"");
+  void aValidLineThatIsNotInJcsFormIsReadAsItsStoredRow() {
+    StoredLine read = kindOf("{ \"row\" : " + TRANSITION + " , \"idempotency_key\": \"k-1\", \"event_id\": \"01HXYZ0000000000000000000B\" }");
+    assertThat(read).isInstanceOfSatisfying(StoredLine.Stored.class, stored -> {
+      assertThat(stored.eventId()).isEqualTo("01HXYZ0000000000000000000B");
+      assertThat(stored.idempotencyKey()).isEqualTo("k-1");
+      assertThat(stored.row()).containsEntry("to_lane", "claimed");
     });
-    assertThat(LedgerLineDecoder.decodeLine(1, bytes(STATUS + "\n")).missionId()).isEqualTo("01HXYZ0000000000000000000M");
-  }
-
-  @Test
-  void aStoredAnnotationCarriesItsDeltaWithNullsAndItsNewMembers() {
-    LineKind kind = kindOf("{\"event_id\":\"01HXYZ0000000000000000000C\",\"row\":{\"kind\":\"annotation\",\"mission_id\":\"m\",\"wp_id\":\"WP01\","
-        + "\"at\":\"2026-02-08T12:00:00+00:00\",\"actor\":{\"role\":\"r\",\"profile\":\"p\",\"tool\":\"t\",\"model\":null,\"profile_source\":\"any\"},"
-        + "\"delta\":{\"agent\":null,\"implementer\":\"claude\",\"shell_pid\":42},\"policy_metadata\":{\"x\":1},"
-        + "\"authority\":{\"kind\":\"operator\",\"basis\":\"asserted\"}}}");
-
-    assertThat(kind).isInstanceOfSatisfying(LineKind.Annotation.class, annotation -> {
-      assertThat(annotation.eventId()).isEqualTo("01HXYZ0000000000000000000C");
-      assertThat(annotation.delta()).containsEntry("agent", null).containsEntry("implementer", "claude");
-    });
-  }
-
-  @Test
-  void aStoredFactIsReadWithItsTypeAndDefinitionFromItsPayload() {
-    LineKind kind = kindOf("{\"event_id\":\"01HXYZ0000000000000000000D\",\"row\":{\"kind\":\"operational_fact\",\"mission_id\":\"m\",\"wp_id\":\"WP01\","
-        + "\"at\":\"2026-02-08T12:00:00+00:00\",\"actor\":\"claude\",\"payload\":{\"fact_type\":\"progression_outcome\",\"occurrence\":\"o\","
-        + "\"transition\":{\"to\":\"x\",\"event\":\"e\"},\"result\":\"taken\",\"definition\":{\"lifecycle_id\":\"l\",\"definition_ref\":\"d\",\"revision\":\"r\"}}}}");
-
-    assertThat(kind).isInstanceOfSatisfying(LineKind.Fact.class, fact -> {
-      assertThat(fact.fact().factType()).isEqualTo("progression_outcome");
-      assertThat(fact.fact().definition().lifecycleId()).isEqualTo("l");
-      assertThat(fact.fact().payload()).doesNotContainKeys("fact_type", "definition");
-    });
-  }
-
-  @Test
-  void aStoredRowOfNoKnownKindOrAStoredLineOfAnotherFormIsUnusable() {
-    assertThat(kindOf("{\"event_id\":\"01HXYZ0000000000000000000B\",\"row\":{\"kind\":\"verdict\"}}"))
-        .isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    assertThat(kindOf("{\"event_id\":\"01HXYZ0000000000000000000B\",\"row\":" + TRANSITION.replace("\"force\":false,", "") + "}"))
-        .isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
-    assertThat(kindOf("{\"event_id\":\"E1\",\"row\":" + TRANSITION + "}")).as("an event_id not of its form")
-        .isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
-  }
-
-  @Test
-  void aFlatRowIsAMissionLevelRowOrARowOfAnEarlierRelease() {
-    assertThat(missionOf(LIFECYCLE).eventType()).isEqualTo("MissionCreated");
-    assertThat(kindOf(TRANSITION.replace(",\"definition\":{\"lifecycle_id\":\"software-dev\",\"definition_ref\":\"charter:software-dev\",\"revision\":\"1\"}", "")
-        .replace("\"kind\":\"transition\",", ""))).as("a lane row without a definition: Events 12").isEqualTo(new LineKind.Malformed(MalformedReason.EVENTS_12));
-    assertThat(kindOf(TRANSITION)).as("a flat transition, the form before #436").isEqualTo(new LineKind.Malformed(MalformedReason.UNUSABLE_ROW));
   }
 
   @Test

@@ -1,0 +1,8 @@
+description: >-
+  The read failed, never answered in part: the storage could not be read (ledger_unreadable,
+  mission_dir_unreadable), or the service met a defect of its own (internal_error, a fault, not a refusal
+  of the request).
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/ReadRefusal.yaml

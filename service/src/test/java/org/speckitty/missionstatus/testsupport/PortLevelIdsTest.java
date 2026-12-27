@@ -44,7 +44,7 @@ class PortLevelIdsTest {
 
   @Test
   void everyListedIdRuns() {
-    // The goldens are committed, so the AC-2a shells run like every other id: nothing may skip or fail.
+    // Every id runs like every other: nothing may skip or fail.
     List<Entry> entries = PortLevelIds.load();
 
     Map<String, PortLevelRun.Outcome> outcomes = PortLevelRun.run(entries);
@@ -61,7 +61,7 @@ class PortLevelIdsTest {
   @Test
   void anEmptiedListFailsTheFloor() {
     assertThat(PortLevelIds.unmetFloorGroups(List.of())).isEqualTo(PortLevelIds.FR013_GROUPS);
-    assertThat(PortLevelIds.unmetFloorGroups(PortLevelIds.parse("AC-2b/page-size-one Ac2bPagingTest#x\n"))).doesNotContain("AC-2b").contains("AC-5a");
+    assertThat(PortLevelIds.unmetFloorGroups(PortLevelIds.parse("AC-2b/page-size-one Ac2bPagingTest#x\n"))).doesNotContain("AC-2b").contains("AC-3g");
   }
 
   @Test

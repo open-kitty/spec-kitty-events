@@ -1,0 +1,21 @@
+title: ReadRefusal
+description: >-
+  The problem details body of a refused read, with its code (ReadRefusalCode). It carries no row
+  content and no host path. Consumers branch on code, never on title.
+type: object
+allOf:
+  - $ref: ../../_shared/schemas/Problem.yaml
+  - type: object
+    required:
+      - code
+      - status
+    properties:
+      code:
+        $ref: ReadRefusalCode.yaml
+        description: Why the read was refused.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'
+examples:
+  - $ref: ../examples/ReadRefusal.ledger-unparseable.yaml
+  - $ref: ../examples/ReadRefusal.invalid-history-cursor.yaml

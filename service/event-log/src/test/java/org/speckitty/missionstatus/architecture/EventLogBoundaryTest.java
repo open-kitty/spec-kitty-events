@@ -25,42 +25,37 @@ import org.speckitty.missionstatus.architecture.fixture.FileReadingDecoder;
 import org.speckitty.missionstatus.architecture.fixture.OutsidePackageDecoder;
 import org.speckitty.missionstatus.architecture.fixture.ledger.ConformingLedgerFile;
 import org.speckitty.missionstatus.architecture.fixture.ledger.DecodingLedgerFile;
-import org.speckitty.missionstatus.architecture.fixture.reducer.ConformingFold;
-import org.speckitty.missionstatus.architecture.fixture.reducer.ParsingFold;
 import org.speckitty.missionstatus.architecture.fixture.statuslog.ConformingAppender;
 import org.speckitty.missionstatus.architecture.fixture.statuslog.RowParsingAppender;
 import org.speckitty.missionstatus.architecture.fixture.unowned.ChannelOpenOutsideStatusLog;
 import org.speckitty.missionstatus.architecture.fixture.unowned.FilesWriteOutsideStatusLog;
 
 /**
- * The event-log boundary (#6192). Among project code the module depends on domain-model only, and each of its four packages has its own
- * allowlist:
+ * The event-log boundary (#6192). Among project code the module depends on domain-model only, and each of its three packages has its own
+ * allowlist (the reducer left with the one fold, which lives in domain-model, #436 WP04):
  *
  * <ul>
  *   <li>the codec ({@code adapter.out.filesystem.codec}, the line decoder and its byte rules) may use domain-model, the Jackson streaming
  *       parser ({@code tools.jackson.core}: no data binding, no reflection), {@code java.nio} buffers and the JDK packages the query
  *       service's rule 1b allows the domain. It decodes bytes it is handed and opens no file;
- *   <li>the reducer ({@code domain.readmodel.reducer}, the event ordering and fold) may use domain-model and the rule 1b JDK packages, and
- *       nothing else: no parser, no codec;
  *   <li>the ledger file mechanics ({@code adapter.out.ledger}: the ledger lock and the torn-tail repair, a #6193 follow-up)
  *       may use the JDK only. They open and lock files and move bytes, but read no row, so no parser, no codec and no domain-model;
  *   <li>the status-log appender ({@code adapter.out.statuslog}) takes bytes, never rows, and may use only itself, the ledger locks
  *       and the JDK.
  * </ul>
  *
- * The module holds those four packages only, so a new one needs its own rule here instead of slipping under a module-wide allowlist.
+ * The module holds those three packages only, so a new one needs its own rule here instead of slipping under a module-wide allowlist.
  *
  * <p>Non-vacuity: the rules import exactly this module's production classes (the {@code module.mainClasses} property the build sets)
  * and every type in {@link #EXTRACTED_TYPES} must be among them; planted violations prove each rule fires.
  */
 class EventLogBoundaryTest {
 
-  /** The top-level types this module held when it was extracted (#6192), less the inlined {@code SeedKey} (#380); each must still be imported and checked. */
-  static final List<String> EXTRACTED_TYPES =
-      List.of(
-          "adapter.out.filesystem.codec.LedgerLineDecoder", "adapter.out.filesystem.codec.RowClassifier",
-          "domain.readmodel.reducer.AtThenEventId", "domain.readmodel.reducer.EventOrdering",
-          "domain.readmodel.reducer.StatusReducer", "domain.readmodel.reducer.UnreducibleLedgerException");
+  /**
+   * The top-level types this module held when it was extracted (#6192) and still holds; each must still be imported and checked. The
+   * reducer and the row classifier left with the one fold (#436, WP04).
+   */
+  static final List<String> EXTRACTED_TYPES = List.of("adapter.out.filesystem.codec.LedgerLineDecoder");
 
   static final List<String> STATUSLOG_TYPES =
       List.of(
@@ -71,8 +66,9 @@ class EventLogBoundaryTest {
   static final String MODEL = ROOT + ".domain.model..";
   /** domain-model's wire package (#436): the line rule both services read a ledger line by (StoredLine), which the codec delegates to. */
   static final String WIRE = ROOT + ".domain.wire..";
+  /** domain-model's fold package (#436): the line the codec builds ({@code LedgerLine}). */
+  static final String FOLD = ROOT + ".domain.fold..";
   static final String CODEC = ROOT + ".adapter.out.filesystem.codec..";
-  static final String REDUCER = ROOT + ".domain.readmodel.reducer..";
   static final String LEDGER = ROOT + ".adapter.out.ledger..";
   static final String STATUSLOG = ROOT + ".adapter.out.statuslog..";
 
@@ -84,16 +80,10 @@ class EventLogBoundaryTest {
   /** The codec rule over the package {@code codec}. */
   static ArchRule codecRule(String codec) {
     return classes().that().resideInAPackage(codec).should().onlyDependOnClassesThat(
-            resideInAnyPackage(codec, MODEL, WIRE, "tools.jackson.core..").or(resideInAPackage("java.nio")).or(RULE_1B_JDK))
+            resideInAnyPackage(codec, MODEL, WIRE, FOLD, "tools.jackson.core..").or(resideInAPackage("java.nio")).or(RULE_1B_JDK))
         .as("the event-log codec depends only on itself, domain-model (its wire line rule included), the Jackson streaming parser, java.nio"
             + " buffers and the rule 1b JDK"
             + " packages (so no framework, data binding, java.io or java.nio.file)");
-  }
-
-  /** The reducer rule over the package {@code reducer}. */
-  static ArchRule reducerRule(String reducer) {
-    return classes().that().resideInAPackage(reducer).should().onlyDependOnClassesThat(resideInAnyPackage(reducer, MODEL).or(RULE_1B_JDK))
-        .as("the event-log reducer depends only on itself, domain-model and the rule 1b JDK packages (no parser, no codec, no IO)");
   }
 
   /** The ledger rule over the package {@code ledger}. */
@@ -108,9 +98,9 @@ class EventLogBoundaryTest {
         .as("the event-log status-log appender depends only on itself, adapter.out.ledger and the JDK (no domain-model, codec or Jackson)");
   }
 
-  static final ArchRule ONLY_THE_FOUR_PACKAGES =
-      classes().should().resideInAnyPackage(CODEC, REDUCER, LEDGER, STATUSLOG)
-          .as("event-log holds the codec, the reducer, the ledger file mechanics and the status-log appender only; a new package needs its own boundary rule here");
+  static final ArchRule ONLY_THE_THREE_PACKAGES =
+      classes().should().resideInAnyPackage(CODEC, LEDGER, STATUSLOG)
+          .as("event-log holds the codec, the ledger file mechanics and the status-log appender only; a new package needs its own boundary rule here");
 
   /**
    * FR-010 write ownership for event-log. The command-cli half is WP08's; read-service rule 7 is the third enforcement point. The
@@ -144,11 +134,10 @@ class EventLogBoundaryTest {
     assertThat(classes.contain(ROOT + ".domain.model.Lane")).as("domain-model classes are not this module's").isFalse();
 
     assertHolds(codecRule(CODEC), classes);
-    assertHolds(reducerRule(REDUCER), classes);
     assertHolds(ledgerRule(LEDGER), classes);
     assertHolds(statusLogRule(STATUSLOG), classes);
     assertHolds(WRITE_OWNERSHIP, classes);
-    assertHolds(ONLY_THE_FOUR_PACKAGES, classes);
+    assertHolds(ONLY_THE_THREE_PACKAGES, classes);
     assertThat(classes.contain(ROOT + ".adapter.out.ledger.FlockLedgerLock")).as("the ledger package is imported and checked").isTrue();
   }
 
@@ -177,16 +166,6 @@ class EventLogBoundaryTest {
   @Test
   void aConformingDecoderHoldsTheCodecRule() {
     assertHolds(codecRule(FIXTURE), new ClassFileImporter().importClasses(ConformingDecoder.class));
-  }
-
-  @Test
-  void aParserDependencyBreaksTheReducerRule() {
-    assertThat(reducerRule(FIXTURE + ".reducer").evaluate(new ClassFileImporter().importClasses(ParsingFold.class)).hasViolation()).isTrue();
-  }
-
-  @Test
-  void aConformingFoldHoldsTheReducerRule() {
-    assertHolds(reducerRule(FIXTURE + ".reducer"), new ClassFileImporter().importClasses(ConformingFold.class));
   }
 
   @Test
@@ -222,6 +201,6 @@ class EventLogBoundaryTest {
 
   @Test
   void aClassOutsideTheFourPackagesBreaksTheModuleRule() {
-    assertThat(ONLY_THE_FOUR_PACKAGES.evaluate(new ClassFileImporter().importClasses(ConformingDecoder.class)).hasViolation()).isTrue();
+    assertThat(ONLY_THE_THREE_PACKAGES.evaluate(new ClassFileImporter().importClasses(ConformingDecoder.class)).hasViolation()).isTrue();
   }
 }

@@ -1,7 +1,8 @@
 title: MissionOverviewPage
 description: >-
   One page of Mission overviews, ordered by missionId descending (a ULID begins with its creation
-  time, so the newest Mission comes first), plus the shared pagination state.
+  time, so the newest Mission comes first), plus the shared pagination state. Each item's
+  workPackages is null: GET /missions/{missionId} serves them.
 type: object
 additionalProperties: false
 required: [items, pageInfo]
@@ -14,7 +15,7 @@ properties:
     x-derived:
       rule: The overview records of the requested page, sorted by missionId descending as text.
       inputs:
-        - MissionHead.missionId
+        - MissionOverview.missionId
   pageInfo:
     $ref: ../../_shared/schemas/PageInfo.yaml
     description: Whether another page follows and the token that fetches it.
@@ -24,6 +25,4 @@ properties:
         - items
 examples:
   - $ref: ../examples/MissionOverviewPage.first.yaml
-  - $ref: ../examples/MissionOverviewPage.middle.yaml
-  - $ref: ../examples/MissionOverviewPage.last.yaml
   - $ref: ../examples/MissionOverviewPage.exhausted.yaml

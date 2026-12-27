@@ -3,6 +3,7 @@ package org.speckitty.commandcli.domain.authority;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.missionstatus.domain.wire.WireValues;
 
 /** Ledger lines of the work-package ledger, for the fold and judge tests: stored rows {@code {event_id, idempotency_key?, row}}. */
@@ -43,7 +44,7 @@ public final class Lines {
   }
 
   /** The stored line of {@code row} under {@code eventId} (and {@code key} when not null), as the reader decodes it. */
-  public static LogLine stored(String eventId, String key, Map<String, Object> row) {
+  public static StoredLine stored(String eventId, String key, Map<String, Object> row) {
     Map<String, Object> stored = new LinkedHashMap<>();
     stored.put("event_id", eventId);
     if (key != null) stored.put("idempotency_key", key);
@@ -51,13 +52,18 @@ public final class Lines {
     return decode(new String(WireValues.jcs(stored), StandardCharsets.UTF_8));
   }
 
-  public static LogLine stored(String eventId, Map<String, Object> row) {
+  public static StoredLine stored(String eventId, Map<String, Object> row) {
     return stored(eventId, null, row);
   }
 
   /** One line's text as the codec decodes it. */
-  public static LogLine decode(String line) {
+  public static StoredLine decode(String line) {
     return new org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec().decode(line.getBytes(StandardCharsets.UTF_8)).values().getFirst();
+  }
+
+  /** The view the one fold gives of {@code lines}, as the write service reads its ledger before judging a write. */
+  public static FoldView view(java.util.List<StoredLine> lines) {
+    return FoldView.of(((org.speckitty.missionstatus.domain.fold.LedgerFold.Read) org.speckitty.missionstatus.domain.fold.LedgerFold.workPackages(lines)).ledger());
   }
 
   /** The id of the n-th row of a test ledger: 26 characters, increasing with n. */

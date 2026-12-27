@@ -30,7 +30,7 @@ import org.speckitty.missionstatus.testsupport.Rows;
  */
 class FilesystemMissionEventSourceStampTest {
 
-  private static final FileTime FIXED = FileTime.from(Instant.parse("2026-09-01T10:00:00Z"));
+  private static final FileTime FIXED = FileTime.from(Instant.parse("2026-09-01T10:00:00+00:00"));
 
   @TempDir Path sandbox;
   AdapterServiceHarness harness;
@@ -85,7 +85,7 @@ class FilesystemMissionEventSourceStampTest {
     seed(row(1, "WP01", "claimed") + row(2, "WP02", "claimed") + row(3, "WP03", "claimed"));
     assertThat(counts(only()).get("claimed")).isEqualTo(3);
 
-    rewrite(row(1, "WP01", "claimed") + row(2, "WP02", "blocked") + row(3, "WP03", "claimed"), FileTime.from(Instant.parse("2026-09-01T10:00:05Z")));
+    rewrite(row(1, "WP01", "claimed") + row(2, "WP02", "blocked") + row(3, "WP03", "claimed"), FileTime.from(Instant.parse("2026-09-01T10:00:05+00:00")));
 
     MissionOverview fresh = only();
     assertThat(counts(fresh).get("claimed")).as("served fresh: the stamp's modification time moved").isEqualTo(2);

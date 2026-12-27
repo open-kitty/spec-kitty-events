@@ -1,6 +1,5 @@
 import org.graalvm.buildtools.gradle.tasks.BuildNativeImageTask
 import org.graalvm.buildtools.gradle.tasks.NativeRunTask
-import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 import java.security.MessageDigest
 import java.util.Properties
 import javax.xml.parsers.DocumentBuilderFactory
@@ -12,15 +11,15 @@ import javax.xml.parsers.DocumentBuilderFactory
 // events.service convention (build-logic/), the versions from the root catalog gradle/libs.versions.toml.
 //
 // Decisions recorded in research.md (WP02 spike record) that this script applies:
-//   - generated mode (openapi-generator 7.25.0, `spring` generator) limited to listMissions by a FILTER normalizer
-//     PLUS an explicit models list (the filter alone still generates all 58 schemas);
+//   - no generated server code (#436, WP04): every route writes its body by hand from the domain, and the WebMvc tests validate each
+//     body against the bundled contract (ResponseContractValidationTest), as they validated the hand-written history bodies before;
 //   - bundling mechanism B: the contract document is built once by contracts/tools/bundle.py OUTSIDE the repository and handed to
 //     `bundleContract` (-PcontractBundle=<file> -PcontractBundleSha256=<digest>, or the CONTRACT_BUNDLE and CONTRACT_BUNDLE_SHA256
 //     environment variables); the task accepts the file only when its SHA-256 equals the digest;
 //   - native tests: `test` stays UNFILTERED, `nativeTagJvmTest` is the @Tag("native") twin that writes the JUnit unique-id list the
 //     native test binary reads (Review cycle 2 F1);
 //   - gradleTestKit() lives in its own `kit` source set (it breaks processTestAot on the test classpath);
-//   - jakarta.validation-api only, never spring-boot-starter-validation; no springdoc anywhere.
+//   - no bean validation and no springdoc anywhere.
 //
 // This is the query-service deployable of #6117 decision 12. The two libraries it depends on, domain-model and
 // event-log (extracted by #6192), have their own short build scripts; this script aggregates their coverage into its JaCoCo gate.
@@ -29,7 +28,6 @@ plugins {
     id("events.service")
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
-    alias(libs.plugins.openapi.generator)
     alias(libs.plugins.graalvm.native)
 }
 
@@ -54,9 +52,6 @@ dependencies {
     // The launcher contract both services run under (spec-kitty-events#434).
     implementation(project(":service-launcher"))
     implementation(libs.spring.boot.starter.web)
-    // The generated interfaces and models need the annotations only; no validator runtime (a Hibernate Validator on the classpath
-    // breaks the native test image, and performBeanValidation is off, so the application owns the pageSize clamp).
-    implementation(libs.jakarta.validation.api)
     // The YAML reader of adapter.out.filesystem (.kittify/config.yaml, metadata.yaml); version managed by the Boot BOM.
     implementation(libs.snakeyaml)
 
@@ -66,70 +61,14 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+
 // ---------------------------------------------------------------------------------------------------------------------------
-// Contract consumption: generated interfaces and models for listMissions only
+// bundleContract (mechanism B): the served contract document, verified against a digest, placed in the main resources
 // ---------------------------------------------------------------------------------------------------------------------------
 
 // The contract root. The default is the repository's contracts/ directory (a sibling of service/); the nested-build tests override
 // it with -PcontractRoot.
 val contractRoot: String = providers.gradleProperty("contractRoot").orElse(file("../contracts").path).get()
-
-tasks.named<GenerateTask>("openApiGenerate") {
-    // The plugin tracks only the root document. The contract is split across schemas/, paths/, parameters/ and responses/ via
-    // $ref, so the whole contract root is a task input: an edit to a referenced file, or a different -PcontractRoot, re-runs it.
-    inputs.dir(contractRoot).withPropertyName("contractRoot")
-    generatorName.set("spring")
-    inputSpec.set("$contractRoot/mission-status/openapi.yaml")
-    outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
-    apiPackage.set("org.speckitty.missionstatus.adapter.in.http.api")
-    modelPackage.set("org.speckitty.missionstatus.adapter.in.http.model")
-    // The contract tags five operations `Missions`; an unrestricted run yields four more live routes answering 501 (the two history
-    // routes are hand-written, the two detail routes are unserved). The FILTER removes every operation but listMissions, and the
-    // explicit models list keeps the model package to its closure (the filter alone still generates all schemas). `Problem_1` is the
-    // generator's inline duplicate of Problem; a missing name is a compile error in MissionsApi, an extra name is harmless.
-    openapiNormalizer.set(mapOf("FILTER" to "operationId:listMissions"))
-    // The contract types every timestamp `date-time`; the service serves each one as the text it holds (a Mission's own createdAt, or an
-    // event time exactly as written), which an OffsetDateTime cannot reproduce byte for byte (`+00:00` against `Z`, fraction widths).
-    typeMappings.set(mapOf("OffsetDateTime" to "String"))
-    importMappings.set(mapOf("OffsetDateTime" to "java.lang.String"))
-    globalProperties.set(
-        mapOf(
-            "apis" to "",
-            "supportingFiles" to "false",
-            "models" to "DefinitionReference,LedgerState,MissionLedgerState,MissionOverview,MissionOverviewPage,MissionPosition,PageCursorRefusal,PageInfo,Problem,Problem_1,StreamCursor,WorkPackageSummary",
-        ),
-    )
-    configOptions.set(
-        mapOf(
-            "interfaceOnly" to "true",
-            "useSpringBoot3" to "true",
-            "useTags" to "true",
-            "documentationProvider" to "none",
-            // Jackson 3 only: JsonNullable (a Jackson 2 type) must never appear.
-            "openApiNullable" to "false",
-            "defaultInterfaces" to "false",
-            "skipDefaultInterface" to "true",
-            "useBeanValidation" to "true",
-            "performBeanValidation" to "false",
-            "hideGenerationTimestamp" to "true",
-            // Stated explicitly to pin the 7.23-equivalent output and silence the generator's "is not set" warnings.
-            "generateJsonIncludeAnnotations" to "false",
-            "generateJsonSetterNullsAnnotations" to "false",
-        ),
-    )
-}
-
-sourceSets.main {
-    java.srcDir(layout.buildDirectory.dir("generated/openapi/src/main/java"))
-}
-
-tasks.compileJava {
-    dependsOn("openApiGenerate")
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------
-// bundleContract (mechanism B): the served contract document, verified against a digest, placed in the main resources
-// ---------------------------------------------------------------------------------------------------------------------------
 
 val contractBundleOutput = layout.buildDirectory.dir("generated/contract-resources")
 val contractBundleFile: Provider<String> =
@@ -212,6 +151,12 @@ tasks.bootJar {
 // ---------------------------------------------------------------------------------------------------------------------------
 
 val testSourceSet = sourceSets.test
+
+// The golden ledgers (#436 T040) are the event-log module's test resources, shared with the read service's route goldens: the
+// read service's tests serve them over HTTP and compare each answer with its committed golden.
+tasks.named<ProcessResources>("processTestResources") {
+    from("event-log/src/test/resources") { include("ledger-goldens/**") }
+}
 
 // The launch routes and the endpoint file are the service-launch contract's, which this service shares with the write service and
 // does not serve as its own document (spec-kitty-events#436): the JVM tests read that split module in place (LaunchContract).

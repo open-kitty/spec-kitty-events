@@ -59,14 +59,14 @@ class NativeJsonSseRoundTripTest {
       assertThat(client.header("Content-Type")).startsWith("text/event-stream");
       assertThat(client.next(Duration.ofSeconds(10))).as("a heartbeat").isInstanceOfSatisfying(SseClient.Comment.class, comment -> assertThat(comment.raw()).isEqualTo(": heartbeat\n"));
 
-      String row = Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress");
+      String row = Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "claimed", "in_progress");
       NativeProject.append(ROOT, row);
       SseClient.Event event = client.nextEvent(Duration.ofSeconds(15));
 
       assertThat(event).as("the appended row, within the ceiling").isNotNull();
-      assertThat(event.name()).isEqualTo("transition");
+      assertThat(event.name()).isEqualTo("row");
       assertThat(event.id()).matches("[0-9]+:[0-9a-f]{64}");
-      assertThat(event.data()).startsWith("{\"missionId\":\"" + NativeProject.MISSION_ID + "\",\"record\":{\"actor\":{\"profile\":null,\"role\":null,\"tool\":\"claude\"},\"at\":\"2026-09-01T10:01:00Z\"");
+      assertThat(event.data()).as("members in sorted order, the row as written").startsWith("{\"event_id\":\"" + Rows.id(2) + "\",\"missionId\":\"" + NativeProject.MISSION_ID + "\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-09-01T10:01:00+00:00\"");
     }
   }
 }

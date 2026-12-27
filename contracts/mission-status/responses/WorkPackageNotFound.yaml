@@ -1,0 +1,8 @@
+description: >-
+  No Mission has the missionId, the identifier is ill-formed, or the Mission's work-package ledger holds
+  no line of the work package, refused with 404. The body is a problem details object whose code is
+  not_found.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/WorkPackageHistoryRefusal.yaml

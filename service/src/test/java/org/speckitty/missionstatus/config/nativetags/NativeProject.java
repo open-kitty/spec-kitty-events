@@ -16,7 +16,7 @@ final class NativeProject {
 
   static final String SLUG = "alpha";
   static final String MISSION_ID = Rows.ALPHA_ID;
-  static final String FIRST_ROW = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed");
+  static final String FIRST_ROW = Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed");
 
   private NativeProject() {}
 

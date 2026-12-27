@@ -8,13 +8,11 @@ import org.junit.jupiter.api.Test;
 import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
-import org.speckitty.missionstatus.domain.model.LineKind;
-import org.speckitty.missionstatus.domain.model.StatusSnapshot;
+import org.speckitty.missionstatus.domain.fold.LedgerLine;
+import org.speckitty.missionstatus.domain.fold.LedgerFold;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
+import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
-import org.speckitty.missionstatus.domain.readmodel.overview.OverviewDeriver;
-import org.speckitty.missionstatus.domain.readmodel.reducer.AtThenEventId;
-import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
 import org.speckitty.missionstatus.testsupport.Rows;
 
@@ -87,14 +85,14 @@ class ProjectionCacheTest {
 
   @Test
   void theCacheUnitLooksUpByStampAndCountsReductions() {
-    ProjectionCache cache = new ProjectionCache(new StatusReducer(new AtThenEventId()));
+    ProjectionCache cache = new ProjectionCache();
     MissionRef ref = new MissionRef("m");
     LedgerStamp first = LedgerStamp.of(1, 1);
-    List<LedgerLine> lines = List.of(new LedgerLine(1, "a".repeat(64), 10, new LineKind.Blank()));
+    List<LedgerLine> lines = List.of(new LedgerLine(1, "a".repeat(64), 10, new StoredLine.Blank()));
 
     assertThat(cache.lookup(ref, first)).isEmpty();
-    StatusSnapshot snapshot = cache.reduce(lines);
-    ProjectionCache.Entry stored = cache.put(ref, first, new ProjectionCache.Entry(LedgerState.READ, OverviewDeriver.view(snapshot, ProjectionCache.cursorOf(lines))));
+    LedgerFold.Read folded = (LedgerFold.Read) cache.fold(lines);
+    ProjectionCache.Entry stored = cache.put(ref, first, new ProjectionCache.Entry(LedgerState.READ, folded.ledger(), ProjectionCache.cursorOf(lines)));
 
     assertThat(cache.lookup(ref, first)).contains(stored);
     assertThat(cache.lookup(ref, LedgerStamp.of(1, 2))).as("a changed stamp is a miss").isEmpty();
@@ -119,22 +117,19 @@ class ProjectionCacheTest {
   }
 
   @Test
-  void anEntryKeepsAViewExactlyForARedLogAndAVerdictIsKeptPerStamp() {
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.READ, null)).isInstanceOf(IllegalArgumentException.class);
-    org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> new ProjectionCache.Entry(LedgerState.EVENTS_12, OverviewDeriver.view(new StatusSnapshot(java.util.Map.of(), 0, null, ""), ProjectionCache.cursorOf(List.of()))))
+  void anEntryKeepsAFoldExactlyForAReadLedger() {
+    LedgerFold.Read empty = (LedgerFold.Read) LedgerFold.workPackages(List.of());
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.READ, null, null))
         .isInstanceOf(IllegalArgumentException.class);
-
-    ProjectionCache cache = new ProjectionCache(new StatusReducer(new AtThenEventId()));
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ProjectionCache.Entry(LedgerState.UNPARSEABLE, empty.ledger(), StreamCursor.start()))
+        .isInstanceOf(IllegalArgumentException.class);
+    ProjectionCache cache = new ProjectionCache();
     MissionRef ref = new MissionRef("m");
     LedgerStamp stamp = LedgerStamp.of(1, 1);
-    assertThat(cache.events12(ref, stamp)).isEmpty();
-    assertThat(cache.judged(ref, stamp, true)).isTrue();
-    assertThat(cache.events12(ref, stamp)).contains(true);
-    assertThat(cache.events12(ref, LedgerStamp.of(1, 2))).as("a changed stamp has no verdict").isEmpty();
-    cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.EVENTS_12, null));
-    assertThat(cache.events12(ref, stamp)).contains(true);
+    cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.UNPARSEABLE, null, null));
+    assertThat(cache.lookup(ref, stamp)).map(ProjectionCache.Entry::ledger).contains(LedgerState.UNPARSEABLE);
+    assertThat(cache.lookup(ref, LedgerStamp.of(1, 2))).as("a changed stamp has no verdict").isEmpty();
     cache.retainOnly(Set.of());
-    assertThat(cache.events12(ref, stamp)).isEmpty();
+    assertThat(cache.lookup(ref, stamp)).isEmpty();
   }
 }

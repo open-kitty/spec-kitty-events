@@ -2,16 +2,16 @@ package org.speckitty.commandcli.application.write.port;
 
 import java.util.List;
 import java.util.Map;
-import org.speckitty.commandcli.domain.authority.LogLine;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /** The ledger line codec: lines are written in JCS form (RFC 8785), and read by the one line rule both services share. */
 public interface RowCodec {
-  record Line(LogLine value, byte[] bytesWithoutLfOrCr) {}
+  record Line(StoredLine value, byte[] bytesWithoutLfOrCr) {}
   record DecodedLog(List<Line> lines) {
     public DecodedLog {
       lines = List.copyOf(lines);
     }
-    public List<LogLine> values() {
+    public List<StoredLine> values() {
       return lines.stream().map(Line::value).toList();
     }
   }

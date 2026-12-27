@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 
 /**
  * Both directions between the source-neutral {@link FixtureSpec} and a project tree on disk: {@link #write} realises a spec as a
- * tree for the filesystem source, {@link #specOf} reads a committed conformance fixture as a spec so that the AC-2a shells can drive
+ * tree for the filesystem source, {@link #specOf} reads a committed golden ledger as a spec so that a test can drive
  * any source with it. A tree holds the storage directory {@code kitty-events/} with one folder per Mission id and its ledger
  * (spec-kitty-events#418).
  */

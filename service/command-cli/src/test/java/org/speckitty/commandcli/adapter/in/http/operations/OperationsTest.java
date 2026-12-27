@@ -247,7 +247,7 @@ class OperationsTest {
     ResponseEntity<byte[]> response = controller.repairStatusLog(MISSION, WriteRig.repairRequest(WriteRig.context()).getBytes());
 
     assertThat(response.getStatusCode().value()).isEqualTo(500);
-    assertThat(JSON.readTree(response.getBody()).get("code").asString()).isEqualTo("STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED");
+    assertThat(JSON.readTree(response.getBody()).get("code").asString()).isEqualTo("SERVICE_FAULT");
     assertThat(new String(response.getBody())).doesNotContain("secret").doesNotContain("/tmp");
     assertThat(ContractSchemas.violations("WriteRefusal", new String(response.getBody()))).isEmpty();
   }

@@ -1,0 +1,3 @@
+# The golden ledgers are byte-exact by design (they hold CRLF and non-UTF-8 fixtures): no conversion at all. This file is deeper than
+# service/.gitattributes, whose `* text=auto eol=lf` would otherwise apply.
+** -text

@@ -1,27 +1,26 @@
 package org.speckitty.commandcli.domain.authority;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 import org.speckitty.commandcli.domain.service.RefusalReason;
-import org.speckitty.missionstatus.domain.model.MissionLedgerLine;
+import org.speckitty.missionstatus.domain.fold.LedgerFold;
 import org.speckitty.missionstatus.domain.model.MissionPosition;
 
 /**
  * The ledger checks of the rows of one write to a Mission's own ledger (spec-kitty-events#402; Operator rulings of 25 December 2026): the
  * Mission is the subject, beside the work packages {@link RecordContinuity} holds. Continuity is by state and per Mission, not per run: the
  * ledger holds the Mission's last recorded position ({@link MissionPosition}, the last position-moving row in record order, ascending
- * {@code event_id}: {@link MissionLedgerLine#held}), and a new position-moving row ({@code NextStepIssued}, {@code MissionRunCompleted})
+ * {@code event_id}, conflicting identities moving nothing: {@code LedgerFold.mission}), and a new position-moving row ({@code NextStepIssued}, {@code MissionRunCompleted})
  * must name it as its {@code from_step}: a {@code NextStepIssued} names null only when nothing is held, and a {@code MissionRunCompleted}
  * always names a step (Operator ruling of 26 December 2026, "from_step required on end"; its form refuses a null one, and so does this
  * check). An ended position still counts as the step it ended from, so it always names one. Within one write each move is checked against
  * the position the write's earlier moves leave. Every other Mission-level row has no continuity.
  *
- * <p>The ledger is read by the rule the read service applies to it ({@link MissionLedgerLine}): every complete line must be a stored
- * Mission-level row of the Mission, else the ledger is {@link UnreadableMissionLedger unreadable} and nothing is appended. A stale refusal's
+ * <p>The ledger is read by the one fold the read service reads it by ({@code LedgerFold.mission}, F0 and F2): every complete line must be a
+ * stored Mission-level row, else the ledger is unparseable and nothing is appended. A stale refusal's
  * detail is fixed text: it never echoes the position (a value of the ledger's rows); the caller re-reads {@code missionPosition}.
  *
  * <p>Ledger checks only: no step graph, terminal set or legal move is known here, a back-edge and a move after the end are recorded like any
@@ -39,26 +38,14 @@ public final class MissionContinuity {
   private MissionContinuity() {}
 
   /**
-   * The last recorded position of the Mission {@code missionId} in its ledger {@code log}, in record order; empty when no row of it moves
-   * the position. {@code log} holds complete lines only: a torn last line is refused before the ledger is read.
-   *
-   * @throws UnreadableMissionLedger a line that is no stored Mission-level row of the Mission ({@link MissionLedgerLine})
+   * Judges the new rows of one write to a Mission's own ledger, read by the one fold ({@code LedgerFold.mission}), in order: the expected
+   * tail when one is named, then each move's {@code from_step} against the position held before it. A refusal names the row by its index.
+   * The edge has checked each row's form and its {@code at} (FR-026); no clock is consulted here.
    */
-  public static Optional<MissionPosition> held(Iterable<LogLine> log, String missionId) {
-    return MissionLedgerLine.held(rows(log, missionId));
-  }
-
-  /**
-   * Judges the new rows of one write to the ledger {@code log} of the Mission {@code missionId}, in order: the ledger (it must be
-   * readable), then the expected tail when one is named, then each move's {@code from_step} against the position held before it. A refusal
-   * names the row by its index. The edge has checked each row's form and its {@code at} (FR-026); no clock is consulted here.
-   *
-   * @throws UnreadableMissionLedger when the ledger holds a line that is no stored Mission-level row of the Mission
-   */
-  public static Judgement judge(List<LogLine> log, List<Map<String, Object>> rows, String expectedPreviousEventId, String missionId) {
-    List<MissionLedgerLine.Stored> stored = rows(log, missionId);
-    Optional<MissionPosition> held = MissionLedgerLine.held(stored);
-    if (expectedPreviousEventId != null && !expectedPreviousEventId.equals(lastEventId(stored))) {
+  public static Judgement judge(LedgerFold.MissionLedger ledger, List<Map<String, Object>> rows, String expectedPreviousEventId) {
+    Optional<MissionPosition> held = Optional.ofNullable(ledger.position());
+    String last = ledger.items().isEmpty() ? null : ledger.items().getLast().eventId();
+    if (expectedPreviousEventId != null && !expectedPreviousEventId.equals(last)) {
       return new Judgement.Refused(Refusal.of(RefusalReason.STALE_PREVIOUS_EVENT, STALE_PREVIOUS_MESSAGE));
     }
     for (int index = 0; index < rows.size(); index++) {
@@ -78,34 +65,6 @@ public final class MissionContinuity {
       held = moved;
     }
     return new Judgement.Accepted();
-  }
-
-  /** The stored rows of the ledger, each a row of the Mission. */
-  private static List<MissionLedgerLine.Stored> rows(Iterable<LogLine> log, String missionId) {
-    List<MissionLedgerLine.Stored> rows = new ArrayList<>();
-    for (LogLine line : log) {
-      switch (line) {
-        case LogLine.Blank ignored -> { }
-        case LogLine.Unparseable ignored -> throw new UnreadableMissionLedger("Invalid JSON in the Mission ledger");
-        case LogLine.Value ignored -> throw new UnreadableMissionLedger("A line of the Mission ledger is no stored row");
-        case LogLine.Stored stored -> {
-          if (MissionLedgerLine.of(stored.row(), missionId) != MissionLedgerLine.Verdict.ROW) {
-            throw new UnreadableMissionLedger("A line of the Mission ledger is no Mission-level row of the Mission");
-          }
-          rows.add(new MissionLedgerLine.Stored(stored.eventId(), stored.row(), stored.canonical()));
-        }
-      }
-    }
-    return rows;
-  }
-
-  /** The greatest {@code event_id} of the ledger, the last row in record order; null when it holds none. */
-  private static String lastEventId(List<MissionLedgerLine.Stored> rows) {
-    String last = null;
-    for (MissionLedgerLine.Stored row : rows) {
-      if (last == null || row.eventId().compareTo(last) > 0) last = row.eventId();
-    }
-    return last;
   }
 
   private static Judgement refused(Refusal refusal, int index) {

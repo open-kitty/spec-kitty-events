@@ -17,7 +17,6 @@ import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.testsupport.CanonicalJson;
 import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
-import org.speckitty.missionstatus.testsupport.GoldenDocuments;
 import org.speckitty.missionstatus.testsupport.PortFixtures;
 import org.speckitty.missionstatus.testsupport.Rows;
 import org.speckitty.missionstatus.testsupport.http.HttpHarness;
@@ -32,12 +31,12 @@ import tools.jackson.databind.JsonNode;
 class TornTailConcurrencyHttpTest {
 
   private static final int ROWS = 40;
-  private static final List<String> TUPLE = List.of("eventCount", "stateCounts", "lastEventId", "streamCursor");
+  private static final List<String> TUPLE = List.of("transitionCount", "stateCounts", "lastTransition", "streamCursor", "lastSeq");
 
   private static List<String> lines() {
     List<String> rows = new ArrayList<>();
     for (int i = 0; i < ROWS; i++) {
-      rows.add(Rows.status(Rows.id(500 + i), String.format("2026-09-01T10:%02d:00Z", i), "WP" + String.format("%02d", i % 12 + 1), i < 12 ? "planned" : "claimed", i < 12 ? "claimed" : "in_progress"));
+      rows.add(Rows.status(Rows.id(500 + i), String.format("2026-09-01T10:%02d:00+00:00", i), "WP" + String.format("%02d", i % 12 + 1), i < 12 ? "planned" : "claimed", i < 12 ? "claimed" : "in_progress"));
     }
     return rows;
   }
@@ -52,7 +51,16 @@ class TornTailConcurrencyHttpTest {
     for (int k = 0; k <= rows.size(); k++) {
       FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromSpec(spec(String.join("", rows.subList(0, k))));
       MissionOverview alpha = built.query().missions(new PageRequest(50, null)).items().stream().filter(i -> i.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)).findFirst().orElseThrow();
-      tuples.add(tuple(RouteSupport.JSON.readTree(CanonicalJson.toBytes(GoldenDocuments.overview(alpha)))));
+      tools.jackson.databind.node.ObjectNode item = RouteSupport.JSON.createObjectNode();
+      item.put("transitionCount", alpha.transitionCount());
+      item.set("stateCounts", RouteSupport.JSON.valueToTree(alpha.stateCounts()));
+      item.put("lastTransition", alpha.lastTransitionEventId());
+      tools.jackson.databind.node.ObjectNode cursor = RouteSupport.JSON.createObjectNode();
+      cursor.put("invariant", alpha.streamCursor().invariant());
+      cursor.put("offset", alpha.streamCursor().offset());
+      item.set("streamCursor", cursor);
+      item.put("lastSeq", alpha.ledgerFold().lastSeq());
+      tuples.add(tuple(item));
     }
     return tuples;
   }
@@ -62,13 +70,18 @@ class TornTailConcurrencyHttpTest {
     for (String name : TUPLE) {
       out.set(name, item.get(name));
     }
-    return out;
+    // as text, so a number compares by its value whatever node type built it
+    return RouteSupport.JSON.readTree(RouteSupport.JSON.writeValueAsString(out));
   }
 
   private static JsonNode alphaTuple(HttpHarness.Response response) {
     for (JsonNode item : RouteSupport.tree(response).get("items")) {
       if (item.get("missionId").asString().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)) {
-        return tuple(item);
+        // the last transition by its event_id, as the port tuple holds it
+        tools.jackson.databind.node.ObjectNode copy = (tools.jackson.databind.node.ObjectNode) item.deepCopy();
+        JsonNode last = item.get("lastTransition");
+        if (last.isNull()) copy.putNull("lastTransition"); else copy.put("lastTransition", last.get("eventId").asString());
+        return tuple(copy);
       }
     }
     throw new AssertionError("alpha is missing from the page");

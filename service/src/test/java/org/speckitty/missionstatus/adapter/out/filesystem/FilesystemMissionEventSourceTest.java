@@ -26,8 +26,8 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerWindow;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault.Kind;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
-import org.speckitty.missionstatus.domain.model.LineKind;
+import org.speckitty.missionstatus.domain.fold.LedgerLine;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.missionstatus.domain.model.TailClassification;
 import org.speckitty.missionstatus.testsupport.Rows;
 
@@ -226,9 +226,9 @@ class FilesystemMissionEventSourceTest {
     LedgerRead read = source.readLedger(ref, source.stampLedger(ref));
     assertThat(read.tail()).isEqualTo(TailClassification.NONE);
     assertThat(read.lines()).hasSize(4);
-    assertThat(read.lines().get(0).kind()).isInstanceOf(LineKind.Referenced.class);
-    assertThat(read.lines().get(1).kind()).isInstanceOf(LineKind.Blank.class);
-    assertThat(read.lines().get(3).kind()).isInstanceOf(LineKind.Malformed.class);
+    assertThat(read.lines().get(0).line()).isInstanceOf(StoredLine.Stored.class);
+    assertThat(read.lines().get(1).line()).isInstanceOf(StoredLine.Blank.class);
+    assertThat(read.lines().get(3).line()).isInstanceOf(StoredLine.Unparseable.class);
     assertThat(read.lines()).extracting(LedgerLine::lineNumber).containsExactly(1L, 2L, 3L, 4L);
     assertThat(read.lines().get(0).rawLineSha256()).isEqualTo(sha(bytes(row(1, "planned", "claimed"))));
   }
@@ -293,7 +293,7 @@ class FilesystemMissionEventSourceTest {
   @Test
   void aStampChangesWhenTheLedgerGrowsOrItsTailChangesOrItsTimeMoves() throws IOException {
     mission(row(1, "planned", "claimed"));
-    FileTime fixed = FileTime.from(Instant.parse("2026-09-01T10:00:00Z"));
+    FileTime fixed = FileTime.from(Instant.parse("2026-09-01T10:00:00+00:00"));
     Files.setLastModifiedTime(ledger(), fixed);
     LedgerStamp base = source.stampLedger(ref);
 
@@ -307,7 +307,7 @@ class FilesystemMissionEventSourceTest {
     assertThat(source.stampLedger(ref)).as("an unterminated tail: size differs").isNotEqualTo(grown);
 
     ledgerBytes(bytes(row(1, "planned", "claimed") + row(2, "claimed", "in_progress")));
-    Files.setLastModifiedTime(ledger(), FileTime.from(Instant.parse("2026-09-01T10:00:01Z")));
+    Files.setLastModifiedTime(ledger(), FileTime.from(Instant.parse("2026-09-01T10:00:01+00:00")));
     assertThat(source.stampLedger(ref)).as("only the modification time differs").isNotEqualTo(grown);
   }
 

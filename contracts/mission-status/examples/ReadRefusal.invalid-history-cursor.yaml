@@ -1,0 +1,5 @@
+type: about:blank
+title: The history cursor was refused
+status: 400
+code: invalid_history_cursor
+detail: The after cursor is not one this service issued.

@@ -239,14 +239,19 @@ class SubscribeConnectTest {
     }
   }
 
-  /** Operator ruling of 25 December 2026: a scoped stream over a log written for Events 12 is refused before it opens. */
+  /**
+   * F0: a scoped stream whose resume runs into a line the one fold cannot read (a row without a definition among them) stops carrying the
+   * Mission; nothing past the line is forwarded.
+   */
   @Test
-  void aScopedStreamOverALogWrittenForEvents12IsRefused() {
+  void aScopedResumeIntoALineTheFoldCannotReadEndsTheMission() {
     String ledger = StreamFx.alphaHistory() + Rows.events12(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review");
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
 
-    assertThatThrownBy(() -> fx.service.subscribe(Directories.scope(ALPHA), Optional.empty()))
-        .isInstanceOfSatisfying(org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.EVENTS_12_LOG));
+    try (org.speckitty.missionstatus.application.query.port.in.Subscription subscription =
+        fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamCursor.start()))) {
+      assertThat(fx.handles.diagnostics()).anySatisfy(d -> assertThat(d.code()).isEqualTo(DiagnosticCode.LEDGER_UNPARSEABLE));
+    }
   }
 
   @Test
@@ -329,13 +334,15 @@ class SubscribeConnectTest {
   }
 
   @Test
-  void aBlankLineAfterTheCursorIsAnUnparseableLineOnAStream() throws Exception {
+  void aBlankLineAfterTheCursorIsNoRowAndNoFaultOnAStream() throws Exception {
+    // F0: a blank line is skipped (and counted in seq); a resume past it forwards nothing and does not close
     String ledger = StreamFx.alphaHistory() + "\n";
     Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, ledger)));
 
     try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(ledger, 3)))) {
-      assertThat(StreamFx.drain(subscription)).containsExactly(new StreamSignal.Closed(Closure.LEDGER_UNPARSEABLE));
+      assertThat(StreamFx.drain(subscription)).isEmpty();
     }
+    assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
   @Test

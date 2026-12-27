@@ -57,7 +57,9 @@ class RefusalRowsTest {
       assertThat(response.status()).isEqualTo(200);
       JsonNode alpha = RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("missionId").asString().equals(Rows.ALPHA_ID)).findFirst().orElseThrow();
       assertThat(alpha.get("wpTotal").asInt()).isZero();
-      assertThat(alpha.get("workPackages").size()).isZero();
+      // the listing serves no work packages: GET /missions/{missionId} does
+      assertThat(alpha.get("workPackages").isNull()).isTrue();
+      assertThat(alpha.get("lastSeq").asInt()).isZero();
       assertThat(alpha.get("ledger").asString()).isEqualTo("read");
       assertThat(built.diagnostics()).isEmpty();
     }
@@ -71,26 +73,32 @@ class RefusalRowsTest {
       HttpHarness.Response response = server.get("/api/v1/missions");
       assertThat(response.status()).isEqualTo(200);
       JsonNode alpha = RouteSupport.tree(response).get("items").valueStream().filter(i -> i.get("missionId").asString().equals(Rows.ALPHA_ID)).findFirst().orElseThrow();
-      assertThat(alpha.get("wpTotal").asInt()).isZero();
+      assertThat(alpha.get("wpTotal").isNull()).as("nothing was read, so nothing stands in for it").isTrue();
       assertThat(alpha.get("ledger").asString()).isEqualTo("unreadable");
       assertThat(built.diagnostics()).anyMatch(d -> d.code() == DiagnosticCode.LEDGER_UNREADABLE && d.mid8().equals(ALPHA_MID8));
     }
   }
 
   @Test
-  void l3aABadLedgerLineIsA500OnTheMissionHistoryWithLedgerUnparseable() {
+  void l3aABadLedgerLineIsA409OnTheRoutesThatReadTheLedgerWithLedgerUnparseable() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 2) + "this is not json\n"));
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history"), 500, "ledger_unparseable", built);
+      // F0, FR-030: the same rule the write service refuses the ledger by (409 LEDGER_UNPARSEABLE)
+      for (String path : new String[] {"/work-packages/WP01", "/work-packages/WP01/history", "/work-packages/history"}) {
+        RouteSupport.assertProblem(server.get("/api/v1/missions/" + Rows.ALPHA_ID + path), 409, "ledger_unparseable", built);
+      }
     }
   }
 
   @Test
-  void l3bTheSameBadLineIsA500OnMissionsWhicheverPageIsAsked() {
+  void l3bTheSameBadLineIsListedUnparseableWhicheverPageIsAsked() {
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 2) + "[1,2,3]\n"));
     try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/missions?pageSize=1"), 500, "ledger_unparseable", built);
-      RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "ledger_unparseable", built);
+      assertThat(server.get("/api/v1/missions?pageSize=1").status()).isEqualTo(200);
+      JsonNode alpha = alpha(server.get("/api/v1/missions"));
+      assertThat(alpha.get("ledger").asString()).isEqualTo("unparseable");
+      assertThat(alpha.get("stateCounts").isNull()).isTrue();
+      assertThat(server.get("/api/v1/missions/" + Rows.ALPHA_ID).status()).isEqualTo(200);
     }
   }
 
@@ -108,7 +116,7 @@ class RefusalRowsTest {
 
   @Test
   void l4bAParseableUnterminatedTailIsNotYetWrittenOnBothRoutes() {
-    String row = Rows.status(Rows.id(9), "2026-09-01T10:10:00Z", "WP09", null, "claimed");
+    String row = Rows.status(Rows.id(9), "2026-09-01T10:10:00+00:00", "WP09", null, "claimed");
     servedAsWithoutTheTail(RouteSupport.moves(1, 2), row.stripTrailing());
     // the control: the same row, terminated, is a row of the log, and a log that stays as it is with no tail is no torn tail
     FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 2) + row));
@@ -184,15 +192,6 @@ class RefusalRowsTest {
   }
 
   @Test
-  void aProjectionRefusalOnAnyMissionIsA500OnTheListing() {
-    var fixture = org.speckitty.missionstatus.testsupport.ConformanceTree.fixtures().stream().filter(f -> f.key().equals("projection/strict-field-refused")).findFirst().orElseThrow();
-    FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromTreeRecording(fixture.dir());
-    try (HttpHarness server = HttpHarness.start(built)) {
-      RouteSupport.assertProblem(server.get("/api/v1/missions"), 500, "projection_refused", built);
-    }
-  }
-
-  @Test
   void anUnexpectedExceptionIsAGeneric500ProblemWithoutDetail() {
     FilesystemFixtureFactory.Built base = recorded(pairSpec(RouteSupport.moves(1, 1)));
     org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery boom =
@@ -205,15 +204,17 @@ class RefusalRowsTest {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
-          public org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState workPackage(String missionId, String wpId) {
+          public org.speckitty.missionstatus.domain.fold.WorkPackageProjection workPackage(String missionId, String wpId) {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
-          public org.speckitty.missionstatus.domain.model.WorkPackageHistory workPackageHistory(String missionId, String wpId) {
+          public org.speckitty.missionstatus.domain.readmodel.paging.HistoryPage workPackageHistory(String missionId, String wpId,
+              org.speckitty.missionstatus.application.query.port.in.dto.HistoryRequest request) {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
-          public java.util.List<org.speckitty.missionstatus.domain.model.MissionEvent> missionHistory(String missionId) {
+          public org.speckitty.missionstatus.domain.readmodel.paging.HistoryPage missionHistory(String missionId,
+              org.speckitty.missionstatus.application.query.port.in.dto.HistoryRequest request) {
             throw new IllegalStateException(HOME_PATH + " boom");
           }
 
@@ -231,7 +232,11 @@ class RefusalRowsTest {
     try (HttpHarness server = HttpHarness.start(built)) {
       HttpHarness.Response response = server.get("/api/v1/missions");
       RouteSupport.assertProblem(response, 500, null, built);
-      RouteSupport.assertProblem(server.get("/api/v1/missions/" + org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.ulid(1) + "/history"), 500, null, built);
+      // #440, the read side: a defect is a 500 that says nothing about its cause, never a refusal of the ledger
+      for (String path : new String[] {"/history", "/work-packages/WP01", "/work-packages/WP01/history"}) {
+        RouteSupport.assertProblem(server.get("/api/v1/missions/" + org.speckitty.missionstatus.domain.readmodel.overview.Fixtures.ulid(1) + path), 500,
+            "internal_error", built);
+      }
       assertThat(response.text()).doesNotContain("secret").doesNotContain("boom");
       assertThat(RouteSupport.tree(response).has("detail")).isFalse();
     }

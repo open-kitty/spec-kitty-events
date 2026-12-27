@@ -1,0 +1,66 @@
+{
+  "/missions" : {
+    "status" : 200,
+    "body" : {
+      "items" : [ {
+        "conflicts" : null,
+        "lastSeq" : null,
+        "lastTransition" : null,
+        "ledger" : "unparseable",
+        "mid8" : "01J19000",
+        "missionId" : "01J1900000000000000000000K",
+        "missionLedger" : "read",
+        "missionPosition" : null,
+        "missionPositionConflicts" : [ ],
+        "stateCounts" : null,
+        "streamCursor" : null,
+        "transitionCount" : null,
+        "workPackages" : null,
+        "wpTotal" : null
+      } ],
+      "pageInfo" : {
+        "hasNextPage" : false,
+        "nextPageCursor" : null,
+        "pageSize" : 50
+      }
+    }
+  },
+  "/missions/01J1900000000000000000000K" : {
+    "status" : 200,
+    "body" : {
+      "conflicts" : null,
+      "lastSeq" : null,
+      "lastTransition" : null,
+      "ledger" : "unparseable",
+      "mid8" : "01J19000",
+      "missionId" : "01J1900000000000000000000K",
+      "missionLedger" : "read",
+      "missionPosition" : null,
+      "missionPositionConflicts" : [ ],
+      "stateCounts" : null,
+      "streamCursor" : null,
+      "transitionCount" : null,
+      "workPackages" : null,
+      "wpTotal" : null
+    }
+  },
+  "/missions/01J1900000000000000000000K/work-packages/history?limit=500" : {
+    "status" : 409,
+    "body" : {
+      "code" : "ledger_unparseable",
+      "detail" : "A terminated line of the Mission's ledger is no stored row the service reads; a line so damaged is corrected by hand.",
+      "status" : 409,
+      "title" : "The Mission's ledger holds a line that cannot be read."
+    }
+  },
+  "/missions/01J1900000000000000000000K/history?limit=500" : {
+    "status" : 200,
+    "body" : {
+      "anomalies" : [ ],
+      "lastSeq" : 0,
+      "missionId" : "01J1900000000000000000000K",
+      "next" : null,
+      "rows" : [ ]
+    }
+  }
+}

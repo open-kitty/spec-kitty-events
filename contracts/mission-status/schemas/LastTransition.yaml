@@ -1,0 +1,108 @@
+title: LastTransition
+description: >-
+  F4: an applied transition, its members as the row wrote them: the work package, the stored event_id,
+  the seq of its first line, at (the occurrence time the writer asserts), the full actor, force, reason,
+  reasonSource (the row's reason_source), reviewRef, executionMode, the definition it was made under,
+  and authority when the row carries one (absent otherwise). Null where no transition applied. Closed.
+type:
+  - object
+  - 'null'
+additionalProperties: false
+required:
+  - wpId
+  - eventId
+  - seq
+  - at
+  - actor
+  - force
+  - reason
+  - reasonSource
+  - reviewRef
+  - executionMode
+  - definition
+properties:
+  wpId:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/WpId.yaml
+    description: The work package the transition moved.
+  eventId:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/EventId.yaml
+    description: The transition's event_id.
+  seq:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: integer
+    minimum: 1
+    maximum: 9007199254740991
+    description: The seq of the transition's first line.
+  at:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/Instant.yaml
+    description: The transition's at, as written.
+  actor:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/Actor.yaml
+    description: The transition's actor, as written (a handle or the record).
+  force:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: boolean
+    description: The transition's force, as written.
+  reason:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The transition's reason, as written.
+  reasonSource:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The transition's reason_source, as written.
+  reviewRef:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The transition's review_ref, as written.
+  executionMode:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: The transition's execution_mode, as written.
+  definition:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/DefinitionReference.yaml
+    description: The lifecycle definition the transition was made under.
+  authority:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/AuthorityRecord.yaml
+    description: The authority the transition was made under, as written; absent when the row carries none.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'

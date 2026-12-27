@@ -11,6 +11,7 @@ import org.speckitty.missionstatus.application.query.port.in.dto.StreamCursorTex
 import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionHistoryNotFound;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.WorkPackageHistoryNotFound;
+import org.speckitty.missionstatus.domain.readmodel.cursor.InvalidHistoryCursor;
 import org.speckitty.missionstatus.domain.readmodel.cursor.InvalidPageCursor;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -43,6 +44,11 @@ class ProblemAdvice {
   @ExceptionHandler(MissionHistoryNotFound.class)
   ResponseEntity<ProblemBody> missionNotFound(MissionHistoryNotFound refusal) {
     return ProblemMapper.missionNotFound();
+  }
+
+  @ExceptionHandler(InvalidHistoryCursor.class)
+  ResponseEntity<ProblemBody> historyCursor(InvalidHistoryCursor refusal) {
+    return ProblemMapper.historyCursor();
   }
 
   @ExceptionHandler(InvalidPageCursor.class)

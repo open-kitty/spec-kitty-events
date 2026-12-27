@@ -1,0 +1,84 @@
+title: FoldAnomaly
+description: >-
+  What the one fold reports about the lines of a ledger and never refuses (F2, F3, F12, F13), each
+  reported once: its reason, the event_id of the rows concerned and every seq of the lines concerned
+  (every line of a duplicate identity). wpId, stateHeld, path and value are set where the reason has
+  them and null otherwise. Closed.
+type: object
+additionalProperties: false
+required:
+  - reason
+  - eventId
+  - seqs
+  - wpId
+  - stateHeld
+  - path
+  - value
+properties:
+  reason:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: FoldAnomalyReason.yaml
+    description: Why the lines are reported.
+  eventId:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/EventId.yaml
+    description: The event_id of the rows concerned.
+  seqs:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: array
+    minItems: 1
+    description: Every seq of the lines concerned, ascending.
+    items:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+  wpId:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    description: The work package the lines name; null when they name several (a conflicting identity across work packages).
+  stateHeld:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: For discontinuous, the state held when the transition folded (null when none was held); null for any other reason.
+  path:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: For fact_type_unknown and value_unknown, the dotted path of the value (payload.fact_type, payload.decision); null otherwise.
+  value:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - string
+      - 'null'
+    description: For fact_type_unknown and value_unknown, the value as written (its JCS text when it is no text); null otherwise.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'
+examples:
+  - reason: duplicate_event_id_disagrees
+    eventId: 01KS7JM3NQR038FZEXXE74E9B1
+    seqs: [3, 7]
+    wpId: WP01
+    stateHeld: null
+    path: null
+    value: null

@@ -30,25 +30,32 @@ import org.speckitty.missionstatus.testsupport.Rows;
 public class Ac4aPortLegsTest {
 
   private static final String ALPHA_MID8 = Rows.ALPHA_ID.substring(0, 8);
-  private static final String MOVES_TEXT = Rows.status(id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed") + Rows.status(id(2), "2026-09-01T10:05:00Z", "WP01", "claimed", "in_progress");
+  private static final String MOVES_TEXT = Rows.status(id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed") + Rows.status(id(2), "2026-09-01T10:05:00+00:00", "WP01", "claimed", "in_progress");
 
   /** Alpha (older) holds {@code alphaLedger}; beta (newer, so first in contract order) holds a healthy ledger. */
   private static Fixture pair(String alphaLedger) {
     return PortSourceSelector.open(
         FixtureSpec.of(
             PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, alphaLedger),
-            PortFixtures.mission("beta", Rows.BETA_ID, "2026-09-03T10:00:00+00:00", Rows.status(id(20), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"))));
+            PortFixtures.mission("beta", Rows.BETA_ID, "2026-09-03T10:00:00+00:00", Rows.status(id(20), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed"))));
   }
 
   private static void assertRefused(Supplier<Object> route, DiagnosticCode code) {
     assertThatThrownBy(route::get).isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(code));
   }
 
-  /** The two reads of alpha's whole log: the Mission listing and alpha's Mission history. */
-  private static void assertRefusedFromBothReads(Fixture fixture, DiagnosticCode code) {
-    MissionStatusQuery query = fixture.query();
-    assertRefused(() -> query.missionHistory(Rows.ALPHA_ID), code);
-    assertRefused(() -> query.missions(new PageRequest(null, null)), code);
+  private static final org.speckitty.missionstatus.application.query.port.in.dto.HistoryRequest ALL =
+      new org.speckitty.missionstatus.application.query.port.in.dto.HistoryRequest(java.util.List.of(), false, null, null);
+
+  /** A history page and a listing as plain values: their items' positions and ids, and each overview's ledger state and aggregates. */
+  private static java.util.List<Object> fingerprint(org.speckitty.missionstatus.domain.readmodel.paging.HistoryPage page) {
+    return java.util.List.of(page.items().stream().map(item -> item.seq() + ":" + item.eventId()).toList(), page.lastSeq(), page.anomalies(),
+        String.valueOf(page.next()));
+  }
+
+  private static java.util.List<Object> fingerprint(org.speckitty.missionstatus.domain.readmodel.overview.MissionPage page) {
+    return page.items().stream().<Object>map(item -> java.util.Arrays.asList(item.missionId(), item.ledger(), item.stateCounts(), item.wpTotal(),
+        item.transitionCount(), item.lastTransitionEventId(), item.streamCursor())).toList();
   }
 
   @PortLevelTest("AC-4a/L1")
@@ -66,25 +73,26 @@ public class Ac4aPortLegsTest {
   }
 
   @PortLevelTest("AC-4a/L3a")
-  public void l3aABadTerminatedLineRefusesTheMissionHistory() {
-    String bad = MOVES_TEXT + "this is not json\n" + Rows.status(id(4), "2026-09-01T10:10:00Z", "WP01", "in_progress", "for_review");
+  public void l3aABadTerminatedLineRefusesTheWorkPackageHistory() {
+    String bad = MOVES_TEXT + "this is not json\n" + Rows.status(id(4), "2026-09-01T10:10:00+00:00", "WP01", "in_progress", "for_review");
     Fixture fixture = pair(bad);
 
-    assertRefused(() -> fixture.query().missionHistory(Rows.ALPHA_ID), DiagnosticCode.LEDGER_UNPARSEABLE);
+    assertRefused(() -> fixture.query().workPackageHistory(Rows.ALPHA_ID, null, ALL), DiagnosticCode.LEDGER_UNPARSEABLE);
 
     assertThat(fixture.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, ALPHA_MID8, 3));
   }
 
   @PortLevelTest("AC-4a/L3b")
-  public void l3bABadTerminatedLineRefusesTheMissionListWhicheverPageIsRequested() {
+  public void l3bABadTerminatedLineIsListedUnparseableAndTheListingIsServed() {
     Fixture fixture = pair(MOVES_TEXT + "[1,2,3]\n");
     MissionStatusQuery query = fixture.query();
 
-    // Alpha is older, so with page size 1 it is not on the first page; the whole read is refused all the same.
-    assertRefused(() -> query.missions(new PageRequest(1, null)), DiagnosticCode.LEDGER_UNPARSEABLE);
-    assertRefused(() -> query.missions(new PageRequest(null, null)), DiagnosticCode.LEDGER_UNPARSEABLE);
+    // F0: the Mission is listed with ledger unparseable and nothing of its ledger; the other Mission is served
+    assertThat(query.missions(new PageRequest(null, null)).items()).extracting(MissionOverview::ledger)
+        .containsExactlyInAnyOrder(LedgerState.READ, LedgerState.UNPARSEABLE);
+    assertThat(query.missions(new PageRequest(1, null)).items()).hasSize(1);
 
-    assertThat(fixture.diagnostics()).isNotEmpty().allSatisfy(diagnostic -> assertThat(diagnostic).isEqualTo(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, ALPHA_MID8, 3)));
+    assertThat(fixture.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, ALPHA_MID8, 3));
   }
 
   /**
@@ -99,17 +107,17 @@ public class Ac4aPortLegsTest {
 
   @PortLevelTest("AC-4a/L4b")
   public void l4bAParseableUnterminatedTailIsNotYetWrittenOnBothReads() {
-    assertServedAsWithoutTheTail(Rows.status(id(3), "2026-09-01T10:10:00Z", "WP01", "in_progress", "for_review").stripTrailing());
+    assertServedAsWithoutTheTail(Rows.status(id(3), "2026-09-01T10:10:00+00:00", "WP01", "in_progress", "for_review").stripTrailing());
   }
 
   private static void assertServedAsWithoutTheTail(String tail) {
     Fixture with = pair(MOVES_TEXT + tail);
     Fixture without = pair(MOVES_TEXT);
 
-    assertThat(with.query().missionHistory(Rows.ALPHA_ID))
-        .isEqualTo(without.query().missionHistory(Rows.ALPHA_ID));
+    assertThat(fingerprint(with.query().workPackageHistory(Rows.ALPHA_ID, null, ALL)))
+        .isEqualTo(fingerprint(without.query().workPackageHistory(Rows.ALPHA_ID, null, ALL)));
     assertThat(with.diagnostics()).as("first sight: an append may be in flight").isEmpty();
-    assertThat(with.query().missions(new PageRequest(null, null))).isEqualTo(without.query().missions(new PageRequest(null, null)));
+    assertThat(fingerprint(with.query().missions(new PageRequest(null, null)))).isEqualTo(fingerprint(without.query().missions(new PageRequest(null, null))));
     assertThat(with.diagnostics()).containsExactly(new Diagnostic(DiagnosticCode.LEDGER_TORN_TAIL, ALPHA_MID8, null));
     assertThat(without.diagnostics()).isEmpty();
   }

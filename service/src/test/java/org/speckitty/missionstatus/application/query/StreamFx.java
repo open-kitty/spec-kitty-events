@@ -71,17 +71,7 @@ public final class StreamFx {
   }
 
   public static List<String> eventIds(List<Change> changes) {
-    return changes.stream()
-        .map(
-            change ->
-                switch (change.kind()) {
-                  case org.speckitty.missionstatus.domain.model.LineKind.Mission mission -> mission.event().eventId();
-                  case org.speckitty.missionstatus.domain.model.LineKind.Referenced referenced -> referenced.event().eventId();
-                  case org.speckitty.missionstatus.domain.model.LineKind.Annotation annotation -> annotation.eventId();
-                  case org.speckitty.missionstatus.domain.model.LineKind.Fact fact -> fact.fact().eventId();
-                  default -> throw new AssertionError();
-                })
-        .toList();
+    return changes.stream().map(change -> change.stored().eventId()).toList();
   }
 
   /** The cursor after the first {@code lines} terminated lines of the text. */

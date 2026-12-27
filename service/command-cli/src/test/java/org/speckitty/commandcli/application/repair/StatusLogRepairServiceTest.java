@@ -63,7 +63,7 @@ class StatusLogRepairServiceTest {
   }
 
   @Test
-  void anUnreducibleOrUndecodableLogAfterTheRepairIsReportedNotRefused() {
+  void anUnreducibleLogAfterTheRepairIsReportedAndACodecDefectIsAServiceFault() {
     for (String left : List.of(PRIOR + "{\"event_id\": \"00000000000000000000000009\", \"wp_id\": \"WP01\"}\n", "{bad\n")) {
       Rig rig = new Rig();
       rig.result = new StatusLog.RepairResult(StatusLog.RepairResult.Action.QUARANTINED, 3, bytes(left));
@@ -74,9 +74,9 @@ class StatusLogRepairServiceTest {
     Rig throwing = new Rig();
     throwing.codec = new ThrowingCodec();
     throwing.result = new StatusLog.RepairResult(StatusLog.RepairResult.Action.NONE, 0, bytes(PRIOR));
-    assertThat(throwing.service().repair(REF.missionId(), CONTEXT))
-        .as("a codec failure in the readability check is a report, never a 500")
-        .isEqualTo(new RepairOutcome.Repaired(StatusLog.RepairResult.Action.NONE, 0, false));
+    // a codec that throws is a defect of the service, not a verdict on the ledger (#440): SERVICE_FAULT, never readableAfterRepair false
+    assertThat(throwing.service().repair(REF.missionId(), CONTEXT)).isInstanceOfSatisfying(RepairOutcome.Refused.class,
+        refused -> assertThat(refused.code()).isEqualTo(RefusalCode.SERVICE_FAULT));
   }
 
   @Test
@@ -199,13 +199,13 @@ class StatusLogRepairServiceTest {
   }
 
   @Test
-  void anUnexpectedFailureIsACodedPersistenceRefusalThatEchoesNothing() {
+  void anUnexpectedFailureIsAServiceFaultThatEchoesNothing() {
     Rig rig = new Rig();
     rig.log.failure = new IllegalStateException("secret-row-value /home/someone/repo");
 
     RepairOutcome.Refused refusal = (RepairOutcome.Refused) rig.service().repair(REF.missionId(), CONTEXT);
 
-    assertThat(refusal.code()).isEqualTo(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED);
+    assertThat(refusal.code()).isEqualTo(RefusalCode.SERVICE_FAULT);
     assertThat(refusal.detail()).doesNotContain("secret").doesNotContain("/home");
     assertThat(takenByAnotherThread(rig.turn)).as("the turn is released").isFalse();
   }
@@ -233,7 +233,7 @@ class StatusLogRepairServiceTest {
         .repair(REF.missionId(), CONTEXT);
 
     assertThat(outcome).isInstanceOf(RepairOutcome.Refused.class);
-    assertThat(((RepairOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED);
+    assertThat(((RepairOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.SERVICE_FAULT);
   }
 
   /** #418: a Mission with no ledger has nothing to repair; the repair is refused before the turn and the lock, and creates nothing. */

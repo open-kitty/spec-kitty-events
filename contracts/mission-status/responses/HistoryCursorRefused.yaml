@@ -1,0 +1,7 @@
+description: >-
+  The after cursor was not one this service issued, refused with 400 and the code
+  invalid_history_cursor.
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/ReadRefusal.yaml

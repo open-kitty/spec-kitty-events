@@ -10,9 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.speckitty.missionstatus.application.query.MissionStatusQueryService;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
-import org.speckitty.missionstatus.domain.redaction.LeakClasses;
 import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
-import org.speckitty.missionstatus.testsupport.LeakPatternsFile;
 import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -65,19 +63,6 @@ class ConfigDefaultsTest {
       assertThat(properties.stream().queueCapacity()).isEqualTo(1024);
       assertThat(properties.stream().heartbeatInterval()).isEqualTo(Duration.ofSeconds(30));
       assertThat(server.context().getEnvironment().getProperty("spring.threads.virtual.enabled")).isEqualTo("true");
-    }
-  }
-
-  @Test
-  void theLeakClassesComeFromTheCommittedFileThroughTheOneCompiler() {
-    try (HttpHarness server = server()) {
-      LeakClasses wired = server.context().getBean(LeakClasses.class);
-      LeakClasses expected = LeakPatternsFile.load();
-      assertThat(wired.strictHostPaths()).extracting(java.util.regex.Pattern::pattern).isEqualTo(expected.strictHostPaths().stream().map(java.util.regex.Pattern::pattern).toList());
-      assertThat(wired.humanHostPaths()).extracting(java.util.regex.Pattern::pattern).isEqualTo(expected.humanHostPaths().stream().map(java.util.regex.Pattern::pattern).toList());
-      assertThat(wired.secrets()).extracting(java.util.regex.Pattern::pattern).isEqualTo(expected.secrets().stream().map(java.util.regex.Pattern::pattern).toList());
-      assertThat(wired.email().pattern()).isEqualTo(expected.email().pattern());
-      assertThat(wired.emailAnchored().pattern()).isEqualTo(expected.emailAnchored().pattern());
     }
   }
 

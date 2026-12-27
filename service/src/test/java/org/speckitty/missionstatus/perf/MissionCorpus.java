@@ -103,7 +103,7 @@ public final class MissionCorpus {
   }
 
   private static String at(int minute) {
-    return String.format("2026-09-%02dT%02d:%02d:00Z", 1 + (minute / 1440) % 28, (minute / 60) % 24, minute % 60);
+    return String.format("2026-09-%02dT%02d:%02d:00+00:00", 1 + (minute / 1440) % 28, (minute / 60) % 24, minute % 60);
   }
 
   /**
@@ -111,10 +111,10 @@ public final class MissionCorpus {
    * corpus) and the timestamp is later than every generated row.
    */
   public static void appendRow(Path root, int index, int serial) {
-    String row = Rows.status(Rows.id(900_000_000 + serial), "2026-12-01T10:" + String.format("%02d", serial % 60) + ":00Z", "WP01", "claimed", "in_progress");
+    String row = Rows.status(Rows.id(900_000_000 + serial), "2026-12-01T10:" + String.format("%02d", serial % 60) + ":00+00:00", "WP01", "claimed", "in_progress");
     try {
       Files.writeString(
-          root.resolve("kitty-events").resolve(missionId(index)).resolve("status.events.jsonl"), row, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+          root.resolve("kitty-events").resolve(missionId(index)).resolve("status.events.jsonl"), Rows.forMission(missionId(index), row), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }

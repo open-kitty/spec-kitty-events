@@ -36,7 +36,7 @@ public final class Rows {
   public static String status(String eventId, String at, String wpId, String from, String to) {
     String fromLane = from == null || from.equals("planned") ? "null" : "\"" + from + "\"";
     return stored(eventId, "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"definition\":" + DEFINITION + ",\"evidence\":null,"
-        + "\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":" + fromLane + ",\"kind\":\"transition\",\"reason\":null,\"review_ref\":null,"
+        + "\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":" + fromLane + ",\"kind\":\"transition\",\"mission_id\":\"" + ALPHA_ID + "\",\"reason\":null,\"review_ref\":null,"
         + "\"to_lane\":\"" + to + "\",\"wp_id\":\"" + wpId + "\"}");
   }
 
@@ -59,29 +59,42 @@ public final class Rows {
     stored.put("event_id", row.remove("event_id"));
     if (row.containsKey("idempotency_key")) stored.put("idempotency_key", row.remove("idempotency_key"));
     row.putIfAbsent("kind", "transition");
+    row.putIfAbsent("mission_id", ALPHA_ID);
     stored.put("row", row);
     return new String(org.speckitty.missionstatus.domain.wire.WireValues.line(stored), java.nio.charset.StandardCharsets.UTF_8);
   }
 
-  /** One terminated 12.x lane row (no {@code definition}): 13.0.0 refuses the Mission whose log holds one ({@code EVENTS_12_LOG}). */
+  /** One terminated 12.x lane row (no {@code definition}, flat): a line the one fold cannot read (F0, {@code ledger_unparseable}). */
   public static String events12(String eventId, String at, String wpId, String from, String to) {
     return "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"event_id\":\"" + eventId + "\",\"evidence\":null,\"execution_mode\":\"worktree\",\"force\":false,"
         + "\"from_lane\":\"" + from + "\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"" + to + "\",\"wp_id\":\"" + wpId + "\"}\n";
   }
 
-  /** One terminated Mission-level row (an envelope row with an {@code event_type}). */
+  /**
+   * One terminated row that moves no work package: since #436 WP04 a Mission-level row belongs to the Mission's own ledger and is a line the
+   * work-package ledger cannot read (F0), so the rows these tests once wrote as Mission-level rows are annotations of {@code WP99} whose note
+   * is {@code type}.
+   */
   public static String lifecycle(String eventId, String type, String at) {
-    return "{\"event_id\":\"" + eventId + "\",\"event_type\":\"" + type + "\",\"timestamp\":\"" + at + "\"}\n";
+    return stored(eventId, "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"delta\":{\"note\":\"" + type + "\"},\"kind\":\"annotation\",\"mission_id\":\"" + ALPHA_ID + "\",\"wp_id\":\"WP99\"}");
   }
 
   /** One terminated annotation line for a work package, stored like {@link #status}. */
   public static String annotation(String eventId, String at, String wpId) {
-    return stored(eventId, "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"delta\":{\"note\":\"hello\"},\"kind\":\"annotation\",\"wp_id\":\"" + wpId + "\"}");
+    return stored(eventId, "{\"actor\":\"claude\",\"at\":\"" + at + "\",\"delta\":{\"note\":\"hello\"},\"kind\":\"annotation\",\"mission_id\":\"" + ALPHA_ID + "\",\"wp_id\":\"" + wpId + "\"}");
   }
 
-  /** A decision-point row: a Mission-level row like any other, recorded and served as written. */
+  /** Another row that moves no work package (see {@link #lifecycle}). */
   public static String unknownType(String eventId) {
-    return "{\"event_id\":\"" + eventId + "\",\"event_type\":\"DecisionPointOpened\",\"timestamp\":\"2026-09-01T10:00:00Z\"}\n";
+    return lifecycle(eventId, "DecisionPointOpened", "2026-09-01T10:00:00+00:00");
+  }
+
+  /**
+   * The ledger text as the Mission {@code missionId} holds it: the builders write alpha's {@code mission_id} (a stored row names its
+   * Mission, FR-006), and a fixture of another Mission gets its own id in its place. The ids are of one length, so every offset is kept.
+   */
+  public static String forMission(String missionId, String text) {
+    return text == null || missionId.equals(ALPHA_ID) || missionId.length() != ALPHA_ID.length() ? text : text.replace("\"mission_id\":\"" + ALPHA_ID + "\"", "\"mission_id\":\"" + missionId + "\"");
   }
 
   /** The Nth event id (26 characters, ULID alphabet). */

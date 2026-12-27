@@ -1,4 +1,4 @@
-event: transition
-id: 5256:a4edbb2e32042d0a2a29b527c60b5a64b69943e474d276bab72bc996539611c0
-data: {"missionId":"01J38000000000000000000001","record":{"actor":{"profile":null,"role":null,"tool":"claude"},"at":"2026-12-24T10:07:00+00:00","definition":{"definitionRef":"kitty-specs/044-crossroads/mission-type/","lifecycleId":"research-inquiry","revision":"sha256:1f0c6e0d4a7b9e2c3d5f8a1b6c4e7d9f0a2b3c5d6e8f9a1b2c3d4e5f6a7b8c9d"},"eventId":"01JRSRCH000000000000000008","evidence":null,"executionMode":"worktree","force":false,"fromState":null,"kind":"transition","policyMetadata":null,"reason":null,"reviewRef":null,"reviewResult":null,"reviewVerdict":null,"toState":"investigating"},"streamCursor":{"invariant":"a4edbb2e32042d0a2a29b527c60b5a64b69943e474d276bab72bc996539611c0","offset":5256},"wpId":"WP03"}
+event: row
+id: 5430:83615c818952876883fb1be0970259712521ddb9eb1697f61ce59548c4c01635
+data: {"event_id":"01K00000000000000000000020","missionId":"01K00000000000000000000010","row":{"actor":"claude","at":"2026-09-01T10:20:00+00:00","definition":{"definition_ref":"kitty-specs/fixture/mission-type/","lifecycle_id":"fixture-lanes","revision":"sha256:0f1e"},"force":false,"from_lane":"claimed","kind":"transition","mission_id":"01K00000000000000000000010","to_lane":"in_progress","wp_id":"WP02"},"seq":13}
 

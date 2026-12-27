@@ -4,10 +4,12 @@ info:
   version: 13.0.0-SNAPSHOT
   summary: Read-only records of the Missions of one project.
   description: >-
-    The contract of the Mission Status read API: the records of each Mission's status log, served as
-    recorded, and factual views of them (the latest recorded state of each work package and a count of
-    those states). It serves no lifecycle status, progress or next action: interpreting a Mission under
-    its lifecycle is Core's (Operator ruling of 25 December 2026, "Records + factual views"). A Mission is
+    The contract of the Mission Status read API (Events 13): the rows of each Mission's two ledgers,
+    served as stored and unredacted in record order (event_id, then seq), and the factual projections one
+    fold gives of them (F0 to F14: what the record holds for each work package, and the Mission's
+    aggregates). It serves projections, not judgement: no lifecycle status, readiness, legality, approval
+    bound, window or next action; interpreting the records is Core's. Ledgers hold host and developer
+    values as their writers sent them and are served as written: do not publish a ledger. A Mission is
     named by its missionId only: the service reads the ledgers its own storage keeps, one per Mission id,
     and no route takes a location (spec-kitty-events#418). The service is started, found and stopped as
     the write service is (spec-kitty-events#434): it listens on 127.0.0.1 only, on a random port that it
@@ -41,6 +43,8 @@ paths:
     $ref: paths/missions_missionId.yaml
   /missions/{missionId}/history:
     $ref: paths/missions_missionId_history.yaml
+  /missions/{missionId}/work-packages/history:
+    $ref: paths/missions_missionId_work-packages_history.yaml
   /missions/{missionId}/work-packages/{wpId}:
     $ref: paths/missions_missionId_work-packages_wpId.yaml
   /missions/{missionId}/work-packages/{wpId}/history:

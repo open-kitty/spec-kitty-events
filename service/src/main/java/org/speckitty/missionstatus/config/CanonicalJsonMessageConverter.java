@@ -7,8 +7,9 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Writes the documents of the HTTP adapter (the contract models and the Problem) as the canonical form: the configured mapper's compact
- * output followed by exactly one newline, like the committed goldens. Other JSON bodies (the Problem bodies and the stream events, which are not documents) keep the default converter.
+ * Writes the documents of the HTTP adapter (the read bodies, which the adapter builds as maps, and the Problem) as the canonical form: the
+ * configured mapper's compact output followed by exactly one newline, like the committed goldens. Other JSON bodies keep the default
+ * converter.
  */
 final class CanonicalJsonMessageConverter extends JacksonJsonHttpMessageConverter {
 
@@ -20,12 +21,16 @@ final class CanonicalJsonMessageConverter extends JacksonJsonHttpMessageConverte
 
   @Override
   public boolean canWrite(Class<?> clazz, MediaType mediaType) {
-    return clazz.getName().startsWith(ADAPTER_PACKAGE) && super.canWrite(clazz, mediaType);
+    return document(clazz) && super.canWrite(clazz, mediaType);
   }
 
   @Override
   public boolean canWrite(ResolvableType type, Class<?> clazz, MediaType mediaType) {
-    return clazz.getName().startsWith(ADAPTER_PACKAGE) && super.canWrite(type, clazz, mediaType);
+    return document(clazz) && super.canWrite(type, clazz, mediaType);
+  }
+
+  private static boolean document(Class<?> clazz) {
+    return clazz.getName().startsWith(ADAPTER_PACKAGE) || java.util.Map.class.isAssignableFrom(clazz);
   }
 
   @Override

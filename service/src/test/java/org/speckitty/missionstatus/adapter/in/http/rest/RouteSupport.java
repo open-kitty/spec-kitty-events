@@ -23,7 +23,7 @@ final class RouteSupport {
   static String moves(int fromId, int count) {
     StringBuilder text = new StringBuilder();
     for (int i = 0; i < count; i++) {
-      text.append(Rows.status(Rows.id(fromId + i), String.format("2026-09-01T10:%02d:00Z", i), "WP" + String.format("%02d", i + 1), "planned", "claimed"));
+      text.append(Rows.status(Rows.id(fromId + i), String.format("2026-09-01T10:%02d:00+00:00", i), "WP" + String.format("%02d", i + 1), "planned", "claimed"));
     }
     return text.toString();
   }

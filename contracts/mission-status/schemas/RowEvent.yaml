@@ -1,0 +1,50 @@
+title: RowEvent
+description: >-
+  The data of a row event of the change feed (FR-014): one line appended to a Mission's work-package
+  ledger, as the stored row (event_id, idempotency_key when present, row) with the Mission and the line's
+  seq, unredacted. Every appended row is one, duplicates included; nothing is folded. Closed.
+type: object
+additionalProperties: false
+required:
+  - missionId
+  - seq
+  - event_id
+  - row
+properties:
+  missionId:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: MissionId.yaml
+    description: The Mission whose ledger the line was appended to.
+  seq:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: integer
+    minimum: 1
+    maximum: 9007199254740991
+    description: The line's position in the ledger.
+  event_id:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/EventId.yaml
+    description: The id the service minted for the row.
+  idempotency_key:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/IdempotencyKeyText.yaml
+    description: The Idempotency-Key of the write that appended the row; absent when the write sent none.
+  row:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/WorkPackageRow.yaml
+    description: The row as the writer sent it.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'
+examples:
+  - $ref: ../examples/RowEvent.annotation.yaml
