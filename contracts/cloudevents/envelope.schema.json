@@ -11,7 +11,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}(?![\\s\\S])",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}(?![\\s\\S])",
       "description": "The stored row's event_id: an upper-case 26-character ULID."
     },
     "source": {

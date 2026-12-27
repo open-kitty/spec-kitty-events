@@ -8,6 +8,11 @@ public record MissionId(String value) {
 
   private static final Pattern ULID = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$");
 
+  /** Whether {@code text} is of a Mission id's form. */
+  public static boolean valid(String text) {
+    return text != null && ULID.matcher(text).matches();
+  }
+
   public MissionId {
     Objects.requireNonNull(value, "value");
     if (!ULID.matcher(value).matches()) {
