@@ -1,8 +1,8 @@
 ---
 title: Services overview
-description: The Mission Status Read API and the write service at C4 levels 1 and 2, the onion layering the ArchUnit tests enforce, and where the code lived in core and lives here.
+description: The write and read services at C4 levels 1 and 2, their modules, the onion layering the ArchUnit tests enforce, and where the code came from.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -11,117 +11,90 @@ kind: Explanation
 
 > **Where this code lives.** The code described here lives in this repository, under
 > [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service) and
-> [`contracts/`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts),
-> imported from core at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with its history
-> ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)). Citations of those files
-> point here; citations of what stays in core (its ADRs, the CLI, the Python appenders) point
-> at core at `4eecb124`, where they were checked.
-> Core's counterpart record is ADR 2026-10-29-1,
-> [the events domain and its Java services live in spec-kitty-events](https://github.com/open-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md)
-> (accepted in core PR open-kitty/spec-kitty#6782, merged on 2026-10-30).
+> [`contracts/`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts), imported from core at
+> `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with its history
+> ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)). Core's counterpart record is ADR 2026-10-29-1,
+> [the events domain and its Java services live in spec-kitty-events](https://github.com/open-kitty/spec-kitty/blob/main/docs/adr/4.x/2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md).
 
-The events domain has two services, one per side of a CQRS split
-([read-write split](./read-write-split.md)):
+Events has two services, one per side of a CQRS split ([read-write split](./read-write-split.md)), and from 13.0.0
+they are its only implementation ([ADR-0011](../../adr/0011-events-becomes-java-only.md)):
 
-- **The Mission Status Read API** (`mission-status-api`) exists. It is a read-only,
-  loopback-only HTTP service
-  ([`service/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md)).
-- **The write service** (`command-cli`) is **built and runnable, and its write core serves
-  `checkout_append`**
+- **The write service** (`command-cli`) validates each request against
+  [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write),
+  mints every `event_id` and appends JCS lines under the ledger's own lock
   ([`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md),
-  #156, #160, #161).
-  - It implements the launcher contract and the protocol surface of
-    [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
-    (#6675).
-  - The canonical writer (#160) is built: a durable, byte-exact status append under the ledger's
-    own lock (`<ledger>.lock`; until #404, the per-Mission lock core's Python writer takes). The service checks the record only (form,
-    identity, the `at` gate and record continuity) and runs no lane machine, guard, claim rule or
-    dependency gate: Core decides legality (#380, Operator ruling "Ledger checks only"). Since #404 it writes the
-    ledger the caller names under the root it was started on, runs no git and commits nothing. See
-    [event-log lock and append](./event-log-lock-and-append.md) and the
-    [write-service protocol](./write-service-protocol.md), and core's binding (#6195) lands
-    when a release carries this write core.
+  [write-service protocol](./write-service-protocol.md)). It checks the record only (form and continuity) and runs
+  no lane machine, guard, claim rule or dependency gate: Core decides legality (#380).
+- **The read service** (`mission-status-api`) serves the stored lines and the factual projections of
+  [`contracts/mission-status`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-status)
+  ([`service/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md)).
+
+Both serve the handshake, health and shutdown of
+[`contracts/service-launch`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/service-launch) and
+run the shared launcher module.
 
 ## C4 level 1: context
 
 ```mermaid
 flowchart LR
-  cli["Spec Kitty CLI (core)"]
-  ui["Dashboard and desktop consumers"]
-  read["Mission Status Read API<br/>(core pins it for CI only)"]
-  write["Write service, command-cli<br/>(one per repository; durable status appends)"]
-  logs[("Event log files<br/>in the repository")]
-  ui -->|HTTP, loopback| read
-  cli -.->|"core CI pins a release"| read
-  cli -.->|"loopback HTTP + bearer token (core binds it after a release, #6195)"| write
-  read -->|reads| logs
-  write -.->|appends| logs
-  cli -->|appends today| logs
+  core["Spec Kitty Core<br/>(launcher + generated clients)"]
+  ui["Other readers<br/>(dashboards, desktop)"]
+  write["command-cli<br/>write service, one per repository"]
+  read["mission-status-api<br/>read service, one per repository"]
+  ledgers[("ledgers<br/>in the services' storage")]
+  core -->|"starts, writes (loopback HTTP + bearer)"| write
+  core -->|"starts, reads (loopback HTTP + bearer)"| read
+  ui -->|"reads (loopback HTTP + bearer)"| read
+  write -->|appends| ledgers
+  read -->|reads| ledgers
 ```
 
-- **Read API.** Its consumers are external UIs: the dashboard in `spec-kitty-mission-ui` and
-  Kitty Desktop (core
-  [ADR 2026-10-01-2](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md),
-  Amendment 2026-10-03). No spec-kitty command starts it, and it is not in the PyPI wheel
-  (README, first paragraph). Core pins its release for CI only
-  ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md), decision 3).
-- **Write service.** One resident service per repository, keyed on the git common dir,
-  reached through the CLI's EventBridge port (core
-  [ADR 2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
-  D-2, D-3).
-- **Today the CLI still appends** to every event log itself
-  ([event ledger writers and readers](./event-ledger-writers-and-readers.md),
-  "Current state: writers").
-
-Core's own C4 pages
-([`docs/architecture/diagrams/01_context`](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/architecture/diagrams/01_context/README.md),
-[`02_containers`](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/architecture/diagrams/02_containers/README.md))
-still say `services/mission-status-api/` "does not exist yet". That is stale: the service
-ships. The diagrams on this page follow the code.
+Core's launcher starts one instance of each per repository, on its main working tree, each with its own state
+directory and the same storage directory
+([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)).
 
 ## C4 level 2: containers
 
 ```mermaid
 flowchart TB
   subgraph build["One Gradle build (this repository)"]
-    contracts["contracts/<br/>mission-status, mission-write<br/>(OpenAPI 3.1)"]
-    msa["mission-status-api<br/>Spring Boot 4, Java 25, GraalVM native<br/>(query-service deployable)"]
-    cmd["command-cli<br/>Spring Boot 4, Java 25, GraalVM native<br/>(write deployable; durable status appends)"]
-    dm["domain-model<br/>(library)"]
-    el["event-log<br/>(library)"]
+    contracts["contracts/<br/>mission-write, mission-status, service-launch<br/>(OpenAPI 3.1)"]
+    msa["mission-status-api<br/>read deployable"]
+    cmd["command-cli<br/>write deployable"]
+    launcher["service-launcher<br/>(library)"]
+    dm["domain-model<br/>(library: wire, fold)"]
+    el["event-log<br/>(library: lock, append)"]
   end
   msa --> el --> dm
   msa --> dm
-  cmd -.-> el
-  cmd -.-> dm
+  cmd --> el
+  cmd --> dm
+  msa --> launcher
+  cmd --> launcher
   contracts -. constrains .-> msa
   contracts -. constrains .-> cmd
 ```
 
-| Container | What it is | Evidence |
-|---|---|---|
-| `mission-status-api` | The root Gradle project in core (`:mission-status-api` in `service/` here): the `query-service` deployable. Spring Boot 4 (Spring MVC on virtual threads), Java 25, a GraalVM native binary for three targets (no macOS since ADR-0009) plus a JVM jar. | README, "Package layout" and "Release and binaries"; core ADR 2026-10-01-2 Amendment 2026-10-03 (D-4) |
-| `domain-model` | The Mission status types (Mission, work package, lane, status event, snapshot). No declared dependency, no `java.io` or `java.nio.file`. | README, "Package layout"; `DomainModelBoundaryTest` |
-| `event-log` | The line codec, the event ordering and `StatusReducer`, and the ledger file mechanics (`LedgerLocks`, `TornTailRepair`). Depends on `domain-model` and the Jackson streaming parser only. | README, "Package layout"; `EventLogBoundaryTest` |
-| contracts | `contracts/mission-status/openapi.yaml` (read) and `contracts/mission-write/openapi.yaml` (write), `1.0.0-SNAPSHOT` and `1.0.1-SNAPSHOT`. | [`contracts/mission-write/CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/CHANGELOG.md); writers-and-readers page, "The read API contract" |
-| `command-cli` | The write-service deployable named by #6117 decision 12 (`service/command-cli`, #156): Spring Boot 4, Java 25, a GraalVM native binary for three targets (no macOS since ADR-0009) plus a JVM jar. It implements the launcher contract, the protocol surface and the write core (#160, #161), keeping each Mission's ledger in its own storage by `mission_id` and minting every `event_id` ([ADR-0010](/adr/0010-events-services-keep-ledgers-in-their-own-storage/), #418). | [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md); core ADR 2026-10-22-1 D-1 |
-
-The four module names are #6117 decision 12's: `domain-model`, `event-log`, `query-service`
-and `command-cli` (core ADR 2026-10-22-1 D-1). The read service and the write service share
-`domain-model`; the read service stays read-only and separate (D-8).
+| Container | What it is |
+|---|---|
+| `mission-status-api` (`service/`) | The read deployable: Spring Boot 4 (Spring MVC on virtual threads), Java 25, a GraalVM native binary for three targets (no macOS since ADR-0009) plus a JVM jar. |
+| `command-cli` (`service/command-cli/`) | The write deployable, built the same way. |
+| `service-launcher` (`service/launcher/`) | The launcher contract both services run: the command line, the state directory and its binding, the single-instance lock, the endpoint file, the drain, the idle watch and the exit codes (#434). |
+| `domain-model` (`service/domain-model/`) | What both services share, with no I/O: the wire (I-JSON reading, RFC 8785 writing, `StoredLine`, `EventIds`) and the one fold (`LineDecoder`, `LedgerFold`, F0–F14). `DomainModelBoundaryTest` holds it to the JDK. |
+| `event-log` (`service/event-log/`) | The ledger file mechanics: the line splitter, the ledger lock (`LedgerLocks`) and the appender (`StatusLogAppender`, `LockedStatusLogSession`). |
+| contracts (`contracts/`) | The three OpenAPI modules, at one lockstep version, and the CloudEvents convention. |
 
 ## Onion layering
 
 ```mermaid
 flowchart LR
-  adapters["adapters<br/>adapter.in.http · adapter.out.filesystem"] --> app["application<br/>application.query + ports"] --> domain["domain<br/>domain.model · domain.readmodel"]
+  adapters["adapters<br/>adapter.in.http · adapter.out.filesystem"] --> app["application<br/>application.query + ports"] --> domain["domain<br/>domain.readmodel · domain-model"]
 ```
 
-Dependencies point inward only. The domain is pure, the application holds the query
-services and their ports, and the adapters hold HTTP in and the file system out. The
-read service's package layout:
+Dependencies point inward only. The domain is pure, the application holds the query services and their ports, and
+the adapters hold HTTP in and the file system out. The read service's package layout:
 
-- `domain.model` (the `domain-model` library), `domain.readmodel` and `domain.redaction`.
+- `domain.readmodel` (`overview`, `paging`, `cursor`), over the `domain-model` library.
 - `application.query` (`MissionStatusQueryService`, `ProjectionCache`, `stream`), with
   `application.query.port.in` and `application.query.port.out` holding interfaces only.
   `application.command` is reserved and empty.
@@ -154,25 +127,11 @@ has a positive control in `ArchitectureControlsTest`. The rule texts, shortened:
 13. A class directly in a query port package is an interface.
 14. Nothing in `application.query` depends on `application.command`.
 
-The two libraries carry their own boundary tests, because they build on their own:
+The libraries carry their own boundary tests, because they build on their own:
 
 - [`DomainModelBoundaryTest`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/domain-model/src/test/java/org/speckitty/missionstatus/architecture/DomainModelBoundaryTest.java):
-  `domain-model` depends only on itself and the rule 1b JDK packages, and all 18 types it
-  held at extraction (#6192) are still checked.
+  `domain-model` depends only on itself and the rule 1b JDK packages.
 - [`EventLogBoundaryTest`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/event-log/src/test/java/org/speckitty/missionstatus/architecture/EventLogBoundaryTest.java):
-  the codec depends only on itself, `domain-model`, the Jackson streaming parser and the
-  JDK; the reducer has no parser, codec or I/O; the ledger package uses the JDK alone; and
-  the module holds those three packages and no other.
-
-## Where it lives
-
-| In core until the import (`4eecb124`) | Since the import, in this repository |
-|---|---|
-| `services/mission-status-api/` (with `domain-model/` and `event-log/`) | `service/` |
-| `contracts/mission-status/`, `contracts/mission-write/`, `_shared`, `tools`, `lint` | `contracts/` |
-| CLI client shapes `src/specify_cli/status/write_service_protocol.py`, the EventBridge, the launcher | stay in core |
-
-The import kept git history (`git filter-repo` from the frozen core SHA `512567eee71e31bb39f580c4f7acf8b865e9d1b2`) and ran on
-the operator's go-signal ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md),
-decision 2). The build and release line are in
-[ADR-0003](../../adr/0003-gradle-build-and-service-release-line.md).
+  each package of `event-log` is held to its own allowlist, and the module to its packages.
+- The write service's `AuthorityPurityTest` keeps `domain.authority` free of I/O and frameworks, and
+  `WriteOwnershipRulesTest` and the launcher's `LauncherBoundaryTest` say which package may write which file.

@@ -2,7 +2,7 @@
 title: Service cutover runbook
 description: 'Maintainer procedure to import the events-domain services from core with history, integrate the build, hand the first release to core, move the issues, repair torn logs.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -13,6 +13,12 @@ related:
 # Service cutover runbook
 
 > **Executed 2026-10-31; kept as the record of the cutover.** Do not re-run.
+>
+> **Since 13.0.0 (#436) several things it names are gone:** the Python package and its packaged conformance gate
+> (`pytest --pyargs spec_kitty_events.conformance`), the Java binding `java/` and `make test-java`
+> (`:java-binding:check`), the `lock-interop` job with `PythonPeer` and the Core pin `service/core-pin.json`, and
+> the parity jobs. Section 5's bundle export and `./gradlew verifyAll` still describe how the Gradle build is run;
+> its other commands are the record of what was run then.
 >
 > Its repository slugs are the post-transfer `open-kitty/` names (the commands of
 > [section 7](#7-issue-moves), never run, keep the former owner), and
@@ -404,7 +410,8 @@ node ../doc-kitty/src/scripts/check-links.mjs docs
 Without `CONTRACT_BUNDLE` and `CONTRACT_BUNDLE_SHA256` (or `-PcontractBundle` and
 `-PcontractBundleSha256`), `bundleContract` fails and names what is missing.
 
-Expected: all green, with the ArchUnit and contract conformance tests passing.
+Expected: all green, with the ArchUnit and contract conformance tests passing. (From 13.0.0 the
+`pytest --pyargs spec_kitty_events.conformance` line has nothing to run: the package and its gate retired, #436.)
 
 **[operator]** Push `IMPORT_BRANCH` only (no tag), with an explicit upstream, and open its PR to
 `main`:

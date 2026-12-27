@@ -65,10 +65,10 @@ went.
 - **`contracts/lane-vocabulary.md` and `contracts/total-order.md` are retired.** *Why:* a state name is the open
   `StateName` of the contracts, and the services order a ledger by the `event_id` they mint (ADR-0012 D-2); there
   is no closed lane vocabulary and no total order over envelopes left to govern.
-- **`docs/api/ledger-write-contract.md`, the archived dossier page `consumer-contract-dossier-v2.4.0.md` and the
-  lifecycle-reconciliation page are removed from the docs.** *Why:* each documented a part of the retired package
-  (`persistence.append_event`, the 2.4.0 dossier contract, the reconciliation of the package's lifecycle modules);
-  this document and git history keep what they recorded.
+- **`docs/api/ledger-write-contract.md` and the archived dossier page `consumer-contract-dossier-v2.4.0.md` are
+  removed from the docs** (#365 item 3). *Why:* each documented a part of the retired package
+  (`persistence.append_event`, the 2.4.0 dossier contract); this document and git history keep what they recorded.
+  The lifecycle-reconciliation page and the services' research pages stay, marked as historical records.
 
 ### Checks that no longer run, and what replaces them
 

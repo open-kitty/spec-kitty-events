@@ -2,7 +2,7 @@
 title: Building the docsite
 description: How the docs/ tree becomes a doc-kitty site — building it locally with OpenAPI and schema staging and build-time diagrams, writing links, and what CI runs.
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -127,11 +127,9 @@ is its index and carries frontmatter; the required fields are `title`, `descript
 ## What CI runs
 
 `.github/workflows/docs-site.yml` builds the site on every PR that touches `docs/**`,
-`site/**`, the contracts and schemas that feed the generated pages
-(`contracts/**`, `src/spec_kitty_events/schemas/**`,
-`src/spec_kitty_events/producer_contract/**`, `scripts/schema_pages.py`,
-`scripts/schema_pages_map.json`, `scripts/docs/requirements.txt`, `scripts/docs_index.py`) or the
-workflow itself, and publishes it to GitHub Pages from `main` (the push trigger lists
+`site/**`, the contracts that feed the API reference and the generated schema pages
+(`contracts/**`, `scripts/schema_pages.py`, `scripts/schema_pages_map.json`), `scripts/docs/requirements.txt`,
+`scripts/docs_index.py` or the workflow itself, and publishes it to GitHub Pages from `main` (the push trigger lists
 the same paths). The `build` job runs in the digest-pinned Playwright container with a
 digest-pinned, SANDBOX-profiled PlantUML service, waits for that service (bounded at
 120 s, failing with the service's name), then runs `npm run validate`, then
