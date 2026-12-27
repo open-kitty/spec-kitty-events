@@ -23,6 +23,7 @@ tests/scenarios/<area>/PROMISES.md   # promise id -> guarantee, authority and bi
 | Area | Covers | Binding |
 |------|--------|---------|
 | [`mission-rows/`](mission-rows/README.md) | The Mission route of the write service: every variant's valid example recorded unchanged, every invalid one refused, retired and project-level types refused, keyed retries | jvm |
+| [`status-read/`](status-read/README.md) | The read service: a Mission's overview, a work package's history paged by its cursor, the event stream resumed from the all-zero ULID | jvm |
 
 ## Writing a scenario
 
@@ -69,6 +70,7 @@ runs through Cucumber's own CLI, once per runner in [`jvm-runners.json`](jvm-run
 | Runner | Areas | Glue (the step classes) |
 |--------|-------|-------------------------|
 | `:command-cli` | `mission-rows/` | `org.speckitty.commandcli.adapter.in.http.operations` in `service/command-cli/src/test/java/` |
+| `:mission-status-api` | `status-read/` | `org.speckitty.missionstatus.scenarios` in `service/src/test/java/` |
 
 The build-logic plugin `events.scenarios` gives each runner's project a `scenarios` task (part of
 `check`, so `verifyAll` and `service-gate` run it). It reads only its areas' features, in place,
