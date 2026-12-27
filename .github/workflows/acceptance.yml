@@ -1,13 +1,18 @@
 name: Acceptance
 
+# The required `acceptance` check (#197; Gradle since #436, WP05). The Python package and its
+# pytest-bdd scenarios retired (ADR-0011): the BDD scenarios under tests/scenarios/ are bound by
+# Cucumber-JVM alone, so this check runs the scenario contract (stdlib Python, no JDK) and every
+# Gradle project's `scenarios` task (the @jvm and @jvm-only scenarios; build-logic's
+# events.scenarios plugin asserts the count and the set that ran), then the development
+# tooling's tests. It builds no Python package.
+
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main, develop]
   workflow_dispatch:
-  # publish-release.yml runs this check before it builds a release.
-  workflow_call:
 
 concurrency:
   group: acceptance-${{ github.workflow }}-${{ github.ref }}
@@ -20,40 +25,47 @@ jobs:
   acceptance:
     # A PR labelled pr:pause-ci runs nothing (pr-pause-ci.yml); every other event always runs.
     if: github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'pr:pause-ci')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Check out repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          # tests/test_version_not_amended.py walks origin/main's full history
-          fetch-depth: 0
+          persist-credentials: false
 
-      # The locked environment (#341): uv.lock pins every test and lint tool, so a new release on
-      # the package index cannot change what this check runs (mypy 2.5.0 drifted in that way, #337).
+      # The locked environment (#341): uv.lock pins every tool, so a new release on the package
+      # index cannot change what this check runs.
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.13.6"
           python-version: "3.12"
-          activate-environment: true
 
-      - name: Install test and build tooling
-        run: uv sync --frozen --extra dev --extra conformance
+      - name: Install the locked tooling environment
+        run: uv sync --frozen
 
-      # #197: the BDD scenarios and their contract check, as named steps of this required,
-      # ungated, JDK-free check (ci.yml's `suite` is label-gated and not required). The full
-      # pytest run below collects tests/scenarios again through testpaths; these steps make the
-      # run visible in the log and fail the check on their own.
+      # #197, #284: the scenarios' layout, tags, promises and bindings, with the JVM step
+      # definitions read as source text. Stdlib only.
       - name: Check the scenario contract
-        run: python scripts/ci/scenario_contract.py --steps python=tests/scenarios --jvm-runners tests/scenarios/jvm-runners.json
+        run: python3 scripts/ci/scenario_contract.py
 
-      - name: Run the BDD scenarios
-        run: pytest tests/scenarios --no-cov -W error::pytest.PytestUnknownMarkWarning
+      # An exact JDK, the Temurin release scripts/ensure_jdk25.sh pins; bump them together (#208).
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25.0.5"
 
-      - name: Run pytest
-        run: pytest --cov --cov-report=xml
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
-      - name: Run mypy
-        run: mypy src/spec_kitty_events --strict
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          # No post-build cleanup, as in service.yml (#363).
+          cache-cleanup: never
 
-      - name: Build package artifacts
-        run: uv build --sdist --wheel
+      # Every project's `scenarios` task (tests/scenarios/jvm-runners.json names the runners). The
+      # task fails when a scenario fails, a step is undefined, or the scenarios that ran differ in
+      # count or set from what the @jvm/@jvm-only tags select, so it cannot pass running nothing.
+      - name: Run the BDD scenarios on the JVM
+        run: ./gradlew --no-daemon scenarios
+
+      - name: Run the tooling tests
+        run: uv run --frozen pytest -q

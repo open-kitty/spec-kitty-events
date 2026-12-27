@@ -7,9 +7,11 @@
 # Fork-safe: without the `SONAR_TOKEN` repository secret the job skips green with
 # an advisory notice instead of failing.
 #
+# Java only (#436, ADR-0011): the Python left in the repository is development
+# tooling, so no Python coverage is generated or scanned.
+#
 # Coverage provenance: `.github/workflows/sonar.yml` does not consume another
-# run's artefacts. It generates Python coverage (`coverage.xml`) and the Gradle
-# JaCoCo XML reports in this same job, from the checked-out revision
+# run's artefacts. It generates the Gradle JaCoCo XML reports in this same job, from the checked-out revision
 # (`git rev-parse HEAD`), so coverage always describes the revision that is
 # scanned. If a report is missing the scan still runs, without that report, and
 # the run shows a `::warning::`. It never substitutes another commit's coverage.
@@ -94,13 +96,6 @@ jobs:
         if: steps.sonar_token.outputs.enabled == 'true'
         run: uv sync --frozen
 
-      - name: Python tests with coverage.xml
-        id: pytest
-        if: steps.sonar_token.outputs.enabled == 'true'
-        # Informational: a red suite is reported on the step, but the scan still runs.
-        continue-on-error: true
-        run: uv run --frozen pytest --cov-report=xml:coverage.xml
-
       - name: Set up JDK 25 (Temurin)
         id: jdk
         if: steps.sonar_token.outputs.enabled == 'true'
@@ -158,14 +153,6 @@ jobs:
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
           echo "source-sha=$sha" >> "$GITHUB_OUTPUT"
-
-          python_report=""
-          if [ -s coverage.xml ]; then
-            python_report="coverage.xml"
-          else
-            echo "::warning::sonar: no coverage.xml from the pytest step; scanning without Python coverage (never reusing another revision's report)."
-          fi
-          echo "python-report=$python_report" >> "$GITHUB_OUTPUT"
 
           module_rows="$(python3 scripts/sonar_java_modules.py)"
           missing_modules=""
@@ -240,7 +227,6 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
           args=("-Dsonar.projectVersion=$version")
-          [ -n "$python_report" ] && args+=("-Dsonar.python.coverage.reportPaths=$python_report")
           [ -n "$jacoco" ] && args+=("-Dsonar.coverage.jacoco.xmlReportPaths=$jacoco")
           [ -n "$main_binaries" ] && args+=("-Dsonar.java.binaries=$main_binaries")
           [ -n "$test_binaries" ] && args+=("-Dsonar.java.test.binaries=$test_binaries")
@@ -252,7 +238,6 @@ jobs:
             echo "### SonarCloud scan"
             echo
             echo "- source revision: \`$sha\`"
-            echo "- Python coverage: \`${python_report:-none}\`"
             echo "- sonar.projectVersion: \`$version\`"
             echo "- Java coverage reports:"
             if [ -n "$jacoco_files" ]; then
@@ -298,7 +283,6 @@ jobs:
         env:
           GATE_STATUS: ${{ steps.quality_gate.outputs.quality-gate-status }}
           GATE_OUTCOME: ${{ steps.quality_gate.outcome }}
-          PYTEST_OUTCOME: ${{ steps.pytest.outcome }}
           JDK_OUTCOME: ${{ steps.jdk.outcome }}
           BUNDLE_OUTCOME: ${{ steps.bundle.outcome }}
           GRADLE_OUTCOME: ${{ steps.gradle.outcome }}
@@ -313,7 +297,6 @@ jobs:
           fi
 
           failed_steps=()
-          if [ "$PYTEST_OUTCOME" = "failure" ]; then failed_steps+=("Python tests with coverage.xml"); fi
           if [ "$JDK_OUTCOME" = "failure" ]; then failed_steps+=("Set up JDK 25 (Temurin)"); fi
           if [ "$BUNDLE_OUTCOME" = "failure" ]; then failed_steps+=("Build the contract bundle"); fi
           if [ "$GRADLE_OUTCOME" = "failure" ]; then failed_steps+=("Build every Gradle module and its JaCoCo reports"); fi

@@ -82,10 +82,6 @@ jobs:
             echo "commit=$(git rev-parse HEAD)"
             echo "package-version=$package_version"
           } >> "$GITHUB_OUTPUT"
-      # The conformance manifest and the reducer's port pin must name the package version the release is
-      # built against (ADR 0004 D2): rc.3 shipped both at 11.3.0 while built against 11.5.0 (#323).
-      - name: Require the conformance artifacts to name the package version
-        run: python3 scripts/release/check_service_events_version.py
       # Every contract ships at a released version (1.0.Z-rc.N or final), never -SNAPSHOT (Operator decision of
       # 2026-12-24, "Finalise contracts on release"; #388), so a snapshot's client wheel is never published. The
       # name alone does not identify a wheel's bytes (a toolchain change can rebuild them under it): consumers pin

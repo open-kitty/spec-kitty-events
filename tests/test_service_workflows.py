@@ -22,7 +22,6 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 SERVICE = WORKFLOWS / "service.yml"
 RELEASE = WORKFLOWS / "service-release.yml"
-PACKAGE_RELEASE = WORKFLOWS / "publish-release.yml"
 SCRIPT = ROOT / "scripts" / "release" / "service-release-assets.sh"
 ADR = ROOT / "docs" / "adr" / "0003-gradle-build-and-service-release-line.md"
 WHEEL_TOOL = ROOT / "scripts" / "release" / "python-client-wheel.py"
@@ -34,7 +33,6 @@ SERVICE_JOBS = [
     "contract-bundle",
     "native",
     "native-command-cli",
-    "fromisoformat-vectors",
     "ledger-lock-windows",
 ]
 DEPLOYABLES = ["mission-status-api", "command-cli"]
@@ -139,17 +137,6 @@ def test_release_triggers_only_on_service_tags() -> None:
     on = _on(_load(RELEASE))
     assert set(on) == {"push", "workflow_dispatch"}
     assert on["push"] == {"tags": ["service-v*"]}
-
-
-def test_package_release_tags_do_not_match_service_tags() -> None:
-    # GitHub's tag filter is a glob anchored at the start of the ref name, so publish-release's `v*`
-    # does not match service-v1.0.0; fnmatch has the same anchoring for these patterns.
-    tags = _on(_load(PACKAGE_RELEASE))["push"]["tags"]
-    assert tags
-    for pattern in tags:
-        assert not fnmatch.fnmatchcase("service-v1.0.0", pattern), pattern
-    assert fnmatch.fnmatchcase("service-v1.0.0", "service-v*")
-    assert not fnmatch.fnmatchcase("v11.3.0", "service-v*")
 
 
 def test_service_jobs_are_guarded_by_detect() -> None:
@@ -289,21 +276,6 @@ def test_the_ledger_lock_runs_across_processes_on_windows() -> None:
     check = next(run for run in runs if "LedgerLockProcessTest.xml" in run)
     assert 'skipped="0"' in check and "tests=" in check
     assert "ledger-lock-windows" in jobs["service-gate"]["needs"]
-
-
-def test_fromisoformat_vectors_are_checked_on_cpython_311_without_core() -> None:
-    # vectors.json is the oracle the Java PyIsoDateTime port and the package's 3.10 parser follow;
-    # only this job proves it equals what CPython 3.11's fromisoformat produces.
-    job = _load(SERVICE)["jobs"]["fromisoformat-vectors"]
-    # pipefail keeps tee from hiding the generator's non-zero exit status.
-    assert job["defaults"]["run"]["shell"] == "bash"
-    assert not _checks_out_core(job)
-    runs = [s.get("run", "") for s in job["steps"]]
-    command = (
-        "uv run --no-project --python 3.11 python "
-        "scripts/conformance/generate_fromisoformat_vectors.py --check"
-    )
-    assert any(command in run and 'tee -a "$GITHUB_STEP_SUMMARY"' in run for run in runs)
 
 
 def test_release_runs_restore_no_gradle_cache() -> None:
