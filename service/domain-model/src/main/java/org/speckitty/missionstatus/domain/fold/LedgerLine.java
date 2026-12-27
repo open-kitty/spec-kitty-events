@@ -4,8 +4,8 @@ import java.util.Objects;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
- * One terminated line of a ledger as the read service holds it: its {@code seq} ({@code lineNumber}, the 1-based line number, blank lines
- * counted, FR-020), the digest and length of its raw bytes (the change feed's cursor invariant), and the line as read
+ * One terminated line of a ledger as the read service holds it: its {@code lineNumber} (the 1-based line number, blank lines
+ * counted; internal, for diagnostics only, never served), the digest and length of its raw bytes (the change feed's cursor invariant), and the line as read
  * ({@link StoredLine}: blank, a stored row, or unparseable). Which stored rows the ledger reads is the ledger's rule ({@link LineDecoder}).
  */
 public record LedgerLine(long lineNumber, String rawLineSha256, long byteLength, StoredLine line) {

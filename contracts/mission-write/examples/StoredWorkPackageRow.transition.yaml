@@ -1,4 +1,5 @@
 event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KM
+sent_at: '2026-12-26T10:00:01+00:00'
 row:
   kind: transition
   mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK

@@ -1,23 +1,17 @@
 title: MissionHistoryItem
 description: >-
-  One terminated line of a Mission's own ledger (mission.events.jsonl) as history serves it (FR-022): the
-  stored row exactly as the ledger holds it (StoredMissionRow: event_id, idempotency_key when the write
-  sent one, and the Mission-level row as the writer sent it), with the line's seq, unredacted. Closed.
+  One record of a Mission's own ledger (mission.events.jsonl) as history serves it (FR-022): the stored row
+  exactly as the ledger holds it (StoredMissionRow: event_id, idempotency_key when the write sent one,
+  sent_at, and the Mission-level row as the writer sent it), unredacted. Lines sharing an event_id that are
+  JCS-equal are one record; lines sharing one that differ are a conflicting identity, served as no record
+  and reported by its event_id (Q-4). Closed.
 type: object
 additionalProperties: false
 required:
-  - seq
   - event_id
+  - sent_at
   - row
 properties:
-  seq:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
-    type: integer
-    minimum: 1
-    maximum: 9007199254740991
-    description: The line's position, its 1-based line number in the ledger (blank lines counted, never served). Not the record order.
   event_id:
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
@@ -30,6 +24,12 @@ properties:
       symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/IdempotencyKeyText.yaml
     description: The Idempotency-Key of the write that appended the row; absent when the write sent none.
+  sent_at:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/Instant.yaml
+    description: The Sent-At of the write that appended the row, the writer's claim of when it sent it (Q-5), as sent.
   row:
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json

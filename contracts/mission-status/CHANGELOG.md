@@ -11,28 +11,34 @@ module version is the `info.version` of `openapi.yaml`.
 stored lines as written:
 
 - **Record order.** Every projection folds in ascending `event_id`; `at` is the occurrence time only. History is
-  served in record order (`event_id`, then `seq`), not in file order.
-- **History items are the stored form plus `seq`:** `WorkPackageHistoryItem` `{seq, event_id, idempotency_key?,
-  row: WorkPackageRow}` and `MissionHistoryItem` `{seq, event_id, idempotency_key?, row: MissionRow}`, typed
-  by the `mission-write` row schemas, with no other wrapper and unredacted (`WorkPackageHistoryPage`,
-  `MissionHistoryPage`: `rows`, `lastSeq`, the page's `anomalies` (`FoldAnomaly`), `next`).
-- **The history cursor is the full position** (`HistoryCursor`, opaque: the last served item's `event_id` and
-  `seq`), passed as `after`, with `limit` (1–500, default 100). New route
+  served in record order (`event_id`), not in file order.
+- **No `seq` anywhere (Q-4).** No projection, history item, page, cursor, event or anomaly carries a line
+  position: the same lines in any order fold to the same state, exactly (FR-010). JCS-equal lines that share an
+  `event_id` (from copied or merged ledgers) are served as one record.
+- **History items are the stored form:** `WorkPackageHistoryItem` `{event_id, idempotency_key?, sent_at,
+  row: WorkPackageRow}` and `MissionHistoryItem` `{event_id, idempotency_key?, sent_at, row: MissionRow}`,
+  typed by the `mission-write` row schemas, with no other wrapper and unredacted (`WorkPackageHistoryPage`,
+  `MissionHistoryPage`: `rows`, the page's `anomalies` (`FoldAnomaly`), `next`). `sent_at` is the client's
+  `Sent-At` of the write that appended the line (Q-5), served as sent.
+- **The history cursor is the last served record's `event_id`** (`HistoryCursor`, opaque), passed as `after`, with `limit` (1–500, default 100). New route
   `GET /missions/{missionId}/work-packages/history` (repeatable `wpId`); `GET /missions/{missionId}/history`
   takes a repeatable `eventType` and `order=asc|desc`, serves the Mission's own ledger alone and no longer
   merges status-ledger rows. An unusable cursor is `400 invalid_history_cursor`.
 - **New state and overview shapes:** `WorkPackageState` (`state`, `lastTransition`, `forceCount`,
   `reviewResult` with its provenance, the claim slots including `implementer`, `subtasks`, `review`,
   `factCount`, `anomalyCount`, `conflicts`) and a flat `MissionOverview` (`ledger`, `stateCounts`, `wpTotal`,
-  `transitionCount`, `lastTransition`, `lastSeq`, `streamCursor`, `conflicts`, `workPackages`, `missionLedger`,
-  `missionPosition`, `missionPositionConflicts`). The listing serves each overview with `workPackages: null`.
-- **Conflicting duplicate identities are marked**, not resolved by line position: `conflicts` on the work
-  package and the overview, `missionPositionConflicts` beside the position, and a
-  `duplicate_event_id_disagrees` anomaly naming every `seq`.
+  `transitionCount`, `lastTransition`, `streamCursor`, `conflicts`, `workPackages`, `missionLedger`,
+  `missionPosition`, `missionPositionConflicts`, and, for an unparseable ledger only, `unparseableLines` and
+  `missionLedgerUnparseableLines`: a count of the lines no row could be read from, which have no `event_id` and
+  are reported by count alone, Q-4). The listing serves each overview with `workPackages: null`.
+- **Conflicting duplicate identities are marked**, not resolved by line position: lines that share an `event_id`
+  but differ are served as no record; `conflicts` on the work package and the overview,
+  `missionPositionConflicts` beside the position, and a `duplicate_event_id_disagrees` anomaly naming the
+  `event_id`.
 - **`LedgerState` is `read | unreadable | unparseable`, closed;** `events_12` is gone. An unparseable line (F0)
   answers `409 ledger_unparseable` on the work-package routes and is listed as `ledger: unparseable`; a defect
   answers `500` (#440).
-- **`/events`:** one `row` event per appended line (`RowEvent`: `{missionId, seq, event_id, idempotency_key?,
+- **`/events`:** one `row` event per appended line (`RowEvent`: `{missionId, event_id, idempotency_key?, sent_at,
   row}`), plus `log-truncated` and `mission-dropped` (codes `ledger_unparseable`, `ledger_unreadable`,
   `mission_vanished`, `mission_id_mismatch`). The `transition`, `annotation`, `operational-fact` and
   `mission-event` events are gone.
@@ -46,7 +52,7 @@ stored lines as written:
 
 `_shared`'s `Problem` gains the optional `reason` member the write refusals use (`mission-write`'s
 `WriteRefusalReason`). No read route sets it. The read service reads the stored lines the write service now
-writes (`{event_id, idempotency_key?, row}`, JCS).
+writes (`{event_id, idempotency_key?, sent_at, row}`, JCS).
 
 ### The launch routes move to `service-launch` (#436)
 

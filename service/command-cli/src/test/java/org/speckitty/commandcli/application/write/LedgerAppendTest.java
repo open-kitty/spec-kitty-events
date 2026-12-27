@@ -132,7 +132,7 @@ class LedgerAppendTest {
     RowCodec.DecodedLog log = CODEC.decode(line(PRIOR, "k-1", transition("WP01", null, "planned")).getBytes(StandardCharsets.UTF_8));
 
     assertThat(append.plan(unitRequest("k-1", transition("WP01", null, "blocked")), log, CODEC)).isEqualTo(new LedgerAppend.KeyReused());
-    assertThat(append.plan(new WriteRequest(MISSION, WriteRequest.Kind.ANNOTATION, List.of(), null, "k-1"), log, CODEC))
+    assertThat(append.plan(new WriteRequest(MISSION, WriteRequest.Kind.ANNOTATION, List.of(), null, "k-1").withSentAt("2026-12-26T10:00:01+00:00"), log, CODEC))
         .as("more rows stored under the key than the request makes").isEqualTo(new LedgerAppend.KeyReused());
     assertThat(append.plan(unitRequest("k-2", transition("WP01", null, "blocked")), log, CODEC)).isInstanceOf(LedgerAppend.Append.class);
   }
@@ -174,11 +174,11 @@ class LedgerAppendTest {
   private static WriteRequest unitRequest(String key, Map<String, Object>... rows) {
     List<WriteRequest.Row> typed = new ArrayList<>();
     for (Map<String, Object> row : rows) typed.add(new WriteRequest.Row(row));
-    return new WriteRequest(MISSION, WriteRequest.Kind.UNIT, List.of(new WriteRequest.UnitRequest("WP01", typed)), null, key);
+    return new WriteRequest(MISSION, WriteRequest.Kind.UNIT, List.of(new WriteRequest.UnitRequest("WP01", typed)), null, key).withSentAt("2026-12-26T10:00:01+00:00");
   }
 
   private static String line(String id, String key, Map<String, Object> row) {
-    return new String(CODEC.encodeStored(id, key, row), StandardCharsets.UTF_8);
+    return new String(CODEC.encodeStored(id, key, "2026-12-26T10:00:01+00:00", row), StandardCharsets.UTF_8);
   }
 
   private static byte[] join(List<byte[]> lines) {

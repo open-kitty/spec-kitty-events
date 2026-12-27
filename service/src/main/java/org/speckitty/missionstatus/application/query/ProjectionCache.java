@@ -28,11 +28,12 @@ final class ProjectionCache {
    * What is kept per Mission: whether the ledger was read ({@link LedgerState#READ} or {@link LedgerState#UNPARSEABLE}; an unreadable ledger
    * is never kept), and for a read ledger its fold and the position of its end (null otherwise).
    */
-  record Entry(LedgerState ledger, FoldedLedger fold, StreamCursor cursor) {
+  record Entry(LedgerState ledger, FoldedLedger fold, StreamCursor cursor, Long unparseableLines) {
 
     Entry {
-      if ((ledger == LedgerState.READ) != (fold != null) || (fold != null) != (cursor != null)) {
-        throw new IllegalArgumentException("a read ledger keeps its fold and its end, any other keeps none");
+      if ((ledger == LedgerState.READ) != (fold != null) || (fold != null) != (cursor != null)
+          || (ledger == LedgerState.UNPARSEABLE) != (unparseableLines != null)) {
+        throw new IllegalArgumentException("a read ledger keeps its fold and its end, an unparseable one its count, any other none");
       }
     }
   }
@@ -44,11 +45,11 @@ final class ProjectionCache {
    * never kept, so it is tried again on the next call), its fold when it was (its items, position and conflicting identities), and whether a
    * row of it names another Mission ({@code foreign}: the Mission is unknown on every route, Operator ruling of 26 December 2026).
    */
-  record MissionLedgerReading(MissionLedgerState state, LedgerFold.MissionLedger ledger, boolean foreign) {
+  record MissionLedgerReading(MissionLedgerState state, LedgerFold.MissionLedger ledger, boolean foreign, Long unparseableLines) {
 
     MissionLedgerReading {
       java.util.Objects.requireNonNull(state, "state");
-      if ((state == MissionLedgerState.READ && !foreign) != (ledger != null)) {
+      if ((state == MissionLedgerState.READ && !foreign) != (ledger != null) || (state == MissionLedgerState.UNPARSEABLE) != (unparseableLines != null)) {
         throw new IllegalArgumentException("a fold is kept exactly for a Mission ledger that was read");
       }
     }

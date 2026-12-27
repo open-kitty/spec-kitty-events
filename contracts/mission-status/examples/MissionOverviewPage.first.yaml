@@ -6,13 +6,14 @@ items:
     wpTotal: null
     transitionCount: null
     lastTransition: null
-    lastSeq: null
     streamCursor: null
     conflicts: null
     workPackages: null
     missionLedger: read
     missionPosition: null
     missionPositionConflicts: []
+    unparseableLines: null
+    missionLedgerUnparseableLines: null
 pageInfo:
   hasNextPage: true
   nextPageCursor: eyJ2IjoxfQ

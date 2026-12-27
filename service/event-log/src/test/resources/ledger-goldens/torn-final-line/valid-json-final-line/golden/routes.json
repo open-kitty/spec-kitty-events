@@ -4,7 +4,6 @@
     "body" : {
       "items" : [ {
         "conflicts" : [ ],
-        "lastSeq" : 2,
         "lastTransition" : {
           "actor" : "claude",
           "at" : "2026-09-01T10:02:00+00:00",
@@ -19,23 +18,24 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 2,
           "wpId" : "WP01"
         },
         "ledger" : "read",
         "mid8" : "01J27000",
         "missionId" : "01J2700000000000000000000V",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : null,
         "missionPositionConflicts" : [ ],
         "stateCounts" : {
           "in_progress" : 1
         },
         "streamCursor" : {
-          "invariant" : "51d2f9ca8579bcca14ad7f9e17c685989ea9495f834657f931e6a7b008f45adf",
-          "offset" : 911
+          "invariant" : "ba211c0dacd5eb273dc443e109b7c349deeac34b47939a070c273743300d9275",
+          "offset" : 987
         },
         "transitionCount" : 2,
+        "unparseableLines" : null,
         "workPackages" : null,
         "wpTotal" : 1
       } ],
@@ -50,7 +50,6 @@
     "status" : 200,
     "body" : {
       "conflicts" : [ ],
-      "lastSeq" : 2,
       "lastTransition" : {
         "actor" : "claude",
         "at" : "2026-09-01T10:02:00+00:00",
@@ -65,23 +64,24 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 2,
         "wpId" : "WP01"
       },
       "ledger" : "read",
       "mid8" : "01J27000",
       "missionId" : "01J2700000000000000000000V",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : null,
       "missionPositionConflicts" : [ ],
       "stateCounts" : {
         "in_progress" : 1
       },
       "streamCursor" : {
-        "invariant" : "51d2f9ca8579bcca14ad7f9e17c685989ea9495f834657f931e6a7b008f45adf",
-        "offset" : 911
+        "invariant" : "ba211c0dacd5eb273dc443e109b7c349deeac34b47939a070c273743300d9275",
+        "offset" : 987
       },
       "transitionCount" : 2,
+      "unparseableLines" : null,
       "workPackages" : [ {
         "anomalyCount" : 0,
         "conflicts" : [ ],
@@ -101,7 +101,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 2,
           "wpId" : "WP01"
         },
         "review" : null,
@@ -129,7 +128,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 2,
       "missionId" : "01J2700000000000000000000V",
       "next" : null,
       "rows" : [ {
@@ -154,7 +152,7 @@
           "to_lane" : "claimed",
           "wp_id" : "WP01"
         },
-        "seq" : 1
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003KP",
         "row" : {
@@ -177,7 +175,7 @@
           "to_lane" : "in_progress",
           "wp_id" : "WP01"
         },
-        "seq" : 2
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -185,7 +183,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 0,
       "missionId" : "01J2700000000000000000000V",
       "next" : null,
       "rows" : [ ]
@@ -212,7 +209,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 2,
         "wpId" : "WP01"
       },
       "review" : null,

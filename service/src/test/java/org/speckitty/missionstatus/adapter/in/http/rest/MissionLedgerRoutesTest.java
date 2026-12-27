@@ -28,7 +28,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * The Mission's own ledger on the read routes (spec-kitty-events#402, #436): {@code <storage>/<missionId>/mission.events.jsonl}, one stored
  * Mission-level row {@code {event_id, idempotency_key?, row}} per line. A Mission that holds only it is listed and served; its history
- * serves each stored line with its seq, in record order (event_id, then seq); {@code missionPosition} is the last position-moving row in event_id
+ * serves each record (one per event_id) as stored, in record order (event_id); {@code missionPosition} is the last position-moving row in event_id
  * order, as written, and nothing of the work packages moves it.
  */
 class MissionLedgerRoutesTest {
@@ -190,7 +190,7 @@ class MissionLedgerRoutesTest {
   void aLineOfNoMissionLevelTypeIsNoRowOfTheLedger() throws IOException {
     String flat = "{\"event_id\": \"01J0000000000000000000G009\", \"event_type\": \"MissionRunStarted\", \"mission_id\": \"" + GAMMA
         + "\", \"at\": \"" + AT + "\", \"payload\": {}}\n";
-    String workPackage = "{\"event_id\": \"01J0000000000000000000G009\", \"row\": {\"kind\": \"annotation\", \"mission_id\": \"" + GAMMA
+    String workPackage = "{\"event_id\": \"01J0000000000000000000G009\", \"sent_at\": \"" + AT + "\", \"row\": {\"kind\": \"annotation\", \"mission_id\": \"" + GAMMA
         + "\", \"wp_id\": \"WP01\", \"at\": \"" + AT + "\", \"actor\": \"x\", \"delta\": {}}}\n";
     for (String bad : List.of("{}\n", raw("01J0000000000000000000G009", "Foo", ""), "[1]\n",
         raw("01J0000000000000000000G009", "MissionNextInvoked", ""), flat, workPackage,
@@ -371,7 +371,7 @@ class MissionLedgerRoutesTest {
       assertThat(history.status()).isEqualTo(200);
       assertConforms("/missions/{missionId}/history", history);
       JsonNode item = RouteSupport.tree(history).get("rows").get(0);
-      assertThat(item.get("seq").asLong()).isEqualTo(1);
+      assertThat(item.get("sent_at").asString()).as("the writer's send time, as sent").isEqualTo(org.speckitty.missionstatus.testsupport.Rows.SENT_AT);
       assertThat(item.get("event_id").asString()).isEqualTo("01J0000000000000000000H060");
       JsonNode payload = item.get("row").get("payload");
       assertThat(payload.get("reason").asString()).isEqualTo("see " + path);
@@ -384,7 +384,7 @@ class MissionLedgerRoutesTest {
 
   /**
    * FR-020: the position is the last move in event_id order, as the write service holds it, whatever the order of the lines; the history
-   * serves the lines in record order (event_id, then seq), each with its seq.
+   * serves the records in record order (event_id).
    */
   @Test
   void thePositionIsTheLastMoveInEventIdOrder() throws IOException {
@@ -477,7 +477,7 @@ class MissionLedgerRoutesTest {
 
   /** A stored line written by hand (not in JCS form: the reader reads it all the same), with the members a test is about. */
   private static String raw(String id, String type, String payload) {
-    return "{\"event_id\": \"" + id + "\", \"row\": {\"event_type\": \"" + type + "\", \"mission_id\": \"" + GAMMA + "\", \"at\": \"" + AT
+    return "{\"event_id\": \"" + id + "\", \"sent_at\": \"" + AT + "\", \"row\": {\"event_type\": \"" + type + "\", \"mission_id\": \"" + GAMMA + "\", \"at\": \"" + AT
         + "\", \"definition\": " + DEFINITION + ", \"payload\": {" + payload + "}}}\n";
   }
 }

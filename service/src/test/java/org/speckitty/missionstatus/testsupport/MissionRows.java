@@ -35,6 +35,7 @@ public final class MissionRows {
     row.put("payload", merged);
     Map<String, Object> stored = new LinkedHashMap<>();
     stored.put("event_id", eventId);
+    stored.put("sent_at", Rows.SENT_AT);
     stored.put("row", row);
     return new String(WireValues.line(wire(stored)), StandardCharsets.UTF_8);
   }

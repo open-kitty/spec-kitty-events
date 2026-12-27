@@ -25,9 +25,9 @@ class LedgerLineDecoderTest {
           + "\"definition\":{\"lifecycle_id\":\"software-dev\",\"definition_ref\":\"charter:software-dev\",\"revision\":\"1\"},\"evidence\":null,"
           + "\"execution_mode\":\"worktree\",\"force\":false,\"from_lane\":\"planned\",\"reason\":null,\"review_ref\":null,\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"}";
   /** A stored work-package line (FR-006): the row nested under its event_id. */
-  private static final String STATUS = "{\"event_id\":\"01HXYZ0000000000000000000B\",\"row\":" + TRANSITION + "}";
+  private static final String STATUS = "{\"event_id\":\"01HXYZ0000000000000000000B\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":" + TRANSITION + "}";
   /** A stored Mission-level row (FR-006). */
-  private static final String LIFECYCLE = "{\"event_id\":\"01HXYZ0000000000000000000C\",\"row\":{\"event_type\":\"MissionCreated\","
+  private static final String LIFECYCLE = "{\"event_id\":\"01HXYZ0000000000000000000C\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"event_type\":\"MissionCreated\","
       + "\"mission_id\":\"01HXYZ0000000000000000000M\",\"at\":\"2026-02-08T11:00:00+00:00\",\"payload\":{}}}";
   private static final String IGNORED = "{\"event_type\":\"DecisionPointOpened\"}";
 
@@ -199,7 +199,7 @@ class LedgerLineDecoderTest {
 
   @Test
   void validMultiByteTextIsFineAndHashedAsBytes() throws Exception {
-    byte[] raw = bytes("{\"event_id\":\"01HXYZ0000000000000000000C\",\"row\":{\"a\":\"\u00e9\u20ac\ud83d\ude00\"}}\n");
+    byte[] raw = bytes("{\"event_id\":\"01HXYZ0000000000000000000C\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"a\":\"\u00e9\u20ac\ud83d\ude00\"}}\n");
     LedgerLine line = LedgerLineDecoder.decodeLine(1, raw);
     assertThat(line.line()).isInstanceOfSatisfying(StoredLine.Stored.class, stored -> assertThat(stored.row()).containsEntry("a", "\u00e9\u20ac\ud83d\ude00"));
     assertThat(line.byteLength()).isEqualTo(raw.length);
@@ -219,7 +219,7 @@ class LedgerLineDecoderTest {
 
   @Test
   void aValidLineThatIsNotInJcsFormIsReadAsItsStoredRow() {
-    StoredLine read = kindOf("{ \"row\" : " + TRANSITION + " , \"idempotency_key\": \"k-1\", \"event_id\": \"01HXYZ0000000000000000000B\" }");
+    StoredLine read = kindOf("{ \"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\" : " + TRANSITION + " , \"idempotency_key\": \"k-1\", \"event_id\": \"01HXYZ0000000000000000000B\" }");
     assertThat(read).isInstanceOfSatisfying(StoredLine.Stored.class, stored -> {
       assertThat(stored.eventId()).isEqualTo("01HXYZ0000000000000000000B");
       assertThat(stored.idempotencyKey()).isEqualTo("k-1");

@@ -11,9 +11,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/v1/missions/{missionId}/history} ({@code getMissionHistory}, FR-022): the stored rows of the Mission's own ledger as
- * written plus their {@code seq}, in record order or its reverse ({@code order=desc}), filtered by the repeatable {@code eventType}, paged by
- * the full-position cursor in either direction. The work-package ledger's rows are not served here. A refusal leaves through the advice.
+ * {@code GET /api/v1/missions/{missionId}/history} ({@code getMissionHistory}, FR-022): the stored records of the Mission's own ledger as
+ * written, in record order or its reverse ({@code order=desc}), filtered by the repeatable {@code eventType}, paged by
+ * the event_id cursor in either direction. The work-package ledger's rows are not served here. A refusal leaves through the advice.
  */
 @RestController
 class MissionHistoryController {

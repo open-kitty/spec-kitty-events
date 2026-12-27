@@ -20,4 +20,3 @@ payload:
   actor_id: claude
   actor_type: human
   state_entered_at: '2026-01-01T00:00:00Z'
-  recorded_at: '2026-01-01T00:00:00Z'

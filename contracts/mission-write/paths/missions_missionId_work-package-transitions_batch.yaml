@@ -15,6 +15,7 @@ post:
     - $ref: ../parameters/MissionId.yaml
     - $ref: ../parameters/WriteProtocolVersion.yaml
     - $ref: ../parameters/IdempotencyKey.yaml
+    - $ref: ../parameters/SentAt.yaml
   requestBody:
     required: true
     content:

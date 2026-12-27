@@ -1,9 +1,9 @@
 title: HistoryCursor
 description: >-
-  The opaque cursor of a history page (FR-021, FR-022): it names the full position of the last item
-  served, its event_id and its seq, so the next page continues right after it in the request's order and
-  every line is served exactly once, also when a page boundary splits lines that share an event_id
-  (SC-011). A client passes it back unchanged as after and never reads it. Null: no next page.
+  The cursor of a history page (FR-021, FR-022): the event_id of the last record served, unique among the
+  records (Q-4), so the next page continues right after it in the request's order and no record is served
+  twice or skipped, whatever the boundaries (SC-011). Opaque: pass next back as after unchanged. Null when
+  the page reaches the end.
 type:
   - string
   - 'null'

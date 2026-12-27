@@ -1,7 +1,7 @@
 title: RecordedReviewResult
 description: >-
   F6: the review_result of the latest applied transition that carried one, as written, with that
-  transition's eventId, seq and at. A later transition never clears it. Null when no applied transition
+  transition's eventId and at. A later transition never clears it. Null when no applied transition
   carried one. Closed; value is the writer's open object.
 type:
   - object
@@ -10,7 +10,6 @@ additionalProperties: false
 required:
   - value
   - eventId
-  - seq
   - at
 properties:
   value:
@@ -28,14 +27,6 @@ properties:
       symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/EventId.yaml
     description: The event_id of the transition that carried it.
-  seq:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
-    type: integer
-    minimum: 1
-    maximum: 9007199254740991
-    description: The seq of that transition's first line.
   at:
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json

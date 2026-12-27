@@ -40,10 +40,13 @@ public final class Rows {
         + "\"to_lane\":\"" + to + "\",\"wp_id\":\"" + wpId + "\"}");
   }
 
-  /** One terminated stored line {@code {event_id, row}} (#436) around a row given as JSON text (in JCS when the row is). */
+  /** One terminated stored line {@code {event_id, row, sent_at}} (#436, Q-5) around a row given as JSON text (in JCS when the row is). */
   public static String stored(String eventId, String row) {
-    return "{\"event_id\":\"" + eventId + "\",\"row\":" + row + "}\n";
+    return "{\"event_id\":\"" + eventId + "\",\"row\":" + row + ",\"sent_at\":\"" + SENT_AT + "\"}\n";
   }
+
+  /** The writer's send time every stored line of these builders carries (Q-5). */
+  public static final String SENT_AT = "2026-09-01T10:00:01+00:00";
 
   /**
    * The stored line (#436) of a terminated flat work-package row written as JSON text: its {@code event_id} (and {@code idempotency_key})
@@ -58,6 +61,7 @@ public final class Rows {
     java.util.Map<String, Object> stored = new java.util.LinkedHashMap<>();
     stored.put("event_id", row.remove("event_id"));
     if (row.containsKey("idempotency_key")) stored.put("idempotency_key", row.remove("idempotency_key"));
+    stored.put("sent_at", row.containsKey("sent_at") ? row.remove("sent_at") : SENT_AT);
     row.putIfAbsent("kind", "transition");
     row.putIfAbsent("mission_id", ALPHA_ID);
     stored.put("row", row);

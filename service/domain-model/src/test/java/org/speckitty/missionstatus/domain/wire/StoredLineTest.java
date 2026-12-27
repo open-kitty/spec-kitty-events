@@ -35,8 +35,8 @@ class StoredLineTest {
 
   @Test
   void aValidLineThatIsNotInJcsFormIsReadAndComparedByItsJcsForm() {
-    StoredLine written = read("{\"event_id\":\"" + ID + "\",\"row\":{\"kind\":\"annotation\",\"wp_id\":\"WP01\"}}");
-    StoredLine handEdited = read("{ \"row\" : { \"wp_id\": \"WP01\", \"kind\": \"annotation\" }, \"event_id\": \"" + ID + "\" }");
+    StoredLine written = read("{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"kind\":\"annotation\",\"wp_id\":\"WP01\"}}");
+    StoredLine handEdited = read("{ \"row\" : { \"wp_id\": \"WP01\", \"kind\": \"annotation\" }, \"sent_at\": \"2026-12-26T10:00:01+00:00\", \"event_id\": \"" + ID + "\" }");
 
     assertThat(handEdited).isInstanceOfSatisfying(StoredLine.Stored.class, stored -> {
       assertThat(stored.eventId()).isEqualTo(ID);
@@ -44,14 +44,14 @@ class StoredLineTest {
       assertThat(stored.row()).containsEntry("kind", "annotation").containsEntry("wp_id", "WP01");
       assertThat(stored.canonical()).isEqualTo(((StoredLine.Stored) written).canonical());
       assertThat(new String(stored.canonical(), StandardCharsets.UTF_8))
-          .isEqualTo("{\"event_id\":\"" + ID + "\",\"row\":{\"kind\":\"annotation\",\"wp_id\":\"WP01\"}}");
+          .isEqualTo("{\"event_id\":\"" + ID + "\",\"row\":{\"kind\":\"annotation\",\"wp_id\":\"WP01\"},\"sent_at\":\"2026-12-26T10:00:01+00:00\"}");
       assertThat(new String(stored.rowCanonical(), StandardCharsets.UTF_8)).isEqualTo("{\"kind\":\"annotation\",\"wp_id\":\"WP01\"}");
     });
   }
 
   @Test
   void theCanonicalBytesCannotBeChangedThroughTheRecord() {
-    StoredLine.Stored stored = (StoredLine.Stored) read("{\"event_id\":\"" + ID + "\",\"idempotency_key\":\"k-1\",\"row\":{}}");
+    StoredLine.Stored stored = (StoredLine.Stored) read("{\"event_id\":\"" + ID + "\",\"idempotency_key\":\"k-1\",\"row\":{},\"sent_at\":\"2026-12-26T10:00:01+00:00\"}");
     byte[] copy = stored.canonical();
     Arrays.fill(copy, (byte) 'x');
 
@@ -75,11 +75,14 @@ class StoredLineTest {
             "{\"a\":NaN}",
             "{\"a\":\"\\ud800\"}",
             "{\"a\":1} trailing",
-            "{\"event_id\":\"" + ID + "\",\"row\":{},\"seq\":1}",
+            "{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{},\"seq\":1}",
             "{\"event_id\":\"not-a-ulid\",\"row\":{}}",
             "{\"row\":{}}",
             "{\"event_id\":\"" + ID + "\",\"idempotency_key\":7,\"row\":{}}",
-            "{\"event_id\":\"" + ID + "\",\"row\":[]}")) {
+            "{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":[]}",
+            // a stored row names the writer's send time (Q-5), an Instant
+            "{\"event_id\":\"" + ID + "\",\"row\":{}}",
+            "{\"event_id\":\"" + ID + "\",\"row\":{},\"sent_at\":\"2026-12-26T10:00:01Z\"}")) {
       assertThat(read(line)).as(line).isInstanceOf(StoredLine.Unparseable.class);
     }
   }

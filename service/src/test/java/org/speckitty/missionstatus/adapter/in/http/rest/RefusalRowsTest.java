@@ -59,7 +59,7 @@ class RefusalRowsTest {
       assertThat(alpha.get("wpTotal").asInt()).isZero();
       // the listing serves no work packages: GET /missions/{missionId} does
       assertThat(alpha.get("workPackages").isNull()).isTrue();
-      assertThat(alpha.get("lastSeq").asInt()).isZero();
+      assertThat(alpha.get("unparseableLines").isNull()).isTrue();
       assertThat(alpha.get("ledger").asString()).isEqualTo("read");
       assertThat(built.diagnostics()).isEmpty();
     }

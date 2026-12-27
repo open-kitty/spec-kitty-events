@@ -49,7 +49,7 @@ public class Ac4aPortLegsTest {
 
   /** A history page and a listing as plain values: their items' positions and ids, and each overview's ledger state and aggregates. */
   private static java.util.List<Object> fingerprint(org.speckitty.missionstatus.domain.readmodel.paging.HistoryPage page) {
-    return java.util.List.of(page.items().stream().map(item -> item.seq() + ":" + item.eventId()).toList(), page.lastSeq(), page.anomalies(),
+    return java.util.List.of(page.items().stream().map(item -> item.eventId()).toList(), page.anomalies(),
         String.valueOf(page.next()));
   }
 

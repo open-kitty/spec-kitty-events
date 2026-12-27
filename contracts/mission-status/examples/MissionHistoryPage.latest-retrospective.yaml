@@ -1,7 +1,7 @@
 missionId: 01J0000000000000000000MSN1
 rows:
-  - seq: 7
-    event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KP
+  - event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KP
+    sent_at: '2026-12-26T10:00:01+00:00'
     row:
       event_type: RetrospectiveCaptured
       mission_id: 01J0000000000000000000MSN1
@@ -22,6 +22,5 @@ rows:
         provenance_kind: runtime_post_completion
         proposal_count: 2
         evidence_ref_count: 5
-lastSeq: 7
 anomalies: []
-next: MDFNNVo3QTFCMkMzRDRFNUY2RzdIOEo5S1AuNw
+next: MDFNNVo3QTFCMkMzRDRFNUY2RzdIOEo5S1A

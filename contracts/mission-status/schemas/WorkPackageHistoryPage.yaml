@@ -1,16 +1,14 @@
 title: WorkPackageHistoryPage
 description: >-
-  One page of work-package history (FR-021): history items in record order (event_id, then seq), every
-  terminated non-blank line once, duplicates included, with the anomalies the fold reports about the
-  lines of the page (F2, F3, F12, F13: those naming a seq of the page). next is the opaque cursor of the
-  last served item's full position, to pass as after for the following page; null when the page reaches
-  the end. Closed.
+  One page of work-package history (FR-021): records in record order (event_id), one per event_id (JCS-equal
+  duplicates once, a conflicting identity none), with the anomalies the fold reports about the event_ids the
+  page spans (F2, F3, F12, F13). next is the opaque cursor of the last served record's event_id, to pass as
+  after for the following page; null when the page reaches the end. Closed.
 type: object
 additionalProperties: false
 required:
   - missionId
   - rows
-  - lastSeq
   - anomalies
   - next
 properties:
@@ -28,20 +26,12 @@ properties:
     description: The history items of the page, in record order.
     items:
       $ref: WorkPackageHistoryItem.yaml
-  lastSeq:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
-    type: integer
-    minimum: 0
-    maximum: 9007199254740991
-    description: The number of terminated lines of the ledger when it was read (0 for an empty or absent ledger).
   anomalies:
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
       symbol: 'rows.#436'
     type: array
-    description: The anomalies about the lines of the page, in record order.
+    description: The anomalies about the event_ids the page spans, in record order.
     items:
       $ref: FoldAnomaly.yaml
   next:

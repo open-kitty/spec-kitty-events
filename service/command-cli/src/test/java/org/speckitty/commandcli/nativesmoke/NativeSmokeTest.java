@@ -22,14 +22,14 @@ import tools.jackson.databind.JsonNode;
 class NativeSmokeTest {
   private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
   /** The seeded stored line (#436, FR-006): WP01 moved from no state to planned. */
-  private static final String PRIOR = "{\"event_id\":\"00000000000000000000000001\",\"row\":{\"actor\":\"a\",\"at\":\"2026-11-07T09:00:00+00:00\","
+  private static final String PRIOR = "{\"event_id\":\"00000000000000000000000001\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"actor\":\"a\",\"at\":\"2026-11-07T09:00:00+00:00\","
       + "\"definition\":{\"definition_ref\":\"kitty-specs/x/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"1\"},\"force\":false,"
       + "\"from_lane\":null,\"kind\":\"transition\",\"mission_id\":\"" + MISSION + "\",\"to_lane\":\"planned\",\"wp_id\":\"WP01\"}}\n";
   /** The line the image must write for the claim below: the JCS form (RFC 8785) of the stored row, its key beside it. */
   private static final String CLAIM = "{\"event_id\":\"%s\",\"idempotency_key\":\"native-1\",\"row\":{\"actor\":\"a\","
       + "\"at\":\"2026-11-07T10:00:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/x/\",\"lifecycle_id\":\"research-inquiry\","
       + "\"revision\":\"1\"},\"force\":false,\"from_lane\":\"planned\",\"kind\":\"transition\",\"mission_id\":\"" + MISSION + "\","
-      + "\"policy_metadata\":{\"lane_head\":\"caf\u00e9\",\"n\":1},\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"}}\n";
+      + "\"policy_metadata\":{\"lane_head\":\"caf\u00e9\",\"n\":1},\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"},\"sent_at\":\"2026-12-26T10:00:01+00:00\"}\n";
 
   @TempDir Path repository;
 
@@ -58,12 +58,12 @@ class NativeSmokeTest {
       RawClient.Reply refused = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body.replace("\"force\":false", "\"force\":false,\"agent\":\"a\""),
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
-          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
+          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json", "Sent-At: 2026-12-26T10:00:01+00:00");
       assertThat(refused.status()).as(refused.text()).isEqualTo(400);
       RawClient.Reply write = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
-          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json", "Idempotency-Key: native-1");
+          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json", "Sent-At: 2026-12-26T10:00:01+00:00", "Idempotency-Key: native-1");
       assertThat(write.status()).as(write.text()).isEqualTo(201);
       assertThat(ContractSchemas.violations("DurabilityAck", write.body())).isEmpty();
       // the service minted the row's id (a SecureRandom in the native image) and stored the key (#418)

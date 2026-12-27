@@ -2,10 +2,10 @@ get:
   operationId: getMissionHistory
   summary: Page the Mission-level rows of one Mission.
   description: >-
-    Serves every terminated non-blank line of the Mission's own ledger (mission.events.jsonl), duplicates
-    included, as a history item (the stored Mission-level row as written plus its seq), unredacted, in
-    record order (event_id, then seq), or its reverse with order=desc, filtered by the repeatable
-    eventType, with the anomalies about the lines of the page (FR-022). Pages continue from the opaque next
+    Serves every record of the Mission's own ledger (mission.events.jsonl), one per event_id: JCS-equal duplicates
+    once, as a history item (the stored Mission-level row as written), unredacted, in
+    record order (event_id), or its reverse with order=desc, filtered by the repeatable
+    eventType, with the anomalies about the event_ids the page spans (FR-022). Pages continue from the opaque next
     cursor, in either order. The work-package ledger's rows are not served here. A Mission whose own
     ledger is absent is served an empty page. A line the one fold cannot read refuses the read with 409
     ledger_unparseable; a ledger that cannot be read, with 500. Events interprets none of the rows.
