@@ -1,0 +1,82 @@
+package org.speckitty.commandcli.adapter.in.http.operations;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.speckitty.missionstatus.domain.model.MissionPosition;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * The members 13.0.0 adds to closed Mission rows by the Operator's rulings of 27 Dec (#436 WP09), as the write service's validator (the
+ * contract's own schemas, {@link WriteSchemas}) takes them: each is optional, accepted on exactly the rows the ruling names and refused,
+ * as any unknown member of a closed payload, on every other row. Each variant's valid example is the row probed.
+ */
+class MissionRowAdditionsTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private final WriteSchemas schemas = new WriteSchemas();
+
+  /**
+   * #261 (Q-8): {@code agent} and {@code model} sit beside the handle {@code actor} of the Mission lifecycle rows, every row whose payload
+   * carries {@code actor} as text, and no other; each is text of at least one character, or null.
+   */
+  @Test
+  void agentAndModelSitBesideTheActorHandleOfTheLifecycleRowsAndNowhereElse() throws IOException {
+    Set<String> accepting = new TreeSet<>();
+    for (String type : MissionPosition.LEDGER_TYPES) {
+      JsonNode row = example(type);
+      boolean handle = row.path("payload").has("actor") && !row.path("payload").get("actor").isObject();
+      if (accepts(withPayload(row, "agent", "codex", "model", "example-model"))) accepting.add(type);
+      if (!handle) continue;
+      assertThat(accepts(withPayload(row, "agent", null, "model", null))).as(type + ": unknown is null").isTrue();
+      assertThat(accepts(withPayload(row, "agent", "codex"))).as(type + ": each is optional").isTrue();
+      assertThat(accepts(withPayload(row, "model", ""))).as(type + ": an empty model").isFalse();
+      assertThat(accepts(withPayload(row, "agent", 7))).as(type + ": an agent that is no text").isFalse();
+    }
+    assertThat(accepting).containsExactlyInAnyOrder("MissionCreated", "MissionStarted", "MissionClosed", "MissionCompleted",
+        "MissionCancelled", "PhaseEntered", "SpecifyStarted", "SpecifyCompleted", "PlanStarted", "PlanCompleted", "TasksStarted",
+        "TasksCompleted", "WPCreated");
+  }
+
+  private boolean accepts(JsonNode row) {
+    ObjectNode body = JSON.createObjectNode();
+    body.putArray("rows").add(row);
+    body.putObject("context").put("actor", "claude");
+    return schemas.violations("MissionRowsRequest", body).isEmpty();
+  }
+
+  /** {@code row} with the payload members {@code pairs} (name, value, ...) set; a value is text, a number, a JSON node or null. */
+  private static JsonNode withPayload(JsonNode row, Object... pairs) {
+    ObjectNode copy = (ObjectNode) row.deepCopy();
+    ObjectNode payload = (ObjectNode) copy.get("payload");
+    for (int i = 0; i < pairs.length; i += 2) {
+      String name = (String) pairs[i];
+      Object value = pairs[i + 1];
+      switch (value) {
+        case null -> payload.putNull(name);
+        case String text -> payload.put(name, text);
+        case Integer number -> payload.put(name, number);
+        case JsonNode node -> payload.set(name, node);
+        default -> throw new IllegalArgumentException(value.toString());
+      }
+    }
+    return copy;
+  }
+
+  /** The first valid example of the variant {@code type}. */
+  private static JsonNode example(String type) throws IOException {
+    try (Stream<Path> files = Files.list(ContractSchemas.root().resolve("examples"))) {
+      Path file = files.filter(f -> f.getFileName().toString().startsWith(type + "Row.") && !f.getFileName().toString().contains(".invalid-"))
+          .sorted().findFirst().orElseThrow();
+      return ContractSchemas.yaml(file);
+    }
+  }
+}
