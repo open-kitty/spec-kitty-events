@@ -16,7 +16,7 @@ import org.speckitty.missionstatus.testsupport.http.StreamRig;
 class HeartbeatIntervalTest {
 
   private static FixtureSpec spec() {
-    return FixtureSpec.of(PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
+    return FixtureSpec.of(PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed")));
   }
 
   private static Throwable rootOf(Throwable failure) {

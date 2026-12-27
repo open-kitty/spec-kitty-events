@@ -42,7 +42,7 @@ final class AdapterServiceHarness {
     this.root = root;
     this.recorder = new RecordingAllowlistAccess(root);
     this.source = new FilesystemMissionEventSource(root, recorder);
-    this.query = new MissionStatusQueryService(source, clock, diagnostics::add, executor, StreamSettings.defaults(), FixtureFactory.leakClasses());
+    this.query = new MissionStatusQueryService(source, clock, diagnostics::add, executor, StreamSettings.defaults());
   }
 
   // ---- tree builders ----------------------------------------------------------------------------------------------------------
@@ -53,7 +53,7 @@ final class AdapterServiceHarness {
    */
   static Path mission(Path root, String name, String id, String createdAt, String ledger) {
     Path dir = root.resolve(id);
-    write(dir.resolve("status.events.jsonl"), ledger == null ? "" : ledger);
+    write(dir.resolve("status.events.jsonl"), ledger == null ? "" : Rows.forMission(id, ledger));
     return dir;
   }
 

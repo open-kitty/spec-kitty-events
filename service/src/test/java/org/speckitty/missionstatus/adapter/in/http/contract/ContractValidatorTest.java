@@ -19,31 +19,40 @@ class ContractValidatorTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private final ContractValidator validator = ContractValidator.fromClasspath();
 
-  private static String golden(String key, String file) {
+  private static final String TWO_MISSIONS = "interleaved/two-missions";
+  private static final String OVERVIEW = "/missions/01J01000000000000000000001";
+
+  /** The body a golden ledger's route answers, as {@code golden/routes.json} holds it. */
+  private static ObjectNode golden(String key, String route) {
     var fixture = ConformanceTree.fixtures().stream().filter(f -> f.key().equals(key)).findFirst().orElseThrow();
-    return new String(ConformanceTree.golden(fixture, file), java.nio.charset.StandardCharsets.UTF_8);
+    return (ObjectNode) JSON.readTree(ConformanceTree.golden(fixture, "routes.json")).get(route).get("body").deepCopy();
+  }
+
+  private List<String> validateOverview(ObjectNode overview) {
+    return validator.validate(validator.responseSchema("/missions/{missionId}", "200", "application/json"), overview.toString());
   }
 
   @Test
   void aGoldenPageIsValid() {
-    assertThat(validator.validateMissions(golden("interleaved/two-missions", "missions.json"))).isEmpty();
-    assertThat(validator.validateMissions(golden("referenced/mixed-log", "missions.json"))).isEmpty();
+    assertThat(validator.validateMissions(golden(TWO_MISSIONS, "/missions").toString())).isEmpty();
+    assertThat(validator.validateMissions(golden("refusal/unparseable-line", "/missions").toString())).isEmpty();
+    assertThat(validateOverview(golden(TWO_MISSIONS, OVERVIEW))).isEmpty();
   }
 
   @Test
   void ac11bOneAddedUnknownPropertyFailsTheItemAndTheNestedWorkPackage() {
-    ObjectNode page = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
+    ObjectNode page = golden(TWO_MISSIONS, "/missions");
     ((ObjectNode) page.get("items").get(0)).put("surprise", 1);
     assertThat(validator.validateMissions(page.toString())).as("unknown member of an item").isNotEmpty();
 
-    ObjectNode nested = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
-    ((ObjectNode) nested.get("items").get(0).get("workPackages").get(0)).put("surprise", 1);
-    assertThat(validator.validateMissions(nested.toString())).as("unknown member nested in a work package").isNotEmpty();
+    ObjectNode nested = golden(TWO_MISSIONS, OVERVIEW);
+    ((ObjectNode) nested.get("workPackages").get(0)).put("surprise", 1);
+    assertThat(validateOverview(nested)).as("unknown member nested in a work package").isNotEmpty();
   }
 
   @Test
   void aMissingRequiredMemberAndAWrongTypeFail() {
-    ObjectNode page = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
+    ObjectNode page = golden(TWO_MISSIONS, "/missions");
     ObjectNode missing = page.deepCopy();
     ((ObjectNode) missing.get("items").get(0)).remove("ledger");
     assertThat(validator.validateMissions(missing.toString())).isNotEmpty();
@@ -51,28 +60,26 @@ class ContractValidatorTest {
     ((ObjectNode) wrong.get("items").get(0)).put("wpTotal", "three");
     assertThat(validator.validateMissions(wrong.toString())).isNotEmpty();
     ObjectNode badLedger = page.deepCopy();
-    ((ObjectNode) badLedger.get("items").get(0)).put("ledger", "draft");
-    assertThat(validator.validateMissions(badLedger.toString())).as("ledger is a closed set").isNotEmpty();
-    ObjectNode badDate = page.deepCopy();
-    ((ObjectNode) badDate.get("items").get(0)).put("createdAt", "yesterday");
-    assertThat(validator.validateMissions(badDate.toString())).as("format date-time is asserted").isNotEmpty();
+    ((ObjectNode) badLedger.get("items").get(0)).put("ledger", "events_12");
+    assertThat(validator.validateMissions(badLedger.toString())).as("ledger is a closed set, events_12 retired").isNotEmpty();
+    ObjectNode badDate = golden(TWO_MISSIONS, OVERVIEW);
+    ((ObjectNode) badDate.get("lastTransition")).put("at", "yesterday");
+    assertThat(validateOverview(badDate)).as("the Instant form is asserted").isNotEmpty();
   }
 
   @Test
   void aRequiredNullableMemberAcceptsNullButNotAbsence() {
-    ObjectNode page = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
-    ObjectNode wp = (ObjectNode) page.get("items").get(0).get("workPackages").get(0);
-    wp.putNull("state");
-    wp.putNull("lastEventId");
-    assertThat(validator.validateMissions(page.toString())).isEmpty();
-    wp.remove("state");
-    assertThat(validator.validateMissions(page.toString())).isNotEmpty();
+    ObjectNode overview = golden(TWO_MISSIONS, OVERVIEW);
+    overview.putNull("lastTransition");
+    assertThat(validateOverview(overview)).isEmpty();
+    overview.remove("lastTransition");
+    assertThat(validateOverview(overview)).isNotEmpty();
   }
 
   @Test
-  void theRetiredDerivedMembersAreRefused() {
-    for (String retired : List.of("lifecycleStatus", "progress", "nextAction", "statusLaneCounts", "blockedCount", "acceptedAt", "lastActivityAt", "topology")) {
-      ObjectNode page = (ObjectNode) JSON.readTree(golden("interleaved/two-missions", "missions.json"));
+  void theRetiredMembersAreRefused() {
+    for (String retired : List.of("lifecycleStatus", "progress", "nextAction", "createdAt", "head", "missionSlug", "reviewVerdict")) {
+      ObjectNode page = golden(TWO_MISSIONS, "/missions");
       ((ObjectNode) page.get("items").get(0)).putNull(retired);
       assertThat(validator.validateMissions(page.toString())).as(retired).isNotEmpty();
     }
@@ -109,7 +116,7 @@ class ContractValidatorTest {
   }
 
   @Test
-  void theFiveEventsAreTheOnesTheContractDefines() {
+  void theEventsAreTheOnesTheContractDefines() {
     JsonNode oneOf = validator.responseSchema("/events", "200", "text/event-stream").path("oneOf");
     assertThat(oneOf).hasSize(ContractValidator.EVENT_NAMES.size());
   }

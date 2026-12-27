@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 class StreamRefusalTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final String HISTORY = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed") + Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress");
+  private static final String HISTORY = Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed") + Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "claimed", "in_progress");
 
   private StreamRig rig;
 
@@ -80,7 +80,7 @@ class StreamRefusalTest {
 
   @Test
   void contentMismatchIs409() {
-    String other = Cursors.after(Rows.status(Rows.id(9), "2026-09-01T10:00:00Z", "WP09", "planned", "claimed") + HISTORY, 1).invariant();
+    String other = Cursors.after(Rows.status(Rows.id(9), "2026-09-01T10:00:00+00:00", "WP09", "planned", "claimed") + HISTORY, 1).invariant();
     refused("?missionId=" + Rows.ALPHA_ID + "&streamCursor=" + Cursors.after(HISTORY, 1).offset() + ":" + other, 409, "content_mismatch");
   }
 

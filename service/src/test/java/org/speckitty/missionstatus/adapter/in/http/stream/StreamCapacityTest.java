@@ -25,7 +25,7 @@ class StreamCapacityTest {
 
   private static StreamRig rig(int max) {
     return StreamRig.of(
-        FixtureSpec.of(PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"))),
+        FixtureSpec.of(PortFixtures.mission("alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed"))),
         "mission-status.stream.max-connections=" + max,
         // a vanished client is noticed at the next heartbeat write, which is when its place is freed
         "mission-status.stream.heartbeat-interval=PT0.2S");

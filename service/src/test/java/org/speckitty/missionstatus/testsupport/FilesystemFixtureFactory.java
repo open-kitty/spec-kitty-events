@@ -4,12 +4,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.lang.reflect.Constructor;
-import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import org.speckitty.missionstatus.adapter.out.filesystem.AllowlistAccess;
 import org.speckitty.missionstatus.adapter.out.filesystem.FilesystemMissionEventSource;
@@ -17,11 +13,7 @@ import org.speckitty.missionstatus.adapter.out.filesystem.RecordingAllowlistAcce
 import org.speckitty.missionstatus.application.query.MissionStatusQueryService;
 import org.speckitty.missionstatus.application.query.stream.StreamSettings;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
-import org.speckitty.missionstatus.application.query.port.out.MissionEventSource;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
-import org.speckitty.missionstatus.domain.redaction.LeakClasses;
-import org.speckitty.missionstatus.domain.readmodel.reducer.EventOrdering;
-import org.speckitty.missionstatus.domain.readmodel.reducer.StatusReducer;
 import org.speckitty.missionstatus.testsupport.ConformanceTree.TreeFixture;
 
 /**
@@ -69,34 +61,6 @@ public final class FilesystemFixtureFactory {
     return fromTree(fixture.dir());
   }
 
-  /**
-   * A committed tree served by a service whose reducer uses {@code ordering} instead of the production one (AC-8a: a wrong ordering
-   * must turn the conformance suite red). The service keeps its cache and its constructor package-private, so this reaches them
-   * reflectively; nothing in production code is touched.
-   */
-  public static Built fromTreeWithOrdering(Path fixtureDir, EventOrdering ordering) {
-    Path root = projectRoot();
-    FixtureMaterialisation.materialise(fixtureDir, root);
-    AllowlistAccess seam = AllowlistAccess.passThrough();
-    FilesystemMissionEventSource source = new FilesystemMissionEventSource(storage(root), seam);
-    FixtureHandles handles = new FixtureHandles(new MutableClock(Instant.parse("2026-10-01T12:00:00Z")));
-    try {
-      Class<?> cacheType = Class.forName("org.speckitty.missionstatus.application.query.ProjectionCache");
-      Constructor<?> cacheConstructor = cacheType.getDeclaredConstructor(StatusReducer.class);
-      cacheConstructor.setAccessible(true);
-      Object cache = cacheConstructor.newInstance(new StatusReducer(ordering));
-      Constructor<MissionStatusQueryService> serviceConstructor =
-          MissionStatusQueryService.class.getDeclaredConstructor(
-              MissionEventSource.class, Clock.class, Consumer.class, ScheduledExecutorService.class, StreamSettings.class, LeakClasses.class, cacheType);
-      serviceConstructor.setAccessible(true);
-      MissionStatusQuery query =
-          serviceConstructor.newInstance(source, handles.clock(), handles.recorder(), handles.executor(), StreamSettings.defaults(), LeakPatternsFile.load(), cache);
-      return new Built(query, source, handles, root);
-    } catch (ReflectiveOperationException failure) {
-      throw new IllegalStateException("the service no longer takes an injected reducer cache", failure);
-    }
-  }
-
   /** A source-neutral spec, written as a tree. This is what the selector installs for the second leg of the port-level subset. */
   public static Built fromSpec(FixtureSpec spec) {
     Path root = projectRoot();
@@ -115,7 +79,7 @@ public final class FilesystemFixtureFactory {
     RecordingAllowlistAccess recorder = seam instanceof RecordingAllowlistAccess recording ? recording : null;
     FilesystemMissionEventSource source = new FilesystemMissionEventSource(storage(root), seam);
     FixtureHandles handles = new FixtureHandles(new MutableClock(Instant.parse("2026-10-01T12:00:00Z")), recorder);
-    MissionStatusQuery query = new MissionStatusQueryService(source, handles.clock(), handles.recorder(), handles.executor(), StreamSettings.defaults(), LeakPatternsFile.load());
+    MissionStatusQuery query = new MissionStatusQueryService(source, handles.clock(), handles.recorder(), handles.executor(), StreamSettings.defaults());
     return new Built(query, source, handles, root);
   }
 

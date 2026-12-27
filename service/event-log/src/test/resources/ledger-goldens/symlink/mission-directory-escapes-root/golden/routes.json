@@ -1,0 +1,13 @@
+{
+  "/missions" : {
+    "status" : 200,
+    "body" : {
+      "items" : [ ],
+      "pageInfo" : {
+        "hasNextPage" : false,
+        "nextPageCursor" : null,
+        "pageSize" : 50
+      }
+    }
+  }
+}

@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
-import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.testsupport.ConformanceTree;
 import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
@@ -23,19 +22,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The stream goldens of the oracle ({@code golden/stream.json}, recorded from live {@code poll_once}) against the real HTTP stream.
- * Each scenario Mission holds a {@code status.events.before.jsonl}: the log as it was when the cursor was taken. The test installs it as
- * the ledger, opens a Mission-scoped stream (which starts at the end of that log), replaces the ledger with {@code status.events.jsonl} and
- * lets the feed poll once. The golden records either the {@code log_truncated} event poll_once returned (reason, offset at detection, the
- * reset cursor) or the refusal it raised for a blank line; the stream must send the matching {@code log-truncated} event, or close with
- * one {@code ledger_unparseable} diagnostic and nothing more. The golden carries values, not the bytes of an event, so the comparison is on the
- * values; the framing (name, no id) is asserted beside them.
+ * The stream scenarios of the golden ledgers against the real HTTP stream. Each scenario Mission holds a {@code status.events.before.jsonl}:
+ * the log as it was when the stream connected. The test installs it as the ledger, opens a Mission-scoped stream (which starts at the end
+ * of that log), replaces the ledger with {@code status.events.jsonl} and lets the feed poll once. A log that shrank or was rewritten sends
+ * one {@code log-truncated} event (reason, the offset at detection, the reset cursor); a log that grew by lines with a blank line among
+ * them sends a {@code row} event for each terminated non-blank line, the blank line counted in {@code seq} and never served (F0).
  */
 class StreamGoldenTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final String EMPTY_DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
-  private record Scenario(String name, String missionId, String before, String current, JsonNode golden, SseClient client) {}
+  private record Scenario(String missionId, String before, String current, SseClient client) {}
 
   private static String read(Path file) {
     try {
@@ -48,125 +46,94 @@ class StreamGoldenTest {
   /** Runs every scenario of one fixture against one server and returns the scenarios with their streams. */
   private static Map<String, Scenario> play(StreamRig[] holder, String tag, String fixture) {
     Path fixtureDir = ConformanceTree.root().resolve(tag).resolve(fixture);
-    JsonNode golden = JSON.readTree(read(fixtureDir.resolve("golden").resolve("stream.json"))).get("scenarios");
     FilesystemFixtureFactory.Built built = FilesystemFixtureFactory.fromTree(fixtureDir);
     StreamRig rig = StreamRig.over(built);
     holder[0] = rig;
     Map<String, Scenario> scenarios = new TreeMap<>();
-    for (String name : golden.propertyNames()) {
-      String current = rig.read(name);
-      String before = read(rig.missionDir(name).resolve("status.events.before.jsonl"));
-      String missionId = name; // a scenario is named by its Mission's id, the folder of its ledger (#418)
-      rig.replace(name, before);
-      scenarios.put(name, new Scenario(name, missionId, before, current, golden.get(name), null));
+    try (var missions = Files.list(fixtureDir.resolve("kitty-events"))) {
+      for (Path mission : missions.filter(dir -> Files.exists(dir.resolve("status.events.before.jsonl"))).sorted().toList()) {
+        String id = mission.getFileName().toString();
+        String current = rig.read(id);
+        String before = read(rig.missionDir(id).resolve("status.events.before.jsonl"));
+        rig.replace(id, before);
+        scenarios.put(id, new Scenario(id, before, current, null));
+      }
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
     }
     Map<String, Scenario> open = new TreeMap<>();
     for (Scenario scenario : scenarios.values()) {
       SseClient client = rig.scoped(scenario.missionId());
       assertThat(client.status()).isEqualTo(200);
-      open.put(scenario.name(), new Scenario(scenario.name(), scenario.missionId(), scenario.before(), scenario.current(), scenario.golden(), client));
+      open.put(scenario.missionId(), new Scenario(scenario.missionId(), scenario.before(), scenario.current(), client));
     }
     for (Scenario scenario : open.values()) {
-      rig.replace(scenario.name(), scenario.current());
+      rig.replace(scenario.missionId(), scenario.current());
     }
     rig.tick();
     return open;
   }
 
-  private static void expectLogTruncated(Scenario scenario) {
-    JsonNode events = scenario.golden().get("events");
-    assertThat(events).as(scenario.name() + " records one poll_once event").hasSize(1);
-    JsonNode golden = events.get(0);
-    assertThat(golden.get("type").asString()).isEqualTo("log_truncated");
+  private static void expectLogTruncated(Scenario scenario, String reason) {
     SseClient.Event event = ValidatedEvents.valid(scenario.client().nextEvent(BOUND));
     assertThat(event.name()).isEqualTo("log-truncated");
     assertThat(event.id()).as("no id line").isNull();
     JsonNode data = JSON.readTree(event.data());
-    assertThat(data.get("reason").asString()).isEqualTo(golden.get("reason").asString());
-    assertThat(data.get("detectedAtOffset").asLong()).isEqualTo(golden.get("detected_at_offset").asLong());
-    assertThat(data.get("streamCursor").get("offset").asLong()).isEqualTo(golden.get("tail_offset").asLong()).isEqualTo(scenario.golden().get("cursor").get("offset").asLong());
-    assertThat(data.get("streamCursor").get("invariant").asString()).isEqualTo(golden.get("tail_invariant").asString()).isEqualTo(scenario.golden().get("cursor").get("invariant").asString());
+    assertThat(data.get("reason").asString()).isEqualTo(reason);
+    assertThat(data.get("detectedAtOffset").asLong()).as("the end of the log the stream watched")
+        .isEqualTo(scenario.before().getBytes(StandardCharsets.UTF_8).length);
+    assertThat(data.get("streamCursor").get("offset").asLong()).isZero();
+    assertThat(data.get("streamCursor").get("invariant").asString()).isEqualTo(EMPTY_DIGEST);
     assertThat(data.get("missionId").asString()).isEqualTo(scenario.missionId());
   }
 
-  /**
-   * poll_once is all-or-nothing: it raised on the blank line and returned no events. The stream table (row S4) is the operator's ruling for
-   * a stream: it delivers the rows BEFORE the bad line, then closes with one diagnostic. Both end in a refusal at the blank line and nothing
-   * after it; the stream's events are the forwarded rows between the start offset and the blank line, in log order.
-   */
-  private static void expectClosedOnTheBlankLine(StreamRig rig, Scenario scenario) {
-    assertThat(scenario.golden().get("refusal").get("exception").asString()).isEqualTo("JSONDecodeError");
+  /** F0: a blank line is no row and no fault; every terminated non-blank line after the start is one row event, with its line number. */
+  private static void expectRowsPastTheBlankLine(StreamRig rig, Scenario scenario) {
     List<String> expected = new ArrayList<>();
+    String[] lines = scenario.current().split("(?<=\n)");
+    long seq = scenario.before().split("(?<=\n)").length;
     for (String line : scenario.current().substring(scenario.before().length()).split("(?<=\n)")) {
-      if (line.strip().isEmpty()) {
-        break;
-      }
-      expected.add(JSON.readTree(line).get("event_id").asString());
+      seq++;
+      if (!line.endsWith("\n") || line.strip().isEmpty()) continue;
+      expected.add(JSON.readTree(line).get("event_id").asString() + "#" + seq);
     }
+    assertThat(lines.length).isPositive();
     List<String> delivered = new ArrayList<>();
     for (SseClient.Event event : scenario.client().events(expected.size(), BOUND)) {
-      delivered.add(ValidatedEvents.valid(event).eventId());
+      JsonNode data = ValidatedEvents.valid(event).tree();
+      delivered.add(data.get("event_id").asString() + "#" + data.get("seq").asLong());
     }
-    assertThat(delivered).as("the rows before the blank line").isEqualTo(expected);
-    assertThat(scenario.client().awaitEnd(BOUND)).as("poll_once refused the blank line: the stream closes").isTrue();
-    // after the rows: one mission-dropped event that says why the stream ended (#387), and no row of the log after the blank line
-    List<SseClient.Event> events = scenario.client().items().stream().filter(item -> item instanceof SseClient.Event).map(item -> (SseClient.Event) item).toList();
-    assertThat(events).as("the rows, then the end").hasSize(expected.size() + 1);
-    assertThat(events.getLast().name()).isEqualTo("mission-dropped");
-    assertThat(events.getLast().data()).contains("\"code\":\"ledger_unparseable\"");
-    List<Diagnostic> unparseable = new ArrayList<>(rig.built.handles().diagnostics().stream().filter(d -> d.code() == DiagnosticCode.LEDGER_UNPARSEABLE).toList());
-    assertThat(unparseable).hasSize(1);
-    assertThat(unparseable.get(0).mid8()).isEqualTo(scenario.missionId().substring(0, 8));
+    assertThat(delivered).as("every terminated non-blank line, the blank one counted").isEqualTo(expected);
+    assertThat(scenario.client().awaitEnd(java.time.Duration.ofMillis(200))).as("the stream stays open").isFalse();
+    assertThat(rig.built.handles().diagnostics().stream().filter(d -> d.code() == DiagnosticCode.LEDGER_UNPARSEABLE)).isEmpty();
   }
 
   @Test
-  void logTruncatedGoldenIsTheStreamsLogTruncatedEventForBothShrunkAndRewrittenLogs() {
+  void aShrunkOrRewrittenLogSendsOneLogTruncatedEvent() {
     StreamRig[] holder = new StreamRig[1];
     try {
       Map<String, Scenario> scenarios = play(holder, "log-truncated", "shrunk-and-rewritten");
-      assertThat(scenarios).containsKeys("01J1300000000000000000000D", "01J1400000000000000000000E");
-      for (Scenario scenario : scenarios.values()) {
-        expectLogTruncated(scenario);
-      }
-      assertThat(scenarios.get("01J1300000000000000000000D").golden().get("events").get(0).get("reason").asString()).isEqualTo("size_shrink");
-      assertThat(scenarios.get("01J1400000000000000000000E").golden().get("events").get(0).get("reason").asString()).isEqualTo("content_mismatch");
+      assertThat(scenarios).containsOnlyKeys("01J1300000000000000000000D", "01J1400000000000000000000E");
+      expectLogTruncated(scenarios.get("01J1300000000000000000000D"), "size_shrink");
+      expectLogTruncated(scenarios.get("01J1400000000000000000000E"), "content_mismatch");
     } finally {
       holder[0].close();
     }
   }
 
   @Test
-  void blankLineGoldenIsAStreamThatClosesWithOneLedgerUnparseableDiagnostic() {
-    StreamRig[] holder = new StreamRig[1];
-    try {
-      Map<String, Scenario> scenarios = play(holder, "malformed-rows", "blank-line");
-      for (Scenario scenario : scenarios.values()) {
-        expectClosedOnTheBlankLine(holder[0], scenario);
+  void aBlankLineAmongTheAppendedLinesIsSkippedAndCounted() {
+    for (String fixture : List.of("blank-line", "blank-line-final")) {
+      StreamRig[] holder = new StreamRig[1];
+      try {
+        Map<String, Scenario> scenarios = play(holder, "malformed-rows", fixture);
+        assertThat(scenarios).as(fixture).isNotEmpty();
+        for (Scenario scenario : scenarios.values()) {
+          expectRowsPastTheBlankLine(holder[0], scenario);
+        }
+      } finally {
+        holder[0].close();
       }
-    } finally {
-      holder[0].close();
     }
-  }
-
-  @Test
-  void blankLineFinalGoldenIsAStreamThatClosesWithOneLedgerUnparseableDiagnostic() {
-    StreamRig[] holder = new StreamRig[1];
-    try {
-      Map<String, Scenario> scenarios = play(holder, "malformed-rows", "blank-line-final");
-      for (Scenario scenario : scenarios.values()) {
-        expectClosedOnTheBlankLine(holder[0], scenario);
-      }
-    } finally {
-      holder[0].close();
-    }
-  }
-
-  @Test
-  void everyStreamGoldenOfTheCommittedTreeIsConsumedByAScenarioAbove() throws IOException {
-    List<String> committed = new ArrayList<>();
-    try (var walk = Files.walk(ConformanceTree.root())) {
-      walk.filter(path -> path.getFileName().toString().equals("stream.json")).forEach(path -> committed.add(ConformanceTree.root().relativize(path.getParent().getParent()).toString().replace('\\', '/')));
-    }
-    assertThat(committed).containsExactlyInAnyOrder("log-truncated/shrunk-and-rewritten", "malformed-rows/blank-line", "malformed-rows/blank-line-final");
   }
 }

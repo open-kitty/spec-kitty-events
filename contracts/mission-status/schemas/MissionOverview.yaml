@@ -1,53 +1,142 @@
 title: MissionOverview
 description: >-
-  The overview of one Mission, as GET /missions lists it and GET /missions/{missionId} serves it: the
-  fields of MissionHead, closed (spec-kitty-events#418). Everything in it is read from the Mission's
-  ledger in the service's own storage, or is the missionId the ledger is kept under; nothing is read
-  from meta.json. The display members meta.json gave (slug, friendlyName, displayNumber, missionType,
-  targetBranch, createdAt) left the API with MissionIdentity, pending a storage-domain decision
-  (Operator ruling of 25 December 2026, "The service's own storage"). This schema closes the result, so a
-  record with any other property is invalid. The record members are served only when ledger is read:
-  the condition below holds each of them null when the log was not read (unreadable, events_12). Likewise
-  missionPosition is null when the Mission's own ledger was not read (missionLedger unreadable or
-  unparseable).
+  The overview of one Mission (F14, FR-013): its identity, whether each of its two ledgers was read, and
+  the aggregates the one fold gives of its work-package ledger: stateCounts, wpTotal, transitionCount
+  (distinct transition event_ids, applied or not), lastTransition (the applied transition latest in record
+  order), lastSeq, streamCursor and conflicts (FR-016), with workPackages, the WorkPackageState of each
+  work package, on GET /missions/{missionId}; the listing serves workPackages null. When ledger is not
+  read (unreadable, unparseable) every member read from the work-package ledger is null. missionPosition
+  and missionPositionConflicts are read from the Mission's own ledger and are null when missionLedger is
+  not read. Nothing is read from meta.json, and no judgement is served (section 4.6). Closed.
 type: object
-allOf:
-  - $ref: MissionHead.yaml
-  - if:
-      required:
-        - missionLedger
-      properties:
-        missionLedger:
-          const: read
-    else:
-      properties:
-        missionPosition:
-          const: null
-unevaluatedProperties: false
-if:
-  required:
-    - ledger
-  properties:
-    ledger:
-      const: read
-else:
-  properties:
-    workPackages:
-      const: null
-    stateCounts:
-      const: null
-    wpTotal:
-      const: null
-    lastTransitionEventId:
-      const: null
-    transitionCount:
-      const: null
-    streamCursor:
-      const: null
+additionalProperties: false
+required:
+  - missionId
+  - mid8
+  - ledger
+  - stateCounts
+  - wpTotal
+  - transitionCount
+  - lastTransition
+  - lastSeq
+  - streamCursor
+  - conflicts
+  - workPackages
+  - missionLedger
+  - missionPosition
+  - missionPositionConflicts
+properties:
+  missionId:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: MissionId.yaml
+    description: The Mission, the id its ledgers are kept under in the service's storage, which every row names in its mission_id.
+  mid8:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: string
+    pattern: '^[0-9A-HJKMNP-TV-Z]{8}$'
+    description: The first eight characters of missionId.
+  ledger:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: LedgerState.yaml
+    description: Whether the work-package ledger was read.
+  stateCounts:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: StateCounts.yaml
+    description: The number of work packages holding each state (F14); null when the ledger was not read.
+  wpTotal:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - integer
+      - 'null'
+    minimum: 0
+    description: The number of work packages the ledger holds a line of; null when the ledger was not read.
+  transitionCount:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - integer
+      - 'null'
+    minimum: 0
+    description: The number of distinct transition event_ids of the ledger, applied or not; annotations and facts are not counted. Null when not read.
+  lastTransition:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: LastTransition.yaml
+    description: The applied transition latest in record order; null when none applied or the ledger was not read.
+  lastSeq:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - integer
+      - 'null'
+    minimum: 0
+    maximum: 9007199254740991
+    description: The number of terminated lines of the ledger; null when the ledger was not read.
+  streamCursor:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: StreamCursor.yaml
+    description: The change-feed position at the end of the ledger's terminated lines; null when the ledger was not read.
+  conflicts:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - array
+      - 'null'
+    description: The event_ids of the ledger's conflicting identities, ascending (FR-016); null when the ledger was not read.
+    items:
+      $ref: ../../mission-write/schemas/EventId.yaml
+  workPackages:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - array
+      - 'null'
+    description: >-
+      The WorkPackageState of each work package the ledger holds a line of, by wpId in code-point order,
+      on GET /missions/{missionId}; null in the listing and when the ledger was not read.
+    items:
+      $ref: WorkPackageState.yaml
+  missionLedger:
+    $ref: MissionLedgerState.yaml
+    description: Whether the Mission's own ledger was read.
+  missionPosition:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: MissionPosition.yaml
+    description: The position the Mission's own ledger records; null when none, or when it was not read.
+  missionPositionConflicts:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type:
+      - array
+      - 'null'
+    description: The event_ids of the conflicting identities of the Mission's own ledger (FR-016), the marker of missionPosition; null when it was not read.
+    items:
+      $ref: ../../mission-write/schemas/EventId.yaml
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'
 examples:
   - $ref: ../examples/MissionOverview.populated.yaml
-  - $ref: ../examples/MissionOverview.sparse.yaml
-  - $ref: ../examples/MissionOverview.unreadable.yaml
-  - $ref: ../examples/MissionOverview.referenced.yaml
-  - $ref: ../examples/MissionOverview.mission-ledger-unreadable.yaml
-  - $ref: ../examples/MissionOverview.mission-ledger-unparseable.yaml
+  - $ref: ../examples/MissionOverview.unparseable.yaml
+x-invalid-examples:
+  - $ref: ../examples/MissionOverview.invalid-events-12.yaml

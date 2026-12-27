@@ -1,121 +1,19 @@
 items:
-- missionId: 01JZDB3C4D5E6F7G8H9JKMNPQV
-  mid8: 01JZDB3C
-  missionLedger: read
-  missionPosition: null
-  ledger: read
-  workPackages:
-  - wpId: WP01
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZCB3C4D5E6F7G8H9J000001
-    lastTransitionAt: '2026-09-22T10:30:00Z'
-  - wpId: WP02
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZCB3C4D5E6F7G8H9J000002
-    lastTransitionAt: '2026-09-22T10:30:00Z'
-  - wpId: WP03
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZCB3C4D5E6F7G8H9J000003
-    lastTransitionAt: '2026-09-22T10:30:00Z'
-  - wpId: WP04
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZCB3C4D5E6F7G8H9J000004
-    lastTransitionAt: '2026-09-22T10:30:00Z'
-  - wpId: WP05
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZCB3C4D5E6F7G8H9J000005
-    lastTransitionAt: '2026-09-22T10:30:00Z'
-  stateCounts:
-    done: 5
-  wpTotal: 5
-  lastTransitionEventId: 01JZAB3C4D5E6F7G8H9JKMNQ02
-  transitionCount: 58
-  streamCursor:
-    offset: 7340
-    invariant: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
-- missionId: 01JZCB3C4D5E6F7G8H9JKMNPQT
-  mid8: 01JZCB3C
-  missionLedger: read
-  missionPosition: null
-  ledger: read
-  workPackages:
-  - wpId: WP01
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZAB3C4D5E6F7G8H9J000001
-    lastTransitionAt: '2026-09-20T08:15:00Z'
-  - wpId: WP02
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZAB3C4D5E6F7G8H9J000002
-    lastTransitionAt: '2026-09-20T08:15:00Z'
-  - wpId: WP03
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZAB3C4D5E6F7G8H9J000003
-    lastTransitionAt: '2026-09-20T08:15:00Z'
-  - wpId: WP04
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZAB3C4D5E6F7G8H9J000004
-    lastTransitionAt: '2026-09-20T08:15:00Z'
-  - wpId: WP05
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZAB3C4D5E6F7G8H9J000005
-    lastTransitionAt: '2026-09-20T08:15:00Z'
-  - wpId: WP06
-    state: done
-    definition:
-      lifecycleId: software-dev-lanes
-      definitionRef: kitty-specs/045-example/mission-type/
-      revision: sha256:9a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d
-    lastEventId: 01JZAB3C4D5E6F7G8H9J000006
-    lastTransitionAt: '2026-09-20T08:15:00Z'
-  stateCounts:
-    done: 6
-  wpTotal: 6
-  lastTransitionEventId: 01JZAB3C4D5E6F7G8H9JKMNQ01
-  transitionCount: 41
-  streamCursor:
-    offset: 5120
-    invariant: 3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b
+  - missionId: 01M5Z6N54A59R5FVKJRAGZNTVK
+    mid8: 01M5Z6N5
+    ledger: unparseable
+    stateCounts: null
+    wpTotal: null
+    transitionCount: null
+    lastTransition: null
+    lastSeq: null
+    streamCursor: null
+    conflicts: null
+    workPackages: null
+    missionLedger: read
+    missionPosition: null
+    missionPositionConflicts: []
 pageInfo:
   hasNextPage: true
-  nextPageCursor: v2.MDFKWkNCM0M0RDVFNkY3RzhIOUpLTU5QUVQ
-  pageSize: 2
+  nextPageCursor: eyJ2IjoxfQ
+  pageSize: 1

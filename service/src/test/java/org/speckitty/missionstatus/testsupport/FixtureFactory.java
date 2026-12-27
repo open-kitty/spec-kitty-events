@@ -6,7 +6,6 @@ import org.speckitty.missionstatus.application.query.MissionStatusQueryService;
 import org.speckitty.missionstatus.application.query.stream.StreamSettings;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
-import org.speckitty.missionstatus.domain.redaction.LeakClasses;
 
 /**
  * Realises a {@link FixtureSpec} in memory and builds the real {@link MissionStatusQueryService} over it, with a fixed clock, a recording
@@ -33,12 +32,7 @@ public final class FixtureFactory {
   public static Built build(FixtureSpec spec, StreamSettings settings) {
     InMemoryMissionEventSource source = InMemoryMissionEventSource.from(spec);
     FixtureHandles handles = new FixtureHandles(new MutableClock(Instant.parse("2026-10-01T12:00:00Z")));
-    MissionStatusQuery query = new MissionStatusQueryService(source, handles.clock(), handles.recorder(), handles.executor(), settings, leakClasses());
+    MissionStatusQuery query = new MissionStatusQueryService(source, handles.clock(), handles.recorder(), handles.executor(), settings);
     return new Built(query, source, handles);
-  }
-
-  /** The leak patterns of the oracle, written out for tests (the service reads them from the classpath in production). */
-  public static LeakClasses leakClasses() {
-    return LeakPatternsFile.load();
   }
 }

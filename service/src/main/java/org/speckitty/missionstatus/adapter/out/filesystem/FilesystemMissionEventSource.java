@@ -97,7 +97,7 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
     List<Object> parts = new java.util.ArrayList<>(status.map(end -> end.stamp().parts()).orElse(List.of(ABSENT)));
     parts.add(own);
     LedgerStamp stamp = new LedgerStamp(parts);
-    return status.map(end -> new LedgerEnd(end.offset(), end.invariant(), stamp)).orElseGet(() -> new LedgerEnd(0, EMPTY.invariant(), stamp));
+    return status.map(end -> new LedgerEnd(end.offset(), end.invariant(), stamp, end.lines())).orElseGet(() -> new LedgerEnd(0, EMPTY.invariant(), stamp, 0));
   }
 
   @Override

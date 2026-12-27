@@ -100,14 +100,21 @@ class ArchitectureRulesTest {
         .check(main);
   }
 
+  /**
+   * The application reads ledgers through domain-model's shared domain (the one line reader and the one fold, FR-010, #436 WP04: both
+   * services read a ledger by the same rules), and depends on nothing else of the read side: not the read service, not the event log's
+   * adapters.
+   */
   @Test
-  void theApplicationDoesNotDependOnTheReadServiceOrSharedEventImplementation() {
+  void theApplicationDependsOnTheSharedDomainOnlyAndNotOnTheReadServiceOrTheEventLog() {
     noClasses()
         .that()
         .resideInAPackage(ROOT + ".application..")
         .should()
-        .dependOnClassesThat()
-        .resideInAPackage("org.speckitty.missionstatus..")
+        .dependOnClassesThat(
+            com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage("org.speckitty.missionstatus..")
+                .and(com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackages("org.speckitty.missionstatus.domain.wire..",
+                    "org.speckitty.missionstatus.domain.fold..", "org.speckitty.missionstatus.domain.model..")))
         .allowEmptyShould(true)
         .check(main);
   }
@@ -143,7 +150,7 @@ class ArchitectureRulesTest {
     assertThat(inProcess.stream().map(JavaClass::getName))
         .as("the event log's appender and the domain model are imported")
         .anyMatch(name -> name.endsWith(".StatusLogAppender"))
-        .anyMatch(name -> name.endsWith(".domain.model.LedgerLine"));
+        .anyMatch(name -> name.endsWith(".domain.fold.LedgerFold"));
     NO_PROCESS_CREATION.check(inProcess);
   }
 }

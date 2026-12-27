@@ -67,7 +67,10 @@ final class HostOriginRig implements AutoCloseable {
     return RawClient.send(port(), text.toString());
   }
 
-  /** The strings that must never appear in any reply: the fixture root, HOME, the home property and the planted markers. */
+  /**
+   * The strings the service must never put in a reply of its own: the fixture root, HOME and the home property. A value a ledger holds is
+   * served as written (#436: no redaction), so the canary markers the tree plants are not among them.
+   */
   List<String> secrets() {
     List<String> secrets = new ArrayList<>();
     secrets.add(rig.built.root().toString());
@@ -75,8 +78,6 @@ final class HostOriginRig implements AutoCloseable {
     if (System.getenv("HOME") != null && !System.getenv("HOME").isBlank()) {
       secrets.add(System.getenv("HOME"));
     }
-    secrets.add("CANARY-NOT-A-SECRET");
-    secrets.add("kitty-specs");
     return secrets;
   }
 

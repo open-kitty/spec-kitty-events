@@ -1,0 +1,45 @@
+title: MissionHistoryItem
+description: >-
+  One terminated line of a Mission's own ledger (mission.events.jsonl) as history serves it (FR-022): the
+  stored row exactly as the ledger holds it (StoredMissionRow: event_id, idempotency_key when the write
+  sent one, and the Mission-level row as the writer sent it), with the line's seq, unredacted. Closed.
+type: object
+additionalProperties: false
+required:
+  - seq
+  - event_id
+  - row
+properties:
+  seq:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    type: integer
+    minimum: 1
+    maximum: 9007199254740991
+    description: The line's position, its 1-based line number in the ledger (blank lines counted, never served). Not the record order.
+  event_id:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/EventId.yaml
+    description: The id the service minted for the row.
+  idempotency_key:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/IdempotencyKeyText.yaml
+    description: The Idempotency-Key of the write that appended the row; absent when the write sent none.
+  row:
+    x-source:
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
+    $ref: ../../mission-write/schemas/MissionRow.yaml
+    description: The Mission-level row as the writer sent it.
+x-source:
+  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+  symbol: 'rows.#436'
+examples:
+  - $ref: ../examples/MissionHistoryItem.next-step-issued.yaml
+x-invalid-examples:
+  - $ref: ../examples/MissionHistoryItem.invalid-flat.yaml

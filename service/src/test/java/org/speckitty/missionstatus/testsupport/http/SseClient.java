@@ -30,10 +30,10 @@ public final class SseClient implements AutoCloseable {
   /** An event as received: name, id (null when there is no {@code id:} line), the data text and the raw frame text. */
   public record Event(String name, String id, String data, String raw) implements Item {
 
-    /** The {@code eventId} of the row the event carries: in its {@code record} (transition, operational fact, Mission-level row), else its own. */
+    /** The {@code event_id} of the stored row a {@code row} event carries. */
     public String eventId() {
-      tools.jackson.databind.JsonNode carrier = tree().has("record") ? tree().get("record") : tree();
-      return carrier.get("eventId").isNull() ? null : carrier.get("eventId").asString();
+      tools.jackson.databind.JsonNode id = tree().get("event_id");
+      return id == null || id.isNull() ? null : id.asString();
     }
 
     /** The data as a tree. */

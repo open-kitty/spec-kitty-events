@@ -1,0 +1,12 @@
+name: wpId
+in: query
+required: false
+description: >-
+  Repeatable: serve only the lines of these work packages. Absent: every work package's lines, in one
+  record order.
+style: form
+explode: true
+schema:
+  type: array
+  items:
+    $ref: ../schemas/WpId.yaml

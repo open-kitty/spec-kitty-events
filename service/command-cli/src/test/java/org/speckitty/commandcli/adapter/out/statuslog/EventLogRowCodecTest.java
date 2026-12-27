@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.speckitty.commandcli.domain.authority.LogLine;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /** The ledger codec (FR-006, FR-023, FR-024): JCS lines written, every line read by the one line rule both services share. */
 class EventLogRowCodecTest {
@@ -43,26 +43,26 @@ class EventLogRowCodecTest {
         + "{\"a\":1,\"a\":2}\n"
         + "{\"event_id\":\"" + ID + "\",\"row\":{}}";
 
-    List<LogLine> lines = codec.decode(text.getBytes(StandardCharsets.UTF_8)).values();
+    List<StoredLine> lines = codec.decode(text.getBytes(StandardCharsets.UTF_8)).values();
 
     assertThat(lines).hasSize(5);
-    assertThat(lines.get(0)).isInstanceOfSatisfying(LogLine.Stored.class, stored -> {
+    assertThat(lines.get(0)).isInstanceOfSatisfying(StoredLine.Stored.class, stored -> {
       assertThat(stored.eventId()).isEqualTo(ID);
       assertThat(stored.idempotencyKey()).isNull();
       assertThat(stored.row()).containsEntry("kind", "annotation");
     });
-    assertThat(lines.get(1)).isInstanceOf(LogLine.Blank.class);
-    assertThat(lines.get(2)).isInstanceOf(LogLine.Value.class);
-    assertThat(lines.get(3)).as("a duplicate member is no I-JSON").isInstanceOf(LogLine.Unparseable.class);
+    assertThat(lines.get(1)).isInstanceOf(StoredLine.Blank.class);
+    assertThat(lines.get(2)).as("a flat row is no stored row").isEqualTo(new StoredLine.Unparseable(StoredLine.NOT_A_STORED_ROW));
+    assertThat(lines.get(3)).as("a duplicate member is no I-JSON").isInstanceOf(StoredLine.Unparseable.class);
     assertThat(lines.get(4)).as("an unterminated last line is read like any other; the session refuses a torn tail first")
-        .isInstanceOf(LogLine.Stored.class);
+        .isInstanceOf(StoredLine.Stored.class);
   }
 
   @Test
   void aRawLineSeparatorNoLongerMakesTheLedgerUnreadable() {
     String text = "{\"event_id\":\"" + ID + "\",\"row\":{\"note\":\"a\u2028b\u0085c\"}}\n";
 
-    assertThat(codec.decode(text.getBytes(StandardCharsets.UTF_8)).values()).singleElement().isInstanceOf(LogLine.Stored.class);
+    assertThat(codec.decode(text.getBytes(StandardCharsets.UTF_8)).values()).singleElement().isInstanceOf(StoredLine.Stored.class);
   }
 
   @Test

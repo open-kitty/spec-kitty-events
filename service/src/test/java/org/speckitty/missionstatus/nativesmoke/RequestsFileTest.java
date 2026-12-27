@@ -93,9 +93,9 @@ class RequestsFileTest {
     assertThat(SmokeRequests.parse("{\"stages\":{\"base\":{\"requestCountFloor\":1}},\"groups\":[]}".getBytes(StandardCharsets.UTF_8)).problems()).isNotEmpty();
     String unknownTree = "{\"stages\":{\"base\":{\"requestCountFloor\":1}},\"groups\":[{\"stage\":\"base\",\"tree\":\"nope/none\",\"requests\":[{\"id\":\"a\",\"method\":\"GET\",\"path\":\"/api/v1/missions\",\"expectedStatus\":200}]}]}";
     assertThat(SmokeRequests.parse(unknownTree.getBytes(StandardCharsets.UTF_8)).problems()).anyMatch(p -> p.contains("nope/none"));
-    String missingGolden = unknownTree.replace("nope/none", "referenced/research-inquiry").replace("\"expectedStatus\":200", "\"expectedStatus\":200,\"expectedGolden\":\"tree:absent.json\"");
-    assertThat(SmokeRequests.parse(missingGolden.getBytes(StandardCharsets.UTF_8)).problems()).anyMatch(p -> p.contains("absent.json"));
-    String duplicate = unknownTree.replace("nope/none", "referenced/research-inquiry").replace("}]}]}", "},{\"id\":\"a\",\"method\":\"GET\",\"path\":\"/api/v1/missions\",\"expectedStatus\":200}]}]}");
+    String missingGolden = unknownTree.replace("nope/none", "fold/facts").replace("\"expectedStatus\":200", "\"expectedStatus\":200,\"expectedGolden\":\"tree:/absent\"");
+    assertThat(SmokeRequests.parse(missingGolden.getBytes(StandardCharsets.UTF_8)).problems()).anyMatch(p -> p.contains("/absent"));
+    String duplicate = unknownTree.replace("nope/none", "fold/facts").replace("}]}]}", "},{\"id\":\"a\",\"method\":\"GET\",\"path\":\"/api/v1/missions\",\"expectedStatus\":200}]}]}");
     assertThat(SmokeRequests.parse(duplicate.getBytes(StandardCharsets.UTF_8)).problems()).anyMatch(p -> p.contains("duplicate"));
   }
 }

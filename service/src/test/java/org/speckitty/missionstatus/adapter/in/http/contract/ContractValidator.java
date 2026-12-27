@@ -33,10 +33,7 @@ public final class ContractValidator {
 
   private static Map<String, String> eventSchemaTitles() {
     Map<String, String> titles = new LinkedHashMap<>();
-    titles.put("transition", "TransitionEvent");
-    titles.put("operational-fact", "OperationalFactEvent");
-    titles.put("annotation", "AnnotationEvent");
-    titles.put("mission-event", "MissionLevelEvent");
+    titles.put("row", "RowEvent");
     titles.put("log-truncated", "LogTruncatedEvent");
     titles.put("mission-dropped", "MissionDroppedEvent");
     return java.util.Collections.unmodifiableMap(titles);
@@ -47,14 +44,27 @@ public final class ContractValidator {
       SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12, builder -> builder.schemaRegistryConfig(com.networknt.schema.SchemaRegistryConfig.builder().formatAssertionsEnabled(true).build()));
 
   private final JsonNode document;
-  private int sequence;
+  private final java.util.Map<JsonNode, Schema> compiled = new java.util.IdentityHashMap<>();
+  private static final java.util.concurrent.atomic.AtomicInteger SEQUENCE = new java.util.concurrent.atomic.AtomicInteger();
 
   private ContractValidator(JsonNode document) {
     this.document = document;
   }
 
-  /** The validator over the bundle served by the application itself. */
-  public static ContractValidator fromClasspath() {
+  private static ContractValidator classpath;
+
+  /**
+   * The validator over the bundle served by the application itself: one instance for the whole run, so each response schema is compiled
+   * once however many test classes validate against it (the registry keeps every schema it compiled).
+   */
+  public static synchronized ContractValidator fromClasspath() {
+    if (classpath == null) {
+      classpath = loadClasspath();
+    }
+    return classpath;
+  }
+
+  private static ContractValidator loadClasspath() {
     try (InputStream in = ContractValidator.class.getResourceAsStream("/contract/openapi.yaml")) {
       if (in == null) {
         throw new IllegalStateException("contract/openapi.yaml is not on the classpath");
@@ -90,7 +100,12 @@ public final class ContractValidator {
   }
 
   public List<String> validate(JsonNode schema, String jsonText) {
-    Schema compiled = REGISTRY.getSchema(SchemaLocation.of("urn:wp10:schema-" + (sequence++)), schema);
+    // one compilation per schema node: the registry keeps every schema it compiled, so a fresh location per call would grow it without
+    // bound over a suite that validates the same response schemas many times
+    Schema compiled;
+    synchronized (this.compiled) {
+      compiled = this.compiled.computeIfAbsent(schema, node -> REGISTRY.getSchema(SchemaLocation.of("urn:wp10:schema-" + SEQUENCE.getAndIncrement()), node));
+    }
     return compiled.validate(jsonText, InputFormat.JSON).stream().map(Error::toString).toList();
   }
 

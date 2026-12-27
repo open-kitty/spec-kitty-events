@@ -1,0 +1,65 @@
+{
+  "/missions" : {
+    "status" : 200,
+    "body" : {
+      "items" : [ {
+        "conflicts" : null,
+        "lastSeq" : null,
+        "lastTransition" : null,
+        "ledger" : "unreadable",
+        "mid8" : "01J61000",
+        "missionId" : "01J6100000000000000000001X",
+        "missionLedger" : "read",
+        "missionPosition" : null,
+        "missionPositionConflicts" : [ ],
+        "stateCounts" : null,
+        "streamCursor" : null,
+        "transitionCount" : null,
+        "workPackages" : null,
+        "wpTotal" : null
+      } ],
+      "pageInfo" : {
+        "hasNextPage" : false,
+        "nextPageCursor" : null,
+        "pageSize" : 50
+      }
+    }
+  },
+  "/missions/01J6100000000000000000001X" : {
+    "status" : 200,
+    "body" : {
+      "conflicts" : null,
+      "lastSeq" : null,
+      "lastTransition" : null,
+      "ledger" : "unreadable",
+      "mid8" : "01J61000",
+      "missionId" : "01J6100000000000000000001X",
+      "missionLedger" : "read",
+      "missionPosition" : null,
+      "missionPositionConflicts" : [ ],
+      "stateCounts" : null,
+      "streamCursor" : null,
+      "transitionCount" : null,
+      "workPackages" : null,
+      "wpTotal" : null
+    }
+  },
+  "/missions/01J6100000000000000000001X/work-packages/history?limit=500" : {
+    "status" : 500,
+    "body" : {
+      "code" : "ledger_unreadable",
+      "status" : 500,
+      "title" : "The Mission status could not be read."
+    }
+  },
+  "/missions/01J6100000000000000000001X/history?limit=500" : {
+    "status" : 200,
+    "body" : {
+      "anomalies" : [ ],
+      "lastSeq" : 0,
+      "missionId" : "01J6100000000000000000001X",
+      "next" : null,
+      "rows" : [ ]
+    }
+  }
+}

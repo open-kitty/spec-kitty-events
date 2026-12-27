@@ -9,7 +9,6 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.speckitty.missionstatus.config.MissionStatusApplicationJson;
 import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
-import org.speckitty.missionstatus.testsupport.LeakPatternsFile;
 import org.speckitty.missionstatus.testsupport.PortFixtures;
 import org.speckitty.missionstatus.testsupport.Rows;
 import org.speckitty.missionstatus.testsupport.http.SpyQuery;
@@ -29,11 +28,11 @@ class EventsControllerShutdownTest {
     FixtureSpec spec =
         FixtureSpec.of(
             PortFixtures.mission(
-                "alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed")));
+                "alpha", Rows.ALPHA_ID, PortFixtures.CREATED, Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed")));
     SpyQuery spy = new SpyQuery(FilesystemFixtureFactory.fromSpec(spec).query());
     // A heartbeat far beyond the bound: only the shutdown can end this stream within it.
     EventsController controller =
-        new EventsController(spy, MissionStatusApplicationJson.mapper(), LeakPatternsFile.load(), diagnostic -> {}, Duration.ofMinutes(10), 128);
+        new EventsController(spy, MissionStatusApplicationJson.mapper(), diagnostic -> {}, Duration.ofMinutes(10), 128);
 
     controller.endStreams();
     controller.events(Rows.ALPHA_ID, null, null, new MockHttpServletRequest("GET", "/api/v1/events"), new MockHttpServletResponse());

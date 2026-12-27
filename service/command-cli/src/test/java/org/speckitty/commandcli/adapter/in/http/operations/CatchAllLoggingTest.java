@@ -40,7 +40,8 @@ class CatchAllLoggingTest {
   private static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
   private static final String EVENT_ID = "01J6XW9KQT7M0YB3N4R5CQZ2EY";
   /** A repair's last-resort code; a write's is SERVICE_FAULT, a defect of the service and not a refusal of the request (#440). */
-  private static final String CODE = RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED.name();
+  /** A defect on the repair path is a fault of the service, as on the write path (#440). */
+  private static final String CODE = RefusalCode.SERVICE_FAULT.name();
   private static final String FAULT = RefusalCode.SERVICE_FAULT.name();
   private static final String MARKER_PATH = "/tmp/MARKER-PATH";
   private static final String MARKER_TOKEN = "MARKERTOKEN0123456789abcdef";
@@ -87,7 +88,7 @@ class CatchAllLoggingTest {
       RepairOutcome outcome = repairs.repair(MISSION, markerContext());
 
       assertThat(outcome).isInstanceOf(RepairOutcome.Refused.class);
-      assertThat(((RepairOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED);
+      assertThat(((RepairOutcome.Refused) outcome).code()).isEqualTo(RefusalCode.SERVICE_FAULT);
       assertSingleWarning(capture, "repairStatusLog", CODE, failure);
     }
   }
@@ -162,6 +163,8 @@ class CatchAllLoggingTest {
   private static WriteService failingWriteService(RuntimeException failure) {
     StatusLog store = mock(StatusLog.class);
     when(store.holdsLedger(any())).thenThrow(failure);
+    // the other ledger's identity check reads first; the failure is the store's wherever it is first met
+    when(store.storedBytesOf(any())).thenThrow(failure);
     return new WriteService(store, mock(RowCodec.class), new WriteTurn(), new Authority(), Duration.ofSeconds(1), System::nanoTime);
   }
 

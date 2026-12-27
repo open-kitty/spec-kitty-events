@@ -40,7 +40,7 @@ class WriteServiceTest {
     assertThat(outcome).isInstanceOf(WriteOutcome.Acked.class);
     String text = log.text();
     assertThat(text).startsWith("{\"event_id\":\"").endsWith("}\n").contains("\"row\":{\"actor\":\"claude\"");
-    assertThat(CODEC.decode(log.bytes).values()).singleElement().isInstanceOf(org.speckitty.commandcli.domain.authority.LogLine.Stored.class);
+    assertThat(CODEC.decode(log.bytes).values()).singleElement().isInstanceOf(org.speckitty.missionstatus.domain.wire.StoredLine.Stored.class);
   }
 
   @Test

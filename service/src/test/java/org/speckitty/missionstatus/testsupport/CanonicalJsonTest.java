@@ -82,8 +82,8 @@ class CanonicalJsonTest {
 
   @Test
   void aDifferingMemberIsNamedInTheFailureMessage() {
-    byte[] golden = "{\"items\":[{\"lastActivityAt\":\"2026-09-01T10:00:00Z\",\"slug\":\"a\"}],\"pageInfo\":{\"pageSize\":50}}\n".getBytes(StandardCharsets.UTF_8);
-    byte[] actual = "{\"items\":[{\"lastActivityAt\":\"2026-09-01T10:00:01Z\",\"slug\":\"a\"}],\"pageInfo\":{\"pageSize\":50}}\n".getBytes(StandardCharsets.UTF_8);
+    byte[] golden = "{\"items\":[{\"lastActivityAt\":\"2026-09-01T10:00:00+00:00\",\"slug\":\"a\"}],\"pageInfo\":{\"pageSize\":50}}\n".getBytes(StandardCharsets.UTF_8);
+    byte[] actual = "{\"items\":[{\"lastActivityAt\":\"2026-09-01T10:00:01+00:00\",\"slug\":\"a\"}],\"pageInfo\":{\"pageSize\":50}}\n".getBytes(StandardCharsets.UTF_8);
 
     assertThatThrownBy(() -> CanonicalJson.assertBodyEqualsGolden(actual, golden))
         .isInstanceOf(AssertionError.class)

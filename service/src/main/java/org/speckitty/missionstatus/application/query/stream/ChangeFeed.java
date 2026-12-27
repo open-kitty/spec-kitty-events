@@ -31,7 +31,9 @@ import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceF
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
+import org.speckitty.missionstatus.domain.fold.LedgerLine;
+import org.speckitty.missionstatus.domain.fold.LineDecoder;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.missionstatus.domain.model.MissionId;
 
 /**
@@ -76,6 +78,8 @@ public final class ChangeFeed {
     final String mid8;
     long offset;
     String invariant = EMPTY_DIGEST;
+    /** The {@code seq} of the last terminated line consumed: the number of lines before {@code offset}. */
+    long seq;
     LedgerStamp stamp;
 
     Watch(MissionRef ref, MissionId id) {
@@ -103,8 +107,7 @@ public final class ChangeFeed {
   private boolean listingFailed;
 
   /**
-   * @param unwatched why a Mission is not watched, if it is not: its log is an Events 12 log ({@code events_12_log}), or a ledger of it
-   *     holds a row of another Mission ({@code mission_id_mismatch}, spec-kitty-events#402); the verdicts the query service keeps per state
+   * @param unwatched why a Mission is not watched, if it is not: a ledger of it holds a row of another Mission ({@code mission_id_mismatch}, spec-kitty-events#402); the verdicts the query service keeps per state
    *     of the Mission, so a new watch
    *     reads no log the service has judged already ({@link SourceFault} when the log cannot be read)
    */
@@ -209,8 +212,7 @@ public final class ChangeFeed {
           skipped.add(notWatched.diagnostic());
           // the caller reports it; a retry by a later listing stays quiet, as for a failed discovery
           skippedReported.add(ref);
-          knownIfFinal(ref, notWatched);
-        }
+            }
       }
       if (lastListing == null) {
         lastListing = clock.instant();
@@ -266,18 +268,19 @@ public final class ChangeFeed {
     MissionId id = knownId != null ? knownId : new MissionId(ref.missionId());
     Watch watch = new Watch(ref, id);
     try {
-      // Judged once, when the watch is created (the verdict the query service keeps, read from the log only if it has none): an Events 12
-      // log is not watched at all, so a stream never forwards the rows appended to one, as the history routes and the scoped stream
-      // refuse it; nor is a Mission whose own ledger holds a row of another Mission, which every route takes for an unknown Mission.
+      // Judged once, when the watch is created (the verdict the query service keeps): a Mission whose own ledger holds a row of another
+      // Mission is not watched, as every route takes it for an unknown Mission.
       Optional<DiagnosticCode> refused = unwatched.apply(ref);
       if (refused.isPresent()) {
         throw new Skipped(new Diagnostic(refused.get(), watch.mid8, null));
       }
       if (!fromStart) {
+        // the end of the ledger and the number of lines before it, so the watch knows the seq of the lines appended later (FR-014)
         LedgerEnd end = source.ledgerEnd(ref);
         watch.offset = end.offset();
         watch.invariant = end.invariant();
         watch.stamp = end.stamp();
+        watch.seq = end.lines();
       }
     } catch (SourceFault fault) {
       throw new Skipped(new Diagnostic(ledgerStageCode(fault.kind()), watch.mid8, null));
@@ -294,6 +297,7 @@ public final class ChangeFeed {
     }
     watch.offset = terminatedEnd(whole);
     watch.invariant = invariant;
+    watch.seq = whole.lines().size();
   }
 
   /** The byte offset just after the last terminated line of a window read from offset 0. */
@@ -433,8 +437,9 @@ public final class ChangeFeed {
     List<Change> changes = new ArrayList<>();
     Closure unparseable = null;
     for (LedgerLine line : window.lines()) {
-      if (Resume.isUnparseable(line.kind())) {
-        unparseable = Resume.isEvents12(line.kind()) ? Closure.EVENTS_12_LOG : Closure.LEDGER_UNPARSEABLE;
+      StoredLine read = LineDecoder.workPackage(line.line());
+      if (read instanceof StoredLine.Unparseable) {
+        unparseable = Closure.LEDGER_UNPARSEABLE;
         break;
       }
       if (line.missionId() != null && !line.missionId().equals(watch.id.value())) {
@@ -444,8 +449,9 @@ public final class ChangeFeed {
       }
       watch.offset += line.byteLength();
       watch.invariant = line.rawLineSha256();
-      if (Change.isForwarded(line.kind())) {
-        changes.add(new Change(watch.id, line.kind(), new StreamCursor(watch.offset, watch.invariant)));
+      watch.seq++;
+      if (read instanceof StoredLine.Stored stored) {
+        changes.add(new Change(watch.id, watch.seq, stored, new StreamCursor(watch.offset, watch.invariant)));
       }
     }
     watch.stamp = stamp;
@@ -556,16 +562,6 @@ public final class ChangeFeed {
     }
   }
 
-  /**
-   * An Events 12 log is not watched, and it stays one until it is rewritten (which a truncation would show to a watch): it is known, so the
-   * next listing does not read it whole again. Any other refusal may clear, and is retried by the next listing.
-   */
-  private void knownIfFinal(MissionRef ref, Skipped notWatched) {
-    if (notWatched.diagnostic().code() == DiagnosticCode.EVENTS_12_LOG) {
-      known.add(ref);
-    }
-  }
-
   /** A listed Mission nobody has seen: watched from offset 0, and known only once that worked, so a failure is retried by the next listing. */
   private void discover(MissionRef ref) {
     if (watches.containsKey(ref)) {
@@ -581,7 +577,6 @@ public final class ChangeFeed {
       if (skippedReported.add(ref)) {
         diagnostics.accept(notWatched.diagnostic());
       }
-      knownIfFinal(ref, notWatched);
     } catch (RuntimeException stray) {
       if (skippedReported.add(ref)) {
         diagnostics.accept(new Diagnostic(DiagnosticCode.MISSION_DIR_UNREADABLE, Diagnostic.NONE, null));

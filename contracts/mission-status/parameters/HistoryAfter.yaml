@@ -1,0 +1,12 @@
+name: after
+in: query
+required: false
+description: >-
+  The cursor of the previous page (its next), unchanged: the page continues right after the item it
+  names, in the request's order. Absent: the first page. A cursor this service did not issue is refused
+  with 400 invalid_history_cursor.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 128
+  pattern: '^[A-Za-z0-9_-]+$'

@@ -13,9 +13,9 @@ import org.speckitty.missionstatus.testsupport.Rows;
 /** Test wiring for the application package: the real service and the package-private seams around it. */
 public final class Fx {
 
-  public static final String T0 = "2026-09-01T10:00:00Z";
-  public static final String T1 = "2026-09-01T10:05:00Z";
-  public static final String T2 = "2026-09-01T10:10:00Z";
+  public static final String T0 = "2026-09-01T10:00:00+00:00";
+  public static final String T1 = "2026-09-01T10:05:00+00:00";
+  public static final String T2 = "2026-09-01T10:10:00+00:00";
 
   public final InMemoryMissionEventSource source;
   public final FixtureHandles handles;

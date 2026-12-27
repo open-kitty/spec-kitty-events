@@ -28,8 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
 class StreamFaultTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final String A1 = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed");
-  private static final String B1 = Rows.status(Rows.id(50), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed");
+  private static final String A1 = Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed");
+  private static final String B1 = Rows.status(Rows.id(50), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed");
   private static final String MID8_A = Rows.ALPHA_ID.substring(0, 8);
   private static final String MID8_B = Rows.BETA_ID.substring(0, 8);
 
@@ -54,7 +54,7 @@ class StreamFaultTest {
   }
 
   private static String betaRow(int n) {
-    return Rows.status(Rows.id(50 + n), "2026-09-01T10:0" + n + ":00Z", "WP0" + n, "planned", "claimed");
+    return Rows.status(Rows.id(50 + n), "2026-09-01T10:0" + n + ":00+00:00", "WP0" + n, "planned", "claimed");
   }
 
   private static String eventId(SseClient.Event event) {
@@ -144,20 +144,25 @@ class StreamFaultTest {
   }
 
   @Test
-  void ac3kABlankLineIsUnparseableAndClosesAScopedStream() {
+  void ac3kABlankLineIsNoRowAndTheStreamGoesOnCountingIt() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       rig.append("alpha", "\n");
       rig.tick();
+      assertThat(client.next(QUIET)).as("a blank line is never served").isNull();
+      assertThat(client.awaitEnd(Duration.ofMillis(100))).isFalse();
 
-      assertThat(client.awaitEnd(BOUND)).isTrue();
-      assertDiagnostics(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_A, 1);
+      rig.append("alpha", ROW);
+      rig.tick();
+      SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
+      assertThat(event.tree().get("seq").asLong()).as("the blank line is counted").isEqualTo(3);
+      assertThat(rig.diagnostics(DiagnosticCode.LEDGER_UNPARSEABLE)).isEmpty();
     }
   }
 
   @Test
   void ac3kControlAValidRowOnAFreshStreamIsDelivered() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      rig.append("alpha", Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress"));
+      rig.append("alpha", Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "claimed", "in_progress"));
       rig.tick();
       assertThat(eventId(ValidatedEvents.valid(client.nextEvent(BOUND)))).isEqualTo(Rows.id(2));
       assertThat(rig.diagnostics(DiagnosticCode.LEDGER_UNPARSEABLE)).isEmpty();
@@ -166,7 +171,7 @@ class StreamFaultTest {
 
   @Test
   void ac3kAResumeDeliversTheValidRowAndThenClosesAtTheBadOne() {
-    String valid = Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress");
+    String valid = Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "claimed", "in_progress");
     rig.append("alpha", valid + "garbage\n");
     try (SseClient client = rig.scopedFrom(Rows.ALPHA_ID, Cursors.after(A1, 1))) {
       assertThat(client.status()).isEqualTo(200);
@@ -185,7 +190,7 @@ class StreamFaultTest {
       rig.tick();
       assertDiagnostics(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_A, 1);
 
-      rig.append("alpha", Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress"));
+      rig.append("alpha", Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "claimed", "in_progress"));
       rig.append("beta", betaRow(1));
       rig.tick();
 
@@ -199,26 +204,21 @@ class StreamFaultTest {
   }
 
   @Test
-  void aRowThatIsAnObjectButNotAUsableRowIsSkippedAndTheStreamStaysOpen() {
+  void aStoredRowOfAnUnknownKindIsUnparseableAndClosesAScopedStream() {
+    // F0: a stored row whose row is no work-package row of a known kind is unparseable, and the stream does not go on past it (#387)
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
-      // a row of an unknown kind, and a row with a definition that lacks the lane row's members (a row without a definition, whatever it
-      // lacks, is an Events 12 row and ends the Mission on the stream)
-      rig.append("alpha", "{\"event_id\":\"" + Rows.id(2) + "\",\"kind\":\"future_kind\",\"wp_id\":\"WP01\"}\n");
-      rig.append("alpha", "{\"definition\":{\"definition_ref\":\"d\",\"lifecycle_id\":\"l\",\"revision\":\"1\"},\"to_lane\":\"claimed\"}\n");
+      rig.append("alpha", Rows.stored(Rows.id(2), "{\"kind\":\"future_kind\",\"mission_id\":\"" + Rows.ALPHA_ID + "\",\"wp_id\":\"WP01\"}"));
       rig.tick();
-      assertThat(client.next(QUIET)).isNull();
-      assertThat(client.awaitEnd(Duration.ofMillis(100))).isFalse();
 
-      rig.append("alpha", Rows.status(Rows.id(5), "2026-09-01T10:05:00Z", "WP01", "claimed", "in_progress"));
-      rig.tick();
-      assertThat(eventId(ValidatedEvents.valid(client.nextEvent(BOUND)))).isEqualTo(Rows.id(5));
-      assertThat(rig.diagnostics(DiagnosticCode.LEDGER_UNPARSEABLE)).isEmpty();
+      assertThat(client.awaitEnd(BOUND)).isTrue();
+      assertOnlyDropped(client, "ledger_unparseable");
+      assertDiagnostics(DiagnosticCode.LEDGER_UNPARSEABLE, MID8_A, 1);
     }
   }
 
   // ---- AC-3l: the unterminated tail ----------------------------------------------------------------------------------------
 
-  private static final String ROW = Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress");
+  private static final String ROW = Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "claimed", "in_progress");
 
   @Test
   void ac3lAScopedStreamLeavesAnUnterminatedTailUntilItsNewlineArrives() {
@@ -283,7 +283,7 @@ class StreamFaultTest {
     Files.createDirectories(dir);
     rig.tick();
     if (ledger != null) {
-      Files.writeString(dir.resolve("status.events.jsonl"), ledger);
+      Files.writeString(dir.resolve("status.events.jsonl"), Rows.forMission(id, ledger));
     }
     rig.tick();
     rig.tick();
@@ -293,7 +293,7 @@ class StreamFaultTest {
   @Test
   void ac3mAMissionThatAppearsIsWatchedOnceItsLedgerIsThereAndAFolderWithoutOneIsNot() throws Exception {
     try (SseClient client = rig.unscoped()) {
-      newMission(Rows.GAMMA_ID, Rows.status(Rows.id(70), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed"));
+      newMission(Rows.GAMMA_ID, Rows.status(Rows.id(70), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed"));
       SseClient.Event first = ValidatedEvents.valid(client.nextEvent(BOUND));
       assertThat(eventId(first)).isEqualTo(Rows.id(70));
       assertThat(first.id()).isNull();

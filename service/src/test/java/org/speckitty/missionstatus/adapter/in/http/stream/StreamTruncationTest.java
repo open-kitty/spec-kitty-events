@@ -20,9 +20,9 @@ import tools.jackson.databind.json.JsonMapper;
 class StreamTruncationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final String ROW1 = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed");
-  private static final String ROW2 = Rows.status(Rows.id(2), "2026-09-01T10:01:00Z", "WP01", "claimed", "in_progress");
-  private static final String ROW3 = Rows.status(Rows.id(3), "2026-09-01T10:02:00Z", "WP02", "planned", "claimed");
+  private static final String ROW1 = Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed");
+  private static final String ROW2 = Rows.status(Rows.id(2), "2026-09-01T10:01:00+00:00", "WP01", "claimed", "in_progress");
+  private static final String ROW3 = Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP02", "planned", "claimed");
   private static final String HISTORY = ROW1 + ROW2 + ROW3;
 
   private StreamRig rig;
@@ -107,7 +107,7 @@ class StreamTruncationTest {
       rig.tick();
       SseClient.Event next = ValidatedEvents.valid(client.nextEvent(BOUND));
 
-      assertThat(next.name()).isEqualTo("transition");
+      assertThat(next.name()).isEqualTo("row");
       assertThat(next.id()).isEqualTo(Cursors.text(ROW1 + ROW2, 2));
       assertThat(client.next(StreamRig.QUIET)).isNull();
     }

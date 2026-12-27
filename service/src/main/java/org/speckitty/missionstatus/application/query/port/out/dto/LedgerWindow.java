@@ -2,7 +2,7 @@ package org.speckitty.missionstatus.application.query.port.out.dto;
 
 import java.util.List;
 import java.util.Objects;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
+import org.speckitty.missionstatus.domain.fold.LedgerLine;
 import org.speckitty.missionstatus.domain.model.TailClassification;
 
 /**

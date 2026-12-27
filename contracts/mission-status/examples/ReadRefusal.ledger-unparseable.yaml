@@ -1,0 +1,4 @@
+type: about:blank
+title: The Mission's ledger holds a line that cannot be read
+status: 409
+code: ledger_unparseable

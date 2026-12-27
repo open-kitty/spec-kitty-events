@@ -1,0 +1,33 @@
+get:
+  operationId: getWorkPackagesHistory
+  summary: Page the history of every work package of a Mission, in one record order.
+  description: >-
+    As GET /missions/{missionId}/work-packages/{wpId}/history, over every work package of the Mission in
+    one record order (event_id, then seq), or over those the repeatable wpId names. A Mission with no
+    line is served an empty page; a wpId the ledger holds no line of matches nothing.
+  tags:
+    - Missions
+  parameters:
+    - $ref: ../parameters/MissionId.yaml
+    - $ref: ../parameters/WpIdFilter.yaml
+    - $ref: ../parameters/HistoryAfter.yaml
+    - $ref: ../parameters/HistoryLimit.yaml
+  responses:
+    '200':
+      description: One page of the work packages' history.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/WorkPackageHistoryPage.yaml
+    '400':
+      $ref: ../responses/HistoryCursorRefused.yaml
+    '404':
+      $ref: ../responses/WorkPackageNotFound.yaml
+    '409':
+      $ref: ../responses/LedgerUnparseable.yaml
+    '500':
+      $ref: ../responses/ReadFailed.yaml
+    '401':
+      $ref: ../responses/TokenInvalid.yaml
+    default:
+      $ref: ../../_shared/responses/Problem.yaml

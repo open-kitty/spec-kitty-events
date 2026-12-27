@@ -19,7 +19,7 @@ properties:
     x-derived:
       rule: The id of the storage folder that holds the Mission's ledger (spec-kitty-events#418); on a scoped stream the missionId asked for. A row naming another Mission ends the Mission on the stream (mission_id_mismatch) and is not sent.
       inputs:
-        - MissionHead.missionId
+        - MissionOverview.missionId
   reason:
     type: string
     enum:

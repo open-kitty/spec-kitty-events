@@ -1,6 +1,7 @@
 package org.speckitty.missionstatus.testsupport.http;
 
 import org.speckitty.missionstatus.testsupport.Directories;
+import org.speckitty.missionstatus.testsupport.Rows;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -62,8 +63,7 @@ public final class StreamRig implements AutoCloseable {
             base.handles().clock(),
             base.handles().recorder(),
             base.handles().executor(),
-            org.speckitty.missionstatus.application.query.stream.StreamSettings.defaults().withQueueCapacity(capacity),
-            org.speckitty.missionstatus.testsupport.LeakPatternsFile.load());
+            org.speckitty.missionstatus.application.query.stream.StreamSettings.defaults().withQueueCapacity(capacity));
     FilesystemFixtureFactory.Built built = new FilesystemFixtureFactory.Built(service, base.source(), base.handles(), base.root());
     return over(built);
   }
@@ -80,7 +80,7 @@ public final class StreamRig implements AutoCloseable {
   /** Appends text to a ledger (creating it when absent). */
   public void append(String slug, String text) {
     try {
-      Files.writeString(ledger(slug), text, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+      Files.writeString(ledger(slug), Rows.forMission(Rows.idOf(slug), text), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
@@ -88,7 +88,7 @@ public final class StreamRig implements AutoCloseable {
 
   public void replace(String slug, String text) {
     try {
-      Files.writeString(ledger(slug), text, StandardCharsets.UTF_8);
+      Files.writeString(ledger(slug), Rows.forMission(Rows.idOf(slug), text), StandardCharsets.UTF_8);
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }

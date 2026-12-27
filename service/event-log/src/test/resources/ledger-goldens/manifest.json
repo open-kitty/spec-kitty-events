@@ -1,0 +1,158 @@
+{
+ "classes": [
+  {
+   "fixtures": [
+    {
+     "name": "two-missions"
+    }
+   ],
+   "parity": "golden",
+   "property": "two Missions whose rows share at values, with a duplicated event_id and file order differing from event_id order: record order is event_id (F1), JCS-equal duplicates fold once (F2)",
+   "tag": "interleaved"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "shrunk-and-rewritten"
+    }
+   ],
+   "parity": "golden",
+   "property": "a ledger that shrank and one rewritten in place: the stream sends log-truncated (size_shrink, content_mismatch) with the reset cursor",
+   "tag": "log-truncated"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "blank-line"
+    },
+    {
+     "name": "blank-line-final"
+    },
+    {
+     "name": "entry-without-ledger"
+    },
+    {
+     "name": "invalid-json-line"
+    },
+    {
+     "name": "invalid-utf8-ledger"
+    },
+    {
+     "name": "non-object-line"
+    },
+    {
+     "name": "unknown-kind"
+    }
+   ],
+   "parity": "golden",
+   "property": "F0: a blank line is skipped and counted; a terminated line that is not JSON, not an object, not valid UTF-8 or of an unknown kind makes the ledger unparseable (409 on the work-package routes, listed as unparseable); a folder that is no Mission id is no Mission",
+   "tag": "malformed-rows"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "unparseable-final-line"
+    },
+    {
+     "name": "valid-json-final-line"
+    }
+   ],
+   "parity": "golden",
+   "property": "an unterminated last line, valid JSON or not, is not yet written: neither read nor refused",
+   "tag": "torn-final-line"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "crlf-and-lf-twin"
+    },
+    {
+     "name": "listing-order"
+    }
+   ],
+   "parity": "golden",
+   "property": "a CRLF ledger and its LF twin read the same rows; the listing orders Missions by id",
+   "tag": "crlf-and-listing"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "planted-canaries"
+    }
+   ],
+   "parity": "golden",
+   "property": "host and developer values planted in rows are served as written (no redaction, ADR-0010 D-8 amended); the service adds no host path of its own",
+   "tag": "secret-canaries"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "mission-directory-escapes-root"
+    },
+    {
+     "name": "symlinked-ledger"
+    }
+   ],
+   "parity": "golden",
+   "property": "a linked ledger or a Mission folder outside the storage directory is no Mission of the storage",
+   "tag": "symlink"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "continuity"
+    },
+    {
+     "name": "discontinuous"
+    },
+    {
+     "name": "duplicates-equal"
+    },
+    {
+     "name": "duplicates-conflict"
+    },
+    {
+     "name": "page-boundary"
+    },
+    {
+     "name": "event-id-order"
+    },
+    {
+     "name": "annotations"
+    },
+    {
+     "name": "review-result"
+    },
+    {
+     "name": "facts"
+    }
+   ],
+   "parity": "golden",
+   "property": "continuity: F3 continuity applied, F4 lastTransition (structured actor, reason, reasonSource, executionMode), F5 forceCount, F6 reviewResult with provenance, F7 slots including implementer, F14 aggregates; discontinuous: F3: a transition whose from_lane is not the state held is folded and reported discontinuous; duplicates-equal: F2: JCS-equal lines sharing an event_id fold once and are each served in history; duplicates-conflict: F2 / T076: lines sharing an event_id that are not JCS-equal fold no line, are reported duplicate_event_id_disagrees with every seq, and mark the work package; the second Mission holds the same lines in another order and serves the same state and overview (seq aside); page-boundary: T075: a run of lines sharing one event_id, split by limit at every boundary, pages to the end in work-package and Mission history in both orders with every line exactly once; event-id-order: F1: record order is event_id, not line position and not at; a delayed observation (a later event_id with an earlier at) is accepted and folded in event_id order; annotations: F7 latest annotation wins and null clears, F8 subtask merge, F9 review, FR-038 / T078: a transition's policy_metadata holding claim-like members sets no slot; review-result: F6: reviewResult is the latest non-null review_result in record order, with the event_id, seq and at it came from; facts: F11-F13: operational facts counted, each anomaly reported once (lane_event_id_unknown, taken_without_lane_event_id, refused_with_lane_event_id, fact_type_unknown, value_unknown, event_id_shared_with_lane_row), an odd fact served as written (tolerant reading)",
+   "tag": "fold"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "unparseable-line"
+    }
+   ],
+   "parity": "golden",
+   "property": "unparseable-line: F0: a terminated line that is no work-package row of a known kind makes the ledger unparseable: listed as ledger unparseable, 409 ledger_unparseable on the work-package routes (and LEDGER_UNPARSEABLE on the write side)",
+   "tag": "refusal"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "position"
+    },
+    {
+     "name": "position-conflict"
+    }
+   ],
+   "parity": "golden",
+   "property": "position: FR-022: the Mission position is the last move of the Mission ledger in event_id order; Mission history serves its stored lines alone, with seq, in record order; position-conflict: T076 on the Mission ledger: two moves sharing an event_id that disagree fold neither, are reported, and mark the position (missionPositionConflicts)",
+   "tag": "mission"
+  }
+ ]
+}

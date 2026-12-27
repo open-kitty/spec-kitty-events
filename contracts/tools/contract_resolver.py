@@ -159,13 +159,23 @@ def _escapes_roots(ref: str, origin: Path, roots: Sequence[Path]) -> bool:
 def resolve(module_dir: str | Path, *, roots: Sequence[str | Path] | None = None) -> Resolution:
     """Dereference the module rooted at ``module_dir`` and return the tree and counts.
 
-    A ``$ref`` may reach only the files under ``roots``; by default the module itself and the
-    ``_shared`` directory beside it (the contracts root's shared tree). A caller that reads
+    A ``$ref`` may reach only the files under ``roots``; by default the module itself, the
+    ``_shared`` directory beside it (the contracts root's shared tree) and the other modules beside
+    it: a module may serve a form another module defines, which keeps its one home there (#436,
+    NFR-006: ``mission-status`` serves the stored rows ``mission-write`` defines). A caller that reads
     a file through a throwaway root document passes the contracts root it is reading in.
     """
     module = Path(module_dir)
-    allowed = (module, module.parent / SHARED_DIRECTORY) if roots is None else tuple(Path(root) for root in roots)
+    allowed = (module, module.parent / SHARED_DIRECTORY, *_sibling_modules(module)) if roots is None else tuple(Path(root) for root in roots)
     return _Resolver(module, allowed).run()
+
+
+def _sibling_modules(module: Path) -> tuple[Path, ...]:
+    """The other modules beside ``module``: the directories of its parent that hold a root ``openapi.yaml``."""
+    parent = module.parent
+    if not parent.is_dir():
+        return ()
+    return tuple(sorted(path for path in parent.iterdir() if path != module and path.is_dir() and (path / "openapi.yaml").is_file()))
 
 
 class _Resolver:

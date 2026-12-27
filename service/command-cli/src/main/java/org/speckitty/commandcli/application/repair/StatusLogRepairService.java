@@ -14,9 +14,8 @@ import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 import org.speckitty.commandcli.application.write.port.StatusLog;
 import org.speckitty.commandcli.domain.authority.LedgerIdentity;
-import org.speckitty.commandcli.domain.authority.LogLine;
-import org.speckitty.commandcli.domain.authority.MissionContinuity;
-import org.speckitty.commandcli.domain.authority.WriteFold;
+import org.speckitty.missionstatus.domain.fold.LedgerFold;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 
 /**
@@ -90,11 +89,13 @@ public final class StatusLogRepairService {
     }
   }
 
-  /** The one seam of the last-resort catch-all: it logs the content-free {@link FailureRecord} once, then answers the coded 500. */
+  /**
+   * The one seam of the last-resort catch-all: a defect of the service (#440), never a verdict on the ledger. It logs the content-free
+   * {@link FailureRecord} once, then answers {@code SERVICE_FAULT} (500), as a write does.
+   */
   private RepairOutcome unexpectedFailure(RuntimeException unexpected) {
-    LOG.log(System.Logger.Level.WARNING,
-        FailureRecord.describe("repairStatusLog", RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED.name(), unexpected));
-    return new RepairOutcome.Refused(RefusalCode.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, UNEXPECTED_DETAIL);
+    LOG.log(System.Logger.Level.WARNING, FailureRecord.describe("repairStatusLog", RefusalCode.SERVICE_FAULT.name(), unexpected));
+    return new RepairOutcome.Refused(RefusalCode.SERVICE_FAULT, UNEXPECTED_DETAIL);
   }
 
   private RepairOutcome checkedRepair(MissionRef mission) {
@@ -164,77 +165,55 @@ public final class StatusLogRepairService {
   }
 
   private boolean holdsAnotherMissionLevel(byte[] stored, String missionId) {
-    try {
-      return LedgerIdentity.holdsAnotherMissionLevel(codec.decode(stored).values(), missionId);
-    } catch (RuntimeException undecodable) {
-      return false;
-    }
+    return LedgerIdentity.holdsAnotherMissionLevel(codec.decode(stored).values(), missionId);
   }
 
-  /** Whether the Mission ledger the repair left reads as the next write reads it; any failure of the check is {@code false}. */
+  /** Whether the Mission ledger the repair left reads as the next write reads it: the one fold reads it ({@code LedgerFold.mission}). */
   private boolean readableMissionLedger(StatusLog.RepairResult result, String missionId) {
-    if (result.action() == StatusLog.RepairResult.Action.COMPLETED) return true;
-    try {
-      MissionContinuity.held(codec.decode(result.bytesAfter()).values(), missionId);
-      return true;
-    } catch (RuntimeException unreadable) {
-      return false;
-    }
+    return result.action() == StatusLog.RepairResult.Action.COMPLETED
+        || LedgerFold.mission(codec.decode(result.bytesAfter()).values(), missionId) instanceof LedgerFold.MissionRead;
   }
 
   /**
-   * True iff {@code fragment} plus a LF decodes to exactly one row, the {@code prefix} decodes, no row of the prefix has the row's
-   * {@code event_id}, and the prefix followed by the row reads as the Mission's ledger ({@link MissionContinuity#held}). False on any doubt.
+   * True iff {@code fragment} plus a LF decodes to exactly one stored row, no row of the {@code prefix} has the row's {@code event_id}, and
+   * the prefix followed by the row reads as the Mission's ledger under the one fold ({@code LedgerFold.mission}). False on any doubt; a
+   * defect is no doubt and is answered as one.
    */
   boolean isCompleteMissionRow(byte[] prefix, byte[] fragment, String missionId) {
-    try {
-      LogLine.Stored row = singleRow(fragment);
-      if (row == null) return false;
-      List<LogLine> lines = new ArrayList<>(codec.decode(prefix).values());
-      if (repeatsAnEventId(lines, row)) return false;
-      lines.add(row);
-      MissionContinuity.held(lines, missionId);
-      return true;
-    } catch (RuntimeException unfit) {
-      return false;
-    }
+    StoredLine.Stored row = singleRow(fragment);
+    if (row == null) return false;
+    List<StoredLine> lines = new ArrayList<>(codec.decode(prefix).values());
+    if (repeatsAnEventId(lines, row)) return false;
+    lines.add(row);
+    return LedgerFold.mission(lines, missionId) instanceof LedgerFold.MissionRead;
   }
 
-  /** Whether the stored log holds a row of another Mission (its decodable lines only). */
+  /** Whether the stored log holds a row of another Mission. */
   private boolean holdsAnotherMission(byte[] stored, String missionId) {
-    try {
-      return LedgerIdentity.holdsAnotherMission(codec.decode(stored).values(), missionId);
-    } catch (RuntimeException undecodable) {
-      return false;
-    }
+    return LedgerIdentity.holdsAnotherMission(codec.decode(stored).values(), missionId);
   }
 
-  /** Whether the log the repair left reads and folds as the next write would; any failure of the check is {@code false}, never an error. */
+  /** Whether the log the repair left reads and folds as the next write would (F0 of the one fold). */
   private boolean readable(StatusLog.RepairResult result) {
-    try {
-      WriteFold.fold(codec.decode(result.bytesAfter()).values());
-      return true;
-    } catch (RuntimeException unreadable) {
-      return false;
-    }
+    return LedgerFold.workPackages(codec.decode(result.bytesAfter()).values()) instanceof LedgerFold.Read;
   }
 
   /** The one stored row the fragment reads as under the log reader's codec, or null: the strictness of the write path's read-back. */
-  private LogLine.Stored singleRow(byte[] fragment) {
+  private StoredLine.Stored singleRow(byte[] fragment) {
     byte[] line = new byte[fragment.length + 1];
     System.arraycopy(fragment, 0, line, 0, fragment.length);
     line[fragment.length] = '\n';
-    List<RowCodec.Line> lines = codec.decode(line).lines().stream().filter(entry -> !(entry.value() instanceof LogLine.Blank)).toList();
-    if (lines.size() != 1 || !(lines.getFirst().value() instanceof LogLine.Stored stored)) return null;
+    List<RowCodec.Line> lines = codec.decode(line).lines().stream().filter(entry -> !(entry.value() instanceof StoredLine.Blank)).toList();
+    if (lines.size() != 1 || !(lines.getFirst().value() instanceof StoredLine.Stored stored)) return null;
     return stored;
   }
 
   /**
    * A row whose {@code event_id} equals an earlier row's would be folded away or conflict, so it is not a row to complete.
    */
-  private static boolean repeatsAnEventId(List<LogLine> earlier, LogLine.Stored row) {
-    for (LogLine line : earlier) {
-      if (line instanceof LogLine.Stored stored && row.eventId().equals(stored.eventId())) return true;
+  private static boolean repeatsAnEventId(List<StoredLine> earlier, StoredLine.Stored row) {
+    for (StoredLine line : earlier) {
+      if (line instanceof StoredLine.Stored stored && row.eventId().equals(stored.eventId())) return true;
     }
     return false;
   }

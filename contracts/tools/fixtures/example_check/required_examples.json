@@ -4,82 +4,57 @@
       {
         "schema": "MissionOverview",
         "example": "MissionOverview.populated.yaml",
-        "reason": "resource: a Mission overview"
+        "reason": "resource: a Mission overview with its work packages (F14, FR-013)"
       },
       {
         "schema": "MissionOverview",
-        "example": "MissionOverview.sparse.yaml",
-        "reason": "resource: a Mission overview with unknown fields"
-      },
-      {
-        "schema": "MissionOverview",
-        "example": "MissionOverview.referenced.yaml",
-        "reason": "a Mission whose work packages hold states under a definition"
-      },
-      {
-        "schema": "MissionOverview",
-        "example": "MissionOverview.unreadable.yaml",
-        "reason": "ledger state: a status log that exists but cannot be read"
+        "example": "MissionOverview.unparseable.yaml",
+        "reason": "ledger state: a work-package ledger holding a line the fold cannot read"
       },
       {
         "schema": "MissionOverviewPage",
         "example": "MissionOverviewPage.first.yaml",
-        "reason": "page cursor: first page"
+        "reason": "page cursor: a first page"
       },
       {
         "schema": "MissionOverviewPage",
-        "example": "MissionOverviewPage.middle.yaml",
-        "reason": "page cursor: a middle page"
+        "example": "MissionOverviewPage.exhausted.yaml",
+        "reason": "page cursor: no Mission"
       },
       {
-        "schema": "MissionOverviewPage",
-        "example": "MissionOverviewPage.last.yaml",
-        "reason": "page cursor: last page"
+        "schema": "WorkPackageState",
+        "example": "WorkPackageState.claimed.yaml",
+        "reason": "resource: what the record holds for a work package (FR-012)"
       },
       {
-        "schema": "WorkPackage",
-        "example": "WorkPackage.populated.yaml",
-        "reason": "resource: a work package"
+        "schema": "WorkPackageHistoryPage",
+        "example": "WorkPackageHistoryPage.duplicates.yaml",
+        "reason": "resource: a history page serving a duplicate line (FR-021)"
       },
       {
-        "schema": "MissionHistory",
-        "example": "MissionHistory.lifecycle.yaml",
-        "reason": "resource: the Mission-level records of a Mission"
+        "schema": "MissionHistoryPage",
+        "example": "MissionHistoryPage.latest-retrospective.yaml",
+        "reason": "resource: the latest Retrospective row (FR-022)"
       },
       {
-        "schema": "WorkPackageHistory",
-        "example": "WorkPackageHistory.research-inquiry.yaml",
-        "reason": "resource: the history of a work package"
-      },
-      {
-        "schema": "Events12Refusal",
-        "example": "Events12Refusal.events-12-log.yaml",
-        "reason": "refusal: a status log written for Events 12"
-      },
-      {
-        "schema": "TransitionEvent",
-        "example": "TransitionEvent.moved.yaml",
-        "reason": "event kind: transition"
-      },
-      {
-        "schema": "OperationalFactEvent",
-        "example": "OperationalFactEvent.landing.yaml",
-        "reason": "event kind: operational-fact"
-      },
-      {
-        "schema": "AnnotationEvent",
-        "example": "AnnotationEvent.subtask.yaml",
-        "reason": "event kind: annotation"
-      },
-      {
-        "schema": "MissionLevelEvent",
-        "example": "MissionLevelEvent.mission-created.yaml",
-        "reason": "event kind: mission-event"
+        "schema": "RowEvent",
+        "example": "RowEvent.annotation.yaml",
+        "reason": "event kind: row"
       },
       {
         "schema": "LogTruncatedEvent",
         "example": "LogTruncatedEvent.size-shrink.yaml",
         "reason": "event kind: log-truncated"
+      },
+      {
+        "schema": "MissionDroppedEvent",
+        "example": "MissionDroppedEvent.unparseable.yaml",
+        "reason": "event kind: mission-dropped"
+      },
+      {
+        "schema": "ReadRefusal",
+        "example": "ReadRefusal.ledger-unparseable.yaml",
+        "reason": "refusal: a ledger the fold cannot read (F0)"
       },
       {
         "schema": "StreamRefusal",

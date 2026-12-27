@@ -9,7 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.speckitty.missionstatus.adapter.in.http.contract.ContractValidator;
@@ -18,14 +20,15 @@ import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRe
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
+import org.speckitty.missionstatus.testsupport.MissionRows;
 import org.speckitty.missionstatus.testsupport.Rows;
 import org.speckitty.missionstatus.testsupport.http.HttpHarness;
 import tools.jackson.databind.JsonNode;
 
 /**
  * The Mission's own ledger on the read routes (spec-kitty-events#402, #436): {@code <storage>/<missionId>/mission.events.jsonl}, one stored
- * Mission-level row {@code {event_id, idempotency_key?, row}} per line. A Mission that holds only it is listed and served; its history is
- * served as recorded, in ledger order, each record's row the stored line; {@code missionPosition} is the last position-moving row in event_id
+ * Mission-level row {@code {event_id, idempotency_key?, row}} per line. A Mission that holds only it is listed and served; its history
+ * serves each stored line with its seq, in record order (event_id, then seq); {@code missionPosition} is the last position-moving row in event_id
  * order, as written, and nothing of the work packages moves it.
  */
 class MissionLedgerRoutesTest {
@@ -51,7 +54,9 @@ class MissionLedgerRoutesTest {
       for (JsonNode item : RouteSupport.tree(server.get("/api/v1/missions")).get("items")) {
         if (item.get("missionId").asString().equals(GAMMA)) listed = item;
       }
-      assertThat(listed).as("the listing holds the Mission that has only its own ledger").isEqualTo(one);
+      tools.jackson.databind.node.ObjectNode withoutWorkPackages = (tools.jackson.databind.node.ObjectNode) one.deepCopy();
+      withoutWorkPackages.putNull("workPackages");
+      assertThat(listed).as("the listing holds the Mission that has only its own ledger").isEqualTo(withoutWorkPackages);
 
       HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
       assertThat(history.status()).isEqualTo(200);
@@ -81,7 +86,7 @@ class MissionLedgerRoutesTest {
     List<String> ids = new ArrayList<>(List.of("01J0000000000000000000G003"));
     for (int i = 0; i < types.size(); i++) {
       String id = "01J0000000000000000000H0" + (10 + i);
-      ledger.append(stored(id, types.get(i), AT, "\"from_step\": \"report\", \"step_id\": \"close\", \"event\": \"next\""));
+      ledger.append(stored(id, types.get(i), AT));
       ids.add(id);
     }
     write(missionLedger(built, GAMMA), ledger.toString());
@@ -90,17 +95,17 @@ class MissionLedgerRoutesTest {
       HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
       assertThat(history.status()).isEqualTo(200);
       assertConforms("/missions/{missionId}/history", history);
-      JsonNode records = RouteSupport.tree(history).get("records");
+      JsonNode records = RouteSupport.tree(history).get("rows");
       assertThat(eventIds(RouteSupport.tree(history))).containsExactlyElementsOf(ids);
       List<String> served = new ArrayList<>();
-      records.forEach(record -> served.add(record.get("eventType").asString()));
+      records.forEach(item -> served.add(item.get("row").get("event_type").asString()));
       assertThat(served.subList(1, served.size())).containsExactlyElementsOf(types);
     }
   }
 
   /**
    * The four decision-envelope rows of a Mission's history (#427, #428) are rows of its own ledger: served in the history as recorded, in
-   * ledger order, their {@code at} as the record's time, and none moves the position.
+   * record order, their {@code at} as the row's time, and none moves the position.
    */
   @Test
   void theFourDecisionEnvelopeRowsAreServedInTheHistoryAndMoveNothing() throws IOException {
@@ -110,7 +115,7 @@ class MissionLedgerRoutesTest {
     List<String> ids = new ArrayList<>(List.of("01J0000000000000000000G003"));
     for (int i = 0; i < types.size(); i++) {
       String id = "01J0000000000000000000H0" + (30 + i);
-      ledger.append(stored(id, types.get(i), "2026-09-02T11:0" + i + ":00+00:00", "\"origin_surface\": \"planning_interview\", \"step_id\": \"close\""));
+      ledger.append(stored(id, types.get(i), "2026-09-02T11:0" + i + ":00+00:00"));
       ids.add(id);
     }
     write(missionLedger(built, GAMMA), ledger.toString());
@@ -119,15 +124,15 @@ class MissionLedgerRoutesTest {
       HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
       assertThat(history.status()).isEqualTo(200);
       assertConforms("/missions/{missionId}/history", history);
-      JsonNode records = RouteSupport.tree(history).get("records");
+      JsonNode records = RouteSupport.tree(history).get("rows");
       assertThat(eventIds(RouteSupport.tree(history))).containsExactlyElementsOf(ids);
-      assertThat(records.get(1).get("eventType").asString()).isEqualTo("DecisionPointOpened");
-      assertThat(records.get(1).get("at").asString()).isEqualTo("2026-09-02T11:00:00+00:00");
-      assertThat(records.get(2).get("eventType").asString()).isEqualTo("DecisionPointResolved");
-      assertThat(records.get(2).get("at").asString()).isEqualTo("2026-09-02T11:01:00+00:00");
-      assertThat(records.get(3).get("eventType").asString()).isEqualTo("DecisionPointDeferred");
-      assertThat(records.get(4).get("eventType").asString()).isEqualTo("DecisionPointCanceled");
-      assertThat(records.get(4).get("at").asString()).isEqualTo("2026-09-02T11:03:00+00:00");
+      assertThat(records.get(1).get("row").get("event_type").asString()).isEqualTo("DecisionPointOpened");
+      assertThat(records.get(1).get("row").get("at").asString()).isEqualTo("2026-09-02T11:00:00+00:00");
+      assertThat(records.get(2).get("row").get("event_type").asString()).isEqualTo("DecisionPointResolved");
+      assertThat(records.get(2).get("row").get("at").asString()).isEqualTo("2026-09-02T11:01:00+00:00");
+      assertThat(records.get(3).get("row").get("event_type").asString()).isEqualTo("DecisionPointDeferred");
+      assertThat(records.get(4).get("row").get("event_type").asString()).isEqualTo("DecisionPointCanceled");
+      assertThat(records.get(4).get("row").get("at").asString()).isEqualTo("2026-09-02T11:03:00+00:00");
     }
   }
 
@@ -135,14 +140,14 @@ class MissionLedgerRoutesTest {
   @Test
   void thePositionIsNeverDerivedFromTheWorkPackages() throws IOException {
     FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 2)
-        + Rows.status(Rows.id(9), "2026-09-01T11:00:00Z", "WP01", "claimed", "done"));
+        + Rows.status(Rows.id(9), "2026-09-01T11:00:00+00:00", "WP01", "claimed", "done"));
     try (HttpHarness server = HttpHarness.start(built)) {
       assertThat(overview(server, Rows.ALPHA_ID).get("missionPosition").isNull()).isTrue();
       write(missionLedger(built, Rows.ALPHA_ID), issued("01J0000000000000000000G003", null, "assess").replace(GAMMA, Rows.ALPHA_ID));
       JsonNode alpha = overview(server, Rows.ALPHA_ID);
       assertPosition(alpha.get("missionPosition"), "at", "assess", "01J0000000000000000000G003");
       assertThat(alpha.get("wpTotal").asInt()).isEqualTo(2);
-      // its history: the status log's Mission-level rows (none here), then the Mission ledger's
+      // its history is the Mission ledger's alone (FR-022): no row of the work-package ledger is merged in
       assertThat(eventIds(RouteSupport.tree(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history"))))
           .containsExactly("01J0000000000000000000G003");
     }
@@ -172,7 +177,7 @@ class MissionLedgerRoutesTest {
       assertThat(one.get("missionLedger").asString()).as("no position because nothing was read, not because none is recorded")
           .isEqualTo("unparseable");
       assertThat(built.handles().diagnostics()).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.LEDGER_UNPARSEABLE);
-      RouteSupport.assertProblem(server.get("/api/v1/missions/" + GAMMA + "/history"), 500, "ledger_unparseable", built);
+      RouteSupport.assertProblem(server.get("/api/v1/missions/" + GAMMA + "/history"), 409, "ledger_unparseable", built);
     }
   }
 
@@ -187,9 +192,9 @@ class MissionLedgerRoutesTest {
         + "\", \"at\": \"" + AT + "\", \"payload\": {}}\n";
     String workPackage = "{\"event_id\": \"01J0000000000000000000G009\", \"row\": {\"kind\": \"annotation\", \"mission_id\": \"" + GAMMA
         + "\", \"wp_id\": \"WP01\", \"at\": \"" + AT + "\", \"actor\": \"x\", \"delta\": {}}}\n";
-    for (String bad : List.of("{}\n", stored("01J0000000000000000000G009", "Foo", AT, ""), "[1]\n",
-        stored("01J0000000000000000000G009", "MissionNextInvoked", AT, ""), flat, workPackage,
-        stored("01J0000000000000000000G009", "NextStepIssued", AT, "\"step_id\": \"report\""))) {
+    for (String bad : List.of("{}\n", raw("01J0000000000000000000G009", "Foo", ""), "[1]\n",
+        raw("01J0000000000000000000G009", "MissionNextInvoked", ""), flat, workPackage,
+        raw("01J0000000000000000000G009", "NextStepIssued", "\"step_id\": \"report\""))) {
       FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
       write(missionLedger(built, GAMMA), issued("01J0000000000000000000G003", null, "assess") + bad);
       try (HttpHarness server = HttpHarness.start(built)) {
@@ -197,7 +202,7 @@ class MissionLedgerRoutesTest {
         assertThat(one.get("missionPosition").isNull()).as(bad).isTrue();
         assertThat(one.get("missionLedger").asString()).as(bad).isEqualTo("unparseable");
         assertThat(built.handles().diagnostics()).as(bad).anyMatch(diagnostic -> diagnostic.code() == DiagnosticCode.LEDGER_UNPARSEABLE);
-        RouteSupport.assertProblem(server.get("/api/v1/missions/" + GAMMA + "/history"), 500, "ledger_unparseable", built);
+        RouteSupport.assertProblem(server.get("/api/v1/missions/" + GAMMA + "/history"), 409, "ledger_unparseable", built);
       }
     }
   }
@@ -234,7 +239,7 @@ class MissionLedgerRoutesTest {
   /**
    * A row of another Mission in the Mission ledger outranks an unreadable status log (review of #428): the Mission is unknown on every route,
    * its history and its streams included, as its overview already found it, rather than a 500 on the routes that read the status log first.
-   * The control: without the row, the same unreadable status log is the history's 500.
+   * The control: without the row, the same unreadable status log is the work-package history's 500.
    */
   @Test
   void aRowOfAnotherMissionOutranksAnUnreadableStatusLogOnEveryRoute() throws IOException {
@@ -248,7 +253,9 @@ class MissionLedgerRoutesTest {
           + (foreign ? answered("01J0000000000000000000G004").replace(GAMMA, Rows.BETA_ID) : ""));
       try (HttpHarness server = HttpHarness.start(built)) {
         if (!foreign) {
-          RouteSupport.assertProblem(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history"), 500, "ledger_unreadable", built);
+          // the Mission's history reads its own ledger alone (FR-022); the work-package history reads the unreadable status log
+          assertThat(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/history").status()).isEqualTo(200);
+          RouteSupport.assertProblem(server.get("/api/v1/missions/" + Rows.ALPHA_ID + "/work-packages/WP01/history"), 500, "ledger_unreadable", built);
           continue;
         }
         for (String route : List.of("", "/history", "/work-packages/WP01", "/work-packages/WP01/history")) {
@@ -307,7 +314,7 @@ class MissionLedgerRoutesTest {
   }
 
   /**
-   * The eight further Mission-scope rows (#428) are rows of the Mission's own ledger: served in the history as recorded, in ledger order, and
+   * The eight further Mission-scope rows (#428) are rows of the Mission's own ledger: served in the history as recorded, in record order, and
    * none moves the position (PhaseEntered records a phase, not a step; MissionStarted and MissionCompleted are no moves either).
    */
   @Test
@@ -319,12 +326,12 @@ class MissionLedgerRoutesTest {
     List<String> lifecycle = List.of("MissionStarted", "PhaseEntered", "MissionClosed", "MissionCompleted", "MissionCancelled");
     for (int i = 0; i < journal.size(); i++) {
       String id = "01J0000000000000000000H0" + (40 + i);
-      ledger.append(stored(id, journal.get(i), AT, "\"decision_id\": \"d1\", \"step_id\": \"report\""));
+      ledger.append(stored(id, journal.get(i), AT));
       ids.add(id);
     }
     for (int i = 0; i < lifecycle.size(); i++) {
       String id = "01J0000000000000000000H0" + (50 + i);
-      ledger.append(stored(id, lifecycle.get(i), AT, "\"phase_name\": \"implement\", \"step_id\": \"close\""));
+      ledger.append(stored(id, lifecycle.get(i), AT));
       ids.add(id);
     }
     write(missionLedger(built, GAMMA), ledger.toString());
@@ -337,7 +344,7 @@ class MissionLedgerRoutesTest {
       assertConforms("/missions/{missionId}/history", history);
       assertThat(eventIds(RouteSupport.tree(history))).containsExactlyElementsOf(ids);
       List<String> served = new ArrayList<>();
-      RouteSupport.tree(history).get("records").forEach(record -> served.add(record.get("eventType").asString()));
+      RouteSupport.tree(history).get("rows").forEach(item -> served.add(item.get("row").get("event_type").asString()));
       List<String> expected = new ArrayList<>(journal);
       expected.addAll(lifecycle);
       assertThat(served.subList(1, served.size())).containsExactlyElementsOf(expected);
@@ -345,54 +352,39 @@ class MissionLedgerRoutesTest {
   }
 
   /**
-   * The open object Core populates in a Mission-level row (MissionReopened's cleared_merge, a significance_score, the items of a
-   * DecisionPointResolved's actual_participants) is served with the
-   * credential-named members left out, at any depth, as a lane row's evidence is (#411); every value in the row is redacted as before: a
-   * secret-shaped value is served as null and a host path as [path]. A member the form declares keeps its name.
+   * History is served unredacted, as sent (ADR-0010 D-8 as amended by #436: no redaction; do not publish ledgers): an open object Core
+   * populates (MissionReopened's cleared_merge) keeps every member, credential-named ones and host paths included, at any depth.
    */
   @Test
-  void theOpenObjectsOfAMissionLevelRowAreServedWithoutCredentialNamedMembers() throws IOException {
-    String secret = "ghp_" + "a".repeat(36);
+  void theOpenObjectsOfAMissionLevelRowAreServedAsWritten() throws IOException {
     String path = "/" + String.join("/", "ho" + "me", "canary-user", "CANARY-PATH-402");
     FilesystemFixtureFactory.Built built = RouteSupport.pair(RouteSupport.moves(1, 1));
-    String reopened = stored("01J0000000000000000000H060", "MissionReopened", AT, "\"reason\": \"see " + path + "\", "
-        + "\"cleared_merge\": {\"merge_commit\": \"0123abc\", \"api_token\": \"plain-value-1\", \"worktree\": \"" + path + "\", "
-        + "\"note\": \"" + secret + "\", \"nested\": {\"clientSecret\": \"plain-value-2\", \"kept\": 1}}");
-    String scored = stored("01J0000000000000000000H061", "SignificanceEvaluated", AT, "\"significance_score\": {\"band\": \"medium\", "
-        + "\"password\": \"plain-value-3\"}");
-    String resolved = stored("01J0000000000000000000H062", "DecisionPointResolved", "2026-09-02T11:00:00+00:00",
-        "\"actual_participants\": [{\"participant_id\": \"p1\", \"participant_type\": \"human\", \"display_name\": \"Ada\", "
-        + "\"session_token\": \"plain-value-4\", \"extra\": {\"privateKey\": \"plain-value-5\", \"kept\": 2}}]");
-    write(missionLedger(built, GAMMA), reopened + scored + resolved);
+    Map<String, Object> merge = new HashMap<>();
+    merge.put("merge_commit", "0123abc");
+    merge.put("api_token", "plain-value-1");
+    merge.put("worktree", path);
+    merge.put("nested", Map.of("clientSecret", "plain-value-2", "kept", 1));
+    String reopened = MissionRows.stored("01J0000000000000000000H060", "MissionReopened", GAMMA, AT, Map.of("reason", "see " + path, "cleared_merge", merge));
+    write(missionLedger(built, GAMMA), reopened);
     try (HttpHarness server = HttpHarness.start(built)) {
       HttpHarness.Response history = server.get("/api/v1/missions/" + GAMMA + "/history");
       assertThat(history.status()).isEqualTo(200);
       assertConforms("/missions/{missionId}/history", history);
-      String text = new String(history.body(), StandardCharsets.UTF_8);
-      assertThat(text).doesNotContain("plain-value").doesNotContain("api_token").doesNotContain("clientSecret").doesNotContain("password")
-          .doesNotContain(secret).doesNotContain("canary-user").doesNotContain("CANARY-PATH-402");
-      JsonNode records = RouteSupport.tree(history).get("records");
-      JsonNode merge = records.get(0).get("row").get("row").get("payload").get("cleared_merge");
-      assertThat(merge.get("merge_commit").asString()).isEqualTo("0123abc");
-      assertThat(merge.get("worktree").asString()).isEqualTo("[path]");
-      assertThat(merge.get("note").isNull()).as("a secret-shaped value is served as null").isTrue();
-      assertThat(merge.get("nested").get("kept").asInt()).isEqualTo(1);
-      assertThat(records.get(0).get("row").get("row").get("payload").get("reason").asString()).isEqualTo("see [path]");
-      assertThat(records.get(1).get("row").get("row").get("payload").get("significance_score").get("band").asString()).isEqualTo("medium");
-      assertThat(records.get(1).get("row").get("row").get("mission_id").asString()).as("declared members keep their names").isEqualTo(GAMMA);
-      assertThat(records.get(1).get("row").get("event_id").asString()).isEqualTo("01J0000000000000000000H061");
-      JsonNode participant = records.get(2).get("row").get("row").get("payload").get("actual_participants").get(0);
-      assertThat(participant.has("session_token")).as("an item of actual_participants drops a credential-named member").isFalse();
-      assertThat(participant.get("extra").has("privateKey")).isFalse();
-      assertThat(participant.get("extra").get("kept").asInt()).isEqualTo(2);
-      assertThat(participant.get("participant_id").asString()).as("its declared members keep their names").isEqualTo("p1");
-      assertThat(participant.get("display_name").asString()).isEqualTo("Ada");
+      JsonNode item = RouteSupport.tree(history).get("rows").get(0);
+      assertThat(item.get("seq").asLong()).isEqualTo(1);
+      assertThat(item.get("event_id").asString()).isEqualTo("01J0000000000000000000H060");
+      JsonNode payload = item.get("row").get("payload");
+      assertThat(payload.get("reason").asString()).isEqualTo("see " + path);
+      assertThat(payload.get("cleared_merge").get("api_token").asString()).isEqualTo("plain-value-1");
+      assertThat(payload.get("cleared_merge").get("worktree").asString()).isEqualTo(path);
+      assertThat(payload.get("cleared_merge").get("nested").get("clientSecret").asString()).isEqualTo("plain-value-2");
+      assertThat(item.get("row")).as("the row exactly as stored").isEqualTo(tools.jackson.databind.json.JsonMapper.builder().build().readTree(reopened).get("row"));
     }
   }
 
   /**
-   * FR-020: the position is the last move in event_id order, as the write service holds it (MissionLedgerLine.held), whatever the order of
-   * the lines; the history serves the lines as recorded.
+   * FR-020: the position is the last move in event_id order, as the write service holds it, whatever the order of the lines; the history
+   * serves the lines in record order (event_id, then seq), each with its seq.
    */
   @Test
   void thePositionIsTheLastMoveInEventIdOrder() throws IOException {
@@ -402,7 +394,7 @@ class MissionLedgerRoutesTest {
     try (HttpHarness server = HttpHarness.start(built)) {
       assertPosition(overview(server, GAMMA).get("missionPosition"), "at", "report", "01J0000000000000000000G005");
       assertThat(eventIds(RouteSupport.tree(server.get("/api/v1/missions/" + GAMMA + "/history"))))
-          .containsExactly("01J0000000000000000000G005", "01J0000000000000000000G003");
+          .containsExactly("01J0000000000000000000G003", "01J0000000000000000000G005");
     }
   }
 
@@ -427,7 +419,7 @@ class MissionLedgerRoutesTest {
 
   private static List<String> eventIds(JsonNode history) {
     List<String> ids = new ArrayList<>();
-    history.get("records").forEach(record -> ids.add(record.get("eventId").asString()));
+    history.get("rows").forEach(item -> ids.add(item.get("event_id").asString()));
     return ids;
   }
 
@@ -452,35 +444,40 @@ class MissionLedgerRoutesTest {
   private static final String AT = "2026-09-02T10:00:00+00:00";
 
   private static String created(String id) {
-    return stored(id, "MissionCreated", AT, "");
+    return stored(id, "MissionCreated", AT);
   }
 
   private static String started(String id) {
-    return stored(id, "MissionRunStarted", AT, "");
+    return stored(id, "MissionRunStarted", AT);
   }
 
   private static String answered(String id) {
-    return stored(id, "DecisionInputAnswered", AT, "\"answer\": \"yes\"");
+    return stored(id, "DecisionInputAnswered", AT);
   }
 
   private static String issued(String id, String from, String to) {
-    return stored(id, "NextStepIssued", AT, "\"event\": \"next\", \"from_step\": " + text(from) + ", \"step_id\": \"" + to + "\"");
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("event", "next");
+    payload.put("from_step", from);
+    payload.put("step_id", to);
+    return MissionRows.stored(id, "NextStepIssued", GAMMA, AT, payload);
   }
 
   private static String completed(String id, String from) {
-    return stored(id, "MissionRunCompleted", AT, "\"event\": \"next\", \"from_step\": " + text(from));
+    Map<String, Object> payload = new HashMap<>();
+    payload.put("event", "next");
+    payload.put("from_step", from);
+    return MissionRows.stored(id, "MissionRunCompleted", GAMMA, AT, payload);
   }
 
-  /**
-   * A stored Mission-level row of GAMMA (#436), as a hand edit would write it (not in JCS form: the reader reads it all the same), with the
-   * envelope members the read rule reads and the payload members a test is about.
-   */
-  private static String stored(String id, String type, String at, String payload) {
-    return "{\"event_id\": \"" + id + "\", \"row\": {\"event_type\": \"" + type + "\", \"mission_id\": \"" + GAMMA + "\", \"at\": \"" + at
+  /** A stored Mission-level row of GAMMA (#436): the contract's example row of {@code type}, at {@code at}. */
+  private static String stored(String id, String type, String at) {
+    return MissionRows.stored(id, type, GAMMA, at, Map.of());
+  }
+
+  /** A stored line written by hand (not in JCS form: the reader reads it all the same), with the members a test is about. */
+  private static String raw(String id, String type, String payload) {
+    return "{\"event_id\": \"" + id + "\", \"row\": {\"event_type\": \"" + type + "\", \"mission_id\": \"" + GAMMA + "\", \"at\": \"" + AT
         + "\", \"definition\": " + DEFINITION + ", \"payload\": {" + payload + "}}}\n";
-  }
-
-  private static String text(String value) {
-    return value == null ? "null" : "\"" + value + "\"";
   }
 }

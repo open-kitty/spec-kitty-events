@@ -22,7 +22,8 @@ import org.speckitty.missionstatus.testsupport.ConformanceTree.TreeFixture;
  * fixture tree and so one start of the binary (a tree whose whole read is refused cannot share a start with golden-backed requests).
  * Every expected status, Problem code and golden is written in the file; nothing is derived at run time.
  *
- * <p>An {@code expectedGolden} is {@code tree:<file>} (a file of the fixture's own {@code golden/} directory), {@code smoke:<file>}
+ * <p>An {@code expectedGolden} is {@code tree:<route>} (the body the fixture's {@code golden/routes.json} holds for that route, written
+ * as the service writes a document), {@code smoke:<file>}
  * (a file of {@code nativesmoke/golden/}) or {@code contract} (the bundled contract document the service ships).
  */
 final class SmokeRequests {
@@ -175,6 +176,16 @@ final class SmokeRequests {
     return ConformanceTree.fixtures().stream().filter(fixture -> fixture.key().equals(id)).findFirst();
   }
 
+  /** The body {@code golden/routes.json} of the fixture holds for {@code route}, as the service writes it; null when there is none. */
+  static byte[] routeBody(TreeFixture tree, String route) {
+    byte[] routes = ConformanceTree.golden(tree, "routes.json");
+    if (routes == null) return null;
+    var mapper = org.speckitty.missionstatus.config.MissionStatusApplicationJson.mapper();
+    var entry = mapper.readTree(routes).get(route);
+    if (entry == null) return null;
+    return (mapper.writeValueAsString(entry.get("body")) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  }
+
   /** The golden bytes an {@code expectedGolden} names, or null when the file is absent. */
   static byte[] golden(String spec, TreeFixture tree, byte[] contractBytes) {
     try {
@@ -182,7 +193,7 @@ final class SmokeRequests {
         return contractBytes;
       }
       if (spec.startsWith("tree:")) {
-        return tree == null ? null : ConformanceTree.golden(tree, spec.substring("tree:".length()));
+        return tree == null ? null : routeBody(tree, spec.substring("tree:".length()));
       }
       if (spec.startsWith("smoke:")) {
         try (InputStream in = SmokeRequests.class.getResourceAsStream("/nativesmoke/golden/" + spec.substring("smoke:".length()))) {

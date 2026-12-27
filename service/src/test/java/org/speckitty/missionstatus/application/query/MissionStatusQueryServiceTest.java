@@ -15,7 +15,6 @@ import org.speckitty.missionstatus.domain.readmodel.cursor.InvalidPageCursor;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
-import org.speckitty.missionstatus.domain.readmodel.overview.WorkPackageState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
@@ -52,7 +51,13 @@ class MissionStatusQueryServiceTest {
     MissionOverview alpha = fx.service.missions(new PageRequest(null, null)).items().stream().filter(item -> item.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)).findFirst().orElseThrow();
 
     assertThat(alpha.wpTotal()).isEqualTo(1);
-    assertThat(alpha.workPackages()).containsExactly(new WorkPackageState("WP01", "in_progress", new org.speckitty.missionstatus.domain.model.DefinitionRef("software-dev", "charter:software-dev", "1"), Rows.id(2), Fx.T1));
+    assertThat(alpha.workPackages()).singleElement().satisfies(wp -> {
+      assertThat(wp.wpId()).isEqualTo("WP01");
+      assertThat(wp.state()).isEqualTo("in_progress");
+      assertThat(wp.definition()).isEqualTo(java.util.Map.of("definition_ref", "charter:software-dev", "lifecycle_id", "software-dev", "revision", "1"));
+      assertThat(wp.lastTransition().eventId()).isEqualTo(Rows.id(2));
+      assertThat(wp.lastTransition().at()).isEqualTo(Fx.T1);
+    });
     assertThat(alpha.stateCounts()).containsExactly(java.util.Map.entry("in_progress", 1));
     assertThat(alpha.ledger()).isEqualTo(LedgerState.READ);
     assertThat(alpha.transitionCount()).isEqualTo(2);
@@ -93,7 +98,11 @@ class MissionStatusQueryServiceTest {
     MissionOverview overview = fx.service.missions(new PageRequest(null, null)).items().getFirst();
 
     assertThat(overview.wpTotal()).isEqualTo(1);
-    assertThat(overview.workPackages()).containsExactly(new WorkPackageState("WP09", null, null, null, null));
+    assertThat(overview.workPackages()).singleElement().satisfies(wp -> {
+      assertThat(wp.wpId()).isEqualTo("WP09");
+      assertThat(wp.state()).isNull();
+      assertThat(wp.lastTransition()).isNull();
+    });
     assertThat(overview.stateCounts()).isEmpty();
   }
 
@@ -128,14 +137,11 @@ class MissionStatusQueryServiceTest {
     assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, "abc"))).isInstanceOf(InvalidPageCursor.class);
   }
 
+  /** FR-027: nothing is redacted; a value shaped like a host path is served as the writer wrote it. */
   @Test
-  void aStateOrAWorkPackageIdThatIsNotCleanRefusesTheRead() {
-    for (String ledger :
-        List.of(Rows.status(Rows.id(1), Fx.T0, "/home/someone/WP01", "planned", "claimed"), Rows.status(Rows.id(1), Fx.T0, "W".repeat(65), "planned", "claimed"))) {
-      Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, ledger)));
-      assertThatThrownBy(() -> fx.service.missions(new PageRequest(null, null)))
-          .isInstanceOfSatisfying(MissionStatusUnavailable.class, refusal -> assertThat(refusal.code()).isEqualTo(DiagnosticCode.PROJECTION_REFUSED));
-    }
+  void aHostPathShapedValueIsServedAsWritten() {
+    Fx fx = new Fx(FixtureSpec.of(FixtureSpec.Mission.of("alpha", Rows.ALPHA_ID, Rows.status(Rows.id(1), Fx.T0, "WP01", "planned", "/home/someone/state"))));
+    assertThat(fx.service.missions(new PageRequest(null, null)).items().getFirst().stateCounts()).containsOnlyKeys("/home/someone/state");
   }
 
   @Test

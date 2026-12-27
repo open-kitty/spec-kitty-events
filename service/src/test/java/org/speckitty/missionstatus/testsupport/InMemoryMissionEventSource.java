@@ -91,7 +91,7 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   }
 
   public synchronized void appendLedger(String name, String text) {
-    appendLedger(name, text.getBytes(StandardCharsets.UTF_8));
+    appendLedger(name, Rows.forMission(state(name).missionId, text).getBytes(StandardCharsets.UTF_8));
   }
 
   public synchronized void appendLedger(String name, byte[] bytes) {
@@ -187,7 +187,12 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
     count("ledgerEnd");
     State state = resolve(ref, Op.STAMP);
     int end = terminatedLength(state.ledger);
-    return new LedgerEnd(end, digestOfLastLine(state.ledger, end), stamp(state));
+    long lines = 0;
+    byte[] bytes = state.ledger == null ? new byte[0] : state.ledger;
+    for (int i = 0; i < end; i++) {
+      if (bytes[i] == '\n') lines++;
+    }
+    return new LedgerEnd(end, digestOfLastLine(state.ledger, end), stamp(state), lines);
   }
 
   @Override

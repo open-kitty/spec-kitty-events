@@ -1,20 +1,17 @@
 package org.speckitty.missionstatus.domain.readmodel.overview;
 
 /**
- * Whether the overview's record members were read from the Mission's status log, the contract's {@code LedgerState}. With
- * {@link #UNREADABLE} or {@link #EVENTS_12} nothing was read, and the overview serves its record members as null: it does not stand in
- * an empty list, a zero count or a cursor at the start of an empty log for what it did not read.
+ * Whether the overview's members were read from the Mission's work-package ledger, the contract's {@code LedgerState} (closed, FR-039).
+ * With {@link #UNREADABLE} or {@link #UNPARSEABLE} nothing was read, and the overview serves those members as null: it does not stand in an
+ * empty list, a zero count or a cursor at the start of an empty ledger for what it did not read.
  */
 public enum LedgerState {
-  /** The log was read; an absent log is read as one with no row. */
+  /** The ledger was read; an absent ledger is read as one with no line. */
   READ("read"),
-  /** The log exists but could not be read; nothing of it is served. */
+  /** The ledger exists but could not be read; nothing of it is served. */
   UNREADABLE("unreadable"),
-  /**
-   * The log holds a lane row without a {@code definition}: it was written for Events 12, which this release does not read (Operator ruling
-   * of 25 December 2026). Nothing of it is served; a 12.x release reads it.
-   */
-  EVENTS_12("events_12");
+  /** The ledger holds a terminated line the one fold cannot read (F0); nothing of it is served. */
+  UNPARSEABLE("unparseable");
 
   private final String wire;
 

@@ -16,16 +16,15 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerWindow;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
-import org.speckitty.missionstatus.domain.model.LineKind;
-import org.speckitty.missionstatus.domain.model.MalformedReason;
+import org.speckitty.missionstatus.domain.fold.LedgerLine;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.missionstatus.domain.model.TailClassification;
 import org.speckitty.missionstatus.testsupport.InMemoryMissionEventSource.Op;
 
 /** FR-013: the in-memory source takes raw bytes and gives typed results; it is the production decoder that makes the lines. */
 class InMemoryMissionEventSourceTest {
 
-  private static final String LEDGER = Rows.status(Rows.id(1), "2026-09-01T10:00:00Z", "WP01", "planned", "claimed") + Rows.status(Rows.id(2), "2026-09-01T10:05:00Z", "WP01", "claimed", "in_progress");
+  private static final String LEDGER = Rows.status(Rows.id(1), "2026-09-01T10:00:00+00:00", "WP01", "planned", "claimed") + Rows.status(Rows.id(2), "2026-09-01T10:05:00+00:00", "WP01", "claimed", "in_progress");
 
   private static InMemoryMissionEventSource source(String ledger) {
     return InMemoryMissionEventSource.from(FixtureSpec.of(FixtureSpec.Mission.of("m", Rows.ALPHA_ID, ledger)));
@@ -41,7 +40,7 @@ class InMemoryMissionEventSourceTest {
         if (Modifier.isStatic(method.getModifiers()) && method.getReturnType().isAssignableFrom(type)) {
           assertThat(Arrays.stream(method.getParameterTypes())).as(type + "." + method.getName()).doesNotContain(LedgerLine.class);
         }
-        assertThat(Arrays.stream(method.getParameterTypes()).filter(parameter -> parameter == LedgerLine.class || parameter == LineKind.class)).as(method.toString()).isEmpty();
+        assertThat(Arrays.stream(method.getParameterTypes()).filter(parameter -> parameter == LedgerLine.class || parameter == StoredLine.class)).as(method.toString()).isEmpty();
       }
     }
   }
@@ -53,8 +52,8 @@ class InMemoryMissionEventSourceTest {
     LedgerRead read = source.readLedger(new MissionRef(Rows.ALPHA_ID), source.stampLedger(new MissionRef(Rows.ALPHA_ID)));
 
     assertThat(read.lines()).hasSize(3);
-    assertThat(read.lines().get(0).kind()).isInstanceOf(LineKind.Referenced.class);
-    assertThat(read.lines().get(2).kind()).isEqualTo(new LineKind.Malformed(MalformedReason.NOT_JSON));
+    assertThat(read.lines().get(0).line()).isInstanceOf(StoredLine.Stored.class);
+    assertThat(read.lines().get(2).line()).isInstanceOf(StoredLine.Unparseable.class);
     assertThat(read.tail()).isEqualTo(TailClassification.NON_WHITESPACE);
   }
 
@@ -65,7 +64,7 @@ class InMemoryMissionEventSourceTest {
     LedgerStamp first = source.stampLedger(ref);
 
     assertThat(source.stampLedger(ref)).isEqualTo(first);
-    source.appendLedger("m", Rows.status("a3", "2026-09-01T10:10:00Z", "WP01", "in_progress", "for_review"));
+    source.appendLedger("m", Rows.status("a3", "2026-09-01T10:10:00+00:00", "WP01", "in_progress", "for_review"));
     LedgerStamp appended = source.stampLedger(ref);
     source.replaceLedger("m", LEDGER.getBytes(StandardCharsets.UTF_8));
 
@@ -135,7 +134,7 @@ class InMemoryMissionEventSourceTest {
     assertThat(end.invariant()).isEqualTo(whole.lines().getLast().rawLineSha256());
     assertThat(end.stamp()).isEqualTo(source.stampLedger(ref));
     InMemoryMissionEventSource absent = source(null);
-    assertThat(absent.ledgerEnd(ref)).as("an absent ledger ends at zero with the digest of nothing").isEqualTo(new LedgerEnd(0, StreamCursor.start().invariant(), absent.stampLedger(ref)));
+    assertThat(absent.ledgerEnd(ref)).as("an absent ledger ends at zero with the digest of nothing").isEqualTo(new LedgerEnd(0, StreamCursor.start().invariant(), absent.stampLedger(ref), 0));
   }
 
   @Test

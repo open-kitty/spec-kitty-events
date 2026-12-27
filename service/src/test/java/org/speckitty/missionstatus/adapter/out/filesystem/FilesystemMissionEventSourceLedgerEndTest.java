@@ -14,7 +14,7 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerRead;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
-import org.speckitty.missionstatus.domain.model.LedgerLine;
+import org.speckitty.missionstatus.domain.fold.LedgerLine;
 import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
