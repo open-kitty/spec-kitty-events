@@ -60,6 +60,31 @@ properties:
         x-source:
           path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
           symbol: rows.#436
+      agent:
+        description: >-
+          The harness that ran the operation (for example codex or claude), as it reports itself, beside actor
+          (#261). Optional: absent or null when the writer does not know it, never inferred. The vocabulary of
+          ActorRecord's and RunActor's tool, in another carrier; recorded and served as written, read by no
+          projection.
+        type:
+        - string
+        - 'null'
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
+      model:
+        description: >-
+          The model behind the harness, as the harness reports it, beside actor (#261). Optional: absent or null
+          when the writer does not know it, never inferred. The vocabulary of ActorRecord's and RunActor's model,
+          in another carrier; recorded and served as written, read by no projection.
+        type:
+        - string
+        - 'null'
+        minLength: 1
+        x-source:
+          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+          symbol: rows.#436
       at:
         description: Wall-clock timestamp for the phase transition.
         type:
