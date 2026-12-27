@@ -58,15 +58,6 @@
       "type": "string",
       "minLength": 1
     },
-    "lamportclock": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
-    },
-    "nodeid": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{12}(?![\\s\\S])"
-    },
     "data": {
       "type": "object",
       "description": "The stored row the entry's dataschema names, as the ledger stores it."
@@ -80,8 +71,6 @@
     "time",
     "datacontenttype",
     "dataschema",
-    "lamportclock",
-    "nodeid",
     "data"
   ],
   "propertyNames": {
