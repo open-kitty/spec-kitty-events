@@ -33,7 +33,7 @@ def raw_inputs() -> dict[str, Any]:
         "environments": load("environments.json"),
         "service_release": load("env_service_release.json"),
         "branch_policies": load("deployment_branch_policies.json"),
-        "rulesets": [load("rs_main.json"), load("rs_tags.json")],
+        "rulesets": [load("rs_main.json"), load("rs_tags.json"), load("rs_release_tags.json")],
     }
 
 
@@ -107,7 +107,26 @@ def test_snapshot_matches_committed_expected_file(expected: dict[str, Any]) -> N
     assert env["can_admins_bypass"] is True
     assert env["reviewers"] == ["Team:admins", "User:stijn-dejongh"]
     assert env["prevent_self_review"] is False
-    assert env["deployment_policies"] == [{"name": "service-v*", "type": "tag"}]
+    # One v* release line (#436 WP07, C-006): the environment admits v* tags, and a tag ruleset protects them; the ended
+    # service-v* line's tags stay protected by their own ruleset.
+    assert env["deployment_policies"] == [{"name": "v*", "type": "tag"}]
+    tag_rulesets = {
+        name: rs["conditions"]["ref_name"]["include"]
+        for name, rs in expected["rulesets"].items()
+        if rs["target"] == "tag"
+    }
+    assert tag_rulesets == {
+        "release-tags": ["refs/tags/v*"],
+        "service-release-tags": ["refs/tags/service-v*"],
+    }
+    for name in tag_rulesets:
+        assert expected["rulesets"][name]["enforcement"] == "active"
+        assert sorted(r["type"] for r in expected["rulesets"][name]["rules"]) == [
+            "creation",
+            "deletion",
+            "non_fast_forward",
+            "update",
+        ]
     assert "bypass_actors" not in json.dumps(expected)
 
 
@@ -224,7 +243,7 @@ def drift_cases() -> list[tuple[str, Any, str]]:
         ("tag policy widened", tag_policy, "service_release.deployment_policies"),
         ("ruleset evaluate", evaluate, "rulesets.main.enforcement"),
         ("third ruleset", third, "rulesets.extra"),
-        ("ruleset removed", removed, "rulesets.service-release-tags"),
+        ("ruleset removed", removed, "rulesets.release-tags"),
         ("new environment", env, "environments"),
         ("review count", review_count, "rulesets.main.rules"),
         ("unknown parameter kept", unknown_param, "rulesets.main.rules"),
@@ -329,10 +348,33 @@ def test_release_faults_have_the_severity_of_the_release_kind(tag: str, severity
 def test_tag_outside_the_release_line_fails_and_other_tags_are_ignored() -> None:
     verifier = FakeVerifier()
     found = audit.audit_releases(
-        [service_release("service-vfoo"), service_release("v1.2.3", author="someone")], verifier
+        [
+            service_release("service-vfoo"),
+            service_release("v13.0"),
+            # the retired package's releases, published by another workflow, are not of the line
+            service_release("v1.2.3", author="someone"),
+            service_release("v12.0.0", author="someone"),
+            service_release("v2e-contract", author="someone"),
+        ],
+        verifier,
     )
-    assert [(f.severity, f.subject) for f in found] == [("failure", "service-vfoo")]
+    assert [(f.severity, f.subject) for f in found] == [
+        ("failure", "service-vfoo"),
+        ("failure", "v13.0"),
+    ]
     assert verifier.calls == []
+
+
+@pytest.mark.parametrize(("tag", "severity"), [("v13.0.0", "failure"), ("v13.0.0-rc.1", "warning")])
+def test_the_one_v_line_is_audited_from_13_on(tag: str, severity: str) -> None:
+    # #436 WP07: a v13+ release is held to what a service-v* release was: authored by the bot, every asset attested.
+    verifier = FakeVerifier(bad={"tool-linux"})
+    found = audit.audit_releases([service_release(tag, author="someone")], verifier)
+    assert [(f.severity, f.subject) for f in found] == [
+        (severity, tag),
+        (severity, f"{tag}/tool-linux"),
+    ]
+    assert verifier.calls == [(tag, "tool-linux")]
 
 
 def test_prerelease_flag_does_not_decide_the_classification() -> None:
@@ -780,9 +822,10 @@ def test_duplicate_ruleset_name_is_a_failure_not_a_collapse(expected: dict[str, 
     ]
 
 
-def test_service_tag_must_match_in_full() -> None:
-    found = audit.audit_releases([service_release("service-v1.0.0\n")], FakeVerifier())
-    assert [f.message for f in found] == ["service-v* tag outside the release line"]
+@pytest.mark.parametrize("tag", ["service-v1.0.0\n", "v13.0.0\n"])
+def test_a_line_tag_must_match_in_full(tag: str) -> None:
+    found = audit.audit_releases([service_release(tag)], FakeVerifier())
+    assert [f.message for f in found] == ["tag outside the release line"]
 
 
 GENUINE_VERDICTS = [

@@ -1,6 +1,6 @@
 ---
 title: 'ADR-0004: two independent release lines, the PyPI package and the services'
-description: 'Accepted: the PyPI package (v*) and the services (service-v*) are versioned independently; the Java binding follows the package; core pins each line separately.'
+description: 'Superseded 2026-12-27: one v* release line carries the services, bundles and client wheels at one version (ADR-0003 amendment). Was: two independent lines.'
 doc_status: active
 updated: 2026-12-27T00:00:00Z
 type: ADR
@@ -11,7 +11,16 @@ authors:
 
 # ADR-0004: two independent release lines, the PyPI package and the services
 
-**Status:** Accepted
+**Status:** Superseded (2026-12-27, by the one `v*` release line of ADR-0003's amendment of that date; accepted 2026-10-29)
+
+**Superseded 2026-12-27** by the one `v*` release line: the Operator's ruling "One v13.0.0 line" (Appendix Q5 of
+Mission `events-13-full-cut-01MASNQX`, under the Architect's direction "Events 13.0.0 as a full architectural cut",
+wayfinder `612f2bf`; spec-kitty-events#436 WP07), recorded in
+[ADR-0003, amendment of 2026-12-27](./0003-gradle-build-and-service-release-line.md#amendment-of-2026-12-27-one-v-release-line).
+A `v*` tag publishes the services, the contract bundles and the client wheels, all at one version; the `service-v*`
+line has ended, the package line retired with the package ([ADR-0011](./0011-events-becomes-java-only.md)), and
+nothing is versioned independently any more. The released `service-v*` history stays in `service/CHANGELOG.md`.
+The record below is kept as written, for history.
 
 **Date:** 2026-10-29
 
@@ -265,6 +274,18 @@ and the Java binding with it. What this ADR decided for them no longer applies:
   (`contracts/versioning-and-compatibility.md`).
 - **The release gate's package-version guard** (`scripts/release/check_service_events_version.py`, #323) is
   deleted: the conformance manifest and the reducer port pin it compared with the package version are gone.
+
+## Superseded 2026-12-27: one release line
+
+Decision 1 (two lines), 2 (independent versions) and 4 (package and service SemVer) give way to the one `v*` line of
+[ADR-0003's amendment of 2026-12-27](./0003-gradle-build-and-service-release-line.md#amendment-of-2026-12-27-one-v-release-line):
+every contract module's `info.version` is the release version (full lockstep,
+`contracts/versioning-and-compatibility.md`), and the services and the client wheels ship at it. Decision 3 ended with
+the Java binding. The write-protocol rule of decision 4 stands, in `contracts/versioning-and-compatibility.md`: a
+breaking `mission-write` protocol change is a major release and a new protocol major in the handshake. The amendment
+of 2026-11-29 (a changelog per line) ends with the lines: one changelog, `CHANGELOG.md`, takes both fragment folders
+(`scripts/changelog.py collect`). The rejected alternative "One version for everything" below is, for what this
+repository now ships, what was chosen: the package whose cadence it would have coupled no longer exists.
 
 ## Alternatives considered
 
