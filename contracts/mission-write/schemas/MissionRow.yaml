@@ -2,8 +2,8 @@ title: MissionRow
 description: >-
   One Mission-level row (FR-004), as Core sends it and as the ledger stores it (the row of a StoredMissionRow):
   one of 33 closed variants, told apart by event_type, each the envelope event_type, mission_id, at, definition
-  and its own typed payload. The set of types is fixed: the eleven lifecycle rows, the four decision rows, the six
-  run-journal rows, the eight further Mission-scope rows (the ten rows of no Core writer, DecisionPointDeferred
+  and its own typed payload. The set of types is fixed: the eleven lifecycle rows, the four decision rows, the seven
+  run-journal rows (StepTransitionRefused among them), the eight further Mission-scope rows (the ten rows of no Core writer, DecisionPointDeferred
   and DecisionPointCanceled among them, are kept as enablers, FR-033) and the three Retrospective rows. event_type
   is a discriminator value, closed: a new row type is a new variant, in a major release. MissionNextInvoked
   (retired, FR-047) and ProjectInitialized (a project-level row, FR-045) are no variant, and neither is a

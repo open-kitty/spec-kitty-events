@@ -62,6 +62,7 @@ properties:
   movedBytes:
     type: integer
     minimum: 0
+    maximum: 9007199254740991
     description: The fragment length in bytes for quarantined; zero for none and completed.
     x-derived:
       rule: Report the quarantined fragment's byte length when action is quarantined, otherwise zero.

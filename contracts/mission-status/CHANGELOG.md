@@ -5,6 +5,16 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### The read refusal bodies carry the open `ReadRefusalCode`; served counters are bounded (#436 review)
+
+**Changed.** `StreamRefusal.code`, `WorkPackageHistoryRefusal.code` and `PageCursorRefusal.code` are now the open
+`ReadRefusalCode` (FR-029, FR-039) instead of a closed `enum` or `const` of their own, so a code a later release adds on
+these routes is routed to generic handling by the status instead of failing a client's decoding. The values served
+today are unchanged, and so is each body's `status`. `StreamRefusal.code` is no longer provisional: its rationale
+(no `event_id` cursor) was settled by Q-6. `wpTotal`, `transitionCount`, the `StateCounts` values, `forceCount`,
+`factCount` and `anomalyCount` carry the bound `maximum: 9007199254740991` (2^53−1, FR-023) that the other served
+integers carry.
+
 ### Source citations removed (#436, Q-24)
 
 No schema, property or parameter carries `x-source` any more, and the lint rule that required a citation on every

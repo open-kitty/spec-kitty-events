@@ -5,6 +5,17 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### A keyed retry is recognised before the ledger checks; descriptions (#436 review)
+
+**Clarified.** The `Idempotency-Key` parameter and the work-package transition and mission-rows routes now state what
+the services already do: a keyed retry is recognised before any ledger check, the continuity check judges only what
+the retry still appends (a unit none of whose rows is stored, on the work-package routes; the missing rows, on the
+mission-rows route), and `expectedPreviousEventId` applies only to a write none of whose rows is stored, so an equal
+replay is never refused as stale. `MissionRow` counts its 33 variants correctly (seven run-journal rows,
+`StepTransitionRefused` among them); `StoredMissionRow` and `StoredWorkPackageRow` name `sent_at`; the `Sent-At`
+parameter takes `Instant` by reference instead of a copy of its pattern, and `Instant` describes both of its uses.
+`StatusLogRepairAck.movedBytes` carries the bound 2^53−1. No value is accepted or refused differently.
+
 ### Source citations removed (#436, Q-24)
 
 No schema, property or parameter carries `x-source` any more, and the lint rule that required a citation on every
