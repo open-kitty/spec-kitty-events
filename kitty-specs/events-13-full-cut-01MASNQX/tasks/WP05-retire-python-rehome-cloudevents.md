@@ -187,3 +187,9 @@ charter amendment that retired it.
 
 - `acceptance` silently running nothing: assert in the workflow test that it runs the Gradle scenarios.
 - Java tests that still read package fixtures: find them with `grep -rn "src/spec_kitty_events" service`.
+
+## Added 27 Dec (Operator ruling Q-12)
+- **T086 - Version-amend check retired (#180).** Delete `scripts/check_version_not_amended.py`,
+  `tests/test_version_not_amended.py` and its `make lint` line; with `src/` gone the check is vacuous, and
+  the "released version amended" guarantee moves to `breaking_check` (WP07 T088). #180 closes on #443.
+  Also: the `StateName` description no longer cites the retired package (done in WP09 T084; check it).

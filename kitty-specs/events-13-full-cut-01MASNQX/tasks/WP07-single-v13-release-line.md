@@ -135,3 +135,17 @@ make lint
 
 - A tag pushed before the Operator's settings acts: the PR description lists them first.
 - `collect` run on the cut branch by mistake: the release PRs own it.
+
+## Added 27 Dec (Operator ruling Q-12)
+- **T087 - Release checks in the single workflow (#314).** On `v*` tag pushes, `service-release.yml`
+  runs `scripts/changelog.py release-check` against the one 13.0.0 section and
+  `contracts/tools/release_check.py --release-version` (lockstep and tag version), before building;
+  a rehearsal warns. A test in `tests/test_service_workflows.py`.
+- **T088 - `breaking_check` on contract PRs (#151, runner part).** Run `breaking_check` (and
+  `release_check`) on PRs that touch `contracts/`, with the baseline resolved from the latest `v*` tag
+  (`--baseline-root` over `git show <tag>:contracts`); before the first tag it reports the initial line.
+  No new required check unless the Operator says so. The rest of #151 stays open.
+- **T089 - Every finding printed (#403).** Remove the per-kind cap of 20 in
+  `contracts/tools/breaking_check.py` (or print "N more" and add `--all`); test it.
+- Labels: `squad:passed`/`squad:exhausted` retire together with `ci.yml`'s dependency on them, if the CI
+  rework removes it (Lab note of 27 Dec).

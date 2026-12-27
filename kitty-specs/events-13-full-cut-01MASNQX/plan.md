@@ -193,13 +193,13 @@ Gone after the cut: `src/spec_kitty_events/`, `java/`, `contracts/lane-vocabular
 
 ```
 WP01 (spike) --+
-               +--> WP03 (wire + WP rows) --> WP08 (Mission rows) --> WP04 (one fold + read) --> WP05 (retire Python) --> WP06 (docs) --> WP07 (release)
+               +--> WP03 (wire + WP rows) --> WP08 (Mission rows) --> WP04 (one fold + read) --> WP09 (13.0.0 additions) --> WP05 (retire Python) --> WP06 (docs) --> WP07 (release)
 WP02 (home) ---+
    ^ #434 landed on main and in the branch's base
 ```
 
-- **Status:** WP01 is done (26 Dec); WP02 is next, then WP03.
-- **Critical path:** WP01 -> WP03 -> WP08 -> WP04 -> WP05 -> WP06 -> WP07. WP06 sits on it because
+- **Status (27 Dec):** WP01, WP02, WP03, WP08 and WP04 are done; WP09 is next. WP09 was added on 27 Dec for the Operator's rulings Q-8 to Q-11 (spec, "Operator questions").
+- **Critical path:** WP01 -> WP03 -> WP08 -> WP04 -> WP09 -> WP05 -> WP06 -> WP07. WP06 sits on it because
   WP07 needs the documented breaks before an rc is tagged.
 - **In parallel:** WP02 beside WP01 only.
 - **One change from `mission-plan.md`: WP08 (its WP03b) runs before WP04, not beside it.** Two

@@ -97,6 +97,15 @@ V-SITE `cd site && npm run validate`; V-PY the Python gates, until WP05 removes 
 | T077 | Tolerance agreement, read side | WP04 | |
 | T078 | Claim slots from annotations only | WP04 | |
 | T079 | Retired mechanisms documented as not ported to Core | WP06 | [P] |
+| T081 | Optional `agent` and `model` on the 12 Mission lifecycle rows (#261, Q-8) | WP09 | |
+| T082 | Guard outcomes on the Mission-level step rows, reusing `GuardOutcome` (#393, Q-9) | WP09 | |
+| T083 | Optional `authority` record on NextStepIssued, NextStepAutoCompleted, MissionRunCompleted (#429, Q-11) | WP09 | |
+| T084 | `StateName` `maxLength` and code-point comparison (#386 item 2, Q-10) | WP09 | |
+| T085 | Examples, goldens, client probe, fragment; verification and the compatibility review | WP09 | |
+| T086 | Version-amend check retired: script, test, Makefile line (#180, Q-12) | WP05 | |
+| T087 | Release workflow runs the changelog release-check and the contract lockstep check (#314, Q-12) | WP07 | |
+| T088 | `breaking_check` on contract PRs, baseline from the latest `v*` tag (#151 runner part, Q-12) | WP07 | |
+| T089 | `breaking_check` prints every finding (#403, Q-12) | WP07 | |
 
 ## WP01 - Generator and native spike
 
@@ -184,11 +193,23 @@ Owned: `contracts/{mission-status,mission-write,_shared,tools}/**`, `service/{do
 Acceptance: FR-010 to FR-016, FR-020 to FR-022, FR-027, FR-029, FR-030, FR-038, FR-039, FR-043, NFR-001, NFR-002, NFR-004 to NFR-006, SC-003, SC-004, SC-011, SC-013, SC-014, C-002.
 Verification: V-GRADLE (goldens, `PerfBudgets`), V-NATIVE (both services, `nativeSmoke`), V-CONTRACT, V-CLIENT, V-LINT, V-PY, V-SITE.
 
+## WP09 - 13.0.0 contract additions
+
+Prompt: [tasks/WP09-contract-additions.md](./tasks/WP09-contract-additions.md). Size M. Phase 3. Profile: java-jenny.
+
+**Dependencies**: WP04
+
+Summary: the Operator's 27 Dec rulings Q-8 to Q-11 add members to closed forms while 13.0.0 still may (FR-039, "adds only in a major"): optional `agent`/`model` on the lifecycle rows (#261), a guard-outcome carrier (#393) and the optional `authority` record (#429) on the step rows Core writes, and a `StateName` bound with a stated comparison rule (#386 item 2).
+
+Owned: `contracts/{mission-write,mission-status,_shared}/**`, `service/{domain-model,command-cli,src,event-log}/**`, `scripts/ci/python-client/**`, `tests/scenarios/**`, ADR-0012, one fragment.
+Acceptance: FR-039, NFR-001, NFR-005, Q-8 to Q-11.
+Verification: V-GRADLE, V-CONTRACT, V-CLIENT, V-LINT, V-SITE.
+
 ## WP05 - Python domain package retired; CloudEvents re-homed
 
 Prompt: [tasks/WP05-retire-python-rehome-cloudevents.md](./tasks/WP05-retire-python-rehome-cloudevents.md). Size L. Phase 4. Profile: java-jenny.
 
-**Dependencies**: WP04, WP08
+**Dependencies**: WP04, WP08, WP09
 
 Summary: `contracts/cloudevents/` with the envelope and a 35-entry registry whose `dataschema`s `$ref`
 the `Stored*Row` components, checked in Gradle and by a contract tool; `src/spec_kitty_events/`,
@@ -235,8 +256,8 @@ Verification: the workflow and changelog tests, `changelog.py check`/`guard`, `r
 
 ## Dependency and execution summary
 
-- Order: WP01 and WP02 side by side; then WP03; WP08; WP04; WP05; WP06; WP07. WP01 is done; WP02 is next.
-- Critical path: WP01 -> WP03 -> WP08 -> WP04 -> WP05 -> WP06 -> WP07.
+- Order: WP01 and WP02 side by side; then WP03; WP08; WP04; WP09; WP05; WP06; WP07. WP01, WP02, WP03, WP08 and WP04 are done.
+- Critical path: WP01 -> WP03 -> WP08 -> WP04 -> WP09 -> WP05 -> WP06 -> WP07.
 - External: #434 on `main` before WP02 (plan Q-2). After WP07: the Operator's two settings acts,
   then `v13.0.0-rc.1`, Core S1b-alpha integration, further rcs, `v13.0.0` (FR-053; SC-001 is
   observed there, outside this branch).
