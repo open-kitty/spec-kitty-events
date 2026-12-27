@@ -18,7 +18,11 @@ description: >-
   (422) and nothing is written. A write without a key is never recognised as a retry: retried after a lost
   response, it appends its rows again, with new ids. That is the caller's choice; a client that may retry
   sends a key with every logical write. A key not of the form is REQUEST_MALFORMED. The mission-rows route follows
-  the same rule over its own ledger.
+  the same rule over its own ledger. A keyed retry is recognised before any ledger check: the continuity check
+  (stale_from_lane, stale_from_step) judges only what the retry appends (on the work-package routes, only the
+  units none of whose rows is stored; on the mission-rows route, the missing rows), and expectedPreviousEventId
+  applies only to a write none of whose rows is stored. So an equal replay is never refused as stale, and a
+  completing retry continues a write whose checks were made when its first rows were appended.
 schema:
   type: string
   pattern: '^[A-Za-z0-9._:-]{1,128}(?![\s\S])'

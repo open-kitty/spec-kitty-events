@@ -45,12 +45,14 @@ properties:
       - integer
       - 'null'
     minimum: 0
+    maximum: 9007199254740991
     description: The number of work packages the ledger holds a line of; null when the ledger was not read.
   transitionCount:
     type:
       - integer
       - 'null'
     minimum: 0
+    maximum: 9007199254740991
     description: The number of distinct transition event_ids of the ledger, applied or not; annotations and facts are not counted. Null when not read.
   lastTransition:
     $ref: LastTransition.yaml

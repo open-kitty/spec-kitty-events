@@ -33,7 +33,9 @@ post:
     stored under the Idempotency-Key, in event_id order, have their row members compared as JCS with the
     request's rows. Equal: nothing is appended and the answer carries the first ids. A strict prefix (a
     write cut short): only the missing rows are appended, once, and the answer carries all the ids.
-    Otherwise: 422 IDEMPOTENCY_KEY_REUSED, nothing appended. The first answer, a completing answer and a
+    Otherwise: 422 IDEMPOTENCY_KEY_REUSED, nothing appended. The retry is recognised before the ledger
+    checks: continuity judges only the rows the write still appends, and expectedPreviousEventId only a write
+    none of whose rows is stored, so an equal replay is never stale. The first answer, a completing answer and a
     replay are byte-identical. A write without a key is never a retry: sent again, its rows are appended
     again. A key is scoped to one ledger, so this route and the work-package routes never replay each
     other's writes. The ledger is read by the rule the read service applies to it: a complete line that is

@@ -18,7 +18,8 @@ post:
     git. A refusal writes nothing.
     The service mints every row's event_id and answers with them. An optional Idempotency-Key makes a
     retry of the same request record each row exactly once (see the parameter); without one, a retry appends
-    the rows again.
+    the rows again. A keyed retry is recognised before the continuity check, which judges only a unit none of
+    whose rows is stored, so an equal replay is never stale.
   tags:
     - WorkPackages
   parameters:

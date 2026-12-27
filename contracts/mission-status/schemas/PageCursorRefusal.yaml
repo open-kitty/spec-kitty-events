@@ -1,8 +1,8 @@
 title: PageCursorRefusal
 description: >-
   The problem details body of a refused page cursor: the pageCursor of a list request is
-  malformed, forged or no longer valid. It is a Problem whose code is always invalid_page_cursor
-  and whose status is always 400. A refused request is answered before any page is returned.
+  malformed, forged or no longer valid. It is a Problem whose code is a ReadRefusalCode, today always
+  invalid_page_cursor, and whose status is always 400. A refused request is answered before any page is returned.
   Consumers branch on code, never on title. It is unrelated to the refusals of the event stream
   (StreamRefusal) and to the stream cursor.
 type: object
@@ -13,9 +13,11 @@ allOf:
       - code
     properties:
       code:
-        type: string
-        const: invalid_page_cursor
-        description: The only refusal reason of a page cursor.
+        $ref: ReadRefusalCode.yaml
+        description: >-
+          The reason of the refusal, a ReadRefusalCode: today always invalid_page_cursor. The code is open
+          (FR-029, FR-039): a later release may answer this 400 with another code, which a client routes to
+          generic handling by the status.
       status:
         type: integer
         const: 400

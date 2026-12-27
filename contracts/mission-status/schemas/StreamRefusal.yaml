@@ -1,7 +1,7 @@
 title: StreamRefusal
 description: >-
-  The problem details body of a refused event stream request. It is a Problem whose code is one
-  of two values: invalid_stream_cursor, a streamCursor or Last-Event-ID that is no event_id; and
+  The problem details body of a refused event stream request. It is a Problem whose code, a
+  ReadRefusalCode, is today one of two values: invalid_stream_cursor, a streamCursor or Last-Event-ID that is no event_id; and
   cursor_without_mission, a streamCursor or Last-Event-ID sent without a missionId. Both are 400.
   An event_id the Mission's ledger does not hold is not refused: the stream opens and sends a
   log-truncated event (Q-6). (The byte-cursor codes negative, out_of_range, misaligned and
@@ -18,17 +18,12 @@ allOf:
       - status
     properties:
       code:
-        type: string
-        enum:
-          - invalid_stream_cursor
-          - cursor_without_mission
+        $ref: ReadRefusalCode.yaml
         description: >-
-          invalid_stream_cursor: the cursor is not an event_id (26 characters of Crockford's base 32,
-          upper case). cursor_without_mission: a cursor was sent with no missionId.
-        x-provisional:
-          open_decision: >-
-            Both codes are owned by this contract: the tail reader has no event_id cursor and no
-            HTTP mapping, so the two values are a proposal open on #5528.
+          invalid_stream_cursor: the cursor is not an event_id (a ULID, 26 characters of Crockford's base
+          32, upper case). cursor_without_mission: a cursor was sent with no missionId. The code is the
+          open ReadRefusalCode (FR-029, FR-039): a later release may refuse a stream request with another
+          code, which a client routes to generic handling by the status.
       status:
         type: integer
         const: 400

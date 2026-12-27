@@ -36,6 +36,7 @@ properties:
   forceCount:
     type: integer
     minimum: 0
+    maximum: 9007199254740991
     description: The number of applied transitions with force true (F5).
   reviewResult:
     $ref: RecordedReviewResult.yaml
@@ -61,10 +62,12 @@ properties:
   factCount:
     type: integer
     minimum: 0
+    maximum: 9007199254740991
     description: The number of the work package's operational facts that fold (F11).
   anomalyCount:
     type: integer
     minimum: 0
+    maximum: 9007199254740991
     description: The number of anomalies about the work package's lines.
   conflicts:
     type: array
