@@ -19,7 +19,9 @@ other rows is refused, two further unkeyed rows (a WPCreated with agent and mode
 StepTransitionRefused from the step the Mission is at, with its guard outcomes) are appended, and a retired type
 (MissionNextInvoked) is no row the client builds; the client refuses what the 13.0.0 additions refuse (a state name
 over 64 code points, a guard result of no closed value, a verified authority without its source, agent on a step row,
-a refused step transition with no guard outcome). It then stops the service. The read probe
+a refused step transition with no guard outcome), and the stored-row forms StoredWorkPackageRow and StoredMissionRow,
+which no operation reaches, refuse an undeclared member as every closed form does, and an optional member that is not
+nullable refuses null (landing review M2, e). It then stops the service. The read probe
 (#434: the read service runs beside the write service on the same root and storage) reads its endpoint file, which has
 the write service's keys and the contract and storage it bound, is refused without the token the client sends from
 that file, checks the handshake and the health, lists the Mission with that row as its latest transition, reads the
@@ -266,7 +268,9 @@ def write(endpoint_file: str, mission_id: str) -> None:
         " keyed retry answered byte for byte, the key reused refused 422, MissionNextInvoked no row; a state name over 64"
         " code points, a guard result of no closed value, a verified authority without its source, agent on a step row and"
         " a refused step transition without guard outcomes refused by the client, and a state name and a Mission id with"
-        " a trailing line break; shutdown answered; an unknown refusal code is kept as written"
+        " a trailing line break; StoredWorkPackageRow and StoredMissionRow refusing an undeclared member and a null"
+        " idempotency_key, and a null authority or guard_outcomes refused; shutdown answered; an unknown refusal code is"
+        " kept as written"
     )
 
 
@@ -396,6 +400,7 @@ def mission_rows(client, api_client, mission_id: str) -> list[str]:
         pass
     mission_tolerance(mission_id)
     additions_refused(mission_id)
+    stored_forms_closed(mission_id)
     return ids + unkeyed.event_ids
 
 
@@ -503,6 +508,81 @@ def additions_refused(mission_id: str) -> None:
             )
         except ValueError:
             pass
+
+
+def expect_refused(build, what: str) -> None:
+    """``build()`` must raise ValueError (pydantic's ValidationError is one): the client refuses ``what``."""
+    try:
+        build()
+    except ValueError:
+        return
+    check(False, f"the client accepted {what}")
+
+
+def stored_forms_closed(mission_id: str) -> None:
+    """The stored-row forms no operation of the write contract reaches are closed like every other form (landing review
+    M2): StoredWorkPackageRow and StoredMissionRow each read and write back a stored line and refuse an undeclared member
+    (their models used to keep it in additional_properties). An optional member that is not nullable refuses an
+    explicit null instead of taking it and dropping it on the way back (finding e): an annotation's authority, a
+    step's authority and guard outcomes, a stored row's idempotency_key."""
+    from openkitty_events_mission_write_client.models.annotation_row import AnnotationRow
+    from openkitty_events_mission_write_client.models.mission_row import MissionRow
+    from openkitty_events_mission_write_client.models.stored_mission_row import StoredMissionRow
+    from openkitty_events_mission_write_client.models.stored_work_package_row import (
+        StoredWorkPackageRow,
+    )
+
+    issued = mission_row(
+        mission_id,
+        "NextStepIssued",
+        {
+            "run_id": "run-1",
+            "step_id": "assess",
+            "agent_id": "python-client-check",
+            "actor": ACTOR,
+            "from_step": None,
+            "event": "next",
+        },
+    )
+    stored = {
+        StoredWorkPackageRow: {
+            "event_id": ZERO_ULID[:-1] + "1",
+            "sent_at": SENT_AT,
+            "row": claim(mission_id, None),
+        },
+        StoredMissionRow: {"event_id": ZERO_ULID[:-1] + "1", "sent_at": SENT_AT, "row": issued},
+    }
+    for model, line in stored.items():
+        check(model.from_dict(line).to_dict() == line, f"a {model.__name__} does not round-trip")
+        expect_refused(
+            lambda: model.from_dict({**line, UNKNOWN_MEMBER: True}),
+            f"an undeclared member of {model.__name__}",
+        )
+        expect_refused(
+            lambda: model.from_dict({**line, "idempotency_key": None}),
+            f"a null idempotency_key in {model.__name__}",
+        )
+    annotation = {
+        "kind": "annotation",
+        "mission_id": mission_id,
+        "wp_id": "WP01",
+        "at": "2026-11-07T10:05:00+00:00",
+        "actor": "python-client-check",
+        "delta": {"note": "n"},
+    }
+    check(
+        AnnotationRow.from_dict(annotation).to_dict() == annotation,
+        "an annotation does not round-trip",
+    )
+    expect_refused(
+        lambda: AnnotationRow.from_dict({**annotation, "authority": None}),
+        "a null annotation authority",
+    )
+    for name in ("authority", "guard_outcomes"):
+        expect_refused(
+            lambda: MissionRow.from_dict({**issued, "payload": {**issued["payload"], name: None}}),
+            f"a null {name} on a NextStepIssued",
+        )
 
 
 def mission_tolerance(mission_id: str) -> None:

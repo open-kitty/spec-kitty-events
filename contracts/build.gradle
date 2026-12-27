@@ -38,7 +38,8 @@ def setPath = { property, File file ->
 // spike), and docs/guides/python-client.md gives the reason for each:
 // - disallowAdditionalPropertiesIfNotPresent=true: a client refuses a member a closed form does not declare instead of
 //   silently dropping it (FR-039: a member added to a closed form waits for a major); the open objects declare
-//   additionalProperties: true and keep every member;
+//   additionalProperties: true and keep every member, and the model view drops a closed form's
+//   additionalProperties: false, so this option closes it whether or not an operation reaches it (see pythonClientView);
 // - useOneOfDiscriminatorLookup: a oneOf whose variants each state their tag as a const is parsed by a lookup on the
 //   discriminator the model view derives from those consts, not by trying every variant;
 // - hideGenerationTimestamp: the same bundle gives the same files.
@@ -101,6 +102,7 @@ def pep440 = { String version ->
 // - model_generic.mustache: from_dict passes model_validate only the members the input holds, so an absent member
 //   stays absent and a null stays null (absent means "no change" and null "clear" in an AnnotationDelta); the stock
 //   template passes obj.get(k) for every member, which marks an absent one as set to None, so it serialises as null;
+//   and it refuses null for an optional member that is not nullable (pythonNullRefusal);
 // - model_enum.mustache: an enum marked x-enum-open gets a _missing_ that keeps a value it does not know as an
 //   UNKNOWN pseudo-member holding the raw value (re-serialised as written); every other enum refuses it.
 // The stock enum check of model_generic.mustache is kept: it is what makes a oneOf variant's const tag a checked
@@ -108,6 +110,13 @@ def pep440 = { String version ->
 def pythonTemplateDir = layout.buildDirectory.dir('python-client-templates').get().asFile
 def pythonFromDictStart = "        _obj = cls.model_validate({\n"
 def pythonFromDictEnd = "            {{/allVars}}\n        })\n"
+// Ahead of from_dict's model_validate: a member that is optional and not nullable refuses an explicit null (landing review
+// finding e). Optional[...] lets pydantic take None for it, and to_dict then drops it, so the stock client accepted a null
+// the contract refuses and lost it on the way back.
+def pythonNullRefusal = """        for _k in ({{#allVars}}{{^required}}{{^isNullable}}"{{{baseName}}}", {{/isNullable}}{{/required}}{{/allVars}}):
+            if _k in obj and obj[_k] is None:
+                raise ValueError("{{{classname}}}." + _k + " is not nullable: null is refused")
+"""
 def pythonEnumAnchor = "    @classmethod\n    def from_json(cls, json_str: str) -> Self:\n"
 def pythonEnumMissing = """{{#vendorExtensions.x-enum-open}}
     @classmethod
@@ -140,7 +149,7 @@ def requireOnce = { String text, String anchor, String what ->
 def pythonClientTemplates = tasks.register('pythonClientTemplates') {
     description = 'Writes the Python model templates with the from_dict and _missing_ changes, from the pinned generator.'
     inputs.property('generatorJar', generatorJar)
-    inputs.property('anchors', [pythonFromDictStart, pythonFromDictEnd, pythonEnumAnchor, pythonEnumMissing].join('\u0000'))
+    inputs.property('anchors', [pythonFromDictStart, pythonFromDictEnd, pythonNullRefusal, pythonEnumAnchor, pythonEnumMissing].join('\u0000'))
     outputs.dir(pythonTemplateDir)
     doLast {
         def generic = templateText('python/model_generic.mustache')
@@ -149,7 +158,7 @@ def pythonClientTemplates = tasks.register('pythonClientTemplates') {
         if (generic.indexOf(pythonFromDictEnd) <= generic.indexOf(pythonFromDictStart)) {
             throw new GradleException('the Python model template closes from_dict before opening it; check it')
         }
-        generic = generic.replace(pythonFromDictStart, "        _obj = cls.model_validate({_k: _v for _k, _v in {\n")
+        generic = generic.replace(pythonFromDictStart, pythonNullRefusal + "        _obj = cls.model_validate({_k: _v for _k, _v in {\n")
             .replace(pythonFromDictEnd, "            {{/allVars}}\n        }.items() if _k in obj})\n")
         def enumTemplate = templateText('python/model_enum.mustache')
         requireOnce(enumTemplate, pythonEnumAnchor, 'model_enum')
@@ -238,6 +247,15 @@ def pythonClientView = { File bundle, File view ->
                     member['const'] = null
                 }
             }
+        }
+        // A closed form states additionalProperties: false; the generator reads an OpenAPI 3.1 false as a boolean schema,
+        // which it takes for "any member" unless its normalizer has rewritten it, and the normalizer does not reach a
+        // schema no operation uses (StoredWorkPackageRow, StoredMissionRow): their models kept unknown members in
+        // additional_properties (landing review M2). disallowAdditionalPropertiesIfNotPresent makes an absent
+        // additionalProperties closed, so the view drops false, and every closed form, used or not, refuses an
+        // undeclared member. additionalProperties: true (an open object) is kept.
+        if (node['additionalProperties'] == false) {
+            node.remove('additionalProperties')
         }
         def title = node['title']
         def object = node.containsKey('properties') || node.containsKey('allOf')
