@@ -1,9 +1,10 @@
 """Compare each contract module with its last release and refuse a breaking change without a major move (FR-016, D-P6).
 
 For each module (a direct subdirectory of ``--root`` holding a root ``openapi.yaml``) the candidate bundle is written
-by the Python resolver (:mod:`bundle`). The baseline is the same module and ``_shared/`` at the latest release tag of the one
+by the Python resolver (:mod:`bundle`). The baseline is the same module at the latest release tag of the one
 ``v*`` release line, ``v<semver>`` with a major of at least 13 (every module rides on it at the release version, full lockstep;
-the ``v1`` to ``v12`` tags are the retired Python package's), extracted with ``git archive`` into a temporary directory and
+the ``v1`` to ``v12`` tags are the retired Python package's), with the whole contracts root at that tag (``_shared/`` and the
+sibling modules its refs reach) extracted with ``git archive`` into a temporary directory and
 bundled by the same resolver, or, with ``--baseline-root DIR``, the module found under ``DIR`` (the fixture pairs).
 ``--release-tag TAG`` names the tag being released (the release workflow runs on the pushed tag): that tag is left out, so the
 previous release is the baseline.
@@ -699,7 +700,9 @@ class Checker:
         assert self.repo is not None
         destination = self.work / "baseline" / tag.replace("/", "_")
         base = self.relative_root or "."
-        problem = self.repo.extract(tag, [f"{base}/{module}", f"{base}/_shared"], destination)
+        # the whole contracts root at the tag: a module's refs may reach _shared/ and its sibling modules (mission-status
+        # takes schemas from mission-write), and the resolver admits exactly those
+        problem = self.repo.extract(tag, [base], destination)
         if problem is not None:
             raise CannotRun("BASELINE_UNBUILDABLE", f"{module}: {problem}")
         return destination / base / module

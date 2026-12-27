@@ -56,22 +56,25 @@ def _set_version(module: Path, version: str, description: str = "") -> None:
     changelog.write_text("".join(lines), encoding="utf-8")
 
 
-def _repo(tmp_path: Path, tags: Sequence[tuple[str, str]]) -> Path:
-    """A git repository holding contracts/mission-write, one commit and tag per ``(version, tag)``."""
+def _repo(
+    tmp_path: Path, tags: Sequence[tuple[str, str]], modules: Sequence[str] = ("mission-write",)
+) -> Path:
+    """A git repository holding ``modules`` under contracts/, one commit and tag per ``(version, tag)``."""
     repo = tmp_path / "repo"
     contracts = repo / "contracts"
-    for part in ("mission-write", "_shared"):
+    for part in (*modules, "_shared"):
         shutil.copytree(ROOT / "contracts" / part, contracts / part)
     _git(repo, "init", "-q", "-b", "main")
     for version, tag in tags:
-        _set_version(contracts / "mission-write", version)
+        for module in modules:
+            _set_version(contracts / module, version)
         _git(repo, "add", "-A")
         _git(repo, "commit", "-q", "-m", version)
         _git(repo, "tag", tag)
     return repo
 
 
-def _run(repo: Path, changes: int) -> tuple[int, list[str]]:
+def _run(repo: Path, changes: int, module: str = "mission-write") -> tuple[int, list[str]]:
     entries = [
         {
             "id": "response-property-removed",
@@ -91,7 +94,7 @@ def _run(repo: Path, changes: int) -> tuple[int, list[str]]:
 
     printed: list[str] = []
     status = _breaking_check().run(
-        ["--root", str(repo / "contracts"), "--module", "mission-write"],
+        ["--root", str(repo / "contracts"), "--module", module],
         runner=runner,
         which=lambda name: shutil.which(name) if name == "git" else FAKE_OASDIFF,
         out=printed.append,
@@ -126,6 +129,18 @@ def test_before_the_first_release_line_tag_the_initial_line_is_reported(tmp_path
         for line in printed
     ), printed
     assert printed[-1].startswith("counts: modules=1 baselines=0 "), printed
+
+
+def test_a_baseline_module_reaches_its_sibling_modules_at_the_tag(tmp_path: Path) -> None:
+    # mission-status takes schemas from mission-write: the baseline is the whole contracts root at the tag, so the
+    # resolver finds them (with only the module and _shared/ it refused the baseline, BASELINE_UNBUILDABLE).
+    modules = ("mission-status", "mission-write")
+    repo = _repo(tmp_path, [("13.0.0", "v13.0.0")], modules)
+    for module in modules:
+        _set_version(repo / "contracts" / module, "13.0.1", description="changed")
+    status, printed = _run(repo, 0, module="mission-status")
+    assert status == 0, printed
+    assert printed[-1].startswith("counts: modules=1 baselines=1 breaking=0 "), printed
 
 
 @pytest.mark.parametrize(
