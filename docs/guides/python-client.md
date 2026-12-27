@@ -34,7 +34,7 @@ consumer, talks to the services: there is no Events domain package to import fro
   ([ADR-0003](../adr/0003-gradle-build-and-service-release-line.md), "Release assets").
 - **Identity.** A client is identified by the release tag and the wheel's sha256, not by its file name: the bytes
   also depend on the generator pin, the templates and the model view in `contracts/build.gradle`, the packer and
-  `LICENSE`. Within one commit the build is reproducible (CI packs the wheels twice and requires the same bytes);
+  `LICENSE` and `NOTICE`. Within one commit the build is reproducible (CI packs the wheels twice and requires the same bytes);
   across generator versions it is not guaranteed.
 
 ## Pin and install

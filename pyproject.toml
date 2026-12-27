@@ -9,7 +9,7 @@ authors = [
 ]
 license = {file = "LICENSE"}
 classifiers = [
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: European Union Public Licence 1.2 (EUPL 1.2)",
     "Programming Language :: Python :: 3",
 ]
 

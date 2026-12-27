@@ -31,7 +31,7 @@ No build backend is installed or run, so nothing unpinned enters a release. The 
 bytes: entries are sorted, every entry has the zip epoch as its time, fixed modes and the Unix creator system,
 compiled files are left out, and entries are stored, not deflated, so no zlib build changes them. A wheel's name does
 not identify its bytes: they also depend on the generator pin, the template patch and model view in
-contracts/build.gradle, the generator options, this packer and LICENSE, so a release whose contract did not move can
+contracts/build.gradle, the generator options, this packer, LICENSE and NOTICE, so a release whose contract did not move can
 ship different bytes under the same name. Consumers pin the release tag and the wheel's sha256. Exit 0 on success, 1
 when verify finds a fault or pack or released refuses, 2 when the input is not usable.
 """
@@ -193,6 +193,9 @@ def pack(
     licence = pathlib.Path(__file__).resolve().parents[2] / "LICENSE"
     if not licence.is_file():
         raise Unusable(f"no LICENSE at {licence}")
+    notice = licence.with_name("NOTICE")
+    if not notice.is_file():
+        raise Unusable(f"no NOTICE at {notice}")
 
     dist_info = f"{package_stem(module)}-{version}.dist-info"
     metadata = [
@@ -202,7 +205,8 @@ def pack(
         f"Summary: The Python client of the Events {module} API, generated from its contract",
         "Home-page: https://github.com/open-kitty/spec-kitty-events",
         "Author: Open Kitty Community",
-        "License: MIT",
+        "License: EUPL-1.2+",
+        "Classifier: License :: OSI Approved :: European Union Public Licence 1.2 (EUPL 1.2)",
     ]
     if project.get("requires-python"):
         metadata.append(f"Requires-Python: {project['requires-python']}")
@@ -220,6 +224,7 @@ def pack(
     )
     entries = [(path.relative_to(generated).as_posix(), path.read_bytes()) for path in files]
     entries.append((f"{dist_info}/LICENSE", licence.read_bytes()))
+    entries.append((f"{dist_info}/NOTICE", notice.read_bytes()))
     entries.append((f"{dist_info}/METADATA", ("\n".join(metadata) + "\n").encode("utf-8")))
     wheel_file = f"Wheel-Version: 1.0\nGenerator: python-client-wheel.py\nRoot-Is-Purelib: true\nTag: {TAG}\n"
     entries.append((f"{dist_info}/WHEEL", wheel_file.encode("utf-8")))
