@@ -786,20 +786,24 @@ def test_real_jvm_scenarios_bind_through_each_runners_java_steps() -> None:
     """#199, #270, #284: each runner's glue folder holds its step classes; without them the
     JVM-bound areas fail. #436 retired the event-log runner with the Python-parity append path,
     and the java-binding runner with the upcaster (WP05); WP08 added the command-cli runner of the
-    Mission route."""
+    Mission route, and the landing review the read service's runner (status-read)."""
     runners = _real_runners()
-    assert {r.project: r.areas for r in runners} == {":command-cli": ("mission-rows",)}
+    assert {r.project: r.areas for r in runners} == {
+        ":command-cli": ("mission-rows",),
+        ":mission-status-api": ("status-read",),
+    }
     files = set()
     for runner in runners:
         defs, problems = contract.load_jvm_step_definitions(runner.steps)
         assert problems == []
         files |= {Path(d.source.split(":")[0]).name for d in defs}
-    assert files == {"MissionRowSteps.java"}
+    assert files == {"MissionRowSteps.java", "StatusReadSteps.java"}
     without_runners = contract.check_tree(REAL_FEATURES, {})
     without_jvm = [p for p in without_runners if p.severity == "error"]
     assert without_jvm and {p.code for p in without_jvm} == {"BAD_BINDING_DECLARATION"}
     assert {Path(p.file).relative_to(REAL_FEATURES).parts[0] for p in without_jvm} == {
         "mission-rows",
+        "status-read",
     }
 
 
@@ -1071,6 +1075,7 @@ def test_the_real_registry_matches_the_real_build() -> None:
     assert reasons == []
     assert {r.project: projects[r.project] for r in _real_runners()} == {
         ":command-cli": Path("service/command-cli"),
+        ":mission-status-api": Path("service"),
     }
 
 
