@@ -1,8 +1,8 @@
 ---
 title: 'ADR-0005: land pull requests in parallel: changelog fragments, generated indexes, required checks'
-description: 'Accepted: fragments per PR, generated indexes, always-on required checks. Amended 2026-11-02: no merge queue; amended 2026-11-03: fragment stopgap replaced by toolkit exclusion.'
+description: 'Accepted: fragments per PR, generated indexes, always-on required checks. Amended: no merge queue (11-02); toolkit exclusion (11-03); one release line (12-27).'
 doc_status: active
-updated: 2026-12-15T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -31,6 +31,8 @@ or the collect flow changes.
 repository (`EXPERIMENTAL-spec-kitty-end-to-end-testing`) stays outside the open-kitty
 organisation, so the check could no longer run. The required checks are `acceptance`,
 `service-gate` and `docs-build`. D1, D2 and the rest of D3 are unchanged.
+
+**Amended 2026-12-27:** there is one release line, `v*` (#436, [ADR-0003, amendment of 2026-12-27](./0003-gradle-build-and-service-release-line.md)): a release pull request runs `collect --version` only, folding both fragment folders into one section of `CHANGELOG.md`, and `service-release.yml` runs `release-check`; `publish-release.yml` and `collect --service-version` are gone.
 
 **Date:** 2026-11-01
 
@@ -93,6 +95,8 @@ cut with `collect --service-version`), and `check`, `guard` and `release-check` 
 #196). The rest of this record applies to each line unchanged. `make lint` runs `check` and `guard`. `publish-release.yml` (formerly `publish-pypi.yml`) runs `release-check`
 before it builds, so no tag publishes with a fragment still pending.
 
+**Amended 2026-12-27:** one line, `v*`: the release pull request runs `collect --version` only, over both folders, and `service-release.yml` runs `release-check`; `publish-release.yml` is retired (#436).
+
 The released history and the file's shape are unchanged. `collect` writes only
 `[Unreleased]`, and it writes the same subsections in the same style.
 
@@ -144,7 +148,8 @@ branches to be up to date before merging" off:
   (`scripts/check_version_not_amended.py`). That is a follow-up
   ([#180](https://github.com/spec-kitty/spec-kitty-events/issues/180)), not decided here.
 - A release pull request has one more step (`collect`), and `publish-release.yml` (formerly `publish-pypi.yml`) refuses a
-  tag that skipped it.
+  tag that skipped it. (Amended 2026-12-27: `service-release.yml` refuses it now; `publish-release.yml` and the
+  version-amend check are retired, #436.)
 - An entry is reviewed as its own file, and it can no longer be misfiled under another
   release's heading by a rebase.
 - Workflows changed for D1 and D3 pin every action by commit SHA, as the charter's Quality

@@ -246,7 +246,10 @@ pins the services, the bundles and the clients together; they cannot disagree on
 ### Cut a release
 
 **Pushing a `v*` tag is the Operator's act.** Never push `main`. Each tag gets its own small release pull request
-(the Operator's ruling Q-1 of Mission `events-13-full-cut-01MASNQX`); `main` stays on `13.0.0-SNAPSHOT` between them.
+(the Operator's ruling Q-1 of Mission `events-13-full-cut-01MASNQX`). `main` carries `13.0.0-SNAPSHOT` only until the
+first release pull request merges; from then on it carries the version of the last release pull request, and the next
+one moves it on (step 2). No step reopens a `-SNAPSHOT` version: after the final `13.0.0` tag, the next development
+version is set by a follow-up (tracked in a follow-up issue).
 
 1. **Choose the version.** The line's semantic version: `13.0.0-rc.N` for a release candidate, `13.0.0` for the final.
 2. **Open the release pull request.** In it:
@@ -314,7 +317,8 @@ in place: a run that names a missing environment makes GitHub create it with no 
 **Before the first `v13` tag the Operator changes three settings personally** (C-006 of Mission
 `events-13-full-cut-01MASNQX`; the ruling "I'll do them myself"; Q-28). None is prepared or applied by a pull request;
 `scripts/release/release-protection-expected.json` already expects all three, so the daily audit is red until they
-are applied:
+are applied. **Apply them in this order:** the tag ruleset first, and only then the environment's move to `v*`, so
+that no unprotected `v*` tag can ever reach the release environment:
 
 - **Add a tag ruleset protecting `v*`** (Settings → Rules → Rulesets → New tag ruleset): name `release-tags`, target
   `refs/tags/v*` (include only, no exclude), enforcement *Active*, with *Restrict creations*, *Restrict updates*,
