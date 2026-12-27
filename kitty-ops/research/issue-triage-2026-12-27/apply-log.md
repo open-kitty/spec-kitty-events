@@ -68,3 +68,52 @@ These are already in #443's Closes line: #436, #438, #440, and the remainders of
 - **#446 may not be a product defect.** Two of its three failures could be test expectations (8.3 short paths, refusal wording). P0 stands by the Operator's ruling. The issue states this openly.
 - **#446's `MissionRowFormTest` failure involves Python package fixtures.** The fixture path is `src/spec_kitty_events/producer_contract/fixtures/...`, which #443 WP05 moves or retires. The fix may land inside #443. That is for Cloud Kitty to judge; no work package was changed.
 - No evidence was found that contradicts any approved disposition.
+
+# Second write: the per-issue changes, 27 Dec 2026
+
+Op `01MAVPYY635DBTKQ0W0195871P`, on the Operator's verbatim instruction "apply the Events per-issue changes as
+proposed", relayed by the dispatcher.
+
+Re-checked first:
+- `main` is still `c17dc18`, and no PR has merged since.
+- No issue was changed by anyone else since triage. The only updates were this session's own, at 12:07–12:11Z.
+
+## Closed (14), each with a reasoned comment; evidence landed on `main`
+
+| Closed as | Issues |
+|---|---|
+| completed | #318, #341, #363, #368, #385, #390 |
+| not planned | #217, #218, #243, #259, #262, #277, #375, #383 |
+
+- **#218:** its live remainder is split out as the new [#448](https://github.com/open-kitty/spec-kitty-events/issues/448): Task, P3, E6. It covers the runbook's standing and the former-org commands.
+
+## Left open, not closed as proposed
+
+- **#169.** One acceptance item is unmet: native replay of `/missions/{id}` and `/work-packages/{wpId}`. Its only planned fix is in draft #443 (WP04 T040), so the issue stays open in E1 with Feature type, as a `Refs` for #443. Its P1 is unchanged.
+- **#157.** Its only open child is #169, so it stays open in E4 with its P1 unchanged.
+
+## Type, priority and milestone set on 50 open issues
+
+- **E1** (Unified Events service implementation): #132, #145, #146, #165, #169, #264, #268, #300, #320, #321, #365, #376, #384, #392, #400, #406, and the in-flight #432, #436, #438 and #440.
+  - On the in-flight issues only type and milestone were set. Their priority is unchanged.
+  - The issues that close with #443 had their priority label removed, as proposed (#132, #145, #165).
+- **E2:** #412, #413.
+- **E3:** #171, #206, #228, #271, #272, #433.
+- **E4:** #157, #227, #425.
+- **E5:** #149, #153, #203, #213, #219, #253, #255, #265, #310, #311, #312, #370, #409; also #446 and #447 from the first write.
+- **E6:** #273, #357, #373, #410, #448.
+- **#164 and #417:** P3, no milestone (frozen or deferred), as proposed.
+
+**Deviation from the proposal:** the issues proposed as "close with #443" have no "close" milestone to go in while they stay open. They were put in E1, the milestone #443 delivers.
+
+## Still held, unchanged
+
+- E-E: #43, #131, #254, #274, #296, #356, #423.
+- E-D: #151, #180, #261, #314, #386, #393, #403, and the #429 remainder.
+- #163, #166, #167.
+- #72 and #316, which wait for #443.
+- The #227/#228 parent links to Core #5528, which need Core access.
+
+These 22 open issues, held or deliberately unmilestoned, have no milestone: #43, #72, #131, #151, #163, #164, #166, #167, #180, #254, #261, #274, #296, #314, #316, #356, #386, #393, #403, #417, #423, #429.
+
+**Not applied, because the proposal only named them:** the body narrowings proposed for several issues (#151, #171, #203, #219, #253, #356, #370, #386, #409, #413, #433). They change issue text, so they need their own go-ahead.
