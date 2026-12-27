@@ -1,0 +1,76 @@
+# Core's spec_kitty_events consumption map (lane-q tip, which carries all approved S1b-α work on top of main)
+
+- `src/kernel/event_log_append.py`
+- `src/runtime/next/_internal_runtime/engine.py`
+  - spec_kitty_events.mission_next: DECISION_INPUT_ANSWERED,DECISION_INPUT_REQUESTED,DecisionInputAnsweredPayload,DecisionInputRequestedPayload,MissionRunCompletedPayload,MissionRunStartedPayload,NextStepAutoCompletedPayload,NextStepIssuedPayload,RuntimeActorIdentity
+- `src/runtime/next/_internal_runtime/events.py`
+  - spec_kitty_events.mission_next: MISSION_RUN_COMPLETED,MISSION_RUN_STARTED,NEXT_STEP_AUTO_COMPLETED,NEXT_STEP_ISSUED,MissionRunCompletedPayload,MissionRunStartedPayload,NextStepAutoCompletedPayload,NextStepIssuedPayload
+- `src/runtime/next/lifecycle_definition.py`
+  - spec_kitty_events.diary: Lane
+  - spec_kitty_events: StatusTransitionPayload,validate_transition  # noqa: PLC0415 -- read once,at import
+- `src/runtime/next/progression_record.py`
+  - spec_kitty_events.mission_next: MISSION_NEXT_EVENT_TYPES,MISSION_RUN_STARTED
+- `src/specify_cli/cli/commands/_decisions_doctor.py`
+  - spec_kitty_events.decisionpoint: DECISION_POINT_OPENED,DECISION_POINT_RESOLVED
+- `src/specify_cli/cli/commands/agent/mission_check_prerequisites.py`
+  - spec_kitty_events: MISSION_CREATED
+  - spec_kitty_events: normalize_event_id
+  - spec_kitty_events.conformance: validate_event
+- `src/specify_cli/cli/commands/agent/tasks_transition_core.py`
+  - spec_kitty_events: validate_transition
+  - spec_kitty_events.status: ExecutionMode,Lane,StatusTransitionPayload
+  - spec_kitty_events: StatusTransitionPayload  # noqa: PLC0415 -- the shared package,read at the move
+  - spec_kitty_events: validate_transition,read at the move
+  - spec_kitty_events.status: Lane,read at the move
+- `src/specify_cli/consolidation/reconciliation.py`
+- `src/specify_cli/consolidation/reconciliation_claim.py`
+- `src/specify_cli/consolidation/undertaking_landing.py`
+  - spec_kitty_events.mission_next: MISSION_RUN_COMPLETED
+- `src/specify_cli/core/mission_payload.py`
+  - spec_kitty_events.lifecycle: MissionCreatedPayload
+- `src/specify_cli/decisions/emit.py`
+  - spec_kitty_events.decisionpoint: DECISION_POINT_OPENED,DECISION_POINT_RESOLVED,DECISIONPOINT_SCHEMA_VERSION,DecisionPointOpenedInterviewPayload,DecisionPointResolvedInterviewPayload
+  - spec_kitty_events.decision_moment: OriginFlow,OriginSurface,TerminalOutcome
+- `src/specify_cli/decisions/fork.py`
+  - spec_kitty_events.decisionpoint: DECISION_POINT_OPENED,DECISION_POINT_RESOLVED
+- `src/specify_cli/decisions/index_fold.py`
+  - spec_kitty_events.decision_moment: TerminalOutcome
+  - spec_kitty_events.decisionpoint: DECISION_POINT_OPENED,DECISION_POINT_RESOLVED,DECISION_POINT_TERMINAL_REOPEN
+- `src/specify_cli/decisions/service.py`
+  - spec_kitty_events.decisionpoint: DECISION_POINT_OPENED,DECISION_POINT_RESOLVED
+- `src/specify_cli/dossier/events.py`
+  - spec_kitty_events: ArtifactIdentity,ContentHashRef,LocalNamespaceTuple,MissionDossierArtifactIndexedPayload,MissionDossierArtifactMissingPayload,MissionDossierParityDriftDetectedPayload,MissionDossierSnapshotComputedPayload,ProvenanceRef
+- `src/specify_cli/events/adapter.py`
+- `src/specify_cli/migration/mission_state.py`
+  - spec_kitty_events: SpecKittyEventsError
+- `src/specify_cli/mission_v1/events.py`
+  - spec_kitty_events.mission_next: MISSION_NEXT_EVENT_TYPES
+- `src/specify_cli/retrospective/lifecycle_events.py`
+- `src/specify_cli/state/retention.py`
+  - spec_kitty_events.mission_next: MISSION_RUN_COMPLETED
+- `src/specify_cli/status/actor.py`
+- `src/specify_cli/status/adapters.py`
+- `src/specify_cli/status/emit.py`
+  - import spec_kitty_events
+- `src/specify_cli/status/event_log_merge.py`
+- `src/specify_cli/status/lifecycle_events.py`
+  - spec_kitty_events: FOLLOW_UP_RECORDED,MISSION_CREATED,MISSION_REOPENED,PLAN_COMPLETED,PLAN_STARTED,PROJECT_INITIALIZED,REVIEWER_SELF_APPROVAL,SPECIFY_COMPLETED,SPECIFY_STARTED,TASKS_COMPLETED,TASKS_STARTED,WP_CREATED
+  - spec_kitty_events.project_lifecycle: ProjectInitializedPayload
+  - spec_kitty_events.zeitgeist_attrs: ZEITGEIST_ATTRS_MAX_BYTES
+  - spec_kitty_events.project_lifecycle: PlanCompletedPayload,PlanStartedPayload,SpecifyCompletedPayload,SpecifyStartedPayload,TasksCompletedPayload,TasksStartedPayload
+  - spec_kitty_events.project_lifecycle: WPCreatedPayload
+  - spec_kitty_events.project_lifecycle: ReviewerSelfApprovalPayload
+  - spec_kitty_events.lifecycle: MissionReopenedPayload
+  - spec_kitty_events.lifecycle: FollowUpRecordedPayload
+- `src/specify_cli/status/models.py`
+  - spec_kitty_events.diary: DoneEvidence,RepoEvidence,ReviewApproval,ReviewOverride,ReviewResult,VerificationResult
+- `src/specify_cli/status/reducer.py`
+  - spec_kitty_events.diary: State,reduce_parsed
+  - spec_kitty_events.status: reduce
+- `src/specify_cli/status/validate.py`
+  - spec_kitty_events: normalize_event_id
+- `src/specify_cli/status/wire_payload.py`
+  - spec_kitty_events.status: StatusTransitionPayload
+- `src/specify_cli/status/wp_state.py`
+- `src/specify_cli/status_lanes.py`
+  - spec_kitty_events.status: Lane
