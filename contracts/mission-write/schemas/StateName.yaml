@@ -8,7 +8,7 @@ description: >-
 type: string
 minLength: 1
 maxLength: 64
-pattern: '^[^\s\u0000-\u001f\u007f-\u009f]+$'
+pattern: '^[^\s\u0000-\u001f\u007f-\u009f]+(?![\s\S])'
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
   symbol: 'rows.#436'

@@ -3,7 +3,7 @@ description: >-
   A stored row's idempotency_key: the Idempotency-Key header of the write that appended it, as sent (1 to 128 of
   the characters A-Z a-z 0-9 . _ : -). Present only when the write sent one.
 type: string
-pattern: '^[A-Za-z0-9._:-]{1,128}$'
+pattern: '^[A-Za-z0-9._:-]{1,128}(?![\s\S])'
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
   symbol: 'rows.#418'

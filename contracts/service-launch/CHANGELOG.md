@@ -6,6 +6,13 @@ version is the `info.version` of `openapi.yaml`, the release version (full locks
 
 ## 13.0.0-SNAPSHOT
 
+### Every pattern ends with the anchor guard `(?![\s\S])` (#386 item (b), #436 WP09, Q-15)
+
+**Breaking.** The patterns of `EndpointFile` (the token, the instance id), `Handshake` (the service version, the
+instance id, the repository id) and `Health` (the instance id) end with `(?![\s\S])` in place of a bare `$`, so
+no engine, Python's `re` included, reads a value with a trailing line break as of the form. The launcher's own
+checks match the whole text and already refused one.
+
 ### Added
 
 The module (spec-kitty-events#436, FR-035): the launch routes both events services serve, kept apart from

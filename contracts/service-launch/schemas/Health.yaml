@@ -11,7 +11,7 @@ properties:
     description: Whether the service serves requests or drains.
   instanceId:
     type: string
-    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
     description: The ULID the service minted at start, as in the handshake.
     x-source:
       path: src/specify_cli/status/write_service_protocol.py

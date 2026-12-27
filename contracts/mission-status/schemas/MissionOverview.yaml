@@ -38,7 +38,7 @@ properties:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
       symbol: 'rows.#436'
     type: string
-    pattern: '^[0-9A-HJKMNP-TV-Z]{8}$'
+    pattern: '^[0-9A-HJKMNP-TV-Z]{8}(?![\s\S])'
     description: The first eight characters of missionId.
   ledger:
     x-source:

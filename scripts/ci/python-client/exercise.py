@@ -265,7 +265,8 @@ def write(endpoint_file: str, mission_id: str) -> None:
         " step transition), their"
         " keyed retry answered byte for byte, the key reused refused 422, MissionNextInvoked no row; a state name over 64"
         " code points, a guard result of no closed value, a verified authority without its source, agent on a step row and"
-        " a refused step transition without guard outcomes refused by the client; shutdown answered; an unknown refusal code is kept as written"
+        " a refused step transition without guard outcomes refused by the client, and a state name and a Mission id with"
+        " a trailing line break; shutdown answered; an unknown refusal code is kept as written"
     )
 
 
@@ -435,7 +436,9 @@ def step_transition_refused(mission_id: str) -> dict[str, object]:
 def additions_refused(mission_id: str) -> None:
     """The client refuses what the 13.0.0 additions refuse: a state name over 64 code points (#386), a guard result of no
     closed value (#393), a verified authority without its source (#429), agent on a row with no actor handle (#261), a
-    refused step transition without a guard outcome (#393, Q-13)."""
+    refused step transition without a guard outcome (#393, Q-13), and a value with a trailing line break where a pattern
+    applies, a state name and a Mission id (#386 item (b), Q-15: every pattern ends with the anchor guard, not $, which
+    Python's re also matches before a final line break)."""
     from openkitty_events_mission_write_client.models.mission_row import MissionRow
     from openkitty_events_mission_write_client.models.transition_unit_request import (
         TransitionUnitRequest,
@@ -452,6 +455,15 @@ def additions_refused(mission_id: str) -> None:
         check(False, "the client built a transition to a state name of 65 code points")
     except ValueError:
         pass
+    for broken in (
+        claim(mission_id, None, "claimed\n"),
+        {**claim(mission_id, None), "mission_id": mission_id + "\n"},
+    ):
+        try:
+            TransitionUnitRequest.from_dict({"transition": broken})
+            check(False, f"the client built a transition with a trailing line break: {broken}")
+        except ValueError:
+            pass
     issued = mission_row(
         mission_id,
         "NextStepIssued",
@@ -708,6 +720,16 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         check(False, "an unknown member of WorkPackageState was accepted")
     except ValueError:
         pass
+    # An id with a trailing line break is of no form (#386 item (b), Q-15): the patterns end with (?![\s\S]), not $.
+    for model, served in (
+        (client.MissionOverview, {**mission.to_dict(), "missionId": mission_id + "\n"}),
+        (client.WorkPackageState, {**work_package.to_dict(), "wpId": "WP01\n"}),
+    ):
+        try:
+            model.from_dict(served)
+            check(False, f"the client read {model.__name__} with an id ending in a line break")
+        except ValueError:
+            pass
     # FR-039's open enums of the read contract keep a value a later release adds, and write it back as read.
     anomaly = client.FoldAnomaly.from_dict(
         {
@@ -818,7 +840,8 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         " the Mission's position and history read from its own ledger, whose stored rows round-trip through"
         " StoredMissionRow, a step's authority and guard outcomes, a lifecycle row's agent and model and a refused step"
         " transition served as sent, the refusal moving nothing;"
-        " an unknown ledger state and an unknown member of a closed form are refused, an unknown"
+        " an unknown ledger state, an unknown member of a closed form and an id with a trailing line break are refused,"
+        " an unknown"
         " anomaly reason and read refusal code are kept; shutdown answered"
     )
 

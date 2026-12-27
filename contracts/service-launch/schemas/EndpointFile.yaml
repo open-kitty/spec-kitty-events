@@ -32,13 +32,13 @@ properties:
     description: The port the operating system picked when the service bound port 0.
   token:
     type: string
-    pattern: '^[A-Za-z0-9_-]{43}$'
+    pattern: '^[A-Za-z0-9_-]{43}(?![\s\S])'
     description: >-
       The bearer token of this instance: 32 random bytes, URL-safe base64 without padding, new at
       every start. Every route takes it.
   instance_id:
     type: string
-    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
     description: The ULID the service minted at start; the handshake and the health answer it.
   pid:
     type: integer
