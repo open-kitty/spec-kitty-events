@@ -68,6 +68,11 @@ be generated from, and several of them made the record depend on line position o
   and both services count a name's length in code points: the write service refuses a longer name
   (`400 REQUEST_MALFORMED`) and the one line rule (F0, `LineDecoder`) reads a stored line holding one as
   unparseable.
+- **A pattern means the same in every engine** (Operator ruling Q-15, 27 December 2026, #386 item (b)). Every
+  `pattern` of the contracts ends with `(?![\s\S])` ("no character follows"), never a bare `$`, which Python's
+  `re` and Java's `Matcher.find` also match before a final line break: a value with a trailing line break is of
+  no form, for the services, the generated clients and any other validator. Hand-written checks that repeat a
+  pattern match the whole text (`Matcher.matches`).
 - **Host values are accepted and served as sent.** Events strips, redacts or refuses no host or developer value
   for what it is, at any depth; an actor's `profile_source` and its pairing with `profile` are the writer's own
   rules. The documentation warns that a ledger is not for publishing. (The read service's redaction is removed
@@ -166,7 +171,8 @@ and the connect included, and `LedgerAppendTest` that the zero id is never minte
 (`scripts/ci/python-client/exercise.py`) confirm D-1's `sent_at`: a missing or malformed `Sent-At` is refused,
 and a keyed retry with a fresh one is recognised and appends nothing. `LineDecoderTest`, `WriteBodiesTest` and the
 Python client check confirm D-1's state names: 64 code points accepted, astral ones included, and 65 refused on
-both sides. `MissionRowAdditionsTest`, the `mission/step-additions` golden and the Python client check confirm
+both sides; `WriteBodiesTest`, `LineDecoderTest`, the two `TransitionUnitRequest` trailing-newline examples
+(`example_check`, Python's `re`) and the Python client check that a trailing line break is refused. `MissionRowAdditionsTest`, the `mission/step-additions` golden and the Python client check confirm
 that the 27 December additions are accepted on exactly the rows ruled, served as written and read by no
 projection; `MissionPositionTest`, `MissionContinuityTest` and `MissionLedgerRoutesTest` that a
 `StepTransitionRefused` moves no position.

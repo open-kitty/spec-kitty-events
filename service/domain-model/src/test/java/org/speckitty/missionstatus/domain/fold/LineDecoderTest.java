@@ -57,6 +57,9 @@ class LineDecoderTest {
         Arguments.of("a to_lane that is no StateName", with(move, "to_lane", "")),
         Arguments.of("a to_lane over 64 code points", with(move, "to_lane", "s".repeat(65))),
         Arguments.of("a from_lane over 64 code points", with(move, "from_lane", "\uD83D\uDE00".repeat(65))),
+        // the read side's own checks match the whole text, so a trailing line break is no part of the form (#386 item (b), Q-15)
+        Arguments.of("a to_lane with a trailing line break", with(move, "to_lane", "in_progress\n")),
+        Arguments.of("a wp_id with a trailing line break", with(move, "wp_id", "WP01\n")),
         Arguments.of("a force that is no boolean", with(move, "force", "false")),
         Arguments.of("a definition without its revision", with(move, "definition", Map.of("lifecycle_id", "l", "definition_ref", "d"))),
         Arguments.of("a reason that is no text", with(move, "reason", 1)),

@@ -3,7 +3,7 @@ description: >-
   The canonical machine identity of a Mission: a 26-character Crockford ULID minted when the
   Mission is created and never changed. It is the only Mission selector the write service accepts.
 type: string
-pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
   symbol: 'rows.#418'
