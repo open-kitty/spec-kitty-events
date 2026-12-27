@@ -20,6 +20,11 @@ dependencies = []
 Homepage = "https://github.com/open-kitty/spec-kitty-events"
 Changelog = "https://github.com/open-kitty/spec-kitty-events/blob/main/CHANGELOG.md"
 
+# Not a package (#436, landing review): uv syncs the dev group without building or installing this project, and
+# `uv build` has nothing to build. The [project] table stays for its metadata; sonar.yml reads its version.
+[tool.uv]
+package = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # tests/fixtures/ holds inputs of the tooling tests (the scenario contract's sample step files among them), not tests.
