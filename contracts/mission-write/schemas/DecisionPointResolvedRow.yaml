@@ -138,7 +138,6 @@ properties:
               type:
               - string
               - 'null'
-          x-open: writer-vocabulary
       resolved_by:
         description: Who resolved the decision point.
         type: string
