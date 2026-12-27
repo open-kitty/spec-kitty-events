@@ -5,11 +5,48 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### One fold and the read contract (#436 WP04)
+
+**Breaking for every client.** The read routes serve the one fold's projections (`LedgerFold`, F0–F14) and the
+stored lines as written:
+
+- **Record order.** Every projection folds in ascending `event_id`; `at` is the occurrence time only. History is
+  served in record order (`event_id`, then `seq`), not in file order.
+- **History items are the stored form plus `seq`:** `WorkPackageHistoryItem` `{seq, event_id, idempotency_key?,
+  row: WorkPackageRow}` and `MissionHistoryItem` `{seq, event_id, idempotency_key?, row: MissionRow}`, typed
+  by the `mission-write` row schemas, with no other wrapper and unredacted (`WorkPackageHistoryPage`,
+  `MissionHistoryPage`: `rows`, `lastSeq`, the page's `anomalies` (`FoldAnomaly`), `next`).
+- **The history cursor is the full position** (`HistoryCursor`, opaque: the last served item's `event_id` and
+  `seq`), passed as `after`, with `limit` (1–500, default 100). New route
+  `GET /missions/{missionId}/work-packages/history` (repeatable `wpId`); `GET /missions/{missionId}/history`
+  takes a repeatable `eventType` and `order=asc|desc`, serves the Mission's own ledger alone and no longer
+  merges status-ledger rows. An unusable cursor is `400 invalid_history_cursor`.
+- **New state and overview shapes:** `WorkPackageState` (`state`, `lastTransition`, `forceCount`,
+  `reviewResult` with its provenance, the claim slots including `implementer`, `subtasks`, `review`,
+  `factCount`, `anomalyCount`, `conflicts`) and a flat `MissionOverview` (`ledger`, `stateCounts`, `wpTotal`,
+  `transitionCount`, `lastTransition`, `lastSeq`, `streamCursor`, `conflicts`, `workPackages`, `missionLedger`,
+  `missionPosition`, `missionPositionConflicts`). The listing serves each overview with `workPackages: null`.
+- **Conflicting duplicate identities are marked**, not resolved by line position: `conflicts` on the work
+  package and the overview, `missionPositionConflicts` beside the position, and a
+  `duplicate_event_id_disagrees` anomaly naming every `seq`.
+- **`LedgerState` is `read | unreadable | unparseable`, closed;** `events_12` is gone. An unparseable line (F0)
+  answers `409 ledger_unparseable` on the work-package routes and is listed as `ledger: unparseable`; a defect
+  answers `500` (#440).
+- **`/events`:** one `row` event per appended line (`RowEvent`: `{missionId, seq, event_id, idempotency_key?,
+  row}`), plus `log-truncated` and `mission-dropped` (codes `ledger_unparseable`, `ledger_unreadable`,
+  `mission_vanished`, `mission_id_mismatch`). The `transition`, `annotation`, `operational-fact` and
+  `mission-event` events are gone.
+- **Open enums for read refusals and anomalies:** `ReadRefusalCode` and `FoldAnomalyReason` are
+  `x-enum-open`; a client keeps an unknown value.
+- **Removed:** `Actor`/`ActorHandle` (the three-handle actor), `Events12Refusal` and the `422` answers,
+  `HistoryRecord` and its kinds, `MissionHead`, `WorkPackage`, `WorkPackageSummary`, `reviewVerdict`, the
+  `projection_refused` code and every redaction (ADR-0010 D-8 amended: no redaction; do not publish ledgers).
+
 ### `Problem` gains an optional `reason` (#436)
 
 `_shared`'s `Problem` gains the optional `reason` member the write refusals use (`mission-write`'s
 `WriteRefusalReason`). No read route sets it. The read service reads the stored lines the write service now
-writes (`{event_id, idempotency_key?, row}`, JCS); the served documents are unchanged until #436's WP04.
+writes (`{event_id, idempotency_key?, row}`, JCS).
 
 ### The launch routes move to `service-launch` (#436)
 
