@@ -167,16 +167,25 @@ append is written:
    (an unterminated last line, not yet written) is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
 6. **The key and the ids** — with an `Idempotency-Key` the ledger holds, the rows stored under it are compared, as
    JCS, with the rows the request makes (`event_id`, `idempotency_key` and `sent_at` take no part): equal, nothing is
-   appended; a strict prefix, only the missing rows are appended; otherwise `422 IDEMPOTENCY_KEY_REUSED`. Each new
+   appended; a strict prefix, only the missing rows are appended; otherwise `422 IDEMPOTENCY_KEY_REUSED`, as also
+   when two lines stored under the key share an `event_id` and differ. A key names one logical write: the prefix rule
+   cannot tell a retry of a write cut short from a different, longer request sent under the same key, so reusing a
+   key for a longer request is the client's error, and the service completes it as a retry. Each new
    row gets a ULID minted above every id of the ledger, the key when one was sent, and the request's `Sent-At` as
-   `sent_at`.
+   `sent_at`. Every line the write would append is then read back by the codec and the ledger's own line rule (F0);
+   one that does not read back refuses the whole write, `400 REQUEST_MALFORMED`, before anything is judged or
+   appended (a stored row carries the row one level deeper than a standalone annotation or fact body, so a body
+   nested to the reader's limit of 500 levels is refused here).
 7. **Continuity**, over the new rows in order, on the ledger folded in `event_id` order: a transition's `from_lane`
    names the state the record holds for its work package (`null` for none held), else
    `409 TRANSITION_REJECTED` with reason `stale_from_lane`; a Mission move (`NextStepIssued`,
    `MissionRunCompleted`) names the Mission's position as its `from_step`, else `stale_from_step`; an
    `expectedPreviousEventId` that is not the Mission ledger's greatest `event_id` is `stale_previous_event`. No force
    or actor is exempt; `force` and `reason` are recorded as written. `at` is never compared with a clock or with
-   another row's `at`.
+   another row's `at`. Two lines that share an `event_id` and differ fold to neither, and the state is the one the
+   work package's other rows fold to: a write to that work package is still accepted, judged against that state, and
+   the read service keeps serving the `duplicate_event_id_disagrees` anomaly (the Operator's ruling Q-30, "Accept and
+   report"; Core or an operator decides which line stands).
 8. **One append and one sync** of the new lines, each the JCS form of `{event_id, idempotency_key?, sent_at, row}`,
    then `201` with `{eventIds}`. The append is the last step. A retry that appends nothing still syncs the ledger
    before it answers, since the write that first appended the rows may have ended before its own sync.
@@ -229,13 +238,13 @@ checks only"; wayfinder ADR-0008 §3).
 | `WRITE_TOKEN_INVALID` | 401 | the bearer token (`WWW-Authenticate: Bearer`) |
 | `PROTOCOL_VERSION_UNSUPPORTED` | 400 | the protocol header (only major `2` is spoken) |
 | `REQUEST_TOO_LARGE` | 413 | a body over 1 MiB |
-| `REQUEST_MALFORMED` | 400 | a body or header not of the contract's form: not I-JSON, an undeclared member, a row with an `event_id`, a missing `Sent-At` |
+| `REQUEST_MALFORMED` | 400 | a body or header not of the contract's form: not I-JSON, an undeclared member, a row with an `event_id`, a missing `Sent-At`; or a row whose stored line its ledger's reader would not read |
 | `SERVICE_DRAINING` | 503 | after `/shutdown` or the idle timeout, and for a write or repair still waiting for the turn or the lock |
 | `TRANSITION_REJECTED` | 409 | the row does not continue the record (`reason`: `stale_from_lane`, `stale_from_step`, `stale_previous_event`) |
 | `LEDGER_UNPARSEABLE` | 409 | the ledger holds a complete line that is no stored row; fixed by hand, never by a re-read or retry |
 | `MISSION_NOT_FOUND` | 404 | a ledger of the Mission holds a row of another Mission, or a repair finds no ledger |
 | `STATUS_LOCK_HELD` | 409 | the ledger lock was not free within the 10 s budget |
-| `IDEMPOTENCY_KEY_REUSED` | 422 | the key names an earlier write whose rows are neither this request's nor their first rows |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | the key names an earlier write whose rows are neither this request's nor their first rows, or two of whose stored lines share an `event_id` and differ |
 | `SERVICE_BUSY` | 503 | the in-process turn was not free; `Retry-After: 1` |
 | `STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED` | 500 | a torn tail, or a write or sync that was rolled back |
 | `SERVICE_FAULT` | 500 | a defect of the service; nothing was acknowledged |
@@ -265,7 +274,10 @@ path:
   `event_id`: read each row's id from the acknowledgement (an operational fact's `lane_event_id` is the id the
   service answered for that transition). Send `Sent-At` with every write.
 - **Send one `Idempotency-Key` per logical write** if a lost answer may be retried, and retry with that key and the
-  same rows: the retry appends nothing, or completes a write cut short. Without a key a retry appends again.
+  same rows: the retry appends nothing, or completes a write cut short. Without a key a retry appends again, and a
+  write cut short between its rows (a unit's transition without its annotation, part of a batch) stays cut short:
+  only a keyed retry completes it. Never reuse a key for a different request: a longer one whose first rows equal
+  the stored ones is completed as a retry, which the service cannot tell apart.
 - **Name the state you move from.** A writer that decided on a stale read gets `409 TRANSITION_REJECTED` with reason
   `stale_from_lane` (or `stale_from_step` for a Mission move), and nothing is written. Re-read the record and decide
   again; never retry the same row, which is refused the same way.

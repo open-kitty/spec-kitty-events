@@ -5,6 +5,23 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### `getMission` names its 404 body and declares its 500; descriptions (#436, landing review)
+
+**Changed.** `GET /missions/{missionId}` (`getMission`) now answers its `404` with the `WorkPackageHistoryRefusal`
+body (response `MissionHistoryNotFound`, `code` `not_found`), as every other route of the Mission does, instead of the
+generic `Problem`, and declares `500` with `ReadRefusal` (response `ReadFailed`: `ledger_unreadable`,
+`mission_dir_unreadable`, `internal_error`), which it already answered undeclared. A client generated from an
+earlier contract decoded both through `default`.
+
+**Clarified.** `WorkPackageHistoryItem` and `MissionHistoryItem` now take the write contract's
+`StoredWorkPackageRow` and `StoredMissionRow` by reference (with their own title, description and examples) instead
+of copying their members: one representation of the stored row; the bundled form is unchanged. `FoldAnomalyReason`
+says that a `duplicate_event_id_disagrees` conflict is reported, not decided: writes to the work package stay
+accepted, judged against the state its other rows fold to, and the anomaly stays served (the Operator's ruling
+Q-30). The event stream states that a resume serves the lines after the resumed one in the ledger's order, which
+the service's appends keep equal to `event_id` order; over a ledger reordered by hand (unsupported) a resume can
+skip a row or serve one again. No value is accepted or refused differently.
+
 ### The read refusal bodies carry the open `ReadRefusalCode`; served counters are bounded (#436 review)
 
 **Changed.** `StreamRefusal.code`, `WorkPackageHistoryRefusal.code` and `PageCursorRefusal.code` are now the open

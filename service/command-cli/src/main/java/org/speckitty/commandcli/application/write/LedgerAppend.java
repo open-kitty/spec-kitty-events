@@ -30,7 +30,9 @@ import org.speckitty.commandcli.domain.service.IdempotencyKey;
  * <p><b>Retries (FR-037), on either ledger.</b> A keyed write is recognised from the ledger. Request equivalence compares the stored
  * rows under the key with the request's rows as JCS; service-minted members never take part. Equal: no append, the first ids. Prefix: the
  * remainder is appended once. Otherwise: 422. The stored rows under the key are read in record order ({@code event_id}); JCS-equal
- * duplicates of one are one. A request without a key is always new. The work-package ledger and the Mission's own ledger (spec-kitty-events#402)
+ * duplicates of one are one. A request without a key is always new. A key names one logical write: the prefix rule cannot tell a retry of
+ * a write cut short from a different, longer request whose first rows are the stored ones, so reusing a key for one is the client's error,
+ * and it is completed as a retry. The work-package ledger and the Mission's own ledger (spec-kitty-events#402)
  * store their rows alike, {@code {event_id, idempotency_key?, row}} (FR-006), so one rule serves both; a key is scoped to its ledger.
  */
 public final class LedgerAppend {

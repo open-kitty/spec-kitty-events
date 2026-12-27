@@ -2,10 +2,11 @@ title: TransitionUnitRequest
 description: >-
   One work package transition and, optionally, the annotation that goes with it, such as a claim (FR-038).
   Closed. The service writes the transition row, then, when annotation is present, an annotation row with the
-  transition's mission_id, wp_id, at and actor and this delta; both land in one write or neither does. A
-  claim is recorded only by the annotation: the transition carries no claim member. A retry with the same
-  Idempotency-Key and request records each row exactly once, also after a write cut short between the two
-  rows (see the IdempotencyKey parameter).
+  transition's mission_id, wp_id, at and actor and this delta, both in one append. A claim is recorded only
+  by the annotation: the transition carries no claim member. A write the service acknowledged holds both
+  rows; a write cut short between them (the service stopped before its answer) may hold the transition alone,
+  and only a retry with the same Idempotency-Key and request completes it, recording each row exactly once
+  (see the IdempotencyKey parameter). An unkeyed retry is a new write.
 type: object
 additionalProperties: false
 required:

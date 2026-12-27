@@ -53,8 +53,8 @@ public final class WriteBodies {
   }
 
   static final String NOT_I_JSON = "The body is not one I-JSON object (RFC 7493): a duplicate member name, a non-finite number, an unpaired"
-      + " surrogate, an integer beyond +/-(2^53-1) or a number JCS would write as one (magnitude above 2^53-1 and below 1e21) is"
-      + " refused.";
+      + " surrogate, an integer beyond +/-(2^53-1), a number JCS would write as one (magnitude above 2^53-1 and below 1e21) or a"
+      + " non-zero number that binary64 rounds to zero (such as 1e-400) is refused.";
   static final String NOT_OF_FORM = "The body does not validate against the contract's schema for this route (a member a closed form does not"
       + " declare, event_id and idempotency_key in a row among them, is refused).";
   static final String AT_NOT_A_DATE = "A row's at names a date or time the calendar does not have.";
@@ -92,7 +92,10 @@ public final class WriteBodies {
         .orElseGet(() -> new Parsed.Success(new WriteRequest(missionId, WriteRequest.Kind.UNIT, List.of(typedUnit(root.get())), null)));
   }
 
-  /** A {@code TransitionBatch}: up to 64 units, written together or not at all; a refused unit is named {@code #/units/<index>}. */
+  /**
+   * A {@code TransitionBatch}: up to 64 units in one append, refused as a whole (a refused unit is named {@code #/units/<index>}); a batch
+   * cut short before its answer is completed only by a keyed retry ({@link WriteRequest}).
+   */
   public Parsed parseBatch(String missionId, byte[] body) {
     Optional<JsonNode> parsed = parse(body);
     if (parsed.isEmpty()) return failure(NOT_I_JSON);
@@ -142,8 +145,9 @@ public final class WriteBodies {
   }
 
   /**
-   * The body of a Mission-level write (spec-kitty-events#402), a {@code MissionRowsRequest}: 1 to 64 {@code MissionRow}s (FR-004), written
-   * together or not at all, the context and the optional {@code expectedPreviousEventId}. A refused row is named by its JSON pointer,
+   * The body of a Mission-level write (spec-kitty-events#402), a {@code MissionRowsRequest}: 1 to 64 {@code MissionRow}s (FR-004),
+   * appended in one write and refused as a whole (a write cut short is completed only by a keyed retry), the context and the optional
+   * {@code expectedPreviousEventId}. A refused row is named by its JSON pointer,
    * {@code #/rows/<index>}; a row whose {@code event_type} is none of the Mission-level types ({@code MissionNextInvoked}, retired, FR-047;
    * {@code ProjectInitialized}, FR-045; a work-package row) says so.
    */

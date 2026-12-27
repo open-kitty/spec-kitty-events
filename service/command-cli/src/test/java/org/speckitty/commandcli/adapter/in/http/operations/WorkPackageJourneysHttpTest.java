@@ -95,6 +95,29 @@ class WorkPackageJourneysHttpTest {
     assertThat(server.post("unit", WriteRig.unit(move("planned", "claimed", "2026-11-07T10:00:00+00:00"))).status()).isEqualTo(201);
   }
 
+  /**
+   * The Operator's ruling Q-30, "Accept and report": a recorded conflict is reported, never decided by the service. Writes to the work
+   * package it touches stay accepted, judged against the state its other rows fold to, and the conflict stays in the ledger as the anomaly
+   * both services read (duplicate_event_id_disagrees), beside the rows written after it.
+   */
+  @Test
+  void aWorkPackageWithARecordedConflictStillAcceptsATransitionAndTheAnomalyStays() throws Exception {
+    String claimed = WriteRig.referencedRow(ID3, "WP01", "planned", "claimed", "2026-11-07T09:30:00+00:00", false);
+    server.seedLog(WriteRig.priorPlannedLine() + WriteRig.storedLine(claimed, "retry-1") + WriteRig.encodedRow(claimed));
+
+    assertThat(server.post("unit", WriteRig.unit(move("planned", "claimed", "2026-11-07T10:00:00+00:00"))).status()).isEqualTo(201);
+    assertThat(server.post("unit", WriteRig.unit(move("claimed", "in_progress", "2026-11-07T10:05:00+00:00"))).status()).isEqualTo(201);
+
+    var lines = new org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec().decode(Files.readAllBytes(server.log())).values();
+    var folded = (org.speckitty.missionstatus.domain.fold.LedgerFold.Read) org.speckitty.missionstatus.domain.fold.LedgerFold.workPackages(lines);
+    assertThat(folded.ledger().conflicts()).containsExactly(ID3);
+    assertThat(folded.ledger().anomalies()).anySatisfy(anomaly -> {
+      assertThat(anomaly.reason()).isEqualTo(org.speckitty.missionstatus.domain.fold.FoldAnomaly.Reason.DUPLICATE_EVENT_ID_DISAGREES);
+      assertThat(anomaly.eventId()).isEqualTo(ID3);
+    });
+    assertThat(folded.ledger().workPackages()).singleElement().satisfies(wp -> assertThat(wp.state()).isEqualTo("in_progress"));
+  }
+
   @Test
   void aKeyedUnitRetriedAfterALostResponseIsAnsweredByteForByteAndAppendsNothing() throws Exception {
     server.seedLog(WriteRig.priorPlannedLine());

@@ -1,7 +1,9 @@
 title: FoldAnomalyReason
 description: >-
   Why the fold reports a line (F2, F3, F12, F13), never refusing it. duplicate_event_id_disagrees: lines
-  share an event_id and are not JCS-equal, a conflicting identity, none of which folds (FR-016).
+  share an event_id and are not JCS-equal, a conflicting identity, none of which folds (FR-016); it is
+  reported, not decided: writes to the work package stay accepted, judged against the state its other rows
+  fold to, and the anomaly stays served until Core or an operator corrects the ledger (Q-30).
   discontinuous: a transition whose from_lane is not the state held. lane_event_id_unknown: a fact's
   lane_event_id names no transition of its work package earlier in record order (FR-011).
   taken_without_lane_event_id and refused_with_lane_event_id: a progression outcome taken without a
