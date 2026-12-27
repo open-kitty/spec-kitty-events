@@ -1,0 +1,70 @@
+# Events triage: write phase, 27 Dec 2026
+
+Op `01MAVP8P3YDBGYYFVKF81V8JAE` (planner-priti). It applies the Operator's dispositions, relayed by the Custodian
+Lab dispatcher on 27 Dec. The authority covers tracker changes only: no PRs, no merges, no releases, no
+repository settings, and no changes to in-flight work.
+
+Re-checked before writing:
+- `main` is still `c17dc18`.
+- Nothing has merged since #444 (26 Dec, 22:04Z).
+- #443 is still a draft, at `9f1eaab0`.
+
+## Applied
+
+| Item | What was done |
+|---|---|
+| A1(a) | Filed [#446](https://github.com/open-kitty/spec-kitty-events/issues/446): Bug, `priority:P0`, E5. The windows-x64 native leg of command-cli fails on `main` (3 of 1295 tests). Windows support is confirmed: ADR-0009:71 on `main`, and #443's FR-050, NFR-003 and SC-008. Release impact is confirmed: `service-release.yml:106` builds through `service.yml`. The issue also records the Operator's PR-coverage observation, with no new monitoring and no duplicate release gate. |
+| A1(b) | Filed [#447](https://github.com/open-kitty/spec-kitty-events/issues/447): Bug, `priority:P1`, E5. `tomllib` is imported at the 3.10 floor, and 18 release-gate tests fail. It is not independently release-blocking: the release workflows run Python 3.12, or `python3` on ubuntu-24.04, and `suite` is not a required check. So it stays P1. The packaging path survives the cut (#443's `service.yml:322`, FR-050). |
+| E-B | Created milestones E1 "Unified Events service implementation" (#3), E2 (#4), E3 (#5), E4 (#6), E5 (#7) and E6 (#8), with the Operator's qualified "Done when" text. Closed the legacy milestones "Live Work NOW (post-launch)" (#1) and "4.0" (#2); both were empty. |
+| E-B | Removed the native parent links #310 → #121 and #311 → #121. The issue texts are unchanged. |
+| E-C | #164: kept open and frozen. Added `status:deferred` and a "Reopen when:" line (Core or Charter takes up an action-gate extension point; the need is then re-filed there), plus a comment. |
+| E-C | #256: closed as not planned (superseded by #387), with a comment. Landed evidence: commit `5d285e09` of #387 deleted `ProtocolCorpusTest` and `ack-bytes.json`, and neither is on `main`. ADR-0011 (accepted, on `main`) says "parity assertions are not preserved". |
+| E-E | #417: added `status:deferred` and a "Reopen when:" line tied to an actual consumer need, plus a comment. No milestone. |
+| Q6 | Converted the genuine deferrals to the shared wording, each with `status:deferred`, a "Reopen when:" line and a comment. These are the issues whose own text already records a deferral: #310 and #311 (deferred under §7 from the #308 review) and #425 (deferred from #402). |
+| Q10 | Replaced `from:squad` with `follow-up` on the open issues #72, #145, #149 and #259. |
+
+## Held, and why
+
+- **#163, #166, #167 (frozen Write API epic and children).** The Events side is retired on landed evidence: #387 made the write service record-only, and ADR-0011 §3 says Core "determines legitimate progression". But each issue says it is "left open with this pointer until Core takes it up". The only evidence that Core has taken it up is #443's spec C-008, which is a draft, and this session cannot read Core (403). So, by the rule "if the rationale relies on draft #443, hold": they are held until #443 lands, or until someone with Core access confirms Core's record. #163 also has open children (#164, which is kept open, and #165, which waits for #443).
+- **#227 and #228 → Core #5528 parent links.** Removing a native parent link is a write on the parent, which is in open-kitty/spec-kitty. This session is not authorised there (repository scope, and reads return 403). It needs a Core session, or the Operator.
+- **Milestones on the other 70 open issues.** The relay approved the milestone set, but it did not say to assign each issue its proposed milestone. Types and priorities in the per-issue table were not approved either. These are held pending an explicit go-ahead. The same goes for the 22 "close now" issues of the triage that the relay did not list: #131, #157, #169, #217, #218, #243, #259, #262, #274, #277, #318, #341, #363, #368, #375, #383, #385 and #390. Several of those, #131 and #274 for example, are on the E-E hold list anyway.
+- **`domain:events` (Q5).** Not removed from its 31 open issues. Deleting the label definition (the consistency session's call) removes it everywhere in one step, with no timeline noise. Replacement proposal (Q20): none by default, because the milestones E2, E3, E5 and E6 already route the work. If routing is wanted after all, `component:read-service` and `component:write-service` (the two services) are the only values the Java-only layout seems to need. Contracts and clients are E2.
+- **Q9 obsolete process labels.** These labels have no consumer in `.github/`, `scripts/` or the `Makefile` on `main`, and the searches show these usage counts:
+  - on closed PRs only: `base:stale` (3 PRs), `ci:green` (7), `ci:red` (1);
+  - on closed issues only: `from:groom` (5), `mvp` (5), `p1:verified` (5), `p1-decision:keep` (4), `goal:live-work-now` (1);
+  - used nowhere: `hold:review`, `needs:implementer`, `ready-for-squad`, `squad:majors`, `squad:running`, `stage:merged`, `__groom_probe__`.
+  The only workflow consumers are `pr:pause-ci` and `squad:passed`/`squad:exhausted` (`ci.yml`, kept per Q11). Deleting labels is a definition change, so it is left to the consistency session.
+- **E-D and E-E.** No change, as instructed. #72 and #316 wait for #443 to land.
+
+## For Cloud Kitty (#443's owner); #443 was not edited
+
+**`Closes` (an FR in #443 removes the surface):** #43, #132, #145, #146, #264, #268, #300, #316, #320, #321, #400.
+#316 depends on the Operator's later decision ("decide after #443 lands"), so either leave it out of `Closes`, or
+confirm F7 first.
+
+**`Refs` (no WP names the residual; check at landing):**
+- #165: Retrospective rows move to the Mission route.
+- #169: native replay of `/missions/{id}` and `/work-packages/{wpId}` (WP04 T040).
+- #180: `scripts/check_version_not_amended.py` is not in FR-040.
+- #365: the dossier page and `python-package.md`.
+- #376: refusal goldens without Python class names.
+- #384: a listing golden with one unparseable ledger (FR-014).
+- #392: widening `_checks_out_core`.
+- #406: the ADR-0002 link and the `mission-dropped` nits.
+
+These are already in #443's Closes line: #436, #438, #440, and the remainders of #429 and #432.
+
+**E-D, for Cloud Kitty to decide (unchanged):**
+- #261: agent and model provenance fields.
+- #393: guard outcomes on Mission-level step rows.
+- The #429 remainder: authority on Mission-level step rows.
+- #386: a length bound and a code-point comparison rule for open state names.
+- #314: the changelog release-check in `service-release.yml`. #443 deletes `publish-release.yml`, the only workflow that runs it.
+- #151 and #403: no CI job runs `breaking_check` or `release_check`, although FR-052 relies on them.
+- #180: retire `check_version_not_amended.py` in WP05.
+
+## Evidence that bears on a disposition
+
+- **#446 may not be a product defect.** Two of its three failures could be test expectations (8.3 short paths, refusal wording). P0 stands by the Operator's ruling. The issue states this openly.
+- **#446's `MissionRowFormTest` failure involves Python package fixtures.** The fixture path is `src/spec_kitty_events/producer_contract/fixtures/...`, which #443 WP05 moves or retires. The fix may land inside #443. That is for Cloud Kitty to judge; no work package was changed.
+- No evidence was found that contradicts any approved disposition.
