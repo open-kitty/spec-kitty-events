@@ -1,6 +1,6 @@
 # The JVM side of the events domain (ADR 0003): one Gradle build at the repository root.
 #
-# What runs today: `detect`, `gradle` (./gradlew verifyAll: the services and the contracts), the guarded service jobs and the terminal `service-gate`. The services arrived with the
+# What runs today: `detect`, `gradle` (./gradlew verifyAll: the services and the contracts), `contract-tools`, the guarded service jobs and the terminal `service-gate`. The services arrived with the
 # cutover import (ADR 0002, mission WP07); `detect` reports whether service/build.gradle.kts exists,
 # and the service jobs carry `if: needs.detect.outputs.service == 'true'`, so a checkout without
 # service/ skips them with no edit to this file.
@@ -8,6 +8,9 @@
 # Jobs:
 #   detect          service/ present? does the change touch the Gradle build? and the native targets
 #   contract-bundle the contract bundle/ tree, built once by contracts/tools/bundle.py   [guarded]
+#   contract-tools  the contract tools over contracts/ and the bundles: examples, layout, structure, leaks, enum
+#                   pins, provisional elements, the CloudEvents registry, the Gradle pins, vacuum lint and every
+#                   planted negative case (landing review M4)                            [guarded]
 #   gradle          ./gradlew verifyAll (the services, the contracts with the CloudEvents registry check,
 #                   and the @jvm scenarios), the bootJars (the JVM fallback assets), the golden replay
 #                   against the read service's jar on Java 25 (#407), and the Python client
@@ -206,6 +209,65 @@ jobs:
           path: ${{ runner.temp }}/bundle-out
           if-no-files-found: error
           overwrite: true
+
+  # The contract tools (#436, landing review M4): the checks the retired package's conformance gate held over the
+  # contract tree now run here, under service-gate, on every run that builds. Each is a bare script under
+  # contracts/tools/ with exit 0 pass, 1 violation, 2 could not run, and all of them run even when one fails.
+  # lint_check.py lints the bundles the contract-bundle job wrote with vacuum, and run_negative_cases.py plants a
+  # fault for every check (the tools' own negative cases: each must fail for its reason, and its clean control
+  # pass); its jvm cases need the JDK and the pinned Gradle on PATH, its vacuum and oasdiff cases those binaries.
+  # install_tools.py installs Gradle, vacuum and oasdiff as pins.json pins them, each checked against its sha256
+  # before it is unpacked. verify_pins.py does not run: it judges core's contracts*.yml workflows and install form,
+  # which this repository does not have; the action pins are checked by tests/test_service_workflows.py.
+  contract-tools:
+    needs: [detect, contract-bundle]
+    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25.0.5"
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.13.6"
+          python-version: "3.12"
+      - name: Install the locked Python environment
+        run: uv sync --frozen --no-install-project
+      - name: Install the pinned Gradle, vacuum and oasdiff
+        run: >-
+          uv run --frozen --no-sync python contracts/tools/install_tools.py --pins contracts/tools/pins.json
+          --dest "$RUNNER_TEMP/tools" --only gradle --only vacuum --only oasdiff
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: contract-bundles
+          path: ${{ runner.temp }}/bundle-out
+      - name: Run the contract checks
+        run: |
+          set -uo pipefail
+          failed=()
+          for check in example_check layout_check structure_check leak_scan enum_pin_check provisional_check cloudevents_check; do
+            echo "::group::$check"
+            uv run --frozen --no-sync python "contracts/tools/$check.py" --root contracts || failed+=("$check")
+            echo "::endgroup::"
+          done
+          echo "::group::gradle_pin_check"
+          uv run --frozen --no-sync python contracts/tools/gradle_pin_check.py --root . || failed+=(gradle_pin_check)
+          echo "::endgroup::"
+          echo "::group::lint_check"
+          uv run --frozen --no-sync python contracts/tools/lint_check.py --bundles "$RUNNER_TEMP/bundle-out" || failed+=(lint_check)
+          echo "::endgroup::"
+          echo "::group::run_negative_cases"
+          uv run --frozen --no-sync python contracts/tools/run_negative_cases.py || failed+=(run_negative_cases)
+          echo "::endgroup::"
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::contract checks failed: ${failed[*]}"
+            exit 1
+          fi
 
   # Runs today: the root build's aggregate check. It waits for contract-bundle only so that
   # the service modules' check reads the same bundle as the native legs; on a checkout without
@@ -668,7 +730,7 @@ jobs:
         run: uv run --frozen --no-sync python contracts/tools/release_check.py --root contracts --out "$RUNNER_TEMP/release-check"
 
   service-gate:
-    needs: [detect, contract-bundle, gradle, native, native-command-cli, ledger-lock-windows]
+    needs: [detect, contract-bundle, contract-tools, gradle, native, native-command-cli, ledger-lock-windows]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
