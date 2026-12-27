@@ -29,6 +29,8 @@ plugins {
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
     alias(libs.plugins.graalvm.native)
+    // The @jvm-only scenarios of tests/scenarios/status-read/ (#436, landing review): this project's entry in tests/scenarios/jvm-runners.json.
+    id("events.scenarios")
 }
 
 // Guard: the native image needs Spring AOT. If a build change hides the GraalVM plugin from Spring Boot (see the
@@ -58,6 +60,7 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.json.schema.validator)
+    testImplementation(libs.cucumber.java)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -162,6 +165,12 @@ tasks.named<ProcessResources>("processTestResources") {
 // does not serve as its own document (spec-kitty-events#436): the JVM tests read that split module in place (LaunchContract).
 val launchContract = file(contractRoot).resolve("service-launch")
 tasks.withType<Test>().configureEach {
+    systemProperty("missionStatus.contractRoot", file(contractRoot).absolutePath)
+    inputs.dir(launchContract).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("launchContract")
+}
+
+// The read service's scenarios (tests/scenarios/status-read/, #436) start the service in process, as the JVM tests do.
+tasks.named<JavaExec>("scenarios") {
     systemProperty("missionStatus.contractRoot", file(contractRoot).absolutePath)
     inputs.dir(launchContract).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("launchContract")
 }
