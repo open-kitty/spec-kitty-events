@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.conformance.port;
 
+import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,7 +59,7 @@ public class Ac4aPortLegsTest {
   }
 
   @PortLevelTest("AC-4a/L1")
-  public void l1AnEmptyLedgerIsReadAsNoRowAtOffsetZeroWithNoDiagnostic() {
+  public void l1AnEmptyLedgerIsReadAsNoRowAtTheZeroUlidWithNoDiagnostic() {
     Fixture fixture = pair(null);
 
     MissionOverview alpha = fixture.query().missions(new PageRequest(null, null)).items().stream().filter(item -> item.missionId().value().equals(org.speckitty.missionstatus.testsupport.Rows.ALPHA_ID)).findFirst().orElseThrow();
@@ -67,7 +68,7 @@ public class Ac4aPortLegsTest {
     assertThat(alpha.transitionCount()).isZero();
     assertThat(alpha.ledger()).isEqualTo(LedgerState.READ);
     assertThat(alpha.workPackages()).isEmpty();
-    assertThat(alpha.streamCursor()).as("no row, no resume point (Q-6)").isNull();
+    assertThat(alpha.streamCursor()).as("no row: the point before every row (Q-7)").isEqualTo(EventIds.ZERO);
     assertThat(fixture.diagnostics()).as("a fresh Mission is a normal state").isEmpty();
   }
 

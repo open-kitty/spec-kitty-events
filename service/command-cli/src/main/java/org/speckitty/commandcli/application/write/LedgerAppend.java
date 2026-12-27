@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.random.RandomGenerator;
 import java.util.regex.Pattern;
 import org.speckitty.commandcli.application.write.port.RowCodec;
+import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.commandcli.domain.service.IdempotencyKey;
 
@@ -22,9 +23,9 @@ import org.speckitty.commandcli.domain.service.IdempotencyKey;
  *
  * <p><b>Minting.</b> Each id is a ULID (26 characters of Crockford's base 32: a 48-bit millisecond time, then 80 random bits) strictly
  * greater, as text and as a number, than every ULID-shaped {@code event_id} the ledger holds and than the ids minted before it in the same
- * write: the service clock's millisecond and new random bits, or the last id plus one when that would not be greater. So a ledger's ids
- * increase in append order, and ascending {@code event_id} is the record order (FR-020). The id's time part is the service's clock, never a
- * row's {@code at}.
+ * write, and than the all-zero ULID, which is never a row's (Q-7): the service clock's millisecond and new random bits, or the last id
+ * plus one when that would not be greater. So a ledger's ids increase in append order, and ascending {@code event_id} is the record order
+ * (FR-020). The id's time part is the service's clock, never a row's {@code at}.
  *
  * <p><b>Retries (FR-037), on either ledger.</b> A keyed write is recognised from the ledger. Request equivalence compares the stored
  * rows under the key with the request's rows as JCS; service-minted members never take part. Equal: no append, the first ids. Prefix: the
@@ -148,11 +149,14 @@ public final class LedgerAppend {
     return ordered;
   }
 
-  /** The id after {@code last} (null: none yet), by the rule of the class comment. */
+  /**
+   * The id after {@code last} (null: none yet), by the rule of the class comment. With none yet it is the id after the all-zero ULID
+   * ({@link EventIds#ZERO}, the event stream's point before every row, Q-7), so no id minted is ever that one: a clock at a multiple of
+   * 2^48 ms drawing 80 zero bits gets {@code ...0001}.
+   */
   String next(String last) {
     BigInteger fresh = BigInteger.valueOf(clock.millis() & 0xFFFF_FFFF_FFFFL).shiftLeft(RANDOM_BITS).or(randomBits());
-    if (last == null) return encode(fresh);
-    BigInteger after = decode(last);
+    BigInteger after = decode(last == null ? EventIds.ZERO : last);
     if (fresh.compareTo(after) > 0) return encode(fresh);
     BigInteger incremented = after.add(BigInteger.ONE);
     if (incremented.compareTo(LIMIT) >= 0) {

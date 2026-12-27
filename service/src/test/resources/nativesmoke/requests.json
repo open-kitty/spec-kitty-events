@@ -1,7 +1,7 @@
 {
   "stages": {
     "base": {
-      "requestCountFloor": 24
+      "requestCountFloor": 26
     },
     "hostOrigin": {
       "requestCountFloor": 12
@@ -433,6 +433,36 @@
           "expectedContentType": "application/json",
           "headers": {
             "Origin": "http://127.0.0.1:<port>"
+          }
+        }
+      ]
+    },
+    {
+      "stage": "base",
+      "tree": "stream-start/empty-ledger",
+      "requests": [
+        {
+          "id": "empty-ledger-mission",
+          "method": "GET",
+          "path": "/api/v1/missions/01K00000000000000000000020",
+          "expectedStatus": 200,
+          "expectedGolden": "tree:/missions/01K00000000000000000000020",
+          "expectedContentType": "application/json"
+        },
+        {
+          "id": "stream-from-zero-ulid",
+          "method": "GET",
+          "path": "/api/v1/events?missionId=01K00000000000000000000020&streamCursor=00000000000000000000000000",
+          "expectedStatus": 200,
+          "expectedGolden": "smoke:stream-from-zero-ulid.frame",
+          "expectedContentType": "text/event-stream",
+          "headers": {
+            "Accept": "text/event-stream"
+          },
+          "stream": {
+            "file": "kitty-events/01K00000000000000000000020/status.events.jsonl",
+            "append": "{\"event_id\":\"01K00000000000000000000023\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-09-01T10:20:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/fixture/mission-type/\",\"lifecycle_id\":\"fixture-lanes\",\"revision\":\"sha256:0f1e\"},\"force\":false,\"from_lane\":\"planned\",\"kind\":\"transition\",\"mission_id\":\"01K00000000000000000000020\",\"to_lane\":\"claimed\",\"wp_id\":\"WP01\"},\"sent_at\":\"2026-09-01T10:00:01+00:00\"}\n",
+            "expectedEventId": "01K00000000000000000000023"
           }
         }
       ]

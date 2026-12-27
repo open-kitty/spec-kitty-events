@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -75,14 +76,14 @@ class MissionStatusQueryServiceTest {
   }
 
   @Test
-  void aMissionWithoutALedgerHasNoRowAtOffsetZero() {
+  void aMissionWithoutALedgerHasNoRowAndServesTheZeroUlidAsItsStreamCursor() {
     Fx fx = new Fx(threeMissions());
 
     MissionOverview gamma = fx.service.missions(new PageRequest(null, null)).items().stream().filter(item -> org.speckitty.missionstatus.testsupport.Rows.nameOf(item.missionId().value()).equals("gamma")).findFirst().orElseThrow();
 
     assertThat(gamma.workPackages()).isEmpty();
     assertThat(gamma.ledger()).isEqualTo(LedgerState.READ);
-    assertThat(gamma.streamCursor()).as("no row, no point to resume from (Q-6)").isNull();
+    assertThat(gamma.streamCursor()).as("no row: the point before every row (Q-7)").isEqualTo(EventIds.ZERO);
     assertThat(gamma.transitionCount()).isZero();
     assertThat(fx.handles.diagnostics()).isEmpty();
   }

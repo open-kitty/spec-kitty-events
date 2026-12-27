@@ -24,6 +24,7 @@ import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.model.MissionId;
+import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
 import org.speckitty.missionstatus.testsupport.InMemoryMissionEventSource.Op;
 import org.speckitty.missionstatus.testsupport.Rows;
@@ -195,6 +196,61 @@ class SubscribeConnectTest {
     fx.source.replaceLedger("alpha", rewritten.getBytes(StandardCharsets.UTF_8));
     assertThat(StreamFx.eventIds(fx.service.changesSince(Directories.scope(ALPHA), Optional.of(Rows.id(3))).changes())).containsExactly(Rows.id(4));
     assertThat(reads).as("the kept position, then the scan from the start").containsExactly(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3).offset(), 0L);
+  }
+
+  // ---- Q-7, the all-zero ULID: the point before every row ------------------------------------------------------------------
+
+  @Test
+  void anEmptyLedgersOverviewServesTheZeroUlidAndAResumeFromItDeliversTheRowsAppendedLater() throws Exception {
+    // a Mission with no ledger file and one with an empty ledger alike: both are read ledgers with no row
+    Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, null), Fx.mission("beta", Rows.BETA_ID, StreamFx.CREATED, "")));
+    assertThat(fx.service.mission(Rows.ALPHA_ID).streamCursor()).isEqualTo(EventIds.ZERO);
+    assertThat(fx.service.mission(Rows.BETA_ID).streamCursor()).isEqualTo(EventIds.ZERO);
+
+    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(EventIds.ZERO))) {
+      StreamFx.assertIdle(subscription);
+      fx.source.appendLedger("alpha", Rows.status(Rows.id(1), Fx.T0, "WP01", "planned", "claimed"));
+      fx.executor.tick();
+      assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(subscription)))).containsExactly(Rows.id(1));
+    }
+    assertThat(fx.handles.diagnostics()).isEmpty();
+  }
+
+  @Test
+  void aRowAppendedBetweenReadingAnEmptyOverviewAndConnectingIsDeliveredOnce() throws Exception {
+    // the gap Q-7 closes: the overview is read, a row lands, then the client connects with the overview's streamCursor
+    Fx fx = new Fx(FixtureSpec.of(Fx.mission("alpha", Rows.ALPHA_ID, StreamFx.CREATED, null)));
+    String cursor = fx.service.mission(Rows.ALPHA_ID).streamCursor();
+    fx.source.appendLedger("alpha", Rows.status(Rows.id(1), Fx.T0, "WP01", "planned", "claimed"));
+
+    try (Subscription resumed = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(cursor));
+        Subscription live = fx.service.subscribe(Directories.scope(ALPHA), Optional.empty())) {
+      assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(resumed)))).as("the catch-up delivers the row").containsExactly(Rows.id(1));
+      StreamFx.assertIdle(live);
+      fx.executor.tick();
+      StreamFx.assertIdle(resumed);
+
+      fx.source.appendLedger("alpha", Rows.status(Rows.id(2), Fx.T1, "WP01", "claimed", "in_progress"));
+      fx.executor.tick();
+      assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(resumed)))).as("then live, nothing twice").containsExactly(Rows.id(2));
+    }
+  }
+
+  @Test
+  void theZeroUlidOnALedgerWithRowsReplaysEveryRowFromTheStartAndIsNoReset() throws Exception {
+    // "after nothing" whatever the ledger holds: every row, in ledger order, and never log-truncated
+    Fx fx = new Fx(StreamFx.twoMissions());
+
+    try (Subscription subscription = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(EventIds.ZERO))) {
+      List<StreamSignal> signals = StreamFx.drain(subscription);
+      assertThat(signals).noneMatch(StreamSignal.Truncated.class::isInstance);
+      assertThat(StreamFx.eventIds(StreamFx.changes(signals))).containsExactly(Rows.id(1), Rows.id(2), Rows.id(3));
+    }
+    ChangeBatch batch = fx.service.changesSince(Directories.scope(ALPHA), Optional.of(EventIds.ZERO));
+    assertThat(batch.reset()).isFalse();
+    assertThat(StreamFx.eventIds(batch.changes())).containsExactly(Rows.id(1), Rows.id(2), Rows.id(3));
+    assertThat(batch.cursor()).isEqualTo(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3));
+    assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
   // ---- AC-3g and AC-3i, the port leg ----------------------------------------------------------------------------------------

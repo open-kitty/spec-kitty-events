@@ -51,7 +51,11 @@ get:
     overview, as streamCursor, or let the browser send it as Last-Event-ID. The stream first
     delivers the rows appended after the line holding that event_id (after the last such line when
     JCS-equal duplicates share it), then goes on live. The service mints each event_id above the
-    ledger's greatest, so the append order is the event_id order. A cursor is refused before any
+    ledger's greatest, so the append order is the event_id order. The all-zero ULID
+    00000000000000000000000000 is the point before every row (Q-7): the overview of a ledger with no
+    row serves it as its streamCursor, the service never mints it, and a resume from it delivers every
+    row of the ledger from the start, whether or not the ledger holds rows by then, and is never
+    answered with log-truncated. A cursor is refused before any
     event is sent, with status 400, when it is no event_id (invalid_stream_cursor) or comes
     without missionId (cursor_without_mission). An event_id the ledger does not hold is not
     refused: the stream opens, sends a log-truncated event whose reason is unknown_event_id, and
@@ -63,8 +67,9 @@ get:
 
     Consumer actions. On log-truncated, discard the stored cursor of that Mission, read the
     Mission's overview again, and resume from the streamCursor of that overview; the cursor inside the
-    event is only the reset one, null. An overview whose streamCursor is null (a ledger with no row)
-    gives no point to resume from: connect without a cursor, which is live from that moment. The data
+    event is only the reset one, null. An overview of a ledger with no row serves the all-zero ULID:
+    resume from it, so a row appended between reading the overview and connecting is delivered. A
+    connection without a cursor is live from that moment and misses such a row. The data
     schemas are closed, and a generated client refuses a member they do not declare (FR-039).
 
     Provisional. These parts are provisional: the framing of the stream and which events carry an

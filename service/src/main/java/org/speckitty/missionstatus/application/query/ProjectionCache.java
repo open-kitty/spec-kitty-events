@@ -15,6 +15,7 @@ import org.speckitty.missionstatus.domain.fold.LedgerLine;
 import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState;
+import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
@@ -40,9 +41,15 @@ final class ProjectionCache {
       }
     }
 
-    /** The {@code event_id} of the last stored line: the overview's {@code streamCursor}; null when the ledger holds none or was not read. */
+    /**
+     * The overview's {@code streamCursor}: the {@code event_id} of the last stored line, the all-zero ULID when the read ledger holds none
+     * (Q-7: a resume from it delivers every row from the start), null when the ledger was not read.
+     */
     String lastEventId() {
-      return last == null ? null : last.eventId();
+      if (fold == null) {
+        return null;
+      }
+      return last == null ? EventIds.ZERO : last.eventId();
     }
   }
 

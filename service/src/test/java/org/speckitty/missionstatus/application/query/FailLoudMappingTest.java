@@ -1,5 +1,6 @@
 package org.speckitty.missionstatus.application.query;
 
+import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -69,7 +70,7 @@ class FailLoudMappingTest {
   // ---- L1 and L2 -------------------------------------------------------------------------------------------------------------
 
   @Test
-  void l1AnAbsentLedgerIsReadAsOneWithNoRowAtOffsetZeroWithNoDiagnostic() {
+  void l1AnAbsentLedgerIsReadAsOneWithNoRowAtTheZeroUlidWithNoDiagnostic() {
     Fx fx = new Fx(twoMissions(null));
 
     MissionOverview alpha = find(fx, "alpha");
@@ -77,7 +78,7 @@ class FailLoudMappingTest {
     assertThat(alpha.wpTotal()).isZero();
     assertThat(alpha.workPackages()).isEmpty();
     assertThat(alpha.ledger()).isEqualTo(LedgerState.READ);
-    assertThat(alpha.streamCursor()).as("no row, no resume point (Q-6)").isNull();
+    assertThat(alpha.streamCursor()).as("no row: the point before every row (Q-7)").isEqualTo(EventIds.ZERO);
     assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
