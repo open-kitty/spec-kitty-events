@@ -2,7 +2,7 @@
 title: Running the Mission Status Read API
 description: 'How to run the Mission Status Read API from a service-v* release or from source: verify the download, start it, configure it, and which routes it serves.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -15,13 +15,15 @@ related:
 > **Where the service lives.** The service lives in this repository under `service/`,
 > imported with its history from core's `services/mission-status-api/` at `512567eee71e31bb39f580c4f7acf8b865e9d1b2`
 > ([ADR-0002](../adr/0002-events-domain-owns-its-services.md)). The native binaries and the
-> jar are built, attested and published by `service-release.yml` on `service-v*` tags;
-> the current pre-release is `service-v0.1.0-rc.3`. Every property and route below is quoted from the
+> jar are built, attested and published by `service-release.yml` on a release tag. Every property and
+> route below is quoted from the
 > service here ([README](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md),
 > [`application.properties`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/src/main/resources/application.properties)).
 
-The Mission Status Read API reads the Missions of one project directory and serves their
-status over HTTP. It is read-only and loopback-only. What it is and why it is shaped this way
+The Mission Status Read API reads the Mission ledgers the write service keeps and serves what they record over
+HTTP: the stored lines, in `event_id` order, and the factual projections folded from them. It is read-only and
+loopback-only. It serves the ledgers unredacted, as they were written: **do not publish event ledgers**, or what
+the service serves from them. What it is and why it is shaped this way
 is in [the read-write split](../architecture/services/read-write-split.md); this page is how
 to run it.
 
@@ -129,7 +131,7 @@ export CONTRACT_BUNDLE_SHA256="$(sha256sum "$CONTRACT_BUNDLE" | cut -d' ' -f1)"
 `-PcontractBundle=<file> -PcontractBundleSha256=<digest>` work instead of the two variables.
 Without either, `bundleContract` fails and names what is missing, and so does every task
 that depends on it (`verifyAll` included). Without `--module`, `bundle.py` writes every
-module (`bundle/mission-status`, `bundle/mission-write`); the service reads only
+module (`bundle/mission-status`, `bundle/mission-write`, `bundle/service-launch`); the service serves
 `mission-status`. Run the Gradle tests under a UTF-8 locale (`LC_ALL=C.UTF-8`).
 
 ## Configuration
@@ -180,15 +182,22 @@ a running service serves it at `/api/v1/openapi.yaml`, and the
 
 | Route | What it returns |
 |---|---|
-| `GET /api/v1/missions` | A page of Mission overviews, one per ledger of the storage, newest `missionId` first: `missionId` and `mid8`, `ledger`, the latest recorded state of each work package with its definition, `stateCounts`, `transitionCount`, `lastTransitionEventId` and the stream cursor (the all-zero ULID when the log holds no row, null when it was not read). `pageSize` defaults to 50 and is clamped to 1–200; a `pageCursor` the service did not issue is `400 invalid_page_cursor`. |
-| `GET /api/v1/missions/{missionId}` | The overview of one Mission, its item of the listing. |
-| `GET /api/v1/missions/{missionId}/work-packages/{wpId}` | The latest recorded state of one work package, its entry in the overview; `422 EVENTS_12_LOG` or `500` when the log was not read. |
-| `GET /api/v1/missions/{missionId}/history` | The Mission-level rows of the log as recorded (envelope and retrospective rows), in log order. |
-| `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history` | The lane rows (with their `evidence`, `reviewRef`, `reviewResult` and `executionMode` as written, #411) and operational facts of one work package in record order, with the anomalies the record reports; `404 not_found` when the Mission or the work package has none. |
-| `GET /api/v1/events` | The change stream (`text/event-stream`): every row in log order as `transition`, `operational-fact`, `annotation` and `mission-event`, plus `log-truncated` and `mission-dropped`, with a `: heartbeat` comment while idle. Scope it with `missionId`; resume with an `event_id` as `streamCursor` or `Last-Event-ID` (Q-6), such as the overview's `streamCursor`: for a ledger with no row that is the all-zero ULID, from which the stream delivers every row from the start (Q-7). |
+| `GET /api/v1/missions` | A page of Mission overviews, one per Mission folder of the storage, newest `missionId` first, each without its work packages (`workPackages: null`): `missionId` and `mid8`, `ledger` (`read`, `unreadable` or `unparseable`), `stateCounts`, `wpTotal`, `transitionCount`, `lastTransition`, `streamCursor` (the all-zero ULID when the ledger holds no row, null when it was not read), `conflicts`, and the Mission's own ledger state and position (`missionLedger`, `missionPosition`, `missionPositionConflicts`). An unparseable ledger is listed as such, with a count of the lines no row could be read from (`unparseableLines`), and the other Missions are served. `pageSize` defaults to 50 and is clamped to 1–200; a `pageCursor` the service did not issue is `400 invalid_page_cursor`. |
+| `GET /api/v1/missions/{missionId}` | The overview of one Mission, with its work packages. |
+| `GET /api/v1/missions/{missionId}/work-packages/{wpId}` | The state of one work package (`WorkPackageState`): the state it holds, its last transition, force count, recorded review result, claim slots, subtasks, review, fact and anomaly counts and `conflicts`. |
+| `GET /api/v1/missions/{missionId}/history` | The Mission's own ledger, as stored lines in record order (`order=asc` or `desc`, a repeatable `eventType`), paged by `after` and `limit`. |
+| `GET /api/v1/missions/{missionId}/work-packages/history` | The work-package ledger's stored lines for every work package, or those named by a repeatable `wpId`, in record order, with the page's anomalies, paged by `after` and `limit`. |
+| `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history` | The same for one work package. |
+| `GET /api/v1/events` | The change stream (`text/event-stream`): one `row` event per appended line, plus `log-truncated` and `mission-dropped`, with a `: heartbeat` comment while idle. Scope it with `missionId`; resume with an `event_id` as `streamCursor` or `Last-Event-ID` (Q-6), such as the overview's `streamCursor`: for a ledger with no row that is the all-zero ULID, from which the stream delivers every row from the start (Q-7). |
 | `GET /api/v1/openapi.yaml` | The contract document the service was built with. |
-| `GET /api/v1/handshake`, `GET /api/v1/health` | What the service is (`protocolVersions`, `serviceVersion`, `instanceId`, `repositoryId`) and whether it is `ready` or `draining`, as the write service answers them. |
+| `GET /api/v1/handshake`, `GET /api/v1/health` | What the service is (`protocolVersions`, `serviceVersion`, `instanceId`, `repositoryId`) and whether it is `ready` or `draining`, as the write service answers them (`service-launch`). |
 | `POST /api/v1/shutdown` | Drain and exit (`202`); the endpoint file is removed. |
+
+A history item is the stored line itself, `{event_id, idempotency_key?, sent_at, row}`, typed by the
+`mission-write` row schemas. Lines that share an `event_id` and are equal as JCS are served as one record; lines
+that share one and differ are served as none, reported as a `duplicate_event_id_disagrees` anomaly naming the
+`event_id`, and mark the projection they touch (`conflicts`). The history cursor (`next`, passed back as `after`)
+is the last served record's `event_id`; no line position is served anywhere.
 
 A Mission is found by its id alone: its ledger is `<storage>/<missionId>/status.events.jsonl`, in the
 write service's storage ([ADR-0010](../adr/0010-events-services-keep-ledgers-in-their-own-storage.md),
@@ -228,16 +237,16 @@ Every request passes the Host and Origin guard first: `Host` must be `127.0.0.1:
 `localhost:<port>`, an `Origin` must name the same, and `Sec-Fetch-Site: cross-site` is
 refused, all with `403 request_refused`. It must then carry `Authorization: Bearer <token>` with the
 token of the endpoint file, or it is answered `401 token_invalid`. The service never answers a fault as a healthy
-success; the service README lists each fault (L1 to L11) with its status and diagnostic code, and
-the exact paths each read opens (the read allowlist). The service reads Events 13 logs only: a
-log holding a lane row without a `definition` was written for Events 12 and is refused with
-`422 EVENTS_12_LOG` on the history routes and the scoped stream (the overview lists the Mission
-with `ledger: events_12`); read such a log with a spec-kitty-events 12.x release.
+success; the service README lists each fault with its status and diagnostic code, and the exact paths each read
+opens (the read allowlist). The service reads Events 13 ledgers only: a line written for Events 12, or a flat line
+of an earlier 13.0.0 snapshot, is no stored row, so its ledger is unparseable (`409 ledger_unparseable` on a
+work-package route, `ledger: unparseable` in the listing). Read such a ledger with a spec-kitty-events 12.x
+release.
 
 ## Who runs it
 
 - **Core's launcher.** From Events 13.0.0 Core reads Mission status through this service and starts it
-  beside the write service, with the launcher contract above (#434). It is not in the package's wheel.
+  beside the write service, with the launcher contract above (#434).
 - **External UIs.** The dashboard in `spec-kitty-mission-ui` and Kitty Desktop start and read it. Since #434 they
   must start it with the launcher's command line and read its endpoint file for the port and the token; a UI
   that still passes the removed `mission-status.*` keys or calls without the token breaks (not verified in
@@ -245,6 +254,6 @@ with `ledger: events_12`); read such a log with a spec-kitty-events 12.x release
 - **Core CI only.** Core pins a `service-v*` release by tag and sha256 for its own CI
   ([ADR-0002](../adr/0002-events-domain-owns-its-services.md), decision 3); see
   [service protocol and releases](./service-protocol-and-releases.md).
-- **This repository's CI.** `service.yml` builds it, replays the golden requests against the
-  native binary on three targets (linux-x64, linux-arm64, windows-x64), and, nightly, compares it with core's Python reducer over
-  core's corpus.
+- **This repository's CI.** `service.yml` builds it, serves the golden ledgers over HTTP, and replays the golden
+  requests against the native binary on three targets (linux-x64, linux-arm64, windows-x64). Nothing compares it
+  with Core's Python any more (#389, #436).

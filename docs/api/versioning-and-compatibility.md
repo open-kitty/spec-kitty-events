@@ -1,8 +1,8 @@
 ---
 title: Versioning & compatibility
-description: The one lockstep version of the contracts, what makes a change major versus additive, the artifacts a major bump must ship, and the two validity domains.
+description: The one lockstep version of the contracts, what makes a change major, what a generated client tolerates, and the artifacts a breaking change must ship.
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: API
 kind: Reference
 related:
@@ -13,7 +13,7 @@ related:
 
 > **This page summarises. The governing contract is**
 > [`contracts/versioning-and-compatibility.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/versioning-and-compatibility.md),
-> and the public policy plus the single declaration of the current package version is
+> and every break of a release, with its reason, is in
 > [`COMPATIBILITY.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/COMPATIBILITY.md).
 
 ## One version: full lockstep
@@ -21,51 +21,55 @@ related:
 Every contract module under `contracts/` carries exactly the release version as its `info.version`
 (`13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then `13.0.0`); there is no per-module version
 (Operator ruling "Full lockstep", #436). The generated Python clients carry the same version in its
-PEP 440 form. `breaking_check.py` and `release_check.py` refuse a module on another version.
+PEP 440 form, and the services that serve the contracts move with them. `breaking_check.py` and
+`release_check.py` refuse a module on another version (`VERSION_NOT_LOCKSTEP`).
 
-**Adds only in a major.** The generated clients refuse an unknown member of a closed response form,
-so a member added to a served closed form is a breaking change and waits for a major release, unless
-it goes into a declared open object. The rule assumes Core installs the clients and the services at
-the same version.
+## What a generated client tolerates
 
-For the current release number, read `COMPATIBILITY.md`'s single declaration rather than any
-figure restated elsewhere.
+The clients are strict, deliberately (FR-039):
+
+- **A closed form** (every object not marked open): an unknown member is refused, not dropped.
+- **A closed enum and a discriminator** (`kind`, `event_type`, `fact_type`): an unknown value is refused. A new row
+  type is a new variant, never an open value.
+- **An open enum** (`x-enum-open`: `WriteRefusalCode`, `WriteRefusalReason`, `ReadRefusalCode`,
+  `FoldAnomalyReason`): an unknown value is kept, as an `UNKNOWN` member holding the raw value. Route it to generic
+  handling.
+- **An open object** (`x-open: writer-vocabulary`: `policy_metadata`, `evidence`, `review_result`, `review`,
+  `cleared_merge`, `significance_score`, the items of `actual_participants`, `policy_source`): unknown members are
+  kept.
+
+## Adds only in a major
+
+Because the clients refuse an unknown member of a closed form, **a member added to a served closed form is a
+breaking change and waits for a major release**, unless it goes into a declared open object. By the same client
+behaviour, a value added to a closed enum breaks older clients too. The rule assumes Core installs the clients and
+the services at the same version; a `>=13,<14` pin does not by itself make an older client safe against a newer
+service's additions.
 
 ## Major versus additive
 
-A change is **major** if it flips the accept/reject boundary for any role — producer or
-consumer:
+A change is **major** if it changes behaviour for any role, writer or reader, of any module:
 
-- widening or narrowing the [lane vocabulary](/api/lane-vocabulary/);
-- changing a typed payload's required fields, or renaming a field;
-- adding to the forbidden-key set, or widening where it is enforced;
-- any change that makes a previously-accepted envelope rejected, or a previously-rejected one
-  accepted (`11.0.0` made `lamport_clock` optional and reshaped the glossary payloads);
-- removing a public export (`11.0.0` removed `LOCAL_ONLY_EVENT_TYPES`).
+- a request form that refuses what it accepted, or accepts what it refused (a required member, a renamed member, a
+  narrowed pattern or bound, a closed enum, a new row variant);
+- a served form that a client of the previous release would refuse or misread;
+- a stored form that changes, since ledgers written under the previous release must still be read;
+- a change to the CloudEvents convention (a type removed or renamed, an entry naming another stored form).
 
-Adding a **new** event type with its own payload model is **additive** (a minor bump): the
-new family is a new capability while every existing contract keeps its boundary. `6.1.0`
-added `MissionReopened` and `FollowUpRecorded` this way. A minor version does not make an
-unknown event safe for every consumer — producers must capability-gate emission until each
-intended consumer can validate the new type.
+Within a major, what may be added is what no client of that major refuses: a member of a declared open object, a
+value of an open enum, a new optional request parameter.
 
-## Artifacts a major bump must ship
+## Artifacts a breaking change must ship
 
-a `docs/changelog/unreleased/` fragment (`section: Breaking`, one line per change plus its consequence;
-the release folds it into `CHANGELOG.md`, see ADR 0005), `COMPATIBILITY.md`
-(the version line plus the migration per role, and an old-to-new field map for any renamed
-field), `pyproject.toml`, `__version__`, the README masthead and pip lines and `uv.lock`,
-every regenerated `*.schema.json`, and conformance fixtures covering the new accept/reject
-boundary. Forbidden: bumping without a changelog entry, editing `[Unreleased]` by hand, changing models without
-regenerating schemas, documenting a breaking change as additive, or weakening the
-local-CLI compatibility wording.
+A changelog fragment under `docs/changelog/unreleased-service/` naming the change and its consequence (the release
+folds it into the changelog, ADR 0005); a section in `COMPATIBILITY.md` explaining the change and what each affected
+role does; each changed module's `CHANGELOG.md` under the release version; and examples covering the new
+accept/refuse boundary. Forbidden: changing a released module without a new release version, editing
+`[Unreleased]` by hand, documenting a breaking change as additive, and a second, hand-copied definition of a row.
 
-## Two validity domains
+## Earlier releases
 
-A row acceptable in one domain is not necessarily acceptable in the other:
-
-- **Local-CLI compatibility** — the CLI reads historical `status.events.jsonl` rows off disk
-  permissively, so users never lose their own history. Not weakened by any package bump.
-- **Canonical validity** — a writer appends only canonical envelopes
-  ([the ledger write contract](/api/ledger-write-contract/)); raw historical rows are not
-  rewritten, so a consumer reading locally must not assume its rows have been canonicalized.
+Up to 12.x the Python package carried its own version, the envelope's `schema_version` (`3.0.0`) and rules for
+regenerated schemas, a closed lane vocabulary, a forbidden-key set and two validity domains for local and canonical
+rows. All of that retired with the package in 13.0.0; a ledger written for Events 12 is read with a 12.x release of
+the package.

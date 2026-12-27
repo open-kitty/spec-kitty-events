@@ -1,72 +1,67 @@
 ---
 title: Service APIs
-description: 'The mission-status read service and mission-write write service: what they are, the service-v* release line they ship on, and their (unreleased) OpenAPI reference pages.'
+description: 'The write service and the read service, their three contract modules (mission-write, mission-status, service-launch) and their unreleased OpenAPI reference pages.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: API
 kind: Hub
 related:
   - guides/running-the-service
   - guides/service-protocol-and-releases
+  - guides/python-client
 ---
 
 # Service APIs
 
-`spec-kitty-events` releases on two lines: the Python contract package (`v*`) and the
-events-domain Java services (`service-v*`, ADR-0002). This page introduces the two service
-APIs that the `service-v*` line ships; everything else in this section is the Python
-package's contract surface.
+Events is two services and the three OpenAPI contracts they implement. Every release carries the services, the
+contract bundles and a generated Python client per contract, all at one version
+([versioning & compatibility](/api/versioning-and-compatibility/)).
 
 ## The two services
 
-- The **read service**, `mission-status-api` (contract module `mission-status`), is the
-  loopback, read-only status service: it reads a project's missions and serves their
-  status over HTTP.
-- The **write service**, `command-cli` (contract module `mission-write`), is the loopback
-  write service the CLI drives. It keeps each Mission's `status.events.jsonl` in its own storage
-  (`<storage>/<mission_id>/`, by default `<root>/kitty-events`), mints every row's `event_id`, and
-  appends and syncs under the ledger's own lock; it commits nothing
-  ([ADR-0010](/adr/0010-events-services-keep-ledgers-in-their-own-storage/), #418).
+- The **write service**, `command-cli` (contract `mission-write`), validates each request against the contract,
+  mints every row's `event_id`, and appends the rows as JCS lines to the Mission's ledgers in its own storage
+  (`<storage>/<mission_id>/`, by default `<root>/kitty-events`), under each ledger's own lock and with a sync; it
+  commits nothing ([ADR-0010](/adr/0010-events-services-keep-ledgers-in-their-own-storage/)). It records any row
+  that continues the record and decides nothing else.
+- The **read service**, `mission-status-api` (contract `mission-status`), reads those ledgers and serves the stored
+  lines in `event_id` order and the factual projections folded from them; it never writes.
 
-Both live under [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service)
-and ship on the `service-v*` line, versioned and released apart from the Python package
-([ADR-0003](../adr/0003-gradle-build-and-service-release-line.md) owns the Gradle build and
-the release line; the contract bundles ride on every `service-v*` tag as release assets).
+Both live under [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service), bind `127.0.0.1`
+only, and take a bearer token on every route. The ledgers they write and serve are unredacted: **do not publish
+event ledgers**.
 
 ## Running them
 
-Core's launcher starts both services, with one launcher contract
+Core's launcher starts both services with one launcher contract
 ([`service-launch`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md),
-#434, #436): the handshake, health and shutdown routes and the endpoint file both services share.
-See [Running the Mission Status Read API](/guides/running-the-service/) for run-from-release
-and run-from-source recipes for the read service; [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
-gives its command line.
+#434, #436): one command line, the endpoint file, and the handshake, health and shutdown routes both services serve.
+See [Running the Mission Status Read API](/guides/running-the-service/) for the read service, and
+[`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md)
+for the write service.
 
 ## Contracts
 
-Each service's contract is normative in the repository:
+- [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write) —
+  the write routes and every row form, request and stored.
+- [`contracts/mission-status`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-status) —
+  the read routes, the history items and the projections.
+- [`contracts/service-launch`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/service-launch) —
+  the handshake, health and shutdown, the endpoint file and `LAUNCHER.md`, shared by both services.
 
-- [`contracts/mission-status`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-status) — the read service's OpenAPI contract.
-- [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write) — the write service's OpenAPI contract.
-- [`contracts/service-launch`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/service-launch) — the launch routes, the endpoint file and `LAUNCHER.md`, shared by both services (#436).
-
-`contracts/tools/bundle.py` resolves each module to a single self-contained OpenAPI file;
-the docs site publishes those files byte-for-byte (CI compares digests), so the reference
-pages always match the resolver output.
+`contracts/tools/bundle.py` resolves each module to a single self-contained OpenAPI file; the docs site publishes
+those files byte for byte (CI compares digests), so the reference pages always match the resolver output.
 
 ## API reference
 
-- [mission-status API reference](/reference/api/mission-status/) — the read contract, from
-  the bundle, with the raw `openapi.yaml` and its sha256 available for download.
-  **The contract is wider than the service today:** a single Mission and a Work Package are
-  in the contract but answer `404` (#385). The routes
-  the service serves are listed in [Routes](/guides/running-the-service/#routes).
-- [mission-write API reference](/reference/api/mission-write/) — the same for the write service.
-- [service-launch API reference](/reference/api/service-launch/) — the handshake, health and shutdown
-  both services serve (#436).
+- [mission-write API reference](/reference/api/mission-write/) — the write contract, from the bundle, with the raw
+  `openapi.yaml` and its sha256 available for download.
+- [mission-status API reference](/reference/api/mission-status/) — the read contract. The service serves every route
+  of it ([Routes](/guides/running-the-service/#routes)).
+- [service-launch API reference](/reference/api/service-launch/) — the handshake, health and shutdown both services
+  serve.
 
-**The references are unreleased** until the first final `service-v*` tag exists: no tag means
-no released contract for a consumer to pin. The flip rule (#194): when the first final
-`service-v*` tag is cut, set `released: true` for every spec in `site/astro.config.mjs`
-in the release pull request. The same rule is recorded in
+**The references are unreleased** until the first final release tag exists: no tag means no released contract
+for a consumer to pin. The flip rule (#194): when the first final release is cut, set `released: true` for every spec
+in `site/astro.config.mjs` in the release pull request. The same rule is recorded in
 [Service protocol and releases](/guides/service-protocol-and-releases/).
