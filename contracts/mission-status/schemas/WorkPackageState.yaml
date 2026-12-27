@@ -23,57 +23,33 @@ required:
   - conflicts
 properties:
   wpId:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/WpId.yaml
     description: The work package, as its rows write it.
   state:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - string
       - 'null'
     description: The to_lane of the last applied transition, an open state name as written; null when none applied.
   lastTransition:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: LastTransition.yaml
     description: The last applied transition in record order; null when none applied.
   forceCount:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: integer
     minimum: 0
     description: The number of applied transitions with force true (F5).
   reviewResult:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: RecordedReviewResult.yaml
     description: The recorded review result (F6); null when none.
   slots:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: WorkPackageSlots.yaml
     description: The claim and binding slots (F7).
   subtasks:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: object
     description: The subtasks by id, the latest status in record order of each (F8).
     additionalProperties:
       type: string
       minLength: 1
   review:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - object
       - 'null'
@@ -83,29 +59,17 @@ properties:
       writer-vocabulary): it holds the writer's own vocabulary, which Events does not interpret; every
       member is served as written.
   factCount:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: integer
     minimum: 0
     description: The number of the work package's operational facts that fold (F11).
   anomalyCount:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: integer
     minimum: 0
     description: The number of anomalies about the work package's lines.
   conflicts:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: array
     description: The event_ids of the conflicting identities among the work package's lines, ascending (FR-016); empty when none.
     items:
       $ref: ../../mission-write/schemas/EventId.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'
 examples:
   - $ref: ../examples/WorkPackageState.claimed.yaml

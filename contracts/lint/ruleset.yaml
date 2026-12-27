@@ -80,35 +80,6 @@ rules:
             - required: [enum]
               maxProperties: 1
 
-  # x-source or x-derived on the properties of every titled schema (a resource schema); the shared vocabulary
-  # (Problem, PageInfo, PageCursor) is cross-module and exempt.
-  resource-property-cited:
-    description: Every property of a resource schema carries x-source or x-derived.
-    severity: error
-    given: $..[?(@.title && @.properties)]
-    then:
-      function: schema
-      functionOptions:
-        forceValidationOnCurrentNode: true
-        schema:
-          if:
-            properties:
-              title:
-                enum: [Problem, PageInfo, PageCursor]
-          then: {}
-          else:
-            properties:
-              properties:
-                type: object
-                additionalProperties:
-                  anyOf:
-                    - required: ["x-source"]
-                    - required: ["x-derived"]
-                    - required: [const]
-                      maxProperties: 1
-                    - required: [enum]
-                      maxProperties: 1
-
   # no property carries a name that exposes a local path (any spelling, case, underscore or hyphen ignored).
   # record_path is not matched (#436): it is a member of Core's Retrospective rows, recorded as Core sends them
   # (FR-027), as contracts/tools/leak_patterns.py states.

@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: RetrospectiveSkipped
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -43,9 +40,6 @@ properties:
         description: Why the retrospective was skipped, in the writer's words.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       skip_reason_source:
         description: Where the skip came from.
         type: string
@@ -53,40 +47,22 @@ properties:
         - cli_flag
         - config_flag
         - ci_environment
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       policy_source:
         description: 'Where the retrospective policy came from, in Core''s vocabulary. Open (x-open writer-vocabulary): it
           holds the writer''s own vocabulary, which Events does not interpret; every member is stored and served as sent.'
         type: object
         x-open: writer-vocabulary
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       bypassed_provenance_kind:
         description: 'The provenance the skip bypassed: the strict runtime gate.'
         type: string
         const: runtime_strict_gate
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       would_have_attempted:
         description: Whether a retrospective would otherwise have been attempted.
         type: boolean
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor:
         $ref: RetrospectiveActor.yaml
         description: Who made the row.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/RetrospectiveSkippedRow.row.yaml
 x-invalid-examples:
 - $ref: ../examples/RetrospectiveSkippedRow.invalid-lamport.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

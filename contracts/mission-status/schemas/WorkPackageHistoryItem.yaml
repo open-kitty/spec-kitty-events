@@ -16,32 +16,17 @@ required:
   - row
 properties:
   event_id:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/EventId.yaml
     description: The id the service minted for the row.
   idempotency_key:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/IdempotencyKeyText.yaml
     description: The Idempotency-Key of the write that appended the row; absent when the write sent none.
   sent_at:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/Instant.yaml
     description: The Sent-At of the write that appended the row, the writer's claim of when it sent it (Q-5), as sent.
   row:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/WorkPackageRow.yaml
     description: The row as the writer sent it.
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'
 examples:
   - $ref: ../examples/WorkPackageHistoryItem.transition.yaml
 x-invalid-examples:

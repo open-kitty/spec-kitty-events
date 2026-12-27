@@ -6,6 +6,14 @@ version is the `info.version` of `openapi.yaml`, the release version (full locks
 
 ## 13.0.0-SNAPSHOT
 
+### Source citations removed (#436, Q-24)
+
+No schema, property or parameter carries `x-source` any more, and the lint rule that required a citation on every
+property of a resource schema is gone: the citations pointed at Python sources that retired with the package, or at
+a Mission's scratch file, and the contract is itself the authority over the wire (ADR-0011). `x-derived` stays only
+where it states a rule the description does not, its inputs naming a contract property or the Java class that
+carries the rule. No validation changes; only `x-` annotations are removed.
+
 ### `LAUNCHER.md` follows the Events 13 wire (#436 WP06)
 
 Documentation only; no schema changes. The sections on Missions in progress, Missions in flight and retries no

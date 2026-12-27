@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: DecisionInputRequested
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -42,47 +39,29 @@ properties:
         description: Run identifier
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       decision_id:
         description: Unique decision identifier
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       step_id:
         description: Step requiring the decision
         type: string
         minLength: 1
         pattern: ^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       question:
         description: Question posed to the decision maker
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       options:
         description: Suggested answer options
         type: array
         items:
           type: string
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       input_key:
         description: Input key for input-keyed decisions
         type:
         - string
         - 'null'
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor:
         $ref: RunActor.yaml
         description: Actor who requested the decision
@@ -92,16 +71,7 @@ properties:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/DecisionInputRequestedRow.row.yaml
 x-invalid-examples:
 - $ref: ../examples/DecisionInputRequestedRow.invalid-row-version.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

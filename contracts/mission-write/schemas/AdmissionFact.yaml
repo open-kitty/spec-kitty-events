@@ -13,25 +13,16 @@ properties:
     type: string
     const: admission
     description: The fact type; it selects this payload.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   decision:
     type: string
     enum:
       - admit
       - exclude
     description: Whether the content was admitted or excluded. Closed.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   content_revision:
     type: string
     minLength: 1
     description: The revision of the content decided on (a commit, a document version).
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   basis:
     title: AdmissionBasis
     type: object
@@ -43,23 +34,11 @@ properties:
         type: string
         minLength: 1
         description: The kind of basis, Core's opaque name.
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: 'rows.#436'
       ref:
         type: string
         minLength: 1
         description: A reference to the basis. Optional.
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: 'rows.#436'
     description: What the decision rests on.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   lane_event_id:
     $ref: EventId.yaml
     description: The event_id of the transition the fact belongs to. Optional.
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

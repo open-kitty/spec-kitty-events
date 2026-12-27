@@ -1717,46 +1717,6 @@
       }
     },
     {
-      "id": "lint-resource-property-cited",
-      "tool": "lint_check.py",
-      "tags": [
-        "vacuum"
-      ],
-      "plant": {
-        "args": [
-          "--file",
-          "contracts/tools/fixtures/vacuum/resource-property-cited.yaml"
-        ],
-        "code": ": resource-property-cited: "
-      },
-      "control": {
-        "args": [
-          "--file",
-          "contracts/tools/fixtures/vacuum/clean.yaml"
-        ]
-      }
-    },
-    {
-      "id": "lint-resource-property-cited-enum-without-citation",
-      "tool": "lint_check.py",
-      "tags": [
-        "vacuum"
-      ],
-      "plant": {
-        "args": [
-          "--file",
-          "contracts/tools/fixtures/vacuum/resource-property-cited-enum-without-citation.yaml"
-        ],
-        "code": ": resource-property-cited: "
-      },
-      "control": {
-        "args": [
-          "--file",
-          "contracts/tools/fixtures/vacuum/clean.yaml"
-        ]
-      }
-    },
-    {
       "id": "lint-response-schema-closed",
       "tool": "lint_check.py",
       "tags": [

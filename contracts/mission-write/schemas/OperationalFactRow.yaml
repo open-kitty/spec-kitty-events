@@ -16,9 +16,6 @@ properties:
     type: string
     const: operational_fact
     description: The row kind.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -40,6 +37,3 @@ examples:
 x-invalid-examples:
   - $ref: ../examples/OperationalFactRow.invalid-event-id.yaml
   - $ref: ../examples/OperationalFactRow.invalid-payload-type.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

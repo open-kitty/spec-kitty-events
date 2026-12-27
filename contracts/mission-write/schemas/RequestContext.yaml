@@ -17,6 +17,3 @@ properties:
     type: string
     minLength: 1
     description: The actor of the write, as the rows carry it.
-    x-source:
-      path: src/specify_cli/status/models.py
-      symbol: StatusEvent.actor

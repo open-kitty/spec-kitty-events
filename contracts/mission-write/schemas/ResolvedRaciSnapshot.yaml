@@ -14,9 +14,6 @@ properties:
   step_id:
     type: string
     description: The step the binding is for.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   responsible:
     $ref: RaciRoleBinding.yaml
     description: Who is responsible.
@@ -28,42 +25,24 @@ properties:
     items:
       $ref: RaciRoleBinding.yaml
     description: Who is consulted.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   informed:
     type: array
     items:
       $ref: RaciRoleBinding.yaml
     description: Who is informed.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   source:
     type: string
     enum:
       - inferred
       - explicit
     description: Whether the binding was inferred or set explicitly. Closed.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   inferred_rule:
     type:
       - string
       - 'null'
     description: The rule an inferred binding came from, or null.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   override_reason:
     type:
       - string
       - 'null'
     description: Why an explicit binding overrides the inferred one, or null.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

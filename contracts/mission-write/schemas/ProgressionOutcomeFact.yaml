@@ -14,16 +14,10 @@ properties:
     type: string
     const: progression_outcome
     description: The fact type; it selects this payload.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   occurrence:
     type: string
     minLength: 1
     description: The occurrence attempted, Core's opaque name.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   from_state:
     $ref: StateName.yaml
     description: The state progressed from, an open state name. Optional.
@@ -42,43 +36,25 @@ properties:
         type: string
         minLength: 1
         description: The event of the transition.
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: 'rows.#436'
     description: The transition attempted.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   result:
     type: string
     enum:
       - taken
       - refused
     description: Whether the progression was taken or refused. Closed.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   reason:
     type: string
     minLength: 1
     description: Why, in the writer's words. Optional.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   guard_outcomes:
     type: array
     items:
       $ref: GuardOutcome.yaml
     description: The outcome of each guard evaluated. Optional.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   lane_event_id:
     $ref: EventId.yaml
     description: The event_id of the transition the progression took. Optional.
   definition:
     $ref: DefinitionReference.yaml
     description: The definition the progression was evaluated under; required on this fact (FR-032).
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

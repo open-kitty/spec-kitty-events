@@ -44,7 +44,7 @@ README_HEADINGS: tuple[str, ...] = (
     "Relative $ref rules",
     "_shared admission",
     "Module version and the /api/v1 prefix",
-    "x-source, x-derived and x-provisional",
+    "x-derived and x-provisional",
     "Lane terminology",
     "Workflow phase and glossary phase",
     "Topology enum",

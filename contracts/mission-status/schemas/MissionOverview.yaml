@@ -28,67 +28,40 @@ required:
   - missionLedgerUnparseableLines
 properties:
   missionId:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: MissionId.yaml
     description: The Mission, the id its ledgers are kept under in the service's storage, which every row names in its mission_id.
   mid8:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: string
     pattern: '^[0-9A-HJKMNP-TV-Z]{8}(?![\s\S])'
     description: The first eight characters of missionId.
   ledger:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: LedgerState.yaml
     description: Whether the work-package ledger was read.
   stateCounts:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: StateCounts.yaml
     description: The number of work packages holding each state (F14); null when the ledger was not read.
   wpTotal:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - integer
       - 'null'
     minimum: 0
     description: The number of work packages the ledger holds a line of; null when the ledger was not read.
   transitionCount:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - integer
       - 'null'
     minimum: 0
     description: The number of distinct transition event_ids of the ledger, applied or not; annotations and facts are not counted. Null when not read.
   lastTransition:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: LastTransition.yaml
     description: The applied transition latest in record order; null when none applied or the ledger was not read.
   streamCursor:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: StreamCursor.yaml
     description: >-
       The event_id of the last line of the work-package ledger, the point a client resumes the event stream
       from (Q-6); the all-zero ULID 00000000000000000000000000 when the ledger holds no row, from which a
       resume delivers every row (Q-7); null when the ledger was not read.
   conflicts:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - array
       - 'null'
@@ -96,9 +69,6 @@ properties:
     items:
       $ref: ../../mission-write/schemas/EventId.yaml
   workPackages:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - array
       - 'null'
@@ -111,15 +81,9 @@ properties:
     $ref: MissionLedgerState.yaml
     description: Whether the Mission's own ledger was read.
   missionPosition:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: MissionPosition.yaml
     description: The position the Mission's own ledger records; null when none, or when it was not read.
   missionPositionConflicts:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - array
       - 'null'
@@ -127,9 +91,6 @@ properties:
     items:
       $ref: ../../mission-write/schemas/EventId.yaml
   unparseableLines:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - integer
       - 'null'
@@ -139,9 +100,6 @@ properties:
       How many unparseable lines the work-package ledger holds (F0) when ledger is unparseable; null
       otherwise. A read reports their count and never their position (Q-4).
   missionLedgerUnparseableLines:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type:
       - integer
       - 'null'
@@ -150,9 +108,6 @@ properties:
     description: >-
       How many unparseable lines the Mission's own ledger holds (F0) when missionLedger is unparseable;
       null otherwise (Q-4).
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'
 examples:
   - $ref: ../examples/MissionOverview.populated.yaml
   - $ref: ../examples/MissionOverview.empty.yaml

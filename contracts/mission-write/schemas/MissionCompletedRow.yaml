@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: MissionCompleted
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -40,23 +37,14 @@ properties:
         description: Mission type
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       final_phase:
         description: Last phase before completion
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor:
         description: Actor who completed the mission
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       agent:
         description: >-
           The harness that ran the operation (for example codex or claude), as it reports itself, beside actor
@@ -67,9 +55,6 @@ properties:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       model:
         description: >-
           The model behind the harness, as the harness reports it, beside actor (#261). Optional: absent or null
@@ -79,25 +64,13 @@ properties:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       mission_slug:
         description: Canonical mission slug (display/back-compat; mission_id is the identity)
         type:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/MissionCompletedRow.row.yaml
 x-invalid-examples:
 - $ref: ../examples/MissionCompletedRow.invalid-aggregate-id.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

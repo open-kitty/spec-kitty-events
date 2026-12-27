@@ -32,17 +32,11 @@ properties:
       position, content_mismatch when the last line the reader consumed is no longer there as it
       was (the ledger was rewritten), unknown_event_id when a resume names an event_id the ledger
       does not hold. Exactly these three values exist.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   streamCursor:
     type: 'null'
     description: >-
       The reset cursor: null, no position to resume from. The consumer resumes from the
       streamCursor of the Mission's overview.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
 examples:
   - $ref: ../examples/LogTruncatedEvent.size-shrink.yaml
   - $ref: ../examples/LogTruncatedEvent.unknown-event-id.yaml

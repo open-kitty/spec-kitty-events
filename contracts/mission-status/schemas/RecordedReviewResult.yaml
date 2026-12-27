@@ -13,26 +13,14 @@ required:
   - at
 properties:
   value:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     type: object
     x-open: writer-vocabulary
     description: >-
       The review_result as written. Open (x-open writer-vocabulary): it holds the writer's own vocabulary,
       which Events does not interpret; every member is served as written.
   eventId:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/EventId.yaml
     description: The event_id of the transition that carried it.
   at:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/Instant.yaml
     description: That transition's at.
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

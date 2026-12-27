@@ -14,6 +14,3 @@ type:
   - string
   - 'null'
 pattern: '^[0-7][0-9A-HJKMNP-TV-Z]{25}(?![\s\S])'
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

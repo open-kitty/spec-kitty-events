@@ -17,14 +17,11 @@ properties:
     x-derived:
       rule: Minted by the service under the ledger lock, greater than every event_id the ledger held before it.
       inputs:
-        - row
+        - path: service/command-cli/src/main/java/org/speckitty/commandcli/application/write/LedgerAppend.java
+          symbol: LedgerAppend
   idempotency_key:
     $ref: IdempotencyKeyText.yaml
     description: The Idempotency-Key of the write that appended the row; absent when the write sent none.
-    x-derived:
-      rule: The Idempotency-Key header of the write that appended the row, as sent.
-      inputs:
-        - row
   sent_at:
     $ref: Instant.yaml
     description: >-
@@ -32,10 +29,6 @@ properties:
       stored as sent. It is not the occurrence time (at) and not the receipt order (event_id); the service never
       compares it with its clock or with at, no projection reads it, and a retry's equivalence ignores it (the
       lines a retry finds stored keep the first attempt's sent_at).
-    x-derived:
-      rule: The Sent-At header of the write that appended the row, as sent.
-      inputs:
-        - row
   row:
     $ref: MissionRow.yaml
     description: The row as the writer sent it.
@@ -46,6 +39,3 @@ examples:
 x-invalid-examples:
   - $ref: ../examples/StoredMissionRow.invalid-flat.yaml
   - $ref: ../examples/StoredMissionRow.invalid-unknown-member.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

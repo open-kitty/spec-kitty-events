@@ -7,6 +7,3 @@ oneOf:
   - $ref: TransitionRow.yaml
   - $ref: AnnotationRow.yaml
   - $ref: OperationalFactRow.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'
