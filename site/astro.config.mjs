@@ -55,5 +55,21 @@ export default defineConfig({
       // scripts/schema_pages.py generates opt out with `editUrl: false`.
       editLink: { baseUrl: 'https://github.com/open-kitty/spec-kitty-events/edit/main/site/' },
     },
+    // Page comments (toolkit 0.10.0, ADR-0094): a giscus thread after each published page,
+    // stored in the Discussions of open-kitty/open-kitty.github.io, the org hub every Open Kitty
+    // site shares. Each site keeps the default `specific` mapping and prefixes its terms with its
+    // own repository name; giscus loads only when the reader presses "Load comments".
+    feedback: {
+      comments: {
+        provider: 'giscus',
+        giscus: {
+          repo: 'open-kitty/open-kitty.github.io',
+          repoId: 'R_kgDOWYIjyQ',
+          category: 'Page comments',
+          categoryId: 'DIC_kwDOWYIjyc4DOf2R',
+          termPrefix: 'spec-kitty-events:',
+        },
+      },
+    },
   }),
 });
