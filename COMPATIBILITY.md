@@ -133,6 +133,13 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   form is an integer literal beyond the I-JSON range, which the reader refuses, so accepting it would store a line
   that made every later read and write of the Mission's ledger answer `409`; the reader stays strict I-JSON
   (Operator ruling Q-23, "Refuse at write"; ADR-0012 D-1).
+- **A number too small to keep its value is refused at write.** A non-zero number such as `1e-400`, which binary64
+  would store as `0`, is `400 REQUEST_MALFORMED`; a zero in any spelling is accepted. *Why:* the stored line must
+  hold the value that was sent (landing review of #443).
+- **The generated clients are closed on the stored-row forms and refuse a forbidden `null`.** `StoredWorkPackageRow`
+  and `StoredMissionRow` refuse an unknown member like every other closed form, and `from_dict` refuses an explicit
+  `null` for an optional member that is not nullable (for example `idempotency_key` or `authority`) instead of
+  dropping it. *Why:* FR-039; a client that kept or dropped such values would not round-trip the stored line.
 - **An `event_id` is a ULID within 128 bits.** `event_id`, `expectedPreviousEventId`, the stream cursor and the
   CloudEvents `id` take the form `^[0-7][0-9A-HJKMNP-TV-Z]{25}$`; a cursor above it is `400 invalid_stream_cursor`,
   and a stored line whose id is above it is unparseable (`409`). *Why:* the service mints ids above the ledger's
