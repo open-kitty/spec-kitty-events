@@ -9,10 +9,13 @@ Two checks, both driven through the ``gh`` CLI with the caller's ``GH_TOKEN``:
    Bypass lists (``bypass_actors``) are never recorded or compared (D6): a
    read-only token cannot see them, so comparing them would make the audit
    depend on the token's privileges.
-2. Release provenance: every ``service-v*`` release must be authored by
+2. Release provenance: every release of the release line must be authored by
    ``github-actions[bot]`` and every non-checksum asset must carry a build
    attestation signed by the ``service-release.yml`` workflow on the release
-   tag. A prerelease (tag version with a ``-`` suffix) reports its faults as
+   tag. The line is the one ``v*`` line from 13.0.0 on (#436 WP07) and the ended
+   ``service-v*`` line before it; the ``v1`` to ``v12`` releases of the retired
+   Python package were published by another workflow and are not audited. A
+   prerelease (tag version with a ``-`` suffix) reports its faults as
    warnings instead of failures (D8); infrastructure faults are never
    downgraded.
 
@@ -39,7 +42,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, NamedTuple, Sequence
 
-SERVICE_TAG = re.compile(r"^service-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
+# The release line's tags: v<semver> from the first major of the one line, and the ended service-v* line.
+RELEASE_TAG = re.compile(r"^(?:service-)?v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
+FIRST_RELEASE_MAJOR = 13
+_V_MAJOR = re.compile(r"^v([0-9]+)")
 BOT = "github-actions[bot]"
 ENVIRONMENT = "service-release"
 SIGNER_WORKFLOW = ".github/workflows/service-release.yml"
@@ -231,19 +237,29 @@ def _is_checksum(name: str) -> bool:
     return name == "SHA256SUMS" or name.endswith(".sha256")
 
 
+def _of_the_line(tag: str) -> bool:
+    """Whether ``tag`` names a release of the line: ``service-v*``, or ``v<major>...`` with a major of 13 or more.
+
+    A ``v`` tag of a lower major (the retired package's) or one that does not start ``v<digits>`` is not of the line.
+    """
+    if tag.startswith("service-v"):
+        return True
+    major = _V_MAJOR.match(tag)
+    return major is not None and int(major.group(1)) >= FIRST_RELEASE_MAJOR
+
+
 def audit_releases(releases: list[dict[str, Any]], verify: AssetVerifier) -> list[Finding]:
-    """Check release authorship and per-asset attestation for service-v* tags."""
+    """Check release authorship and per-asset attestation for the release line's tags (v13+ and service-v*)."""
     findings: list[Finding] = []
     for release in sorted(releases, key=lambda r: str(r.get("tag_name", ""))):
         tag = str(release.get("tag_name", ""))
-        if not tag.startswith("service-v"):
+        if not _of_the_line(tag):
             continue
-        if not SERVICE_TAG.fullmatch(tag):
-            findings.append(
-                Finding(FAILURE, "release", tag, "service-v* tag outside the release line")
-            )
+        line_tag = RELEASE_TAG.fullmatch(tag)
+        if line_tag is None:
+            findings.append(Finding(FAILURE, "release", tag, "tag outside the release line"))
             continue
-        severity = WARNING if "-" in tag[len("service-v") :] else FAILURE
+        severity = WARNING if line_tag.group(1) else FAILURE
 
         def fault(subject: str, message: str, _severity: str = severity) -> None:
             findings.append(Finding(_severity, "release", subject, message))

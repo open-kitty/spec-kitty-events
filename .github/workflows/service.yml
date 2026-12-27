@@ -16,6 +16,8 @@
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
 #                   launcher-contract smoke on the same three targets                    [guarded]
 #   ledger-lock-windows  LedgerLockProcessTest on Windows: the ledger lock across two processes  [guarded]
+#   contract-compatibility  on a pull request that touches contracts/: breaking_check.py against the latest v13+ tag
+#                   and release_check.py (#151, the runner part); advisory, not needed by service-gate
 #   service-gate    terminal: fails when any needed job failed; skipped counts as success
 #
 # Retired (#436, the Operator's ruling "Retire it"; wayfinder 612f2bf): `lock-interop` (Java vs core's
@@ -39,8 +41,8 @@
 # expected to run on macOS with Java 25, but this pipeline no longer qualifies them there. The read
 # service's jar replay that jar-journey ran moved to the Linux `gradle` job.
 #
-# service-release.yml calls this workflow (workflow_call) with `release-version`, so the natives and
-# the jar carry the real version; otherwise they are 0.0.0-dev+<sha7>.
+# service-release.yml calls this workflow (workflow_call) with `release-version`, the <ver> of a v<ver> tag of the
+# one release line, so the natives and the jars carry the real version; otherwise they are 0.0.0-dev+<sha7>.
 name: service
 
 on:
@@ -72,7 +74,7 @@ on:
   workflow_call:
     inputs:
       release-version:
-        description: "The <ver> of a service-v<ver> tag; names the natives and the jar. Empty: 0.0.0-dev+<sha7>."
+        description: "The <ver> of a v<ver> release tag; names the natives and the jars. Empty: 0.0.0-dev+<sha7>."
         required: false
         type: string
         default: ""
@@ -101,6 +103,8 @@ jobs:
       # the change touches the Gradle build (the push paths). A PR labelled pr:pause-ci builds
       # nothing.
       run: ${{ steps.changes.outputs.run }}
+      # 'true' when a pull request touches contracts/ (contract-compatibility runs); 'false' otherwise.
+      contracts: ${{ steps.changes.outputs.contracts }}
       # The native and native-command-cli matrix (JSON), from the "Choose the native targets" step.
       native-targets: ${{ steps.targets.outputs.native-targets }}
     steps:
@@ -155,19 +159,22 @@ jobs:
           PATTERN='^(service/|contracts/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|scripts/release/python-client-wheel\.py$|scripts/ci/python-client/|tests/scenarios/|scripts/ci/scenario_contract\.py$|\.github/workflows/service\.yml$)'
           case "$EVENT" in
             pull_request) base="$PR_BASE"; fetch_base="$PR_BASE"; head="$PR_HEAD" ;;
-            *) echo "run=true" >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
+            *) echo "run=true" >> "$GITHUB_OUTPUT"; echo "contracts=false" >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
           esac
           if [ "$EVENT" = pull_request ] && [ "$PAUSED" = true ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"; echo "pr:pause-ci: nothing builds"; exit 0
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "contracts=false" >> "$GITHUB_OUTPUT"; echo "pr:pause-ci: nothing builds"; exit 0
           fi
           if ! git fetch -q --no-tags --depth=1 origin "$fetch_base" "$head"; then
             echo "::warning::could not fetch $base and $head; every job runs"
-            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "contracts=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          contracts=false
           if ! changed="$(git diff --no-renames --name-only "$base" "$head")"; then
-            echo "::warning::could not diff $base..$head; every job runs"; run=true
+            echo "::warning::could not diff $base..$head; every job runs"; run=true; contracts=true
           elif grep -qE "$PATTERN" <<<"$changed"; then run=true; else run=false; fi
+          if grep -q '^contracts/' <<<"${changed:-}"; then contracts=true; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "contracts=$contracts" >> "$GITHUB_OUTPUT"
           echo "$EVENT $base..$head touches the Gradle build: $run" >> "$GITHUB_STEP_SUMMARY"
   # The contract document is built once, outside the checkout, so every leg serves the same bytes.
   # bundle.py without --module writes every module (bundle/mission-status, bundle/mission-write, bundle/service-launch).
@@ -627,6 +634,38 @@ jobs:
             service/event-log/build/test-results
           if-no-files-found: warn
           overwrite: true
+
+  # #151 (the runner part; the Operator's ruling Q-12 of 27 December 2026): on a pull request that touches contracts/,
+  # breaking_check.py compares every module with the same module at the latest v13+ release tag reachable from the
+  # change (before the first such tag it reports the initial line, NO_BASELINE_INITIAL_VERSION) and prints every
+  # finding (#403); release_check.py dry-runs the release of the modules' version (one version in every module, its
+  # CHANGELOG heading, a bundle that builds and checksums). Advisory: service-gate does not need it, so it adds no
+  # required check (no new required check without the Operator's word).
+  contract-compatibility:
+    needs: detect
+    if: github.event_name == 'pull_request' && needs.detect.outputs.contracts == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Full history and the tags: the baseline is a v* tag reachable from the change, and a shallow clone is refused.
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.13.6"
+          python-version: "3.12"
+      - name: Install the locked Python environment
+        run: uv sync --frozen --no-install-project
+      # oasdiff as pins.json pins it, checked against its sha256 before it is unpacked; added to GITHUB_PATH.
+      - name: Install oasdiff
+        run: uv run --frozen --no-sync python contracts/tools/install_tools.py --pins contracts/tools/pins.json --dest "$RUNNER_TEMP/tools" --only oasdiff
+      - name: Compare each contract module with the latest release
+        run: uv run --frozen --no-sync python contracts/tools/breaking_check.py --root contracts
+      - name: Dry-run the release of the contract modules
+        if: ${{ !cancelled() }}
+        run: uv run --frozen --no-sync python contracts/tools/release_check.py --root contracts --out "$RUNNER_TEMP/release-check"
 
   service-gate:
     needs: [detect, contract-bundle, gradle, native, native-command-cli, ledger-lock-windows]

@@ -1,7 +1,7 @@
-"""Static checks of the service CI and the service-v* release line (ADR 0003, mission WP04).
+"""Static checks of the service CI and the one v* release line (ADR 0003 and its amendment of 2026-12-27; #436 WP07).
 
 The asset contract is the table in ADR 0003 (its durable home); the assets script must produce
-exactly that set, deterministically.
+exactly that set, deterministically. Only service-release.yml runs on v* tags.
 """
 
 from __future__ import annotations
@@ -126,17 +126,37 @@ def test_only_the_publish_job_can_write() -> None:
 
 
 def test_publish_runs_in_the_protected_release_environment() -> None:
-    # #152: the environment carries the required reviewers and the service-v* tag policy, so the
+    # #152: the environment carries the required reviewers and the v* tag policy, so the
     # write token is only issued after a reviewer approves the run.
     jobs = _load(RELEASE)["jobs"]
     assert jobs["publish"]["environment"] == "service-release"
     assert all("environment" not in job for name, job in jobs.items() if name != "publish")
 
 
-def test_release_triggers_only_on_service_tags() -> None:
+def test_only_the_release_workflow_owns_v_tags() -> None:
+    # One release line (#436 WP07, FR-050): service-release.yml alone runs on a tag push, on v*. The package's
+    # publish-release.yml is gone, and no workflow runs on service-v* any more.
     on = _on(_load(RELEASE))
     assert set(on) == {"push", "workflow_dispatch"}
-    assert on["push"] == {"tags": ["service-v*"]}
+    assert on["push"] == {"tags": ["v*"]}
+    assert not (WORKFLOWS / "publish-release.yml").exists()
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        if path == RELEASE:
+            continue
+        push = _on(_load(path)).get("push") or {}
+        assert not (isinstance(push, dict) and push.get("tags")), f"{path.name} runs on a tag push"
+    # GitHub's glob: v* takes every release tag of the line, and the ended service-v* tags no longer match.
+    assert fnmatch.fnmatchcase("v13.0.0-rc.1", "v*") and not fnmatch.fnmatchcase(
+        "service-v0.1.0-rc.5", "v*"
+    )
+
+
+def test_the_release_takes_its_version_from_the_tag_alone() -> None:
+    # One version source (#436 WP07): the tag's version, which every contract module's info.version must equal
+    # (release_check.py --release-version); no version is read from pyproject.toml.
+    text = RELEASE.read_text(encoding="utf-8")
+    assert "pyproject.toml" not in text and "package-version" not in text
+    assert '--release-version "$VER"' in text
 
 
 def test_service_jobs_are_guarded_by_detect() -> None:
@@ -321,7 +341,8 @@ def test_gate_needs_every_job_and_tolerates_skips() -> None:
     jobs = _load(SERVICE)["jobs"]
     gate = jobs["service-gate"]
     assert gate["if"] == "always()"
-    assert set(gate["needs"]) == set(jobs) - {"service-gate"}
+    # contract-compatibility is advisory (#151): no new required check without the Operator's word.
+    assert set(gate["needs"]) == set(jobs) - {"service-gate", "contract-compatibility"}
     script = gate["steps"][0]["run"]
     assert "success|skipped" in script
 
@@ -427,7 +448,7 @@ def test_release_calls_the_service_build_with_the_version() -> None:
     assert jobs["build"]["with"] == {"release-version": "${{ needs.gate.outputs.ver }}"}
     assert "workflow_call" in _on(_load(SERVICE))
     gate = "\n".join(s.get("run", "") for s in jobs["gate"]["steps"])
-    assert "service-v* releases need the events-domain service tree" in gate
+    assert "v* releases need the events-domain service tree" in gate
     assert 'git merge-base --is-ancestor "$GITHUB_SHA" origin/main' in gate
 
 
@@ -507,19 +528,7 @@ def _fake_tree(base: Path, ver: str) -> tuple[Path, Path, Path]:
     (tools / "enum_pins.json").write_text("{}\n")
     (tools / "fixtures").mkdir()
     (tools / "fixtures" / "not-shipped.json").write_text("{}\n")
-    svc = repo / "service"
-    files = {
-        "src/test/resources/conformance/case-a/golden/project.json": "{}",
-        "src/test/resources/conformance/case-a/kitty-specs/m/meta.json": "{}",
-        "src/test/resources/artifact-conformance/cases.json": "[]",
-        "src/test/resources/artifact-conformance/golden.json": "[]",
-        "src/test/resources/nativesmoke/requests.json": "[]",
-        "src/main/resources/leak-patterns.json": "[]",
-        "event-log/src/test/resources/torn-tail/repair-cases.json": "[]",
-    }
-    for rel, text in files.items():
-        (svc / rel).parent.mkdir(parents=True, exist_ok=True)
-        (svc / rel).write_text(text + "\n")
+    (repo / "service").mkdir()
     bundle_out = base / "bundle-out"
     for module in MODULES:
         (bundle_out / "bundle" / module).mkdir(parents=True)
@@ -556,11 +565,11 @@ def _run(repo: Path, bundle_out: Path, natives: Path, tag: str, out: Path) -> di
 def test_script_builds_exactly_the_contract_set_deterministically(tmp_path: Path) -> None:
     ver = "0.1.0-rc.1"
     repo, bundle_out, natives = _fake_tree(tmp_path, ver)
-    first = _run(repo, bundle_out, natives, f"service-v{ver}", tmp_path / "out1")
+    first = _run(repo, bundle_out, natives, f"v{ver}", tmp_path / "out1")
     # Touch every input: the mtimes must not reach the tarballs.
     for path in [*repo.rglob("*"), *bundle_out.rglob("*")]:
         os.utime(path, (1, 1))
-    second = _run(repo, bundle_out, natives, f"service-v{ver}", tmp_path / "out2")
+    second = _run(repo, bundle_out, natives, f"v{ver}", tmp_path / "out2")
     assert set(first) == _expected_files(ver, FAKE_PEP440)
     assert first == second
     sums = (tmp_path / "out1" / "SHA256SUMS").read_text().splitlines()
@@ -578,8 +587,8 @@ def test_script_builds_exactly_the_contract_set_deterministically(tmp_path: Path
 
 
 @needs_tools
-@pytest.mark.parametrize("tag", ["v1.0.0", "service-v1.0", "service-v1.0.0+build", "service-v1"])
-def test_script_refuses_a_tag_outside_the_service_line(tmp_path: Path, tag: str) -> None:
+@pytest.mark.parametrize("tag", ["service-v1.0.0", "v1.0", "v1.0.0+build", "v1", "1.0.0"])
+def test_script_refuses_a_tag_outside_the_release_line(tmp_path: Path, tag: str) -> None:
     repo, bundle_out, natives = _fake_tree(tmp_path, "1.0.0")
     with pytest.raises(subprocess.CalledProcessError):
         _run(repo, bundle_out, natives, tag, tmp_path / "out")
@@ -590,7 +599,7 @@ def test_script_refuses_a_missing_native(tmp_path: Path) -> None:
     repo, bundle_out, natives = _fake_tree(tmp_path, "1.0.0")
     (natives / "mission-status-api-1.0.0-linux-arm64").unlink()
     with pytest.raises(subprocess.CalledProcessError):
-        _run(repo, bundle_out, natives, "service-v1.0.0", tmp_path / "out")
+        _run(repo, bundle_out, natives, "v1.0.0", tmp_path / "out")
 
 
 @needs_tools
@@ -602,13 +611,13 @@ def test_script_refuses_a_missing_write_service_asset(tmp_path: Path, missing: s
     repo, bundle_out, natives = _fake_tree(tmp_path, "1.0.0")
     (natives / missing).unlink()
     with pytest.raises(subprocess.CalledProcessError):
-        _run(repo, bundle_out, natives, "service-v1.0.0", tmp_path / "out")
+        _run(repo, bundle_out, natives, "v1.0.0", tmp_path / "out")
 
 
 def _run_refused(
     repo: Path, bundle_out: Path, natives: Path, out: Path
 ) -> subprocess.CompletedProcess[str]:
-    """The assets script on service-v1.0.0, expected to refuse: its result, with nothing shipped."""
+    """The assets script on v1.0.0, expected to refuse: its result, with nothing shipped."""
     env = {
         **os.environ,
         "REPO_ROOT": str(repo),
@@ -616,7 +625,7 @@ def _run_refused(
         "SOURCE_DATE_EPOCH": "1761696000",
     }
     done = subprocess.run(
-        [str(SCRIPT), "service-v1.0.0", str(out), str(natives)],
+        [str(SCRIPT), "v1.0.0", str(out), str(natives)],
         env=env,
         capture_output=True,
         text=True,
@@ -652,7 +661,7 @@ def test_a_release_refuses_a_snapshot_contract_before_building(tmp_path: Path) -
     env = {**os.environ, "REPO_ROOT": str(repo), "BUNDLE_OUT": str(bundle_out)}
     out = tmp_path / "out"
     done = subprocess.run(
-        [str(SCRIPT), "service-v1.0.0", str(out), str(natives)],
+        [str(SCRIPT), "v1.0.0", str(out), str(natives)],
         env=env,
         capture_output=True,
         text=True,
@@ -802,3 +811,97 @@ def test_gradle_job_builds_both_jvm_fallback_jars() -> None:
 @pytest.mark.skipif(shutil.which("actionlint") is None, reason="actionlint is not installed")
 def test_actionlint_accepts_both_workflows() -> None:
     subprocess.run(["actionlint", str(SERVICE), str(RELEASE)], check=True)
+
+
+# --- #314 and #151: the release checks in the gate, the contract checks on contract pull requests --------------------
+
+
+def _gate_step(name: str) -> dict:
+    return next(s for s in _load(RELEASE)["jobs"]["gate"]["steps"] if s.get("name") == name)
+
+
+RELEASE_CHECKS = "Check the release notes and the contract versions"
+
+
+def test_the_gate_runs_both_release_checks_before_anything_is_built() -> None:
+    # #314: on the tag's version, before the build job (which needs the gate) and before the snapshot refusal.
+    names = [s.get("name") for s in _load(RELEASE)["jobs"]["gate"]["steps"]]
+    assert names.index(RELEASE_CHECKS) < names.index("Require released contract versions")
+    run = _gate_step(RELEASE_CHECKS)["run"]
+    assert 'scripts/changelog.py release-check --version "$VER"' in run
+    assert (
+        "contracts/tools/release_check.py --root contracts" in run
+        and '--release-version "$VER"' in run
+    )
+
+
+@needs_tools
+@pytest.mark.parametrize(
+    ("event", "refusing", "status", "says"),
+    [
+        ("push", "", 0, "ready for 13.0.0-rc.1"),
+        (
+            "push",
+            "changelog.py",
+            1,
+            "::error::v13.0.0-rc.1 is not ready to release: scripts/changelog.py release-check",
+        ),
+        ("push", "release_check.py", 1, "refused it"),
+        (
+            "workflow_dispatch",
+            "changelog.py",
+            0,
+            "::warning::rehearsal: scripts/changelog.py release-check would refuse",
+        ),
+        (
+            "workflow_dispatch",
+            "release_check.py",
+            0,
+            "::warning::rehearsal: contracts/tools/release_check.py would refuse",
+        ),
+    ],
+)
+def test_a_tag_push_fails_on_a_refused_release_check_and_a_rehearsal_warns(
+    tmp_path: Path, event: str, refusing: str, status: int, says: str
+) -> None:
+    # The step's own script, with a uv stand-in that refuses for the named check only.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    uv = bin_dir / "uv"
+    uv.write_text(
+        "#!/usr/bin/env bash\n"
+        f'if [ -n "{refusing}" ] && [[ " $* " == *"{refusing}"* ]]; then echo refused; exit 1; fi\n'
+        "exit 0\n"
+    )
+    uv.chmod(0o755)
+    script = tmp_path / "step.sh"
+    script.write_text(_gate_step(RELEASE_CHECKS)["run"])
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "EVENT": event,
+        "VER": "13.0.0-rc.1",
+        "RUNNER_TEMP": str(tmp_path),
+    }
+    done = subprocess.run(["bash", "-e", str(script)], env=env, capture_output=True, text=True)
+    assert done.returncode == status, done.stdout + done.stderr
+    assert says in done.stdout, done.stdout
+
+
+def test_contract_pull_requests_run_the_advisory_contract_checks() -> None:
+    # #151, the runner part: on a pull request that touches contracts/, with full history (the baseline is a v* tag),
+    # oasdiff installed from pins.json, then breaking_check.py and release_check.py. Not needed by service-gate.
+    jobs = _load(SERVICE)["jobs"]
+    job = jobs["contract-compatibility"]
+    assert job["needs"] == "detect"
+    assert (
+        job["if"]
+        == "github.event_name == 'pull_request' && needs.detect.outputs.contracts == 'true'"
+    )
+    assert job["steps"][0]["with"]["fetch-depth"] == 0
+    runs = "\n".join(step.get("run", "") for step in job["steps"])
+    assert "install_tools.py --pins contracts/tools/pins.json" in runs and "--only oasdiff" in runs
+    assert "contracts/tools/breaking_check.py --root contracts" in runs
+    assert "contracts/tools/release_check.py --root contracts" in runs
+    assert "contract-compatibility" not in jobs["service-gate"]["needs"]
+    assert jobs["detect"]["outputs"]["contracts"] == "${{ steps.changes.outputs.contracts }}"

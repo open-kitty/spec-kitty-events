@@ -13,35 +13,31 @@ requests into conflict. A pull request now adds a fragment, ``<issue>-<slug>.md`
 
 and never edits ``[Unreleased]`` by hand.
 
-The repository has two release lines (ADR 0004), and each has its own fragment folder and
-changelog (ADR 0004, amendment of 2026-11-29; #196):
-
-- the package line (GitHub releases ``v*``, the Java binding): ``docs/changelog/unreleased/`` folds into
-  ``CHANGELOG.md``;
-- the service line (``service-v*``): ``docs/changelog/unreleased-service/`` folds into
-  ``service/CHANGELOG.md``.
+The repository has one release line, ``v*`` (ADR-0003, amendment of 2026-12-27; #436): a tag publishes the
+services, the contract bundles and the client wheels at one version, and its notes are one section of
+``CHANGELOG.md``. Fragments wait in two folders, ``docs/changelog/unreleased/`` and, from the ended ``service-v*``
+line (ADR 0004, superseded), ``docs/changelog/unreleased-service/``; ``collect`` folds both into that one section.
+``service/CHANGELOG.md`` keeps the released ``service-v*`` history and is not written any more.
 
 Commands:
 
 ``check``
-    Validate every fragment of both lines: its name, its ``section`` and its body. Run by
+    Validate every fragment of both folders: its name, its ``section`` and its body. Run by
     ``make lint``.
 ``guard [--base REF]``
-    For each line, fail if its changelog's ``[Unreleased]`` subsections differ from the
-    merge-base with REF (default ``origin/main``, then ``main``), unless they are exactly what
-    ``collect`` writes for that line's fragments this change deletes, a release section is cut,
-    or whole entries move out to the other line's changelog. Run by ``make lint``.
-``preview [--line package|service]``
-    Print a line's ``[Unreleased]`` as ``collect`` would write it; writes nothing.
-``collect [--version X.Y.Z | --service-version service-vX.Y.Z] [--date YYYY-MM-DD]``
-    Fold one line's fragments into its ``[Unreleased]`` and delete them. ``--version`` cuts
-    ``## [X.Y.Z] - DATE`` in ``CHANGELOG.md`` from the package fragments only;
-    ``--service-version`` cuts ``## [service-vX.Y.Z] - DATE`` in ``service/CHANGELOG.md`` from
-    the service fragments only. Without either, the package fragments fold into
-    ``[Unreleased]`` and no section is cut. Run in the release pull request.
-``release-check --version X.Y.Z | --service-version service-vX.Y.Z``
-    Fail if that line's fragments are still pending or its changelog has no section for the
-    version. Run by ``publish-release.yml`` before it builds (``--version``).
+    Fail if ``CHANGELOG.md``'s ``[Unreleased]`` subsections differ from the merge-base with REF
+    (default ``origin/main``, then ``main``), unless they are exactly what ``collect`` writes for the
+    fragments this change deletes (from either folder), or a release section is cut. Run by ``make lint``.
+``preview``
+    Print ``[Unreleased]`` as ``collect`` would write it; writes nothing.
+``collect [--version X.Y.Z[-pre]] [--date YYYY-MM-DD]``
+    Fold the fragments of both folders into ``CHANGELOG.md``'s ``[Unreleased]`` and delete them. With
+    ``--version`` it cuts ``## [X.Y.Z[-pre]] - DATE`` (for example ``13.0.0-rc.1``, for the tag
+    ``v13.0.0-rc.1``). Run in the release pull request of each tag, never on another branch.
+``release-check --version X.Y.Z[-pre]``
+    Fail if a fragment is still pending in either folder or ``CHANGELOG.md`` has no section for the
+    version. Run by ``service-release.yml`` on a ``v*`` tag push before it builds (#314); a rehearsal only
+    warns.
 
 The released history is never rewritten: ``collect`` only touches ``[Unreleased]``.
 """
@@ -60,22 +56,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-@dataclass(frozen=True)
-class Line:
-    """A release line: where its fragments wait and which changelog they fold into."""
-
-    name: str
-    fragment_dir: str
-    changelog: str
-
-
-PACKAGE = Line("package", "docs/changelog/unreleased", "CHANGELOG.md")
-SERVICE = Line("service", "docs/changelog/unreleased-service", "service/CHANGELOG.md")
-LINES = (PACKAGE, SERVICE)
-
-# The package line's paths, kept under their old names for callers that predate the service line.
-FRAGMENT_DIR = PACKAGE.fragment_dir
-CHANGELOG = PACKAGE.changelog
+# Where fragments wait: new ones in the first folder; the second holds those filed for the ended service-v* line until
+# a release pull request collects them. Both fold into the one changelog.
+FRAGMENT_DIRS = ("docs/changelog/unreleased", "docs/changelog/unreleased-service")
+FRAGMENT_DIR = FRAGMENT_DIRS[0]
+CHANGELOG = "CHANGELOG.md"
 
 # The order collect writes subsections in. Breaking and Migration lead, as they do in the
 # released sections; the rest is Keep a Changelog's order.
@@ -95,9 +80,8 @@ SECTIONS = (
 _NAME_RE = re.compile(r"^(?P<issue>[1-9][0-9]*)-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
-_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-.+]?[0-9A-Za-z][0-9A-Za-z.+-]*)?$")
-# The tag format service-release.yml accepts, exactly.
-_SERVICE_VERSION_RE = re.compile(r"^service-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
+# The version of a release tag v<version> as service-release.yml accepts it, exactly (the tag without its leading v).
+_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
 _UNRELEASED = "## [Unreleased]"
 _VERSION_HEADING_RE = re.compile(r"^## \[(?P<version>[^\]]+)\]")
 _SKIPPED = {"README.md", ".gitkeep"}
@@ -115,13 +99,15 @@ class Fragment:
     body: str
 
 
-def _fragment_paths(root: Path, line: Line = PACKAGE) -> list[Path]:
-    """Every entry of the line's fragment folder but its README: hidden files and directories
+def _fragment_paths(root: Path) -> list[Path]:
+    """Every entry of both fragment folders but their READMEs: hidden files and directories
     included, so nothing placed there is silently skipped."""
-    directory = root / line.fragment_dir
-    if not directory.is_dir():
-        return []
-    return sorted(p for p in directory.iterdir() if p.name not in _SKIPPED)
+    paths: list[Path] = []
+    for folder in FRAGMENT_DIRS:
+        directory = root / folder
+        if directory.is_dir():
+            paths += sorted(p for p in directory.iterdir() if p.name not in _SKIPPED)
+    return paths
 
 
 def _outside_fences(lines: list[str]) -> list[bool]:
@@ -137,10 +123,9 @@ def _outside_fences(lines: list[str]) -> list[bool]:
     return flags
 
 
-def parse_text(name: str, text: str, release: Line = PACKAGE) -> tuple[int, str, str]:
-    """``(issue, section, body)`` of a fragment named ``name`` in ``release``'s folder, or
-    ``ChangelogError``."""
-    label = f"{release.fragment_dir}/{name}"
+def parse_text(name: str, text: str, folder: str = FRAGMENT_DIR) -> tuple[int, str, str]:
+    """``(issue, section, body)`` of a fragment named ``name`` in ``folder``, or ``ChangelogError``."""
+    label = f"{folder}/{name}"
     match = _NAME_RE.match(name)
     if match is None:
         raise ChangelogError(
@@ -185,45 +170,50 @@ def parse_text(name: str, text: str, release: Line = PACKAGE) -> tuple[int, str,
     return int(match.group("issue")), section, body
 
 
-def parse_fragment(path: Path, line: Line = PACKAGE) -> Fragment:
+def _folder_of(path: Path) -> str:
+    """The fragment folder ``path`` is in, as written in ``FRAGMENT_DIRS``."""
+    return next((f for f in FRAGMENT_DIRS if Path(f).name == path.parent.name), FRAGMENT_DIR)
+
+
+def parse_fragment(path: Path) -> Fragment:
     """Parse one fragment file, or raise ``ChangelogError`` naming what is wrong."""
+    folder = _folder_of(path)
     if not path.is_file():
-        raise ChangelogError(f"{line.fragment_dir}/{path.name}: not a fragment file")
+        raise ChangelogError(f"{folder}/{path.name}: not a fragment file")
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
-        raise ChangelogError(f"{line.fragment_dir}/{path.name}: not UTF-8 ({exc.reason})") from exc
-    issue, section, body = parse_text(path.name, text, line)
+        raise ChangelogError(f"{folder}/{path.name}: not UTF-8 ({exc.reason})") from exc
+    issue, section, body = parse_text(path.name, text, folder)
     return Fragment(path=path, issue=issue, section=section, body=body)
 
 
 def _ordered(fragments: list[Fragment]) -> list[Fragment]:
-    return sorted(fragments, key=lambda f: (f.issue, f.path.name))
+    # by issue, then name, then folder, so two fragments of one name in the two folders keep a fixed order
+    return sorted(fragments, key=lambda f: (f.issue, f.path.name, _folder_of(f.path)))
 
 
-def load_fragments(root: Path, line: Line = PACKAGE) -> list[Fragment]:
-    """Every well-formed fragment of ``line``, ordered by issue number then file name.
+def load_fragments(root: Path) -> list[Fragment]:
+    """Every well-formed fragment of both folders, ordered by issue number then file name.
 
     Malformed fragments are left out; every writing command runs ``check`` first and stops."""
     fragments = []
-    for path in _fragment_paths(root, line):
+    for path in _fragment_paths(root):
         try:
-            fragments.append(parse_fragment(path, line))
+            fragments.append(parse_fragment(path))
         except ChangelogError:
             continue
     return _ordered(fragments)
 
 
-def check(root: Path, lines: tuple[Line, ...] = LINES) -> list[str]:
-    """One error per malformed fragment of ``lines`` (both by default); empty when every
-    fragment is well formed."""
+def check(root: Path) -> list[str]:
+    """One error per malformed fragment of either folder; empty when every fragment is well formed."""
     errors = []
-    for line in lines:
-        for path in _fragment_paths(root, line):
-            try:
-                parse_fragment(path, line)
-            except ChangelogError as exc:
-                errors.append(str(exc))
+    for path in _fragment_paths(root):
+        try:
+            parse_fragment(path)
+        except ChangelogError as exc:
+            errors.append(str(exc))
     return errors
 
 
@@ -370,145 +360,15 @@ def _first_heading_below_unreleased(text: str) -> str | None:
     return match.group("version") if match else None
 
 
-def _entries(body: str) -> list[str]:
-    """A subsection body as its top-level entries: each ``- `` bullet at column 0 with every
-    line under it (nested bullets, continuation lines), trailing blank lines dropped."""
-    entries: list[list[str]] = []
-    for line in body.splitlines():
-        if line.startswith("- ") or not entries:
-            entries.append([line])
-        else:
-            entries[-1].append(line)
-    return ["\n".join(lines).rstrip("\n") for lines in entries]
-
-
-def _visible(text: str) -> str:
-    """``text``'s lines outside fenced code blocks and HTML comments, right-stripped, framed by
-    newlines so a whole line is found as ``\n<line>\n``."""
-    lines = text.splitlines()
-    kept: list[str] = []
-    in_comment = False
-    for line, outside in zip(lines, _outside_fences(lines)):
-        if not outside:
-            continue
-        if in_comment or line.lstrip().startswith("<!--"):
-            in_comment = "-->" not in line
-            continue
-        kept.append(line.rstrip())
-    return "\n" + "\n".join(kept) + "\n"
-
-
-def _moved_out(
-    base: list[tuple[str, str]],
-    head: list[tuple[str, str]],
-    other_text: str,
-    other_base_text: str = "",
-) -> bool:
-    """Whether ``head``'s subsections are ``base``'s with whole entries removed, every removed
-    entry newly added, verbatim and as whole lines, to the other line's changelog (more copies
-    outside fences and comments than at the merge-base): a filing correction that moves an
-    entry to the line it shipped on, never an added, reworded or simply deleted one (ADR 0004,
-    amendment of 2026-11-29)."""
-    head_names = [name for name, _ in head]
-    base_names = [name for name, _ in base]
-    if [name for name in base_names if name in head_names] != head_names:
-        return False  # a new or reordered subsection
-    head_bodies = dict(head)
-    removed: list[str] = []
-    for name, body in base:
-        kept = _entries(head_bodies.get(name, ""))
-        # ``kept`` must be an in-order subsequence of the base entries.
-        position = 0
-        for entry in _entries(body):
-            if position < len(kept) and entry == kept[position]:
-                position += 1
-            else:
-                removed.append(entry)
-        if position != len(kept):
-            return False  # an entry was added or reworded
-    if not removed:
-        return False
-    # Whole lines only, so a short entry cannot match inside a longer one; and each removed
-    # copy needs a new copy on the other side, so an entry already there cannot excuse a deletion.
-    other, other_base = _visible(other_text), _visible(other_base_text)
-    return all(
-        other.count(f"\n{entry}\n") - other_base.count(f"\n{entry}\n") >= removed.count(entry)
-        for entry in set(removed)
-    )
-
-
-def _other(line: Line) -> Line:
-    return SERVICE if line is PACKAGE else PACKAGE
-
-
-def _guard_line(root: Path, line: Line, merge_base: str) -> list[str]:
-    """``guard`` for one line, against the merge-base."""
-    path = root / line.changelog
-    try:
-        base_text: str | None = _git(root, "show", f"{merge_base}:{line.changelog}")
-    except subprocess.CalledProcessError:
-        base_text = None
-    if not path.is_file():
-        if base_text is None and line is not PACKAGE:
-            return []  # this line has no changelog yet, on either side
-        return [f"{line.changelog} is missing: the {line.name} line's changelog must exist"]
-    if base_text is None:
-        # The changelog did not exist at the merge-base: compare against an empty
-        # [Unreleased] rather than waving the change through, so a hand edit still fails closed.
-        base_text = f"{_UNRELEASED}\n"
-    text = path.read_text(encoding="utf-8")
-    if _subsections(base_text) == _subsections(text):
-        return []
-    released = _first_heading_below_unreleased(text)
-    if released is not None and released not in _versions(base_text) and not _subsections(text):
-        return []
-    consumed: list[Fragment] = []
-    for fragment_path in _git(
-        root, "ls-tree", "--name-only", merge_base, f"{line.fragment_dir}/"
-    ).split():
-        name = Path(fragment_path).name
-        if name in _SKIPPED or (root / fragment_path).exists():
-            continue
-        try:
-            issue, section, body = parse_text(
-                name, _git(root, "show", f"{merge_base}:{fragment_path}"), line
-            )
-        except ChangelogError:
-            continue
-        consumed.append(Fragment(path=Path(fragment_path), issue=issue, section=section, body=body))
-    if consumed and _subsections(render(base_text, _ordered(consumed))) == _subsections(text):
-        return []
-    other_line = _other(line)
-    other = root / other_line.changelog
-    if other.is_file():
-        try:
-            other_base = _git(root, "show", f"{merge_base}:{other_line.changelog}")
-        except subprocess.CalledProcessError:
-            other_base = ""
-        if _moved_out(
-            _subsections(base_text),
-            _subsections(text),
-            other.read_text(encoding="utf-8"),
-            other_base,
-        ):
-            return []
-    return [
-        f"{line.changelog}: [Unreleased] was edited by hand. Add a fragment under "
-        f"{line.fragment_dir}/ instead (see docs/changelog/unreleased/README.md); only "
-        "'scripts/changelog.py collect' writes its subsections."
-    ]
-
-
-def guard(root: Path, base_ref: str | None, lines: tuple[Line, ...] = LINES) -> list[str]:
-    """Refuse a hand edit of a line's ``[Unreleased]`` subsections, for each of ``lines``.
+def guard(root: Path, base_ref: str | None) -> list[str]:
+    """Refuse a hand edit of ``CHANGELOG.md``'s ``[Unreleased]`` subsections.
 
     The comparison is against the merge-base with ``base_ref``, not its tip, so a branch
     that is merely behind ``main`` (a release cut or another pull request's fragment
     landed meanwhile) is judged on its own change. Allowed: no change to the
     subsections (the opening paragraph is free text); a release cut, i.e. a new version
-    section directly under ``[Unreleased]``; exactly what ``collect`` writes for the
-    line's fragments this change deletes; or whole entries moved out, each found verbatim
-    in the other line's changelog."""
+    section directly under ``[Unreleased]``; or exactly what ``collect`` writes for the
+    fragments this change deletes, from either folder."""
     if base_ref is None:
         if os.environ.get("CI"):
             return [
@@ -524,30 +384,67 @@ def guard(root: Path, base_ref: str | None, lines: tuple[Line, ...] = LINES) -> 
             f"no merge-base between HEAD and {base_ref} (a shallow clone?): fetch the history "
             "(git fetch --unshallow origin, or fetch-depth: 0) so the guard can judge this change"
         ]
-    errors: list[str] = []
-    for line in lines:
-        try:
-            errors += _guard_line(root, line, merge_base)
-        except ChangelogError as exc:
-            # Name the changelog that is malformed, not the package one by default.
-            errors.append(f"{line.changelog}: {exc}")
-    return errors
+    try:
+        return _guard(root, merge_base)
+    except ChangelogError as exc:
+        return [f"{CHANGELOG}: {exc}"]
 
 
-def release_check(root: Path, version: str, line: Line = PACKAGE) -> list[str]:
+def _guard(root: Path, merge_base: str) -> list[str]:
+    path = root / CHANGELOG
+    try:
+        base_text: str | None = _git(root, "show", f"{merge_base}:{CHANGELOG}")
+    except subprocess.CalledProcessError:
+        base_text = None
+    if not path.is_file():
+        return [f"{CHANGELOG} is missing: the release line's changelog must exist"]
+    if base_text is None:
+        # The changelog did not exist at the merge-base: compare against an empty
+        # [Unreleased] rather than waving the change through, so a hand edit still fails closed.
+        base_text = f"{_UNRELEASED}\n"
+    text = path.read_text(encoding="utf-8")
+    if _subsections(base_text) == _subsections(text):
+        return []
+    released = _first_heading_below_unreleased(text)
+    if released is not None and released not in _versions(base_text) and not _subsections(text):
+        return []
+    consumed: list[Fragment] = []
+    for folder in FRAGMENT_DIRS:
+        for fragment_path in _git(root, "ls-tree", "--name-only", merge_base, f"{folder}/").split():
+            name = Path(fragment_path).name
+            if name in _SKIPPED or (root / fragment_path).exists():
+                continue
+            try:
+                issue, section, body = parse_text(
+                    name, _git(root, "show", f"{merge_base}:{fragment_path}"), folder
+                )
+            except ChangelogError:
+                continue
+            consumed.append(
+                Fragment(path=Path(fragment_path), issue=issue, section=section, body=body)
+            )
+    if consumed and _subsections(render(base_text, _ordered(consumed))) == _subsections(text):
+        return []
+    return [
+        f"{CHANGELOG}: [Unreleased] was edited by hand. Add a fragment under "
+        f"{FRAGMENT_DIR}/ instead (see docs/changelog/unreleased/README.md); only "
+        "'scripts/changelog.py collect' writes its subsections."
+    ]
+
+
+def release_check(root: Path, version: str) -> list[str]:
     errors = []
-    pending = [p.name for p in _fragment_paths(root, line)]
-    flag = "--version" if line is PACKAGE else "--service-version"
+    pending = [f"{_folder_of(p)}/{p.name}" for p in _fragment_paths(root)]
     if pending:
         errors.append(
-            f"{len(pending)} fragment(s) still pending in {line.fragment_dir}/ "
-            f"({', '.join(pending)}); run 'scripts/changelog.py collect {flag} {version} "
-            "--date <YYYY-MM-DD>' in the release PR and tag its merge commit"
+            f"{len(pending)} fragment(s) still pending ({', '.join(pending)}); run "
+            f"'scripts/changelog.py collect --version {version} --date <YYYY-MM-DD>' in the release PR "
+            "and tag its merge commit"
         )
-    path = root / line.changelog
+    path = root / CHANGELOG
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     if version not in _versions(text):
-        errors.append(f"{line.changelog} has no '## [{version}]' section")
+        errors.append(f"{CHANGELOG} has no '## [{version}]' section")
     return errors
 
 
@@ -566,23 +463,15 @@ def main(argv: list[str] | None = None) -> int:
         "--root", type=Path, default=REPO_ROOT, help="repository root (default: this checkout)"
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check", help="validate every fragment of both lines")
-    guard_cmd = sub.add_parser("guard", help="refuse a hand edit of either line's [Unreleased]")
+    sub.add_parser("check", help="validate every fragment of both folders")
+    guard_cmd = sub.add_parser("guard", help="refuse a hand edit of [Unreleased]")
     guard_cmd.add_argument("--base", help="base ref (default: origin/main, then main)")
-    preview_cmd = sub.add_parser("preview", help="print [Unreleased] as collect would write it")
-    preview_cmd.add_argument(
-        "--line", choices=[line.name for line in LINES], default=PACKAGE.name, help="release line"
-    )
+    sub.add_parser("preview", help="print [Unreleased] as collect would write it")
     collect_cmd = sub.add_parser(
-        "collect", help="fold one line's fragments into its changelog and delete them"
+        "collect", help="fold both folders' fragments into CHANGELOG.md and delete them"
     )
-    collect_versions = collect_cmd.add_mutually_exclusive_group()
-    collect_versions.add_argument(
-        "--version", help="package line: cut '## [VERSION] - DATE' in CHANGELOG.md"
-    )
-    collect_versions.add_argument(
-        "--service-version",
-        help="service line: cut '## [service-vX.Y.Z] - DATE' in service/CHANGELOG.md",
+    collect_cmd.add_argument(
+        "--version", help="cut '## [VERSION] - DATE' (the tag v<VERSION>, e.g. 13.0.0-rc.1)"
     )
     collect_cmd.add_argument(
         "--date", help="the release date, YYYY-MM-DD (required with a version)"
@@ -593,28 +482,21 @@ def main(argv: list[str] | None = None) -> int:
     release_cmd = sub.add_parser(
         "release-check", help="no pending fragments and a section for the version"
     )
-    release_versions = release_cmd.add_mutually_exclusive_group(required=True)
-    release_versions.add_argument("--version", help="package line version, X.Y.Z")
-    release_versions.add_argument("--service-version", help="service line tag, service-vX.Y.Z")
+    release_cmd.add_argument(
+        "--version", required=True, help="the release version, X.Y.Z[-pre] (the tag without v)"
+    )
     args = parser.parse_args(argv)
     root: Path = args.root
 
-    line = PACKAGE
     version: str | None = getattr(args, "version", None)
-    if getattr(args, "service_version", None) is not None:
-        line, version = SERVICE, args.service_version
-        if not _SERVICE_VERSION_RE.match(version):
-            parser.error(
-                f"--service-version {version!r} is not service-vX.Y.Z[-pre] "
-                "(the tag format service-release.yml accepts)"
-            )
-    elif version is not None and not _VERSION_RE.match(version):
-        parser.error(f"--version {version!r} is not X.Y.Z[suffix] (no leading 'v')")
-    if args.command == "preview":
-        line = SERVICE if args.line == SERVICE.name else PACKAGE
+    if version is not None and not _VERSION_RE.match(version):
+        parser.error(
+            f"--version {version!r} is not X.Y.Z[-pre] (the tag v<version> service-release.yml "
+            "accepts, without its leading 'v')"
+        )
     if args.command == "collect":
         if version is None and args.date is not None:
-            parser.error("--date is only read with --version or --service-version")
+            parser.error("--date is only read with --version")
         if version is not None:
             if args.date is None:
                 parser.error("a version needs --date")
@@ -629,18 +511,18 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "guard":
             return _report(guard(root, args.base or resolve_base_ref(root)))
         if args.command == "release-check":
-            assert version is not None  # the group is required
-            return _report(release_check(root, version, line))
+            assert version is not None  # required
+            return _report(release_check(root, version))
 
-        errors = check(root, (line,))
+        errors = check(root)
         if errors:
             return _report(errors)
-        fragments = load_fragments(root, line)
-        path = root / line.changelog
+        fragments = load_fragments(root)
+        path = root / CHANGELOG
         try:
             text = path.read_text(encoding="utf-8")
         except FileNotFoundError:
-            return _report([f"{line.changelog} is missing"])
+            return _report([f"{CHANGELOG} is missing"])
         if args.command == "preview":
             print(unreleased_section(render(text, fragments)), end="")
             return 0
@@ -648,13 +530,11 @@ def main(argv: list[str] | None = None) -> int:
             text, fragments, version=version, date=args.date, allow_empty=args.allow_empty
         )
     except (ChangelogError, OSError, UnicodeDecodeError) as exc:
-        return _report(
-            [f"{line.changelog}: {exc}" if isinstance(exc, ChangelogError) else str(exc)]
-        )
+        return _report([f"{CHANGELOG}: {exc}" if isinstance(exc, ChangelogError) else str(exc)])
     path.write_text(rendered, encoding="utf-8")
     for fragment in fragments:
         fragment.path.unlink()
-    print(f"collected {len(fragments)} fragment(s) into {line.changelog}")
+    print(f"collected {len(fragments)} fragment(s) into {CHANGELOG}")
     return 0
 
 

@@ -1,6 +1,6 @@
 ---
 title: 'ADR-0003: one Gradle build and the service-v* release line'
-description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; natives ship on service-v* tags. Amended: Groovy contracts build; no macOS natives for now (ADR-0009).'
+description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; the release asset contract. Amended: Groovy contracts build; no macOS natives (ADR-0009); one v* line.'
 doc_status: active
 updated: 2026-12-25T00:00:00Z
 type: ADR
@@ -46,7 +46,13 @@ the first `service-v0.x` pre-release was to be cut only with operator approval. 
   The operator pushes the tag, and `service-release.yml` publishes the asset set of
   [Release assets](#release-assets).
 
-The decisions below are unchanged, apart from the amendment to decision 1.
+The decisions below are unchanged, apart from the amendments to decision 1 and, on 2026-12-27, to the release line.
+
+**Amended 2026-12-27: one `v*` release line** (#436 WP07; the Operator's ruling "One v13.0.0 line", Appendix Q5 of
+Mission `events-13-full-cut-01MASNQX`, under the Architect's direction "Events 13.0.0 as a full architectural cut",
+wayfinder `612f2bf`). The `service-v*` part of decisions 3 and 4 is superseded: a release is a tag `vX.Y.Z[-pre]`, and
+the `service-v*` line has ended. [ADR-0004](./0004-dual-artifact-line.md) is superseded with it. The asset table below
+is the current contract. See [Amendment of 2026-12-27](#amendment-of-2026-12-27-one-v-release-line).
 
 **Amended 2026-11-05:** decision 1 gains one exception: the imported `contracts/build.gradle`
 stays Groovy DSL until it is converted. See the amendment under decision 1.
@@ -122,7 +128,8 @@ release gate and the asset contract.
 2. **Native image.** GraalVM CE 25 builds 3 targets: linux-x64, linux-arm64 and
    windows-x64 (macos-arm64 dropped for now by ADR-0009; a Mac runs the jar). Reachability hints live in code (`@ImportRuntimeHints`) plus Spring
    AOT. There are no hand-written reflect-config files.
-3. **Release.** A release is a tag `service-vX.Y.Z[-pre]`.
+3. **Release.** A release is a tag `service-vX.Y.Z[-pre]` (*superseded 2026-12-27: a tag `vX.Y.Z[-pre]`; see the
+   amendment of that date*).
    - The tag must be an ancestor of `main`. The workflow refuses any other tag.
    - Assets are built in a read-only job.
    - The publish job verifies the sha256 sums and attests build provenance. It re-checks
@@ -133,7 +140,7 @@ release gate and the asset contract.
    - Names are stable: only `<ver>` changes. Adding a deployable or an asset kind is
      additive. Renaming or removing an asset needs a new ADR.
 4. **Contract releases.** Core's `contract-<module>-v*` tag line retires. Contract bundles
-   and contract tools ride on `service-v*` (D4).
+   and contract tools ride on `service-v*` (D4) (*from 2026-12-27 on `v*`, at the release version*).
 5. **Precedent.** The spec-kitty-charter repository has no native or attestation pipeline.
    - The native and attestation design comes from core's `mission-status-api.yml`.
    - The tag, ancestor, verify and publish gate comes from the charter's
@@ -141,8 +148,10 @@ release gate and the asset contract.
 
 ### Release assets
 
-`<ver>` is the tag without the `service-v` prefix. For example, tag `service-v0.1.0-rc.1`
-gives `<ver>` = `0.1.0-rc.1`.
+`<ver>` is the tag without its leading `v` (amendment of 2026-12-27). For example, tag `v13.0.0-rc.1` gives
+`<ver>` = `13.0.0-rc.1`. Every asset is at `<ver>`: every contract module's `info.version` is `<ver>` (full lockstep,
+`contracts/versioning-and-compatibility.md`), so `<mission-status-pep440>`, `<mission-write-pep440>` and
+`<service-launch-pep440>` are all the PEP 440 form of `<ver>` (`13.0.0rc1`).
 
 | Asset | Content |
 |---|---|
@@ -156,7 +165,6 @@ gives `<ver>` = `0.1.0-rc.1`.
 | `command-cli-<ver>.jar` | Spring Boot executable jar of the write service (JVM fallback on Java 25) |
 | `contract-bundles-<ver>.tar.gz` | the `bundle/` tree that `contracts/tools/bundle.py --bundle-only` writes: `bundle/mission-status/openapi.yaml`, `bundle/mission-write/openapi.yaml` and `bundle/service-launch/openapi.yaml` (deterministic, self-contained) |
 | `contract-tools-<ver>.tar.gz` | `contracts/tools/*.py`, `pins.json`, `enum_pins.json` (no test fixtures) |
-| `conformance-fixtures-<ver>.tar.gz` | `conformance/**`, `artifact-conformance/{cases,golden}.json`, `nativesmoke/requests.json`, `leak-patterns.json`, `event-log/torn-tail/repair-cases.json`: entry names in the tarball (no top-level directory), staged from `service/` as the [layout table](https://github.com/spec-kitty/spec-kitty-events/blob/main/docs/guides/service-protocol-and-releases.md) lists |
 | `openkitty_events_mission_status_client-<mission-status-pep440>-py3-none-any.whl` | the Python client generated from `bundle/mission-status/openapi.yaml` (distribution `openkitty-events-mission-status-client`, import package `openkitty_events_mission_status_client`, #388) |
 | `openkitty_events_mission_write_client-<mission-write-pep440>-py3-none-any.whl` | the Python client generated from `bundle/mission-write/openapi.yaml` (distribution `openkitty-events-mission-write-client`, import package `openkitty_events_mission_write_client`, #388) |
 | `openkitty_events_service_launch_client-<service-launch-pep440>-py3-none-any.whl` | the Python client generated from `bundle/service-launch/openapi.yaml`, the handshake, health and shutdown both services serve (distribution `openkitty-events-service-launch-client`, import package `openkitty_events_service_launch_client`, #436) |
@@ -182,7 +190,7 @@ gives `<ver>` = `0.1.0-rc.1`.
   generator reads a model view of the bundle, with one template patch (`contracts/build.gradle`),
   because `bundle.py` fully dereferences by design and the generator numbers or misreads the inlined
   schemas; whether to generate from the split tree instead is a follow-up question. A wheel is
-  versioned with its released contract, not with `<ver>`: `<mission-status-pep440>` is the PEP 440
+  versioned with its released contract (which, from 2026-12-27, is `<ver>` itself: full lockstep): `<mission-status-pep440>` is the PEP 440
   form of `bundle/mission-status/openapi.yaml`'s `info.version` (`1.0.2` stays `1.0.2`, `1.0.2-rc.1`
   is `1.0.2rc1`), and likewise for `mission-write`. A release ships no `-SNAPSHOT` contract
   (Operator decision of 2026-12-24, "Finalise contracts on release"): the release workflow's gate
@@ -190,7 +198,8 @@ gives `<ver>` = `0.1.0-rc.1`.
   rehearsal alike (`service-release-assets.sh --check-contracts`), and the assets script refuses
   it again on the bundles, so a snapshot's wheel is never published, and every service release
   pull request gives each contract a release version (`1.0.Z-rc.N` on the initial line; the final
-  only on an Operator decision). A wheel's name does not identify its bytes: they depend also on
+  only on an Operator decision; from 2026-12-27 every module carries the release version, `13.0.0-rc.N` then
+  `13.0.0`). A wheel's name does not identify its bytes: they depend also on
   the generator pin, the template patch and model view, the generator options, the packer and
   `LICENSE`, so a contract unchanged since the last release can ship different bytes under the
   same name. Consumers identify a client by the release tag and the wheel's sha256 (`SHA256SUMS`,
@@ -199,6 +208,34 @@ gives `<ver>` = `0.1.0-rc.1`.
   numbered class name); that the wheel was generated from that bundle rests on the release run's
   artifacts and attestation. Added on 2026-12-24, as the additive change this ADR
   allows; consumers read [the Python client guide](../guides/python-client.md).
+
+## Amendment of 2026-12-27: one `v*` release line
+
+**Decision.** One release line, `v*` (#436 WP07, FR-050 to FR-053; the Operator's ruling "One v13.0.0 line"; wayfinder
+`612f2bf`). A tag `vX.Y.Z[-pre]` on a commit of `main` runs `service-release.yml`, the only workflow that runs on
+`v*` tags, and it publishes on GitHub only, never on PyPI: the natives of both services for linux-x64, linux-arm64 and
+windows-x64 (no macOS, [ADR-0009](./0009-macos-runs-the-service-jars.md)), their JVM jars, the contract bundles, the
+contract tools and the three client wheels, each with its `.sha256` and a provenance attestation, all at `<ver>`.
+
+- **One version.** The version is recorded once, in every contract module's `info.version` (full lockstep). The release
+  pull request of each tag sets it (`13.0.0-rc.N`, then `13.0.0`) and runs `scripts/changelog.py collect`, which folds
+  both fragment folders into one section of `CHANGELOG.md`. The tag must name exactly that version: `service-release.yml`'s
+  gate runs `contracts/tools/release_check.py --release-version <ver>` and `scripts/changelog.py release-check --version <ver>`
+  before anything is built (#314); a rehearsal only warns. The natives and the jars take `<ver>` from the tag, and the
+  wheels are named from the bundles' version. No version is read from `pyproject.toml`, which is the manifest of the
+  development tooling only.
+- **The assets.** As the table above, which loses `conformance-fixtures-<ver>.tar.gz`: the conformance trees, the
+  artifact-conformance cases and the leak patterns it staged were retired with the Python package (#436 WP05), so
+  `scripts/release/service-release-assets.sh` staged paths that no longer exist and would have failed. Removing an
+  asset needs a new ADR (decision 3); this amendment is that record.
+- **Order.** `v13.0.0-rc.1`, Core S1b-α integrates, further release candidates if needed, then `v13.0.0` (FR-053).
+  Tags are the Operator's act. Before the first `v13` tag the Operator adds a tag ruleset protecting `v*` and moves
+  the `service-release` environment's tag policy from `service-v*` to `v*` (C-006); the environment keeps its name.
+- **What ends.** The `service-v*` line: its released history stays in `service/CHANGELOG.md`, and its tags and
+  releases stay as published. [ADR-0004](./0004-dual-artifact-line.md) (two independent lines) is superseded.
+- **Contract compatibility.** `contracts/tools/breaking_check.py` takes its baseline from the latest `v*` tag of the
+  line (major 13 or higher) and runs on pull requests that touch `contracts/` (#151, the runner part); it is advisory,
+  not a required check.
 
 ## Consequences
 
@@ -209,13 +246,15 @@ gives `<ver>` = `0.1.0-rc.1`.
 - Provenance can be checked independently of this repository's CI logs.
 - `acceptance-jvm` in core gets its contract tools from a release
   (`contract-tools-<ver>.tar.gz`) instead of a source checkout (D6).
+- (2026-12-27) A consumer pins one tag for the services, the bundles and the clients, which cannot disagree on a version.
 
 ### Negative
 
 - Contributors need JDK 25. Native builds need GraalVM, which runs in CI, not locally.
 - At cutover the service's 9.7.1 build and the contracts' 8.14.5 build must be re-wrapped
   onto 9.8.1, and their verification metadata merged into the root file.
-- A contract-only fix now costs a service release, because contracts ride on `service-v*`.
+- A contract-only fix now costs a service release, because contracts ride on `service-v*` (on `v*` from
+  2026-12-27, where every module moves with every release: full lockstep).
 
 ### Risks
 

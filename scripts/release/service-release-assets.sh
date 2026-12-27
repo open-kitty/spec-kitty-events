@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Assembles the service-v* release assets (ADR 0003, "Release assets"; the asset table there is the
-# contract, and tests/test_service_workflows.py checks this script against it).
+# Assembles the assets of a release of the one v* line (#436; ADR 0003, "Release assets", amendment of 2026-12-27; the
+# asset table there is the contract, and tests/test_service_workflows.py checks this script against it).
 #
 # Usage:
 #   scripts/release/service-release-assets.sh <tag> <outdir> <native-artifacts-dir>
 #   scripts/release/service-release-assets.sh --list-assets <ver>
 #   scripts/release/service-release-assets.sh --check-contracts
 #
-# <tag>                   service-vX.Y.Z[-pre]; <ver> is the tag without the service-v prefix.
+# <tag>                   vX.Y.Z[-pre]; <ver> is the tag without its leading v.
 # --check-contracts       refuses, with SNAPSHOT_RELEASE_REFUSED, any contract module whose info.version ends in
 #                         -SNAPSHOT (Operator decision of 2026-12-24, "Finalise contracts on release"): a release
-#                         ships each contract, and its client wheel, only at a released version (1.0.Z-rc.N
+#                         ships each contract, and its client wheel, only at a released version (13.0.Z-rc.N
 #                         counts), so a snapshot's wheel is never published. A contract with no usable version
 #                         fails as an unusable contract instead. service-release.yml's gate runs it before
 #                         anything is built; assembling the assets runs it again on the bundles. --list-assets
@@ -21,7 +21,8 @@
 #                         command-cli-<ver>-<target>[.exe], command-cli-<ver>.jar), as service.yml uploads them,
 #                         and the Python client wheel of each contract module (#388), packed by
 #                         python-client-wheel.py from the same bundle: its name carries the PEP 440 form of the
-#                         module's info.version, not <ver>.
+#                         module's info.version, which is <ver> in full lockstep (13.0.0-rc.1 gives 13.0.0rc1;
+#                         service-release.yml's gate checks the lockstep before anything is built).
 #
 # Environment:
 #   BUNDLE_OUT         required: the --out directory of `contracts/tools/bundle.py --bundle-only`;
@@ -29,6 +30,9 @@
 #                      there names its client wheel. With --list-assets it is optional: without it the
 #                      versions are read from the split roots under REPO_ROOT/contracts/.
 #   REPO_ROOT          the checkout holding contracts/tools/ and service/ (default: the git top level).
+#
+# No conformance-fixtures tarball (#436 WP07): the conformance trees, the artifact-conformance cases and the leak
+# patterns it staged from service/ were retired with the Python package (WP05), so it is no asset any more.
 #   SOURCE_DATE_EPOCH  the tarball mtime (default: the commit time of HEAD in REPO_ROOT).
 #
 # The tarballs are deterministic (sorted names, owner 0, fixed mode and mtime, gzip -n), so running
@@ -38,7 +42,7 @@
 # It publishes nothing. Needs python3 3.11+ (tomllib).
 set -euo pipefail
 
-TAG_RE='^service-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'
+TAG_RE='^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'
 # No macos-arm64 (operator decision of 2026-12-18, wayfinder#81 option C; ADR-0009): a Mac runs the jar.
 TARGETS=(linux-x64 linux-arm64 windows-x64)
 # The deployables (ADR 0002): the read service and the write service (command-cli, #156).
@@ -81,7 +85,7 @@ check_contracts() {
     esac
   done
   [ "${#unusable[@]}" -eq 0 ] || die "unusable contract: ${unusable[*]}: no readable info.version with a PEP 440 form"
-  [ "$refused" -eq 0 ] || die "SNAPSHOT_RELEASE_REFUSED: a service release needs every contract at a released version"
+  [ "$refused" -eq 0 ] || die "SNAPSHOT_RELEASE_REFUSED: a release needs every contract at a released version"
 }
 
 # The release assets for <ver>, without the checksum files. Keep in step with the ADR 0003 table.
@@ -99,7 +103,6 @@ assets() {
   done
   echo "contract-bundles-${ver}.tar.gz"
   echo "contract-tools-${ver}.tar.gz"
-  echo "conformance-fixtures-${ver}.tar.gz"
   local module
   for module in "${MODULES[@]}"; do
     wheel_of "$module"
@@ -125,7 +128,7 @@ tag="$1"
 outdir="$2"
 natives="$3"
 
-[[ "$tag" =~ $TAG_RE ]] || die "'$tag' is not a service release tag (service-vX.Y.Z[-pre])"
+[[ "$tag" =~ $TAG_RE ]] || die "'$tag' is not a release tag (vX.Y.Z[-pre])"
 ver="${BASH_REMATCH[1]}"
 
 : "${BUNDLE_OUT:?BUNDLE_OUT must name the --out directory of contracts/tools/bundle.py --bundle-only}"
@@ -138,7 +141,7 @@ check_contracts
 assets "$ver" > /dev/null || die "cannot list the assets of $ver"
 REPO_ROOT="${REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 [ -d "$REPO_ROOT/contracts/tools" ] || die "no contracts/tools/ under $REPO_ROOT"
-[ -d "$REPO_ROOT/service" ] || die "no service/ under $REPO_ROOT: service-v* releases need the cutover import"
+[ -d "$REPO_ROOT/service" ] || die "no service/ under $REPO_ROOT: a release needs the services"
 if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
   SOURCE_DATE_EPOCH="$(git -C "$REPO_ROOT" log -1 --format=%ct)"
 fi
@@ -199,21 +202,7 @@ stage "$REPO_ROOT" contracts/tools/pins.json "$tools" contracts/tools/pins.json
 stage "$REPO_ROOT" contracts/tools/enum_pins.json "$tools" contracts/tools/enum_pins.json
 det_tar "$outdir/contract-tools-${ver}.tar.gz" "$tools" contracts
 
-# 4. conformance-fixtures: entry names are the contract's service-relative names; each is staged
-#    from where the service build keeps it.
-fixtures="$work/fixtures"
-mkdir -p "$fixtures"
-svc="$REPO_ROOT/service"
-stage "$svc" src/test/resources/conformance "$fixtures" conformance
-stage "$svc" src/test/resources/artifact-conformance/cases.json "$fixtures" artifact-conformance/cases.json
-stage "$svc" src/test/resources/artifact-conformance/golden.json "$fixtures" artifact-conformance/golden.json
-stage "$svc" src/test/resources/nativesmoke/requests.json "$fixtures" nativesmoke/requests.json
-stage "$svc" src/main/resources/leak-patterns.json "$fixtures" leak-patterns.json
-stage "$svc" event-log/src/test/resources/torn-tail/repair-cases.json "$fixtures" event-log/torn-tail/repair-cases.json
-det_tar "$outdir/conformance-fixtures-${ver}.tar.gz" "$fixtures" \
-  conformance artifact-conformance nativesmoke leak-patterns.json event-log
-
-# 5. One .sha256 per asset and SHA256SUMS, sorted by name.
+# 4. One .sha256 per asset and SHA256SUMS, sorted by name.
 (
   cd "$outdir"
   for name in $(assets "$ver"); do
@@ -222,7 +211,7 @@ det_tar "$outdir/conformance-fixtures-${ver}.tar.gz" "$fixtures" \
   assets "$ver" | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
 )
 
-# 6. The set must equal the contract exactly: nothing missing, nothing extra.
+# 5. The set must equal the contract exactly: nothing missing, nothing extra.
 expected="$work/expected"
 actual="$work/actual"
 {

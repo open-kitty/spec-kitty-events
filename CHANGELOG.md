@@ -5,8 +5,10 @@ All notable changes to spec-kitty-events will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-This is the package line's changelog (`v*`, released as GitHub releases, with the Java binding). The services'
-`service-v*` line has its own, [`service/CHANGELOG.md`](service/CHANGELOG.md) (ADR 0004).
+This is the changelog of the one release line, `v*`, released as GitHub releases only. Up to 12.x a `v*` tag
+released the Python package; from 13.0.0 it releases the events-domain services, the contract bundles and the
+generated client wheels, all at one version (#436; ADR-0003, amendment of 2026-12-27). The ended `service-v*`
+line's released history stays in [`service/CHANGELOG.md`](service/CHANGELOG.md).
 
 ## [Unreleased]
 
