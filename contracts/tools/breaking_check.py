@@ -21,8 +21,16 @@ required, each also in its write-only form), a property added through a new ``al
 code, media type or header, a write-only property that becomes readable and added ``patternProperties``, so each of those needs a
 major version move like a removal does. oasdiff reports nothing for a new ``default`` or range (``4XX``) response, so the check also compares each
 operation's response keys itself (``response-key-added``). ``additionalProperties: false -> true`` has no oasdiff check; the lint rule
-``response-schema-closed`` guards it. A request-side optional
-addition (a new optional parameter or request property) stays non-breaking.
+``response-schema-closed`` guards it.
+
+*Closed request forms.* An optional member added to a request body (oasdiff's INFO ``new-optional-request-property``) is raised
+to ERR the same way: the request forms are closed, so the member was refused before, and ``versioning-and-compatibility.md``
+makes a request form that "accepts what it refused" a major change. A new optional parameter (a query parameter or a header)
+is not raised: no parameter list is closed. Other request widenings that oasdiff calls INFO (a bound or a pattern relaxed, a
+value added to a request enum) are not raised either, and are not reported.
+
+*Open enums.* A value added to an enum marked ``x-enum-open: true`` is no break (a reader routes a value it does not know to
+generic handling), so it is taken out of the oasdiff comparison; the bundle still changed, so the version must still move.
 
 This is the *adds only in a major* rule of ``contracts/versioning-and-compatibility.md`` (Operator ruling of 26 December 2026,
 spec-kitty-events#436 FR-039 and FR-052): the generated clients refuse an unknown member of a closed response, so a member added
@@ -48,6 +56,10 @@ integer without leading zeros), or the snapshot ``13.0.Z-SNAPSHOT``, together wi
 CHANGELOG (spec-kitty-events#436: every module carries exactly the release version, ``13.0.0-SNAPSHOT`` on ``main``). The
 ``1.0.Z`` line the modules carried before is closed. It prints
 ``NO_BASELINE_INITIAL_VERSION`` loudly (and writes the job summary), exits 0, and is counted as ``no_baseline_initial`` in the ``counts:`` line; it is never silent.
+
+*Final tags only.* Only a final release tag ``vX.Y.Z`` (major 13 or higher) is a baseline, never a release candidate (Operator
+ruling Q-27): contract changes between the candidates of one version are expected, so until ``v13.0.0`` exists every module
+reports its initial line.
 
 *Snapshots.* An unreleased version carries ``-SNAPSHOT`` (``1.0.0-SNAPSHOT``): the work in progress of ``1.0.0``, below it and
 above every earlier release. The version rules read it that way: a snapshot of a later major excuses a breaking change, a
@@ -137,6 +149,10 @@ RESPONSE_ADDITION_IDS = (
     "response-body-pattern-property-added",
     "response-property-pattern-property-added",
 )
+# The oasdiff 1.32.1 change id that reports an optional member added to a request body. oasdiff calls it INFO (a request that
+# omits it is still valid); the request forms are closed, so the member was refused before and is accepted now, which
+# ``contracts/versioning-and-compatibility.md`` makes a major change ("a request form ... accepts what it refused").
+REQUEST_ADDITION_IDS = ("new-optional-request-property",)
 # oasdiff has no change id for ``additionalProperties: false -> true`` on a response schema, so no id is listed for it: the lint
 # rule ``response-schema-closed`` guards that case (every response object schema stays closed).
 # oasdiff also reports nothing for a new ``default`` or range (``4XX``/``5XX``) response, so the check compares each operation's
@@ -245,10 +261,12 @@ def parse_semver(text: str) -> SemverKey | None:
 
 
 def latest_release_tag(tags: Sequence[str], exclude: str | None = None) -> str | None:
-    """The release tag ``v<semver>`` of the line (major 13 or higher) with the highest version, or ``None``.
+    """The final release tag ``vX.Y.Z`` of the line (major 13 or higher) with the highest version, or ``None``.
 
     ``exclude`` is the tag being released. A tag below the line's first major (the retired package's ``v1`` to ``v12``), one that
-    is no semver, and a snapshot are never a baseline.
+    is no semver, a snapshot and a prerelease (``v13.0.0-rc.1``) are never a baseline (Operator ruling Q-27, "Final tags only"):
+    the contracts may still change between the release candidates of one version, so before ``v13.0.0`` every module reports
+    its initial line.
     """
     best: tuple[SemverKey, str] | None = None
     for tag in tags:
@@ -256,8 +274,8 @@ def latest_release_tag(tags: Sequence[str], exclude: str | None = None) -> str |
             continue
         text = tag[len(RELEASE_TAG_PREFIX) :]
         version = parse_semver(text)
-        if version is None or version[0] < FIRST_RELEASE_MAJOR or is_snapshot(text):
-            continue  # not of this line, or work in progress: never a release baseline
+        if version is None or version[0] < FIRST_RELEASE_MAJOR or version[3] != RELEASE_KEY:
+            continue  # not of this line, or a prerelease or snapshot: never a release baseline
         if best is None or version > best[0]:
             best = (version, tag)
     return best[1] if best else None
@@ -437,6 +455,39 @@ def strip_both(
     )
 
 
+def open_enum_values(node: Any, found: dict[str, list[Any]] | None = None) -> dict[str, list[Any]]:
+    """Title -> enum values of every titled ``x-enum-open`` enum in ``node`` (a bundle inlines each with its title)."""
+    found = {} if found is None else found
+    if isinstance(node, dict):
+        if node.get("x-enum-open") and isinstance(node.get("enum"), list) and isinstance(node.get("title"), str):
+            found.setdefault(node["title"], list(node["enum"]))
+        for value in node.values():
+            open_enum_values(value, found)
+    elif isinstance(node, list):
+        for item in node:
+            open_enum_values(item, found)
+    return found
+
+
+def keep_open_enums(node: Any, baseline: dict[str, list[Any]]) -> Any:
+    """A copy of ``node`` in which each titled ``x-enum-open`` enum that only gained values carries the baseline's values again.
+
+    A value added to an open enum is no break: a reader routes a value it does not know to generic handling (``x-enum-open``,
+    ``contracts/versioning-and-compatibility.md``). A value removed, or an enum that stopped being open, is compared as it is.
+    """
+    if isinstance(node, list):
+        return [keep_open_enums(item, baseline) for item in node]
+    if not isinstance(node, dict):
+        return node
+    result = {key: keep_open_enums(value, baseline) for key, value in node.items()}
+    title, values = result.get("title"), result.get("enum")
+    if result.get("x-enum-open") and isinstance(values, list) and title in baseline:
+        before = baseline[title]
+        if all(value in values for value in before):
+            result["enum"] = list(before)
+    return result
+
+
 def digest(document: Any) -> str:
     text = yaml.safe_dump(
         document, sort_keys=True, default_flow_style=False, allow_unicode=True, width=1000
@@ -518,10 +569,10 @@ def _response_keys(operation: dict[str, Any]) -> set[str]:
 
 
 def write_severity_levels(target: Path) -> Path:
-    """Write oasdiff's custom severity file raising every response-property addition to ERR (one ``<id> err`` line each)."""
+    """Write oasdiff's custom severity file raising every response and request addition to ERR (one ``<id> err`` line each)."""
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        "".join(f"{identifier} err\n" for identifier in RESPONSE_ADDITION_IDS),
+        "".join(f"{identifier} err\n" for identifier in (*RESPONSE_ADDITION_IDS, *REQUEST_ADDITION_IDS)),
         encoding="utf-8",
         newline="\n",
     )
@@ -787,7 +838,12 @@ class Checker:
     def breaking_between(
         self, baseline: dict[str, Any], candidate: dict[str, Any], prefix: Path
     ) -> list[dict[str, Any]]:
-        """oasdiff's WARN/ERR changes plus the response keys oasdiff does not see (a new ``default`` or range response)."""
+        """oasdiff's WARN/ERR changes plus the response keys oasdiff does not see (a new ``default`` or range response).
+
+        A value added to an open enum is taken out of the comparison (:func:`keep_open_enums`); the digests that decide whether
+        the version must move still see it.
+        """
+        candidate = keep_open_enums(candidate, open_enum_values(baseline))
         base_file = write_document(baseline, prefix.parent / f"{prefix.name}-base.yaml")
         cand_file = write_document(candidate, prefix.parent / f"{prefix.name}-cand.yaml")
         entries = oasdiff_breaking(

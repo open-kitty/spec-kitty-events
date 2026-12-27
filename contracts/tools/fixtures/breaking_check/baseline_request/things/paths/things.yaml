@@ -1,0 +1,13 @@
+get:
+  operationId: listThings
+  summary: List things.
+  description: Returns the things.
+  tags:
+    - Things
+  responses:
+    '200':
+      description: The things.
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/Thing.yaml

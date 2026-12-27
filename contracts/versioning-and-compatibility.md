@@ -48,8 +48,11 @@ A change is major if it is a behaviour change for **any** role, writer or reader
 - **The CloudEvents convention changes** (`cloudevents/envelope.schema.json`, `cloudevents/registry.json`): a type
   removed or renamed, or an entry naming another stored form.
 
-`breaking_check.py` classifies a module's change against its baseline and refuses a breaking change without a major
-(`BREAKING_WITHOUT_MAJOR`).
+`breaking_check.py` classifies a module's change against its baseline, the latest final `vX.Y.Z` tag (never a release
+candidate, Operator ruling Q-27), and refuses a breaking change without a major (`BREAKING_WITHOUT_MAJOR`). It reports an
+optional member added to a closed request form as breaking, and a value added to an open enum (`x-enum-open: true`) as
+not. It does not yet report the other request widenings (a bound or a pattern relaxed, a value added to a closed request
+enum), nor tell a member added inside a declared open object apart from one added to a closed form.
 
 ## Required artifacts on a release
 
@@ -72,7 +75,7 @@ A version is **spent the moment it is released**, tagged, not when it first land
 Until 13.0.0, `scripts/check_version_not_amended.py` failed a change under the Python package's `src/` made under an
 already-tagged package version. It retired with the package (#436, #180, Operator ruling Q-12 of 27 December 2026):
 with no `src/` it had nothing to guard. That a released version is not amended is `breaking_check.py`'s to guard
-against the latest release tag (#436 WP07, #151).
+against the latest final release tag (#436 WP07, #151).
 
 ## What 13.0.0 retired
 
