@@ -55,6 +55,8 @@ class LineDecoderTest {
         Arguments.of("no from_lane", without(move, "from_lane")),
         Arguments.of("a from_lane that is no StateName", with(move, "from_lane", "in review")),
         Arguments.of("a to_lane that is no StateName", with(move, "to_lane", "")),
+        Arguments.of("a to_lane over 64 code points", with(move, "to_lane", "s".repeat(65))),
+        Arguments.of("a from_lane over 64 code points", with(move, "from_lane", "\uD83D\uDE00".repeat(65))),
         Arguments.of("a force that is no boolean", with(move, "force", "false")),
         Arguments.of("a definition without its revision", with(move, "definition", Map.of("lifecycle_id", "l", "definition_ref", "d"))),
         Arguments.of("a reason that is no text", with(move, "reason", 1)),
@@ -81,6 +83,8 @@ class LineDecoderTest {
         transition("WP01", null, "planned"),
         with(with(with(transition("WP01", "planned", "a-later-state"), "actor", Map.of("role", "implementer", "tool", "codex")), "reason", null),
             "review_result", Map.of("any", List.of(1, 2))),
+        // a StateName of 64 code points is read, astral ones included (128 UTF-16 units)
+        transition("WP01", "s".repeat(64), "\uD83D\uDE00".repeat(64)),
         annotation("WP01", nulled(Map.of("agent", "a"), "agent")),
         annotation("WP01", Map.of("shell_pid", BigInteger.valueOf(4242), "subtasks", Map.of("T001", "drafted"), "review", Map.of("x", 1))),
         // a fact this reader does not know is read and reported (F13), never refused

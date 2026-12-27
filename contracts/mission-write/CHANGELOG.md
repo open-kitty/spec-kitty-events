@@ -5,6 +5,16 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### `StateName`: at most 64 code points, compared by code point (#386 item 2, #436 WP09, Q-10)
+
+**Breaking.** `StateName` (`to_lane`, a subtask status, a progression's `from_state` and `transition.to`) and the
+nullable `from_lane` of `TransitionRow`, which has its form, take at most 64 characters (`maxLength: 64`, as
+`WpId`). A longer name is refused (`400 REQUEST_MALFORMED`), and the read side counts a stored line holding one as
+unparseable (F0), as it does any state name not of the form. The length counts Unicode code points, as JSON
+Schema does, not UTF-16 units. The schema now states the comparison rule: two names are the same exactly when
+their code points are the same, with no Unicode normalisation and no case folding, so an NFC and an NFD spelling
+of one name are two states. No state name Core writes today is longer than 13 characters (`uninitialized`).
+
 ### `Sent-At`: the client's send time, stored as `sent_at` (#436 WP04, Q-5)
 
 **Breaking for every client.** Every write route (`work-package-transitions`, its `batch`,
