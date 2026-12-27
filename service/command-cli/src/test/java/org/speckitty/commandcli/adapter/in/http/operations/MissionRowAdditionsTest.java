@@ -71,6 +71,31 @@ class MissionRowAdditionsTest {
     assertThat(accepting).containsExactlyInAnyOrder("NextStepIssued", "NextStepAutoCompleted", "MissionRunCompleted");
   }
 
+  /**
+   * #393 (Q-9): the guard outcomes of a step transition go on the two rows that record the transition taken (NextStepIssued, and
+   * MissionRunCompleted for the final one), as the closed GuardOutcome a progression's fact carries, and on no other row.
+   */
+  @Test
+  void guardOutcomesGoOnTheTwoRowsThatRecordTheTransitionTaken() throws IOException {
+    JsonNode outcomes = JSON.readTree("[{\"guard\":\"g\",\"result\":\"pass\"},"
+        + "{\"guard\":\"h\",\"result\":\"fail\",\"blocking\":false,\"findings\":[{\"message\":\"m\",\"path\":\"p\",\"severity\":\"s\"}]}]");
+    Set<String> accepting = new TreeSet<>();
+    for (String type : MissionPosition.LEDGER_TYPES) {
+      JsonNode row = example(type);
+      if (!accepts(withPayload(row, "guard_outcomes", outcomes))) continue;
+      accepting.add(type);
+      assertThat(accepts(withPayload(row, "guard_outcomes", JSON.readTree("[{\"guard\":\"g\",\"result\":\"passed\"}]"))))
+          .as(type + ": a result of no closed value").isFalse();
+      assertThat(accepts(withPayload(row, "guard_outcomes", JSON.readTree("[{\"guard\":\"g\",\"result\":\"pass\",\"verdict\":\"ok\"}]"))))
+          .as(type + ": an outcome is closed").isFalse();
+      assertThat(accepts(withPayload(row, "guard_outcomes", JSON.readTree("[{\"guard\":\"g\",\"result\":\"fail\",\"findings\":[{\"path\":\"p\"}]}]"))))
+          .as(type + ": a finding without its message").isFalse();
+      assertThat(accepts(withPayload(row, "guard_outcomes", JSON.readTree("{\"guard\":\"g\",\"result\":\"pass\"}"))))
+          .as(type + ": one outcome is no list").isFalse();
+    }
+    assertThat(accepting).containsExactlyInAnyOrder("NextStepIssued", "MissionRunCompleted");
+  }
+
   private boolean accepts(JsonNode row) {
     ObjectNode body = JSON.createObjectNode();
     body.putArray("rows").add(row);

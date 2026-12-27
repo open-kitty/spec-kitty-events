@@ -5,6 +5,18 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Guard outcomes on the step rows that record a transition (#393, #436 WP09, Q-9)
+
+**Added.** `NextStepIssued` and `MissionRunCompleted`, the two rows that record a step transition taken (from
+`from_step` on `event` to `step_id`, or to the end), take an optional payload member `guard_outcomes`: the outcome
+of each guard of that transition, as the writer evaluated it, a list of `GuardOutcome` (`{guard, result:
+pass|fail|indeterminate, blocking?, findings?: [{message, path?, severity?}]}`, closed). `GuardOutcome` is now a
+schema of its own, and `ProgressionOutcomeFact`'s `guard_outcomes` refers to it; its form is unchanged. The
+definition the guards were evaluated under is the row's own `definition`. `NextStepAutoCompleted` records the
+step left, not the transition, and takes none. Events records and serves the outcomes as written, judges none of
+them, and no projection reads them. A refused step transition (no guard set passes) is recorded by no row: Core
+writes nothing for it.
+
 ### `authority` on the step rows (#429, #436 WP09, Q-11)
 
 **Added.** `NextStepIssued`, `NextStepAutoCompleted` and `MissionRunCompleted` take an optional payload member
