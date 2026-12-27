@@ -9,7 +9,7 @@ type:
   - 'null'
 minLength: 1
 maxLength: 128
-pattern: '^[A-Za-z0-9_-]+$'
+pattern: '^[A-Za-z0-9_-]+(?![\s\S])'
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
   symbol: 'rows.#436'

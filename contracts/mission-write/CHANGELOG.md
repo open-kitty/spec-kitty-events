@@ -5,6 +5,22 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Every pattern ends with the anchor guard `(?![\s\S])` (#386 item (b), #436 WP09, Q-15)
+
+**Breaking.** Every regular-expression `pattern` of the module now ends with `(?![\s\S])` ("no character
+follows") in place of a bare `$`: `MissionId`, `EventId`, `WpId`, `StateName`, `TransitionRow`'s `from_lane`,
+`Instant` and the `Sent-At` parameter, `IdempotencyKeyText` and the `Idempotency-Key` parameter,
+`expectedPreviousEventId`, `VerifiedAuthority`'s `source`, the names of `LandingFact` and
+`ContributionBoundaryFact`, and `StatusLogRepairAck`'s file names (the rest already ended so). In ECMA 262, the
+dialect JSON Schema names, a bare `$` matches only at the end of the input; Python's `re` (`re.match`,
+`re.search`) and Java's `Matcher.find` also match it before a final line break, so a validator on those engines
+accepted, for example, a Mission id or a state name followed by `\n`. The guard means the same in every engine.
+A value with a trailing line break is now refused by the generated Python clients, as the write service
+(networknt 3, which rewrites a bare `$`) and the read side's own whole-text checks already refused it. The form
+of every other value is unchanged; no `\p{…}` class is used (C-009). Examples
+`TransitionUnitRequest.invalid-state-name-trailing-newline.yaml` and
+`TransitionUnitRequest.invalid-mission-id-trailing-newline.yaml`.
+
 ### `StepTransitionRefused`: a step transition refused because no guard set passes (#393, #436 WP09, Q-13)
 
 **Added.** A 33rd `MissionRow` variant, `StepTransitionRefused`, records a step transition the runtime refused

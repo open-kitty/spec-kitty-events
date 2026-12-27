@@ -15,11 +15,11 @@ if:
 then:
   properties:
     quarantinedFile:
-      pattern: '^mission\.events\.jsonl\.torn$'
+      pattern: '^mission\.events\.jsonl\.torn(?![\s\S])'
 else:
   properties:
     quarantinedFile:
-      pattern: '^status\.events\.jsonl\.torn$'
+      pattern: '^status\.events\.jsonl\.torn(?![\s\S])'
 required:
   - ledger
   - repaired
@@ -71,7 +71,7 @@ properties:
     type:
       - string
       - 'null'
-    pattern: '^(status|mission)\.events\.jsonl\.torn$'
+    pattern: '^(status|mission)\.events\.jsonl\.torn(?![\s\S])'
     description: >-
       The fixed quarantine file name when action is quarantined (status.events.jsonl.torn for the
       status log, mission.events.jsonl.torn for the Mission's own ledger); null otherwise, never a

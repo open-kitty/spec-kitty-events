@@ -23,7 +23,7 @@ properties:
       symbol: 'rows.#429'
   source:
     type: string
-    pattern: '^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$'
+    pattern: '^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+(?![\s\S])'
     description: The URI the authority was verified against.
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json

@@ -5,6 +5,13 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Every pattern ends with the anchor guard `(?![\s\S])` (#386 item (b), #436 WP09, Q-15)
+
+**Breaking.** The module's own patterns (`MissionId`, `WpId`, `StreamCursor`, `HistoryCursor` and the `after`
+parameter, `MissionOverview`'s `mid8`) and those it takes from `mission-write` end with `(?![\s\S])` in place of
+a bare `$`, so no engine, Python's `re` included, reads a value with a trailing line break as of the form. The
+generated client now refuses such a served value; the service never serves one.
+
 ### Mission history serves `StepTransitionRefused`, which moves no position (#393, #436 WP09, Q-13)
 
 `MissionHistoryItem`'s row may be the new `mission-write` variant `StepTransitionRefused` (a step transition

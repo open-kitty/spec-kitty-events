@@ -4,7 +4,7 @@ description: >-
   32, upper case. The ids of a ledger increase in append order, and ascending event_id is the record order
   (FR-020). A request row never carries one.
 type: string
-pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
   symbol: 'rows.#418'

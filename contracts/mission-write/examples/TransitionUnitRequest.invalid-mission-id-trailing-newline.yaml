@@ -1,0 +1,20 @@
+transition:
+  kind: transition
+  mission_id: "01M5Z6N54A59R5FVKJRAGZNTVK\n"
+  wp_id: WP01
+  from_lane: claimed
+  to_lane: in_progress
+  at: '2026-12-26T10:00:00+00:00'
+  actor:
+    role: implementer
+    profile: java-jenny
+    tool: claude
+    model: null
+  force: false
+  definition:
+    lifecycle_id: software-dev
+    definition_ref: kitty-specs/write-service-demo-01M5Z6N5/mission-type/
+    revision: 'sha256:5b1e2c4a'
+  reason: null
+  reason_source: null
+  execution_mode: direct_repo

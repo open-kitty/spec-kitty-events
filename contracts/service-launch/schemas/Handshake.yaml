@@ -28,21 +28,21 @@ properties:
     type: string
     minLength: 1
     maxLength: 64
-    pattern: '^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$'
+    pattern: '^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}(?![\s\S])'
     description: The version of the service build.
     x-source:
       path: src/specify_cli/status/write_service_protocol.py
       symbol: Handshake.service_version
   instanceId:
     type: string
-    pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
     description: The ULID the service minted at start and wrote to its endpoint file.
     x-source:
       path: src/specify_cli/status/write_service_protocol.py
       symbol: WriteServiceEndpoint.instance_id
   repositoryId:
     type: string
-    pattern: '^[0-9a-f]{64}$'
+    pattern: '^[0-9a-f]{64}(?![\s\S])'
     description: >-
       The lowercase hex SHA-256 of the real path of the root the service was started on (its --root),
       written with forward slashes (spec-kitty-events#404; formerly of the git common dir). A client

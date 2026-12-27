@@ -43,7 +43,8 @@ class WriteBodiesTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"TransitionUnitRequest.invalid-event-id.yaml", "TransitionUnitRequest.invalid-idempotency-key.yaml",
-      "TransitionUnitRequest.invalid-claim-on-transition.yaml", "TransitionUnitRequest.invalid-state-name-too-long.yaml"})
+      "TransitionUnitRequest.invalid-claim-on-transition.yaml", "TransitionUnitRequest.invalid-state-name-too-long.yaml",
+      "TransitionUnitRequest.invalid-state-name-trailing-newline.yaml", "TransitionUnitRequest.invalid-mission-id-trailing-newline.yaml"})
   void theUnitsTheContractRefusesAreRefused(String example) {
     assertThat(failure(bodies.parseUnit(MISSION, example(example))).detail()).isEqualTo(WriteBodies.NOT_OF_FORM);
   }
@@ -163,6 +164,24 @@ class WriteBodiesTest {
         .isInstanceOf(WriteBodies.ParsedRepair.Failure.class);
     assertThat(bodies.parseRepair(bytes("{\"context\":{\"actor\":\"\"}}"))).isInstanceOf(WriteBodies.ParsedRepair.Failure.class);
     assertThat(bodies.parseRepair(bytes("{\"a\":1,\"a\":1}"))).isInstanceOf(WriteBodies.ParsedRepair.Failure.class);
+  }
+
+  /**
+   * #386 item (b) (Q-15): every contract pattern ends with the anchor guard {@code (?![\s\S])}, not a bare {@code $}, so no engine reads
+   * a value with a trailing line break as of the form: here the write service's validator refuses a state name, a Mission id, a
+   * work-package id and an occurrence time with one, each accepted without it. (networknt 3 rewrites a bare {@code $} before it searches,
+   * so it refused these before the guard too; Python's {@code re}, which the generated client and example_check use, did not.)
+   */
+  @Test
+  void noPatternAcceptsATrailingLineBreak() {
+    String body = new String(example("TransitionUnitRequest.move.yaml"), StandardCharsets.UTF_8);
+    for (String value : List.of("\"in_progress\"", "\"" + MISSION + "\"", "\"WP01\"", "\"2026-12-26T10:00:00+00:00\"")) {
+      assertThat(body).contains(value);
+      String broken = value.substring(0, value.length() - 1) + "\\n\"";
+      assertThat(failure(bodies.parseUnit(MISSION, bytes(body.replace(value, broken)))).detail()).as(broken)
+          .isEqualTo(WriteBodies.NOT_OF_FORM);
+    }
+    assertThat(bodies.parseUnit(MISSION, bytes(body))).isInstanceOf(WriteBodies.Parsed.Success.class);
   }
 
   private static byte[] example(String name) {
