@@ -38,7 +38,7 @@ projection cannot disagree about what a ledger records
 first made the one writer a Java service, "the command side of a CQRS split". Core
 retired that ADR in Operation Alexandria (#424); the link above is pinned to a Core commit that still
 holds it. Its D-3, D-4 and D-6, and the "native first" part of D-5, no longer describe this service
-(the JVM jar, the named refusal and "no Python writer" still hold): Core decides legality (#380), the service runs no git (#404), it keeps each ledger in its own
+(the JVM jar, the named refusal and "no Python writer" still hold): the service decides no legality (#380; spec C-008), the service runs no git (#404), it keeps each ledger in its own
 storage addressed by `mission_id`
 ([ADR-0010](../../adr/0010-events-services-keep-ledgers-in-their-own-storage.md)), and native builds
 are optional (proposed in Wayfinder ADR-0010, which [ADR-0009](../../adr/0009-macos-runs-the-service-jars.md)
