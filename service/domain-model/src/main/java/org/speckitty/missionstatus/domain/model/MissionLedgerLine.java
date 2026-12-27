@@ -104,7 +104,7 @@ public final class MissionLedgerLine {
     Optional<MissionPosition> held = Optional.empty();
     for (Map.Entry<String, List<Stored>> group : byId.entrySet()) {
       Stored first = group.getValue().getFirst();
-      if (!group.getValue().stream().allMatch(other -> Arrays.equals(first.canonical, other.canonical))) continue;
+      if (!group.getValue().stream().allMatch(other -> Arrays.equals(first.canonical(), other.canonical()))) continue;
       Optional<MissionPosition> moved = MissionPosition.of(first.eventId(), first.row());
       if (moved.isPresent()) held = moved;
     }
