@@ -63,7 +63,8 @@ class JcsTest {
 
   @Test
   void aFractionIsWrittenAsItsBinary64Value() {
-    assertThat(Jcs.text(WireJson.parse("[333333333.33333329, 4.50, 2e-3, 1E30, 1e21, 1e20, 0.000001, 1e-7]")))
-        .isEqualTo("[333333333.3333333,4.5,0.002,1e+30,1e+21,100000000000000000000,0.000001,1e-7]");
+    // 1e20 is no longer read: JCS would write it as an integer beyond +/-(2^53-1) (Q-23, WireJsonNumbersTest)
+    assertThat(Jcs.text(WireJson.parse("[333333333.33333329, 4.50, 2e-3, 1E30, 1e21, 1e15, 0.000001, 1e-7]")))
+        .isEqualTo("[333333333.3333333,4.5,0.002,1e+30,1e+21,1000000000000000,0.000001,1e-7]");
   }
 }

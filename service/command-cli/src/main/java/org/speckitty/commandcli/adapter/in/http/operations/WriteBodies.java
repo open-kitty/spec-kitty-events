@@ -20,9 +20,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The body check of the write routes, fifth in the contract's order (400 {@code REQUEST_MALFORMED}). A body must be I-JSON ({@link WireJson}:
- * no duplicate member name, no non-finite number, no unpaired surrogate, no integer beyond +/-(2^53-1)), then valid against the schema the
- * contract names for its route ({@link WriteSchemas}: TransitionUnitRequest, TransitionBatch, AnnotationRow, OperationalFactRow,
- * MissionRowsRequest; every form closed, so an undeclared member, {@code event_id} and {@code idempotency_key} in a row among them, is
+ * no duplicate member name, no non-finite number, no unpaired surrogate, no integer beyond +/-(2^53-1) and no number JCS would write as
+ * one), then valid against the schema the contract names for its route ({@link WriteSchemas}: TransitionUnitRequest, TransitionBatch,
+ * AnnotationRow, OperationalFactRow, MissionRowsRequest; every form closed, so an undeclared member, {@code event_id} and {@code idempotency_key} in a row among them, is
  * refused whatever its name), then name the Mission of the path in every row's {@code mission_id}, and carry an {@code at} the calendar has
  * (FR-026: the profile is the schema's; its {@code at} is never compared with the service clock). A refused batch unit is named by its JSON
  * pointer ({@code #/units/<index>}), a refused Mission-level row by its own ({@code #/rows/<index>}). The check never echoes a value it was
@@ -53,7 +53,8 @@ public final class WriteBodies {
   }
 
   static final String NOT_I_JSON = "The body is not one I-JSON object (RFC 7493): a duplicate member name, a non-finite number, an unpaired"
-      + " surrogate or an integer beyond +/-(2^53-1) is refused.";
+      + " surrogate, an integer beyond +/-(2^53-1) or a number JCS would write as one (magnitude above 2^53-1 and below 1e21) is"
+      + " refused.";
   static final String NOT_OF_FORM = "The body does not validate against the contract's schema for this route (a member a closed form does not"
       + " declare, event_id and idempotency_key in a row among them, is refused).";
   static final String AT_NOT_A_DATE = "A row's at names a date or time the calendar does not have.";
