@@ -1,4 +1,4 @@
-"""Dry-run of a contract release: tag rules, build, checksum, and the exact ``gh release create`` arguments (FR-022, D-17).
+"""Dry-run of the contracts' part of a release: version rules, build and checksum of each module's bundle (FR-022, D-17).
 
 ``--root`` is the contracts root. With ``--tag contract-<module>-v<semver>`` (a tag push) only that module is
 checked; without a tag (a pull request or a dry run) the candidate tag ``contract-<module>-v<info.version>`` is
@@ -10,7 +10,7 @@ derived for every module. Tag rules, each with its stable code (exit 1), printed
   (``1.0.0-SNAPSHOT`` precedes ``1.0.0``) and is never released: the refusal comes right after the form check, before the
   module is looked at, and nothing is built. It applies to a tag that was given (a tag push); a tag-less dry run derives its
   tag from ``info.version``, so for a snapshot module it still builds, checksums and verifies the bundle, prints
-  ``SNAPSHOT_DRY_RUN`` and no release command.
+  ``SNAPSHOT_DRY_RUN``: a snapshot is not releasable.
 * ``MODULE_UNKNOWN``: the tag names a module that is not under the root.
 * ``VERSION_MISMATCH``: the tag's semver is not the module's ``info.version``.
 * ``VERSION_NOT_LOCKSTEP``: a module under the root carries another ``info.version`` than the release version (full
@@ -22,16 +22,14 @@ derived for every module. Tag rules, each with its stable code (exit 1), printed
 
 A module that passes its rules is built through the shared build wrapper (``bundle.py``, its ``--bundle-only``
 path: written twice, digests compared), the bundle is copied to ``<out>/release/<module>/openapi.yaml`` with its
-``openapi.yaml.sha256`` beside it, the checksum is verified, and the exact argument list of the release command
-is printed as ``GH_RELEASE_ARGS gh release create ...``. It always carries ``--latest=false``, ``--verify-tag`` and the
-release notes, and carries ``--prerelease`` only for a prerelease semver (a ``-`` before any ``+`` build metadata). With
-``--args-file FILE`` (a tag run only) the arguments after ``gh release create`` are also written there, one per line,
-so the publishing step runs exactly what this check approved instead of deriving a second argument list. This script
-never runs ``gh`` and never publishes.
+``openapi.yaml.sha256`` beside it, and the checksum is verified. No release command is printed: the
+bundles ship as assets of the one ``v*`` release, which ``service-release.yml`` builds and publishes (ADR-0003, amendment
+of 2026-12-27); no ``contract-<module>-v*`` tag or release is made. The ``contract-<module>-v<semver>`` form survives only as
+this check's way of naming a module and a version. This script never runs ``gh`` and never publishes.
 
 Cannot do its job (exit 2): ``MODULE_ROOT_EMPTY`` (the root is absent or empty), ``NO_MODULE``, ``BUNDLE_EMPTY``,
 ``BUNDLE_STEP_BLOCKED`` (the bundle step itself exited 2, for example an output directory inside the repository;
-nothing is checksummed) and ``ARGS_FILE_NEEDS_TAG`` (``--args-file`` without ``--tag``).
+nothing is checksummed).
 The last line is always ``counts: modules=N bundles=N verified=N``.
 
 Run as a bare script (``python contracts/tools/release_check.py --root contracts --out DIR [--tag TAG]``).
@@ -43,7 +41,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import re
-import shlex
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -79,22 +76,9 @@ def finding(code: str, subject: str, detail: str) -> str:
     return f"CONTRACT-CHECK {CHECK_NAME}: {code}: {subject}: {detail}"
 
 
-def is_prerelease(version: str) -> bool:
-    """True for a semver with a prerelease part (``1.0.0-rc.1``); build metadata alone is not a prerelease."""
-    return "-" in version.split("+", 1)[0]
-
-
 def is_snapshot(version: str) -> bool:
     """True for a version that is the work in progress of a release (``1.0.0-SNAPSHOT``); build metadata is ignored."""
     return version.split("+", 1)[0].endswith(SNAPSHOT_SUFFIX)
-
-
-def release_arguments(tag: str, assets: Sequence[str], *, prerelease: bool, notes: str) -> list[str]:
-    """The exact argument list of the release command. ``--latest=false`` and ``--verify-tag`` are always present."""
-    arguments = ["gh", "release", "create", tag, *assets, "--title", tag, "--latest=false", "--verify-tag", "--notes", notes]
-    if prerelease:
-        arguments.append("--prerelease")
-    return arguments
 
 
 def _digest(path: Path) -> str:
@@ -196,7 +180,7 @@ def build_bundle(root: Path, out_dir: Path, module: str, min_paths: int, lines: 
 
 
 def release_module(tag: str, module_dir: Path, args: argparse.Namespace, report: Report) -> tuple[str, str] | None:
-    """Build, checksum, verify and print the release arguments for one module.
+    """Build, checksum and verify the bundle of one module.
 
     Returns ``(code, detail)`` when the check cannot do its job (exit 2), otherwise ``None``.
     """
@@ -222,20 +206,16 @@ def release_module(tag: str, module_dir: Path, args: argparse.Namespace, report:
     report.verified += 1
     match = TAG_PATTERN.match(tag)
     assert match is not None  # the tag passed its form rule
-    assets = [str(directory / BUNDLE_FILE), str(directory / CHECKSUM_FILE)]
-    notes = f"Contract {match['module']} {match['version']}. Verify the bundle with: sha256sum -c {CHECKSUM_FILE}"
-    arguments = release_arguments(tag, assets, prerelease=is_prerelease(match["version"]), notes=notes)
     if is_snapshot(match["version"]):
         report.lines.append(
             f"CONTRACT-CHECK {CHECK_NAME}: SNAPSHOT_DRY_RUN: {tag}: {match['version']} is a snapshot, so it is built and checksummed "
-            "but no release command is printed; a snapshot tag is refused"
+            "but is not releasable; a snapshot tag is refused"
         )
         return None
-    report.lines.append(f"GH_RELEASE_ARGS {shlex.join(arguments)}")
-    if args.args_file is not None:
-        args.args_file.parent.mkdir(parents=True, exist_ok=True)
-        args.args_file.write_text("".join(f"{argument}\n" for argument in arguments[3:]), encoding="utf-8", newline="\n")
-    report.lines.append(f"dry run for {tag}: nothing was published; the line above is the command a release would run")
+    report.lines.append(
+        f"dry run for {match['module']} {match['version']}: built, checksummed and verified; it ships as an asset of the "
+        f"v{match['version']} release, and nothing was published"
+    )
     return None
 
 
@@ -246,7 +226,6 @@ def run(argv: Sequence[str] | None = None, *, out: Callable[[str], None] = print
     parser.add_argument("--tag", default=None)
     parser.add_argument("--module", action="append", default=[], help="restrict a tag-less run to this module (repeatable)")
     parser.add_argument("--min-paths", type=int, default=bundle.DEFAULT_MIN_PATHS)
-    parser.add_argument("--args-file", default=None, type=Path, help="write the arguments after 'gh release create', one per line (needs --tag)")
     parser.add_argument("--release-version", default=None, help="the release version every module must carry (full lockstep)")
     args = parser.parse_args(argv)
 
@@ -257,8 +236,6 @@ def run(argv: Sequence[str] | None = None, *, out: Callable[[str], None] = print
         out(report.counts_line())
         return 2
 
-    if args.args_file is not None and args.tag is None:
-        return blocked("ARGS_FILE_NEEDS_TAG", "--args-file names the release of one tag, so it needs --tag")
     if not args.root.is_dir() or not any(args.root.iterdir()):
         return blocked("MODULE_ROOT_EMPTY", f"{args.root} is absent or empty")
     every_module, _ = bundle.discover_modules(args.root)
