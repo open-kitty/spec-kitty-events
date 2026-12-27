@@ -117,3 +117,14 @@ Re-checked first:
 These 22 open issues, held or deliberately unmilestoned, have no milestone: #43, #72, #131, #151, #163, #164, #166, #167, #180, #254, #261, #274, #296, #314, #316, #356, #386, #393, #403, #417, #423, #429.
 
 **Not applied, because the proposal only named them:** the body narrowings proposed for several issues (#151, #171, #203, #219, #253, #356, #370, #386, #409, #413, #433). They change issue text, so they need their own go-ahead.
+
+## Correction, 27 Dec (dispatcher relay of the Operator's Q4: "exactly one priority on open delivery-repo issues")
+
+The priorities removed in the second write are restored: P3 on #132, P3 on #145 and P2 on #165. No other priority
+label was removed by that rule.
+
+Open issues that still have no priority label. None of them had one before this triage:
+
+- **In flight in Cloud Kitty** (left alone): #429, #432, #436, #438, #440.
+- **Held** (E-D, E-E, after #443): #43, #151, #180, #254, #316, #356, #386, #393, #403, #423.
+- **Closing with #443**, for which the triage proposed none: #146, #268, #300, #320, #321, #365, #376, #384, #392, #406. Under Q4 each needs one. P3 would be the default; #384 is a live defect on `main`.
