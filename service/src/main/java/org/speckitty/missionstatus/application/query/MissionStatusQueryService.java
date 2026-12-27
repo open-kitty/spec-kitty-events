@@ -178,26 +178,21 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   /**
    * The fold of a fresh read of the work-package ledger, with its history items (the cache keeps the projections only, so a cached
    * ledger does not hold every stored row). A ledger that changed since the overview was read is served as it is now: one that became
-   * unparseable is refused 409, one that cannot be read 500, one that vanished is not found.
+   * unparseable is refused 409, one that cannot be read (vanished included) 500.
    */
   private FoldedLedger historyFold(String missionId) {
-    MissionId id = new MissionId(missionId);
     MissionRef ref = new MissionRef(missionId);
-    List<LedgerLine> lines;
+    String mid8 = new MissionId(missionId).mid8();
+    LedgerFold.Result folded;
     try {
-      lines = source.readLedger(ref, source.stampLedger(ref)).lines();
+      folded = LedgerFold.workPackages(source.readLedger(ref, source.stampLedger(ref)).lines().stream().map(LedgerLine::line).toList());
     } catch (SourceFault fault) {
-      if (fault.kind() == SourceFault.Kind.LEDGER_UNREADABLE) {
-        throw refuse(DiagnosticCode.LEDGER_UNREADABLE, id.mid8(), null);
-      }
-      throw new WorkPackageHistoryNotFound();
+      throw refuse(DiagnosticCode.LEDGER_UNREADABLE, mid8, null);
     }
-    return switch (LedgerFold.workPackages(lines.stream().map(LedgerLine::line).toList())) {
-      case LedgerFold.Read folded -> folded.ledger();
-      case LedgerFold.Unparseable unparseable ->
-          throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, id.mid8(), (int) Math.min(unparseable.seq(), Integer.MAX_VALUE));
-      case LedgerFold.MissionRead impossible -> throw new IllegalStateException("a work-package ledger folds as one");
-      case LedgerFold.OtherMission impossible -> throw new IllegalStateException("a work-package ledger folds as one");
+    return switch (folded) {
+      case LedgerFold.Read read -> read.ledger();
+      // the ledger changed since the overview was read: it is refused as the overview now refuses it
+      case LedgerFold.Unparseable unparseable -> throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, (int) Math.min(unparseable.seq(), Integer.MAX_VALUE));
     };
   }
 
@@ -218,26 +213,10 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       case UNPARSEABLE -> throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, overview.mid8(), null);
       case READ -> { }
     }
-    LedgerFold.MissionLedger ledger = missionHistoryFold(overview);
+    LedgerFold.MissionLedger ledger = reading.ledger();
     Set<String> wanted = Set.copyOf(request.filter());
     return HistoryPage.of(ledger.items(), item -> wanted.isEmpty() || wanted.contains((String) item.row().get("event_type")),
         request.descending(), request.after(), request.limit(), ledger.lastSeq(), ledger.anomalies());
-  }
-
-  /** The fold of a fresh read of the Mission's own ledger, with its history items (see {@link #historyFold}). */
-  private LedgerFold.MissionLedger missionHistoryFold(MissionOverview overview) {
-    List<LedgerLine> lines;
-    try {
-      lines = source.readMissionLedger(new MissionRef(overview.missionId().value())).lines();
-    } catch (SourceFault fault) {
-      throw refuse(DiagnosticCode.LEDGER_UNREADABLE, overview.mid8(), null);
-    }
-    return switch (LedgerFold.mission(lines.stream().map(LedgerLine::line).toList(), overview.missionId().value())) {
-      case LedgerFold.MissionRead read -> read.ledger();
-      case LedgerFold.OtherMission other -> throw new MissionHistoryNotFound();
-      case LedgerFold.Unparseable unparseable -> throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, overview.mid8(), null);
-      case LedgerFold.Read impossible -> throw new IllegalStateException("a Mission ledger folds as a Mission ledger");
-    };
   }
 
   /** The reading of the Mission's own ledger the overview was derived from: the cache holds it under the Mission's stamp. */
@@ -520,8 +499,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         note(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8());
         yield kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNPARSEABLE, null, false));
       }
-      case LedgerFold.MissionRead read -> kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, read.ledger().withoutItems(), false));
-      case LedgerFold.Read impossible -> throw new IllegalStateException("a Mission ledger folds as a Mission ledger");
+      case LedgerFold.MissionRead read -> kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, read.ledger(), false));
     };
   }
 
@@ -591,8 +569,6 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         diagnostics.accept(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, (int) Math.min(unparseable.seq(), Integer.MAX_VALUE)));
         yield new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.UNPARSEABLE, null, null)));
       }
-      case LedgerFold.MissionRead impossible -> throw new IllegalStateException("a work-package ledger folds as one");
-      case LedgerFold.OtherMission impossible -> throw new IllegalStateException("a work-package ledger folds as one");
     };
   }
 
