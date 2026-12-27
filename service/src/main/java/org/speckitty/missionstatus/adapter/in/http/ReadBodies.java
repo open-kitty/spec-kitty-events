@@ -12,7 +12,6 @@ import org.speckitty.missionstatus.domain.fold.LastTransition;
 import org.speckitty.missionstatus.domain.fold.RecordedReviewResult;
 import org.speckitty.missionstatus.domain.fold.WorkPackageProjection;
 import org.speckitty.missionstatus.domain.model.MissionPosition;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
 import org.speckitty.missionstatus.domain.readmodel.paging.HistoryPage;
@@ -69,7 +68,7 @@ final class ReadBodies {
     body.put("transitionCount", fold == null ? null : fold.transitionCount());
     body.put("lastTransition", fold == null ? null : lastTransition(fold.lastTransition()));
     body.put("unparseableLines", overview.unparseableLines());
-    body.put("streamCursor", cursor(overview.streamCursor()));
+    body.put("streamCursor", overview.streamCursor());
     body.put("conflicts", fold == null ? null : fold.conflicts());
     body.put("workPackages", fold == null || !withWorkPackages ? null : fold.workPackages().stream().map(ReadBodies::workPackage).toList());
     body.put("missionLedger", overview.missionLedger().wire());
@@ -133,14 +132,6 @@ final class ReadBodies {
     body.put("event", position.event());
     body.put("eventId", position.eventId());
     body.put("at", position.at());
-    return body;
-  }
-
-  static Map<String, Object> cursor(StreamCursor cursor) {
-    if (cursor == null) return null;
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("offset", cursor.offset());
-    body.put("invariant", cursor.invariant());
     return body;
   }
 

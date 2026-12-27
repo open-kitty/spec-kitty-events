@@ -14,7 +14,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
@@ -154,7 +153,7 @@ class StreamFaultTest {
       rig.append("alpha", ROW);
       rig.tick();
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
-      assertThat(event.id()).as("the cursor after the row counts the blank line's bytes").isEqualTo(Cursors.text(A1 + "\n" + ROW, 3));
+      assertThat(event.id()).as("the id is the row's event_id, whatever came before it").isEqualTo(Cursors.text(A1 + "\n" + ROW, 3));
       assertThat(rig.diagnostics(DiagnosticCode.LEDGER_UNPARSEABLE)).isEmpty();
     }
   }
@@ -440,13 +439,6 @@ class StreamFaultTest {
       } finally {
         Files.setPosixFilePermissions(specs, PosixFilePermissions.fromString("rwxr-xr-x"));
       }
-    }
-  }
-
-  @Test
-  void aCursorForTheStartOfTheLogResumesTheWholeLog() {
-    try (SseClient client = rig.scopedFrom(Rows.ALPHA_ID, StreamCursor.start())) {
-      assertThat(ValidatedEvents.valid(client.nextEvent(BOUND)).id()).isEqualTo(Cursors.text(A1, 1));
     }
   }
 }

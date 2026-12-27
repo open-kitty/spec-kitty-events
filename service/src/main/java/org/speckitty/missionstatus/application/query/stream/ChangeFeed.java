@@ -44,7 +44,8 @@ import org.speckitty.missionstatus.domain.model.MissionId;
  * the connect-time outcomes are returned to {@link MissionStatusQueryService}, which reports them, and are never repeated here.
  *
  * <p>Position of a watch: {@code offset} is the end of the last terminated line consumed and {@code invariant} the digest of that
- * line, so the position is a cursor. A Mission present at connect is watched from its current end and delivers none of its history; a
+ * line, an internal {@link StreamCursor} that is never served (Q-6). The position after each forwarded row is kept in {@link ResumePoints}
+ * under the row's {@code event_id}, so a client resuming from an id the stream served is answered without a scan of the ledger. A Mission present at connect is watched from its current end and delivers none of its history; a
  * Mission discovered later is watched from offset 0, and so is one that a second unscoped subscriber finds before the first one's
  * re-list has (each unscoped subscriber then holds its own floor for that Mission, the offset it joined at, so the shared watch delivers
  * to each only the rows written after it joined). An unterminated tail is never consumed.
@@ -93,6 +94,7 @@ public final class ChangeFeed {
   private final ScheduledExecutorService executor;
   private final StreamSettings settings;
   private final Function<MissionRef, Optional<DiagnosticCode>> unwatched;
+  private final ResumePoints points;
 
   private final ReentrantLock lock = new ReentrantLock();
   private final Map<MissionRef, Watch> watches = new LinkedHashMap<>();
@@ -111,8 +113,9 @@ public final class ChangeFeed {
    */
   public ChangeFeed(
       MissionEventSource source, Clock clock, Consumer<Diagnostic> diagnostics, ScheduledExecutorService executor, StreamSettings settings,
-      Function<MissionRef, Optional<DiagnosticCode>> unwatched) {
+      Function<MissionRef, Optional<DiagnosticCode>> unwatched, ResumePoints points) {
     this.unwatched = unwatched;
+    this.points = points;
     this.source = source;
     this.clock = clock;
     this.diagnostics = diagnostics;
@@ -123,16 +126,16 @@ public final class ChangeFeed {
   // ---- connecting ------------------------------------------------------------------------------------------------------------
 
   /**
-   * Opens a Mission-scoped subscription, with the catch-up rows after the cursor already queued. The watch is created before the
-   * catch-up is read, so a row appended in between is read by one of them (and, if by both, delivered once: the subscriber's floor).
+   * Opens a Mission-scoped subscription, with the catch-up rows after the line holding {@code lastEventId} already queued, or, when the
+   * ledger does not hold that id, a {@code log-truncated} reset (Q-6). The watch is created before the catch-up is read, so a row appended
+   * in between is read by one of them (and, if by both, delivered once: the subscriber's floor).
    *
-   * @throws org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused a cursor that cannot be trusted
    * @throws Skipped the Mission cannot be read
    */
-  public ScopedConnect connectScoped(MissionRef ref, MissionId id, Optional<StreamCursor> cursor) {
+  public ScopedConnect connectScoped(MissionRef ref, MissionId id, Optional<String> lastEventId) {
     lock.lock();
     try {
-      return open(ref, id, cursor);
+      return open(ref, id, lastEventId);
     } catch (RuntimeException refused) {
       gc();
       throw refused;
@@ -141,7 +144,7 @@ public final class ChangeFeed {
     }
   }
 
-  private ScopedConnect open(MissionRef ref, MissionId id, Optional<StreamCursor> cursor) {
+  private ScopedConnect open(MissionRef ref, MissionId id, Optional<String> lastEventId) {
     StreamSubscriber subscriber = new StreamSubscriber(this, new StreamScope.OneMission(id), settings.queueCapacity());
     Watch watch = watches.get(ref);
     if (watch != null && !poll(watch)) {
@@ -162,13 +165,16 @@ public final class ChangeFeed {
     } else {
       end = watch.offset;
     }
-    if (cursor.isEmpty()) {
+    if (lastEventId.isEmpty()) {
       subscriber.floor(ref, end);
       attach(subscriber);
       return new ScopedConnect(subscriber, false);
     }
-    Resume.Result resumed = resume(ref, id, cursor.get(), watch.mid8);
-    if (!resumed.changes().isEmpty()) {
+    Resume.Result resumed = resume(ref, id, lastEventId.get(), watch.mid8);
+    if (!resumed.held()) {
+      // an id the ledger does not hold: the client's position is gone, so it is reset as after a truncation, and the stream goes on live
+      subscriber.offer(new StreamSignal.Truncated(id, StreamSignal.Truncated.Reason.UNKNOWN_EVENT_ID));
+    } else if (!resumed.changes().isEmpty()) {
       subscriber.offer(new StreamSignal.Forwarded(new ChangeBatch(resumed.changes(), resumed.end())));
     }
     subscriber.floor(ref, resumed.end().offset());
@@ -247,9 +253,9 @@ public final class ChangeFeed {
   }
 
   /** The catch-up read, with a fault of the ledger turned into the row's diagnostic for the caller to report. */
-  Resume.Result resume(MissionRef ref, MissionId id, StreamCursor from, String mid8) {
+  Resume.Result resume(MissionRef ref, MissionId id, String lastEventId, String mid8) {
     try {
-      return Resume.from(source, ref, id, from);
+      return Resume.from(source, ref, id, lastEventId, points);
     } catch (SourceFault fault) {
       throw new Skipped(new Diagnostic(ledgerStageCode(fault.kind()), mid8, null));
     }
@@ -426,6 +432,7 @@ public final class ChangeFeed {
     if (truncation != null) {
       fanOut(watch, truncation);
       resetFloors(watch);
+      points.forget(watch.ref);
       baseline(watch, source.readLedgerFrom(watch.ref, 0));
       watch.stamp = stamp;
       return;
@@ -446,7 +453,9 @@ public final class ChangeFeed {
       watch.offset += line.byteLength();
       watch.invariant = line.rawLineSha256();
       if (read instanceof StoredLine.Stored stored) {
-        changes.add(new Change(watch.id, stored, new StreamCursor(watch.offset, watch.invariant)));
+        StreamCursor after = new StreamCursor(watch.offset, watch.invariant);
+        points.record(watch.ref, stored.eventId(), after);
+        changes.add(new Change(watch.id, stored, after));
       }
     }
     watch.stamp = stamp;
@@ -459,10 +468,10 @@ public final class ChangeFeed {
   /** The log shrank (smaller than the position) or its last consumed line no longer hashes to the position's digest. */
   private static StreamSignal.Truncated truncation(Watch watch, LedgerWindow window) {
     if (window.size() < watch.offset) {
-      return new StreamSignal.Truncated(watch.id, StreamSignal.Truncated.Reason.SIZE_SHRINK, watch.offset);
+      return new StreamSignal.Truncated(watch.id, StreamSignal.Truncated.Reason.SIZE_SHRINK);
     }
     if (!window.aligned() || !window.precedingLineSha256().equals(watch.invariant)) {
-      return new StreamSignal.Truncated(watch.id, StreamSignal.Truncated.Reason.CONTENT_MISMATCH, watch.offset);
+      return new StreamSignal.Truncated(watch.id, StreamSignal.Truncated.Reason.CONTENT_MISMATCH);
     }
     return null;
   }

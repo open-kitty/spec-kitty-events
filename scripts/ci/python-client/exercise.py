@@ -20,7 +20,9 @@ appended, and a retired type (MissionNextInvoked) is no row the client builds. I
 the write service's keys and the contract and storage it bound, is refused without the token the client sends from
 that file, checks the handshake and the health, lists the Mission with that row as its latest transition, reads the
 Mission and the work package by their ids alone (#418: no location parameter), finds the row in the work package's
-history with the members #411 serves and the first attempt's sent_at, paged by its event_id cursor, reads the Mission's position and history from its own ledger, and stops the
+history with the members #411 serves and the first attempt's sent_at, paged by its event_id cursor, resumes the event stream
+from an event_id (Q-6: the overview's streamCursor is the last line's event_id, the SSE id of a row its event_id, a byte
+cursor refused 400 invalid_stream_cursor), reads the Mission's position and history from its own ledger, and stops the
 service; every line of that ledger then reads as a StoredMissionRow, keyed and unkeyed, and is written back by the
 client as the same JCS bytes (FR-006, SC-010). Each
 probe also decodes an answer carrying an enum value the client does not know: a WriteRefusal code, an open enum
@@ -481,6 +483,18 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
             check(refused.status == 400, f"an unusable history cursor answered {refused.status}")
             refusal = client.ReadRefusal.from_json(refused.body)
             check(refusal.code == "invalid_history_cursor", f"the cursor refusal reads {refusal}")
+        # The event stream resumes from an event_id (Q-6): from the one before the last line, it serves the last.
+        resumed = first_row_event(endpoint, mission_id, history.rows[-2].event_id)
+        stream_refusal = stream_refused(endpoint, mission_id, "0:" + "0" * 64)
+        check(
+            stream_refusal[0] == 400,
+            f"a byte cursor on the event stream answered {stream_refusal[0]}",
+        )
+        stream_problem = client.StreamRefusal.from_json(stream_refusal[1])
+        check(
+            stream_problem.code == "invalid_stream_cursor",
+            f"the stream cursor refusal reads {stream_problem}",
+        )
     stop(endpoint, None)
 
     listed = {mission.mission_id: mission for mission in page.items}
@@ -492,6 +506,16 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         f"the Mission read by its id differs from its item of the listing: {one}",
     )
     check(mission.ledger == "read", f"the Mission's ledger reads {mission.ledger!r}")
+    # The overview's streamCursor is the event_id of the last line of the work-package ledger (Q-6), and a stream
+    # resumed from the line before it serves that line with its event_id as the SSE id.
+    check(
+        mission.stream_cursor == history.rows[-1].event_id,
+        f"the overview's streamCursor reads {mission.stream_cursor!r}",
+    )
+    check(
+        resumed == (history.rows[-1].event_id, history.rows[-1].event_id),
+        f"the resumed stream served {resumed}",
+    )
     # The row the write probe appended (once: its retry appended nothing) is the Mission's latest transition in record
     # order (event_id), and the ledger records two: the seeded row and the written one.
     written_id = mission.last_transition.event_id if mission.last_transition else None
@@ -604,10 +628,57 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         f" health; Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
         " read by its id with its claim released, and WP01's history serves each stored line with the first attempt's sent_at,"
         " paged by its event_id cursor and round-tripping through the generated items; an unusable cursor is refused 400;"
+        " the overview's streamCursor is the last line's event_id, and the event stream resumed from an event_id serves"
+        " the next line with its event_id as the SSE id, a byte cursor refused 400 invalid_stream_cursor;"
         " the Mission's position and history read from its own ledger, whose stored rows round-trip through"
         " StoredMissionRow; an unknown ledger state and an unknown member of a closed form are refused, an unknown"
         " anomaly reason and read refusal code are kept; shutdown answered"
     )
+
+
+def _stream(endpoint: dict[str, object], query: str):
+    import http.client
+
+    connection = http.client.HTTPConnection("127.0.0.1", int(endpoint["port"]), timeout=30)
+    connection.request(
+        "GET",
+        f"/api/v1/events?{query}",
+        headers={"Authorization": f"Bearer {endpoint['token']}", "Accept": "text/event-stream"},
+    )
+    return connection, connection.getresponse()
+
+
+def first_row_event(endpoint: dict[str, object], mission_id: str, after: str) -> tuple[str, str]:
+    """The SSE id and the data's event_id of the first row event of a stream resumed after the event_id (Q-6)."""
+    connection, response = _stream(endpoint, f"missionId={mission_id}&streamCursor={after}")
+    try:
+        check(response.status == 200, f"the resumed stream answered {response.status}")
+        name = event_id = data = None
+        while True:
+            line = response.readline().decode("utf-8")
+            check(line != "", "the resumed stream ended before a row event")
+            line = line.rstrip("\n")
+            if line == "":
+                if name == "row":
+                    return event_id, json.loads(data)["event_id"]
+                name = event_id = data = None
+            elif line.startswith("event:"):
+                name = line[len("event:") :].strip()
+            elif line.startswith("id:"):
+                event_id = line[len("id:") :].strip()
+            elif line.startswith("data:"):
+                data = line[len("data:") :].strip()
+    finally:
+        connection.close()
+
+
+def stream_refused(endpoint: dict[str, object], mission_id: str, cursor: str) -> tuple[int, str]:
+    """The status and body of an event stream request with a cursor the service refuses."""
+    connection, response = _stream(endpoint, f"missionId={mission_id}&streamCursor={cursor}")
+    try:
+        return response.status, response.read().decode("utf-8")
+    finally:
+        connection.close()
 
 
 def stored_round_trip(ledger: str, served: list[str]) -> None:

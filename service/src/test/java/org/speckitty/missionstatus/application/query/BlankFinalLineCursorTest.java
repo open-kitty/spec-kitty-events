@@ -2,7 +2,6 @@ package org.speckitty.missionstatus.application.query;
 
 import org.speckitty.missionstatus.testsupport.Directories;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.speckitty.missionstatus.application.query.StreamFx.ALPHA;
 
 import java.nio.charset.StandardCharsets;
@@ -11,7 +10,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch;
 import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
-import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
@@ -21,21 +19,14 @@ import org.speckitty.missionstatus.testsupport.FixtureSpec;
 import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
- * The stream cursor of a ledger whose last terminated line is blank: the invariant is the digest of THAT line (a bare newline), not of
- * the last non-blank row. The oracle decides, and it was run on a ledger of one row and a blank line
- * ({@code {"a":1}\n\n}, 9 bytes), with the tail reader of the CLI ({@code specify_cli.status.tail_reader}):
+ * A ledger whose last terminated line is blank. The served cursor is an {@code event_id} (Q-6), so it is the last row's; a blank line has
+ * none. The internal position after the ledger's terminated lines still ends with the blank line: its invariant is the digest of THAT
+ * line (a bare newline), as the tail reader of the CLI computes it ({@code {"a":1}\n\n}, 9 bytes):
  *
  * <pre>
  * sha256('{"a":1}\n') = e346432021b04179518d9614f3560ccd71354a4ee101ddcb893d6959a9d6301c
  * sha256('\n')        = 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
- * validate_resume_cursor(9, non-blank digest)  -> refused content_mismatch
- * poll_once(9, non-blank digest)               -> events [log_truncated(content_mismatch, detected_at_offset 9)], cursor 0
- * validate_resume_cursor(9, blank-line digest) -> accepted 9
- * poll_once(9, blank-line digest)              -> events [], cursor 9
  * </pre>
- *
- * So a cursor that carries the last non-blank digest is refused by Python itself when the final line is blank, and the cursor the service
- * hands out must carry the digest of the blank line.
  */
 class BlankFinalLineCursorTest {
 
@@ -58,32 +49,31 @@ class BlankFinalLineCursorTest {
 
   @Test
   void theOraclesDigestsAreTheDigestsOfTheTwoLinesOfTheOracleLedger() {
-    assertThat(StreamCursor.digestOf("{\"a\":1}\n".getBytes(StandardCharsets.UTF_8))).isEqualTo(ROW_DIGEST);
-    assertThat(StreamCursor.digestOf("\n".getBytes(StandardCharsets.UTF_8))).isEqualTo(BLANK_LINE_DIGEST);
+    assertThat(org.speckitty.missionstatus.testsupport.Sha256.hex("{\"a\":1}\n".getBytes(StandardCharsets.UTF_8))).isEqualTo(ROW_DIGEST);
+    assertThat(org.speckitty.missionstatus.testsupport.Sha256.hex("\n".getBytes(StandardCharsets.UTF_8))).isEqualTo(BLANK_LINE_DIGEST);
     assertThat(ROW_THEN_BLANK.getBytes(StandardCharsets.UTF_8)).hasSize(9);
   }
 
   @Test
-  void theOverviewCursorOfALedgerEndingInABlankLineCarriesTheDigestOfThatBlankLine() {
+  void theOverviewCursorOfALedgerEndingInABlankLineIsTheEventIdOfTheLastRow() {
     Fx fx = fx();
 
     MissionOverview alpha = fx.service.missions(new PageRequest(null, null)).items().getFirst();
 
-    assertThat(alpha.streamCursor()).isEqualTo(new StreamCursor(size(), BLANK_LINE_DIGEST));
+    assertThat(alpha.streamCursor()).as("Q-6: a blank line has no event_id").isEqualTo(Rows.id(3));
     assertThat(alpha.transitionCount()).as("a blank line is not an event").isEqualTo(2);
   }
 
   @Test
-  void aCursorWithTheBlankLineDigestIsAcceptedAndOneWithTheLastRowsDigestIsRefusedAsContentMismatch() {
+  void aResumeFromTheOverviewCursorReplaysNothingAndGoesOnFromTheEndOfTheLedger() {
     Fx fx = fx();
+    String cursor = fx.service.missions(new PageRequest(null, null)).items().getFirst().streamCursor();
 
-    ChangeBatch accepted = fx.service.changesSince(Directories.scope(ALPHA), Optional.of(new StreamCursor(size(), BLANK_LINE_DIGEST)));
+    ChangeBatch accepted = fx.service.changesSince(Directories.scope(ALPHA), Optional.of(cursor));
+
     assertThat(accepted.changes()).isEmpty();
-    assertThat(accepted.cursor()).isEqualTo(new StreamCursor(size(), BLANK_LINE_DIGEST));
-
-    String lastRow = StreamFx.alphaHistory().split("(?<=\n)")[2];
-    Throwable refused = catchThrowable(() -> fx.service.changesSince(Directories.scope(ALPHA), Optional.of(new StreamCursor(size(), StreamCursor.digestOf(lastRow.getBytes(StandardCharsets.UTF_8))))));
-    assertThat(refused).isInstanceOfSatisfying(StreamRefused.class, error -> assertThat(error.kind()).isEqualTo(StreamRefused.Kind.CONTENT_MISMATCH));
+    assertThat(accepted.reset()).isFalse();
+    assertThat(accepted.cursor()).as("the internal position is past the blank line").isEqualTo(new StreamCursor(size(), BLANK_LINE_DIGEST));
   }
 
   @Test
@@ -92,7 +82,7 @@ class BlankFinalLineCursorTest {
     String row = Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review");
     try (Subscription scoped = fx.service.subscribe(Directories.scope(ALPHA), Optional.empty());
         Subscription unscoped = fx.service.subscribe(StreamScope.all(), Optional.empty());
-        Subscription resumed = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(new StreamCursor(size(), BLANK_LINE_DIGEST)))) {
+        Subscription resumed = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(3)))) {
       fx.source.appendLedger("alpha", row);
       fx.executor.tick();
 

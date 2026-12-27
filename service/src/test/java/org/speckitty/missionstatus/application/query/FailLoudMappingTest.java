@@ -14,7 +14,6 @@ import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
@@ -78,7 +77,7 @@ class FailLoudMappingTest {
     assertThat(alpha.wpTotal()).isZero();
     assertThat(alpha.workPackages()).isEmpty();
     assertThat(alpha.ledger()).isEqualTo(LedgerState.READ);
-    assertThat(alpha.streamCursor()).isEqualTo(StreamCursor.start());
+    assertThat(alpha.streamCursor()).as("no row, no resume point (Q-6)").isNull();
     assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
@@ -193,7 +192,7 @@ class FailLoudMappingTest {
     MissionOverview alpha = find(fx, "alpha");
 
     assertThat(alpha.wpTotal()).isEqualTo(1);
-    assertThat(alpha.streamCursor().offset()).as("the cursor stays before the unterminated line").isEqualTo(terminated.getBytes(StandardCharsets.UTF_8).length);
+    assertThat(alpha.streamCursor()).as("the cursor is the last terminated line's event_id, not the unterminated one's").isEqualTo(Rows.id(2));
     assertThat(fx.handles.diagnostics()).isEmpty();
   }
 
@@ -206,14 +205,14 @@ class FailLoudMappingTest {
   }
 
   @Test
-  void aWhitespaceOnlyTailIsNotATornTailAndTheCursorDescribesTheTerminatedPrefix() {
+  void aWhitespaceOnlyTailIsNotATornTailAndTheCursorIsTheLastTerminatedLine() {
     String terminated = Fx.twoMoves("WP01", 1);
     Fx fx = new Fx(twoMissions(terminated + "   "));
 
     MissionOverview alpha = find(fx, "alpha");
 
     assertThat(alpha.wpTotal()).isEqualTo(1);
-    assertThat(alpha.streamCursor().offset()).isEqualTo(terminated.getBytes(StandardCharsets.UTF_8).length);
+    assertThat(alpha.streamCursor()).isEqualTo(Rows.id(2));
     assertThat(fx.handles.diagnostics()).isEmpty();
   }
 

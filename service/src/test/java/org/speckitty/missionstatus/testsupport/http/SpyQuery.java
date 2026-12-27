@@ -13,7 +13,6 @@ import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
 
 /**
@@ -97,12 +96,12 @@ public final class SpyQuery implements MissionStatusQuery {
   }
 
   @Override
-  public ChangeBatch changesSince(StreamScope scope, Optional<StreamCursor> cursor) {
+  public ChangeBatch changesSince(StreamScope scope, Optional<String> cursor) {
     return delegate.changesSince(scope, cursor);
   }
 
   @Override
-  public Subscription subscribe(StreamScope scope, Optional<StreamCursor> cursor) {
+  public Subscription subscribe(StreamScope scope, Optional<String> cursor) {
     subscribeThreads.add(Thread.currentThread().isVirtual());
     Subscription real = delegate.subscribe(scope, cursor);
     opened.incrementAndGet();

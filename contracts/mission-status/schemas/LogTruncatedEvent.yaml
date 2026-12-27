@@ -1,16 +1,17 @@
 title: LogTruncatedEvent
 description: >-
-  The data of a log-truncated event: the Mission's event log shrank or changed under the reader,
-  so everything the consumer stored for that Mission is stale. It carries a reset cursor, offset
-  0 with the digest of the empty input. It is sent without an SSE id line, so a browser's stored
-  Last-Event-ID is never moved to the reset position. The consumer discards the Mission's stored cursor, reads
-  the Mission detail again and resumes from the streamCursor of that detail. The schema is closed.
+  The data of a log-truncated event: the client's position in the Mission's work-package ledger is
+  gone, so everything the consumer stored for that Mission is stale. It is sent when the ledger shrank
+  or changed under the reader, and when a resume names an event_id the ledger does not hold (Q-6). Its
+  streamCursor is the reset one, null: there is no row to resume after. It is sent without an SSE id
+  line, so a browser's stored Last-Event-ID is not moved by it. The consumer discards the Mission's
+  stored cursor, reads the Mission's overview again and resumes from the streamCursor of that overview;
+  the stream itself goes on with the rows appended after the reset. The schema is closed.
 type: object
 additionalProperties: false
 required:
   - missionId
   - reason
-  - detectedAtOffset
   - streamCursor
 properties:
   missionId:
@@ -25,37 +26,23 @@ properties:
     enum:
       - size_shrink
       - content_mismatch
+      - unknown_event_id
     description: >-
-      Why the reader concluded the log was truncated: size_shrink when the file became shorter
-      than the cursor, content_mismatch when the SHA-256 of the last complete line before the
-      cursor's offset no longer equals the cursor's invariant. Only that one line is hashed, not
-      the whole log before the offset. Exactly these two values exist.
+      Why the position is gone: size_shrink when the ledger became shorter than the reader's
+      position, content_mismatch when the last line the reader consumed is no longer there as it
+      was (the ledger was rewritten), unknown_event_id when a resume names an event_id the ledger
+      does not hold. Exactly these three values exist.
     x-source:
-      path: src/specify_cli/status/tail_reader.py
-      symbol: _truncation_signal
-  detectedAtOffset:
-    type: integer
-    format: int64
-    minimum: 0
-    description: The byte offset of the cursor the reader held when it detected the truncation.
-    x-source:
-      path: src/specify_cli/status/tail_reader.py
-      symbol: _truncation_signal
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
   streamCursor:
-    allOf:
-      - $ref: StreamCursor.yaml
-      - type: object
-        properties:
-          offset:
-            const: 0
-          invariant:
-            const: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    type: 'null'
     description: >-
-      The reset cursor: offset 0 and the SHA-256 digest of the empty input, the position of an
-      empty log.
+      The reset cursor: null, the position of an empty ledger. The consumer resumes from the
+      streamCursor of the Mission's overview.
     x-source:
-      path: src/specify_cli/status/tail_reader.py
-      symbol: EMPTY_DIGEST
+      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
+      symbol: 'rows.#436'
 examples:
   - $ref: ../examples/LogTruncatedEvent.size-shrink.yaml
-  - $ref: ../examples/LogTruncatedEvent.content-mismatch.yaml
+  - $ref: ../examples/LogTruncatedEvent.unknown-event-id.yaml

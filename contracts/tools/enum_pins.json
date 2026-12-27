@@ -28,11 +28,8 @@
       "ledger_unreadable",
       "mission_dir_unreadable",
       "internal_error",
-      "negative",
-      "misaligned",
+      "invalid_stream_cursor",
       "cursor_without_mission",
-      "out_of_range",
-      "content_mismatch",
       "stream_capacity_reached",
       "token_invalid",
       "request_refused"

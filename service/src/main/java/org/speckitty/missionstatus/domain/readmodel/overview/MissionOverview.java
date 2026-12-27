@@ -7,11 +7,11 @@ import org.speckitty.missionstatus.domain.fold.FoldedLedger;
 import org.speckitty.missionstatus.domain.fold.WorkPackageProjection;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionPosition;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 
 /**
  * One Mission overview (F14, FR-013): the Mission's id, whether each of its ledgers was read, the one fold of its work-package ledger
- * ({@code ledgerFold}, null unless {@code ledger} is {@link LedgerState#READ}) with the change-feed position of its end, and the position
+ * ({@code ledgerFold}, null unless {@code ledger} is {@link LedgerState#READ}) with {@code streamCursor}, the {@code event_id} of its last
+ * stored line (the point a client resumes the event stream from, Q-6; null when it holds none or was not read), and the position
  * and conflicting identities of its own ledger (null unless {@code missionLedger} is {@link MissionLedgerState#READ}), and, for a ledger
  * that is unparseable, how many unparseable lines it holds (F0, Q-4: a read reports their count, never their position). Nothing in it is
  * judged and nothing comes from {@code meta.json}.
@@ -20,7 +20,7 @@ public record MissionOverview(
     MissionId missionId,
     LedgerState ledger,
     FoldedLedger ledgerFold,
-    StreamCursor streamCursor,
+    String streamCursor,
     MissionLedgerState missionLedger,
     MissionPosition missionPosition,
     List<String> missionPositionConflicts,
@@ -31,7 +31,7 @@ public record MissionOverview(
     Objects.requireNonNull(missionId, "missionId");
     Objects.requireNonNull(ledger, "ledger");
     Objects.requireNonNull(missionLedger, "missionLedger");
-    if ((ledger == LedgerState.READ) != (ledgerFold != null) || (ledgerFold != null) != (streamCursor != null)) {
+    if ((ledger == LedgerState.READ) != (ledgerFold != null) || (ledgerFold == null && streamCursor != null)) {
       throw new IllegalArgumentException("the ledger's members are served exactly when it was read");
     }
     if ((missionLedger == MissionLedgerState.READ) != (missionPositionConflicts != null)
@@ -46,7 +46,7 @@ public record MissionOverview(
   }
 
   /** An overview without the counts of unparseable lines (none of its ledgers is unparseable, or they were not counted). */
-  public MissionOverview(MissionId missionId, LedgerState ledger, FoldedLedger ledgerFold, StreamCursor streamCursor, MissionLedgerState missionLedger,
+  public MissionOverview(MissionId missionId, LedgerState ledger, FoldedLedger ledgerFold, String streamCursor, MissionLedgerState missionLedger,
       MissionPosition missionPosition, List<String> missionPositionConflicts) {
     this(missionId, ledger, ledgerFold, streamCursor, missionLedger, missionPosition, missionPositionConflicts, null, null);
   }

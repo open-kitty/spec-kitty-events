@@ -1,0 +1,5 @@
+type: about:blank
+title: The stream request was refused
+status: 400
+code: invalid_stream_cursor
+detail: The stream cursor is not an event_id.

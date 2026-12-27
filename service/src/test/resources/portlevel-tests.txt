@@ -7,7 +7,9 @@
 # testsupport.PortLevelIds.FR013_GROUPS records the floor. The AC-2a goldens and the AC-5 reduction against the package retired with
 # #436 WP04: the golden ledgers are served over HTTP by LedgerGoldenTest and the fold is LedgerFold's, tested in domain-model.
 AC-2b/page-size-one Ac2bPagingTest#pageSizeOneYieldsEveryMissionOnceInContractOrder
-AC-3g/resume-after-k Ac3ResumeAndBatchTest#aCursorResumesWithTheForwardedRowsAfterIt
+AC-3g/resume-after-k Ac3ResumeAndBatchTest#anEventIdResumesWithTheForwardedRowsAfterTheLineHoldingIt
+AC-3g/resume-unknown-id Ac3ResumeAndBatchTest#anEventIdTheLedgerDoesNotHoldIsAReset
+AC-3g/resume-after-duplicate Ac3ResumeAndBatchTest#aResumeFromAnIdThatTwoLinesHoldResumesAfterTheLastOfThem
 AC-3g/no-cursor-live-only Ac3ResumeAndBatchTest#noCursorReceivesNoneOfTheExistingRows
 AC-3i/batch-order Ac3ResumeAndBatchTest#rowsAppendedInOneWriteArriveInLogOrderEachWithItsOwnCursor
 AC-4a/L1 Ac4aPortLegsTest#l1AnEmptyLedgerIsReadAsNoRowAtOffsetZeroWithNoDiagnostic

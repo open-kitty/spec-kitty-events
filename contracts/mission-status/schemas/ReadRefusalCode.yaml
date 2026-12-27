@@ -4,8 +4,8 @@ description: >-
   and invalid_history_cursor: a cursor that is not one this service issued. ledger_unparseable (409): a
   ledger holds a line the one fold cannot read (F0); a write route answers LEDGER_UNPARSEABLE for the same
   ledger. ledger_unreadable, mission_dir_unreadable (500): the storage could not be read. internal_error
-  (500): a defect of the service. negative, misaligned, cursor_without_mission (400) and out_of_range,
-  content_mismatch (409): a stream cursor refused. stream_capacity_reached (503). token_invalid (401).
+  (500): a defect of the service. invalid_stream_cursor (400): a stream cursor that is no event_id;
+  cursor_without_mission (400): a stream cursor without a missionId. stream_capacity_reached (503). token_invalid (401).
   request_refused (403): the request's host or origin. Open (x-enum-open): a client routes a code it does
   not know to generic handling by the HTTP status, so a later release can add a code; the generated client
   keeps such a value.
@@ -18,11 +18,8 @@ enum:
   - ledger_unreadable
   - mission_dir_unreadable
   - internal_error
-  - negative
-  - misaligned
+  - invalid_stream_cursor
   - cursor_without_mission
-  - out_of_range
-  - content_mismatch
   - stream_capacity_reached
   - token_invalid
   - request_refused

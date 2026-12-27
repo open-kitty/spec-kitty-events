@@ -20,7 +20,6 @@ files:
   - RowEvent.yaml
   - StateCounts.yaml
   - StreamCursor.yaml
-  - StreamCursorString.yaml
   - StreamRefusal.yaml
   - WorkPackageHistoryItem.yaml
   - WorkPackageHistoryPage.yaml

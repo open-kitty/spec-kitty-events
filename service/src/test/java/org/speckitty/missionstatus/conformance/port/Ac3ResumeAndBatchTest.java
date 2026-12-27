@@ -23,9 +23,9 @@ import org.speckitty.missionstatus.testsupport.PortLevelTest;
 import org.speckitty.missionstatus.testsupport.Rows;
 
 /**
- * The port legs of AC-3g (a valid cursor resumes with exactly the forwarded rows after it) and AC-3i (rows appended in one write arrive
- * as K changes in log order, each with the cursor after its own row). The cursor after row j is computed here from the raw fixture
- * text: the offset is the UTF-8 byte length of the first j rows and the invariant is the SHA-256 ({@link MessageDigest} directly) of the
+ * The port legs of AC-3g (an {@code event_id} resumes with exactly the forwarded rows after the line holding it, Q-6) and AC-3i (rows
+ * appended in one write arrive as K changes in log order, each with the internal position after its own row). The position after row j
+ * is computed here from the raw fixture text: the offset is the UTF-8 byte length of the first j rows and the invariant is the SHA-256 ({@link MessageDigest} directly) of the
  * last terminated row, so no expected cursor is read back from the code under test.
  */
 public class Ac3ResumeAndBatchTest {
@@ -73,28 +73,52 @@ public class Ac3ResumeAndBatchTest {
   }
 
   @PortLevelTest("AC-3g/resume-after-k")
-  public void aCursorResumesWithTheForwardedRowsAfterIt() {
+  public void anEventIdResumesWithTheForwardedRowsAfterTheLineHoldingIt() {
     List<String> rows = rows();
     MissionStatusQuery query = over(String.join("", rows));
     StreamScope scope = StreamScope.mission(PortFixtures.ALPHA);
 
-    // After row 3 (k = 3) and after the blank line 5 (k = 5): each resumes with the forwarded rows after it.
-    ChangeBatch afterThree = query.changesSince(scope, Optional.of(cursorAfterRow(rows, 3)));
+    // After the row of id 3 and after the row of id 4 (the blank line 5 follows it): each resumes with the forwarded rows after it (Q-6).
+    ChangeBatch afterThree = query.changesSince(scope, Optional.of(id(3)));
     assertThat(afterThree.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(4), id(6), id(7));
     assertThat(afterThree.changes()).extracting(Change::cursor).containsExactly(cursorAfterRow(rows, 4), cursorAfterRow(rows, 6), cursorAfterRow(rows, 7));
-    assertThat(afterThree.cursor()).as("the cursor to resume from").isEqualTo(cursorAfterRow(rows, 7));
-    ChangeBatch afterFive = query.changesSince(scope, Optional.of(cursorAfterRow(rows, 5)));
-    assertThat(afterFive.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(6), id(7));
+    assertThat(afterThree.cursor()).as("the internal position to resume from").isEqualTo(cursorAfterRow(rows, 7));
+    ChangeBatch afterFour = query.changesSince(scope, Optional.of(id(4)));
+    assertThat(afterFour.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(6), id(7));
 
-    // From the very start: every forwarded row, none of the others, each with the cursor after its own physical row.
-    ChangeBatch all = query.changesSince(scope, Optional.of(StreamCursor.start()));
+    // After the first row: every forwarded row after it, none of the others, each with the position after its own physical row.
+    ChangeBatch all = query.changesSince(scope, Optional.of(id(1)));
     List<StreamCursor> expected = new ArrayList<>();
-    FORWARDED.forEach(row -> expected.add(cursorAfterRow(rows, row)));
-    assertThat(all.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(1), id(2), id(3), id(4), id(6), id(7));
+    FORWARDED.subList(1, FORWARDED.size()).forEach(row -> expected.add(cursorAfterRow(rows, row)));
+    assertThat(all.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(2), id(3), id(4), id(6), id(7));
     assertThat(all.changes()).extracting(Change::cursor).containsExactlyElementsOf(expected);
 
     // At the tip: nothing replayed.
-    assertThat(query.changesSince(scope, Optional.of(cursorAfterRow(rows, 7))).changes()).isEmpty();
+    ChangeBatch tip = query.changesSince(scope, Optional.of(id(7)));
+    assertThat(tip.changes()).isEmpty();
+    assertThat(tip.reset()).isFalse();
+  }
+
+  @PortLevelTest("AC-3g/resume-unknown-id")
+  public void anEventIdTheLedgerDoesNotHoldIsAReset() {
+    MissionStatusQuery query = over(String.join("", rows()));
+
+    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.of(id(5)));
+
+    assertThat(batch.reset()).as("line 5 is blank: the ledger holds no row of id 5 (Q-6)").isTrue();
+    assertThat(batch.changes()).isEmpty();
+  }
+
+  @PortLevelTest("AC-3g/resume-after-duplicate")
+  public void aResumeFromAnIdThatTwoLinesHoldResumesAfterTheLastOfThem() {
+    List<String> rows = new ArrayList<>(rows());
+    rows.add(rows.get(2)); // a JCS-equal duplicate of the row of id 3, as line 8
+    rows.add(Rows.status(id(9), T1, "WP02", "planned", "claimed"));
+    MissionStatusQuery query = over(String.join("", rows));
+
+    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.of(id(3)));
+
+    assertThat(batch.changes()).extracting(Ac3ResumeAndBatchTest::eventId).containsExactly(id(9));
   }
 
   @PortLevelTest("AC-3g/no-cursor-live-only")
@@ -111,11 +135,10 @@ public class Ac3ResumeAndBatchTest {
   @PortLevelTest("AC-3i/batch-order")
   public void rowsAppendedInOneWriteArriveInLogOrderEachWithItsOwnCursor() {
     List<String> rows = rows();
-    int before = 3; // rows 1 to 3 are on disk when the burst of rows 4 to 7 is written in one write
-    StreamCursor start = cursorAfterRow(rows, before);
     MissionStatusQuery query = over(String.join("", rows));
 
-    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.of(start));
+    // rows 1 to 3 are on disk when the burst of rows 4 to 7 is written in one write; the client resumes from the id of row 3
+    ChangeBatch batch = query.changesSince(StreamScope.mission(PortFixtures.ALPHA), Optional.of(id(3)));
 
     assertThat(batch.changes()).extracting(Ac3ResumeAndBatchTest::eventId).as("K forwarded rows, in log order, none missing or repeated").containsExactly(id(4), id(6), id(7));
     assertThat(batch.changes()).extracting(Change::cursor).containsExactly(cursorAfterRow(rows, 4), cursorAfterRow(rows, 6), cursorAfterRow(rows, 7));

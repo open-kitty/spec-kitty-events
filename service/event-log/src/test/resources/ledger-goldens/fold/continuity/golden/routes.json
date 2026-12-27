@@ -31,10 +31,7 @@
           "for_review" : 1,
           "planned" : 1
         },
-        "streamCursor" : {
-          "invariant" : "f713f8461ee98d96cb34cf32d87d3b7a301b1a381e792be664ede7714303cedd",
-          "offset" : 2495
-        },
+        "streamCursor" : "01K00000000000000000000006",
         "transitionCount" : 5,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -78,10 +75,7 @@
         "for_review" : 1,
         "planned" : 1
       },
-      "streamCursor" : {
-        "invariant" : "f713f8461ee98d96cb34cf32d87d3b7a301b1a381e792be664ede7714303cedd",
-        "offset" : 2495
-      },
+      "streamCursor" : "01K00000000000000000000006",
       "transitionCount" : 5,
       "unparseableLines" : null,
       "workPackages" : [ {

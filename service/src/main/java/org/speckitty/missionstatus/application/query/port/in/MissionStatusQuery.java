@@ -8,7 +8,6 @@ import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.StreamRefused;
 import org.speckitty.missionstatus.domain.fold.WorkPackageProjection;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionPage;
 import org.speckitty.missionstatus.domain.readmodel.paging.HistoryPage;
@@ -45,9 +44,16 @@ public interface MissionStatusQuery {
   /** A page of the Mission's own ledger (FR-022): its lines of the {@code event_type}s {@code request} names (all when none). */
   HistoryPage missionHistory(String missionId, HistoryRequest request);
 
-  /** The forwarded rows after a cursor (none for a stream without one), and the cursor to resume from. */
-  ChangeBatch changesSince(StreamScope scope, Optional<StreamCursor> cursor);
+  /**
+   * The forwarded rows appended after the line holding {@code lastEventId} (none without one), Q-6. An {@code event_id} the ledger does not
+   * hold gives a {@link ChangeBatch#reset() reset} batch; a text that is no {@code event_id} is refused with {@link StreamRefused}.
+   */
+  ChangeBatch changesSince(StreamScope scope, Optional<String> lastEventId);
 
-  /** A live stream. Every connect-time outcome is decided before it exists: it throws {@link StreamRefused} or {@link MissionStatusUnavailable}. */
-  Subscription subscribe(StreamScope scope, Optional<StreamCursor> cursor);
+  /**
+   * A live stream, resuming after the line holding {@code lastEventId} when one is given (Q-6); an {@code event_id} the ledger does not hold
+   * opens it with a {@code log-truncated} reset. Every connect-time refusal is decided before it exists: it throws {@link StreamRefused} or
+   * {@link MissionStatusUnavailable}.
+   */
+  Subscription subscribe(StreamScope scope, Optional<String> lastEventId);
 }

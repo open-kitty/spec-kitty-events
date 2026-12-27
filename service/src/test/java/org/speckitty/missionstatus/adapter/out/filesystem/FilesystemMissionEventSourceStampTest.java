@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.speckitty.missionstatus.application.query.port.in.dto.ChangeBatch;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.readmodel.overview.MissionOverview;
 import org.speckitty.missionstatus.testsupport.Rows;
@@ -70,14 +69,13 @@ class FilesystemMissionEventSourceStampTest {
     String first = row(1, "WP01", "claimed");
     seed(first + row(2, "WP02", "claimed"));
     assertThat(counts(only()).get("claimed")).isEqualTo(2);
-    String before = only().streamCursor().invariant();
 
     rewrite(first + row(2, "WP02", "blocked"), FIXED);
 
     MissionOverview fresh = only();
     assertThat(counts(fresh).get("claimed")).as("served fresh: the last line changed").isEqualTo(1);
     assertThat(counts(fresh).get("blocked")).isEqualTo(1);
-    assertThat(fresh.streamCursor().invariant()).isNotEqualTo(before);
+    assertThat(fresh.streamCursor()).as("the last line's event_id (Q-6), unchanged by the rewrite").isEqualTo(Rows.id(2));
   }
 
   @Test
@@ -96,7 +94,7 @@ class FilesystemMissionEventSourceStampTest {
   void aRewriteOfAMiddleLineWithTheModificationTimeRestoredIsServedStaleAndRaisesNoTruncation() throws IOException {
     seed(row(1, "WP01", "claimed") + row(2, "WP02", "claimed") + row(3, "WP03", "claimed"));
     MissionOverview first = only();
-    StreamCursor end = first.streamCursor();
+    String end = first.streamCursor();
 
     // THE DOCUMENTED LIMIT: size, last-line digest and (restored) modification time all equal the cached stamp.
     rewrite(row(1, "WP01", "claimed") + row(2, "WP02", "blocked") + row(3, "WP03", "claimed"), FIXED);
@@ -107,6 +105,6 @@ class FilesystemMissionEventSourceStampTest {
 
     ChangeBatch batch = harness.query.changesSince(StreamScope.mission(new MissionId(Rows.ALPHA_ID)), Optional.of(end));
     assertThat(batch.changes()).as("no log_truncated and nothing forwarded: the last line is unchanged").isEmpty();
-    assertThat(batch.cursor()).isEqualTo(end);
+    assertThat(batch.reset()).as("the ledger still holds the id").isFalse();
   }
 }

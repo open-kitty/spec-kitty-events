@@ -1,4 +1,4 @@
 event: row
-id: 5924:7b06c4a51ac0a43dd387825b78460bf78b061f41f496b911670172f2eec0ad25
+id: 01K00000000000000000000020
 data: {"event_id":"01K00000000000000000000020","missionId":"01K00000000000000000000010","row":{"actor":"claude","at":"2026-09-01T10:20:00+00:00","definition":{"definition_ref":"kitty-specs/fixture/mission-type/","lifecycle_id":"fixture-lanes","revision":"sha256:0f1e"},"force":false,"from_lane":"claimed","kind":"transition","mission_id":"01K00000000000000000000010","to_lane":"in_progress","wp_id":"WP02"},"sent_at":"2026-09-01T10:00:01+00:00"}
 

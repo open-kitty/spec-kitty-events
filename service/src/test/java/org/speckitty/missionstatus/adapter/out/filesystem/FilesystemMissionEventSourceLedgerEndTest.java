@@ -90,7 +90,7 @@ class FilesystemMissionEventSourceLedgerEndTest {
     int terminated = ledger.lastIndexOf('\n') + 1;
     String digest = terminated == 0
         ? StreamCursor.start().invariant()
-        : StreamCursor.digestOf(ledger.substring(ledger.lastIndexOf('\n', terminated - 2) + 1, terminated).getBytes(StandardCharsets.UTF_8));
+        : org.speckitty.missionstatus.testsupport.Sha256.hex(ledger.substring(ledger.lastIndexOf('\n', terminated - 2) + 1, terminated).getBytes(StandardCharsets.UTF_8));
 
     LedgerEnd end = source.ledgerEnd(ref);
 

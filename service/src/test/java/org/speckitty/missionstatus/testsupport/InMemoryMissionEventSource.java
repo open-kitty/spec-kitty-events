@@ -54,6 +54,7 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   private final Map<String, State> missions = new TreeMap<>();
   private SourceFault.Kind listingFault;
   private Runnable beforeWindowRead;
+  private java.util.function.LongConsumer windowReads = offset -> { };
   private final Map<String, AtomicInteger> calls = new HashMap<>();
 
   private InMemoryMissionEventSource() {}
@@ -135,6 +136,11 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
     this.beforeWindowRead = action;
   }
 
+  /** Tells the consumer the offset of every windowed read from now on (how far back a resume reads). */
+  public synchronized void onWindowRead(java.util.function.LongConsumer consumer) {
+    this.windowReads = consumer;
+  }
+
   /** The storage directory cannot be listed (null repairs it). */
   public synchronized void failListing(SourceFault.Kind kind) {
     this.listingFault = kind;
@@ -201,6 +207,7 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
   @Override
   public synchronized LedgerWindow readLedgerFrom(MissionRef ref, long offset) {
     count("readLedgerFrom");
+    windowReads.accept(offset);
     if (beforeWindowRead != null) {
       Runnable action = beforeWindowRead;
       beforeWindowRead = null;
@@ -244,6 +251,6 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
     while (start > 0 && ledger[start - 1] != '\n') {
       start--;
     }
-    return StreamCursor.digestOf(Arrays.copyOfRange(ledger, start, end));
+    return org.speckitty.missionstatus.testsupport.Sha256.hex(Arrays.copyOfRange(ledger, start, end));
   }
 }

@@ -25,7 +25,6 @@ import org.speckitty.missionstatus.adapter.out.filesystem.Allowlist.OpenMode;
 import org.speckitty.missionstatus.adapter.out.filesystem.Allowlist.PathClass;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamScope;
 import org.speckitty.missionstatus.application.query.port.in.Subscription;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.testsupport.Rows;
 
@@ -67,8 +66,9 @@ class FilesystemMissionEventSourceAllowlistFlowTest {
     h.query.mission(Rows.BETA_ID);
     h.query.changesSince(new StreamScope.All(), Optional.empty());
     for (StreamScope scope : List.of(StreamScope.mission(new MissionId(Rows.ALPHA_ID)), StreamScope.mission(new MissionId(Rows.BETA_ID)))) {
-      h.query.changesSince(scope, Optional.of(StreamCursor.start()));
-      try (Subscription scoped = h.query.subscribe(scope, Optional.of(StreamCursor.start()))) {
+      // a resume from an id the ledger does not hold reads the whole ledger (the scan, Q-6), as the former start cursor did
+      h.query.changesSince(scope, Optional.of(Rows.id(999_999)));
+      try (Subscription scoped = h.query.subscribe(scope, Optional.of(Rows.id(999_999)))) {
         h.executor.tick();
         h.clock.advance(java.time.Duration.ofSeconds(2));
         h.executor.tick();

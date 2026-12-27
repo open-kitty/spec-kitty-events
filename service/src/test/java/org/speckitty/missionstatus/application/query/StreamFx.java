@@ -83,15 +83,16 @@ public final class StreamFx {
       offset += parts[i].getBytes(StandardCharsets.UTF_8).length;
       last = parts[i];
     }
-    return new StreamCursor(offset, last == null ? StreamCursor.start().invariant() : StreamCursor.digestOf(last.getBytes(StandardCharsets.UTF_8)));
+    return new StreamCursor(offset, last == null ? StreamCursor.start().invariant() : org.speckitty.missionstatus.testsupport.Sha256.hex(last.getBytes(StandardCharsets.UTF_8)));
   }
 
   public static StreamScope scope(MissionId id) {
     return Directories.scope(id);
   }
 
-  public static Optional<StreamCursor> from(StreamCursor cursor) {
-    return Optional.of(cursor);
+  /** A resume from an {@code event_id} (Q-6). */
+  public static Optional<String> from(String eventId) {
+    return Optional.of(eventId);
   }
 
   public static void assertIdle(Subscription subscription) {
