@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Packs, names and verifies the published Python client of a service contract (#388).
 
-Standard library only; needs Python 3.11 or later (tomllib). Run it with ``python3 -I``.
+Standard library only on Python 3.11 or later (tomllib); on 3.10, the declared floor, it reads TOML with tomli (#447).
+Run it with ``python3 -I``.
 
   python-client-wheel.py pack <module> <generated-dir> <contract.yaml> <out-dir>
       Packs what ``./gradlew :contracts:pythonClient_<module>`` wrote (its pyproject.toml and the package directory)
@@ -44,8 +45,12 @@ import io
 import pathlib
 import re
 import sys
-import tomllib
 import zipfile
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10, the declared floor (#447)
+    import tomli as tomllib
 
 EPOCH = (1980, 1, 1, 0, 0, 0)
 TAG = "py3-none-any"
