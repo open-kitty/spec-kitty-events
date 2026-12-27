@@ -2,7 +2,7 @@
 title: 'ADR-0002: spec-kitty-events is canonical for the events domain and its services'
 description: 'Accepted: this repo owns the events domain, its services and their OpenAPI contracts; core uses released artifacts. Amended: generated Python client; no test-time coupling to core.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: ADR
 authors:

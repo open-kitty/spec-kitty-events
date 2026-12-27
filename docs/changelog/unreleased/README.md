@@ -17,9 +17,10 @@ and its notes are one section of `CHANGELOG.md`. It replaces the two lines of
 [ADR 0004](../../adr/0004-dual-artifact-line.md) (superseded): the Python package's `v*` (retired with the package)
 and the services' `service-v*` (ended).
 
-File every new entry **here**, in `docs/changelog/unreleased/`. The second folder,
+File every new entry **here**, in `docs/changelog/unreleased/`, unless its work began on the ended line. The second folder,
 [`docs/changelog/unreleased-service/`](../unreleased-service/README.md), holds the entries filed for the ended
-`service-v*` line; `collect` folds both folders into the same section, so an entry there needs no move. Once a
+`service-v*` line, and those of work begun on that line, which may still file there until 13.0.0's release pull
+request collects it; `collect` folds both folders into the same section, so an entry there needs no move. Once a
 release pull request has collected it empty, it can be removed.
 
 ## Writing one

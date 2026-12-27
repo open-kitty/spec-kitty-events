@@ -11,14 +11,16 @@ Wayfinder. The lander decides placement, wording and whether each note is wanted
 `software-engineer`.
 
 **Standing of the content.** Nothing here is a ruling. The notes report what Events 13.0.0 built and the Operator's
-rulings that shaped it. The rulings of 26 and 27 December 2026 were given first-hand to the Events implementer session
-(`session_019C2Tk5r51pcGV4wfDCWWnD`) and are recorded in the Mission's spec
-(`kitty-specs/events-13-full-cut-01MASNQX/spec.md`, "Operator questions" Q-1 to Q-19). For Wayfinder they are
+rulings that shaped it. The rulings are recorded in the Mission's spec (`kitty-specs/events-13-full-cut-01MASNQX/spec.md`,
+"Operator questions" Q-1 to Q-28, and the Governing sources table). The spec records each ruling's provenance: those of
+27 December 2026 were given first-hand to the Events implementer session (`session_019C2Tk5r51pcGV4wfDCWWnD`); those of
+26 December 2026 after WP01 ("Keep it optional", "Adds only in a major") were relayed by the coordinator, as spec.md's
+Governing sources table records ("first-hand, relayed by the coordinator"). For Wayfinder they are
 **relayed** unless the lander confirms them first-hand; only the full-cut ruling itself is already confirmed
 (`docs/context/architect-ruling-2026-12-26-events-full-cut.md`).
 
-**Evidence revision.** Until #443 lands, cite `open-kitty/spec-kitty-events` branch `kitty/events-13-full-cut-WP06`;
-replace `<landing commit>` below with the commit of `main` that carries #443. The paths are stable.
+**Evidence revision.** Cite the commit of `main` that carries #443, in place of `<landing commit>` below. The paths
+are stable.
 
 ---
 
@@ -102,9 +104,11 @@ ADR-0008 (Proposed) as a further `[!NOTE]` under its Status, in the form of the 
 
 ## Note 3: CloudEvents is a convention of the Events contract, not a wire format
 
-**Where.** `docs/architecture/observed-implementation.md`, as an evidence note; and, if the lander judges it
-needed, a logged editorial note beside the row of ADR-0006's evidence table (line 176 at `612f2bf`) that cites
-Events ADR-0001 as a candidate realisation. ADR-0006 is Accepted and is not edited.
+**Where.** `docs/architecture/observed-implementation.md`, as an evidence note. ADR-0006 is Accepted and is not
+edited, and nothing is added beside its evidence table (line 176 at `612f2bf`): citing a new realisation is no
+editorial correction. If the lander judges a pointer from ADR-0006's subject needed, it is a new note of its own
+(in `observed-implementation.md`, citing ADR-0006 and Events ADR-0001), which the lander proposes under Wayfinder's
+practice.
 
 **Draft:**
 
@@ -147,8 +151,8 @@ mechanisms Events carried.
 
 ## What the lander should check first-hand
 
-- The rulings Q-4 to Q-19 are recorded in the Events spec as first-hand to the Events session; for Wayfinder they
-  are relayed. Confirm any the lander quotes as **Decided**.
-- The `<landing commit>`: the evidence above was read on the work-package branch before landing.
+- The rulings Q-1 to Q-28 are recorded in the Events spec with their provenance (first-hand to the Events session,
+  or relayed by the coordinator); for Wayfinder all of them are relayed. Confirm any the lander quotes as **Decided**.
+- The `<landing commit>`: the evidence above was read on the Mission branch before landing.
 - Whether Note 2 belongs beside the 24 December evidence or replaces nothing and stands alone; Wayfinder's practice
   keeps the earlier text either way.

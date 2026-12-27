@@ -3,27 +3,30 @@ mission: software-dev
 profile: comprehensive
 answers:
   project_intent: >-
-    Publish canonical event envelopes, conformance fixtures, and compatibility
-    rules consumed by Spec Kitty systems.
+    Publish the authoritative OpenAPI contracts of the Events domain, the Java
+    services that implement them, the Python clients generated from them, and
+    compatibility rules consumed by Spec Kitty systems.
   languages_frameworks: >-
-    Python 3.10+ with Pydantic event models, committed JSON Schemas, and
-    conformance fixtures as part of the public contract. Java 25 for the Java
-    binding (see Language Bindings) and the events-domain services (see
-    Services), built with Gradle (Kotlin DSL) as the single Java toolchain;
-    the services also build as GraalVM native images.
+    The OpenAPI contracts under contracts/ are the public contract. Java 25 for
+    the events-domain services (see Services), built with Gradle (Kotlin DSL) as
+    the single Java toolchain; the services also build as GraalVM native
+    images. Python 3.10+ for development tooling only (contract tools, docs,
+    changelog and release scripts) and for the Python clients generated from
+    the contracts.
   testing_requirements: >-
-    Use pytest, hypothesis, schema drift checks, and conformance fixture
-    validation for any event contract change. Java code is tested with JUnit
-    and ArchUnit (onion and boundary rules are mandatory for service modules),
-    contract conformance tests against contracts/, and native smoke tests for
-    release builds. Every binding passes the shared conformance fixtures.
+    The contract tools and the services' conformance tests check every
+    contract change. Java code is tested with JUnit and ArchUnit (onion and
+    boundary rules are mandatory for service modules), contract conformance
+    tests against contracts/, golden ledgers, @jvm BDD scenarios, and native
+    smoke tests for release builds. The development tooling is tested with
+    pytest.
   quality_gates: >-
-    pytest, committed schema generation checks, and mypy --strict must pass
-    before merge. Every PR also passes uv run pytest --pyargs
-    spec_kitty_events.conformance and a green Gradle check (./gradlew verifyAll,
-    or make test-java for the Java binding), with strict Gradle dependency
-    verification and SHA-pinned actions in the service workflows and in any
-    workflow added or changed from this amendment on.
+    The required checks (acceptance, service-gate, docs-build) and a green
+    Gradle check (./gradlew verifyAll) must pass before merge, with strict
+    Gradle dependency verification and SHA-pinned actions in the service
+    workflows and in any workflow added or changed from the amendment of
+    2026-10-29 on. No packaged conformance gate and no mypy gate remain
+    (13.0.0, #436).
   review_policy: >-
     Any change to event envelopes, payload fields, schema versioning, or
     conformance fixtures requires deliberate compatibility review.
@@ -41,8 +44,8 @@ answers:
     13.0.0 (ADR-0011). Live consumers rely on fail-closed compatibility
     behavior.
   documentation_policy: >-
-    Update README, compatibility notes, and shipped fixtures whenever an event
-    contract or conformance rule changes.
+    Update README, compatibility notes, and the contracts' CHANGELOGs whenever
+    an event contract or conformance rule changes.
   risk_boundaries: >-
     Do not add silent compatibility aliases or mutate canonical event fields on
     live paths without an explicit cutover decision.

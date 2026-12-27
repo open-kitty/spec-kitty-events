@@ -26,7 +26,8 @@ kind: Explanation
 >
 > **The write service records; it does not adjudicate.** By the Operator's ruling "Ledger checks only"
 > (25 December 2026, [#380](https://github.com/open-kitty/spec-kitty-events/issues/380)) it runs no lane state
-> machine, guard, claim rule or dependency gate; Core decides legality. This page describes its contract,
+> machine, guard, claim rule or dependency gate. Charter defines which moves are allowed, and Core executes those
+> definitions and evaluates the guards they declare (spec C-008). This page describes its contract,
 > [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
 > (at the release version, full lockstep), and the record that first decided the transport, core
 > [ADR 2026-10-27-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md)
@@ -169,7 +170,8 @@ Every refusal is a `WriteRefusal` problem document with a `code` from
 [`WriteRefusalCode`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/WriteRefusalCode.yaml)
 and, for a stale write, a `reason` from `WriteRefusalReason`. Both enums are open (`x-enum-open`): a client routes a
 code or reason it does not know to generic handling. The service records, and does not adjudicate: it checks the
-form of every row and the continuity of the record, and legality is Core's
+form of every row and the continuity of the record; which moves are allowed is Charter's to define and Core's to
+execute (spec C-008)
 ([#380](https://github.com/open-kitty/spec-kitty-events/issues/380), Operator rulings "Recorder only" and "Ledger
 checks only"; wayfinder ADR-0008 §3).
 

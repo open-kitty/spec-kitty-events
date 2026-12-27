@@ -136,8 +136,9 @@ Every pull request with a user-visible change adds one changelog fragment,
 `docs/changelog/unreleased/<issue>-<slug>.md`, and does **not** add entries to `[Unreleased]` in `CHANGELOG.md`.
 There is one release line, `v*` ([ADR-0003](../adr/0003-gradle-build-and-service-release-line.md), amendment of
 2026-12-27): a release folds the fragments into one section of `CHANGELOG.md`. The fragments filed for the ended
-`service-v*` line wait in `docs/changelog/unreleased-service/` and fold into the same section; file nothing new
-there. `service/CHANGELOG.md` is that line's released history.
+`service-v*` line wait in `docs/changelog/unreleased-service/` and fold into the same section; work begun on that
+line may still file there until 13.0.0's release pull request collects it, and all other new work files in
+`unreleased/`. `service/CHANGELOG.md` is that line's released history.
 
 
 ```markdown

@@ -401,7 +401,6 @@ export CONTRACT_BUNDLE_SHA256="$(sha256sum "$CONTRACT_BUNDLE" | cut -d' ' -f1)"
 
 ./gradlew --no-daemon verifyAll      # per module; about 883 @Test + 66 parameterized + 6 factories, more at run time
 make test-fast
-uv run pytest --pyargs spec_kitty_events.conformance
 ruff check . && ruff format --check .
 node ../doc-kitty/src/scripts/validate-frontmatter.mjs docs
 node ../doc-kitty/src/scripts/check-links.mjs docs
@@ -410,8 +409,8 @@ node ../doc-kitty/src/scripts/check-links.mjs docs
 Without `CONTRACT_BUNDLE` and `CONTRACT_BUNDLE_SHA256` (or `-PcontractBundle` and
 `-PcontractBundleSha256`), `bundleContract` fails and names what is missing.
 
-Expected: all green, with the ArchUnit and contract conformance tests passing. (From 13.0.0 the
-`pytest --pyargs spec_kitty_events.conformance` line has nothing to run: the package and its gate retired, #436.)
+Expected: all green, with the ArchUnit and contract conformance tests passing. (The packaged conformance gate
+this block ran until 13.0.0 retired with the Python package, #436.)
 
 **[operator]** Push `IMPORT_BRANCH` only (no tag), with an explicit upstream, and open its PR to
 `main`:

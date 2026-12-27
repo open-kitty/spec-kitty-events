@@ -49,7 +49,8 @@ maintainer rather than infer it.
   run a whole-repo suite before opening the PR — that is ci.yml's `suite` job (`make test-full`).
 - Record the change as a fragment, `docs/changelog/unreleased/<issue>-<slug>.md`. There is one release line, `v*`;
   the fragments filed for the ended `service-v*` line wait in `docs/changelog/unreleased-service/`, and a release
-  folds both folders into one section of `CHANGELOG.md` (file nothing new there). Never add entries to
+  folds both folders into one section of `CHANGELOG.md`. Work begun on the ended line may still file its fragments
+  there until 13.0.0's release pull request collects the folder; all other new work files in `unreleased/`. Never add entries to
   `[Unreleased]` in `CHANGELOG.md` by hand — only the release PR's `scripts/changelog.py collect --version` writes its
   subsections ([ADR 0005](./docs/adr/0005-parallel-landing.md), `docs/changelog/unreleased/README.md`);
   `service/CHANGELOG.md` is the ended line's released history.
