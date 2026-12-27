@@ -127,7 +127,8 @@ configuration = launch.Configuration(
 )
 with launch.ApiClient(configuration) as api_client:
     service = launch.ServiceApi(api_client)
-    handshake = service.handshake()  # protocol_versions, service_version, instance_id, repository_id
+    # protocol_versions, service_version, instance_id, repository_id
+    handshake = service.handshake()
     assert service.get_health().status == "ready"
     service.shutdown(spec_kitty_write_protocol=2)  # the read service: service.shutdown()
 ```
@@ -142,22 +143,36 @@ you send the write, in the form of `at`), then the body, and optionally an `Idem
 
 ```python
 import openkitty_events_mission_write_client as client
-from openkitty_events_mission_write_client.models.transition_unit_request import TransitionUnitRequest
+from openkitty_events_mission_write_client.models.transition_unit_request import (
+    TransitionUnitRequest,
+)
 
 configuration = client.Configuration(
     host=f"http://127.0.0.1:{endpoint['port']}/api/v1", access_token=endpoint["token"]
 )
 with client.ApiClient(configuration) as api_client:
-    unit = TransitionUnitRequest.from_dict({
-        "transition": {
-            "kind": "transition", "mission_id": mission_id, "wp_id": "WP01",
-            "from_lane": "planned", "to_lane": "claimed", "at": "2026-12-27T10:00:00+00:00",
-            "actor": "claude", "force": False, "execution_mode": "direct_repo",
-            "reason": None, "review_ref": None, "evidence": None, "policy_metadata": None,
-            "definition": definition,
-        },
-        "annotation": {"agent": "claude", "role": "implementer"},  # the claim, recorded only here
-    })
+    unit = TransitionUnitRequest.from_dict(
+        {
+            "transition": {
+                "kind": "transition",
+                "mission_id": mission_id,
+                "wp_id": "WP01",
+                "from_lane": "planned",
+                "to_lane": "claimed",
+                "at": "2026-12-27T10:00:00+00:00",
+                "actor": "claude",
+                "force": False,
+                "execution_mode": "direct_repo",
+                "reason": None,
+                "review_ref": None,
+                "evidence": None,
+                "policy_metadata": None,
+                "definition": definition,
+            },
+            # the claim, recorded only here
+            "annotation": {"agent": "claude", "role": "implementer"},
+        }
+    )
     ack = client.WorkPackagesApi(api_client).record_work_package_transition(
         mission_id, 2, "2026-12-27T10:00:01+00:00", unit, idempotency_key="claim-WP01-1"
     )
@@ -205,12 +220,12 @@ configuration = status.Configuration(
 )
 with status.ApiClient(configuration) as api_client:
     missions = status.MissionsApi(api_client)
-    page = missions.list_missions()                       # overviews, without their work packages
-    overview = missions.get_mission(mission_id)           # one Mission, with its work packages
-    state = missions.get_work_package(mission_id, "WP01") # WorkPackageState
+    page = missions.list_missions()  # overviews, without their work packages
+    overview = missions.get_mission(mission_id)  # one Mission, with its work packages
+    state = missions.get_work_package(mission_id, "WP01")  # WorkPackageState
     history = missions.get_work_package_history(mission_id, "WP01", limit=100)
-    for item in history.rows:                             # the stored lines, in event_id order
-        row = item.row.actual_instance                    # TransitionRow, AnnotationRow or OperationalFactRow
+    for item in history.rows:  # the stored lines, in event_id order
+        row = item.row.actual_instance  # TransitionRow, AnnotationRow or OperationalFactRow
     later = missions.get_work_package_history(mission_id, "WP01", after=history.next)
 ```
 
