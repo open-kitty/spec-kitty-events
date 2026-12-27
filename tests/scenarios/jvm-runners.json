@@ -6,6 +6,12 @@
       "testSources": "service/command-cli/src/test/java",
       "glue": "org.speckitty.commandcli.adapter.in.http.operations",
       "areas": ["mission-rows"]
+    },
+    {
+      "project": ":mission-status-api",
+      "testSources": "service/src/test/java",
+      "glue": "org.speckitty.missionstatus.scenarios",
+      "areas": ["status-read"]
     }
   ]
 }
