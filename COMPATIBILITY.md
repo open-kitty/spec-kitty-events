@@ -149,8 +149,9 @@ the three published wheels.
   rows (Q-8, #261), `guard_outcomes` on `NextStepIssued` and `MissionRunCompleted` (Q-9, #393), `authority` on the
   three step rows (Q-11, #429), and a 33rd variant, `StepTransitionRefused` (Q-13, #393), which records a step
   transition refused because no guard set passes and moves no position. Each is recorded and served as written and
-  read by no projection. *Why:* the Operator ruled them "Into 13.0.0", because under "adds only in a major" a later
-  carrier would be a 14.0 change; a client generated without them refuses them, as any member of a closed form.
+  read by no projection. *Why:* the Operator ruled each "Into 13.0.0" (for the guard outcomes because, under "adds only in
+  a major", a later carrier would be a 14.0 change) and ruled the refused transition its own row ("New row
+  variant"); a client generated without them refuses them, as any member of a closed form.
 - **Absent and `null` differ in a delta.** An annotation's member that is absent is not touched; one that is `null`
   is cleared. The generated clients keep the two apart, sending exactly the keys given. *Why:* a delta that
   releases a claim sends `null`, and a client that dropped it would leave the claim in place (FR-036).
