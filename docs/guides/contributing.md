@@ -177,3 +177,20 @@ touch a payload model.
 
 Validate and build the docsite as [Building the docsite](/guides/docsite/) describes; the docs
 CI runs frontmatter validation, a full build and a built-link check.
+
+## License of contributions
+
+The repository is licensed under the [EUPL-1.2 or
+later](https://github.com/open-kitty/spec-kitty-events/blob/main/LICENSE). Inbound equals outbound:
+you license your contribution under the EUPL-1.2 or later, and you confirm that you have the right
+to do so. A contribution to a component that
+[NOTICE](https://github.com/open-kitty/spec-kitty-events/blob/main/NOTICE) lists under its own
+license is made under that component's license. Keep existing copyright and author lines as they
+are.
+
+### Sign-off (DCO)
+
+Every commit carries a `Signed-off-by:` line with your real name and email, made with `git commit
+-s`. By signing off you certify the [Developer Certificate of Origin
+1.1](https://github.com/open-kitty/spec-kitty-events/blob/main/DCO) for that commit. The pull
+request template asks you to confirm it.

@@ -1,0 +1,52 @@
+Spec Kitty Events
+
+Copyright (c) 2026 Open Kitty Community and contributors
+
+Licensed under the EUPL-1.2 or, at your option, any later version of the EUPL
+(SPDX: EUPL-1.2+). The EUPL-1.2 text is in LICENSE.
+
+Output exception
+----------------
+
+As an additional permission, the Licensor grants everyone the right to use,
+copy, modify and distribute, on any terms they choose and without the
+obligations of the EUPL, the files that the Work generates in, or copies
+into, a user's project. These include templates, command files, skills and
+doctrine, and any other output of running the Work. This permission covers
+only those generated or copied files, as they sit in a user's project. It
+does not cover the Work itself, its source code, or copies of the Work
+distributed as such, which remain under the EUPL.
+
+Earlier grants under the MIT License
+------------------------------------
+
+The work was released under the MIT License before the EUPL-1.2 took effect.
+The MIT text and its copyright lines are kept in LICENSE-MIT:
+
+  Copyright (c) 2026 Spec Kitty, Inc.
+  Copyright (c) 2026 Open Kitty Community
+
+Their MIT terms still apply to the code released under them. Every revision of
+main before the commit that added this NOTICE to main remains available under
+the MIT License, as do the releases made from those revisions. The last MIT
+releases are the tags v12.0.0 (the package line) and service-v0.1.0-rc.5 (the
+service line).
+
+Package metadata
+----------------
+
+The package and publication metadata (the Gradle publications, the generated
+Python client wheels and the tooling pyproject.toml) still name the MIT License.
+They are realigned to EUPL-1.2+ in a follow-up change after the Events 13 cut.
+
+Components under their own licences
+-----------------------------------
+
+These parts keep their own licences; the EUPL-1.2 does not apply to them unless
+their licence says so:
+
+- gradlew, gradlew.bat, gradle/wrapper/gradle-wrapper.jar: the Gradle Wrapper,
+  Apache License 2.0, copyright 2015 the original authors.
+- The dependencies of the Gradle builds, the Python tooling and site/ are not
+  vendored; each is under its own licence, as recorded in
+  gradle/verification-metadata.xml, uv.lock and site/package-lock.json.
