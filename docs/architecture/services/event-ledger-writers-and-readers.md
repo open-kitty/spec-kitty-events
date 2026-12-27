@@ -1,12 +1,19 @@
 ---
 title: Event ledger writers and readers
-description: 'Core-side map of every event log and ledger core writes and reads, the target the event ADRs set, and the cited gaps with remedies. Imported from core with its history.'
+description: 'Historical record (core, October 2026): every event log core wrote and read, the target the event ADRs set, and the cited gaps. Imported from core with its history.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
 # Event Ledger Writers and Readers
+
+> **Historical record.** This is core's map of its event logs as of October 2026. It describes a Core that wrote the
+> ledgers itself and an Events that shipped a Python package (`spec_kitty_events`) with a ledger writer, reducers
+> and a total order; all of that retired in Events 13.0.0 (#436,
+> [ADR-0011](../../adr/0011-events-becomes-java-only.md)). Today Core writes and reads through the Events services
+> only, with the generated clients. The gap table (G-1 to G-19) is kept as the record of why; it is not a list of
+> open work.
 
 > **Where this page comes from.** This page was written in core (`open-kitty/spec-kitty`) and
 > came into this repository with its history at cutover, imported from core at
@@ -49,7 +56,7 @@ event today") read [Events in core](https://github.com/open-kitty/spec-kitty/blo
 
 Rows are grouped by file. "Contract writer" means the row is written through
 `spec_kitty_events.persistence.append_event`, the library's fail-closed ledger write
-contract (`spec-kitty-events` `docs/api/ledger-write-contract.md`).
+contract (`spec-kitty-events` `docs/api/ledger-write-contract.md`, removed with the package in 13.0.0).
 
 | Log | Writer (file:line) | Row shape | Contract writer? | Locked? | Fires seam? |
 |---|---|---|---|---|---|
@@ -332,4 +339,4 @@ The contributor note lists the steps for adopting a new release safely.
 - ADR [2026-02-09-3](https://github.com/open-kitty/spec-kitty/blob/512567eee71e31bb39f580c4f7acf8b865e9d1b2/docs/adr/2.x/2026-02-09-3-event-log-merge-semantics.md): event-log merge semantics.
 - ADR [2026-10-17-1](https://github.com/open-kitty/spec-kitty/blob/512567eee71e31bb39f580c4f7acf8b865e9d1b2/docs/adr/4.x/2026-10-17-1-explicit-migration-ledger.md): migration ledger.
 - ADR [2026-10-06-1](https://github.com/open-kitty/spec-kitty/blob/512567eee71e31bb39f580c4f7acf8b865e9d1b2/docs/adr/4.x/2026-10-06-1-team-kitty-surfaces-are-hidden-unless-drain-is-on.md): Team Kitty surfaces (Amendment 2026-10-12).
-- `spec-kitty-events`: [ledger write contract](../../api/ledger-write-contract.md), [ordering and reduction](../ordering-and-reduction.md), [versioning and compatibility](../../api/versioning-and-compatibility.md).
+- `spec-kitty-events`: the ledger write contract (removed in 13.0.0), [record order and projections](../ordering-and-reduction.md), [versioning and compatibility](../../api/versioning-and-compatibility.md).

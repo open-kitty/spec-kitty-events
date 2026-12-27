@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the two release lines, the service-v* assets and tarball layouts, how core pins a release, and how to cut one.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -87,16 +87,17 @@ curl -s -H "Authorization: Bearer $token" "http://127.0.0.1:$port/api/v1/health"
 Check the handshake the way the CLI does:
 
 1. `instanceId` equals the endpoint file's `instance_id`; otherwise the file is stale.
-2. `repositoryId` equals the lowercase hex SHA-256 of the git common dir's real path in
-   forward-slash form.
-3. Pick the highest major in both `protocolVersions` and the client's list (the CLI speaks
-   `1`) and send it as `Spec-Kitty-Write-Protocol: <major>` on every request except
-   `/handshake` and `/health`.
+2. `repositoryId` equals the lowercase hex SHA-256 of the root's real path (the main working tree) in
+   forward-slash form (#404).
+3. Pick the highest major in both `protocolVersions` and the client's list (the write service speaks
+   `2` only) and send it as `Spec-Kitty-Write-Protocol: <major>` on every request except
+   `/handshake` and `/health`. Every write also carries `Sent-At`, and may carry an `Idempotency-Key`.
 
 ### Read a refusal
 
-A refusal is a `Problem` whose `code` is one of the 27 in `WriteRefusalCode.yaml`. The checks
-run in a fixed order, so the status tells you which one failed:
+A refusal is a `WriteRefusal` problem whose `code` is one of `WriteRefusalCode.yaml`, an open enum: route a code
+you do not know to generic handling. A stale write also names its `reason`. The checks run in a fixed order, so
+the status tells you which one failed:
 
 | Status | Check | Typical code |
 |---|---|---|
@@ -106,17 +107,18 @@ run in a fixed order, so the status tells you which one failed:
 | 400 | protocol header | `PROTOCOL_VERSION_UNSUPPORTED` |
 | 413 | size cap | `REQUEST_TOO_LARGE` |
 | 503 | the service drains before it exits (after `/shutdown` or its idle timeout); a write or repair still waiting for the turn or the Mission lock stops waiting and writes nothing | `SERVICE_DRAINING` |
-| 400 | body shape (a batch over 64 units included) | `REQUEST_MALFORMED` |
-| 404, 409, 422, 500 | the domain | the CLI's codes and the protocol-only domain codes, such as `TRANSITION_REJECTED`, `EVENTS_12_LOG` or `IDEMPOTENCY_KEY_REUSED` |
+| 400 | body shape: not I-JSON, not of the contract's form, a missing `Sent-At` (a batch over 64 units included) | `REQUEST_MALFORMED` |
+| 404, 409, 422, 500 | the domain | such as `MISSION_NOT_FOUND`, `TRANSITION_REJECTED`, `LEDGER_UNPARSEABLE`, `IDEMPOTENCY_KEY_REUSED`, or `SERVICE_FAULT` for a defect |
 
 There are two `503` codes:
 - `SERVICE_DRAINING`, settled with `command-cli` (#156): re-read the endpoint file and retry
   against the service it names. It carries no `Retry-After`.
 - `SERVICE_BUSY`, still provisional: retry the same service after `Retry-After` seconds.
 
-The service is authoritative. A write that passes every check is appended and synced before the
-`201`, or replayed when the request's `Idempotency-Key` names an earlier write with the same rows
-(#418); the service mints every row's `event_id` and answers it. A `201` therefore
+The service is authoritative on the record. A write that passes every check is appended and synced before the
+`201`; under an `Idempotency-Key` the ledger already holds, equal rows append nothing and a write cut short is
+completed, once (FR-037). A retry without a key appends again, so send one key per logical write. The service
+mints every row's `event_id` and answers `{eventIds}`. A `201` therefore
 means durable: one `O_APPEND` write and one `fsync` (plus a parent
 directory sync when the log is created), rolled back and refused `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`
 on a failed write. A refused write wrote nothing. A torn tail is refused by every write, and it is
@@ -126,28 +128,19 @@ The service commits and publishes nothing (#404): the write surface, `destinatio
 `statusCommit` are removed from the contract. The user's ordinary commits carry the storage folder
 (`LAUNCHER.md`); neither Core nor the service commits it.
 
-The client-side checks that stay advisory (C-004) are `move-task`'s agent-mismatch guard and the
-lane-specific for-review commit gate; they run above core's emit pipeline and do not replace the
-service's checks. The full check order, the refusals and the deliberate divergences from core
-are in [write-service protocol](../architecture/services/write-service-protocol.md) and
+The full check order, the refusals and the recorded rulings are in [write-service protocol](../architecture/services/write-service-protocol.md) and
 [`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
 
 ## Releases
 
-### Two release lines
+### The release line
 
-[ADR-0004](../adr/0004-dual-artifact-line.md) keeps two independent lines:
-
-| Line | Tag | Workflow | Carries |
-|---|---|---|---|
-| Package | `vX.Y.Z` | `publish-release.yml` | the Python package, published as a GitHub release (#339); the Java binding is versioned with it |
-| Services | `service-vX.Y.Z[-pre]` | `service-release.yml` | the service binaries and jar, the contract bundles and tools, the conformance fixtures |
-
-The patterns are disjoint: a `v*` tag never starts the service workflow, and the reverse.
-Each service release's notes name the package version (`pyproject.toml` at the tag) it was
-built and tested against. A breaking change to `mission-status`, `mission-write` or the
-asset contract is a service major; a breaking write-protocol change also needs a new
-protocol major in core's handshake.
+[ADR-0004](../adr/0004-dual-artifact-line.md) kept two independent lines, the Python package's `vX.Y.Z` and the
+services' `service-vX.Y.Z[-pre]`. The package line retired with the package in 13.0.0 (#436, ADR-0011), and its
+workflow, `publish-release.yml`, with it: the last package release is a 12.x. `service-release.yml` publishes the
+services' binaries and jar, the contract bundles and tools, and the three generated client wheels, all at one
+version (full lockstep). A breaking change to any contract module is
+a major; a breaking write-protocol change also needs a new protocol major in the handshake.
 
 **The docs site flips on the first final tag.** The services' OpenAPI reference pages on
 the docs site ([mission-status](/reference/api/mission-status/),

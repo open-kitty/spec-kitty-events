@@ -1,84 +1,87 @@
 ---
-title: Ordering and reduction
-description: Why events order by Lamport clock not wall-clock, the total order over CloudEvents rows, and the deterministic filter-sort-dedup-fold-freeze reducer pipeline.
+title: Record order and projections
+description: Why a ledger is ordered by the event_id the service mints, what at and sent_at mean, how duplicates fold, and the factual projections one fold serves to both services.
 doc_status: active
 updated: 2026-12-27T00:00:00Z
 type: Architecture
 kind: Explanation
+related:
+  - adr/0012-events-13-wire-semantics-record-order-and-factual-projections
 ---
 
-# Ordering and reduction
+# Record order and projections
 
-Reducing an event stream into state has to be **deterministic**: the same events, in any
-received order, must fold to the same snapshot. That needs a total order that does not depend
-on wall-clock time, and a fold that is pure. This page describes both.
+A ledger has to fold to the same state whatever order its lines are in: copied, merged or rewritten ledgers must
+not change what the record says. That needs an order that depends on neither a clock nor line position, and a fold
+that judges nothing. This page explains both. The decision is
+[ADR-0012](/adr/0012-events-13-wire-semantics-record-order-and-factual-projections/); the fold is `LedgerFold` in
+`service/domain-model`, used by the write service's continuity check and by every read route alike.
 
-## Ordering by Lamport clock, not time
+## Three times, one order
 
-The envelope's `timestamp` is the producer's wall-clock occurrence time. It can skew between
-nodes, so it is **never** used to order a stream. Ordering is owned by
-`(lamport_clock, node_id)`: the Lamport logical clock establishes causal order and `node_id`
-breaks ties deterministically. Consumers preserve `timestamp` for display and record receipt
-time separately; they never substitute it for ordering.
+A stored line carries three answers to "when?":
 
-`spec_kitty_events.conflict` carries the legacy key `total_order_key(event) -> (lamport_clock,
-node_id)` over the Pydantic `Event`, and `is_concurrent(e1, e2)` for detecting concurrency.
+| Member | Who sets it | What it answers | Used to order? |
+|---|---|---|---|
+| `event_id` | the write service, a ULID minted above every id the ledger holds | in what order the service received the rows | **yes**, ascending: the record order |
+| `at` (in the row) | the writer | when the fact occurred, as the writer asserts it | no; checked for its form only |
+| `sent_at` | the client, from its `Sent-At` header | when the write was sent, allegedly | no; served as sent, used by no projection |
 
-## The total order over rows
+So a delayed observation (an earlier `at` reported later) is recorded, and folds where it was received. Nothing
+compares `at` with another row's `at` or with the service clock. Up to 12.x the package ordered rows by
+`(at, event_id)`, and earlier by a Lamport clock and node id (the total order of `contracts/total-order.md`); both
+retired in 13.0.0, with the `lamportclock` and `nodeid` CloudEvents attributes.
 
-For rows in CloudEvents (upcast) form, `spec_kitty_events.total_order` defines a lexicographic
-key that is total by construction:
+## Duplicates and conflicting identities
 
-```
-key(r) = ( h(r), c(r), t(r), i(r), s(r) )
-```
+Lines that share an `event_id` and are equal as JCS (from a copied or merged ledger) are one row: they fold once,
+and history serves them as one record. Lines that share an `event_id` and differ are a **conflicting identity**:
+none of them is chosen by its position, none folds, history serves none of them, and the conflict is reported
+(`duplicate_event_id_disagrees`, naming the `event_id`) and marked on the projection it touches (`conflicts` on the
+work package and the Mission overview, `missionPositionConflicts` beside the Mission's position). No line position is
+served anywhere; an unparseable line, which has no `event_id`, is reported only by count.
 
-| Part | Value |
-|---|---|
-| `h` | `1` if the row has a `lamportclock`, else `0` — every clockless row sorts before every clocked one |
-| `c` | the `lamportclock`, else `0` |
-| `t` | `time` as an exact UTC instant |
-| `i` | `id`, normalised (ULID upper-cased, UUID lower-cased and hyphenated) |
-| `s` | `source`, empty string when absent |
+## The fold (F0–F14)
 
-Keys compare left to right, ascending; strings compare by Unicode code point. This replaces
-the naive "clock if both have one, else time" rule, which is **not transitive** and would
-make a sort order depend on input order. A clock outside the CloudEvents `Integer` range
-(`0..2^31-1`), or a `null` clock, makes an **error row** (`clock_out_of_range`) rather than a
-clockless one. `order_rows` returns an `OrderResult`; this order is proposed under
-[ADR-0001](/adr/0001-cloudevents-envelope/) and no reducer uses it yet.
+In short, as ADR-0012 D-3 states it:
 
-## The reducer pipeline
+- **F0, one line rule.** A blank line is skipped and counted; a line that is no stored row of its ledger makes the
+  ledger unparseable (`409 LEDGER_UNPARSEABLE` on a write, `409 ledger_unparseable` on a work-package read,
+  `ledger: unparseable` in the listing). Both services read a line by this one rule.
+- **F1, record order** (above), and **F2, duplicates** (above).
+- **F3, continuity.** A transition applies when its `from_lane` names the state the record holds for the work
+  package (`null` when none is held); otherwise it is reported as discontinuous. The write service refuses such a
+  transition before it is stored (`409 TRANSITION_REJECTED`, `stale_from_lane`); neither `force` nor any actor is
+  exempt.
+- **F4–F10, the work package's projection**, in one pass in record order: the state held and the last applied
+  transition, the force count, the recorded review result with where it came from, the claim slots (from
+  annotations only), the subtasks and the review.
+- **F11–F13, facts.** Operational facts are kept as written. Their consistency (a `lane_event_id` that names no
+  earlier transition of the work package, a fact of an unknown type) is reported as an anomaly, never refused on
+  read.
+- **F14, the Mission aggregates**: `stateCounts`, `wpTotal`, `transitionCount`, `lastTransition` and the stream
+  cursor, counting what was recorded. The Mission's position is the last `NextStepIssued` or `MissionRunCompleted`
+  in its own ledger; no other row moves it.
 
-Every family reducer is a pure function sharing one pipeline:
+## Projections, not judgements
 
-```mermaid
-flowchart LR
-  in["events"] --> filter["filter<br/>family's event types"]
-  filter --> sort["sort<br/>status_event_sort_key"]
-  sort --> dedup["dedup<br/>dedup_events"]
-  dedup --> fold["fold<br/>family rules"]
-  fold --> freeze["freeze<br/>immutable snapshot"]
-```
+Every projection states a fact the record holds. None says whether a work package is done, ready, legally placed or
+approved, whether a review was independent or evidence sufficient, or which step comes next. Those are Core's,
+under the definitions Charter provides.
 
-1. **Filter** to the family's event types.
-2. **Sort** by the deterministic key (`status.status_event_sort_key`).
-3. **De-duplicate** (`status.dedup_events`) so a replayed or re-delivered event folds once.
-4. **Fold** by the family's own rules.
-5. **Freeze** into an immutable reduced-state object.
+The rules up to 12.x that did judge (an approval lift; review-state behaviour, including clearing a verdict on a
+forced exit from review; approval bounds and evidence windows; claim sidecars and special transition rules;
+cancellation and review-independence assumptions) are no longer applied by Events, and the contract names none of
+them. **That does not commission Core to reproduce them.** Charter provides authored definitions, governance and
+authorisation semantics; Core executes those definitions, evaluates declared guards and interprets recorded facts
+against applicable requirements; Events records, persists and serves operational facts and factual projections.
+A guarantee behind a retired mechanism is kept only if it is necessary, and then through definition-driven
+execution in Charter and Core (spec C-008, the Operator's revision 2,
+[`operator-steer-revision-2.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/kitty-specs/events-13-full-cut-01MASNQX/research/operator-steer-revision-2.md)).
 
-The fold is pure — no clocks read, no I/O — so a replay of the same stream always yields the
-same snapshot. That is what lets any reader run the very reducer the CLI runs and agree by
-construction. See work & status for the status reducer
-and the Python package for the full reducer list.
+## How it is verified
 
-## Anomalies, not exceptions
-
-A reducer records what it could not reconcile at the record level — a row that does not
-continue the state the record holds, a payload that does not validate, an event that names
-another aggregate — as a typed **anomaly** on the reduced state (for example
-`TransitionAnomaly`, `MissionNextAnomaly`), rather than throwing. Since 13.0.0 (#397) no
-reducer reports legality: an authority violation or a late event after a "terminal" state is
-the applicable definition's executor's concern, not the record's. The snapshot
-stays usable and the anomalies are inspectable, so a consumer sees both the best-effort state
-and what was wrong with the stream.
+`LedgerFoldTest` folds every permutation of the lines of each duplicate case and requires the same result; the golden
+ledgers under `service/event-log/src/test/resources/ledger-goldens` (one per fold rule and refusal) are served over
+HTTP by `LedgerGoldenTest`, with a page boundary at every position of a run of duplicates; the write journeys over
+HTTP cover a delayed observation and a ledger out of `event_id` order.

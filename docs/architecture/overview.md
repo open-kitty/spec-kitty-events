@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: The shape of the spec-kitty-events repository — the contract package's five parts, its two events-domain services, and the producer-consumer flow.
+description: The shape of Events from 13.0.0 — three OpenAPI contracts, two Java services that implement them, and the Python clients generated from them.
 doc_status: active
 updated: 2026-12-27T00:00:00Z
 type: Architecture
@@ -12,87 +12,66 @@ related:
 
 # Overview
 
-`spec-kitty-events` is the contract package **and** the home of the events-domain services:
-the Java services and their OpenAPI contracts live here under `service/` and `contracts/`,
-imported from core with their history
-([ADR-0002](../adr/0002-events-domain-owns-its-services.md)). The package itself has five
-parts, and everything else builds on them. Read this page first, then the page for the part
-you care about; for the services, start at [the services hub](/api/services/) and
-[running the Mission Status Read API](/guides/running-the-service/).
+From 13.0.0 Events has one implementation, the Java services, and one source of truth, the OpenAPI contracts they
+implement ([ADR-0011](../adr/0011-events-becomes-java-only.md)). Read this page first, then the page for the part
+you care about.
 
-## The four parts
+## The three parts
 
 ```mermaid
 flowchart TB
-  env["Envelope<br/>Event (models.py)"]
-  fam["Payload families<br/>typed Pydantic models + event-type constants"]
-  red["Reducers<br/>pure fold: stream -> frozen state"]
-  conf["Conformance corpus<br/>fixtures · replay streams · golden outputs"]
-  env --> fam
-  fam --> red
-  fam --> conf
+  contracts["contracts/<br/>mission-write · mission-status · service-launch<br/>(OpenAPI 3.1, one lockstep version)"]
+  services["service/<br/>command-cli (write) · mission-status-api (read)<br/>Java 25, native and JVM"]
+  clients["generated Python clients<br/>one wheel per contract"]
+  contracts -->|implemented by| services
+  contracts -->|generated into| clients
+  clients -->|HTTP, loopback| services
 ```
 
-1. **The envelope.** `Event` is the single top-level envelope every family rides in — stable
-   context fields carrying an opaque `payload`. See [the envelope](/api/envelope/).
-2. **Payload families.** One module per family defines its typed payload models and its
-   event-type string constants. See Event families.
-3. **Reducers.** Pure, deterministic functions that fold an ordered stream into a frozen
-   state snapshot. They all share one pipeline — see
-   [ordering and reduction](/architecture/ordering-and-reduction/).
-4. **The conformance corpus.** Valid/invalid payloads, replay streams and golden reducer
-   outputs, shipped in the package so every consumer validates against one corpus.
+1. **The contracts** ([`contracts/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/README.md)).
+   Every row form, request and stored, every route and every projection is a schema there. Every form is closed
+   except the named open objects, and every module carries the release version.
+2. **The services** ([services](/architecture/services/)). The write service validates each request against
+   `mission-write`, mints every `event_id` and appends JCS lines; the read service folds the ledgers with the same
+   fold and serves the stored lines and the projections. Both share `domain-model`, so they read a line by one rule.
+3. **The generated clients** ([Python client](/guides/python-client/)). Generated from the released bundles, strict
+   on closed forms, tolerant only where the contract is open.
 
-## The producer-consumer flow
+The CloudEvents envelope is a [convention of the contract](/architecture/cloudevents-envelope/), not a fourth part:
+no route speaks it.
 
-The Spec Kitty CLI and runtime are the single producer; everything else is a consumer. The
-contract is the only coupling between them.
+## The flow of a row
 
 ```mermaid
 flowchart LR
-  cli["CLI / runtime<br/>(producer)"]
-  subgraph pkg["spec-kitty-events"]
-    env["envelope"]
-    fam["payload"]
-    gate["validate / strict"]
-    red["reduce"]
-  end
-  consumer["consumer<br/>dossier · dashboard · ingress"]
-  cli -->|emit| env --> fam --> gate --> red --> consumer
+  core["Core"]
+  write["write service"]
+  ledger[("ledger<br/>JCS lines in event_id order")]
+  read["read service"]
+  core -->|"row, Sent-At, Idempotency-Key?"| write
+  write -->|"{event_id, idempotency_key?, sent_at, row}"| ledger
+  write -->|"{eventIds}"| core
+  ledger --> read
+  read -->|"stored lines, projections"| core
 ```
 
-A producer builds an `Event`, fills the family payload, and emits it on one of three
-[transports](/context/system-context/). A consumer validates the payload (`validate_event`),
-and folds the stream
-with the family reducer. Because the contract carries no behaviour, consumers stay
-[orthogonal](/context/) to the CLI.
+A writer sends a typed row; the service checks its form and, for a transition, that it continues the state the
+record holds, then stores it with the `event_id` it minted and the client's `sent_at`. A reader receives the stored
+lines as written and the projections folded from them in `event_id` order
+([record order and projections](/architecture/ordering-and-reduction/)).
 
-### The services
+## What Events deliberately does not own
 
-Two deployables ship from this repository on the `service-v*` line
-([ADR-0003](../adr/0003-gradle-build-and-service-release-line.md),
-[ADR-0004](../adr/0004-dual-artifact-line.md)):
-
-- the **read service** (`mission-status-api`, Gradle module `:mission-status-api` rooted at
-  `service/`): the loopback read-only Mission Status API — see
-  [running the service](/guides/running-the-service/);
-- the **write service** (`command-cli`, at `service/command-cli/`): the canonical event
-  writer core's launcher starts per git common dir — see
-  [service protocol and releases](/guides/service-protocol-and-releases/).
-
-Their OpenAPI contracts live under `contracts/` (`mission-status`, `mission-write`) and are
-published in this site's [services hub](/api/services/).
-
-## What this package deliberately does not own
-
-- **No team routing.** Identity on the envelope is build-scoped (`build_id`, `node_id`);
-  routing, sharing and approval are not part of the contract.
-- **No transport or network.** The package defines shapes and folds; producing and shipping
-  events is the CLI's and the host's job.
-- **No single current-version restatement.** The authoritative version lives once in
-  `COMPATIBILITY.md`; see [versioning & compatibility](/api/versioning-and-compatibility/).
+- **No methodology.** Which state may follow which, who may move a work package, whether a review is needed and
+  whether evidence satisfies a requirement are not Events' to decide. Charter provides the definitions and
+  authorisation semantics; Core executes them and interprets the recorded facts. Retiring such a rule from Events
+  does not move it to Core: a guarantee behind it is kept only if it is necessary, and then through
+  definition-driven execution in Charter and Core (spec C-008).
+- **No redaction.** Values are served as sent. Do not publish event ledgers.
+- **No Core layout.** The services read no `kitty-specs/`, no `meta.json` and no git.
+- **No migration.** Data written for Events 12 is read with a 12.x release; nothing converts it.
 
 ## See also
 
-- [Ordering and reduction](/architecture/ordering-and-reduction/) — how a stream becomes
-  deterministic state.
+- [Record order and projections](/architecture/ordering-and-reduction/) — how a ledger becomes a state.
+- [Services](/architecture/services/) — the two deployables, their modules and their rules.

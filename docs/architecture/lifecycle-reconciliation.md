@@ -1,13 +1,18 @@
 ---
 title: Lifecycle reconciliation
-description: Record of how the lifecycle, project_lifecycle, mission_audit and mission_next modules line up with what spec-kitty core consumes, with citations and open follow-ups.
+description: Historical record (11.1.0) of how the retired package's lifecycle, project_lifecycle, mission_audit and mission_next modules lined up with what core consumed.
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Architecture
 kind: Reference
 ---
 
 # Lifecycle reconciliation
+
+> **Historical record.** The four modules this page reconciles were part of the Python Events domain package, which
+> retired in 13.0.0 (#436, [ADR-0011](/adr/0011-events-becomes-java-only/)). Nothing here describes Events 13: the
+> Mission-level rows are the typed `MissionRow` variants of the `mission-write` contract. The page is kept as the
+> record of #119; its follow-ups are closed by the retirement.
 
 This page records the 11.1.0 reconciliation of four payload modules against how
 spec-kitty core (the `spec-kitty` repository, cited below as spec-kitty `path:line`)

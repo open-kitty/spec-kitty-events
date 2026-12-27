@@ -1,12 +1,17 @@
 ---
 title: Lock-interop spike
-description: 'Verdict and CI evidence of the core #6193 spike: which Java lock excludes the CLI event-log lock on Linux, macOS and Windows, and whether mixed appends pass both readers.'
+description: 'Historical record: the core #6193 spike that chose the Java ledger lock (flock through FFM; FileChannel.lock on Windows). The lock-interop job retired in 13.0.0.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Architecture
 kind: Reference
 ---
 # Lock-interop spike (#6193)
+
+> **Historical record.** The spike chose the lock primitive the services still use. Its harness, `PythonPeer`,
+> `LockInteropSpikeTest`, the `lock-interop` job and the Core pin it ran against were retired in 13.0.0 (#436,
+> FR-042, the Operator's ruling "Retire it"): no Core process writes an Events ledger any more. The production lock's
+> own cross-process test, `LedgerLockProcessTest`, stays ([event-log lock and append](./event-log-lock-and-append.md)).
 
 > **Where this page comes from.** This report was written in core (`open-kitty/spec-kitty`) and
 > copied here from core at `824fdca1cd9d6f7d8e714942f6dae259afe0c6f9`, without its history (#207). Its evidence was recorded in

@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: How the spec-kitty-events contract is shaped — the envelope, total order and reduction, the read and write services and the BDD suite.
+description: How Events is shaped — the record order and factual projections, the read and write services, the CloudEvents convention and the scenario suite.
 doc_status: active
 updated: 2026-12-27T00:00:00Z
 type: Architecture
@@ -10,37 +10,27 @@ okf_version: "0.2"
 
 # Architecture
 
-How the event contract is shaped. These pages describe the design that the payload families
-in Event families and the surface in [API & Contracts](/api/) sit on. Decisions
-these documents support live in the [decision records](/adr/).
+How Events is shaped. These pages describe the design the contracts in [API & Contracts](/api/) sit on.
+Decisions these documents support live in the [decision records](/adr/), above all
+[ADR-0011](/adr/0011-events-becomes-java-only/) (the full cut) and
+[ADR-0012](/adr/0012-events-13-wire-semantics-record-order-and-factual-projections/) (the wire, the record order and
+the projections).
 
 ## The map
 
-- [Overview](/architecture/overview/) — the shape of the package and the producer → contract
-  → consumer flow. **Read this first.**
-- [Ordering and reduction](/architecture/ordering-and-reduction/) — the Lamport clock, the
-  total order over rows, and the deterministic reducer pipeline the families with a reducer share.
-- [Services](/architecture/services/) — the Mission Status Read API and the write service
-  (`command-cli`): the read-write split, the event-log lock and append, and the write-service
-  protocol. The code lives here; the run recipes are in [Guides](/guides/), the rendered
-  contracts in the [API reference](/api/services/).
-- [The BDD scenario suite](/architecture/bdd-scenario-suite/) — the black-box Gherkin suite
-  over the committed schemas and fixtures: its layout and tags, the pytest-bdd and
-  Cucumber-JVM bindings, and where CI runs it.
+- [Overview](/architecture/overview/) — the three parts (contracts, services, generated clients) and the flow of a
+  row. **Read this first.**
+- [Record order and projections](/architecture/ordering-and-reduction/) — why a ledger is ordered by the `event_id`
+  the service mints, how duplicates fold, and the factual projections one fold serves to both services.
+- [Services](/architecture/services/) — the write service and the read service: their modules, the read-write
+  split, the ledger lock and append, and the write-service protocol. The run recipes are in [Guides](/guides/), the
+  rendered contracts in the [API reference](/api/services/).
+- [The CloudEvents convention](/architecture/cloudevents-envelope/) — the envelope of a stored row and the type
+  registry, a convention of the contract that no route speaks.
+- [The BDD scenario suite](/architecture/bdd-scenario-suite/) — the black-box Gherkin suite over the contract, bound
+  by Cucumber-JVM.
 
-## Proposed and in-flight
+## Historical records
 
-**Status (FR-014):** the producer row schemas entry
-below is no longer proposed — the per-row-kind schemas, the producer registry and the
-total-order comparator are **accepted and shipped since `11.3.0`**, and the pages under it
-are the generated schema reference of the released contract. The envelope cutover and the
-lifecycle reconciliation remain in flight.
-
-- [CloudEvents envelope design](/architecture/cloudevents-envelope/) — adopting CloudEvents
-  1.0 as the event-log envelope, supporting [ADR-0001](/adr/0001-cloudevents-envelope/).
-  The registry, envelope profiles, upcaster and Java binding shipped in `11.3.0`; the
-  `12.0.0` cutover is next.
-- Producer row schemas and the total order — the
-  per-row-kind data schemas, the producer registry and the total-order comparator.
-- [Lifecycle reconciliation](/architecture/lifecycle-reconciliation/) — how the lifecycle,
-  project_lifecycle, mission_audit and mission_next modules line up with core's use.
+- [Lifecycle reconciliation](/architecture/lifecycle-reconciliation/) — the 11.1.0 reconciliation of the retired
+  package's lifecycle modules with what core consumed (#119).
