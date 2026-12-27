@@ -261,9 +261,8 @@ invents its own (an inline schema becomes `InlineObject3`, and a name can move w
 the contract grows). A consumer that wants stable type names generates from the split
 `contracts/mission-status/openapi.yaml` instead, which keeps its `$ref`s, so each
 named schema file stays one named type. Pin a commit or a release tag, and read the
-split tree from there. This is advice, not something CI checks: the Contracts workflow
-generates its TypeScript client from the bundle only, so generating from the split root
-is a path CI does not exercise.
+split tree from there. This is advice, not something CI checks: CI generates clients from the bundle
+only, so generating from the split root is a path CI does not exercise.
 
 A Python consumer need not generate at all: every release publishes a Python client of each of the three
 modules, generated from the bundle and checked against the services in CI (#388; see
@@ -297,30 +296,29 @@ unpacks anything. `--out` must lie outside the repository. The last line of
 missing. Add `--bundle-only` to write and check only the bundle, with no JDK and no
 Gradle.
 
-`verify_pins.py` refuses a run that hashed nothing (`CHECKSUMS_UNVERIFIED`, exit 2), so
-the workflow's `verify-pins` job calls it as `verify_pins.py --fetch`, which downloads
-each pinned artefact over https and checks it against its sha256. A job that has
-already downloaded the tools passes the directory instead, `--artifacts DIR`; a bare
-call would hash nothing and fail. `--pins-only` checks the pins without hashing and is
-not what CI runs.
+`gradle_pin_check.py` checks that the versions the build uses equal the versions `pins.json` pins: the generator
+plugin version in `contracts/build.gradle` and in the root `gradle/verification-metadata.xml`, and the Gradle version
+in the root wrapper and in any `gradle-version` input (`GRADLE_PIN_MISMATCH`, exit 1; a file it cannot read or parse
+is exit 2). `verify_pins.py` is core's check of its `contracts*.yml` workflows and their install form; this repository
+has no such workflow, and no workflow runs it. The action pins of the service workflows are checked by
+`tests/test_service_workflows.py`.
 
-`gradle_pin_check.py` closes the other half of that pin: `verify_pins.py` never reads the
-build, so the generator plugin version in `contracts/build.gradle` and in the root
-`gradle/verification-metadata.xml`, and the Gradle version in the root wrapper and in any
-`gradle-version` input, must equal the versions `pins.json` pins (`GRADLE_PIN_MISMATCH`, exit 1; a file it
-cannot read or parse is exit 2). It runs in the same `verify-pins` job and needs no
-download.
+**What CI runs.** The `contract-tools` job of `.github/workflows/service.yml`, which the required `service-gate`
+needs, runs on every change that touches the Gradle build or `contracts/` (and on every push to `main` that does):
+`example_check.py`, `layout_check.py`, `structure_check.py`, `leak_scan.py`, `enum_pin_check.py`,
+`provisional_check.py` and `cloudevents_check.py` over `contracts/`, `gradle_pin_check.py` over the repository,
+`lint_check.py` (vacuum) over the bundles the `contract-bundle` job wrote, and `run_negative_cases.py`, which plants
+a fault for each check and requires it to fail for its stated reason while its clean control passes. The job
+installs the pinned Gradle, `vacuum` 0.30.6 and `oasdiff` 1.32.1 with `install_tools.py`, so no negative case is
+skipped. `breaking_check.py` and `release_check.py` run in the advisory `contract-compatibility` job of a pull
+request that touches `contracts/`. Every tool also runs as a bare script over the same tree, for example
+`.venv/bin/python contracts/tools/layout_check.py --root contracts`; `lint_check.py` and the negative cases tagged
+`vacuum` or `oasdiff` need those binaries on `PATH`, and the cases tagged `jvm` a JDK and `gradle`
+(`install_tools.py --only gradle --only vacuum --only oasdiff` installs all three).
 
-The other tools run as bare scripts over the same tree, for example
-`.venv/bin/python contracts/tools/layout_check.py --root contracts`. Two further
-checks run in CI only, because they download prebuilt binaries: `vacuum` 0.30.6
-(lint) and `oasdiff` 1.32.1 (breaking-change comparison), each pinned by sha256 in
-`contracts/tools/pins.json`.
-
-Every lint plant under `contracts/tools/fixtures/vacuum/` declares the rule it must
-fail with on its first line, `# rule: <rule id>`, so a variant plant may be named
-`<rule id>-<variant>.yaml`. The `lint` job derives the expected rule from that header,
-not from the file name, and fails a plant with no header. `run_negative_cases.py`
+Every lint plant under `contracts/tools/fixtures/vacuum/` declares the rule it must fail with on its first line,
+`# rule: <rule id>`, so a variant plant may be named `<rule id>-<variant>.yaml`; its case in
+`contracts/tools/negative_cases.json` expects that rule id. `run_negative_cases.py`
 accepts only an UPPER_SNAKE code or a rule id of the ruleset as the code a plant
 expects; a generic word such as `error` is refused because it matches almost any
 output. `install_tools.py` reports a Python without tarfile extraction filters as
@@ -329,7 +327,7 @@ output. `install_tools.py` reports a Python without tarfile extraction filters a
 ### Markdown lint is advisory
 
 No markdown lint gates this tree. This README and each module's `CHANGELOG.md` are checked for required headings by a
-structural check, `contracts/tools/structure_check.py`, which no workflow in this repository runs yet (#151):
+structural check, `contracts/tools/structure_check.py`, which the `contract-tools` job runs:
 
 ```bash
 .venv/bin/python contracts/tools/structure_check.py --root contracts
