@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
 import org.speckitty.missionstatus.testsupport.PortFixtures;
 import org.speckitty.missionstatus.testsupport.Rows;
@@ -16,7 +15,10 @@ import org.speckitty.missionstatus.testsupport.http.StreamRig;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** AC-3c: a log that shrinks, or whose last consumed line is rewritten, under an open stream is a log-truncated event without an id. */
+/**
+ * AC-3c: a log that shrinks, or whose last consumed line is rewritten, under an open stream is a log-truncated event without an id; so is
+ * a resume from an {@code event_id} the ledger does not hold (Q-6). Its reset cursor is null.
+ */
 class StreamTruncationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -55,27 +57,44 @@ class StreamTruncationTest {
       JsonNode data = JSON.readTree(event.data());
       assertThat(data.get("missionId").asString()).isEqualTo(Rows.ALPHA_ID);
       assertThat(data.get("reason").asString()).isEqualTo("size_shrink");
-      assertThat(data.get("detectedAtOffset").asLong()).isEqualTo(size(HISTORY));
-      assertThat(data.get("streamCursor").get("offset").asLong()).isZero();
-      assertThat(data.get("streamCursor").get("invariant").asString()).isEqualTo(StreamCursor.start().invariant());
+      assertThat(data.has("detectedAtOffset")).as("no byte offset is served (Q-6)").isFalse();
+      assertThat(data.get("streamCursor").isNull()).as("the reset cursor").isTrue();
     }
   }
 
   @Test
-  void aReconnectWithThePreTruncationIdIsRefusedOutOfRange() {
+  void aReconnectWithThePreTruncationIdIsResetAgainAndGoesOnLive() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       rig.replace("alpha", ROW1);
       rig.tick();
       assertThat(client.nextEvent(BOUND)).isNotNull();
     }
     try (SseClient again = rig.scopedFrom(Rows.ALPHA_ID, Cursors.after(HISTORY, 3))) {
-      assertThat(again.status()).isEqualTo(409);
-      assertThat(again.body()).contains("\"code\":\"out_of_range\"");
+      assertThat(again.status()).isEqualTo(200);
+      SseClient.Event reset = ValidatedEvents.valid(again.nextEvent(BOUND));
+      assertThat(reset.name()).isEqualTo("log-truncated");
+      assertThat(reset.id()).isNull();
+      assertThat(JSON.readTree(reset.data()).get("reason").asString()).isEqualTo("unknown_event_id");
+      assertThat(again.next(StreamRig.QUIET)).as("nothing of the ledger is replayed after the reset").isNull();
+
+      rig.append("alpha", ROW2);
+      rig.tick();
+      SseClient.Event live = ValidatedEvents.valid(again.nextEvent(BOUND));
+      assertThat(live.name()).isEqualTo("row");
+      assertThat(live.id()).isEqualTo(Rows.id(2));
     }
   }
 
   @Test
-  void aSameLengthRewriteOfTheLastConsumedLineYieldsContentMismatchAndAReconnectIsRefusedContentMismatch() {
+  void aResumeFromAnIdTheLedgerHoldsDeliversTheRowsAfterIt() {
+    try (SseClient client = rig.scopedFrom(Rows.ALPHA_ID, Rows.id(1))) {
+      assertThat(client.events(2, BOUND)).extracting(SseClient.Event::id).containsExactly(Rows.id(2), Rows.id(3));
+      assertThat(client.next(StreamRig.QUIET)).isNull();
+    }
+  }
+
+  @Test
+  void aSameLengthRewriteOfTheLastConsumedLineYieldsContentMismatchAndAReconnectIsReset() {
     String rewritten = ROW1 + ROW2 + ROW3.replace(Rows.id(3), Rows.id(4));
     assertThat(size(rewritten)).isEqualTo(size(HISTORY));
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
@@ -88,11 +107,20 @@ class StreamTruncationTest {
       assertThat(event.id()).isNull();
       JsonNode data = JSON.readTree(event.data());
       assertThat(data.get("reason").asString()).isEqualTo("content_mismatch");
-      assertThat(data.get("detectedAtOffset").asLong()).isEqualTo(size(HISTORY));
+      assertThat(data.get("streamCursor").isNull()).isTrue();
     }
+    // the rewritten ledger no longer holds the id the stream served last: a reconnect with it is reset
     try (SseClient again = rig.scopedFrom(Rows.ALPHA_ID, Cursors.after(HISTORY, 3))) {
-      assertThat(again.status()).isEqualTo(409);
-      assertThat(again.body()).contains("\"code\":\"content_mismatch\"");
+      assertThat(again.status()).isEqualTo(200);
+      SseClient.Event reset = ValidatedEvents.valid(again.nextEvent(BOUND));
+      assertThat(reset.name()).isEqualTo("log-truncated");
+      assertThat(JSON.readTree(reset.data()).get("reason").asString()).isEqualTo("unknown_event_id");
+    }
+    // the id of a line the rewrite kept still resumes, after the scan finds it
+    try (SseClient again = rig.scopedFrom(Rows.ALPHA_ID, Rows.id(2))) {
+      SseClient.Event row = ValidatedEvents.valid(again.nextEvent(BOUND));
+      assertThat(row.name()).isEqualTo("row");
+      assertThat(row.id()).isEqualTo(Rows.id(4));
     }
   }
 

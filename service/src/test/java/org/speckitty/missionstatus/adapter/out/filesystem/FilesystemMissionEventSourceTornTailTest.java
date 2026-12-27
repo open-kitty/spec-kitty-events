@@ -89,16 +89,9 @@ class FilesystemMissionEventSourceTornTailTest {
 
   /** The four fields of the prefix of the first {@code k} rows. */
   private static void assertPrefix(MissionOverview item, int k) {
-    long offset = 0;
-    String last = "";
-    for (int n = 1; n <= k; n++) {
-      last = row(n);
-      offset += last.getBytes(StandardCharsets.UTF_8).length;
-    }
     assertThat(item.transitionCount()).isEqualTo(k);
     assertThat(item.lastTransitionEventId()).isEqualTo(k == 0 ? null : Rows.id(k));
-    assertThat(item.streamCursor().offset()).isEqualTo(offset);
-    assertThat(item.streamCursor().invariant()).isEqualTo(FilesystemMissionEventSourceTest.sha(k == 0 ? new byte[0] : last.getBytes(StandardCharsets.UTF_8)));
+    assertThat(item.streamCursor()).as("the event_id of the last terminated line (Q-6)").isEqualTo(k == 0 ? null : Rows.id(k));
     int claimed = k == 0 ? 0 : k % 2 == 1 ? 1 : 0;
     int blocked = k == 0 ? 0 : k % 2 == 0 ? 1 : 0;
     assertThat(item.stateCounts().getOrDefault("claimed", 0)).isEqualTo(claimed);

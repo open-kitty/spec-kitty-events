@@ -42,6 +42,19 @@ stored lines as written:
   row}`), plus `log-truncated` and `mission-dropped` (codes `ledger_unparseable`, `ledger_unreadable`,
   `mission_vanished`, `mission_id_mismatch`). The `transition`, `annotation`, `operational-fact` and
   `mission-event` events are gone.
+- **The event stream resumes from an `event_id` (Q-6, "event_id outward").** Clients see and send only `event_id`s:
+  a `row` event's SSE `id` is its `event_id`; `streamCursor` and `Last-Event-ID` take one (`EventId`); the
+  overview's `streamCursor` (`StreamCursor`, now `string | null`) is the `event_id` of the last line of the
+  work-package ledger, null when it holds no row or was not read. A resume delivers the rows appended after the
+  line holding that `event_id` (after the last one when JCS-equal duplicates share it). An `event_id` the ledger
+  does not hold opens the stream with `log-truncated`, reason `unknown_event_id` (new), instead of a refusal.
+  `LogTruncatedEvent` is `{missionId, reason, streamCursor: null}`: `detectedAtOffset` is gone and the reset
+  cursor is null. `StreamRefusal` has two codes, both `400`: `invalid_stream_cursor` (new: a cursor that is no
+  `event_id`) and `cursor_without_mission`; `GET /events` declares no `409`. **Removed:** `StreamCursorString`
+  (the `offset:digest` text), the `{offset, invariant}` form of `StreamCursor`, the codes `negative`,
+  `misaligned`, `out_of_range` and `content_mismatch` (from `StreamRefusal` and `ReadRefusalCode`), and the
+  resume from offset 0 that replayed a whole ledger: a client without an `event_id` connects live. The byte
+  position stays internal to the read service.
 - **Open enums for read refusals and anomalies:** `ReadRefusalCode` and `FoldAnomalyReason` are
   `x-enum-open`; a client keeps an unknown value.
 - **Removed:** `Actor`/`ActorHandle` (the three-handle actor), `Events12Refusal` and the `422` answers,

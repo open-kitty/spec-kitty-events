@@ -5,18 +5,20 @@ import java.util.Map;
 import org.speckitty.missionstatus.application.query.port.in.dto.Change;
 import org.speckitty.missionstatus.application.query.port.in.dto.StreamSignal;
 import org.speckitty.missionstatus.domain.model.MissionId;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The data of one stream event, as the contract writes it: a {@code row} event is the stored row as written with the Mission
- * ({@code RowEvent}, FR-014), unredacted; {@code log-truncated} and {@code mission-dropped} carry their positions and codes.
+ * ({@code RowEvent}, FR-014), unredacted; {@code log-truncated} and {@code mission-dropped} carry their reasons and codes.
  * Members are written in sorted order with explicit nulls, like every other document of the adapter.
  */
 final class EventData {
 
-  /** An event ready to send: its name, its data text and the cursor it resumes from (the {@code id:} of a Mission-scoped stream). */
-  record Frame(String name, String data, StreamCursor resumeCursor) {}
+  /**
+   * An event ready to send: its name, its data text and the {@code event_id} a client resumes from after it (the {@code id:} of a
+   * Mission-scoped stream, Q-6), null for an event that has no id.
+   */
+  record Frame(String name, String data, String id) {}
 
   private final JsonMapper mapper;
 
@@ -26,7 +28,7 @@ final class EventData {
 
   /** The event of a forwarded change: every stored row appended is one, as written. */
   Frame of(Change change) {
-    return new Frame("row", write(ReadBodies.rowEvent(change)), change.cursor());
+    return new Frame("row", write(ReadBodies.rowEvent(change)), change.stored().eventId());
   }
 
   /**
@@ -40,13 +42,15 @@ final class EventData {
     return new Frame("mission-dropped", write(data), null);
   }
 
-  /** The {@code log-truncated} event: the reset cursor (offset 0, digest of the empty input) is inside the data and is never an id. */
+  /**
+   * The {@code log-truncated} event: the reset cursor is null, the position of an empty ledger (Q-6), inside the data and never an id; the
+   * consumer resumes from the {@code streamCursor} of the Mission's overview.
+   */
   Frame of(StreamSignal.Truncated truncated) {
     Map<String, Object> data = new LinkedHashMap<>();
     data.put("missionId", truncated.missionId().value());
     data.put("reason", truncated.reason().wire());
-    data.put("detectedAtOffset", truncated.detectedAtOffset());
-    data.put("streamCursor", ReadBodies.cursor(StreamCursor.start()));
+    data.put("streamCursor", null);
     return new Frame("log-truncated", write(data), null);
   }
 

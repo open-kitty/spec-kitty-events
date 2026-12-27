@@ -23,7 +23,9 @@ import org.speckitty.missionstatus.application.query.port.out.dto.LedgerRead;
 import org.speckitty.missionstatus.application.query.port.out.dto.LedgerStamp;
 import org.speckitty.missionstatus.application.query.port.out.dto.MissionRef;
 import org.speckitty.missionstatus.application.query.port.out.exceptions.SourceFault;
+import org.speckitty.missionstatus.application.query.port.in.dto.StreamCursorText;
 import org.speckitty.missionstatus.application.query.stream.ChangeFeed;
+import org.speckitty.missionstatus.application.query.stream.ResumePoints;
 import org.speckitty.missionstatus.application.query.stream.Resume;
 import org.speckitty.missionstatus.application.query.stream.StreamSettings;
 import org.speckitty.missionstatus.domain.fold.FoldedLedger;
@@ -64,6 +66,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   private final MissionEventSource source;
   private final Consumer<Diagnostic> diagnostics;
   private final ProjectionCache cache;
+  private final ResumePoints points = new ResumePoints();
   private final ChangeFeed feed;
 
   /**
@@ -95,7 +98,8 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
             diagnostics,
             java.util.Objects.requireNonNull(executor, "executor"),
             java.util.Objects.requireNonNull(settings, "settings"),
-            this::unwatched);
+            this::unwatched,
+            points);
   }
 
   ProjectionCache cache() {
@@ -257,48 +261,49 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   // ---- changes and streams ---------------------------------------------------------------------------------------------------
 
   @Override
-  public ChangeBatch changesSince(StreamScope scope, Optional<StreamCursor> cursor) {
+  public ChangeBatch changesSince(StreamScope scope, Optional<String> lastEventId) {
+    Optional<String> from = lastEventId.map(StreamCursorText::parse);
     switch (scope) {
       case StreamScope.All all -> {
-        if (cursor.isPresent()) {
+        if (from.isPresent()) {
           throw new StreamRefused(StreamRefused.Kind.CURSOR_WITHOUT_MISSION);
         }
         return new ChangeBatch(List.of(), StreamCursor.start());
       }
       case StreamScope.OneMission one -> {
         Resolved resolved = locate(one.missionId());
-        return changes(resolved, cursor);
+        return changes(resolved, from);
       }
     }
   }
 
-  private ChangeBatch changes(Resolved resolved, Optional<StreamCursor> cursor) {
+  private ChangeBatch changes(Resolved resolved, Optional<String> lastEventId) {
     try {
-      List<LedgerLine> whole = source.readLedgerFrom(resolved.ref(), 0).lines();
-      if (cursor.isEmpty()) {
-        return new ChangeBatch(List.of(), ProjectionCache.cursorOf(whole));
+      if (lastEventId.isEmpty()) {
+        return new ChangeBatch(List.of(), ProjectionCache.cursorOf(source.readLedgerFrom(resolved.ref(), 0).lines()));
       }
-      Resume.Result resumed = Resume.from(source, resolved.ref(), resolved.missionId(), cursor.get());
+      Resume.Result resumed = Resume.from(source, resolved.ref(), resolved.missionId(), lastEventId.get(), points);
       if (resumed.unparseable()) {
         throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8(), null);
       }
-      return new ChangeBatch(resumed.changes(), resumed.end());
+      return new ChangeBatch(resumed.changes(), resumed.end(), !resumed.held());
     } catch (SourceFault fault) {
       throw ledgerFault(fault, resolved.mid8());
     }
   }
 
   @Override
-  public Subscription subscribe(StreamScope scope, Optional<StreamCursor> cursor) {
+  public Subscription subscribe(StreamScope scope, Optional<String> lastEventId) {
+    Optional<String> from = lastEventId.map(StreamCursorText::parse);
     switch (scope) {
       case StreamScope.All all -> {
-        if (cursor.isPresent()) {
+        if (from.isPresent()) {
           throw new StreamRefused(StreamRefused.Kind.CURSOR_WITHOUT_MISSION);
         }
         return subscribeAll();
       }
       case StreamScope.OneMission one -> {
-        return subscribeOne(one.missionId(), cursor);
+        return subscribeOne(one.missionId(), from);
       }
     }
   }
@@ -310,10 +315,10 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     return connected.subscriber();
   }
 
-  private Subscription subscribeOne(MissionId id, Optional<StreamCursor> cursor) {
+  private Subscription subscribeOne(MissionId id, Optional<String> lastEventId) {
     Resolved resolved = locate(id);
     try {
-      ChangeFeed.ScopedConnect connected = feed.connectScoped(resolved.ref(), id, cursor);
+      ChangeFeed.ScopedConnect connected = feed.connectScoped(resolved.ref(), id, lastEventId);
       if (connected.unparseable()) {
         note(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8());
       }
@@ -438,6 +443,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       overview(ref).ifPresent(entries::add);
     }
     cache.retainOnly(Set.copyOf(refs));
+    points.retainOnly(Set.copyOf(refs));
     return entries;
   }
 
@@ -464,7 +470,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       throw new Mismatch();
     }
     boolean ownRead = reading.state() == MissionLedgerState.READ;
-    return new MissionOverview(resolved.missionId(), stamped.entry().ledger(), stamped.entry().fold(), stamped.entry().cursor(), reading.state(),
+    return new MissionOverview(resolved.missionId(), stamped.entry().ledger(), stamped.entry().fold(), stamped.entry().lastEventId(), reading.state(),
         ownRead ? reading.ledger().position() : null, ownRead ? reading.ledger().conflicts() : null, stamped.entry().unparseableLines(),
         reading.unparseableLines());
   }
@@ -543,6 +549,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
         if (cache.tornBefore(ref, stamp)) {
           note(DiagnosticCode.LEDGER_TORN_TAIL, mid8);
         }
+        remember(ref, hit.get());
         return new Stamped(stamp, hit.get());
       }
       read = source.readLedger(ref, stamp);
@@ -564,13 +571,24 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     // that persists under an unchanged stamp was reported above
     return switch (cache.fold(read.lines())) {
       case LedgerFold.Read folded ->
-          new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, folded.ledger().withoutItems(), ProjectionCache.cursorOf(read.lines()), null)));
+          new Stamped(stamp, remember(ref, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, folded.ledger().withoutItems(), ProjectionCache.lastRowOf(read.lines()), null))));
       case LedgerFold.Unparseable unparseable -> {
         // the Mission is listed by its identity and says why nothing of its ledger is served; the listing stays whole (F0)
         diagnostics.accept(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, (int) Math.min(unparseable.firstLine(), Integer.MAX_VALUE)));
         yield new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.UNPARSEABLE, null, null, unparseable.count())));
       }
     };
+  }
+
+  /**
+   * Keeps where the overview's {@code streamCursor} (the last stored line's {@code event_id}) ends, so that a client resuming from it is
+   * answered without a scan of the ledger (Q-6).
+   */
+  private ProjectionCache.Entry remember(MissionRef ref, ProjectionCache.Entry entry) {
+    if (entry.last() != null) {
+      points.record(ref, entry.last());
+    }
+    return entry;
   }
 
   /** A ledger whose rows name another Mission than the folder's id is no ledger of this Mission: one diagnostic, then {@link Mismatch}. */

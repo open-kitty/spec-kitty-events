@@ -47,6 +47,11 @@
         "reason": "event kind: log-truncated"
       },
       {
+        "schema": "LogTruncatedEvent",
+        "example": "LogTruncatedEvent.unknown-event-id.yaml",
+        "reason": "log-truncated: a resume from an event_id the ledger does not hold (Q-6)"
+      },
+      {
         "schema": "MissionDroppedEvent",
         "example": "MissionDroppedEvent.unparseable.yaml",
         "reason": "event kind: mission-dropped"
@@ -58,23 +63,8 @@
       },
       {
         "schema": "StreamRefusal",
-        "example": "StreamRefusal.negative.yaml",
-        "reason": "stream refusal: negative"
-      },
-      {
-        "schema": "StreamRefusal",
-        "example": "StreamRefusal.out-of-range.yaml",
-        "reason": "stream refusal: out_of_range"
-      },
-      {
-        "schema": "StreamRefusal",
-        "example": "StreamRefusal.misaligned.yaml",
-        "reason": "stream refusal: misaligned"
-      },
-      {
-        "schema": "StreamRefusal",
-        "example": "StreamRefusal.content-mismatch.yaml",
-        "reason": "stream refusal: content_mismatch"
+        "example": "StreamRefusal.invalid-stream-cursor.yaml",
+        "reason": "stream refusal: invalid_stream_cursor"
       },
       {
         "schema": "StreamRefusal",

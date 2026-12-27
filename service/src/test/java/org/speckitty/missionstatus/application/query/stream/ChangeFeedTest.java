@@ -167,7 +167,7 @@ class ChangeFeedTest {
       fx.source.replaceLedger("alpha", shorter.getBytes(StandardCharsets.UTF_8));
       fx.executor.tick();
 
-      assertThat(StreamFx.drain(subscription)).containsExactly(new StreamSignal.Truncated(ALPHA, StreamSignal.Truncated.Reason.SIZE_SHRINK, before));
+      assertThat(StreamFx.drain(subscription)).containsExactly(new StreamSignal.Truncated(ALPHA, StreamSignal.Truncated.Reason.SIZE_SHRINK));
 
       append(fx, "alpha", Rows.status(Rows.id(9), Fx.T2, "WP01", "claimed", "in_progress"));
       var changes = StreamFx.changes(StreamFx.drain(subscription));
@@ -186,7 +186,7 @@ class ChangeFeedTest {
       fx.executor.tick();
 
       assertThat(StreamFx.drain(subscription))
-          .containsExactly(new StreamSignal.Truncated(ALPHA, StreamSignal.Truncated.Reason.CONTENT_MISMATCH, original.getBytes(StandardCharsets.UTF_8).length));
+          .containsExactly(new StreamSignal.Truncated(ALPHA, StreamSignal.Truncated.Reason.CONTENT_MISMATCH));
     }
   }
 
@@ -308,7 +308,7 @@ class ChangeFeedTest {
     Fx fx = new Fx(StreamFx.twoMissions());
     try (Subscription scoped = scoped(fx);
         Subscription unscoped = unscoped(fx);
-        Subscription resumed = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3)))) {
+        Subscription resumed = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(3)))) {
       append(fx, "alpha", "\n" + good);
       for (Subscription subscription : List.of(scoped, unscoped, resumed)) {
         List<StreamSignal> signals = StreamFx.drain(subscription);
@@ -783,7 +783,7 @@ class ChangeFeedTest {
         append(fx, "alpha", Rows.status(Rows.id(9), Fx.T2, "WP01", "claimed", "in_progress"));
 
         List<StreamSignal> firstSignals = StreamFx.drain(first);
-        assertThat(firstSignals.getFirst()).isEqualTo(new StreamSignal.Truncated(ALPHA, StreamSignal.Truncated.Reason.SIZE_SHRINK, before));
+        assertThat(firstSignals.getFirst()).isEqualTo(new StreamSignal.Truncated(ALPHA, StreamSignal.Truncated.Reason.SIZE_SHRINK));
         assertThat(StreamFx.eventIds(StreamFx.changes(firstSignals))).containsExactly(Rows.id(9));
         List<StreamSignal> secondSignals = StreamFx.drain(second);
         assertThat(secondSignals).as("it never held the old position").noneMatch(signal -> signal instanceof StreamSignal.Truncated);
@@ -811,7 +811,7 @@ class ChangeFeedTest {
   void aSecondScopedSubscriberOfTheSameMissionSharesTheWatch() {
     Fx fx = new Fx(StreamFx.twoMissions());
     try (Subscription one = scoped(fx);
-        Subscription two = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 2)))) {
+        Subscription two = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(2)))) {
       assertThat(fx.service.feed().watchCount()).isEqualTo(1);
       append(fx, "alpha", Rows.status(Rows.id(4), Fx.T2, "WP01", "in_progress", "for_review"));
 
@@ -827,7 +827,7 @@ class ChangeFeedTest {
     try (Subscription one = scoped(fx)) {
       fx.source.beforeNextWindowRead(() -> fx.source.appendLedger("alpha", row));
 
-      try (Subscription two = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(StreamFx.cursorAfter(StreamFx.alphaHistory(), 3)))) {
+      try (Subscription two = fx.service.subscribe(Directories.scope(ALPHA), Optional.of(Rows.id(3)))) {
         fx.executor.tick();
 
         assertThat(StreamFx.eventIds(StreamFx.changes(StreamFx.drain(two)))).as("by the catch-up, then not again by the feed").containsExactly(Rows.id(4));

@@ -11,7 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Pre-merge fold F4 and landing fold A2: a query string with a malformed percent-encoding is a client error, answered with the 400 each
  * route DECLARES, never the 500 {@code internal_error} and never a code-less body: {@code invalid_page_cursor} on {@code /missions}
- * ({@code PageCursorRefused}), {@code misaligned} with a fixed detail on {@code /events} ({@code StreamRefused}). Both are validated
+ * ({@code PageCursorRefused}), {@code invalid_stream_cursor} with a fixed detail on {@code /events} ({@code StreamRefused}). Both are validated
  * against the contract, and nothing of the request is echoed.
  */
 class MalformedQueryTest {
@@ -44,14 +44,14 @@ class MalformedQueryTest {
   }
 
   @Test
-  void aMalformedPercentEncodingOnEventsIsTheDeclaredMisalignedWithAFixedDetail() throws Exception {
+  void aMalformedPercentEncodingOnEventsIsTheDeclaredInvalidStreamCursorWithAFixedDetail() throws Exception {
     try (HostOriginRig server = HostOriginRig.start()) {
       for (String route : new String[] {"/api/v1/events?missionId=%zz", "/api/v1/events?cursor=x&limit=%zz"}) {
         RawClient.Reply reply = server.send("GET " + route + " HTTP/1.1", accepted(server));
         assertProblemJson(reply, route);
         String body = HostOriginRig.body(reply);
         JsonNode problem = JSON.readTree(body);
-        assertThat(problem.get("code").asString()).as(route).isEqualTo("misaligned");
+        assertThat(problem.get("code").asString()).as(route).isEqualTo("invalid_stream_cursor");
         assertThat(problem.get("detail").asString()).as(route).isNotBlank();
         assertThat(CONTRACT.validateStreamRefusal(400, body)).as(route + " against StreamRefused").isEmpty();
         assertThat(body).doesNotContain("internal_error").doesNotContain("%zz").doesNotContain("limit").doesNotContain("missionId");

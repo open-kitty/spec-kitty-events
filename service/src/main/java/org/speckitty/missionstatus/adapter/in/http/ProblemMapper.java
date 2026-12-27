@@ -87,19 +87,15 @@ public final class ProblemMapper {
   /** The status the contract fixes for each refusal kind. */
   private static int statusOf(StreamRefused.Kind kind) {
     return switch (kind) {
-      case NEGATIVE, MISALIGNED, CURSOR_WITHOUT_MISSION -> 400;
-      case OUT_OF_RANGE, CONTENT_MISMATCH -> 409;
+      case INVALID_STREAM_CURSOR, CURSOR_WITHOUT_MISSION -> 400;
       case UNKNOWN_MISSION -> 404;
     };
   }
 
   private static String detailOf(StreamRefused.Kind kind) {
     return switch (kind) {
-      case NEGATIVE -> "The stream cursor offset is below zero.";
-      case MISALIGNED -> "The stream cursor offset is not at the start of a line.";
+      case INVALID_STREAM_CURSOR -> "The stream cursor is not an event_id.";
       case CURSOR_WITHOUT_MISSION -> "A stream cursor needs a missionId.";
-      case OUT_OF_RANGE -> "The stream cursor offset is beyond the end of the log.";
-      case CONTENT_MISMATCH -> "The stream cursor digest does not match the log at that offset.";
       case UNKNOWN_MISSION -> "No Mission has that missionId.";
     };
   }

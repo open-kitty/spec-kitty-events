@@ -81,7 +81,9 @@ properties:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
       symbol: 'rows.#436'
     $ref: StreamCursor.yaml
-    description: The change-feed position at the end of the ledger's terminated lines; null when the ledger was not read.
+    description: >-
+      The event_id of the last line of the work-package ledger, the point a client resumes the event stream
+      from (Q-6); null when the ledger holds no row or was not read.
   conflicts:
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json

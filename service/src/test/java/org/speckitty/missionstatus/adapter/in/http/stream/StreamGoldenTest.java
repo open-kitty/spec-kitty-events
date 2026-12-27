@@ -25,13 +25,12 @@ import tools.jackson.databind.json.JsonMapper;
  * The stream scenarios of the golden ledgers against the real HTTP stream. Each scenario Mission holds a {@code status.events.before.jsonl}:
  * the log as it was when the stream connected. The test installs it as the ledger, opens a Mission-scoped stream (which starts at the end
  * of that log), replaces the ledger with {@code status.events.jsonl} and lets the feed poll once. A log that shrank or was rewritten sends
- * one {@code log-truncated} event (reason, the offset at detection, the reset cursor); a log that grew by lines with a blank line among
+ * one {@code log-truncated} event (its reason and the reset cursor, null: Q-6 serves no byte offset); a log that grew by lines with a blank line among
  * them sends a {@code row} event for each terminated non-blank line; the blank line is never served (F0).
  */
 class StreamGoldenTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final String EMPTY_DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
   private record Scenario(String missionId, String before, String current, SseClient client) {}
 
@@ -80,10 +79,8 @@ class StreamGoldenTest {
     assertThat(event.id()).as("no id line").isNull();
     JsonNode data = JSON.readTree(event.data());
     assertThat(data.get("reason").asString()).isEqualTo(reason);
-    assertThat(data.get("detectedAtOffset").asLong()).as("the end of the log the stream watched")
-        .isEqualTo(scenario.before().getBytes(StandardCharsets.UTF_8).length);
-    assertThat(data.get("streamCursor").get("offset").asLong()).isZero();
-    assertThat(data.get("streamCursor").get("invariant").asString()).isEqualTo(EMPTY_DIGEST);
+    assertThat(data.has("detectedAtOffset")).as("no byte offset is served (Q-6)").isFalse();
+    assertThat(data.get("streamCursor").isNull()).as("the reset cursor").isTrue();
     assertThat(data.get("missionId").asString()).isEqualTo(scenario.missionId());
   }
 

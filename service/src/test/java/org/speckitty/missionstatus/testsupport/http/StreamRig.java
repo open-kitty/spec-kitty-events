@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.testsupport.FilesystemFixtureFactory;
 import org.speckitty.missionstatus.testsupport.FixtureSpec;
 
@@ -139,8 +138,8 @@ public final class StreamRig implements AutoCloseable {
     return SseClient.open(http, "/api/v1/events?missionId=" + missionId, headers);
   }
 
-  public SseClient scopedFrom(String missionId, StreamCursor cursor) {
-    return SseClient.open(http, "/api/v1/events?missionId=" + missionId + "&streamCursor=" + cursor.toText());
+  public SseClient scopedFrom(String missionId, String lastEventId) {
+    return SseClient.open(http, "/api/v1/events?missionId=" + missionId + "&streamCursor=" + lastEventId);
   }
 
   public SseClient unscoped() {

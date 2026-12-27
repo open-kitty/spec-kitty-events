@@ -10,7 +10,6 @@ import java.util.function.Supplier;
 import org.speckitty.missionstatus.application.query.port.in.MissionStatusQuery;
 import org.speckitty.missionstatus.application.query.port.in.exceptions.MissionStatusUnavailable;
 import org.speckitty.missionstatus.application.query.port.in.dto.PageRequest;
-import org.speckitty.missionstatus.domain.readmodel.cursor.StreamCursor;
 import org.speckitty.missionstatus.domain.model.Diagnostic;
 import org.speckitty.missionstatus.domain.model.DiagnosticCode;
 import org.speckitty.missionstatus.domain.readmodel.overview.LedgerState;
@@ -68,7 +67,7 @@ public class Ac4aPortLegsTest {
     assertThat(alpha.transitionCount()).isZero();
     assertThat(alpha.ledger()).isEqualTo(LedgerState.READ);
     assertThat(alpha.workPackages()).isEmpty();
-    assertThat(alpha.streamCursor()).isEqualTo(StreamCursor.start());
+    assertThat(alpha.streamCursor()).as("no row, no resume point (Q-6)").isNull();
     assertThat(fixture.diagnostics()).as("a fresh Mission is a normal state").isEmpty();
   }
 

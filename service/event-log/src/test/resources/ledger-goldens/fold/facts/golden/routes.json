@@ -30,10 +30,7 @@
         "stateCounts" : {
           "claimed" : 1
         },
-        "streamCursor" : {
-          "invariant" : "0a7e3f7620819ccbce867a1fb5f667377070bd420ca31d406a415fe253cd3f02",
-          "offset" : 5525
-        },
+        "streamCursor" : "01K00000000000000000000011",
         "transitionCount" : 2,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -76,10 +73,7 @@
       "stateCounts" : {
         "claimed" : 1
       },
-      "streamCursor" : {
-        "invariant" : "0a7e3f7620819ccbce867a1fb5f667377070bd420ca31d406a415fe253cd3f02",
-        "offset" : 5525
-      },
+      "streamCursor" : "01K00000000000000000000011",
       "transitionCount" : 2,
       "unparseableLines" : null,
       "workPackages" : [ {

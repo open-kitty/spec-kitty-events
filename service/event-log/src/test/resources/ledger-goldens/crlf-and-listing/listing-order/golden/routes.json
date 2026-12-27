@@ -30,10 +30,7 @@
         "stateCounts" : {
           "claimed" : 1
         },
-        "streamCursor" : {
-          "invariant" : "687d47eeeae4a3b2bdb64fcd4187e5d1cec5275d80181dfb819afe6301a31258",
-          "offset" : 489
-        },
+        "streamCursor" : "0000000000000000000000046D",
         "transitionCount" : 1,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -66,10 +63,7 @@
         "stateCounts" : {
           "claimed" : 1
         },
-        "streamCursor" : {
-          "invariant" : "979f3f0c607d8b03500ce134a713e7c0d1a3e04a20e1f6d03bd69c2389a213fe",
-          "offset" : 489
-        },
+        "streamCursor" : "00000000000000000000000439",
         "transitionCount" : 1,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -102,10 +96,7 @@
         "stateCounts" : {
           "claimed" : 1
         },
-        "streamCursor" : {
-          "invariant" : "74d53fde42b7060adbd4846d102ca366fa1aae935f17fdf440b2fdefbbb80851",
-          "offset" : 489
-        },
+        "streamCursor" : "00000000000000000000000405",
         "transitionCount" : 1,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -138,10 +129,7 @@
         "stateCounts" : {
           "claimed" : 1
         },
-        "streamCursor" : {
-          "invariant" : "a7c92acb21fabaebeedc3378740f659629fdfa03da2876605c96c6882735e405",
-          "offset" : 489
-        },
+        "streamCursor" : "000000000000000000000003X1",
         "transitionCount" : 1,
         "unparseableLines" : null,
         "workPackages" : null,
@@ -184,10 +172,7 @@
       "stateCounts" : {
         "claimed" : 1
       },
-      "streamCursor" : {
-        "invariant" : "a7c92acb21fabaebeedc3378740f659629fdfa03da2876605c96c6882735e405",
-        "offset" : 489
-      },
+      "streamCursor" : "000000000000000000000003X1",
       "transitionCount" : 1,
       "unparseableLines" : null,
       "workPackages" : [ {
@@ -345,10 +330,7 @@
       "stateCounts" : {
         "claimed" : 1
       },
-      "streamCursor" : {
-        "invariant" : "74d53fde42b7060adbd4846d102ca366fa1aae935f17fdf440b2fdefbbb80851",
-        "offset" : 489
-      },
+      "streamCursor" : "00000000000000000000000405",
       "transitionCount" : 1,
       "unparseableLines" : null,
       "workPackages" : [ {
@@ -506,10 +488,7 @@
       "stateCounts" : {
         "claimed" : 1
       },
-      "streamCursor" : {
-        "invariant" : "979f3f0c607d8b03500ce134a713e7c0d1a3e04a20e1f6d03bd69c2389a213fe",
-        "offset" : 489
-      },
+      "streamCursor" : "00000000000000000000000439",
       "transitionCount" : 1,
       "unparseableLines" : null,
       "workPackages" : [ {
@@ -667,10 +646,7 @@
       "stateCounts" : {
         "claimed" : 1
       },
-      "streamCursor" : {
-        "invariant" : "687d47eeeae4a3b2bdb64fcd4187e5d1cec5275d80181dfb819afe6301a31258",
-        "offset" : 489
-      },
+      "streamCursor" : "0000000000000000000000046D",
       "transitionCount" : 1,
       "unparseableLines" : null,
       "workPackages" : [ {

@@ -14,13 +14,17 @@ public sealed interface StreamSignal {
     }
   }
 
-  /** The Mission's log shrank or changed under the reader: a {@code log-truncated} frame without an id, then a re-baseline. */
-  record Truncated(MissionId missionId, Reason reason, long detectedAtOffset) implements StreamSignal {
+  /**
+   * The Mission's log shrank or changed under the reader, or a resume named an {@code event_id} the ledger does not hold: a
+   * {@code log-truncated} frame without an id, then the stream goes on from the ledger's end.
+   */
+  record Truncated(MissionId missionId, Reason reason) implements StreamSignal {
 
     /** Why the reader concluded the log was truncated. */
     public enum Reason {
       SIZE_SHRINK,
-      CONTENT_MISMATCH;
+      CONTENT_MISMATCH,
+      UNKNOWN_EVENT_ID;
 
       public String wire() {
         return name().toLowerCase(java.util.Locale.ROOT);
