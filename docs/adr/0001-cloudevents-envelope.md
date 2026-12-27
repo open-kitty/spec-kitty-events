@@ -37,8 +37,9 @@ amendment does not supersede the ADR; it narrows what carries it out:
   `data/` and `composed/` schemas of the producer contract, the `legacy_shapes` and the `dataschema` URN
   base, the `schemaversion` attribute and the project scope (`ProjectInitialized` is no Mission row,
   FR-045). The total order this ADR proposes retired with `contracts/total-order.md`; the services order a
-  ledger by the `event_id` they mint ([ADR-0012](./0012-events-13-wire-semantics-record-order-and-factual-projections.md)). The envelope
-  keeps `lamportclock` and `nodeid` as attributes of the convention.
+  ledger by the `event_id` they mint ([ADR-0012](./0012-events-13-wire-semantics-record-order-and-factual-projections.md)). The
+  `lamportclock` and `nodeid` attributes retire with that order (Operator ruling of 27 Dec 2026): record
+  order is the ULID `event_id`, which the envelope carries as `id`.
 - **Superseded text.** Below, the upcaster, the legacy forms, the read profile, the producer contract under
   `src/` and the Java binding describe what 13.0.0 removed. They are history, not obligations.
 
