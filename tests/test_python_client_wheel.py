@@ -20,7 +20,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "scripts" / "release" / "python-client-wheel.py"
-needs_tomllib = pytest.mark.skipif(sys.version_info < (3, 11), reason="the packer needs tomllib")
 
 
 def _tool():  # type: ignore[no-untyped-def]
@@ -31,7 +30,6 @@ def _tool():  # type: ignore[no-untyped-def]
     return module
 
 
-@needs_tomllib
 @pytest.mark.parametrize(
     ("contract", "wheel"),
     [
@@ -48,7 +46,6 @@ def test_the_wheel_version_is_the_pep440_form_of_the_contract_version(
     assert _tool().pep440(contract) == wheel
 
 
-@needs_tomllib
 @pytest.mark.parametrize("contract", ["1.0", "1.0.2-preview", "1.0.2-rc1", "01.0.0"])
 def test_a_contract_version_with_no_pep440_form_is_refused(contract: str) -> None:
     tool = _tool()
@@ -56,7 +53,6 @@ def test_a_contract_version_with_no_pep440_form_is_refused(contract: str) -> Non
         tool.pep440(contract)
 
 
-@needs_tomllib
 @pytest.mark.parametrize(
     ("version", "refused"),
     [("1.0.1-SNAPSHOT", True), ("1.0.1-rc.1", False), ("1.0.1", False)],
@@ -106,7 +102,6 @@ def _copy_with_other_stat(source: Path, target: Path) -> Path:
     return target
 
 
-@needs_tomllib
 def test_a_packed_wheel_is_standard_and_reproducible(tmp_path: Path) -> None:
     contract = _contract(tmp_path / "openapi.yaml", "1.0.1-SNAPSHOT")
     generated = _generated(tmp_path / "gen", "1.0.1.dev0")
@@ -173,7 +168,6 @@ def _relisted(entries: dict[str, bytes]) -> dict[str, bytes]:
     return {**entries, record: ("".join(rows) + f"{record},,\n").encode()}
 
 
-@needs_tomllib
 def test_verify_refuses_a_correctly_named_wheel_of_another_version(tmp_path: Path) -> None:
     contract, wheel = _packed(tmp_path)
 
@@ -189,7 +183,6 @@ def test_verify_refuses_a_correctly_named_wheel_of_another_version(tmp_path: Pat
     assert "RECORD" not in done.stderr
 
 
-@needs_tomllib
 def test_verify_refuses_an_entry_record_does_not_list(tmp_path: Path) -> None:
     contract, wheel = _packed(tmp_path)
     smuggled = "openkitty_events_mission_write_client/extra.py"
@@ -199,7 +192,6 @@ def test_verify_refuses_an_entry_record_does_not_list(tmp_path: Path) -> None:
     assert f"entries RECORD does not list: ['{smuggled}']" in done.stderr
 
 
-@needs_tomllib
 @pytest.mark.parametrize("pyproject", [None, "[project\nversion = 1"])
 def test_an_unreadable_generated_pyproject_is_unusable(
     tmp_path: Path, pyproject: str | None
@@ -216,7 +208,6 @@ def test_an_unreadable_generated_pyproject_is_unusable(
     assert "Traceback" not in done.stderr
 
 
-@needs_tomllib
 def test_a_generation_at_another_version_is_not_packed(tmp_path: Path) -> None:
     contract = _contract(tmp_path / "openapi.yaml", "1.0.2")
     generated = _generated(tmp_path / "gen", "1.0.1.dev0")
@@ -225,7 +216,6 @@ def test_a_generation_at_another_version_is_not_packed(tmp_path: Path) -> None:
     assert "not 1.0.2" in done.stderr
 
 
-@needs_tomllib
 def test_a_client_with_a_numbered_model_name_is_not_packed(tmp_path: Path) -> None:
     # The generator numbers a title it meets in two forms (EventRow1); such a name can move to another type when the
     # contract changes, so Core asked that none ships (#388). A digit inside a name is not a number the generator added.
