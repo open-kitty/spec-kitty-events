@@ -21,6 +21,7 @@ files:
   - DurabilityAck.yaml
   - EventId.yaml
   - FollowUpRecordedRow.yaml
+  - GuardOutcome.yaml
   - IdempotencyKeyText.yaml
   - Instant.yaml
   - LandingFact.yaml
