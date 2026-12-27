@@ -1,0 +1,15 @@
+missionId: 01M5Z6N54A59R5FVKJRAGZNTVK
+mid8: 01M5Z6N5
+ledger: read
+stateCounts: {}
+wpTotal: 0
+transitionCount: 0
+lastTransition: null
+streamCursor: '00000000000000000000000000'
+conflicts: []
+workPackages: []
+missionLedger: read
+missionPosition: null
+missionPositionConflicts: []
+unparseableLines: null
+missionLedgerUnparseableLines: null

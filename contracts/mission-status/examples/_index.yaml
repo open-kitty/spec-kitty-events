@@ -5,6 +5,7 @@ files:
   - MissionHistoryItem.invalid-flat.yaml
   - MissionHistoryItem.next-step-issued.yaml
   - MissionHistoryPage.latest-retrospective.yaml
+  - MissionOverview.empty.yaml
   - MissionOverview.invalid-events-12.yaml
   - MissionOverview.populated.yaml
   - MissionOverview.unparseable.yaml

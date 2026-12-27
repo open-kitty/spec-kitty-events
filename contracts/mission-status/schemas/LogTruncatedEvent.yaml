@@ -38,7 +38,7 @@ properties:
   streamCursor:
     type: 'null'
     description: >-
-      The reset cursor: null, the position of an empty ledger. The consumer resumes from the
+      The reset cursor: null, no position to resume from. The consumer resumes from the
       streamCursor of the Mission's overview.
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json

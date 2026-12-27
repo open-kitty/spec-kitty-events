@@ -60,6 +60,19 @@ class LedgerAppendTest {
   }
 
   @Test
+  void theAllZeroUlidIsNeverMintedEvenAtTimeZeroWithZeroRandomBits() {
+    // The all-zero ULID is the event stream's point before every row (Q-7), never a row's id. The only draw that could give it is a
+    // clock at a multiple of 2^48 ms (the epoch, or 2^48 ms past it, which the 48-bit time wraps to) with 80 zero random bits.
+    RandomGenerator zeros = () -> 0L;
+    for (long millis : new long[] {0L, 1L << 48}) {
+      LedgerAppend atZero = new LedgerAppend(() -> Instant.ofEpochMilli(millis), zeros);
+      assertThat(atZero.next(null)).isEqualTo("00000000000000000000000001");
+    }
+    assertThat(new LedgerAppend(() -> Instant.ofEpochMilli(0L), zeros).next("00000000000000000000000000"))
+        .as("a ledger edited to hold the zero id still gets an id above it").isEqualTo("00000000000000000000000001");
+  }
+
+  @Test
   void textOrderIsMintingOrderAcrossAThousandIdsAndAClockThatJumps() {
     List<String> ids = new ArrayList<>();
     String last = null;

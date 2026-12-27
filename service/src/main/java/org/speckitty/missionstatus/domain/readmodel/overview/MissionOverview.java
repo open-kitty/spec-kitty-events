@@ -11,7 +11,8 @@ import org.speckitty.missionstatus.domain.model.MissionPosition;
 /**
  * One Mission overview (F14, FR-013): the Mission's id, whether each of its ledgers was read, the one fold of its work-package ledger
  * ({@code ledgerFold}, null unless {@code ledger} is {@link LedgerState#READ}) with {@code streamCursor}, the {@code event_id} of its last
- * stored line (the point a client resumes the event stream from, Q-6; null when it holds none or was not read), and the position
+ * stored line (the point a client resumes the event stream from, Q-6), the all-zero ULID when it holds none (Q-7), null when it was not
+ * read, and the position
  * and conflicting identities of its own ledger (null unless {@code missionLedger} is {@link MissionLedgerState#READ}), and, for a ledger
  * that is unparseable, how many unparseable lines it holds (F0, Q-4: a read reports their count, never their position). Nothing in it is
  * judged and nothing comes from {@code meta.json}.
@@ -31,7 +32,7 @@ public record MissionOverview(
     Objects.requireNonNull(missionId, "missionId");
     Objects.requireNonNull(ledger, "ledger");
     Objects.requireNonNull(missionLedger, "missionLedger");
-    if ((ledger == LedgerState.READ) != (ledgerFold != null) || (ledgerFold == null && streamCursor != null)) {
+    if ((ledger == LedgerState.READ) != (ledgerFold != null) || ((ledgerFold == null) != (streamCursor == null))) {
       throw new IllegalArgumentException("the ledger's members are served exactly when it was read");
     }
     if ((missionLedger == MissionLedgerState.READ) != (missionPositionConflicts != null)

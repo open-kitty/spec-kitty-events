@@ -1,0 +1,145 @@
+{
+  "/missions" : {
+    "status" : 200,
+    "body" : {
+      "items" : [ {
+        "conflicts" : [ ],
+        "lastTransition" : null,
+        "ledger" : "read",
+        "mid8" : "01K00000",
+        "missionId" : "01K00000000000000000000021",
+        "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
+        "missionPosition" : null,
+        "missionPositionConflicts" : [ ],
+        "stateCounts" : { },
+        "streamCursor" : "00000000000000000000000000",
+        "transitionCount" : 0,
+        "unparseableLines" : null,
+        "workPackages" : null,
+        "wpTotal" : 0
+      }, {
+        "conflicts" : [ ],
+        "lastTransition" : null,
+        "ledger" : "read",
+        "mid8" : "01K00000",
+        "missionId" : "01K00000000000000000000020",
+        "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
+        "missionPosition" : null,
+        "missionPositionConflicts" : [ ],
+        "stateCounts" : { },
+        "streamCursor" : "00000000000000000000000000",
+        "transitionCount" : 0,
+        "unparseableLines" : null,
+        "workPackages" : null,
+        "wpTotal" : 0
+      } ],
+      "pageInfo" : {
+        "hasNextPage" : false,
+        "nextPageCursor" : null,
+        "pageSize" : 50
+      }
+    }
+  },
+  "/missions/01K00000000000000000000020" : {
+    "status" : 200,
+    "body" : {
+      "conflicts" : [ ],
+      "lastTransition" : null,
+      "ledger" : "read",
+      "mid8" : "01K00000",
+      "missionId" : "01K00000000000000000000020",
+      "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
+      "missionPosition" : null,
+      "missionPositionConflicts" : [ ],
+      "stateCounts" : { },
+      "streamCursor" : "00000000000000000000000000",
+      "transitionCount" : 0,
+      "unparseableLines" : null,
+      "workPackages" : [ ],
+      "wpTotal" : 0
+    }
+  },
+  "/missions/01K00000000000000000000020/work-packages/history?limit=500" : {
+    "status" : 200,
+    "body" : {
+      "anomalies" : [ ],
+      "missionId" : "01K00000000000000000000020",
+      "next" : null,
+      "rows" : [ ]
+    }
+  },
+  "/missions/01K00000000000000000000020/history?limit=500" : {
+    "status" : 200,
+    "body" : {
+      "anomalies" : [ ],
+      "missionId" : "01K00000000000000000000020",
+      "next" : null,
+      "rows" : [ ]
+    }
+  },
+  "/missions/01K00000000000000000000021" : {
+    "status" : 200,
+    "body" : {
+      "conflicts" : [ ],
+      "lastTransition" : null,
+      "ledger" : "read",
+      "mid8" : "01K00000",
+      "missionId" : "01K00000000000000000000021",
+      "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
+      "missionPosition" : null,
+      "missionPositionConflicts" : [ ],
+      "stateCounts" : { },
+      "streamCursor" : "00000000000000000000000000",
+      "transitionCount" : 0,
+      "unparseableLines" : null,
+      "workPackages" : [ ],
+      "wpTotal" : 0
+    }
+  },
+  "/missions/01K00000000000000000000021/work-packages/history?limit=500" : {
+    "status" : 200,
+    "body" : {
+      "anomalies" : [ ],
+      "missionId" : "01K00000000000000000000021",
+      "next" : null,
+      "rows" : [ ]
+    }
+  },
+  "/missions/01K00000000000000000000021/history?limit=500" : {
+    "status" : 200,
+    "body" : {
+      "anomalies" : [ ],
+      "missionId" : "01K00000000000000000000021",
+      "next" : null,
+      "rows" : [ {
+        "event_id" : "01K00000000000000000000022",
+        "row" : {
+          "at" : "2026-09-01T10:11:00+00:00",
+          "definition" : {
+            "definition_ref" : "evidence-review",
+            "revision" : "sha256:870206ac00f45ab28a6770c2e6551a4fdbfdf28f7472ba0d826d9f57086fc5be"
+          },
+          "event_type" : "MissionCreated",
+          "mission_id" : "01K00000000000000000000021",
+          "payload" : {
+            "actor" : "claude",
+            "created_at" : "2026-01-01T00:00:00+00:00",
+            "friendly_name" : "Reducer unification",
+            "mission_number" : null,
+            "mission_slug" : "041-reducer-unification",
+            "mission_type" : "software-dev",
+            "purpose_context" : "Two reducers ship today.",
+            "purpose_tldr" : "Unify the reducers.",
+            "target_branch" : "main",
+            "wp_count" : 0
+          }
+        },
+        "sent_at" : "2026-09-01T10:00:01+00:00"
+      } ]
+    }
+  }
+}

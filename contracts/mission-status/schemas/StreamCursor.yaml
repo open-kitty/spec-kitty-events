@@ -1,11 +1,15 @@
 title: StreamCursor
 description: >-
-  The point a client resumes the event stream of one Mission from (Q-6): the event_id of a row the stream
-  served, or of the last line of the Mission's work-package ledger on the overview. The service mints each
-  event_id above the ledger's greatest, so the rows appended after the line holding it are the rows a resume
-  delivers. Clients see and send only event_ids; the byte position the service reads from is internal and is
-  never served. Null when there is no such row: the ledger holds no row, was not read, or (in a log-truncated
-  event) the client's position is gone. It has no relationship to the opaque page cursor used for paging lists.
+  The point a client resumes the event stream of one Mission from (Q-6, Q-7), served as the overview's
+  streamCursor: the event_id of the last line of the Mission's work-package ledger, or, when that ledger
+  holds no row, the all-zero ULID 00000000000000000000000000, the point before every row. The service mints
+  each event_id above the ledger's greatest, so the rows appended after the line holding it are the rows a
+  resume delivers; a resume from the all-zero ULID delivers every row of the ledger from the start, whatever
+  it holds by then, so a client that read the overview of an empty ledger and then connects misses no row.
+  The service never mints the all-zero ULID, so it is never a row's id. Clients see and send only event_ids;
+  the byte position the service reads from is internal and is never served. Null only when the ledger was
+  not read (unreadable, unparseable), like every member read from it. It has no relationship to the opaque
+  page cursor used for paging lists.
 type:
   - string
   - 'null'

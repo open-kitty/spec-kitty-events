@@ -45,7 +45,7 @@ stored lines as written:
 - **The event stream resumes from an `event_id` (Q-6, "event_id outward").** Clients see and send only `event_id`s:
   a `row` event's SSE `id` is its `event_id`; `streamCursor` and `Last-Event-ID` take one (`EventId`); the
   overview's `streamCursor` (`StreamCursor`, now `string | null`) is the `event_id` of the last line of the
-  work-package ledger, null when it holds no row or was not read. A resume delivers the rows appended after the
+  work-package ledger, null only when the ledger was not read. A resume delivers the rows appended after the
   line holding that `event_id` (after the last one when JCS-equal duplicates share it). An `event_id` the ledger
   does not hold opens the stream with `log-truncated`, reason `unknown_event_id` (new), instead of a refusal.
   `LogTruncatedEvent` is `{missionId, reason, streamCursor: null}`: `detectedAtOffset` is gone and the reset
@@ -55,6 +55,12 @@ stored lines as written:
   `misaligned`, `out_of_range` and `content_mismatch` (from `StreamRefusal` and `ReadRefusalCode`), and the
   resume from offset 0 that replayed a whole ledger: a client without an `event_id` connects live. The byte
   position stays internal to the read service.
+- **An empty ledger's resume point is the all-zero ULID (Q-7, "Zero ULID").** The overview of a read work-package
+  ledger with no row serves `streamCursor: "00000000000000000000000000"`, not null. The stream accepts it as
+  `streamCursor` or `Last-Event-ID` as the point before every row: it delivers every row of the ledger from the
+  start, whether or not the ledger holds rows by then, and never answers it with `log-truncated`. So a client that
+  reads an empty overview and then connects misses no row appended in between. The service never mints that id,
+  so it is never a row's; it stays a valid `EventId`. New example `MissionOverview.empty.yaml`.
 - **Open enums for read refusals and anomalies:** `ReadRefusalCode` and `FoldAnomalyReason` are
   `x-enum-open`; a client keeps an unknown value.
 - **Removed:** `Actor`/`ActorHandle` (the three-handle actor), `Events12Refusal` and the `422` answers,

@@ -153,6 +153,16 @@
    "parity": "golden",
    "property": "position: FR-022: the Mission position is the last move of the Mission ledger in event_id order; Mission history serves its stored lines alone, with seq, in record order; position-conflict: T076 on the Mission ledger: two moves sharing an event_id that disagree fold neither, are reported, and mark the position (missionPositionConflicts)",
    "tag": "mission"
+  },
+  {
+   "fixtures": [
+    {
+     "name": "empty-ledger"
+    }
+   ],
+   "parity": "golden",
+   "property": "Q-7: a work-package ledger with no row, empty or absent, is read and its overview serves the all-zero ULID as streamCursor, the stream's point before every row",
+   "tag": "stream-start"
   }
  ]
 }
