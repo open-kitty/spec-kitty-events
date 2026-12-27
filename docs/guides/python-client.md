@@ -327,7 +327,10 @@ A work package's history holds lane-transition rows and operational facts, so ea
 (`AdmissionFactRecord`, `ContributionBoundaryFactRecord`, `LandingFactRecord`,
 `ProgressionOutcomeFactRecord`). The event stream (`EventsApi.stream_events`) answers
 `text/event-stream`; read it as server-sent events and decode each event's data with the model its
-`event` names (`TransitionEvent`, `OperationalFactEvent` and so on).
+`event` names (`TransitionEvent`, `OperationalFactEvent` and so on). To follow one Mission without missing
+a row, read its overview and resume the stream from its `stream_cursor` (`streamCursor`, with `missionId`):
+the `event_id` of the ledger's last line, or, for a ledger with no row, the all-zero ULID
+`00000000000000000000000000`, from which the stream delivers every row from the start (Q-7).
 
 ## Type names
 
