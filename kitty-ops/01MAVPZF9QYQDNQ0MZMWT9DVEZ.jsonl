@@ -1,1 +1,3 @@
 {"event": "started", "invocation_id": "01MAVPZF9QYQDNQ0MZMWT9DVEZ", "profile_id": "java-jenny", "action": "generate", "request_text": "Fix #446: command-cli tests fail on windows-x64 (StorageDirectoryTest x2, MissionRowFormTest); establish product vs test defect", "actor": "claude", "mode_of_work": "task_execution", "governance_context_hash": "93464b9bcad9234a", "governance_context_available": true, "started_at": "2026-12-27T12:18:06.601827+00:00"}
+{"event": "completed", "invocation_id": "01MAVPZF9QYQDNQ0MZMWT9DVEZ", "completed_at": "2026-12-27T12:43:08.744636+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "commit_link", "invocation_id": "01MAVPZF9QYQDNQ0MZMWT9DVEZ", "at": "2026-12-27T12:43:08.748204+00:00", "sha": "0acee614"}
