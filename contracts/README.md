@@ -434,9 +434,9 @@ published. A `--baseline-root` that carries the same unreleased snapshot as the 
 release: a change inside it is not `BUNDLE_CHANGED_VERSION_SAME`, while a breaking change against
 it is still reported (#236, ruling D11).
 
-**A service release ships no snapshot** (Operator decision of 2026-12-24, "Finalise contracts on
+**A release ships no snapshot** (Operator decision of 2026-12-24, "Finalise contracts on
 release"; #388). Each module's bundle, and the Python client generated from it, ships in every
-`service-v*` release under the module's `info.version`, so a release refuses any module still on
+`v*` release under the module's `info.version`, which is the release version, so a release refuses any module still on
 `-SNAPSHOT` with `SNAPSHOT_RELEASE_REFUSED` before it builds anything
 (`scripts/release/service-release-assets.sh --check-contracts`). The release pull request gives
 every module the release version (`13.0.Z-rc.N`, or the final version; full lockstep, see the
@@ -458,25 +458,28 @@ both sides reference the same schema there. A property re-pointed to a different
 compared with its real bodies, so a narrowing is still a break. A property carrying its own
 `x-provisional` is still removed.
 
-`breaking_check.py` resolves baselines only from `contract-<module>-v*` tags, a line that is
-retired (below), so today there is no baseline, and no workflow runs the tool (#151).
-The allowed state is a version on the initial line, `13.0.Z-SNAPSHOT` (or `13.0.Z-rc.N`, or `13.0.Z`
-in the release commit), the same in every module, together with a heading of the same version in the
-module's `CHANGELOG.md`; the job prints
-`NO_BASELINE_INITIAL_VERSION` and counts it, so the state is never silent.
+`breaking_check.py` takes its baseline from the one release line: the latest `v<semver>` tag with a major of 13 or
+higher reachable from the commit under test (the `v1` to `v12` tags are the retired Python package's and never a
+baseline), the same tag for every module. It prints every finding, none capped (#403). `service.yml`'s
+`contract-compatibility` job runs it, with `release_check.py`, on every pull request that touches `contracts/`
+(#151, the runner part); the job is not required and not part of `service-gate`. Before the first `v13` tag there
+is no baseline. The allowed state is a version on the initial line, `13.0.Z-SNAPSHOT` (or `13.0.Z-rc.N`, or
+`13.0.Z` in the release commit), the same in every module, together with a heading of the same version in the
+module's `CHANGELOG.md`; the job prints `NO_BASELINE_INITIAL_VERSION` and counts it, so the state is never silent.
 
 **What a release is.** A contract release in this repository has no tag of its own: the
 standalone `contract-<module>-v<semver>` tag line of core's Contracts Release workflow (for
 example `contract-mission-status-v1.0.0`) is retired
 ([ADR-0003](../docs/adr/0003-gradle-build-and-service-release-line.md), decision 4). The
-bundles ride on the `service-v*` line: `contract-bundles-<ver>.tar.gz` carries
+bundles ride on the one `v*` release line, with the services and the client wheels, all at the release
+version ([ADR-0003](../docs/adr/0003-gradle-build-and-service-release-line.md), amendment of 2026-12-27): `contract-bundles-<ver>.tar.gz` carries
 `bundle/<module>/openapi.yaml` with its sha256, built, attested and published by
-`service-release.yml` on a `service-v*` tag, and a release is never replaced. A consumer
-pins the `service-v*` tag and the bundle's sha256; the module versions stay semver. Only a
-tag push publishes; a pull request cannot, because `service-release.yml`'s rehearsal build
-publishes nothing. The gate description below is the imported record of the retired
-workflow's checks; in this repository `service-release.yml`'s `gate` job refuses a tag that is not an ancestor
-of `origin/main`, and the imported contract checks are not wired yet (#151).
+`service-release.yml` on a `v*` tag, and a release is never replaced. A consumer pins the `v*` tag and the
+bundle's sha256. Only a tag push publishes; a pull request cannot, because `service-release.yml`'s rehearsal
+build publishes nothing. On a tag push, before anything is built, `service-release.yml`'s `gate` refuses a tag
+that is not an ancestor of `origin/main`, runs `release_check.py --release-version <ver>` (every module carries
+exactly the tag's version and has its CHANGELOG heading) and `scripts/changelog.py release-check` (#314). The
+gate description below is the imported record of the retired workflow's checks.
 
 **What the gate checks before it publishes.** The Contracts Release workflow has two
 jobs. The `build` job has a read-only token. It runs every check and builds the

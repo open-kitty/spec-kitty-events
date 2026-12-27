@@ -1,10 +1,12 @@
 """Compare each contract module with its last release and refuse a breaking change without a major move (FR-016, D-P6).
 
 For each module (a direct subdirectory of ``--root`` holding a root ``openapi.yaml``) the candidate bundle is written
-by the Python resolver (:mod:`bundle`). The baseline is the same module and ``_shared/`` at the latest release tag
-``contract-<module>-v<semver>``, extracted with ``git archive`` into a temporary directory and bundled by the same
-resolver, or, with ``--baseline-root DIR``, the module found under ``DIR`` (the fixture pairs). ``--release-tag TAG`` names
-the tag being released (the release workflow runs on the pushed tag): that tag is left out, so the previous release is the baseline.
+by the Python resolver (:mod:`bundle`). The baseline is the same module and ``_shared/`` at the latest release tag of the one
+``v*`` release line, ``v<semver>`` with a major of at least 13 (every module rides on it at the release version, full lockstep;
+the ``v1`` to ``v12`` tags are the retired Python package's), extracted with ``git archive`` into a temporary directory and
+bundled by the same resolver, or, with ``--baseline-root DIR``, the module found under ``DIR`` (the fixture pairs).
+``--release-tag TAG`` names the tag being released (the release workflow runs on the pushed tag): that tag is left out, so the
+previous release is the baseline.
 Only tags reachable from the commit being checked (``--ref``, default ``HEAD``; ``git tag --merged``) are candidates, so a higher tag on a
 side branch is never the baseline. The two bundles are
 compared with ``oasdiff breaking`` (pinned in ``pins.json``). A change is *breaking* when oasdiff reports it at
@@ -147,7 +149,10 @@ CLOSED_RESPONSE_NOTE = (
 )
 COMMAND_TIMEOUT_SECONDS = 300
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
-MAX_LINES_PER_KIND = 20
+#: The release line's tags: ``v<semver>`` from 13.0.0 on (spec-kitty-events#436, FR-050). Every finding is printed: no kind is
+#: capped (spec-kitty-events#403).
+RELEASE_TAG_PREFIX = "v"
+FIRST_RELEASE_MAJOR = 13
 
 Runner = Callable[[Sequence[str], Path | None], tuple[int, str, str]]
 Which = Callable[[str], str | None]
@@ -238,18 +243,21 @@ def parse_semver(text: str) -> SemverKey | None:
     )
 
 
-def latest_release_tag(tags: Sequence[str], module: str, exclude: str | None = None) -> str | None:
-    """The tag ``contract-<module>-v<semver>`` with the highest version, or ``None``. ``exclude`` is the tag being released."""
-    prefix = f"contract-{module}-v"
+def latest_release_tag(tags: Sequence[str], exclude: str | None = None) -> str | None:
+    """The release tag ``v<semver>`` of the line (major 13 or higher) with the highest version, or ``None``.
+
+    ``exclude`` is the tag being released. A tag below the line's first major (the retired package's ``v1`` to ``v12``), one that
+    is no semver, and a snapshot are never a baseline.
+    """
     best: tuple[SemverKey, str] | None = None
     for tag in tags:
-        if not tag.startswith(prefix) or tag == exclude:
+        if not tag.startswith(RELEASE_TAG_PREFIX) or tag == exclude:
             continue
-        text = tag[len(prefix) :]
+        text = tag[len(RELEASE_TAG_PREFIX) :]
         version = parse_semver(text)
-        if is_snapshot(text):
-            continue  # a snapshot is work in progress, never a release baseline
-        if version is not None and (best is None or version > best[0]):
+        if version is None or version[0] < FIRST_RELEASE_MAJOR or is_snapshot(text):
+            continue  # not of this line, or work in progress: never a release baseline
+        if best is None or version > best[0]:
             best = (version, tag)
     return best[1] if best else None
 
@@ -740,8 +748,7 @@ class Checker:
         assert self.repo is not None
         # only releases reachable from the commit being checked: a higher tag on a side branch is not this line's baseline
         tag = latest_release_tag(
-            self.repo.tags(f"contract-{module}-v*", merged=self.args.ref),
-            module,
+            self.repo.tags(f"{RELEASE_TAG_PREFIX}*", merged=self.args.ref),
             self.args.release_tag,
         )
         if tag is None:
@@ -760,7 +767,7 @@ class Checker:
             report.notes.append(line)
             report.summary.append(
                 f"### {module}: NO_BASELINE_INITIAL_VERSION\n\n"
-                f"No `contract-{module}-v*` tag exists. Version `{version}` is on the initial line ({INITIAL_LINE}.Z, a release candidate "
+                f"No release tag `v{FIRST_RELEASE_MAJOR}.*` or later exists. Version `{version}` is on the initial line ({INITIAL_LINE}.Z, a release candidate "
                 "or its snapshot) and "
                 "the CHANGELOG has its entry: first release, nothing compared.\n"
             )
@@ -827,7 +834,7 @@ class Checker:
                 "the bundle differs only inside provisional elements (no breaking change)"
             ]
         report.provisional_changes += len(provisional_lines)
-        for line in provisional_lines[:MAX_LINES_PER_KIND]:
+        for line in provisional_lines:
             report.notes.append(
                 f"CONTRACT-CHECK {CHECK_NAME}: PROVISIONAL_CHANGE: {module}: {line}"
             )
@@ -846,7 +853,7 @@ class Checker:
         if breaking_stable:
             report.breaking += len(breaking_stable)
             if parts[0] <= base_parts[0]:
-                for entry in breaking_stable[:MAX_LINES_PER_KIND]:
+                for entry in breaking_stable:
                     where = f"{entry.get('operation')} {entry.get('path')}: {entry.get('text')}"
                     if entry.get("id") in CLOSED_RESPONSE_IDS:
                         where += f" ({CLOSED_RESPONSE_NOTE})"
@@ -903,7 +910,7 @@ class Checker:
         report.notes.append(
             f"PREVIEW_DELTA {module}: preview_ref={tag}: {len(changes)} change(s) against the preview tag (informational, never fails)"
         )
-        for entry in changes[:MAX_LINES_PER_KIND]:
+        for entry in changes:
             where = " ".join(
                 part
                 for part in (str(entry.get("operation", "")), str(entry.get("path", "")))
