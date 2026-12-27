@@ -2,11 +2,9 @@
 title: System context
 description: The systems around the event contract — the CLI core that produces events, the local log they are kept in, the consumers that reduce them, and the loopback read and write services.
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Context
 kind: Explanation
-related:
-  - api/python-package
 ---
 
 # System context
@@ -100,4 +98,4 @@ the row's lifecycle definition, checked for form only. See [lane vocabulary](/ap
 ## See also
 
 - [Services](/architecture/services/) — the architecture of the read and write services.
-- [The Python package](/api/python-package/) — the import surface a consumer uses.
+- The Python package — the import surface a consumer uses.

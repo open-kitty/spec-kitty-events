@@ -1,7 +1,7 @@
 [project]
 name = "spec-kitty-events"
 version = "13.0.0"
-description = "Event log library with Lamport clocks and systematic error tracking"
+description = "Development tooling of the Events domain repository: contract tools, docs and release scripts (not a published package)"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [
@@ -13,113 +13,23 @@ classifiers = [
     "Programming Language :: Python :: 3",
 ]
 
-dependencies = [
-    "pydantic>=2.0.0,<3.0.0",
-    "python-ulid>=1.1.0",
-]
+# Tooling only (#436, ADR-0011): no runtime dependencies; the tools' dependencies are the dev group below.
+dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/open-kitty/spec-kitty-events"
 Changelog = "https://github.com/open-kitty/spec-kitty-events/blob/main/CHANGELOG.md"
 
-[project.optional-dependencies]
-dev = [
-    "pytest>=7.0.0",
-    "pytest-cov>=4.0.0",
-    "hypothesis>=6.0.0",
-    "mypy>=1.0.0",
-    "pyyaml>=6.0,<7",
-    "pytest-bdd>=9.0.1,<10",
-    # scripts/release/python-client-wheel.py reads TOML with it below Python 3.11 (#447).
-    "tomli>=1.1.0; python_version < '3.11'",
-]
-conformance = [
-    "jsonschema>=4.21.0,<5.0.0",
-]
-
-[build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools.packages.find]
-where = ["src"]
-
 [tool.setuptools]
 license-files = ["LICENSE"]
 
-[tool.setuptools.package-data]
-spec_kitty_events = [
-    "py.typed",
-    "schemas/*.json",
-    "conformance/fixtures/*.json",
-    "conformance/README.md",
-    "conformance/fixtures/events/valid/*.json",
-    "conformance/fixtures/events/invalid/*.json",
-    "conformance/fixtures/class_taxonomy/*/*.json",
-    "conformance/fixtures/cutover_boundary/*/*.json",
-    "conformance/fixtures/edge_cases/valid/*.json",
-    "conformance/fixtures/edge_cases/invalid/*.json",
-    "conformance/fixtures/edge_cases/replay/*.jsonl",
-    "conformance/fixtures/glossary/valid/*.json",
-    "conformance/fixtures/glossary/invalid/*.json",
-    "conformance/fixtures/mission_next/valid/*.json",
-    "conformance/fixtures/mission_next/invalid/*.json",
-    "conformance/fixtures/mission_next/replay/*.jsonl",
-    "conformance/fixtures/dossier/valid/*.json",
-    "conformance/fixtures/dossier/invalid/*.json",
-    "conformance/fixtures/dossier/replay/*.jsonl",
-    "conformance/fixtures/dossier/replay/*.json",
-    "conformance/fixtures/mission_audit/valid/*.json",
-    "conformance/fixtures/mission_audit/invalid/*.json",
-    "conformance/fixtures/mission_audit/replay/*.jsonl",
-    "conformance/fixtures/mission_audit/replay/*.json",
-    "conformance/fixtures/decisionpoint/valid/*.json",
-    "conformance/fixtures/decisionpoint/invalid/*.json",
-    "conformance/fixtures/decisionpoint/replay/*.jsonl",
-    "conformance/fixtures/decisionpoint/replay/*.json",
-    "conformance/fixtures/decision_significance/valid/*.json",
-    "conformance/fixtures/decision_significance/invalid/*.json",
-    "conformance/fixtures/lifecycle/valid/*.json",
-    "conformance/fixtures/lifecycle/invalid/*.json",
-    "conformance/fixtures/lifecycle/replay/*.jsonl",
-    "conformance/fixtures/lifecycle/replay/*.json",
-    "conformance/fixtures/profile_invocation/valid/*.json",
-    "conformance/fixtures/profile_invocation/invalid/*.json",
-    "conformance/fixtures/retrospective/valid/*.json",
-    "conformance/fixtures/retrospective/invalid/*.json",
-    "conformance/fixtures/analytics/valid/*.json",
-    "conformance/fixtures/analytics/invalid/*.json",
-    "conformance/fixtures/ordering/*.json",
-    "conformance/fixtures/timestamp_semantics/valid/*.json",
-    "conformance/fixtures/timestamp_semantics/invalid/*.json",
-    "conformance/fixtures/ledger_append/README.md",
-    "conformance/fixtures/ledger_append/valid/*.json",
-    "conformance/fixtures/ledger_append/invalid/*.json",
-    "conformance/fixtures/status_append/README.md",
-    "conformance/fixtures/status_append/valid/*.json",
-    "conformance/fixtures/status_append/invalid/*.json",
-    "conformance/fixtures/status_diary/refused/*.jsonl",
-    "conformance/fixtures/status_diary/referenced/*.jsonl",
-    "conformance/fixtures/status_diary/referenced/*.json",
-    "producer_contract/*.json",
-    "producer_contract/*.md",
-    "producer_contract/composed/rows/*.json",
-    "producer_contract/composed/legacy/*.json",
-    "producer_contract/composed/read/*.json",
-    "producer_contract/data/*.json",
-    "producer_contract/fixtures/rows/valid/*.json",
-    "producer_contract/fixtures/rows/invalid/*.json",
-    "producer_contract/fixtures/rows/legacy_invalid/*.json",
-    "producer_contract/fixtures/total_order/*.json",
-    "producer_contract/fixtures/upcast/cases/*/*.json",
-]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# tests/fixtures/ holds inputs of the tooling tests (the scenario contract's sample step files among them), not tests.
+norecursedirs = [".*", "*.egg", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}", "fixtures"]
 python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
-addopts = "--cov=src/spec_kitty_events --cov-report=term-missing --cov-report=html"
 markers = [
     "regression: pins a bug that is already fixed; the test is its issue-referenced reproduction (ADR 2026-07-17-1).",
 ]
@@ -145,45 +55,14 @@ exclude = ["contracts/tools/**", "scripts/ci/mission_status_gate_checks.py"]
 # import/statement pycodestyle families. Widen only with a PR that says why.
 select = ["E4", "E7", "E9", "F"]
 
-[tool.ruff.lint.per-file-ignores]
-# __init__.py groups re-exports under section comments, with one constant
-# (LOCAL_ONLY_EVENT_TYPES) declared partway through; reordering to satisfy
-# E402 would scatter that structure for no behavioral gain.
-"src/spec_kitty_events/__init__.py" = ["E402"]
-
-[tool.mypy]
-python_version = "3.10"
-strict = true
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = true
-
-[tool.coverage.run]
-source = ["src/spec_kitty_events"]
-omit = ["*/tests/*", "*/__pycache__/*", "*/conformance/test_*", "*/conformance/conftest.py", "*/schemas/generate.py"]
-
-[tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
-    "def __repr__",
-    "raise AssertionError",
-    "raise NotImplementedError",
-    "if __name__ == .__main__.:",
-]
-
 [dependency-groups]
-# Default dev group picked up by `uv run pytest`.  The pytest `addopts` above
-# includes `--cov`, so pytest-cov must be available out of the box or fresh
-# `uv run pytest` invocations fail with a cryptic "unrecognized arguments".
-# Hypothesis is required by the V1 reducer property tests; jsonschema is
-# required by the conformance tests.  Keeping them all here means contributors
-# can run the full suite without remembering `--extra dev --extra conformance`.
+# The development tooling (#436, ADR-0011): the contract tools under contracts/tools/ (PyYAML, jsonschema), the docs,
+# changelog and release scripts under scripts/, their tests, and the lint gate. `uv run pytest` picks this group up.
 dev = [
     "pytest>=9.0.2",
-    "pytest-cov>=4.0.0",
-    "hypothesis>=6.0.0",
     "jsonschema>=4.21.0,<5.0.0",
     "ruff>=0.16,<0.17",
     "pyyaml>=6.0,<7",
-    "pytest-bdd>=9.0.1,<10",
+    # scripts/release/python-client-wheel.py reads TOML with it below Python 3.11 (#447).
+    "tomli>=1.1.0; python_version < '3.11'",
 ]

@@ -1,0 +1,338 @@
+{
+  "description": "The CloudEvents type registry of the Events contract (ADR-0001, amended 2026-12-27; spec-kitty-events#436, FR-031). One entry per stored row form: the three work-package kinds and the 33 Mission-level variants. An entry's dataschema is a $ref to the OpenAPI stored-row component the ledger stores (StoredWorkPackageRow or StoredMissionRow) and its row a $ref to the variant of that component's row it holds; together they name one stored form, and no schema is copied here. Written by hand. No route of the services speaks CloudEvents: the registry is a convention of the contract, checked by contracts/tools/cloudevents_check.py (every $ref resolves; every stored form has exactly one type).",
+  "specversion": "1.0",
+  "type_prefix": "org.open-kitty",
+  "datacontenttype": "application/json",
+  "envelope_schema": "envelope.schema.json",
+  "types": [
+    {
+      "type": "org.open-kitty.lane.transitioned.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredWorkPackageRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/TransitionRow.yaml"
+      },
+      "subject": "wp_id"
+    },
+    {
+      "type": "org.open-kitty.wp.innerstate.changed.v1",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredWorkPackageRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/AnnotationRow.yaml"
+      },
+      "subject": "wp_id"
+    },
+    {
+      "type": "org.open-kitty.wp.fact.recorded.v1",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredWorkPackageRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/OperationalFactRow.yaml"
+      },
+      "subject": "wp_id"
+    },
+    {
+      "type": "org.open-kitty.mission.created.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/MissionCreatedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.specify.started.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/SpecifyStartedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.specify.completed.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/SpecifyCompletedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.plan.started.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/PlanStartedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.plan.completed.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/PlanCompletedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.tasks.started.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/TasksStartedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.tasks.completed.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/TasksCompletedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.wp.created.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/WPCreatedRow.yaml"
+      },
+      "subject": "wp_id"
+    },
+    {
+      "type": "org.open-kitty.wp.reviewer.selfapproved.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/ReviewerSelfApprovalRow.yaml"
+      },
+      "subject": "wp_id"
+    },
+    {
+      "type": "org.open-kitty.mission.reopened.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/MissionReopenedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.followup.recorded.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/FollowUpRecordedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.decision.opened.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/DecisionPointOpenedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.decision.resolved.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/DecisionPointResolvedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.decision.deferred.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/DecisionPointDeferredRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.decision.canceled.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/DecisionPointCanceledRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.started.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/MissionRunStartedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.step.issued.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/NextStepIssuedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.step.autocompleted.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/NextStepAutoCompletedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.decision.requested.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/DecisionInputRequestedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.decision.answered.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/DecisionInputAnsweredRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.completed.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/MissionRunCompletedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.step.refused.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/StepTransitionRefusedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.significance.evaluated.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/SignificanceEvaluatedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.decision.timeoutexpired.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/DecisionTimeoutExpiredRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.run.decision.denied.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/DecisionAuthorityDeniedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.started.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/MissionStartedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.closed.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/MissionClosedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.completed.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/MissionCompletedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.cancelled.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/MissionCancelledRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.mission.phase.entered.v2",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/PhaseEnteredRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.retrospective.captured.v1",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/RetrospectiveCapturedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.retrospective.capturefailed.v1",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/RetrospectiveCaptureFailedRow.yaml"
+      }
+    },
+    {
+      "type": "org.open-kitty.retrospective.skipped.v1",
+      "dataschema": {
+        "$ref": "../mission-write/openapi.yaml#/components/schemas/StoredMissionRow"
+      },
+      "row": {
+        "$ref": "../mission-write/schemas/RetrospectiveSkippedRow.yaml"
+      }
+    }
+  ]
+}

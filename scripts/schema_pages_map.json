@@ -1,129 +1,13 @@
 {
-  "version": 1,
-  "_comment": "Family map for scripts/schema_pages.py (spec-kitty-events#195, mission docs-site-overhaul-01M6GBDP WP04). Every *.schema.json in src/spec_kitty_events/schemas/ appears in exactly one bucket; *_payload.schema.json files may only sit in one of the five event families, never in \"shared\"; event.schema.json is the normative envelope. \"event_types\" names the event type of each payload whose type is not the CamelCase of its file stem; tests/test_schema_pages.py holds it equal to the registry in conformance/validators.py.",
-  "normative_envelope": "event.schema.json",
-  "families": {
-    "mission-lifecycle": {
-      "hub": "docs/events/mission-lifecycle.md",
-      "schemas": [
-        "decision_input_answered_payload.schema.json",
-        "decision_input_requested_payload.schema.json",
-        "follow_up_recorded_payload.schema.json",
-        "mission_cancelled_payload.schema.json",
-        "mission_closed_payload.schema.json",
-        "mission_completed_payload.schema.json",
-        "mission_created_payload.schema.json",
-        "mission_reopened_payload.schema.json",
-        "mission_run_completed_payload.schema.json",
-        "mission_run_started_payload.schema.json",
-        "mission_started_payload.schema.json",
-        "next_step_auto_completed_payload.schema.json",
-        "next_step_issued_payload.schema.json",
-        "phase_entered_payload.schema.json",
-        "plan_completed_payload.schema.json",
-        "plan_started_payload.schema.json",
-        "project_initialized_payload.schema.json",
-        "review_rollback_payload.schema.json",
-        "reviewer_self_approval_payload.schema.json",
-        "specify_completed_payload.schema.json",
-        "specify_started_payload.schema.json",
-        "tasks_completed_payload.schema.json",
-        "tasks_started_payload.schema.json",
-        "wp_created_payload.schema.json"
-      ]
-    },
-    "work-and-status": {
-      "hub": "docs/events/work-and-status.md",
-      "schemas": [
-        "operational_fact_row.schema.json",
-        "status_transition_payload.schema.json"
-      ]
-    },
-    "review-audit-decisions": {
-      "hub": "docs/events/review-audit-decisions.md",
-      "schemas": [
-        "decision_authority_denied_payload.schema.json",
-        "decision_point_canceled_payload.schema.json",
-        "decision_point_deferred_payload.schema.json",
-        "decision_point_discussing_payload.schema.json",
-        "decision_point_opened_payload.schema.json",
-        "decision_point_overridden_payload.schema.json",
-        "decision_point_resolved_payload.schema.json",
-        "decision_timeout_expired_payload.schema.json",
-        "gate_failed_payload.schema.json",
-        "gate_passed_payload.schema.json",
-        "mission_audit_completed_payload.schema.json",
-        "mission_audit_decision_requested_payload.schema.json",
-        "mission_audit_failed_payload.schema.json",
-        "mission_audit_requested_payload.schema.json",
-        "mission_audit_started_payload.schema.json",
-        "mission_dossier_artifact_indexed_payload.schema.json",
-        "mission_dossier_artifact_missing_payload.schema.json",
-        "mission_dossier_parity_drift_detected_payload.schema.json",
-        "mission_dossier_snapshot_computed_payload.schema.json",
-        "retrospective_completed_payload.schema.json",
-        "retrospective_failed_payload.schema.json",
-        "retrospective_lifecycle_completed_payload.schema.json",
-        "retrospective_lifecycle_skipped_payload.schema.json",
-        "retrospective_proposal_applied_payload.schema.json",
-        "retrospective_proposal_generated_payload.schema.json",
-        "retrospective_proposal_rejected_payload.schema.json",
-        "retrospective_requested_payload.schema.json",
-        "retrospective_skipped_payload.schema.json",
-        "retrospective_started_payload.schema.json",
-        "significance_evaluated_payload.schema.json"
-      ]
-    },
-    "runtime-observation": {
-      "hub": "docs/events/runtime-observation.md",
-      "schemas": [
-        "profile_invocation_started_payload.schema.json"
-      ]
-    },
-    "semantics-and-analytics": {
-      "hub": "docs/events/semantics-and-analytics.md",
-      "schemas": [
-        "diff_summary_recorded_payload.schema.json",
-        "generation_blocked_by_semantic_conflict_payload.schema.json",
-        "glossary_clarification_requested_payload.schema.json",
-        "glossary_clarification_resolved_payload.schema.json",
-        "glossary_scope_activated_payload.schema.json",
-        "glossary_sense_updated_payload.schema.json",
-        "glossary_strictness_set_payload.schema.json",
-        "semantic_check_evaluated_payload.schema.json",
-        "step_checkpointed_payload.schema.json",
-        "term_candidate_observed_payload.schema.json",
-        "token_usage_recorded_payload.schema.json"
-      ]
-    },
-    "shared": {
-      "hub": "docs/events/shared/",
-      "schemas": [
-        "artifact_identity.schema.json",
-        "content_hash_ref.schema.json",
-        "local_namespace_tuple.schema.json",
-        "participant_identity.schema.json",
-        "provenance_ref.schema.json",
-        "raci_role_binding.schema.json",
-        "resolved_raci_snapshot.schema.json",
-        "retrospective_actor_ref.schema.json",
-        "retrospective_mode.schema.json",
-        "retrospective_mode_source_signal.schema.json",
-        "runtime_actor_identity.schema.json",
-        "summary_block.schema.json"
-      ]
+  "version": 2,
+  "_comment": "Page map for scripts/schema_pages.py (spec-kitty-events#195; #436 WP05). Every *.schema.json under contracts/ (contracts/tools/ excluded) appears here exactly once, with its generated page, its hub (a page carrying the BEGIN/END GENERATED: schemas markers), its title, its section type and the one line saying what it is. The page's stem is the staged schema's name (site/scripts/stage-docs-inputs.mjs).",
+  "pages": {
+    "contracts/cloudevents/envelope.schema.json": {
+      "page": "docs/api/envelope/cloudevents-envelope.md",
+      "hub": "docs/api/envelope/README.md",
+      "title": "Schema: CloudEvents envelope",
+      "type": "API",
+      "what": "The CloudEvents 1.0 envelope of a stored Events row: a convention of the contract, not a wire format (ADR-0001). The type registry is contracts/cloudevents/registry.json."
     }
-  },
-  "event_types": {
-    "retrospective_failed_payload": "retrospective.failed",
-    "retrospective_lifecycle_completed_payload": "retrospective.completed",
-    "retrospective_lifecycle_skipped_payload": "retrospective.skipped",
-    "retrospective_proposal_applied_payload": "retrospective.proposal.applied",
-    "retrospective_proposal_generated_payload": "retrospective.proposal.generated",
-    "retrospective_proposal_rejected_payload": "retrospective.proposal.rejected",
-    "retrospective_requested_payload": "retrospective.requested",
-    "retrospective_started_payload": "retrospective.started",
-    "status_transition_payload": "WPStatusChanged",
-    "wp_created_payload": "WPCreated"
   }
 }

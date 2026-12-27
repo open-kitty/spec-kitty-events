@@ -26,10 +26,10 @@ public final class NestedRootBuild {
 
   /** The build scripts of the projects the root settings include besides the service ones: present, so the copy configures. */
   private static final List<String> OTHER_PROJECT_SCRIPTS =
-      List.of("java/build.gradle.kts", "contracts/build.gradle", "service/command-cli/build.gradle.kts");
+      List.of("contracts/build.gradle", "service/command-cli/build.gradle.kts");
 
   /**
-   * Files the build logic reads at configuration time: the events.scenarios plugin, which java/, event-log and command-cli apply,
+   * Files the build logic reads at configuration time: the events.scenarios plugin, which command-cli applies,
    * reads its Cucumber runner entry from the registry (#270, #284).
    */
   private static final List<String> BUILD_INPUT_FILES = List.of("tests/scenarios/jvm-runners.json");
