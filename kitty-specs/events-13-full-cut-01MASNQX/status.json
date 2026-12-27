@@ -1,0 +1,78 @@
+{
+  "event_count": 8,
+  "last_event_id": "01MASQWVXYRPPC3X7JKJPPPHWJ",
+  "materialized_at": "2026-12-26T17:55:37.534066+00:00",
+  "mission_number": "",
+  "mission_slug": "events-13-full-cut-01MASNQX",
+  "mission_type": "software-dev",
+  "schema_version": 2,
+  "summary": {
+    "approved": 0,
+    "blocked": 0,
+    "canceled": 0,
+    "claimed": 0,
+    "done": 0,
+    "for_review": 0,
+    "in_progress": 0,
+    "in_review": 0,
+    "planned": 8
+  },
+  "work_packages": {
+    "WP01": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01MASQWKACPBAJ93G0DECEZK6J",
+      "last_transition_at": "2026-12-26T17:55:28.716369+00:00"
+    },
+    "WP02": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01MASQWMKAF9Z2ET0PZVZ81952",
+      "last_transition_at": "2026-12-26T17:55:30.026537+00:00"
+    },
+    "WP03": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01MASQWNZ9GGMMSBM4SDC3QB3W",
+      "last_transition_at": "2026-12-26T17:55:31.433456+00:00"
+    },
+    "WP04": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01MASQWQ4E25396J798B047QM0",
+      "last_transition_at": "2026-12-26T17:55:32.622557+00:00"
+    },
+    "WP05": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01MASQWR9J0EKWN26YKH6HPWT2",
+      "last_transition_at": "2026-12-26T17:55:33.810049+00:00"
+    },
+    "WP06": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01MASQWSFZH1XFMWPYWHD0FYQZ",
+      "last_transition_at": "2026-12-26T17:55:35.040031+00:00"
+    },
+    "WP07": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01MASQWTSP0W4V6DD0RXKX24W1",
+      "last_transition_at": "2026-12-26T17:55:36.374358+00:00"
+    },
+    "WP08": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01MASQWVXYRPPC3X7JKJPPPHWJ",
+      "last_transition_at": "2026-12-26T17:55:37.534066+00:00"
+    }
+  }
+}
