@@ -14,7 +14,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "prevalidate": "python3 ../scripts/docs_index.py --write",
-    "validate": "dockitty-validate-frontmatter ../docs --exclude ../docs/changelog/unreleased --exclude ../docs/changelog/unreleased-service && dockitty-check-links ../docs --exclude ../docs/changelog/unreleased --exclude ../docs/changelog/unreleased-service",
+    "validate": "dockitty-validate-frontmatter ../docs --exclude ../docs/changelog/unreleased --exclude ../docs/changelog/unreleased-service --root .. && dockitty-check-links ../docs --exclude ../docs/changelog/unreleased --exclude ../docs/changelog/unreleased-service --root ..",
     "check:built-links": "dockitty-assert-no-broken-links dist --base /spec-kitty-events --site https://open-kitty.github.io"
   },
   "dependencies": {
@@ -23,7 +23,7 @@
     "@astrojs/sitemap": "^3.7.4",
     "@astrojs/starlight": "^0.42.6",
     "@open-kitty/design": "0.1.1",
-    "@open-kitty/doc-toolkit": "0.9.1",
+    "@open-kitty/doc-toolkit": "0.10.0",
     "astro": "^7.4.13",
     "sharp": "^0.34.5",
     "starlight-openapi": "0.27.0"
