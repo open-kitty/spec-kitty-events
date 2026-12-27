@@ -1,8 +1,8 @@
 ---
 title: The read-write split
-description: 'The CQRS split of the events domain: the read-only Mission Status Read API, the Java write service as the one canonical writer, and the writers and readers today versus the target.'
+description: 'The CQRS split of Events: the write service as the one writer of the ledgers, the read-only Mission Status Read API, and what each decides and does not.'
 doc_status: active
-updated: 2026-12-25T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -11,77 +11,31 @@ kind: Explanation
 
 > **Where this code lives.** The code described here lives in this repository, under
 > [`service/`](https://github.com/open-kitty/spec-kitty-events/tree/main/service) and
-> [`contracts/`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts),
-> imported from core at `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with its history
-> ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)). Citations of those files
-> point here; citations of what stays in core (its ADRs, the CLI, the Python appenders) point
-> at core at `4eecb124`, where they were checked.
+> [`contracts/`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts), imported from core at
+> `512567eee71e31bb39f580c4f7acf8b865e9d1b2` with its history
+> ([ADR-0002](../../adr/0002-events-domain-owns-its-services.md)).
 
-The events domain splits commands from queries. One service reads the event logs and never
-writes them; one service will write them and is the only writer. Both share the
-`domain-model` library ([overview](./overview.md)). Core
+Events splits commands from queries. One service writes the ledgers and is their only writer; one service reads
+them and never writes. Both share the `domain-model` library ([overview](./overview.md)), so they read a ledger line
+by one rule (F0) and fold a ledger by one fold (`LedgerFold`): the write service's continuity check and every read
+projection cannot disagree about what a ledger records
+([ADR-0012](../../adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md)).
+
+## The write side: one writer
+
+- **One writer per ledger.** The write service is the only writer of the ledgers in its storage, under each ledger's
+  own lock ([ADR-0010](../../adr/0010-events-services-keep-ledgers-in-their-own-storage.md)). Core writes through it
+  only, with the generated `mission-write` client (Operator ruling of 25 December 2026, "Services only").
+- **It records; Core decides.** It checks that a row is of the contract's form and that a transition or a Mission
+  move continues the record, and nothing else: which move is legal, who may make it, and whether evidence or review
+  suffices are Core's, under the definitions Charter provides (#380, Operator rulings "Recorder only" and "Ledger
+  checks only").
+- **One resident service per repository**, on its main working tree, so every worktree reaches the same service and
+  the same storage. See the [write-service protocol](./write-service-protocol.md).
+
+**History.** Core
 [ADR 2026-10-22-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md)
-calls the write service "the command side of a CQRS split; the read API is the query side"
-(quoting #6117).
-
-## The read side: the Mission Status Read API
-
-Core
-[ADR 2026-10-01-2](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md)
-replaced the CLI-bundled dashboard with this API. What it decides, and what ships
-([`service/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md)):
-
-- **Records and factual views** (Operator ruling of 25 December 2026): the service serves
-  `GET /api/v1/missions` (the overview page: identity, the latest recorded state of each
-  work package with its definition, `stateCounts` and the cursor),
-  `GET /api/v1/missions/{missionId}/history` (the Mission-level rows as recorded),
-  `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history`, `GET /api/v1/events` (a
-  complete server-sent feed of the recorded rows) and `GET /api/v1/openapi.yaml`. It derives
-  no progress, lifecycle status, next action, readiness, lane legality or phases; `/project`,
-  the artifact routes, drift and Ops were removed (#380). The single-Mission and work package
-  routes answer `404` until #385, held there by `OutOfScopeRoutesTest`.
-- **Events 13 only** (Operator ruling of 25 December 2026): a log holding a lane row without
-  a `definition` was written for Events 12 and is refused with `EVENTS_12_LOG`, the package's
-  code.
-- **Read-only and independent of drain** (D-6): it never writes to the project, takes no
-  lock, starts no process and reads no git state.
-- **Loopback only:** it binds `127.0.0.1` (BindGuard) and refuses a foreign `Host`, a
-  foreign `Origin` and `Sec-Fetch-Site: cross-site` with `403 request_refused`.
-- **Fail-loud reads:** a fault is never answered as a healthy success. The README's table
-  gives each condition (L1 to L11) an observable and a diagnostic code. For example, an
-  unterminated last line is not yet written: the terminated rows are served (`200`), the
-  partial line is never served and the cursor stays before it, and a torn tail that persists
-  across reads of an unchanged ledger is reported with the diagnostic `ledger_torn_tail`.
-- **Allowlist:** the reads open exactly the paths of the "Read allowlist". A test compares
-  the list with its constant in the code (`Allowlist`), entry for entry.
-- **Conformance:** the served goldens are checked against the package's `diary.reduce`
-  (`tests/test_read_service_goldens.py`); the known divergences are listed in the README
-  ("Recorded divergences from the Python reference").
-
-No spec-kitty command starts the service. Core pins its release for CI only
-([ADR-0002](../../adr/0002-events-domain-owns-its-services.md), decision 3).
-
-## The write side: one canonical writer
-
-Core
-[ADR 2026-10-14-1](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-14-1-event-native-core-one-canonical-event-writer.md)
-decides that one module creates and persists every event, behind an EventBridge port the
-domain calls (D-1, D-2). Core ADR 2026-10-22-1 makes that module a Java service:
-
-- **One writer** (D-1): the write service's `event-log` module is the only code that
-  persists events, for every log ADR 2026-10-14-1 names. Python keeps no in-process append
-  once a log has moved.
-- **The CLI decides when and what; the service decides how and where** (D-3). The CLI's
-  EventBridge adapter sends the request; the service validates it against the lane state
-  machine and guards, resolves the write location, appends and answers with the persisted
-  event or a named refusal.
-- **One resident service per repository** (D-2), keyed on the git common dir, so every
-  worktree of a clone reaches the same service. Not per worktree, and not a process per
-  command.
-- **Native first, JVM jar as fallback, no Python writer** (D-5). With neither a native
-  image nor a JDK, every write refuses with a named code and nothing is written.
-
-**History, not current decisions.** The bullets above record what Core ADR 2026-10-22-1 decided. Core
+first made the one writer a Java service, "the command side of a CQRS split". Core
 retired that ADR in Operation Alexandria (#424); the link above is pinned to a Core commit that still
 holds it. Its D-3, D-4 and D-6, and the "native first" part of D-5, no longer describe this service
 (the JVM jar, the named refusal and "no Python writer" still hold): Core decides legality (#380), the service runs no git (#404), it keeps each ledger in its own
@@ -95,34 +49,33 @@ Python in-process writer (the models kept twice, and storage tied to the CLI), a
 command (a process start and a re-fold of state on every transition), and a daemon per worktree (one
 repository's writes split across processes, bringing cross-process locking back).
 
-**Status: the write service runs, and its write core serves `checkout_append`.**
-- **The service.** `service/command-cli` (#156) is the write-service deployable. It
-  implements the launcher contract, the protocol surface and the write core of its contract,
-  [`contracts/mission-write`](https://github.com/open-kitty/spec-kitty-events/tree/main/contracts/mission-write)
-  (#6675, PR #6729; see [write-service protocol](./write-service-protocol.md)).
-  - A write that passes every check is appended and synced, or replayed, and answered `201`; the
-    service commits nothing (#404 removed `coordination_ref_commit`).
-  - The canonical writer (#160) and the ledger checks (form, the `at` gate and record continuity,
-    #380) are the write core; Core decides legality.
-- **The library parts.** The write-side parts of the `event-log` library from #6193 exist:
-  the ledger lock, the torn-tail repair and the status-log appender
-  ([event-log lock and append](./event-log-lock-and-append.md)). The production append is
-  `adapter.out.statuslog`, under the ledger's own lock; `LedgerLockProcessTest` proves its
-  cross-process exclusion in the `lock-interop` job.
+## The read side: the Mission Status Read API
 
-## Writers and readers: today and target
+Core
+[ADR 2026-10-01-2](https://github.com/open-kitty/spec-kitty/blob/4eecb12414dac53432f4af21ba958d199d5ce808/docs/adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md)
+replaced the CLI-bundled dashboard with this API. What it decides, and what ships
+([`service/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/README.md)):
 
-A summary of
-[event ledger writers and readers](./event-ledger-writers-and-readers.md),
-which holds the full writer table, reader table and gap table (G-1 to G-19) with file and
-line citations. That page was written in core and came into this repository with its
-history at cutover.
+- **Records and factual views** (Operator ruling of 25 December 2026): the stored lines in `event_id` order, as
+  written and unredacted, and the projections one fold computes (a work package's state, last transition, claim
+  slots, subtasks and review; a Mission's counts and position). It derives no progress, lifecycle status, next
+  action, readiness, lane legality or phases.
+- **Events 13 only:** a line written for Events 12 is no stored row, so its ledger is unparseable; read such a ledger
+  with a 12.x release.
+- **Read-only:** it never writes to the project, takes no lock, starts no process and reads no git state.
+- **Loopback only:** it binds `127.0.0.1` (BindGuard), takes a bearer token on every route, and refuses a foreign
+  `Host`, a foreign `Origin` and `Sec-Fetch-Site: cross-site` with `403 request_refused`.
+- **Fail-loud reads:** a fault is never answered as a healthy success; the README's table gives each condition an
+  observable and a diagnostic code.
+- **Allowlist:** the reads open exactly the paths of the "Read allowlist". A test compares the list with its
+  constant in the code (`Allowlist`), entry for entry.
+- **Verification:** the fold's own tests and the golden ledgers served over HTTP (`LedgerGoldenTest`). Nothing
+  compares it with Core's Python any more (#389, #436).
 
-| Concern | Today (core `main`) | Target (the ADRs) |
-|---|---|---|
-| Who writes | About fifteen append implementations in more than twelve modules, at least six row shapes. The EventBridge port is a skeleton that only the work package transition doors call (G-1). | The Java write service alone (ADR 2026-10-22-1 D-1). |
-| Lane transitions in `status.events.jsonl` | `status/store.py` atomic primitives (temp file, fsync, `os.replace`) under the Mission status lock. | A single `O_APPEND` write and `fsync` in the service (ADR 2026-10-27-1 D-5). |
-| Other event logs | `kernel.event_log_append`: one interim lock, torn-tail refusal, one `O_APPEND` write plus `fsync` (#6606). Glossary writes through `spec_kitty_events.persistence.append_event`, the only contract writer. | Handed to the service one log at a time, glossary first (ADR 2026-10-22-1, migration order). |
-| Row shape | Flat `StatusEvent` rows with no version, a `"5.0.0"` lifecycle envelope, and other own shapes. | `spec-kitty-events` row envelopes with a row and a payload version (ADR 2026-10-14-1 D-3, D-3a). |
-| Who reads | CLI readers through `diary.reduce_parsed` (wall clock); some raw readers bypass it (G-13); the Java read API with its own port of the reducer, approved-departure lift included (G-4, closed by #170). | One read port for every CLI status read, with the Java service conformance-gated against the Python reducer (ADR 2026-10-01-2 D-5 as amended). |
-| Proof of one writer | `tests/architectural/test_status_events_writes_gate.py` and `test_event_log_writes_gate.py` ledger today's writers. | A Python writes gate with an empty allowlist and an ArchUnit rule that only `event-log` opens a ledger for writing (ADR 2026-10-22-1, Confirmation). |
+## What retired with the split's first design
+
+The writers-and-readers map core drew in October 2026 ([event ledger writers and
+readers](./event-ledger-writers-and-readers.md), a historical record) had Core writing about fifteen logs itself, a
+Python package as the contract writer and reducer, and the Java read API conformance-gated against the Python
+reducer. In 13.0.0 the package retired (ADR-0011): there is one implementation, the services, and Core reads and
+writes through them.

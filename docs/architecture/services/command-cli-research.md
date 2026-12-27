@@ -2,7 +2,7 @@
 title: command-cli research note
 description: '(historical — the operator ruled on 2026-10-31; see the outcome block) Research for #156: what the command-cli write service must implement and the open decisions.'
 doc_status: active
-updated: 2026-11-08T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -11,7 +11,9 @@ kind: Explanation
 
 > **Historical.** Research done before the `command-cli` mission; the operator ruled on
 > 2026-10-31 (see the outcome block below). Kept as the record of the research, not as
-> current documentation.
+> current documentation. Much of what it and the outcome block name (the Python encoder
+> `spec_kitty_events.status_log`, the parity corpus, the lane authority, `coordination_ref_commit`) has since been
+> removed; Events 13.0.0 retired the Python package (#436).
 
 > **Outcome.** The operator ruled on 2026-10-31. #156 delivered the runnable service and its
 > native and jar release; #160 and #161 then landed the write core: the durable status appender

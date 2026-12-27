@@ -1,8 +1,8 @@
 ---
 title: Contributing
-description: How a change lands in spec-kitty-events — the branch-and-PR flow, the tests and conformance gate to run, and a review proportionate to risk.
+description: How a change lands in spec-kitty-events — the branch-and-PR flow, the tests and contract checks to run, and a review proportionate to risk.
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -50,8 +50,8 @@ open-kitty, and the re-run went with it.
 - **Run what you touched, plus the blast radius.** Run every test you write or change and the
   tests around it, and record in the PR the commands, their results, and what they leave
   unverified. Do not run a whole-repo suite before opening the PR — that is ci.yml's `suite` job.
-- **Review in proportion to risk.** A change to envelopes, payload fields, schema versioning or
-  conformance fixtures still needs a deliberate compatibility review (charter). The
+- **Review in proportion to risk.** A change to a contract's row forms, members, versions or examples still
+  needs a deliberate compatibility review (charter). The
   adversarial squad is a recommended way to carry out a review, not a mandated one. State the
   change's risk and describe in the PR the review actually performed and the limitations that
   materially affect confidence in it; the merging
@@ -65,24 +65,25 @@ open-kitty, and the re-run went with it.
 |---|---|
 | Implementer blast-radius baseline | `make test-fast` |
 | Whole suite with coverage (ci.yml's `suite` runs it) | `make test-full` |
-| Packaged conformance gate — **every PR** | `uv run pytest --pyargs spec_kitty_events.conformance` |
-| Lint (ruff, the version guard, the changelog fragment checks) | `make lint` |
+| Contract tools on the contracts, e.g. the CloudEvents registry check | `uv run --frozen python contracts/tools/cloudevents_check.py --root contracts` |
+| Lint (ruff, the changelog fragment checks, the generated-index and schema-page checks) | `make lint` |
+| Every Gradle module (services, contracts, `@jvm-only` scenarios), with the contract bundle | `make test-gradle` |
+| The BDD scenarios alone (what `acceptance` runs) | `./gradlew scenarios` |
 
-The conformance gate is the packaged contract other repos consume; the in-repo suite does not
-collect it, so run it explicitly on every PR.
+The packaged conformance gate (`pytest --pyargs spec_kitty_events.conformance`) retired with the Python package in
+13.0.0 (#436): the contracts, their tools and the services' own tests are what a change is checked against.
 
-The Gradle build (`make test-java`, `make test-gradle`, `./gradlew verifyAll`) needs JDK 25 and a
+The Gradle build (`make test-gradle`, `./gradlew verifyAll`) needs JDK 25 and a
 Python 3.10+ interpreter on `PATH` as `python3`: each Cucumber-JVM `scenarios` task asks
-`scripts/ci/scenario_contract.py --jvm-count` how many `@jvm` scenarios it must run (standard
+`scripts/ci/scenario_contract.py --jvm-count` how many JVM scenarios it must run (standard
 library only, #286); the `scenarioPickles` task writes the expected set with `--jvm-pickles`,
 and `scenarios` fails on any scenario missing or unexpected (both need `python3`). Pass `-Pscenarios.python=<exe>` where the interpreter has another name, such
 as `python` on Windows.
 
 Adding or changing a BDD scenario under `tests/scenarios/`? Read
 [The BDD scenario suite](/architecture/bdd-scenario-suite/) for the layout, the tags and the
-bindings, and run `uv run python scripts/ci/scenario_contract.py` with
-`uv run pytest --no-cov -W error::pytest.PytestUnknownMarkWarning tests/scenarios`, as
-the `acceptance` check does.
+Cucumber-JVM binding, and run `uv run python scripts/ci/scenario_contract.py` with
+`./gradlew scenarios`, as the `acceptance` check does.
 
 ## Nightly SonarCloud scan
 
@@ -94,8 +95,7 @@ analysis of project `spec-kitty_spec-kitty-events` (organization `spec-kitty`) r
 check and never gates a merge. A red quality gate is surfaced in the run summary and in
 SonarCloud, not as a failed workflow.
 
-The job generates its own coverage so it always describes the scanned revision: the Python
-suite writes `coverage.xml`, and `./gradlew verifyAll` writes one JaCoCo XML report per Gradle
+The job generates its own coverage so it always describes the scanned revision: `./gradlew verifyAll` writes one JaCoCo XML report per Gradle
 project with main sources, after the contract bundle is built, as `service.yml` does. The
 project list is read from `settings.gradle.kts` by `scripts/sonar_java_modules.py`, so a new
 module with main sources is picked up without editing the workflow. The collect step warns with
@@ -111,14 +111,14 @@ its test classpath to `build/sonar/test-libraries.txt`. The collect step joins t
 back to the `modules-2` Gradle cache glob, with a warning.
 
 `sonar-project.properties` sets no `sonar.test.inclusions` (it only narrows files already under
-`sonar.tests`, so it would drop the Java tests), and the packaged conformance tests under
-`src/spec_kitty_events/conformance/` are scanned as main code. `sonar.sources` lists
-`java/src/main/java` and no source root overlaps a test root.
+`sonar.tests`, so it would drop the Java tests). `sonar.sources` lists the Java main sources of the five service
+modules and `sonar.tests` their test sources; no source root overlaps a test root. The Python package's sources
+left the scan with the package (#436).
 
 The analysis steps run under `!cancelled()` rather than `always()`, so a cancelled run does not
 scan. The scan step's `env` carries `SONAR_TOKEN` alone, and no build step receives the token.
-The report step's step summary names each failed build step (the Python tests, JDK, contract
-bundle, Gradle build and classpath steps). Those steps are `continue-on-error`, so the scan still
+The report step's step summary names each failed build step (JDK, contract bundle, Gradle build and classpath
+steps). Those steps are `continue-on-error`, so the scan still
 runs and the summary says what it ran without.
 
 `tests/test_sonar_workflow.py` pins these properties, and `tests/test_sonar_java_modules.py`
@@ -137,12 +137,11 @@ entries to `[Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md`. The fragm
 folder of the release line the change ships on
 ([ADR 0004](../adr/0004-dual-artifact-line.md), amendment of 2026-11-29):
 
-- `docs/changelog/unreleased/<issue>-<slug>.md` for the package line (`v*`: `src/`, the
-  schemas, the fixtures, the Java binding), folded into `CHANGELOG.md`;
-- `docs/changelog/unreleased-service/<issue>-<slug>.md` for the service line (`service-v*`:
-  `service/`, `contracts/`, the service release), folded into `service/CHANGELOG.md`.
-
-A change that ships on both lines adds one fragment to each folder.
+- `docs/changelog/unreleased-service/<issue>-<slug>.md` for what ships: `service/`, `contracts/`, the clients and
+  the release, folded into `service/CHANGELOG.md`;
+- `docs/changelog/unreleased/<issue>-<slug>.md` held the package line's fragments (`v*`: `src/`, the schemas, the
+  fixtures, the Java binding). The package retired in 13.0.0 (#436); how the release folds the two folders into one
+  13.0.0 section is the release's (#436 WP07).
 
 
 ```markdown
@@ -167,11 +166,10 @@ then never touch the same lines. See [ADR 0005](../adr/0005-parallel-landing.md)
 
 ## When you change the contract
 
-A change that flips any accept/reject boundary is a major package bump and must ship the full
-artifact set (changelog, compatibility, schemas, fixtures). Read
-[versioning & compatibility](/api/versioning-and-compatibility/) before you start, and
-regenerate committed JSON Schemas with `python -m spec_kitty_events.schemas.generate` when you
-touch a payload model.
+A change that refuses what a module accepted, accepts what it refused, or adds a member to a served closed form is
+a major and must ship the full artifact set (a changelog fragment, a `COMPATIBILITY.md` section, the module's
+`CHANGELOG.md` and examples of the new boundary). Read [versioning & compatibility](/api/versioning-and-compatibility/)
+before you start. The contracts are written by hand: nothing is regenerated from code.
 
 ## When you change the docs
 
