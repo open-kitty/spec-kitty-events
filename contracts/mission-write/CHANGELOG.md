@@ -5,6 +5,14 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### An `event_id` is a ULID: its first character is `0` to `7` (#436)
+
+**Breaking.** `EventId`, and `expectedPreviousEventId` with it, now take the ULID form
+`^[0-7][0-9A-HJKMNP-TV-Z]{25}`: 26 characters of base 32 hold 130 bits and a ULID 128, so a first character above
+`7` names no ULID. Such an id would sort after every id the service mints and fix the record order and the Mission
+position for good; a ledger line carrying one is now unparseable (409, corrected by hand), and a request naming
+one is refused with 400. The service never minted one.
+
 ### A number JCS would write as an unsafe integer is refused (#436, Q-23)
 
 **Breaking.** `REQUEST_MALFORMED` (400) now also refuses a number that is no integer literal but whose

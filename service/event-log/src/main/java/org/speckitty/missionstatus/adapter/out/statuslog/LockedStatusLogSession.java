@@ -100,7 +100,8 @@ final class LockedStatusLogSession implements StatusLogSession {
   }
 
   // ---- tail repair -------------------------------------------------------------------------------------------------------
-  // Status logs are ASCII (core's status_log.py writes ensure_ascii JSON), so cutting at an LF byte never splits a code point.
+  // Ledger lines are UTF-8 JCS, which may hold non-ASCII text; cutting at an LF byte never splits a code point all the same, because 0x0A
+  // never occurs inside a UTF-8 multi-byte sequence.
   // Byte conservation (NFR-001): every byte of the original log is in the log or in the quarantine file after any single fault.
 
   private TailRepair repair(TailClassifier classifier) throws IOException {

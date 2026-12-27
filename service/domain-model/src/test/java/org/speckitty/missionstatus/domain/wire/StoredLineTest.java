@@ -78,6 +78,8 @@ class StoredLineTest {
             "{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{},\"seq\":1}",
             "{\"event_id\":\"not-a-ulid\",\"row\":{}}",
             "{\"row\":{}}",
+            // an event_id above 2^128 names no ULID (#443 review): it would fix the record order for good
+            "{\"event_id\":\"Z0000000000000000000000000\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{}}",
             "{\"event_id\":\"" + ID + "\",\"idempotency_key\":7,\"row\":{}}",
             "{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":[]}",
             // a stored row names the writer's send time (Q-5), an Instant

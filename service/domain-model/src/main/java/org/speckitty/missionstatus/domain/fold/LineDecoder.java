@@ -4,8 +4,8 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.speckitty.missionstatus.domain.model.MissionId;
 import org.speckitty.missionstatus.domain.model.MissionLedgerLine;
-import org.speckitty.missionstatus.domain.wire.EventIds;
 import org.speckitty.missionstatus.domain.wire.OccurrenceTime;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 
@@ -75,7 +75,7 @@ public final class LineDecoder {
   /** Why a stored row is no work-package row the fold reads; null when it is one. */
   static String workPackageFault(Map<String, Object> row) {
     if (!(row.get("kind") instanceof String kind) || !KINDS.contains(kind)) return "a stored row of no known kind";
-    if (!(row.get("mission_id") instanceof String missionId) || !EventIds.valid(missionId)) return "a row without its Mission";
+    if (!(row.get("mission_id") instanceof String missionId) || !MissionId.valid(missionId)) return "a row without its Mission";
     if (!(row.get("wp_id") instanceof String wpId) || !wpId(wpId)) return "a row without its work package";
     return switch (kind) {
       case "transition" -> transitionFault(row);

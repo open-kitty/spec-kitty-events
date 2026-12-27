@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.commandcli.adapter.out.statuslog.EventLogRowCodec;
 import org.speckitty.commandcli.application.write.port.RowCodec;
 
@@ -159,14 +160,15 @@ class LedgerAppendTest {
     assertThat(append.plan(unitRequest("k-1", transition("WP01", null, "planned")), log, CODEC)).isEqualTo(new LedgerAppend.KeyReused());
   }
 
+  /**
+   * An id of 2^128 or more names no ULID and would sort after every id the service can mint, fixing the record order for good: the line
+   * holding it is unparseable, like any other damaged line, and is corrected by hand (#443 review).
+   */
   @Test
-  void anIdOfTwoToThe128OrMoreIsIgnoredAndDoesNotBlockTheMission() {
+  void anIdOfTwoToThe128OrMoreMakesItsLineUnparseable() {
     RowCodec.DecodedLog log = CODEC.decode(line("ZZZZZZZZZZZZZZZZZZZZZZZZZZ", null, transition("WP01", null, "planned")).getBytes(StandardCharsets.UTF_8));
 
-    String minted = ((LedgerAppend.Append) append.plan(unitRequest(null, transition("WP01", "planned", "claimed")), log, CODEC))
-        .units().getFirst().eventIds().getFirst();
-
-    assertThat(decodeTime(minted)).isEqualTo(T0);
+    assertThat(log.values()).singleElement().isInstanceOf(StoredLine.Unparseable.class);
   }
 
   // ---- helpers ----
