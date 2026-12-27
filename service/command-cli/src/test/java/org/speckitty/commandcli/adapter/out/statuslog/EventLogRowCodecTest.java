@@ -21,10 +21,10 @@ class EventLogRowCodecTest {
     row.put("kind", "annotation");
     row.put("delta", Map.of("note", "caf\u00e9 \u2028"));
 
-    assertThat(new String(codec.encodeStored(ID, "k-1", row), StandardCharsets.UTF_8))
+    assertThat(new String(codec.encodeStored(ID, "k-1", "2026-12-26T10:00:01+00:00", row), StandardCharsets.UTF_8))
         .isEqualTo("{\"event_id\":\"" + ID + "\",\"idempotency_key\":\"k-1\",\"row\":{\"delta\":{\"note\":\"caf\u00e9 \u2028\"},"
-            + "\"kind\":\"annotation\",\"wp_id\":\"WP01\"}}\n");
-    assertThat(new String(codec.encodeStored(ID, null, row), StandardCharsets.UTF_8)).doesNotContain("idempotency_key");
+            + "\"kind\":\"annotation\",\"wp_id\":\"WP01\"},\"sent_at\":\"2026-12-26T10:00:01+00:00\"}\n");
+    assertThat(new String(codec.encodeStored(ID, null, "2026-12-26T10:00:01+00:00", row), StandardCharsets.UTF_8)).doesNotContain("idempotency_key");
   }
 
   @Test
@@ -37,11 +37,11 @@ class EventLogRowCodecTest {
 
   @Test
   void linesAreReadOneByOneAndAValidNonJcsLineIsRead() {
-    String text = "{\"row\": {\"kind\": \"annotation\"}, \"event_id\": \"" + ID + "\"}\r\n"
+    String text = "{\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\": {\"kind\": \"annotation\"}, \"event_id\": \"" + ID + "\"}\r\n"
         + "   \n"
         + "{\"event_type\":\"MissionCreated\"}\n"
         + "{\"a\":1,\"a\":2}\n"
-        + "{\"event_id\":\"" + ID + "\",\"row\":{}}";
+        + "{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{}}";
 
     List<StoredLine> lines = codec.decode(text.getBytes(StandardCharsets.UTF_8)).values();
 
@@ -60,14 +60,14 @@ class EventLogRowCodecTest {
 
   @Test
   void aRawLineSeparatorNoLongerMakesTheLedgerUnreadable() {
-    String text = "{\"event_id\":\"" + ID + "\",\"row\":{\"note\":\"a\u2028b\u0085c\"}}\n";
+    String text = "{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"note\":\"a\u2028b\u0085c\"}}\n";
 
     assertThat(codec.decode(text.getBytes(StandardCharsets.UTF_8)).values()).singleElement().isInstanceOf(StoredLine.Stored.class);
   }
 
   @Test
   void bytesThatAreNotUtf8MakeOnlyTheirLineUnparseable() {
-    byte[] log = ("{\"event_id\":\"" + ID + "\",\"row\":{}}\n\"\u00ff\"\n").getBytes(StandardCharsets.ISO_8859_1);
+    byte[] log = ("{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{}}\n\"\u00ff\"\n").getBytes(StandardCharsets.ISO_8859_1);
 
     assertThat(codec.decode(log).values()).extracting(Object::getClass).map(Class::getSimpleName).containsExactly("Stored", "Unparseable");
   }

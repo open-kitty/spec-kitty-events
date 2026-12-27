@@ -48,12 +48,10 @@ class PortTypesTest {
     org.speckitty.missionstatus.domain.wire.StoredLine.Stored stored = (org.speckitty.missionstatus.domain.wire.StoredLine.Stored)
         org.speckitty.missionstatus.domain.wire.StoredLine.read(org.speckitty.missionstatus.testsupport.Rows.annotation("01J00000000000000000000009",
             "2026-12-26T10:00:00+00:00", "WP01").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-    Change change = new Change(ID, 3, stored, cursor);
+    Change change = new Change(ID, stored, cursor);
     assertThat(change.stored()).isSameAs(stored);
-    assertThat(change.seq()).isEqualTo(3);
-    assertThatThrownBy(() -> new Change(ID, 0, stored, cursor)).isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new Change(ID, 1, null, cursor)).isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> new Change(null, 1, stored, cursor)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new Change(ID, null, cursor)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new Change(null, stored, cursor)).isInstanceOf(NullPointerException.class);
   }
 
   @Test
@@ -93,14 +91,14 @@ class PortTypesTest {
   @Test
   void aLedgerEndKeepsItsPartsAndRefusesANegativeOffsetOrAMissingPart() {
     LedgerStamp stamp = LedgerStamp.of(1, 2);
-    LedgerEnd end = new LedgerEnd(7, StreamCursor.start().invariant(), stamp, 1);
+    LedgerEnd end = new LedgerEnd(7, StreamCursor.start().invariant(), stamp);
 
     assertThat(end.offset()).isEqualTo(7);
     assertThat(end.invariant()).isEqualTo(StreamCursor.start().invariant());
     assertThat(end.stamp()).isEqualTo(stamp);
-    assertThatThrownBy(() -> new LedgerEnd(-1, StreamCursor.start().invariant(), stamp, 0)).isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new LedgerEnd(0, null, stamp, 0)).isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> new LedgerEnd(0, StreamCursor.start().invariant(), null, 0)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new LedgerEnd(-1, StreamCursor.start().invariant(), stamp)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new LedgerEnd(0, null, stamp)).isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new LedgerEnd(0, StreamCursor.start().invariant(), null)).isInstanceOf(NullPointerException.class);
   }
 
   @Test

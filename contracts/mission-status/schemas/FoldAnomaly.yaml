@@ -1,15 +1,13 @@
 title: FoldAnomaly
 description: >-
-  What the one fold reports about the lines of a ledger and never refuses (F2, F3, F12, F13), each
-  reported once: its reason, the event_id of the rows concerned and every seq of the lines concerned
-  (every line of a duplicate identity). wpId, stateHeld, path and value are set where the reason has
-  them and null otherwise. Closed.
+  What the fold reports and never refuses (F2, F3, F12, F13), each anomaly reported once: its reason and the
+  event_id of the rows concerned (no line position, Q-4); wpId, stateHeld, path and value are set where the
+  reason has them. Closed.
 type: object
 additionalProperties: false
 required:
   - reason
   - eventId
-  - seqs
   - wpId
   - stateHeld
   - path
@@ -27,17 +25,6 @@ properties:
       symbol: 'rows.#436'
     $ref: ../../mission-write/schemas/EventId.yaml
     description: The event_id of the rows concerned.
-  seqs:
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
-    type: array
-    minItems: 1
-    description: Every seq of the lines concerned, ascending.
-    items:
-      type: integer
-      minimum: 1
-      maximum: 9007199254740991
   wpId:
     x-source:
       path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
@@ -77,7 +64,6 @@ x-source:
 examples:
   - reason: duplicate_event_id_disagrees
     eventId: 01KS7JM3NQR038FZEXXE74E9B1
-    seqs: [3, 7]
     wpId: WP01
     stateHeld: null
     path: null

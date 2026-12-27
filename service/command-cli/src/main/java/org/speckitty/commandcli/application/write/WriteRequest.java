@@ -12,10 +12,11 @@ import java.util.Objects;
  * no {@code event_id}: the service mints them ({@link LedgerAppend}, spec-kitty-events#418). {@code context} is the caller of a
  * Mission-level write (null on the work-package routes, whose rows name their actor). {@code idempotencyKey} is the
  * client's {@code Idempotency-Key}, or null when it sent none. {@code expectedPreviousEventId} is the optional expected tail of a
- * Mission-level write (spec-kitty-events#402), or null.
+ * Mission-level write (spec-kitty-events#402), or null. {@code sentAt} is the client's {@code Sent-At}, the time it says it sent the
+ * write (Q-5), stored beside each line this write appends; null only until the transport sets it.
  */
 public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey,
-    String expectedPreviousEventId) {
+    String expectedPreviousEventId, String sentAt) {
 
   public WriteRequest {
     Objects.requireNonNull(missionId, "missionId");
@@ -23,9 +24,15 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
     units = List.copyOf(Objects.requireNonNull(units, "units"));
   }
 
+  /** A request as its body gives it: no {@code Sent-At} yet (the transport adds it, {@link #withSentAt}). */
+  public WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey,
+      String expectedPreviousEventId) {
+    this(missionId, kind, units, context, idempotencyKey, expectedPreviousEventId, null);
+  }
+
   /** A request without an expected tail (every request but a Mission-level one, spec-kitty-events#402). */
   public WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey) {
-    this(missionId, kind, units, context, idempotencyKey, null);
+    this(missionId, kind, units, context, idempotencyKey, null, null);
   }
 
   /** A request without an idempotency key. */
@@ -35,7 +42,12 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
 
   /** The same request under the client's idempotency key (null: none). */
   public WriteRequest withIdempotencyKey(String key) {
-    return new WriteRequest(missionId, kind, units, context, key, expectedPreviousEventId);
+    return new WriteRequest(missionId, kind, units, context, key, expectedPreviousEventId, sentAt);
+  }
+
+  /** The same request with the client's {@code Sent-At}. */
+  public WriteRequest withSentAt(String sent) {
+    return new WriteRequest(missionId, kind, units, context, idempotencyKey, expectedPreviousEventId, sent);
   }
 
   public enum Kind {

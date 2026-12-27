@@ -48,6 +48,7 @@ public final class Lines {
     Map<String, Object> stored = new LinkedHashMap<>();
     stored.put("event_id", eventId);
     if (key != null) stored.put("idempotency_key", key);
+    stored.put("sent_at", "2026-12-26T10:00:01+00:00");
     stored.put("row", row);
     return decode(new String(WireValues.jcs(stored), StandardCharsets.UTF_8));
   }

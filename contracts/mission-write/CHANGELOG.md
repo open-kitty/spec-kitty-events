@@ -5,6 +5,30 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### `Sent-At`: the client's send time, stored as `sent_at` (#436 WP04, Q-5)
+
+**Breaking for every client.** Every write route (`work-package-transitions`, its `batch`,
+`inner-state-annotations`, `operational-facts`, `mission-rows`; not `status-log-repairs`) requires a `Sent-At`
+header (`parameters/SentAt.yaml`): the time the client says it sent the write, an `Instant` (RFC 3339, UTC as
+`+00:00`, the form and pattern of `at`). A missing value, or one not of the form, is `400 REQUEST_MALFORMED`
+and nothing is written.
+
+- **One send time per request, not per row.** The service stores it as the `sent_at` of every line the write
+  appends: `StoredWorkPackageRow` and `StoredMissionRow` are `{event_id, idempotency_key?, sent_at, row}`,
+  closed, `sent_at` required. A stored line without `sent_at`, or with one not of the form, is unparseable (F0).
+- **Served as sent, never judged.** The service never compares it with its own clock or with `at`, and no
+  projection uses it. Beside `at` (when the fact occurred) and `event_id` (the order the service received the
+  rows in), it answers "when was this write sent, allegedly?".
+- **No part of a retry's equivalence.** Under an `Idempotency-Key`, the lines a retry finds stored keep the first
+  attempt's `sent_at`; the lines appended to complete a prefix carry the retry's own. A retry with a fresh
+  `Sent-At` is still recognised.
+- **`recorded_at` is removed** from the payloads of `DecisionPointOpened`, `DecisionPointResolved`,
+  `DecisionPointDeferred`, `DecisionPointCanceled` and `FollowUpRecorded` (both variants): the writer's record
+  time is the request's `Sent-At`. A row that still sends `recorded_at` is refused, as any unknown member of a
+  closed payload. `created_at` on the rows that carry it is unchanged.
+- A generated client takes `Sent-At` as a required argument of each write operation (`sent_at` in the Python
+  client).
+
 ### Typed Mission-level rows, one envelope (#436, #432)
 
 **Breaking.** `POST .../mission-rows` takes typed, closed Mission-level rows (FR-004 to FR-007, FR-033,
@@ -26,7 +50,7 @@ FR-045, FR-047):
   of `SignificanceEvaluated` and `DecisionTimeoutExpired`, each item of `DecisionPointResolved`'s
   `actual_participants`, and the Retrospective rows' `policy_source`. Everything else is closed:
   `DecisionTimeoutExpired`'s `raci_snapshot` is the typed `ResolvedRaciSnapshot`.
-- **The stored form is `StoredMissionRow`**, `{event_id, idempotency_key?, row}`, closed, `row` the request's row
+- **The stored form is `StoredMissionRow`**, `{event_id, idempotency_key?, sent_at, row}`, closed, `row` the request's row
   unchanged; the Mission ledger holds it as one JCS line (RFC 8785), as the work-package ledger does.
 - **Retries** on the mission-rows route follow FR-037 as the work-package routes do: a strict prefix under the key
   is completed, not refused.
@@ -40,7 +64,7 @@ FR-045, FR-047):
   except the named open objects (`x-open: writer-vocabulary`): `policy_metadata`, `evidence`, `review_result` and
   `review`. `EventRow`, `TransitionUnit`, `AnnotationRequest`, `OperationalFactRequest`, `OperationalFactType` and
   `_shared`'s `WpWindow*` are removed.
-- **The stored form is `StoredWorkPackageRow`**, `{event_id, idempotency_key?, row}`, closed, `row` the request's
+- **The stored form is `StoredWorkPackageRow`**, `{event_id, idempotency_key?, sent_at, row}`, closed, `row` the request's
   row unchanged; the ledger holds it as one JCS line (RFC 8785).
 - **`POST .../work-package-transitions` takes `TransitionUnitRequest`** `{transition, annotation?}`: a claim is
   recorded only by the annotation, written after the transition with its `mission_id`, `wp_id`, `at` and `actor`;

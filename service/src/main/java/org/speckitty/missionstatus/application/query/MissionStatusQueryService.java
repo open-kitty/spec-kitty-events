@@ -172,7 +172,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     FoldedLedger history = historyFold(missionId);
     Set<String> wanted = wpId != null ? Set.of(wpId) : Set.copyOf(request.filter());
     return HistoryPage.of(history.items(), item -> wanted.isEmpty() || wanted.contains((String) item.row().get("wp_id")), false,
-        request.after(), request.limit(), history.lastSeq(), history.anomalies());
+        request.after(), request.limit(), history.anomalies(), anomaly -> wanted.isEmpty() || anomaly.wpId() == null || wanted.contains(anomaly.wpId()));
   }
 
   /**
@@ -192,7 +192,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     return switch (folded) {
       case LedgerFold.Read read -> read.ledger();
       // the ledger changed since the overview was read: it is refused as the overview now refuses it
-      case LedgerFold.Unparseable unparseable -> throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, (int) Math.min(unparseable.seq(), Integer.MAX_VALUE));
+      case LedgerFold.Unparseable unparseable -> throw refuse(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, (int) Math.min(unparseable.firstLine(), Integer.MAX_VALUE));
     };
   }
 
@@ -216,7 +216,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     LedgerFold.MissionLedger ledger = reading.ledger();
     Set<String> wanted = Set.copyOf(request.filter());
     return HistoryPage.of(ledger.items(), item -> wanted.isEmpty() || wanted.contains((String) item.row().get("event_type")),
-        request.descending(), request.after(), request.limit(), ledger.lastSeq(), ledger.anomalies());
+        request.descending(), request.after(), request.limit(), ledger.anomalies(), anomaly -> true);
   }
 
   /** The reading of the Mission's own ledger the overview was derived from: the cache holds it under the Mission's stamp. */
@@ -465,7 +465,8 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     }
     boolean ownRead = reading.state() == MissionLedgerState.READ;
     return new MissionOverview(resolved.missionId(), stamped.entry().ledger(), stamped.entry().fold(), stamped.entry().cursor(), reading.state(),
-        ownRead ? reading.ledger().position() : null, ownRead ? reading.ledger().conflicts() : null);
+        ownRead ? reading.ledger().position() : null, ownRead ? reading.ledger().conflicts() : null, stamped.entry().unparseableLines(),
+        reading.unparseableLines());
   }
 
   /** The overview's entry for the status log, and the stamp it was read under (null when the stamp could not be taken). */
@@ -491,15 +492,15 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       lines = source.readMissionLedger(resolved.ref()).lines();
     } catch (SourceFault fault) {
       note(DiagnosticCode.LEDGER_UNREADABLE, resolved.mid8());
-      return new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNREADABLE, null, false);
+      return new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNREADABLE, null, false, null);
     }
     return switch (LedgerFold.mission(lines.stream().map(LedgerLine::line).toList(), resolved.missionId().value())) {
-      case LedgerFold.OtherMission other -> kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, null, true));
+      case LedgerFold.OtherMission other -> kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, null, true, null));
       case LedgerFold.Unparseable unparseable -> {
         note(DiagnosticCode.LEDGER_UNPARSEABLE, resolved.mid8());
-        yield kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNPARSEABLE, null, false));
+        yield kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.UNPARSEABLE, null, false, unparseable.count()));
       }
-      case LedgerFold.MissionRead read -> kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, read.ledger(), false));
+      case LedgerFold.MissionRead read -> kept(resolved, stamp, new ProjectionCache.MissionLedgerReading(MissionLedgerState.READ, read.ledger(), false, null));
     };
   }
 
@@ -555,7 +556,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
       // (PATH_REFUSED, left out by the listing)
       if (fault.kind() == SourceFault.Kind.LEDGER_UNREADABLE) {
         note(DiagnosticCode.LEDGER_UNREADABLE, mid8);
-        return new Stamped(null, new ProjectionCache.Entry(LedgerState.UNREADABLE, null, null));
+        return new Stamped(null, new ProjectionCache.Entry(LedgerState.UNREADABLE, null, null, null));
       }
       throw fault;
     }
@@ -563,11 +564,11 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     // that persists under an unchanged stamp was reported above
     return switch (cache.fold(read.lines())) {
       case LedgerFold.Read folded ->
-          new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, folded.ledger().withoutItems(), ProjectionCache.cursorOf(read.lines()))));
+          new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.READ, folded.ledger().withoutItems(), ProjectionCache.cursorOf(read.lines()), null)));
       case LedgerFold.Unparseable unparseable -> {
         // the Mission is listed by its identity and says why nothing of its ledger is served; the listing stays whole (F0)
-        diagnostics.accept(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, (int) Math.min(unparseable.seq(), Integer.MAX_VALUE)));
-        yield new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.UNPARSEABLE, null, null)));
+        diagnostics.accept(new Diagnostic(DiagnosticCode.LEDGER_UNPARSEABLE, mid8, (int) Math.min(unparseable.firstLine(), Integer.MAX_VALUE)));
+        yield new Stamped(stamp, cache.put(ref, stamp, new ProjectionCache.Entry(LedgerState.UNPARSEABLE, null, null, unparseable.count())));
       }
     };
   }

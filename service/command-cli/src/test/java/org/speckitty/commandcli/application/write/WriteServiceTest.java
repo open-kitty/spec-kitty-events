@@ -112,7 +112,7 @@ class WriteServiceTest {
   void aLedgerHoldingAnotherMissionsRowIsNotFound() {
     Map<String, Object> foreign = new LinkedHashMap<>(transition("WP01", null, "planned"));
     foreign.put("mission_id", "01J6XW9KQT7M0YB3N4R5CQZ2EY");
-    log.seed(new String(CODEC.encodeStored(Lines.id(1), null, foreign), StandardCharsets.UTF_8));
+    log.seed(new String(CODEC.encodeStored(Lines.id(1), null, "2026-12-26T10:00:01+00:00", foreign), StandardCharsets.UTF_8));
 
     assertThat(service.write(unit(null, annotation("WP01", "n"))))
         .isInstanceOfSatisfying(WriteOutcome.Refused.class, refused -> assertThat(refused.code()).isEqualTo(RefusalCode.MISSION_NOT_FOUND));
@@ -122,7 +122,7 @@ class WriteServiceTest {
   void aBatchRefusalNamesItsUnit() {
     WriteRequest batch = new WriteRequest(MISSION, WriteRequest.Kind.BATCH, List.of(
         new WriteRequest.UnitRequest("WP01", List.of(new WriteRequest.Row(transition("WP01", null, "planned")))),
-        new WriteRequest.UnitRequest("WP02", List.of(new WriteRequest.Row(transition("WP02", "planned", "claimed"))))), null);
+        new WriteRequest.UnitRequest("WP02", List.of(new WriteRequest.Row(transition("WP02", "planned", "claimed"))))), null).withSentAt("2026-12-26T10:00:01+00:00");
 
     assertThat(service.write(batch)).isInstanceOfSatisfying(WriteOutcome.Refused.class, refused -> assertThat(refused.unitIndex()).isOne());
   }
@@ -192,7 +192,7 @@ class WriteServiceTest {
     for (Map<String, Object> row : rows) typed.add(new WriteRequest.Row(row));
     String wp = (String) rows[0].get("wp_id");
     WriteRequest.Kind kind = "transition".equals(rows[0].get("kind")) ? WriteRequest.Kind.UNIT : WriteRequest.Kind.ANNOTATION;
-    return new WriteRequest(MISSION, kind, List.of(new WriteRequest.UnitRequest(wp, typed)), null, key);
+    return new WriteRequest(MISSION, kind, List.of(new WriteRequest.UnitRequest(wp, typed)), null, key).withSentAt("2026-12-26T10:00:01+00:00");
   }
 
   /** One in-memory ledger: its bytes, whether it exists, and an outcome or failure a test imposes on the lock. */

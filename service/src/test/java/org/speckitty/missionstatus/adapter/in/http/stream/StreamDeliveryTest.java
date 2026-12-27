@@ -40,7 +40,7 @@ class StreamDeliveryTest {
   }
 
   @Test
-  void ac3aOneAppendedRowIsExactlyOneRowEventCarryingTheStoredRowAsWrittenWithItsSeq() {
+  void ac3aOneAppendedRowIsExactlyOneRowEventCarryingTheStoredRowAsWritten() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       assertThat(client.status()).isEqualTo(200);
       assertThat(client.header("Content-Type")).startsWith("text/event-stream");
@@ -55,7 +55,8 @@ class StreamDeliveryTest {
       assertThat(event.raw()).startsWith("event: row\nid: " + event.id() + "\ndata: {");
       JsonNode data = JSON.readTree(event.data());
       assertThat(data.get("missionId").asString()).isEqualTo(Rows.ALPHA_ID);
-      assertThat(data.get("seq").asLong()).isEqualTo(3);
+      assertThat(data.has("seq")).as("no line position (Q-4)").isFalse();
+      assertThat(data.get("sent_at").asString()).as("the writer's send time, as sent (Q-5)").isEqualTo(Rows.SENT_AT);
       assertThat(data.get("event_id").asString()).isEqualTo(Rows.id(3));
       assertThat(data.has("idempotency_key")).as("absent when the stored row has none").isFalse();
       JsonNode stored = JSON.readTree(row).get("row");

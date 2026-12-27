@@ -1,4 +1,5 @@
 event_id: 01M5Z7A1B2C3D4E5F6G7H8J9KP
+sent_at: '2026-12-26T10:00:01+00:00'
 idempotency_key: follow-up:441
 row:
   event_type: FollowUpRecorded
@@ -12,4 +13,3 @@ row:
     pr_number: 441
     mission_slug: 041-reducer-unification
     recorded_by: claude
-    recorded_at: '2026-01-01T00:00:00+00:00'

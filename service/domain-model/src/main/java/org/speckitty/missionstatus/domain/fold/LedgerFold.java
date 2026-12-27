@@ -20,15 +20,15 @@ import org.speckitty.missionstatus.domain.wire.WireValues;
 /**
  * The one fold (FR-010): F0 to F14 over a ledger's terminated lines, serving the write service's continuity and every read projection. It
  * is pure (no clock, no I/O, no framework) and no rule of it depends on line position: the result is the same for every order of the same
- * lines (FR-010, SC-011), except the {@code seq} each item and anomaly carries, which is the line's own.
+ * lines (FR-010, SC-011), exactly.
  *
  * <ul>
- *   <li>F0: each line is read by {@link LineDecoder}; the first unparseable line, in file order, makes the ledger
- *       {@link Unparseable} (a result: no exception leaves here for a ledger's content).
+ *   <li>F0: each line is read by {@link LineDecoder}; an unparseable line makes the ledger {@link Unparseable}, which counts them (a
+ *       result: no exception leaves here for a ledger's content).
  *   <li>F1: rows fold in ascending {@code event_id} (the record order, FR-020); {@code at} is occurrence time and orders nothing (FR-026).
  *   <li>F2 (FR-016): lines that share an {@code event_id} and are JCS-equal (FR-025) are one row and fold once; lines that share one and
- *       are not are a conflicting identity: none of them folds, {@code duplicate_event_id_disagrees} names the {@code event_id} and every
- *       {@code seq}, and each work package they name carries the {@code event_id} in its {@code conflicts}. No rule chooses by {@code seq}.
+ *       are not are a conflicting identity: none of them folds, {@code duplicate_event_id_disagrees} names the {@code event_id}, and
+ *       each work package they name carries it in its {@code conflicts}. No rule chooses by line position.
  *   <li>F3: a transition applies when its {@code from_lane} is the state held ({@code null}: none); otherwise {@code discontinuous}, with
  *       the state held.
  *   <li>F4 to F6: an applied transition sets {@code state}, {@code definition} and {@link LastTransition}; {@code forceCount} counts the
@@ -60,17 +60,20 @@ public final class LedgerFold {
   /** A Mission's own ledger folded. */
   public record MissionRead(MissionLedger ledger) implements MissionResult {}
 
-  /** F0: the line at {@code seq} is unparseable for this ledger; the reason names no value of it. */
-  public record Unparseable(long seq, String reason) implements Result, MissionResult {}
+  /**
+   * F0: the ledger holds {@code count} unparseable lines; {@code firstLine} is the line number of the first, for the operator's log only
+   * (no contract member names a line position, Q-4), and the reason names no value of it.
+   */
+  public record Unparseable(long firstLine, long count, String reason) implements Result, MissionResult {}
 
-  /** The Mission's own ledger holds a stored row naming another Mission (its identity, spec-kitty-events#402): the line at {@code seq}. */
-  public record OtherMission(long seq) implements MissionResult {}
+  /** The Mission's own ledger holds a stored row naming another Mission (its identity, spec-kitty-events#402). */
+  public record OtherMission() implements MissionResult {}
 
   /**
    * A Mission's own ledger folded: its history items in record order, the position its last moving row records (null: none, F2 applied:
    * a conflicting identity moves nothing), the conflicting {@code event_id}s (FR-016, the marker of the position) and the anomalies.
    */
-  public record MissionLedger(List<HistoryItem> items, MissionPosition position, List<String> conflicts, List<FoldAnomaly> anomalies, long lastSeq) {
+  public record MissionLedger(List<HistoryItem> items, MissionPosition position, List<String> conflicts, List<FoldAnomaly> anomalies) {
     public MissionLedger {
       items = List.copyOf(items);
       conflicts = List.copyOf(conflicts);
@@ -86,22 +89,27 @@ public final class LedgerFold {
   private LedgerFold() {}
 
   /**
-   * Folds a Mission's work-package ledger. {@code lines} are its terminated lines in file order, blank ones included, so the line at index
-   * {@code i} has {@code seq} {@code i + 1}; an unterminated last line is not yet written and is never among them.
+   * Folds a Mission's work-package ledger. {@code lines} are its terminated lines in file order, blank ones included (the line at index
+   * {@code i} is line {@code i + 1}, for the operator's log); an unterminated last line is not yet written and is never among them.
    */
   public static Result workPackages(List<StoredLine> lines) {
     List<HistoryItem> items = new ArrayList<>();
+    Unparseable unparseable = null;
     for (int index = 0; index < lines.size(); index++) {
       switch (LineDecoder.workPackage(lines.get(index))) {
         case StoredLine.Blank ignored -> { }
-        case StoredLine.Unparseable unparseable -> {
-          return new Unparseable(index + 1L, unparseable.reason());
-        }
-        case StoredLine.Stored stored -> items.add(new HistoryItem(index + 1L, stored));
+        case StoredLine.Unparseable bad -> unparseable = counted(unparseable, index + 1L, bad.reason());
+        case StoredLine.Stored stored -> items.add(new HistoryItem(stored));
       }
     }
+    if (unparseable != null) return unparseable;
     items.sort(HistoryItem::compare);
-    return new Read(new WorkPackageFolder(items, lines.size()).fold());
+    return new Read(new WorkPackageFolder(items).fold());
+  }
+
+  /** One more unparseable line: the count grows, the first line and its reason stay. */
+  private static Unparseable counted(Unparseable before, long line, String reason) {
+    return before == null ? new Unparseable(line, 1, reason) : new Unparseable(before.firstLine(), before.count() + 1, before.reason());
   }
 
   /**
@@ -110,37 +118,38 @@ public final class LedgerFold {
    * ledger, and the position the last moving row records in record order ({@link MissionPosition}).
    */
   public static MissionResult mission(List<StoredLine> lines, String missionId) {
-    for (int index = 0; index < lines.size(); index++) {
-      if (lines.get(index) instanceof StoredLine.Stored stored && stored.row().get("mission_id") instanceof String named
-          && !named.equals(missionId)) {
-        return new OtherMission(index + 1L);
+    for (StoredLine line : lines) {
+      if (line instanceof StoredLine.Stored stored && stored.row().get("mission_id") instanceof String named && !named.equals(missionId)) {
+        return new OtherMission();
       }
     }
     List<HistoryItem> items = new ArrayList<>();
+    Unparseable unparseable = null;
     for (int index = 0; index < lines.size(); index++) {
       switch (LineDecoder.mission(lines.get(index))) {
         case StoredLine.Blank ignored -> { }
-        case StoredLine.Unparseable unparseable -> {
-          return new Unparseable(index + 1L, unparseable.reason());
-        }
-        case StoredLine.Stored stored -> items.add(new HistoryItem(index + 1L, stored));
+        case StoredLine.Unparseable bad -> unparseable = counted(unparseable, index + 1L, bad.reason());
+        case StoredLine.Stored stored -> items.add(new HistoryItem(stored));
       }
     }
+    if (unparseable != null) return unparseable;
     items.sort(HistoryItem::compare);
     MissionPosition position = null;
+    List<HistoryItem> records = new ArrayList<>();
     List<String> conflicts = new ArrayList<>();
     List<FoldAnomaly> anomalies = new ArrayList<>();
     for (List<HistoryItem> group : groups(items)) {
       HistoryItem first = group.getFirst();
       if (!jcsEqual(group)) {
         conflicts.add(first.eventId());
-        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.DUPLICATE_EVENT_ID_DISAGREES, first.eventId(), seqs(group), null, null, null, null));
+        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.DUPLICATE_EVENT_ID_DISAGREES, first.eventId(), null, null, null, null));
         continue;
       }
+      records.add(first);
       MissionPosition moved = MissionPosition.of(first.eventId(), first.row()).orElse(null);
       if (moved != null) position = moved;
     }
-    return new MissionRead(new MissionLedger(items, position, conflicts, anomalies, lines.size()));
+    return new MissionRead(new MissionLedger(records, position, conflicts, anomalies));
   }
 
   /** The runs of items sharing an {@code event_id}, in record order; {@code items} are in record order already. */
@@ -156,10 +165,6 @@ public final class LedgerFold {
   private static boolean jcsEqual(List<HistoryItem> group) {
     byte[] first = group.getFirst().stored().canonical();
     return group.stream().allMatch(item -> Arrays.equals(first, item.stored().canonical()));
-  }
-
-  private static List<Long> seqs(List<HistoryItem> group) {
-    return group.stream().map(HistoryItem::seq).toList();
   }
 
   private static String text(Object value) {
@@ -196,32 +201,33 @@ public final class LedgerFold {
   /** One pass over a work-package ledger's items in record order (F10). */
   private static final class WorkPackageFolder {
     private final List<HistoryItem> items;
-    private final long lastSeq;
+    private final List<HistoryItem> records = new ArrayList<>();
     private final Map<String, Builder> builders = new TreeMap<>(CodePoints::compare);
     private final List<FoldAnomaly> anomalies = new ArrayList<>();
     private final Set<String> transitionIds = new HashSet<>();
     private final Set<String> conflicts = new LinkedHashSet<>();
     private LastTransition lastApplied;
 
-    WorkPackageFolder(List<HistoryItem> items, long lastSeq) {
+    WorkPackageFolder(List<HistoryItem> items) {
       this.items = items;
-      this.lastSeq = lastSeq;
     }
 
     FoldedLedger fold() {
       for (HistoryItem item : items) builder((String) item.row().get("wp_id"));
       for (List<HistoryItem> group : groups(items)) {
         if (jcsEqual(group)) {
+          records.add(group.getFirst());
           one(group);
         } else {
           conflict(group);
         }
       }
-      Map<Long, String> wpOfSeq = new HashMap<>();
-      items.forEach(item -> wpOfSeq.put(item.seq(), (String) item.row().get("wp_id")));
+      // an anomaly counts once for each work package its lines name (a conflicting identity may name several)
+      Map<String, Set<String>> wpsOfId = new HashMap<>();
+      items.forEach(item -> wpsOfId.computeIfAbsent(item.eventId(), id -> new TreeSet<>()).add((String) item.row().get("wp_id")));
       Map<String, Integer> anomalyCounts = new HashMap<>();
       for (FoldAnomaly anomaly : anomalies) {
-        anomaly.seqs().stream().map(wpOfSeq::get).distinct().forEach(wpId -> anomalyCounts.merge(wpId, 1, Integer::sum));
+        wpsOfId.get(anomaly.eventId()).forEach(wpId -> anomalyCounts.merge(wpId, 1, Integer::sum));
       }
       List<WorkPackageProjection> projections = new ArrayList<>();
       Map<String, Integer> stateCounts = new TreeMap<>(CodePoints::compare);
@@ -230,7 +236,7 @@ public final class LedgerFold {
             wp.subtasks, wp.review, wp.factCount, anomalyCounts.getOrDefault(wp.wpId, 0), List.copyOf(wp.conflicts)));
         if (wp.state != null) stateCounts.merge(wp.state, 1, Integer::sum);
       }
-      return new FoldedLedger(items, projections, anomalies, stateCounts, transitionIds.size(), lastApplied, lastSeq, List.copyOf(conflicts));
+      return new FoldedLedger(records, projections, anomalies, stateCounts, transitionIds.size(), lastApplied, List.copyOf(conflicts));
     }
 
     private Builder builder(String wpId) {
@@ -247,9 +253,9 @@ public final class LedgerFold {
         kinds.add((String) item.row().get("kind"));
       }
       String wpId = wps.size() == 1 ? wps.iterator().next() : null;
-      anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.DUPLICATE_EVENT_ID_DISAGREES, eventId, seqs(group), wpId, null, null, null));
+      anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.DUPLICATE_EVENT_ID_DISAGREES, eventId, wpId, null, null, null));
       if (kinds.contains(TRANSITION) && kinds.contains("operational_fact")) {
-        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.EVENT_ID_SHARED_WITH_LANE_ROW, eventId, seqs(group), wpId, null, null, null));
+        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.EVENT_ID_SHARED_WITH_LANE_ROW, eventId, wpId, null, null, null));
       }
       if (kinds.contains(TRANSITION)) transitionIds.add(eventId);
       conflicts.add(eventId);
@@ -273,18 +279,18 @@ public final class LedgerFold {
       transitionIds.add(first.eventId());
       wp.transitions.add(first.eventId());
       if (!Objects.equals(wp.state, row.get("from_lane"))) {
-        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.DISCONTINUOUS, first.eventId(), seqs(group), wp.wpId, wp.state, null, null));
+        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.DISCONTINUOUS, first.eventId(), wp.wpId, wp.state, null, null));
         return;
       }
       wp.state = (String) row.get("to_lane");
       wp.definition = object(row.get("definition"));
       boolean force = Boolean.TRUE.equals(row.get("force"));
-      wp.last = new LastTransition(wp.wpId, first.eventId(), first.seq(), text(row.get("at")), row.get("actor"), force,
+      wp.last = new LastTransition(wp.wpId, first.eventId(), text(row.get("at")), row.get("actor"), force,
           text(row.get("reason")), text(row.get("reason_source")), text(row.get("review_ref")), text(row.get("execution_mode")),
           object(row.get("authority")), wp.definition);
       if (force) wp.forceCount++;
       Map<String, Object> reviewResult = object(row.get("review_result"));
-      if (reviewResult != null) wp.reviewResult = new RecordedReviewResult(reviewResult, first.eventId(), first.seq(), text(row.get("at")));
+      if (reviewResult != null) wp.reviewResult = new RecordedReviewResult(reviewResult, first.eventId(), text(row.get("at")));
       lastApplied = wp.last;
     }
 
@@ -303,21 +309,21 @@ public final class LedgerFold {
       Map<String, Object> payload = object(first.row().get("payload"));
       String factType = (String) payload.get("fact_type");
       if (!KNOWN_FACT_TYPES.contains(factType)) {
-        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.FACT_TYPE_UNKNOWN, eventId, seqs(group), wp.wpId, null, "payload.fact_type", factType));
+        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.FACT_TYPE_UNKNOWN, eventId, wp.wpId, null, "payload.fact_type", factType));
       } else {
         closedValues(factType, payload).forEach((path, value) ->
-            anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.VALUE_UNKNOWN, eventId, seqs(group), wp.wpId, null, path, value)));
+            anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.VALUE_UNKNOWN, eventId, wp.wpId, null, path, value)));
       }
       String laneEventId = text(payload.get("lane_event_id"));
       if (laneEventId != null && !wp.transitions.contains(laneEventId)) {
-        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.LANE_EVENT_ID_UNKNOWN, eventId, seqs(group), wp.wpId, null, null, null));
+        anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.LANE_EVENT_ID_UNKNOWN, eventId, wp.wpId, null, null, null));
       }
       if (PROGRESSION.equals(factType)) {
         if ("taken".equals(payload.get("result")) && laneEventId == null) {
-          anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.TAKEN_WITHOUT_LANE_EVENT_ID, eventId, seqs(group), wp.wpId, null, null, null));
+          anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.TAKEN_WITHOUT_LANE_EVENT_ID, eventId, wp.wpId, null, null, null));
         }
         if ("refused".equals(payload.get("result")) && laneEventId != null) {
-          anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.REFUSED_WITH_LANE_EVENT_ID, eventId, seqs(group), wp.wpId, null, null, null));
+          anomalies.add(new FoldAnomaly(FoldAnomaly.Reason.REFUSED_WITH_LANE_EVENT_ID, eventId, wp.wpId, null, null, null));
         }
       }
     }

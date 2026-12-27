@@ -5,10 +5,11 @@ stateCounts: null
 wpTotal: null
 transitionCount: null
 lastTransition: null
-lastSeq: null
 streamCursor: null
 conflicts: null
 workPackages: null
 missionLedger: read
 missionPosition: null
 missionPositionConflicts: []
+unparseableLines: 3
+missionLedgerUnparseableLines: null

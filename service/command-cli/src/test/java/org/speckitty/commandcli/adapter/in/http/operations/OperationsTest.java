@@ -59,7 +59,8 @@ class OperationsTest {
   }
 
   private RawClient.Reply post(String path, String body) {
-    return server.request("POST " + path + " HTTP/1.1", body, server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
+    return server.request("POST " + path + " HTTP/1.1", body, server.host(), server.bearer(), "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json",
+        "Sent-At: 2026-12-26T10:00:01+00:00");
   }
 
   @Test
@@ -273,7 +274,7 @@ class OperationsTest {
         new WriteBodies(), JSON);
 
     ResponseEntity<byte[]> response = controller.recordWorkPackageTransition(
-        MISSION, null, WriteRig.sent(WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY"))).getBytes());
+        MISSION, null, "2026-12-26T10:00:01+00:00", WriteRig.sent(WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY"))).getBytes());
 
     assertThat(response.getStatusCode().value()).isEqualTo(503);
     assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
@@ -287,7 +288,7 @@ class OperationsTest {
         new WriteBodies(), JSON);
 
     ResponseEntity<byte[]> response = controller.recordWorkPackageTransition(
-        MISSION, null, WriteRig.sent(WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY"))).getBytes());
+        MISSION, null, "2026-12-26T10:00:01+00:00", WriteRig.sent(WriteRig.unit(WriteRig.claimRow("01J6XW9KQT7M0YB3N4R5CQZ2EY"))).getBytes());
 
     assertThat(response.getStatusCode().value()).isEqualTo(500);
     assertThat(JSON.readTree(response.getBody()).get("code").asString()).isEqualTo("SERVICE_FAULT");

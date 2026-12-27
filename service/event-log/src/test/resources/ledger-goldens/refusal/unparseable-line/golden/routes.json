@@ -4,17 +4,18 @@
     "body" : {
       "items" : [ {
         "conflicts" : null,
-        "lastSeq" : null,
         "lastTransition" : null,
         "ledger" : "unparseable",
         "mid8" : "01K00000",
         "missionId" : "01K00000000000000000000011",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : null,
         "missionPositionConflicts" : [ ],
         "stateCounts" : null,
         "streamCursor" : null,
         "transitionCount" : null,
+        "unparseableLines" : 2,
         "workPackages" : null,
         "wpTotal" : null
       } ],
@@ -29,17 +30,18 @@
     "status" : 200,
     "body" : {
       "conflicts" : null,
-      "lastSeq" : null,
       "lastTransition" : null,
       "ledger" : "unparseable",
       "mid8" : "01K00000",
       "missionId" : "01K00000000000000000000011",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : null,
       "missionPositionConflicts" : [ ],
       "stateCounts" : null,
       "streamCursor" : null,
       "transitionCount" : null,
+      "unparseableLines" : 2,
       "workPackages" : null,
       "wpTotal" : null
     }
@@ -57,7 +59,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 0,
       "missionId" : "01K00000000000000000000011",
       "next" : null,
       "rows" : [ ]

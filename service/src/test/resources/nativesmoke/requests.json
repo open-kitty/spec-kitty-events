@@ -72,7 +72,7 @@
         {
           "id": "stream-out-of-range",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=4176:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=4442:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 409,
           "expectedProblemCode": "out_of_range",
           "expectedContentType": "application/problem+json",
@@ -83,7 +83,7 @@
         {
           "id": "stream-content-mismatch",
           "method": "GET",
-          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=451:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path": "/api/v1/events?missionId=01J01000000000000000000001&streamCursor=489:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "expectedStatus": 409,
           "expectedProblemCode": "content_mismatch",
           "expectedContentType": "application/problem+json",
@@ -186,8 +186,8 @@
           },
           "stream": {
             "file": "kitty-events/01K00000000000000000000010/status.events.jsonl",
-            "append": "{\"event_id\":\"01K00000000000000000000020\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-09-01T10:20:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/fixture/mission-type/\",\"lifecycle_id\":\"fixture-lanes\",\"revision\":\"sha256:0f1e\"},\"force\":false,\"from_lane\":\"claimed\",\"kind\":\"transition\",\"mission_id\":\"01K00000000000000000000010\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP02\"}}\n",
-            "expectedEventId": "5430:83615c818952876883fb1be0970259712521ddb9eb1697f61ce59548c4c01635"
+            "append": "{\"event_id\":\"01K00000000000000000000020\",\"row\":{\"actor\":\"claude\",\"at\":\"2026-09-01T10:20:00+00:00\",\"definition\":{\"definition_ref\":\"kitty-specs/fixture/mission-type/\",\"lifecycle_id\":\"fixture-lanes\",\"revision\":\"sha256:0f1e\"},\"force\":false,\"from_lane\":\"claimed\",\"kind\":\"transition\",\"mission_id\":\"01K00000000000000000000010\",\"to_lane\":\"in_progress\",\"wp_id\":\"WP02\"},\"sent_at\":\"2026-09-01T10:00:01+00:00\"}\n",
+            "expectedEventId": "5924:7b06c4a51ac0a43dd387825b78460bf78b061f41f496b911670172f2eec0ad25"
           }
         }
       ]

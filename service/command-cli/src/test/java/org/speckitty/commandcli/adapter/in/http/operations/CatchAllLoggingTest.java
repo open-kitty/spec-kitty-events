@@ -102,11 +102,11 @@ class CatchAllLoggingTest {
     WriteController controller = new WriteController(lifecycle(), writes, new WriteBodies(), JSON);
     try (LogCapture capture = new LogCapture(writeControllerLogger)) {
       ResponseEntity<byte[]> response = switch (kind) {
-        case UNIT -> controller.recordWorkPackageTransition(MISSION, null, bytes(writeBody("unit")));
-        case BATCH -> controller.recordWorkPackageTransitionBatch(MISSION, null, bytes(writeBody("batch")));
-        case ANNOTATION -> controller.recordInnerStateAnnotation(MISSION, null, bytes(writeBody("annotation")));
-        case FACT -> controller.recordOperationalFact(MISSION, null, bytes(writeBody("fact")));
-        case MISSION_ROWS -> controller.recordMissionRows(MISSION, null, bytes(writeBody("mission-rows")));
+        case UNIT -> controller.recordWorkPackageTransition(MISSION, null, "2026-12-26T10:00:01+00:00", bytes(writeBody("unit")));
+        case BATCH -> controller.recordWorkPackageTransitionBatch(MISSION, null, "2026-12-26T10:00:01+00:00", bytes(writeBody("batch")));
+        case ANNOTATION -> controller.recordInnerStateAnnotation(MISSION, null, "2026-12-26T10:00:01+00:00", bytes(writeBody("annotation")));
+        case FACT -> controller.recordOperationalFact(MISSION, null, "2026-12-26T10:00:01+00:00", bytes(writeBody("fact")));
+        case MISSION_ROWS -> controller.recordMissionRows(MISSION, null, "2026-12-26T10:00:01+00:00", bytes(writeBody("mission-rows")));
       };
 
       assertCoded500(response, FAULT);
@@ -134,7 +134,7 @@ class CatchAllLoggingTest {
     WriteController controller = new WriteController(lifecycle(), failingWriteService(failure), new WriteBodies(), JSON);
     try (LogCapture serviceCapture = new LogCapture(writeServiceLogger);
         LogCapture controllerCapture = new LogCapture(writeControllerLogger)) {
-      ResponseEntity<byte[]> response = controller.recordWorkPackageTransition(MISSION, null, bytes(writeBody("unit")));
+      ResponseEntity<byte[]> response = controller.recordWorkPackageTransition(MISSION, null, "2026-12-26T10:00:01+00:00", bytes(writeBody("unit")));
 
       assertCoded500(response, FAULT);
       assertSingleWarning(serviceCapture, "recordWorkPackageTransition", FAULT, failure);
@@ -173,7 +173,7 @@ class CatchAllLoggingTest {
     value.put("wp_id", "WP01");
     value.put("actor", markerText());
     WriteRequest.UnitRequest unit = new WriteRequest.UnitRequest("WP01", List.of(new WriteRequest.Row(value)));
-    return new WriteRequest(MISSION, kind, List.of(unit), markerContext());
+    return new WriteRequest(MISSION, kind, List.of(unit), markerContext()).withSentAt("2026-12-26T10:00:01+00:00");
   }
 
   private static WriteRequest.Context markerContext() {

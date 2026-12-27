@@ -187,12 +187,7 @@ public final class InMemoryMissionEventSource implements MissionEventSource {
     count("ledgerEnd");
     State state = resolve(ref, Op.STAMP);
     int end = terminatedLength(state.ledger);
-    long lines = 0;
-    byte[] bytes = state.ledger == null ? new byte[0] : state.ledger;
-    for (int i = 0; i < end; i++) {
-      if (bytes[i] == '\n') lines++;
-    }
-    return new LedgerEnd(end, digestOfLastLine(state.ledger, end), stamp(state), lines);
+    return new LedgerEnd(end, digestOfLastLine(state.ledger, end), stamp(state));
   }
 
   @Override

@@ -59,7 +59,6 @@ class TornTailConcurrencyHttpTest {
       cursor.put("invariant", alpha.streamCursor().invariant());
       cursor.put("offset", alpha.streamCursor().offset());
       item.set("streamCursor", cursor);
-      item.put("lastSeq", alpha.ledgerFold().lastSeq());
       tuples.add(tuple(item));
     }
     return tuples;

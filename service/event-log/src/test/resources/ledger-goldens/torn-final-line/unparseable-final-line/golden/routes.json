@@ -4,7 +4,6 @@
     "body" : {
       "items" : [ {
         "conflicts" : [ ],
-        "lastSeq" : 3,
         "lastTransition" : {
           "actor" : "claude",
           "at" : "2026-09-01T10:03:00+00:00",
@@ -19,13 +18,13 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 3,
           "wpId" : "WP02"
         },
         "ledger" : "read",
         "mid8" : "01J26000",
         "missionId" : "01J2600000000000000000000T",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : null,
         "missionPositionConflicts" : [ ],
         "stateCounts" : {
@@ -33,10 +32,11 @@
           "in_progress" : 1
         },
         "streamCursor" : {
-          "invariant" : "a3f11501285185385c6182a233d4244699fc8b312369b554079e4f5c54e9e637",
-          "offset" : 1362
+          "invariant" : "6fe424453fce4d10bdfb7deb67fe690747b5f7a57b13a7bde35a1b122a315baf",
+          "offset" : 1476
         },
         "transitionCount" : 3,
+        "unparseableLines" : null,
         "workPackages" : null,
         "wpTotal" : 2
       } ],
@@ -51,7 +51,6 @@
     "status" : 200,
     "body" : {
       "conflicts" : [ ],
-      "lastSeq" : 3,
       "lastTransition" : {
         "actor" : "claude",
         "at" : "2026-09-01T10:03:00+00:00",
@@ -66,13 +65,13 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 3,
         "wpId" : "WP02"
       },
       "ledger" : "read",
       "mid8" : "01J26000",
       "missionId" : "01J2600000000000000000000T",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : null,
       "missionPositionConflicts" : [ ],
       "stateCounts" : {
@@ -80,10 +79,11 @@
         "in_progress" : 1
       },
       "streamCursor" : {
-        "invariant" : "a3f11501285185385c6182a233d4244699fc8b312369b554079e4f5c54e9e637",
-        "offset" : 1362
+        "invariant" : "6fe424453fce4d10bdfb7deb67fe690747b5f7a57b13a7bde35a1b122a315baf",
+        "offset" : 1476
       },
       "transitionCount" : 3,
+      "unparseableLines" : null,
       "workPackages" : [ {
         "anomalyCount" : 0,
         "conflicts" : [ ],
@@ -103,7 +103,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 2,
           "wpId" : "WP01"
         },
         "review" : null,
@@ -142,7 +141,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 3,
           "wpId" : "WP02"
         },
         "review" : null,
@@ -170,7 +168,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 3,
       "missionId" : "01J2600000000000000000000T",
       "next" : null,
       "rows" : [ {
@@ -195,7 +192,7 @@
           "to_lane" : "claimed",
           "wp_id" : "WP01"
         },
-        "seq" : 1
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003GJ",
         "row" : {
@@ -218,7 +215,7 @@
           "to_lane" : "in_progress",
           "wp_id" : "WP01"
         },
-        "seq" : 2
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003GK",
         "row" : {
@@ -241,7 +238,7 @@
           "to_lane" : "claimed",
           "wp_id" : "WP02"
         },
-        "seq" : 3
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -249,7 +246,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 0,
       "missionId" : "01J2600000000000000000000T",
       "next" : null,
       "rows" : [ ]
@@ -276,7 +272,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 2,
         "wpId" : "WP01"
       },
       "review" : null,
@@ -319,7 +314,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 3,
         "wpId" : "WP02"
       },
       "review" : null,

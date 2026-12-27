@@ -91,8 +91,8 @@ class LedgerGoldenTest {
 
   /**
    * T076 / SC-011: a conflicting identity is the same under permutation. The two Missions of {@code fold/duplicates-conflict} hold the same
-   * lines in different orders: their overviews and work-package states are equal, the Mission id and every {@code seq} (a line position)
-   * aside, and both carry the conflict.
+   * lines in different orders: their overviews and work-package states are equal (FR-010, exactly: no member names a line position, Q-4),
+   * the Mission's own id and its stream cursor aside, and both carry the conflict.
    */
   @Test
   void aConflictingIdentityGivesTheSameProjectionsUnderPermutation() throws IOException {
@@ -126,8 +126,8 @@ class LedgerGoldenTest {
       for (String route : List.of("/work-packages/history?", "/history?", "/history?order=desc&")) {
         String base = "/missions/" + missionId + route;
         List<String> whole = positions(body(server, base + "limit=500"));
-        assertThat(whole).as(route).hasSizeGreaterThan(3);
-        assertThat(new TreeSet<>(whole)).as(route + ": every line once").hasSize(whole.size());
+        assertThat(whole).as(route + ": a run of duplicates is one record").hasSize(3);
+        assertThat(new TreeSet<>(whole)).as(route + ": every record once").hasSize(whole.size());
         for (int limit = 1; limit <= whole.size(); limit++) {
           List<String> paged = new ArrayList<>();
           String after = null;
@@ -166,13 +166,10 @@ class LedgerGoldenTest {
     JsonNode rows = body.path("rows");
     for (int index = 0; index < rows.size(); index++) {
       if (!violation.startsWith("/rows/" + index + "/row")) continue;
-      long seq = rows.get(index).get("seq").asLong();
+      String eventId = rows.get(index).get("event_id").asString();
       for (JsonNode anomaly : body.path("anomalies")) {
         String reason = anomaly.get("reason").asString();
-        if (!reason.equals("fact_type_unknown") && !reason.equals("value_unknown")) continue;
-        for (JsonNode each : anomaly.get("seqs")) {
-          if (each.asLong() == seq) return true;
-        }
+        if ((reason.equals("fact_type_unknown") || reason.equals("value_unknown")) && anomaly.get("eventId").asString().equals(eventId)) return true;
       }
     }
     return false;
@@ -184,19 +181,19 @@ class LedgerGoldenTest {
     return JSON.readTree(response.body());
   }
 
-  /** The (event_id, seq) of each item of a history page, in the order served. */
+  /** The event_id of each record of a history page, in the order served. */
   private static List<String> positions(JsonNode page) {
     List<String> positions = new ArrayList<>();
-    page.get("rows").forEach(item -> positions.add(item.get("event_id").asString() + "#" + item.get("seq").asLong()));
+    page.get("rows").forEach(item -> positions.add(item.get("event_id").asString()));
     return positions;
   }
 
-  /** The document with the Mission's own id, its mid8 and every {@code seq} (a line position) left out. */
+  /** The document with the Mission's own id, its mid8 and its stream cursor (a byte position of its own file) left out. */
   private static JsonNode positionFree(JsonNode node) {
     if (node instanceof ObjectNode object) {
       Map<String, JsonNode> kept = new TreeMap<>();
       for (Map.Entry<String, JsonNode> member : object.properties()) {
-        if (List.of("seq", "lastSeq", "missionId", "mid8", "streamCursor").contains(member.getKey())) continue;
+        if (List.of("missionId", "mid8", "streamCursor").contains(member.getKey())) continue;
         kept.put(member.getKey(), positionFree(member.getValue()));
       }
       ObjectNode copy = JSON.createObjectNode();

@@ -10,7 +10,7 @@ get:
     and no other event name is ever sent:
 
     - `row` -> RowEvent: a line was appended to the Mission's work-package ledger (a transition, an
-      annotation or an operational fact), served as the stored row with the Mission and the line's seq.
+      annotation or an operational fact), served as the stored row with the Mission.
     - `log-truncated` -> LogTruncatedEvent: the Mission's ledger shrank or changed; resynchronise.
     - `mission-dropped` -> MissionDroppedEvent: the stream no longer carries the Mission, and code says why.
 

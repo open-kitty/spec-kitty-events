@@ -186,6 +186,7 @@ class MissionContinuityTest {
     for (Map<String, Object> row : rows) {
       Map<String, Object> stored = new LinkedHashMap<>();
       stored.put("event_id", id(n++));
+      stored.put("sent_at", "2026-12-26T10:00:01+00:00");
       stored.put("row", row);
       lines.add(StoredLine.read(WireValues.jcs(stored)));
     }

@@ -7,10 +7,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * A work-package ledger folded (F1 to F14): every history item in record order ({@code event_id}, then {@code seq}), each work package's
+ * A work-package ledger folded (F1 to F14): every record in {@code event_id} order (JCS-equal duplicates once, conflicting identities none), each work package's
  * projection in code-point order of its id, every anomaly in record order, and the Mission aggregates (F14): {@code stateCounts} (by state
  * name as written, code-point order), {@code transitionCount} (distinct transition {@code event_id}s, applied or not), the applied
- * transition latest in record order, {@code lastSeq} (the number of terminated lines) and every conflicting {@code event_id} (FR-016).
+ * transition latest in record order and every conflicting {@code event_id} (FR-016).
  */
 public record FoldedLedger(
     List<HistoryItem> items,
@@ -19,7 +19,6 @@ public record FoldedLedger(
     Map<String, Integer> stateCounts,
     int transitionCount,
     LastTransition lastTransition,
-    long lastSeq,
     List<String> conflicts) {
 
   public FoldedLedger {
@@ -40,7 +39,7 @@ public record FoldedLedger(
    * from. History is served from a fold of a fresh read.
    */
   public FoldedLedger withoutItems() {
-    return new FoldedLedger(List.of(), workPackages, anomalies, stateCounts, transitionCount, lastTransition, lastSeq, conflicts);
+    return new FoldedLedger(List.of(), workPackages, anomalies, stateCounts, transitionCount, lastTransition, conflicts);
   }
 
   /** The number of work packages the ledger holds a line of. */

@@ -1,7 +1,7 @@
 name: order
 in: query
 required: false
-description: asc serves the record order (event_id, then seq); desc its reverse.
+description: asc serves the record order (event_id); desc its reverse.
 schema:
   type: string
   enum:

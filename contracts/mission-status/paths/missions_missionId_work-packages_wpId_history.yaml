@@ -2,11 +2,11 @@ get:
   operationId: getWorkPackageHistory
   summary: Page the history of one work package of a Mission.
   description: >-
-    Serves every terminated non-blank line of the Mission's work-package ledger that names the work
-    package, duplicates included, as a history item (the stored row as written plus its seq), in record
-    order (event_id, then seq), unredacted, with the anomalies the fold reports about the lines of the page
-    (FR-021). Pages continue from the opaque next cursor, which names the full position of the last item
-    served, so a page boundary inside lines that share an event_id loses none (SC-011). A work package
+    Serves every record of the Mission's work-package ledger (one per event_id) that names the work
+    package, JCS-equal duplicates once, as a history item (the stored row as written), in record
+    order (event_id), unredacted, with the anomalies the fold reports about the event_ids the page spans
+    (FR-021). Pages continue from the opaque next cursor, which names the event_id of the last record
+    served, so no record is served twice or skipped (SC-011). A work package
     the ledger holds no line of is a 404; a ledger that holds a line the one fold cannot read is refused
     with 409 ledger_unparseable. An unterminated last line is not yet written and is not served.
   tags:

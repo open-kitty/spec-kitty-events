@@ -33,7 +33,7 @@ class WriteProcessTest {
       RawClient.Reply reply = RawClient.request(port,
           "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
           "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
-          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
+          "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json", "Sent-At: 2026-12-26T10:00:01+00:00");
       assertThat(reply.status()).as(reply.text()).isEqualTo(201);
       assertThat(service.log()).doesNotContainIgnoringCase("restricted method");
       assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
@@ -101,7 +101,7 @@ class WriteProcessTest {
 
   /** A stored line (#436, FR-006) moving {@code wp} from no state to planned. */
   private static String genesis(String wp, String eventId) {
-    return "{\"event_id\":\"" + eventId + "\",\"row\":{\"actor\":\"java-jenny\",\"at\":\"2026-11-07T09:00:00+00:00\",\"definition\":"
+    return "{\"event_id\":\"" + eventId + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":{\"actor\":\"java-jenny\",\"at\":\"2026-11-07T09:00:00+00:00\",\"definition\":"
         + "{\"definition_ref\":\"kitty-specs/x/\",\"lifecycle_id\":\"research-inquiry\",\"revision\":\"1\"},\"force\":false,\"from_lane\":null,"
         + "\"kind\":\"transition\",\"mission_id\":\"" + MISSION + "\",\"to_lane\":\"planned\",\"wp_id\":\"" + wp + "\"}}\n";
   }
@@ -119,7 +119,7 @@ class WriteProcessTest {
     int port = endpoint.get("port").asInt();
     return RawClient.request(port, "POST /api/v1/missions/" + MISSION + "/work-package-transitions HTTP/1.1", body,
         "Host: 127.0.0.1:" + port, "Authorization: Bearer " + endpoint.get("token").asString(),
-        "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json");
+        "Spec-Kitty-Write-Protocol: 2", "Content-Type: application/json", "Sent-At: 2026-12-26T10:00:01+00:00");
   }
 
   /** The log's rows, after checking it ends on a row boundary and every row is one complete JSON object. */

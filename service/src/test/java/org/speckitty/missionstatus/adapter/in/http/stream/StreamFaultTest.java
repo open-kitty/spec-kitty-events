@@ -144,7 +144,7 @@ class StreamFaultTest {
   }
 
   @Test
-  void ac3kABlankLineIsNoRowAndTheStreamGoesOnCountingIt() {
+  void ac3kABlankLineIsNoRowAndTheStreamGoesOn() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
       rig.append("alpha", "\n");
       rig.tick();
@@ -154,7 +154,7 @@ class StreamFaultTest {
       rig.append("alpha", ROW);
       rig.tick();
       SseClient.Event event = ValidatedEvents.valid(client.nextEvent(BOUND));
-      assertThat(event.tree().get("seq").asLong()).as("the blank line is counted").isEqualTo(3);
+      assertThat(event.id()).as("the cursor after the row counts the blank line's bytes").isEqualTo(Cursors.text(A1 + "\n" + ROW, 3));
       assertThat(rig.diagnostics(DiagnosticCode.LEDGER_UNPARSEABLE)).isEmpty();
     }
   }

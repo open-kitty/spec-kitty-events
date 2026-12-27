@@ -260,6 +260,16 @@ public final class WriteBodies {
         : bad("The Idempotency-Key header must be 1 to 128 of the characters A-Z a-z 0-9 . _ : - (sent once).");
   }
 
+  /**
+   * The {@code Sent-At} header (Q-5): required on every write, the client's claim of when it sent the write, an {@code Instant} of the form
+   * {@code at} has. It is stored as sent and compared with nothing, neither the service clock nor {@code at}.
+   */
+  public Optional<Malformed> sentAt(String sentAt) {
+    return sentAt != null && org.speckitty.missionstatus.domain.wire.OccurrenceTime.valid(sentAt)
+        ? Optional.empty()
+        : bad("The Sent-At header is required: the time the write was sent, RFC 3339 in UTC with +00:00, for example 2026-12-27T10:00:00+00:00.");
+  }
+
   private static Optional<Malformed> context(JsonNode context) {
     if (!onlyFields(context, CONTEXT_FIELDS, CONTEXT_FIELDS)) {
       return bad("The context must have exactly the member actor.");

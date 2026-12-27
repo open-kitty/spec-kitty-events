@@ -59,10 +59,14 @@ final class Rows {
     return copy;
   }
 
-  /** The stored line {@code {event_id, row}} as written. */
+  /** The writer's send time every stored line of these tests carries (Q-5). */
+  static final String SENT_AT = "2026-12-26T10:00:01+00:00";
+
+  /** The stored line {@code {event_id, sent_at, row}} as written. */
   static StoredLine line(String eventId, Map<String, Object> row) {
     Map<String, Object> stored = new LinkedHashMap<>();
     stored.put("event_id", eventId);
+    stored.put("sent_at", SENT_AT);
     stored.put("row", row);
     return StoredLine.read(WireValues.jcs(stored));
   }

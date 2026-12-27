@@ -4,7 +4,6 @@
     "body" : {
       "items" : [ {
         "conflicts" : [ ],
-        "lastSeq" : 8,
         "lastTransition" : {
           "actor" : "claude",
           "at" : "2026-09-01T10:08:00+00:00",
@@ -19,13 +18,13 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 8,
           "wpId" : "WP02"
         },
         "ledger" : "read",
         "mid8" : "01J29000",
         "missionId" : "01J2900000000000000000000X",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : null,
         "missionPositionConflicts" : [ ],
         "stateCounts" : {
@@ -33,15 +32,15 @@
           "in_progress" : 1
         },
         "streamCursor" : {
-          "invariant" : "1b89d7238ed64fdb95cc7ee6ff5ff8ddab00ff116de70b253fea10942698c18d",
-          "offset" : 3659
+          "invariant" : "3701df0fbb6f6dc96ae2bd1072ec6d48414484498d6d0c01df02792dbeeabafb",
+          "offset" : 3963
         },
         "transitionCount" : 8,
+        "unparseableLines" : null,
         "workPackages" : null,
         "wpTotal" : 2
       }, {
         "conflicts" : [ ],
-        "lastSeq" : 8,
         "lastTransition" : {
           "actor" : "claude",
           "at" : "2026-09-01T10:08:00+00:00",
@@ -56,13 +55,13 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 8,
           "wpId" : "WP02"
         },
         "ledger" : "read",
         "mid8" : "01J28000",
         "missionId" : "01J2800000000000000000000W",
         "missionLedger" : "read",
+        "missionLedgerUnparseableLines" : null,
         "missionPosition" : null,
         "missionPositionConflicts" : [ ],
         "stateCounts" : {
@@ -70,10 +69,11 @@
           "in_progress" : 1
         },
         "streamCursor" : {
-          "invariant" : "dc14fd4dd852b03f8481cdd308797922ba7d1b90ff85c35e91b300b189082c0d",
-          "offset" : 3667
+          "invariant" : "5416c647fb6f333757867772910f5fd45412e486d5c04feba22afd847e2ddb4c",
+          "offset" : 3971
         },
         "transitionCount" : 8,
+        "unparseableLines" : null,
         "workPackages" : null,
         "wpTotal" : 2
       } ],
@@ -88,7 +88,6 @@
     "status" : 200,
     "body" : {
       "conflicts" : [ ],
-      "lastSeq" : 8,
       "lastTransition" : {
         "actor" : "claude",
         "at" : "2026-09-01T10:08:00+00:00",
@@ -103,13 +102,13 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 8,
         "wpId" : "WP02"
       },
       "ledger" : "read",
       "mid8" : "01J28000",
       "missionId" : "01J2800000000000000000000W",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : null,
       "missionPositionConflicts" : [ ],
       "stateCounts" : {
@@ -117,10 +116,11 @@
         "in_progress" : 1
       },
       "streamCursor" : {
-        "invariant" : "dc14fd4dd852b03f8481cdd308797922ba7d1b90ff85c35e91b300b189082c0d",
-        "offset" : 3667
+        "invariant" : "5416c647fb6f333757867772910f5fd45412e486d5c04feba22afd847e2ddb4c",
+        "offset" : 3971
       },
       "transitionCount" : 8,
+      "unparseableLines" : null,
       "workPackages" : [ {
         "anomalyCount" : 0,
         "conflicts" : [ ],
@@ -140,7 +140,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 2,
           "wpId" : "WP01"
         },
         "review" : null,
@@ -179,7 +178,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 8,
           "wpId" : "WP02"
         },
         "review" : null,
@@ -207,7 +205,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 8,
       "missionId" : "01J2800000000000000000000W",
       "next" : null,
       "rows" : [ {
@@ -232,7 +229,7 @@
           "to_lane" : "claimed",
           "wp_id" : "WP01"
         },
-        "seq" : 1
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003PT",
         "row" : {
@@ -255,7 +252,7 @@
           "to_lane" : "in_progress",
           "wp_id" : "WP01"
         },
-        "seq" : 2
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003PV",
         "row" : {
@@ -278,7 +275,7 @@
           "to_lane" : "claimed",
           "wp_id" : "WP02"
         },
-        "seq" : 3
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003PW",
         "row" : {
@@ -301,7 +298,7 @@
           "to_lane" : "in_progress",
           "wp_id" : "WP02"
         },
-        "seq" : 4
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003PX",
         "row" : {
@@ -324,7 +321,7 @@
           "to_lane" : "for_review",
           "wp_id" : "WP02"
         },
-        "seq" : 5
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003PY",
         "row" : {
@@ -347,7 +344,7 @@
           "to_lane" : "in_review",
           "wp_id" : "WP02"
         },
-        "seq" : 6
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003PZ",
         "row" : {
@@ -370,7 +367,7 @@
           "to_lane" : "approved",
           "wp_id" : "WP02"
         },
-        "seq" : 7
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003Q0",
         "row" : {
@@ -393,7 +390,7 @@
           "to_lane" : "done",
           "wp_id" : "WP02"
         },
-        "seq" : 8
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -401,7 +398,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 0,
       "missionId" : "01J2800000000000000000000W",
       "next" : null,
       "rows" : [ ]
@@ -428,7 +424,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 2,
         "wpId" : "WP01"
       },
       "review" : null,
@@ -471,7 +466,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 8,
         "wpId" : "WP02"
       },
       "review" : null,
@@ -497,7 +491,6 @@
     "status" : 200,
     "body" : {
       "conflicts" : [ ],
-      "lastSeq" : 8,
       "lastTransition" : {
         "actor" : "claude",
         "at" : "2026-09-01T10:08:00+00:00",
@@ -512,13 +505,13 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 8,
         "wpId" : "WP02"
       },
       "ledger" : "read",
       "mid8" : "01J29000",
       "missionId" : "01J2900000000000000000000X",
       "missionLedger" : "read",
+      "missionLedgerUnparseableLines" : null,
       "missionPosition" : null,
       "missionPositionConflicts" : [ ],
       "stateCounts" : {
@@ -526,10 +519,11 @@
         "in_progress" : 1
       },
       "streamCursor" : {
-        "invariant" : "1b89d7238ed64fdb95cc7ee6ff5ff8ddab00ff116de70b253fea10942698c18d",
-        "offset" : 3659
+        "invariant" : "3701df0fbb6f6dc96ae2bd1072ec6d48414484498d6d0c01df02792dbeeabafb",
+        "offset" : 3963
       },
       "transitionCount" : 8,
+      "unparseableLines" : null,
       "workPackages" : [ {
         "anomalyCount" : 0,
         "conflicts" : [ ],
@@ -549,7 +543,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 2,
           "wpId" : "WP01"
         },
         "review" : null,
@@ -588,7 +581,6 @@
           "reason" : null,
           "reasonSource" : null,
           "reviewRef" : null,
-          "seq" : 8,
           "wpId" : "WP02"
         },
         "review" : null,
@@ -616,7 +608,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 8,
       "missionId" : "01J2900000000000000000000X",
       "next" : null,
       "rows" : [ {
@@ -641,7 +632,7 @@
           "to_lane" : "claimed",
           "wp_id" : "WP01"
         },
-        "seq" : 1
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003SY",
         "row" : {
@@ -664,7 +655,7 @@
           "to_lane" : "in_progress",
           "wp_id" : "WP01"
         },
-        "seq" : 2
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003SZ",
         "row" : {
@@ -687,7 +678,7 @@
           "to_lane" : "claimed",
           "wp_id" : "WP02"
         },
-        "seq" : 3
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003T0",
         "row" : {
@@ -710,7 +701,7 @@
           "to_lane" : "in_progress",
           "wp_id" : "WP02"
         },
-        "seq" : 4
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003T1",
         "row" : {
@@ -733,7 +724,7 @@
           "to_lane" : "for_review",
           "wp_id" : "WP02"
         },
-        "seq" : 5
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003T2",
         "row" : {
@@ -756,7 +747,7 @@
           "to_lane" : "in_review",
           "wp_id" : "WP02"
         },
-        "seq" : 6
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003T3",
         "row" : {
@@ -779,7 +770,7 @@
           "to_lane" : "approved",
           "wp_id" : "WP02"
         },
-        "seq" : 7
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       }, {
         "event_id" : "000000000000000000000003T4",
         "row" : {
@@ -802,7 +793,7 @@
           "to_lane" : "done",
           "wp_id" : "WP02"
         },
-        "seq" : 8
+        "sent_at" : "2026-09-01T10:00:01+00:00"
       } ]
     }
   },
@@ -810,7 +801,6 @@
     "status" : 200,
     "body" : {
       "anomalies" : [ ],
-      "lastSeq" : 0,
       "missionId" : "01J2900000000000000000000X",
       "next" : null,
       "rows" : [ ]
@@ -837,7 +827,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 2,
         "wpId" : "WP01"
       },
       "review" : null,
@@ -880,7 +869,6 @@
         "reason" : null,
         "reasonSource" : null,
         "reviewRef" : null,
-        "seq" : 8,
         "wpId" : "WP02"
       },
       "review" : null,
