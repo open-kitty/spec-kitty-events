@@ -348,3 +348,4 @@ WP01's findings (`research/spike-findings.md`) and two first-hand Operator rulin
 
 - **Q-1 (C-004)**: settled. The Operator ruled one PR for the cut; see C-004.
 - **Q-2: settled.** The Operator ruled on 26 Dec, first-hand: "Serve with anomaly". History serves a stored fact line with an unknown `fact_type` or value as written and reports it as the F13 anomaly. The ledger stays readable. The docs state that such a line is outside what 13.x clients read.
+- **Q-3 (`record_path`, WP08): settled.** The Operator ruled on 27 Dec, first-hand: "Keep, unguard". Core's Retrospective rows keep the member `record_path` as Core sends it (FR-027). `record_path` is dropped from the leak scan's names and from the `forbidden-property-name` lint; the other local-path names stay guarded.
