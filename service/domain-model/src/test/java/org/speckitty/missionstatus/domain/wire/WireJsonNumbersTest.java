@@ -41,6 +41,16 @@ class WireJsonNumbersTest {
   }
 
   @Test
+  void aNumberWhoseExponentLiesOutsideIntRangeIsRefusedNotAFault() {
+    // the exact reader (USE_BIG_DECIMAL_FOR_FLOATS) throws NumberFormatException for these; it must be a refusal, never a fault
+    for (String number : List.of("1e2147483648", "1e-2147483649", "0.1e-99999999999", "-1e99999999999", "1E+2147483648")) {
+      assertThatThrownBy(() -> parse("{\"n\":" + number + "}")).as(number).isInstanceOf(WireJson.Refused.class);
+      String line = "{\"event_id\":\"01JQPFT0000000000000000F01\",\"row\":{\"n\":" + number + "},\"sent_at\":\"2026-12-26T10:00:01+00:00\"}";
+      assertThat(StoredLine.read(line.getBytes(StandardCharsets.UTF_8))).as("stored " + number).isInstanceOf(StoredLine.Unparseable.class);
+    }
+  }
+
+  @Test
   void everyAcceptedNumberIsReadBackFromItsOwnJcsForm() {
     for (String number : List.of("0e-400", "0.0", "-0.0e5", "1e21", "-1e21", "1.7976931348623157e308", "5e-324", "1.0", "0.5", "-0.0", "1.5e15",
         "9007199254740991.0", "-9007199254740991.0", "9007199254740991", "1e15", "123.456")) {
