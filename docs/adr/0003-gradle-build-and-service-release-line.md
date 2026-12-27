@@ -1,5 +1,5 @@
 ---
-title: 'ADR-0003: one Gradle build and the service-v* release line'
+title: 'ADR-0003: one Gradle build and the release line (service-v*, ended 2026-12-27; now v*)'
 description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; the release asset contract. Amended: Groovy contracts build; no macOS natives (ADR-0009); one v* line.'
 doc_status: active
 updated: 2026-12-27T00:00:00Z
@@ -9,7 +9,7 @@ authors:
   - human:stijn
 ---
 
-# ADR-0003: one Gradle build and the service-v* release line
+# ADR-0003: one Gradle build and the release line (`service-v*`, ended 2026-12-27; now `v*`)
 
 **Status:** Accepted
 
@@ -229,8 +229,9 @@ contract tools and the three client wheels, each with its `.sha256` and a proven
   `scripts/release/service-release-assets.sh` staged paths that no longer exist and would have failed. Removing an
   asset needs a new ADR (decision 3); this amendment is that record.
 - **Order.** `v13.0.0-rc.1`, Core S1b-α integrates, further release candidates if needed, then `v13.0.0` (FR-053).
-  Tags are the Operator's act. Before the first `v13` tag the Operator adds a tag ruleset protecting `v*` and moves
-  the `service-release` environment's tag policy from `service-v*` to `v*` (C-006); the environment keeps its name.
+  Tags are the Operator's act. Before the first `v13` tag the Operator adds a tag ruleset protecting `v*` and, only
+  after it is in place, moves the `service-release` environment's tag policy from `service-v*` to `v*` (C-006), so no
+  unprotected `v*` tag can reach the environment; the environment keeps its name.
   The Operator also deletes the `pypi` and `testpypi` environments, which nothing has used since #339 (ruling Q-28);
   the release-protection audit no longer expects them.
 - **What ends.** The `service-v*` line: its released history stays in `service/CHANGELOG.md`, and its tags and
