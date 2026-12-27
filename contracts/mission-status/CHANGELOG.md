@@ -5,6 +5,16 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### The rows it serves carry the 27 December additions (#436 WP09, Q-8 to Q-11)
+
+The history items type their `row` by the `mission-write` row schemas, so they follow that module's 13.0.0
+additions: `MissionHistoryItem`'s row may carry `agent` and `model` (the lifecycle rows, #261), `authority` (the
+three step rows, #429) and `guard_outcomes` (`NextStepIssued`, `MissionRunCompleted`, #393), served as stored;
+no projection reads them, and the Mission position is unchanged. A `StateName` (a work package's `to_lane`,
+`from_lane`, a subtask status, a progression's states) is at most 64 code points and compared by code point
+(**breaking**, #386 item 2): a stored line holding a longer name makes its ledger unparseable (F0), as any line not of
+the form does.
+
 ### One fold and the read contract (#436 WP04)
 
 **Breaking for every client.** The read routes serve the one fold's projections (`LedgerFold`, F0–F14) and the

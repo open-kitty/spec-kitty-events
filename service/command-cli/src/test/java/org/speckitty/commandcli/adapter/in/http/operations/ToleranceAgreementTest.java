@@ -46,7 +46,9 @@ class ToleranceAgreementTest {
       }
     }
     assertThat(open).isEqualTo(new TreeSet<>(OPEN));
-    assertThat(closed).as("closed objects checked").isGreaterThanOrEqualTo(90);
+    // the floors are the counts at the 13.0.0 additions (#436 WP09: GuardOutcome a schema of its own, the step rows' authority and
+    // guard outcomes, the lifecycle rows' agent and model), which add no open object
+    assertThat(closed).as("closed objects checked").isGreaterThanOrEqualTo(98);
   }
 
   /**
@@ -99,8 +101,8 @@ class ToleranceAgreementTest {
         }
       }
     }
-    assertThat(keptProbes).as("open locations probed").isGreaterThanOrEqualTo(8);
-    assertThat(refusedProbes).as("closed locations probed").isGreaterThanOrEqualTo(150);
+    assertThat(keptProbes).as("open locations probed").isGreaterThanOrEqualTo(11);
+    assertThat(refusedProbes).as("closed locations probed").isGreaterThanOrEqualTo(279);
   }
 
   private record Probe(String pointer, boolean open) {}
