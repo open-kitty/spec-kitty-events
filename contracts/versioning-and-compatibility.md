@@ -11,7 +11,7 @@
 ## One version: full lockstep
 
 Every contract module under `contracts/` carries exactly the
-release version as its `info.version`: `13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then `13.0.0`, and so on
+release version as its `info.version`: `13.0.0-SNAPSHOT` on `main` until the first release pull request, then each release's version (`13.0.0-rc.N`, then `13.0.0`), and so on
 (Operator ruling "Full lockstep", wayfinder `612f2bf`; spec-kitty-events#436, FR-052). There is no per-module semantic
 version and no second version number beside it: the modules, the generated Python clients built from them (the PEP 440
 form of the same version) and the services that serve them move together, and each module's `CHANGELOG.md` has a

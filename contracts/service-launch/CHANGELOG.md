@@ -4,7 +4,12 @@ All notable changes to the `service-launch` contract are recorded here, newest f
 version is the `info.version` of `openapi.yaml`, the release version (full lockstep,
 [`../versioning-and-compatibility.md`](../versioning-and-compatibility.md)).
 
-## 13.0.0-SNAPSHOT
+## 13.0.0-rc.1
+
+### The contract states its licence
+
+`info.license` is `EUPL-1.2-or-later` (SPDX `EUPL-1.2+`), so the bundle in the release names the licence it is
+distributed under (EUPL-1.2 Art. 5; the Operator's ruling "Before rc.1").
 
 ### Source citations removed (#436, Q-24)
 

@@ -190,8 +190,21 @@ for module in "${MODULES[@]}"; do
   cp "$natives/$name" "$outdir/$name"
 done
 
-# 2. contract-bundles: the bundle/ tree, as bundle.py wrote it.
-det_tar "$outdir/contract-bundles-${ver}.tar.gz" "$BUNDLE_OUT" bundle
+# 1c. Each jar carries the licence and the notice (EUPL-1.2 Art. 5; Operator ruling "Before rc.1").
+for jar in "mission-status-api-${ver}.jar" "command-cli-${ver}.jar"; do
+  listing="$(python3 -I -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$outdir/$jar")"
+  for entry in META-INF/LICENSE META-INF/NOTICE; do
+    printf '%s\n' "$listing" | grep -qx "$entry" || die "$jar has no $entry"
+  done
+done
+
+# 2. contract-bundles: the bundle/ tree, as bundle.py wrote it, with the licence and the notice at its root.
+bundles="$work/bundles"
+mkdir -p "$bundles"
+cp -R "$BUNDLE_OUT/bundle" "$bundles/bundle"
+stage "$REPO_ROOT" LICENSE "$bundles" LICENSE
+stage "$REPO_ROOT" NOTICE "$bundles" NOTICE
+det_tar "$outdir/contract-bundles-${ver}.tar.gz" "$bundles" LICENSE NOTICE bundle
 
 # 3. contract-tools: the tool scripts and the two pin files, no test fixtures.
 tools="$work/tools"
@@ -201,7 +214,9 @@ for f in "$REPO_ROOT"/contracts/tools/*.py; do
 done
 stage "$REPO_ROOT" contracts/tools/pins.json "$tools" contracts/tools/pins.json
 stage "$REPO_ROOT" contracts/tools/enum_pins.json "$tools" contracts/tools/enum_pins.json
-det_tar "$outdir/contract-tools-${ver}.tar.gz" "$tools" contracts
+stage "$REPO_ROOT" LICENSE "$tools" LICENSE
+stage "$REPO_ROOT" NOTICE "$tools" NOTICE
+det_tar "$outdir/contract-tools-${ver}.tar.gz" "$tools" LICENSE NOTICE contracts
 
 # 4. One .sha256 per asset and SHA256SUMS, sorted by name.
 (

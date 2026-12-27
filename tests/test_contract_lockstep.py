@@ -77,7 +77,8 @@ def test_the_modules_of_this_repository_are_in_lockstep() -> None:
         for module in modules
     }
     assert len(versions) >= 2, versions
-    assert set(versions.values()) == {"13.0.0-SNAPSHOT"}, versions
+    # one version for every module (lockstep); which one moves with each release pull request
+    assert len(set(versions.values())) == 1, versions
 
 
 def test_breaking_check_passes_modules_on_one_version(tmp_path: Path) -> None:

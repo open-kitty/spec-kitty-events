@@ -158,13 +158,13 @@ release gate and the asset contract.
 | `mission-status-api-<ver>-linux-x64` | GraalVM native executable |
 | `mission-status-api-<ver>-linux-arm64` | GraalVM native executable |
 | `mission-status-api-<ver>-windows-x64.exe` | GraalVM native executable |
-| `mission-status-api-<ver>.jar` | Spring Boot executable jar (JVM fallback, core ADR 2026-10-22-1) |
+| `mission-status-api-<ver>.jar` | Spring Boot executable jar (JVM fallback, core ADR 2026-10-22-1), with `META-INF/LICENSE` and `META-INF/NOTICE` |
 | `command-cli-<ver>-linux-x64` | GraalVM native executable of the write service (#156) |
 | `command-cli-<ver>-linux-arm64` | GraalVM native executable of the write service |
 | `command-cli-<ver>-windows-x64.exe` | GraalVM native executable of the write service |
-| `command-cli-<ver>.jar` | Spring Boot executable jar of the write service (JVM fallback on Java 25) |
-| `contract-bundles-<ver>.tar.gz` | the `bundle/` tree that `contracts/tools/bundle.py --bundle-only` writes: `bundle/mission-status/openapi.yaml`, `bundle/mission-write/openapi.yaml` and `bundle/service-launch/openapi.yaml` (deterministic, self-contained) |
-| `contract-tools-<ver>.tar.gz` | `contracts/tools/*.py`, `pins.json`, `enum_pins.json` (no test fixtures) |
+| `command-cli-<ver>.jar` | Spring Boot executable jar of the write service (JVM fallback on Java 25), with `META-INF/LICENSE` and `META-INF/NOTICE` |
+| `contract-bundles-<ver>.tar.gz` | `LICENSE`, `NOTICE` and the `bundle/` tree that `contracts/tools/bundle.py --bundle-only` writes: `bundle/mission-status/openapi.yaml`, `bundle/mission-write/openapi.yaml` and `bundle/service-launch/openapi.yaml` (deterministic, self-contained) |
+| `contract-tools-<ver>.tar.gz` | `LICENSE`, `NOTICE`, `contracts/tools/*.py`, `pins.json`, `enum_pins.json` (no test fixtures) |
 | `openkitty_events_mission_status_client-<mission-status-pep440>-py3-none-any.whl` | the Python client generated from `bundle/mission-status/openapi.yaml` (distribution `openkitty-events-mission-status-client`, import package `openkitty_events_mission_status_client`, #388) |
 | `openkitty_events_mission_write_client-<mission-write-pep440>-py3-none-any.whl` | the Python client generated from `bundle/mission-write/openapi.yaml` (distribution `openkitty-events-mission-write-client`, import package `openkitty_events_mission_write_client`, #388) |
 | `openkitty_events_service_launch_client-<service-launch-pep440>-py3-none-any.whl` | the Python client generated from `bundle/service-launch/openapi.yaml`, the handshake, health and shutdown both services serve (distribution `openkitty-events-service-launch-client`, import package `openkitty_events_service_launch_client`, #436) |

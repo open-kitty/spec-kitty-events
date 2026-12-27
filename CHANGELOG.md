@@ -12,6 +12,596 @@ line's released history stays in [`service/CHANGELOG.md`](service/CHANGELOG.md).
 
 ## [Unreleased]
 
+## [13.0.0-rc.1] - 2026-12-27
+
+First release candidate of 13.0.0, the full architectural cut (#436, [ADR-0011](docs/adr/0011-events-becomes-java-only.md);
+the Operator's ruling "Option C"). The Java services are the only Events implementation, the OpenAPI contracts are
+authoritative, and consumers use clients generated from them; the Python Events domain package is retired, with no
+transitional wheel. The tag `v13.0.0-rc.1` publishes, on GitHub only:
+- the two services (`mission-status-api`, `command-cli`) as natives for linux-x64, linux-arm64 and windows-x64 and as jars;
+- the contract bundles and tools of `mission-write`, `mission-status` and `service-launch`, all at `13.0.0-rc.1`;
+- the three generated Python client wheels.
+
+Backwards compatibility is not an objective of this release (ADR-0011). Every break is listed with its reason under
+"Breaking" below and in [`COMPATIBILITY.md`](COMPATIBILITY.md), section 13.0.0; nothing here migrates Events 12 data.
+Core S1b-α integrates this candidate before `13.0.0` is cut. It is the first release under the EUPL-1.2 or later
+(`LICENSE`, `NOTICE`); every earlier release stays available under the MIT License. Every asset carries the
+licence: the jars hold `META-INF/LICENSE` and `META-INF/NOTICE`, the two tarballs hold both at their root, the wheels in
+their `dist-info`, and each contract states `info.license` (`EUPL-1.2+`); the natives, single executables, are
+distributed under the EUPL-1.2 or later with `LICENSE` and `NOTICE` in the same release.
+
+### Breaking
+
+- **The Mission Status API serves records and factual views only** ([#380](https://github.com/open-kitty/spec-kitty-events/issues/380);
+  Operator rulings of 25 December 2026, "Records + factual views" and "Require definition, we will not support
+  12.x versions anymore"). Events remembers what happened; it does not decide what should happen. Every item below
+  is an intentional behaviour change; the shapes the read routes serve in 13.0.0 are #436's entry ("One fold serves
+  both services") and the
+  [`mission-status` CHANGELOG](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/CHANGELOG.md).
+  - **No coordination topology.** The service no longer resolves Core's coordination topology: `ReadDirResolver`
+    (the stored `topology`, `coordination_branch`, `lanes.json` and the `.worktrees/<slug>-<mid8>-coord`
+    directory) is removed, with its resolver cases and the coordination fixtures. Where the service reads a
+    Mission's ledgers is #418's entry (ADR-0010).
+  - **No Events 12 log is read.** The 12.x lane fold, the seed and force rules, the approved-departure lift and the
+    implicit definition are removed. `force` and `reason` are served as written (Operator ruling of 25 December
+    2026).
+  - **No judgement in the overview.** Removed: `lifecycleStatus`, `progress`, `nextAction`, `statusLaneCounts`,
+    `blockedCount`, `topology`, `lastActivityAt`, `acceptedAt`, `mergedAt` and `discardedAt` (no ledger records an
+    acceptance, a merge or a discard as a row). A work package's state is its record: a transition applies when
+    its `from_lane` names the state the record holds, and no row outranks another, so a review rejection gets no
+    precedence over an approval and a stale rejection can no longer reopen completed work
+    (open-kitty/spec-kitty#8177, #331).
+  - **Removed routes.** `GET /api/v1/project`, the two artifact routes (`/missions/{missionId}/artifacts` and
+    `.../artifacts/content`), and from the contract `/drift`, `/ops/invocations` and
+    `/missions/{missionId}/work-packages/{wpId}/detail`. The service reads no `.kittify/` file, no git `HEAD` and
+    no planning artifact any more.
+  - **New routes:** `GET /api/v1/missions/{missionId}/history` (the Mission-level rows as recorded) and
+    `GET /api/v1/missions/{missionId}/work-packages/{wpId}/history` (the rows the record keeps for the work
+    package, applied or not, and the anomalies reported for it).
+  - **A complete change feed.** `GET /api/v1/events` forwards every appended row, and `mission-dropped` says with
+    a code why the stream stopped carrying a Mission; `status-transition` and `mission-lifecycle` are removed. A
+    row's `at` is served as written.
+- The Mission route of #402 widens response enums every `mission-write` route shares, so a client generated from an
+  earlier `mission-write` contract meets values it was not generated with (a change to a closed response):
+  - **`WriteRefusalReason` gains `stale_from_step`** (`409 TRANSITION_REJECTED`: a `NextStepIssued` or
+    `MissionRunCompleted` whose `from_step` is not the Mission's recorded position; the detail is fixed text and
+    deliberately names no step: the body never echoes row content) **and `stale_previous_event`**
+    (`409 TRANSITION_REJECTED`: an `expectedPreviousEventId` that is not the Mission ledger's last `event_id`).
+  - **`WriteRefusalCode` gains `LEDGER_UNPARSEABLE`** (`409`): the Mission's own ledger holds a complete line that
+    is no Mission-level row of the Mission; nothing is written and the detail echoes no line. The read service
+    reads the same ledger by the same rule (`ledger_unparseable`). A client routes a `409` on its `code`, never its
+    status (Operator ruling of 26 December 2026): `TRANSITION_REJECTED` means re-read and decide again,
+    `LEDGER_UNPARSEABLE` needs a correction by hand. The work-package routes follow in #431.
+  - **`StatusLogRepairAck.quarantinedFile`** takes `mission.events.jsonl.torn` beside `status.events.jsonl.torn`,
+    and **`StatusLogRepairAck.ledger`** (new, required: `status` or `mission`) echoes the ledger the repair acted on
+    (Operator ruling of 26 December 2026), `status` when the request named none; the ack is closed, so a client
+    that validates it must accept the member.
+- A row of another Mission in either of a Mission's ledgers refuses every write and repair of it with
+  `404 MISSION_NOT_FOUND` (#402; Operator ruling of 26 December 2026, "Write routes too"), as the read service
+  answers 404 for the Mission on every route; such a write or repair was accepted before. One in the status ledger
+  refuses a `mission-rows` write and a repair of the Mission's own ledger; one in the Mission's own ledger refuses
+  every work-package write (unit, batch, annotation, fact) and a repair of the status ledger. The other ledger is
+  read without its lock, before the ledger written is locked or read (a torn tail of that one does not hide the
+  row); an absent or unreadable other ledger has nothing to contradict.
+- The read service serves the Mission's own ledger of Mission-level rows (#402; Operator rulings of 25 December
+  2026: factual projections only), `<storage>/<mission_id>/mission.events.jsonl`, which the write service's
+  `mission-rows` route appends. The served shapes are those of the
+  [`mission-status` contract](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/CHANGELOG.md):
+  - **`missionPosition`** (on every `GET /missions` item and on `GET /missions/{missionId}`; schema
+    `MissionPosition`): `{state: at|ended, step, event, eventId, at}` from the last `NextStepIssued` (at its
+    `step_id`) or `MissionRunCompleted` (ended, from its `from_step`) of that ledger in record order, as written
+    (an ended position counts as the step it ended from: ruled semantics, Operator, 25 and 26 December 2026); null
+    when none is recorded, or when the ledger was not read, which `missionLedger` says. Nothing else is folded and
+    no work-package state is read for it. A record, not a status: Events derives no next action, legality or
+    completion from it.
+  - **`missionLedger`** (`MissionLedgerState`: `read`, `unreadable`, `unparseable`): whether `missionPosition` was
+    read from that ledger, so that a ledger that could not be read or holds a line that is no row never looks like
+    one that records no move.
+  - **A fault of the Mission's own ledger is its own.** It does not take the work-package ledger's routes with it:
+    the overview, the work packages, their history and the stream are served, and only
+    `GET /missions/{missionId}/history` refuses.
+  - **A row of another Mission in either ledger makes the Mission unknown on every route** (Operator ruling of 26
+    December 2026): the overview, the history, a work package and its history answer 404, the listing leaves the
+    Mission out, and a stream stops carrying it, each with `mission_id_mismatch`. The write service refuses every
+    write and repair of such a Mission (`404 MISSION_NOT_FOUND`; "Write routes too").
+  - **`GET /missions/{missionId}/history`** serves the Mission ledger's rows as recorded, in record order; an
+    unterminated last line is not yet written.
+  - **A Mission is a storage folder that holds either ledger:** one recorded only through its own ledger is listed
+    and served, its work-package ledger read as empty.
+  - **Not yet:** `GET /events` does not carry the Mission ledger's rows: carrying a second ledger is a cursor
+    decision, deferred to #425.
+- The write service runs no git and resolves nothing from Core's layout (#404, Operator rulings of 25 December 2026, "Configured root" and "Events lock by the ledger"; the architect disposition of the same day). Where the ledgers are kept and how they are addressed is #418's entry below.
+  - **No git.** `command-cli serve --git-common-dir <abs>` exits 2; the service is started on a root and a state directory instead (#418 gives the command line). `git rev-parse`, the separate-git-dir and submodule refusals and the `coordination_branch` refusal are gone. The single-instance lock, `endpoint.json` and `service.log` are in the state directory, and the handshake's `repositoryId` is the SHA-256 of the root's real path, no longer of the git common dir's ([`contracts/service-launch/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)).
+  - **`mission-write`:** `RequestContext` loses `checkout`, `writeSurface` and `destinationRef`, and the `WriteSurface` schema goes; `DurabilityAck.statusCommit` is removed (the service commits and publishes nothing); the ten coordination, placement and commit refusal codes (`COORDINATION_REF_MOVED`, `COORDINATION_REF_CHECKED_OUT`, `COORDINATION_LEDGER_UNREADABLE`, `PROTECTED_BRANCH_REFUSED`, `DESTINATION_REF_NOT_FOUND`, `DESTINATION_REF_INVALID_SHAPE`, `DESTINATION_REF_NOT_LOCAL`, `COORDINATION_BRANCH_DELETED`, `OWNED_MISSION_PATH_REFUSED`, `BOOKKEEPING_COMMIT_FAILED`) are removed; `TRANSITION_REJECTED` (`stale_from_lane`) tells the client to re-read the record and decide again, never to retry the same row.
+  - **The ledger's own lock.** The write service locks the ledger's own `<ledger>.lock` instead of Core's `<gcd>/spec-kitty-locks/<basename>.status.lock`. **A Core writer that still appends to a ledger directly is not excluded by the service**; under the Operator's "services only" ruling Core writes status rows through the service and its client. `StatusLogInteropTest`, the interop test against the pinned Core writer, is retired; `LedgerLockProcessTest` tests the new lock across processes.
+  - **Torn tails on read.** An unterminated last line is not yet written: every read route serves the terminated rows and no longer answers `500 ledger_torn_tail`, so a read racing the write service's append is never refused. The read service takes no lock. A torn tail that persists is reported as a diagnostic (Operator ruling of 25 December 2026, "Add a diagnostic"): a read that finds the ledger's stamp (size, modification time, file, terminated length and last terminated line) unchanged since an earlier read that met the same unterminated line still answers 200 and writes `ledger_torn_tail` to the service log; the first read that meets it writes nothing.
+- The services keep the status ledgers in their own storage, addressed by `mission_id` ([ADR-0010](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0010-events-services-keep-ledgers-in-their-own-storage.md), #418; Operator rulings of 25 December 2026, "Land #416, follow up", "Repository folder for now", "The service's own storage"). It replaces #404's caller-named ledger, which no release carried.
+  - **Storage.** `command-cli serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]`: a Mission's ledger is `<storage>/<mission_id>/status.events.jsonl`, its lock the sibling `status.events.jsonl.lock`, and the storage defaults to `<root>/kitty-events`, a visible repository folder outside `.kittify/`. A storage directory that is a symbolic link exits 1; the service writes a `.gitignore` (`*.lock`, `*.torn`) into the storage at each start when it has none, syncs the storage and its parent at each start, and syncs the storage before the append that creates a Mission's ledger. A `--storage-dir` with a `.` or `..` segment exits 2. The read service reads the same storage (`mission-status.storage-dir`, same default). Neither reads `kitty-specs/` or `meta.json`, and on a per-Mission route a Mission's identity comes from its ledger's rows.
+  - **Addressing.** A request names its Mission in the path only: `RequestContext` is `{actor}`, the read routes take no location parameter, and `422 WRITE_LOCATION_UNVERIFIED` and its response `PlacementRefused` are removed. Every row must carry the path's `mission_id` (`400 REQUEST_MALFORMED` otherwise). The first write of a Mission creates its ledger; a refused first write creates nothing.
+  - **Root and state directory.** Core starts the service on the repository's main working tree with `--state-dir <git common dir>/spec-kitty-write-service`; the state directory records the root and storage it was first started with, and a start with others exits 3 (`STATE_DIR_ROOT_MISMATCH`). A state directory inside the storage, or an existing one other users can reach, exits 1.
+  - **Listing.** `GET /missions` and the unscoped stream enumerate the storage's Missions; `MissionOverview` serves `missionId`, `mid8` and the record members (the `meta.json` members `slug`, `friendlyName`, `displayNumber`, `missionType`, `targetBranch` and `createdAt`, and `MissionDetail`, are removed), ordered by `missionId` descending (page cursor `v2`). A ledger holding a row of another Mission is left out (`mission_id_mismatch`) and is an unknown Mission on a per-Mission route.
+  - **Served routes.** `GET /missions/{missionId}` (the listing's item) and `GET /missions/{missionId}/work-packages/{wpId}` (its entry; `409 ledger_unparseable` when the ledger holds a line that is no row, `500` when it cannot be read) are served.
+- The write service mints every row's `event_id`, and a retry names an `Idempotency-Key` (#418; Operator rulings of
+  25 December 2026 relayed on #402 and #418: "IDs aren't minted by the client, but by the events service and are
+  returned on accepting a PUT / POST call", "All routes, in #418", "Yes, key on all routes", the key kept "In the
+  row").
+  - A request row carrying `event_id` or `idempotency_key` is `400 REQUEST_MALFORMED`. Under the ledger lock each
+    row gets a ULID greater than every id of the ledger (the clock's millisecond and random bits, or the last id
+    plus one), so a ledger's ids increase in append order; the acknowledgement's `eventIds` are the minted ids, per
+    unit. Ids are capped at the 128-bit ULID range, and an `event_id` at or above 2^128 in a hand-edited ledger is
+    ignored when the next id is minted.
+  - The optional `Idempotency-Key` header on the five write routes (the four work-package routes and #402's Mission
+    route) (1 to 128 of `A-Z a-z 0-9 . _ : -`) is stored as the `idempotency_key` of every line the write appends.
+    How a keyed retry is answered is #436's entry ("Retries (FR-037)"): decided from the ledger, a write cut short
+    completed once, other rows under the key `422 IDEMPOTENCY_KEY_REUSED` (new). The key names a whole batch.
+  - `EVENT_ID_CONFLICT` and `BOOKKEEPING_DOUBLE_EVENT_ID` are removed with replay by `event_id`.
+  - The write benchmark (10,000-row ledger, 50 acknowledged units, each under its own key) holds NFR-001: p95 106
+    to 121 ms against 104 to 112 ms before the change, on the same host, budget 1 s.
+- The read service (`mission-status-api`) gets the write service's launcher contract ([`contracts/service-launch/LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md), #434; Operator ruling of 26 December 2026, "Mirror write launcher"). The read/write split stays: Core launches two services on the same root and storage directory.
+  - **Start.** `mission-status-api serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]`, the write service's command line. The keys `mission-status.project-root`, `mission-status.storage-dir` and `mission-status.port` are removed with no compatibility layer: any other command line, those keys and any `--server.*` or `--spring.*` property included, exits 2. Core names `<git common dir>/spec-kitty-read-service`, the sibling of the write service's state directory, and passes both services the same `--storage-dir`; the read service never creates the storage directory.
+  - **Binding, lock, endpoint.** The state directory's `binding.json` pins the service, the root and the storage directory: another root or storage directory exits 3 (`STATE_DIR_ROOT_MISMATCH`), so a Core in a linked worktree, or one passing another storage directory, is refused by name, and so does the other service on the same state directory, so the two never share a lock or an endpoint file. One instance per state directory (a second exits 0). Once bound on a port the operating system picks, the service publishes `endpoint.json` with the write service's keys (`schema_version`, `host`, `port`, `token`, `instance_id`, `pid`, `protocol_versions`, `started_at`) and its file-safety rules, and the two keys both services now add (below). The exit codes are the write service's.
+  - **Token.** Every route, an unknown path and the contract document included, takes `Authorization: Bearer <token>` from the endpoint file (the scheme name in any case); without it the answer is `401`, the shared Problem `token_invalid`, after the Host/Origin guard. The `mission-status` contract declares the bearer scheme `readToken` and the `401` on every operation; the published Python client sends the token given as `access_token`.
+  - **Service routes and stop.** `GET /api/v1/handshake`, `GET /api/v1/health` and `POST /api/v1/shutdown`, the write service's three (the shutdown takes no protocol header: the read routes have one major). The service drains after a shutdown or `--idle-timeout` seconds (default 1800) without a request, ends its open event streams, removes its endpoint file and exits 0; an open event stream keeps it up. On `SIGTERM` it still removes its endpoint file. The handshake's `serviceVersion` is the build's `-PreleaseVersion`, as the write service's.
+  - **Both endpoint files** (the write service's too) carry `contract` (`{"name": "mission-status" | "mission-write", "version": <the contract's info.version>}`) and `storage_dir` (the real path of the storage directory the service bound, forward slashes), so Core reads both with one reader.
+  - **One launcher.** Both services run the launcher from one module, `service/launcher` (`:service-launcher`, package `org.speckitty.launcher`): the command line, the state directory, its binding and lock, the endpoint file, the token, the drain, the idle exit, the end of the process and the exit codes, moved from `command-cli` with their tests and coverage gates. The write service's command line, messages and exit codes are unchanged, and so is its behaviour except in two points both services share: its `binding.json` records the service too, so the read service on its state directory, or a `binding.json` written before this change (by development builds only, since #418), exits 3 until the file is removed; and its bearer check accepts the scheme name in any case (`bearer <token>`, RFC 9110), where it accepted `Bearer` only. (The in-process guard of the single-instance lock is now kept per state directory, by its real path, rather than once per process; a service process takes one lock, so only tests, which hold several, see the difference.) The moved tests that ran in the write service's native test image still do: command-cli's native test run compiles the launcher's tests tagged `native` into its image (170 tagged tests on the JVM twin; floor 160), and both services' `nativeSmoke` check the binary's owner-only state directory and endpoint file, a start on a held lock (exit 0) and one with another root (exit 3).
+- **A state name is at most 64 code points and compared by code point** (#436, WP09; #386 item 2, Operator ruling Q-10; [`contracts/mission-write/CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/CHANGELOG.md)). `StateName` (a transition's `to_lane`, a subtask status, a progression's `from_state` and `transition.to`) and `TransitionRow`'s `from_lane` take `maxLength: 64`, counted in Unicode code points. The write service refuses a longer name (`400 REQUEST_MALFORMED`), and both services read a stored line holding one as unparseable (`409 LEDGER_UNPARSEABLE`, `ledger_unparseable`). Names are equal exactly when their code points are: no Unicode normalisation, no case folding. No state name Core writes today is longer than 13 characters.
+- **Every contract pattern ends with the anchor guard `(?![\s\S])`** (#436, WP09; #386 item (b), Operator ruling Q-15; the contract CHANGELOGs). Every `pattern` of `mission-write`, `mission-status` and `service-launch` ends with `(?![\s\S])` in place of a bare `$`, which Python's `re` and Java's `Matcher.find` also match before a final line break. The generated Python clients now refuse a value with a trailing line break (a Mission id, a state name, a work-package id, a time, an idempotency key), as the services already did; no other value changes form.
+- **The launch routes are their own contract, `service-launch`** (#436, FR-035). [`contracts/service-launch`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/openapi.yaml) holds `GET /handshake`, `GET /health` and `POST /shutdown` for both services, the `endpoint.json` schema ([`schemas/EndpointFile.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/schemas/EndpointFile.yaml)) and one [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md), merged from the write service's and the read service's. `mission-write` and `mission-status` carry ledger routes only, and the read service's served contract document no longer lists the three routes. The services serve them unchanged, at the same paths.
+  - **Breaking for a generated client:** the `mission-write` and `mission-status` clients lose their `ServiceApi`. The handshake, the health and the shutdown come from the new wheel `openkitty-events-service-launch-client` (`openkitty_events_service_launch_client`), which every release ships beside the two others; `POST /shutdown` there takes the `Spec-Kitty-Write-Protocol` header as optional (the write service requires it, the read service takes none).
+  - `LAUNCHER.md` states the bearer rule for both services: the scheme name is case-insensitive (RFC 9110), the token is compared exactly.
+  - `ProtocolVersion` moves to `contracts/_shared/`; its form is unchanged.
+- **Every contract module carries the release version** (#436, FR-052; Operator ruling "Full lockstep"). `mission-write` (`1.0.2-SNAPSHOT`), `mission-status` (`1.0.1-SNAPSHOT`) and the new `service-launch` are all `13.0.0-SNAPSHOT`, then `13.0.0-rc.N`, then `13.0.0`; the per-module `1.0.Z` line is closed, and the generated clients' versions move with it (`13.0.0.dev0` on `main`). [`contracts/versioning-and-compatibility.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/versioning-and-compatibility.md) states the rule and the "adds only in a major" rule: the generated clients refuse an unknown member of a closed response, so a member added to a served closed form waits for a major release unless it goes into a declared open object. `breaking_check.py` and `release_check.py` refuse a module on another version (`VERSION_NOT_LOCKSTEP`).
+- **The write protocol's major is `2`** (#436, FR-052). The write service speaks major `2` only: its handshake and endpoint file list `[2]`, and a write, repair or shutdown with `Spec-Kitty-Write-Protocol: 1` is refused with `400 PROTOCOL_VERSION_UNSUPPORTED`. A client negotiates `2` from the handshake. The read service's major stays `1`.
+- **Typed Mission-level rows, one envelope of 33 variants** (#436, WP08; #432; [`contracts/mission-write/CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/CHANGELOG.md)). Every item is breaking:
+  - **One row form, `MissionRow`.** `POST /missions/{missionId}/mission-rows` takes `MissionRow`s, a `oneOf` of 33 closed variants (`StepTransitionRefused` among them, #436 WP09's entry) told apart by `event_type`, each the envelope `event_type`, `mission_id`, `at`, `definition` and its own closed `payload`. The journal, lifecycle and decision envelopes are gone: `row_version`, `timestamp`, `aggregate_id`, `aggregate_type`, `schema_version`, `project_uuid` and `project_slug` are refused, and `mission_id` and `definition` move from the payload to the envelope. The 29 types of the Mission ledger stay (the ten with no Core writer as enablers); `RetrospectiveCaptured`, `RetrospectiveCaptureFailed` and `RetrospectiveSkipped` are added (without `lamport`, `wp_id`, `force`, `execution_mode` and `schema_version`). `MissionNextInvoked` (retired) and `ProjectInitialized` (a project-level row) are refused as unknown types.
+  - **`FollowUpRecorded`** is a commit with its `commit_sha` or a pull request with its `pr_number` (`FollowUpCommit`, `FollowUpPullRequest`), never both or neither.
+  - **Open and closed.** Only `cleared_merge`, `significance_score`, the items of `actual_participants` and the Retrospective rows' `policy_source` hold the writer's own members; every other object is closed, and `DecisionTimeoutExpired`'s `raci_snapshot` is the typed `ResolvedRaciSnapshot`.
+  - **The stored line.** A Mission ledger line is the JCS form of `StoredMissionRow`, `{event_id, idempotency_key?, sent_at, row}`, `row` the request's row unchanged, as a work-package line is. A flat Mission-level line of 12.x or an earlier 13.0.0 snapshot is no row: both services refuse such a ledger (`LEDGER_UNPARSEABLE`, `ledger_unparseable`); there is no upcaster.
+  - **Validated against the contract.** The write service validates the request against `MissionRowsRequest` (networknt, JSON Schema 2020-12) and reads no schema from the Python package; a row not of its form answers `400 REQUEST_MALFORMED` with a fixed detail and `#/rows/<index>`. `at` is the occurrence time, checked for its profile and the calendar, never against the service clock.
+  - **Record order and retries.** The Mission's position is the last move in `event_id` order (lines that share an id and differ move nothing), and `expectedPreviousEventId` names the greatest `event_id`. A keyed retry follows FR-037 as on the work-package routes: a write cut short is completed once instead of refused.
+  - **The read service** serves each record of `GET /missions/{missionId}/history` in the stored form, as on the work-package history routes.
+- **One fold serves both services, and the read contract serves its projections and the stored lines as written** (#436 WP04, #440). `LedgerFold` in `domain-model` implements F0–F14 in ascending `event_id` order for the write service's continuity check and every read route; `WriteFold`, `StatusReducer`, `ReferencedFold`, `EventOrdering`, `CanonicalKey` and the `Py*` classes are deleted. One line reader (F0) decides what a ledger line is, on both sides: a blank line is skipped and counted, a line that is no stored row of a known kind is unparseable (`409 LEDGER_UNPARSEABLE` on a write, `409 ledger_unparseable` on a work-package read route, `ledger: unparseable` in the listing). Any other exception is a defect: `500 SERVICE_FAULT` on a write or repair, `500` on a read, never `409` (#440).
+  - **Breaking for every read client** ([`contracts/mission-status/CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/CHANGELOG.md)): record order (`event_id`, not `at` or file order); no line position (`seq`) is served anywhere (Q-4); history items are the nested stored form (`{event_id, idempotency_key?, sent_at, row}`), typed by the `mission-write` row schemas and unredacted, and JCS-equal duplicates are served as one record; new `WorkPackageState` and flat `MissionOverview` shapes, the overview counting an unparseable ledger's unreadable lines (`unparseableLines`, `missionLedgerUnparseableLines`); the history cursor is the last served record's `event_id` (`after`/`next`, opaque) with `limit`, a new all-work-packages history route and Mission history with `eventType` and `order`; the stream sends one `row` event per appended line.
+  - **Removed:** the three-handle `Actor`, `reviewVerdict`, and the read service's redaction with its `leak-patterns.json` (ADR-0010 D-8 amended: no redaction; do not publish ledgers).
+  - **Conflicting duplicate identities are marked, not resolved by line position:** lines that share an `event_id` and differ fold none of them, are served as no record, are reported by their `event_id`, and mark the work package (`conflicts`), the overview and the Mission position (`missionPositionConflicts`). JCS-equal duplicates fold once.
+  - **The read side reads what a newer writer stores where the contract is open:** an operational fact of an unknown `fact_type` or closed value is served as written and reported (F13); `ReadRefusalCode` and `FoldAnomalyReason` are open enums. Claim slots come from annotations only (FR-038).
+  - The golden ledgers move to `service/event-log/src/test/resources/ledger-goldens` (one per fold rule and refusal), served over HTTP by `LedgerGoldenTest`.
+- **The event stream resumes from an `event_id`; no byte position is served** (#436 WP04, Q-6, "event_id outward"; [`contracts/mission-status/CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-status/CHANGELOG.md)). **Breaking for every stream client:** a row event's SSE `id` is its `event_id`, and `Last-Event-ID` and `streamCursor` take an `event_id`; the overview's `streamCursor` is the `event_id` of the last line of the work-package ledger, a string (was the `{offset, invariant}` object); for a ledger with no row it is the all-zero ULID `00000000000000000000000000` (Q-7, "Zero ULID"), and it is null only when the ledger was not read. A resume delivers the rows appended after the line holding that `event_id`; a resume from the all-zero ULID delivers every row of the ledger from the start, whatever it holds, never a `log-truncated` reset, so a client that read an empty overview and then connects misses no row (the write service never mints that id). An `event_id` the ledger does not hold opens the stream with `log-truncated` (new reason `unknown_event_id`) instead of a refusal; `log-truncated` loses `detectedAtOffset` and its reset `streamCursor` is null. A cursor that is no `event_id` is `400 invalid_stream_cursor`. **Removed:** the `offset:digest` text form (`StreamCursorString`), the `{offset, invariant}` `StreamCursor` object, the refusal codes `negative`, `misaligned`, `out_of_range` and `content_mismatch` and the stream's `409` answer, and the replay of a whole ledger from offset 0 (a client with no cursor connects live; the all-zero ULID replaces it). The read service keeps the position after recently served lines by `event_id` (bounded) and reads from it when that line still hashes to it, and scans the ledger otherwise.
+- **Every write carries a `Sent-At` header, stored as `sent_at`** (#436 WP04, Q-5; [`contracts/mission-write/CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/CHANGELOG.md)). The five write routes (not the repair) require `Sent-At`, the client's claim of when it sent the write, in the form of `at`; a missing or malformed value is `400 REQUEST_MALFORMED`. The service stores it as the `sent_at` of every line the write appends (`StoredWorkPackageRow`, `StoredMissionRow`: `{event_id, idempotency_key?, sent_at, row}`), serves it as sent, never compares it with its clock or with `at`, and no projection uses it. It is no part of a retry's equivalence: a keyed retry with a fresh `Sent-At` is recognised, its stored lines keep the first attempt's value, and lines appended to complete a prefix carry the retry's. A stored line without `sent_at` is unparseable. `recorded_at` is removed from the four DecisionPoint rows and `FollowUpRecorded`. Generated clients take `Sent-At` as a required argument of each write operation.
+- **`contracts/lint/ruleset.yaml`:** `response-schema-closed` no longer flags an `x-open` object.
+- **The Python Events domain package retires** (#436, WP05; [ADR-0011](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0011-events-becomes-java-only.md)). This is the last entry of the package line. `src/spec_kitty_events/` is deleted whole: the Pydantic models and event-type constants, the generated JSON Schemas and `generate.py`, the producer contract (`registry.json`, `data/`, `composed/`, `envelope.read.schema.json`, its fixtures and the total-order cases), the conformance package with its fixtures and the packaged gate (`pytest --pyargs spec_kitty_events.conformance`), the reducers (the status diary, the dossier and `reduce_mission_dossier`), the persistence helpers and the Python upcaster. Its tests, its pytest-bdd scenarios and the schema and corpus generators (`scripts/generate_fact_data_schema.py`, `scripts/generate_upcast_corpus.py`, `scripts/conformance/`) go with it, and so do the Java binding (`java/`, which held only the Java upcaster) and the 347-case upcast corpus. No transitional wheel or adapter is published. Consumers use the OpenAPI contracts under `contracts/` and the Python clients each release ships; a ledger written for Events 12 is read with a 12.x release of the package or a `service-v*` release up to `service-v0.1.0-rc.5`. The CloudEvents type registry moved to `contracts/cloudevents/` (see the service line's entry). The interim notice that the unreleased package no longer described the services' wire (#436, WP03) is removed with it, and so are `contracts/lane-vocabulary.md`, `contracts/total-order.md`, `scripts/check_version_not_amended.py` (#180) and the version line `tests/test_compatibility_doc.py` pinned to `__version__`. `pyproject.toml` and `uv.lock` now describe the development tooling only. The package's local test image (`Dockerfile`) is removed, and with it `SECURITY-POSITION.md`, which was kept only because that image copied it; Core's security position is Core's own file.
+- **CloudEvents is a convention of the contract, with its registry in `contracts/cloudevents/`** (#436, WP05, FR-031; [ADR-0001](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0001-cloudevents-envelope.md) amended, [ADR-0011](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0011-events-becomes-java-only.md)). The envelope schema (`contracts/cloudevents/envelope.schema.json`, `$id` `urn:org.open-kitty:schema:envelope.v2`) and the type registry (`contracts/cloudevents/registry.json`) are written by hand and moved out of the retired Python package. The registry holds one type per stored row form, 36 in all: the three work-package kinds and the 33 Mission-level variants under their type names, with `org.open-kitty.run.step.refused.v2` new for `StepTransitionRefused`. An entry's `dataschema` is a `$ref` to its stored-row component (`StoredWorkPackageRow`, `StoredMissionRow`) and its `row` a `$ref` to the variant, so `data` is the stored row as the ledger holds it and no schema is copied. Breaking for any reader of the 12.x convention: the per-type `data` schemas, the `composed/` rows, the read profile, the legacy shapes, the `dataschema` URN base, the `schemaversion`, `lamportclock` and `nodeid` attributes (record order is the ULID `event_id`, carried as `id`; Operator ruling of 27 Dec 2026) and the project scope (`project.initialized.v1`, and `wp.review.rolledback.v1`, which is no stored form) are gone, and `source` names a Mission only. No route speaks CloudEvents, and the Python and Java upcasters are retired. `contracts/tools/cloudevents_check.py`, run with the contract tools and by `:contracts:check` (so by `verifyAll`), proves that every registry `$ref` resolves and that every stored form has exactly one type; `citation_check.py` retires with the package its citations mostly resolved into.
+- **One release line, `v*`** (#436 WP07; the Operator's ruling "One v13.0.0 line"; ADR-0003, amendment of
+  2026-12-27). A `vX.Y.Z[-pre]` tag publishes, on GitHub only and never on PyPI, the natives of both services for
+  linux-x64, linux-arm64 and windows-x64 (no macOS: a Mac runs the jar, not qualified there), their JVM jars, the
+  contract bundles, the contract tools and the three client wheels, each with its `.sha256` and a provenance
+  attestation, all at one version: every contract module's `info.version` is the release version. The order is
+  `v13.0.0-rc.1`, Core's integration, further release candidates if needed, then `v13.0.0`.
+  - The `service-v*` line has ended; its releases stay as published and its notes stay in `service/CHANGELOG.md`.
+    ADR-0004 (two independent lines) is superseded. Pin a `v*` tag and each asset's sha256 instead of a `service-v*`
+    tag; the asset names are unchanged apart from the version.
+  - `conformance-fixtures-<ver>.tar.gz` is no longer an asset: what it staged retired with the Python package.
+  - The release notes are one section of `CHANGELOG.md`: `scripts/changelog.py collect --version` folds both
+    fragment folders into it; `--service-version` is gone.
+  - The release environment admits `v*` tags and a tag ruleset protects them, once the Operator has applied both
+    settings (before the first `v13` tag); the daily release-protection audit expects them, and it audits the `v13`
+    and later releases as it audited the `service-v*` ones.
+- **The Events 13 wire: typed work-package rows, nested stored rows, JCS lines and `event_id` record order** (#436, WP03; [ADR-0012](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md), [`contracts/mission-write/CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/CHANGELOG.md)). Every item is breaking:
+  - **The stored line.** A work-package line is the JCS form (RFC 8785) of `{event_id, idempotency_key?, sent_at, row}` (`sent_at` from the `Sent-At` header, #436 WP04's entry), `row` the request's row unchanged (`StoredWorkPackageRow`). Both services read every line by one rule: I-JSON, compared as JCS, a valid non-JCS line read. A flat line of 12.x or of an earlier 13.0.0 snapshot is not read as a work-package row (both services refuse such a ledger as unparseable; there is no upcaster).
+  - **Typed, closed rows.** `WorkPackageRow` is a `oneOf` of `TransitionRow`, `AnnotationRow` and `OperationalFactRow` on `kind`; every form is closed except `policy_metadata`, `evidence`, `review_result` and `review`. An undeclared member, whatever its name, a request row with an `event_id`, a duplicate member, a non-finite number or an unpaired surrogate is `400 REQUEST_MALFORMED`. Fact payloads and their values are closed; `AuthorityBasis` is replaced by `AssertedAuthority`/`VerifiedAuthority`.
+  - **`TransitionUnitRequest`** `{transition, annotation?}` replaces `TransitionUnit`: a claim is recorded only by its annotation; a transition carries none.
+  - **`AnnotationRow` gains `policy_metadata` and `authority`**, recorded as written and projected into no slot, also on a terminal work package.
+  - **Record order is `event_id`; `at` is occurrence time.** Continuity folds in `event_id` order; lines that share an `event_id` and differ as JCS are a conflict of which none folds (#438). `at_regressed` and the check of `at` against the service clock are removed: a delayed observation is recorded.
+  - **Retries (FR-037).** A keyed retry is decided from the ledger: equal rows append nothing, a write cut short is completed once, anything else is `422 IDEMPOTENCY_KEY_REUSED`; an unkeyed retry appends again. `DurabilityAck` is `{eventIds}`: `fsynced`, `appendedLines` and `replayed` are removed, so the answers are byte-identical.
+  - **Refusals.** The reason is a `reason` member (`stale_from_lane`, `stale_from_step`, `stale_previous_event`); `WriteRefusalCode` and `WriteRefusalReason` are open enums; `SERVICE_FAULT` (500) is added for a defect.
+  - **Host values are served as sent** (ADR-0010 D-8, amended): an actor's `profile_source` is the writer's vocabulary, no longer checked against `profile` or a closed list.
+  - **Status-log repair** quarantines every torn tail to `<ledger>.torn`; it no longer completes a torn line.
+  - **The Python-parity write path is gone**: the row sanitizer, the Python float and `json.dumps` encoders, the canonical key of transitions and their parity tests (FR-027).
+  - **The generated Python clients** refuse an unknown member of a closed form and an unknown value of a closed enum (only `WriteRefusalCode` and `WriteRefusalReason` keep one), and keep absent apart from `null`.
+
+### Migration
+
+- For Core's clients (#402, #427, #428): write every Mission-level row through
+  `POST /missions/{missionId}/mission-rows` (`MissionsApi.record_mission_rows` with a `MissionRowsRequest` in the
+  generated Python client), in the `MissionRow` forms of the `mission-write` contract, naming the Mission in each
+  row's `mission_id`, sending no `event_id`, and sending an `Idempotency-Key` and `Sent-At`. The client changes are
+  listed in `docs/guides/python-client.md`.
+  - **On `409 stale_from_step`**, re-read the Mission's `missionPosition` (`GET /missions/{missionId}`): the
+    refusal names no position. Decide again from it and write a new move; never retry the same row.
+    `stale_previous_event` is answered only to a request that names an `expectedPreviousEventId`.
+  - **On `409 LEDGER_UNPARSEABLE`**, the Mission's own ledger holds a line that is no Mission-level row of the
+    Mission. No repair corrects it (`status-log-repairs` with `ledger: mission` handles a torn last line only):
+    correct the line in `<storage>/<missionId>/mission.events.jsonl` by hand, with the services stopped.
+  - **Missions in flight at the upgrade** (Operator ruling of 26 December 2026: "both, the default being: 'finish
+    your open work before upgrading'. The 'log them again' path being documented, as consumer guidance, but not
+    automated"): finish a Mission's open work before upgrading. A consumer that must carry a pre-13 Mission across
+    may log it again through the Mission route: its first move is a `NextStepIssued` with `from_step: null` and
+    `step_id` the step the Mission is at, with the frozen definition reference if it has one, otherwise a
+    `user-defined` marker labelled as re-logged. The services re-log nothing
+    ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md#missions-in-flight-at-the-upgrade-their-mission-level-rows)).
+- For Core's launcher and client (#404): stop passing `--git-common-dir` (#418's entry below gives the command line), compare the handshake's `repositoryId` with the SHA-256 of the root's real path, write every status row through the service (its lock is no longer Core's), and on `409 TRANSITION_REJECTED` (`stale_from_lane`) re-read the record and decide again. The Python write client loses `RequestContext.checkout`, `RequestContext.write_surface`, `RequestContext.destination_ref`, the `WriteSurface` class and `DurabilityAck.status_commit`.
+- For Core's launcher and clients (#418): start the write service with `serve --root <main working tree> --state-dir <git common dir>/spec-kitty-write-service` (the first `worktree` of `git worktree list --porcelain`, so every worktree reaches one service), and the read service with the same root (#434 gives its command line). Send `context` as `{"actor"}` only, name the Mission in the path and in every row's `mission_id`, and send no `event_id`: read the ids from the acknowledgement (a fact's `lane_event_id` is the id answered for that lane row). Send `Sent-At` and an `Idempotency-Key` with every write, so that a retry is safe, and reuse it only to retry that write with byte-identical rows (`at` included: a re-stamped `at` is `422 IDEMPOTENCY_KEY_REUSED`). The generated Python clients' changes are listed in `docs/guides/python-client.md`.
+  - **No migration; finish open Missions first; Core does not seed** (Operator decision of 25 December 2026, "No migration, Core seeds", superseded 26 December 2026 where it describes Core's behaviour: "Ask Events to reword"). Events does not read or move the ledgers under `kitty-specs/`, and they are not served. The default is to finish open Missions before upgrading; Core 4.0 closes and keeps a Mission made by an earlier Core (FR-010, open-kitty/spec-kitty#8581). Only `agent mission create` writes a Mission's first row: for a `mission_id` with no ledger, Core refuses (`MISSION_LEDGER_NOT_FOUND`) and writes nothing. After the upgrade, a Mission already in progress has no rows in the storage. Seeding is consumer guidance only, never automated: a consumer that must carry such a Mission across writes, through the service, one seed row per work package, a lane transition from `from_lane: null` to the state the work package is in. The seed records a transition that did not happen as such; it marks where the record starts in the new storage, and it is indistinguishable from a real transition except by its `reason`.
+    - Seed every work package that should stay visible, settled ones (`done`) included. An unseeded work package is absent from the read model, and a later transition from the state it had (a reopen, say) is refused (`409`, `stale_from_lane`).
+    - Give the seed `at`: the time of seeding (now); `actor`: the actor performing the seeding; `reason`: a fixed text, such as `seeded at the 13.0.0 upgrade`.
+    - Point an operational fact's `lane_event_id` at the seed's id or a later one, from the acknowledgement; an id from the old ledger is reported as `lane_event_id_unknown`.
+  - **The user commits `kitty-events/`** with their ordinary commits; neither Core nor the service commits it. The service writes a `.gitignore` into it that leaves out the lock and quarantine files (again at a start that finds it deleted). Git takes no lock: a checkout, reset, stash, pull or merge that rewrites the folder while the service writes can lose acknowledged rows, and a merge can conflict or leave ids out of order; a conflicted merge leaves conflict markers, the Mission is then unreducible, and writes to it are refused until the file is fixed by hand. The standing rule is to keep the ledgers in a dedicated ledger worktree and commit them frequently. **The default storage, `<main working tree>/kitty-events`, does not follow that rule**: the dedicated worktree is opt-in (Operator decision of 26 December 2026, "Opt-in, documented"). Create the ledger worktree, then start the write service with `--storage-dir <ledger worktree>/kitty-events` and the read service with the same `--storage-dir`, before the write service's first start: `binding.json` pins the storage, and a start with another exits 3 (re-binding: stop the service, move the ledgers, remove `<state-dir>/binding.json`; `LAUNCHER.md`).
+
+### Added
+
+- The release workflow checks the release notes and the contract versions before it builds (#314): on a `v*` tag
+  push, `service-release.yml` refuses the tag unless `scripts/changelog.py release-check --version <ver>` and
+  `contracts/tools/release_check.py --release-version <ver>` pass (the version's `CHANGELOG.md` section, no pending
+  fragment, every contract module at exactly the tag's version with its heading). A rehearsal only warns.
+- `service.yml` runs the contract checks on every pull request that touches `contracts/` (#151, the runner part):
+  `breaking_check.py` against the latest final `v13` or later release tag (a release candidate is never a baseline,
+  the Operator's ruling Q-27; before the first final one every module reports its initial line) and `release_check.py`. The job is advisory: `service-gate` does not need it. The rest of #151 stays open.
+- `breaking_check.py` prints every finding, with no cap of 20 lines per kind (#403), and takes its baseline from the
+  latest final `vX.Y.Z` tag of the release line instead of a per-module `contract-<module>-v*` tag.
+- Each release publishes a Python client generated from each service contract, as a wheel with its `.sha256` (#388,
+  Operator decision of 2026-12-24): `openkitty_events_mission_status_client-<version>-py3-none-any.whl` and
+  `openkitty_events_mission_write_client-<version>-py3-none-any.whl` (distributions
+  `openkitty-events-mission-status-client`, `openkitty-events-mission-write-client`), and the launch client of
+  #436's `service-launch` entry. Core installs them in place of its hand-written `write_service_protocol.py` shapes
+  ([ADR-0002](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0002-events-domain-owns-its-services.md),
+  amended 2026-12-24). Consumer guide:
+  [Python client of the services](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/guides/python-client.md).
+  The wheels are on no package index and never on PyPI.
+  - A wheel is versioned with its contract's `info.version` in PEP 440 form, which is the release version
+    (`13.0.0-rc.1` is `13.0.0rc1`). The asset table of
+    [ADR-0003](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0003-gradle-build-and-service-release-line.md)
+    lists them; `SHA256SUMS`, the attestation and the publish job cover them as every other asset.
+  - A wheel's name does not identify its bytes. They depend on the contract and also on the generator pin, the
+    templates and model view in `contracts/build.gradle`, the generator options, the packer, `LICENSE` and `NOTICE`. Identify
+    a client by the release tag and the wheel's sha256, and reinstall when the pin moves
+    (`pip install --force-reinstall` or a fresh virtual environment). Within one commit the build is reproducible:
+    CI packs the wheels twice on Linux and requires the same bytes; that is not guaranteed across generator
+    versions.
+  - A release refuses any contract whose `info.version` ends in `-SNAPSHOT`, with `SNAPSHOT_RELEASE_REFUSED`, in
+    the gate of the tag run and the rehearsal before anything is built, and again when the assets are assembled
+    (Operator decision of 2026-12-24, "Finalise contracts on release"), so a snapshot's wheel is never published.
+  - Generated from the released bundle by `./gradlew :contracts:pythonClient_<module>` with the
+    openapi-generator Gradle pins and Charter's Python options, and packed with the standard library only by
+    `scripts/release/python-client-wheel.py`. What the clients refuse and keep (closed forms and enums refused,
+    open objects and open enums kept) is #436's entry and the guide's.
+  - No generated type name is numbered: each titled object schema of the bundle is one class named after its
+    title. The generator is given a model view of the bundle (`pythonClientView_<module>`) with each such schema
+    once under its title; two occurrences that differ in substance fail the build until the contract gives one a
+    distinct title. The packer refuses a client with a model class whose name ends in a digit
+    (`NUMBERED_MODEL_NAME`).
+  - `service.yml`'s `gradle` job generates the clients twice and requires the same wheel bytes, installs them
+    offline over hashed, pinned requirements (`scripts/ci/python-client/requirements.txt`) and drives the jars it
+    built through them (`scripts/ci/python-client/check.sh`). `scripts/release/service-release-assets.sh` runs
+    `python-client-wheel.py verify` on each wheel for its bundle's version: its file name and version, METADATA
+    and WHEEL, a self-consistent RECORD and no numbered class name. That the wheel was generated from the bundle
+    rests on the release run's artifacts and attestation.
+- The write service records Mission-level rows (#402; Operator rulings of 25 December 2026: Events is a ledger,
+  continuity is by state and per Mission, the expected tail is optional). `POST /api/v1/missions/{missionId}/mission-rows`
+  (`recordMissionRows`, contract `mission-write`) takes `MissionRowsRequest` (`rows`: 1 to 64 Mission-level rows,
+  written together or not at all; `context`; optional `expectedPreviousEventId`) and appends them to the Mission's
+  own ledger, `<storage>/<mission_id>/mission.events.jsonl`, with its own lock `mission.events.jsonl.lock`, beside
+  and independent of the work-package ledger. The answer is one `DurabilityAck` with the minted `eventIds` in row
+  order; `Idempotency-Key` and `Sent-At` work as on the other routes. The row forms are #436's `MissionRow` entry;
+  the refusals and enum values the route adds are listed under Breaking.
+  - **Mission continuity.** Only `NextStepIssued` and `MissionRunCompleted` move the Mission. The ledger's last
+    `NextStepIssued` (at its `step_id`) or `MissionRunCompleted` (ended, from its `from_step`) in record order is
+    the Mission's recorded position; a new move's `from_step` must equal it: a `NextStepIssued`'s null only when
+    none is held; an ended position counts as its step (ruled semantics, Operator, 25 and 26 December 2026). Within
+    one write each move is checked against the position the earlier moves leave. A back-edge and a move after the
+    end are recorded; no step graph is known. The other rows are checked on form only: no phase order, decision
+    ordering, resolve-once rule or finality, and none moves the position.
+  - **One rule for a ledger line, shared with the read service:** a complete line that is no Mission-level row of
+    the Mission refuses the write (`409 LEDGER_UNPARSEABLE`) and appends nothing; a row of another Mission is
+    `404 MISSION_NOT_FOUND`, in this ledger or in the Mission's work-package ledger (Operator ruling of 26 December
+    2026, "Write routes too"; listed under Breaking).
+  - **Repair of the Mission's own ledger.** A torn last line of `mission.events.jsonl` refuses every Mission-level
+    write (`500`, nothing written), as a torn work-package ledger refuses a work-package write.
+    `POST /missions/{missionId}/status-log-repairs` takes an optional `ledger` (`status`, the default, or
+    `mission`), and with `mission` completes a tail that is one Mission-level row of the Mission or quarantines any
+    other to `mission.events.jsonl.torn`. A complete line that is no row is not repaired: the repair reports
+    `readableAfterRepair: false` and the line is corrected by hand.
+- **The 13.0.0 contract additions of 27 December** (#436, WP09; Operator rulings Q-8, Q-9, Q-11 and Q-13; [`contracts/mission-write/CHANGELOG.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/CHANGELOG.md)). Each added member is optional, recorded and served as written, and read by no projection, and a row without it is unchanged; one row variant is new (the last item):
+  - **`agent` and `model` beside `actor`** (#261) on the 13 Mission lifecycle rows whose payload carries the handle `actor` (`MissionCreated`, `MissionStarted`, `MissionClosed`, `MissionCompleted`, `MissionCancelled`, `PhaseEntered`, `SpecifyStarted`, `SpecifyCompleted`, `PlanStarted`, `PlanCompleted`, `TasksStarted`, `TasksCompleted`, `WPCreated`): the harness and the model as the harness reports it, text or `null`, never inferred.
+  - **`authority`** (#429) on `NextStepIssued`, `NextStepAutoCompleted` and `MissionRunCompleted`: the `AuthorityRecord` of a work-package transition, asserted or verified against its source.
+  - **`guard_outcomes`** (#393) on `NextStepIssued` and `MissionRunCompleted`, the rows that record a step transition taken: a list of `GuardOutcome`, now a schema of its own that `ProgressionOutcomeFact` shares, its form unchanged.
+  - **`StepTransitionRefused`** (#393, Q-13), a 33rd Mission row variant: a step transition refused because no guard set passes, `{run_id, from_step, event, actor, guard_outcomes, authority?}`, with `NextStepIssued`'s `from_step`, `event` and `actor`, `guard_outcomes` required and never empty, and the optional `authority`. Core may write it when it refuses; it moves no position and has no continuity check.
+- The required `acceptance` check now covers the read service (#436, landing review): three `@jvm-only` scenarios
+  under `tests/scenarios/status-read/` (a Mission's overview, a work package's history paged by its cursor, and the
+  event stream resumed from the all-zero ULID), bound by a new `:mission-status-api` runner that `./gradlew scenarios`
+  runs against the read service over HTTP.
+
+### Changed
+
+- **The services' Gradle group is `org.open-kitty`**
+  ([#332](https://github.com/open-kitty/spec-kitty-events/pull/332)). It was
+  `org.speckitty.missionstatus` for the mission-status service and `org.speckitty.commandcli`
+  for the command CLI. Neither is published to a Maven registry, and the Java package names
+  are unchanged. The copyright holder is Open Kitty Community (`NOTICE`).
+- The required `acceptance` check installs its test, lint and build tools from `uv.lock`
+  (`uv sync --frozen`), not unpinned from the package index. A new upstream release, such as
+  mypy 2.5.0 on 2026-12-16, can no longer change what the check runs (#337, #341). The unused
+  `candidate_*` and `verification_profile` inputs of `.github/workflows/acceptance.yml`, left
+  over from the retired cross-repo harness, are removed.
+- The whole-suite `ci` workflow runs `make test-full` from its own checkout on a GitHub-hosted
+  runner. It no longer depends on a Blacksmith runner (none had been acquired since 2026-12-03),
+  the former org's `spec-kitty-factory-ci` App, or a clone of `spec-kitty-planning`, so it posts
+  no `[ci]` verdict comment: the run's result is the verdict. The PR-lane canary
+  (`ci-pr-lane-canary.yml`), which only checked that verdict lane, is retired (#341).
+- A newer push to a pull request cancels that PR's superseded docs build, as the other PR
+  workflows already did; a Pages publish is never cancelled (#341).
+- The documentation site's canonical URLs and the README's links name
+  `open-kitty.github.io/spec-kitty-events`; the former `spec-kitty.github.io` address no longer
+  serves the site (#341).
+- The release and verification commands in the service guides name `open-kitty/spec-kitty-events`,
+  including the `gh attestation verify --signer-workflow` identity that releases built after the
+  move are signed with (#341).
+- Known limitation: the attestations of the `service-v0.1.0-rc.1` to `rc.4` prereleases, built
+  before the move, are not found under `open-kitty/spec-kitty-events`. Check those downloads by
+  their sha256 only; this cannot be repaired retroactively (#341).
+- The README and the documentation cite core and this repository as `open-kitty/spec-kitty` and
+  `open-kitty/spec-kitty-events` (the repositories were transferred; issue numbers are unchanged) and
+  no longer link the former org's private repositories (#341).
+- `LICENSE-MIT` keeps the original `Copyright (c) 2026 Spec Kitty, Inc.` notice above
+  `Copyright (c) 2026 Open Kitty Community`, the holders of the MIT grant (#341; `NOTICE`).
+- Comments and `COMPATIBILITY.md` no longer cite issues of the former private programme repositories
+  (`EXPERIMENTAL-spec-kitty-events#N`, `planning#N`, `PROGRAM.md`); each sentence keeps its technical meaning.
+  `AGENTS.md` and the contributing guide name this repository's rules and its charter as the binding process
+  instead of the private programme constitution (#341).
+- The contracts' prose (`mission-write` path and schema descriptions, `LAUNCHER.md`,
+  `versioning-and-compatibility.md`, `contracts/README.md`) and the service docs cite `open-kitty/spec-kitty` and
+  `open-kitty/spec-kitty-events` instead of the former `spec-kitty` org, and no longer cite the former private
+  programme repositories (#341).
+- `AGENTS.md` (and `CLAUDE.md`, its symlink) names the repository `open-kitty/spec-kitty-events`
+  and no longer binds sessions to the unreadable `EXPERIMENTAL-spec-kitty-planning/PROGRAM.md`:
+  the rules it restates are the ones applied, and `PROGRAM.md` section numbers are historical
+  references (#350).
+- The README, the docs pages outside the ADRs and changelog, and `service/command-cli/README.md`
+  link the `open-kitty` repositories instead of the former `spec-kitty` organisation (#350).
+- `AGENTS.md` (and `CLAUDE.md`, its symlink) and the contributing guide ask a PR to describe the review actually performed
+  and its material limitations, instead of calling a subagent of the implementing session not
+  independent because it shares the author's model and briefing; the held copy of Purpose before
+  proxy takes `DIRECTIVE_056`'s current wording (#358).
+- The power-loss durability limitation on macOS is documented: the write service's `fsync` is
+  not `F_FULLFSYNC` (#359). The `jar-journey (macos)` gating set by the same decision (Operator,
+  2026-12-19, option B, recorded in
+  [ADR-0009](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0009-macos-runs-the-service-jars.md))
+  does not ship: the job was removed before this release (#407).
+- The docs site builds on `@open-kitty/doc-toolkit` 0.9.0 (was 0.8.2), with `astro` 7.4.13
+  (the toolkit's new peer floor, which leaves out the Vite releases of the dev-server advisory)
+  and Node 22.23 in the `docs-build` job (#371). Each Markdown docs page now links its source file on
+  GitHub, and each authored page an "Edit page" view; the schema pages that
+  `scripts/schema_pages.py` generates carry `editUrl: false` and have no edit link. `llms.txt`
+  opens with a version stance (the site documents `main`; where the releases are), and `llms.txt` and `api/index.json` name the doc-kitty MCP server
+  (`@open-kitty/doc-kitty-mcp`), with a note in `docs/guides/docsite.md`.
+- **The write service is a ledger: it checks the record, and decides no legality**
+  ([#380](https://github.com/open-kitty/spec-kitty-events/issues/380); Operator rulings "Recorder only" and
+  "Operational facts in Events 13", 24 December 2026, and "Ledger checks only" and "Require definition, we will
+  not support 12.x versions anymore", 25 December 2026). These are deliberate behaviour changes, not preserved
+  compatibility (open-kitty/wayfinder ADR-0008 §3). Which moves are allowed is not decided by Events: Charter
+  defines it and Core executes those definitions (spec C-008). The checks a row gets in 13.0.0 are #436's entries
+  ("The Events 13 wire", "One fold serves both services").
+  - **Events 12 is not supported.** A transition row must carry a non-null `definition`; a row without one is
+    `400 REQUEST_MALFORMED`. Gone with 12.x: the closed lane vocabulary (`unknown_lane`), the 12.x fold
+    (`TransitionFold`'s lane arbitration with its force and reconstruction-seed exemptions, `EventOrdering`'s
+    approval-aware order and first-wins dedup), the split of a work package at its first referenced row, and the
+    Python-equality event ids (`TransitionId`, `EventIds`). A ledger written for Events 12 is read with a 12.x release of the package or a
+    `service-v*` release up to `service-v0.1.0-rc.5`.
+  - **Removed from command-cli:** the lane state machine (`LaneMachine`), its guards (`Guards`,
+    `PipelineGuards`), the claim and start rules (`ClaimRules`, `ActorCompatibility`), dependency gating
+    (`DependencyVerdict`), the cancellation and implementer projections (`StateProjections`), the claim, verdict
+    and runtime slot folds (`AnnotationFold` and the slots of `TransitionFold`), and the work-package task-file
+    frontmatter readers (`adapter.out.mission`: `DiskMissionFacts`, `Frontmatter`, `Yaml12Schema`, `FactValues`)
+    and the task-file lookup (`TasksFiles`). The divergences R15, R18–R23 and R25–R30, which governed that
+    frontmatter, retire with it.
+  - **Removed from the contract:** the request members `TransitionUnit.operation` (and the `WriteOperation`
+    schema and pin) and `TransitionUnit.implementationEvidencePresent`; the codes `WP_ALREADY_CLAIMED`,
+    `DEPENDENCIES_NOT_SATISFIED` and `WP_NOT_FOUND`. A move the lane machine refused is now recorded when it
+    continues the record.
+  - **A work package is known by its id** (Operator ruling "Drop it", 25 December 2026). The service no longer
+    reads Core's `tasks/` folder: a well-formed `wpId` is the work package's identity, so a write for a work
+    package without a task file is recorded, where it was `404 WP_NOT_FOUND`. No Core-owned file is read on the
+    write side (#418 locates a Mission by its id).
+  - **`force` and `reason` are recorded as written:** no row is refused because of them, and neither `force` nor
+    any actor is exempt from record continuity (Operator ruling of 25 December 2026).
+  - **Subtask statuses are open state names.** The closed subtask vocabulary and the `skipped`/`not_applicable`
+    aliases are gone.
+  - New `POST /api/v1/missions/{missionId}/operational-facts`: one `kind: "operational_fact"` row. Record
+    consistency, such as a `lane_event_id` that names no lane row, is not refused; the reader reports it.
+  - **Tests.** The status-transition parity corpus (12.x logs, Core's 12.x lane machine) no longer binds the
+    service: the `TRANSITION-007` scenario, the `:command-cli` Cucumber-JVM runner, `ProtocolCorpusTest`, the
+    core-extracted `ack-bytes.json` resource and the fold-differential corpus with `FoldDifferentialTest` are
+    removed.
+- One rule for a definition string in both services, the contract's (#402), a widening: the strings of a
+  `definition` (a lane row's, an operational fact's, a Mission row's) are non-empty, with no surrounding
+  whitespace and no C0 or C1 control, DEL or line or paragraph separator. A soft hyphen, a NO-BREAK SPACE or another
+  format character inside one is now recorded by the write service and read by the read service, where the former
+  `str.isprintable` rule refused it.
+- The documentation no longer requires a SaaS consumer or the CLI↔SaaS contract (#420). The
+  Operator ruled on 2026-12-25 to drop the remaining SaaS requirements before 13.0.0
+  ("The SaaS system is gone and will not be maintained any longer"). `COMPATIBILITY.md` drops
+  SaaS from the 13.0.0 prerequisites, the CLI↔SaaS contract migration step, the list of consumers
+  the policy covers and the cross-repo release gates; the charter's "Central CLI-SaaS API Contract"
+  no longer binds payload changes to `spec-kitty-saas`.
+- Citations that pointed at Core `main` for Core ADRs 2026-10-22-1 and 2026-10-27-1 and of Core's events-domain-move plan, which Core retired in Operation Alexandria, now point at `open-kitty/spec-kitty@e1ff192f`; `docs/architecture/services/read-write-split.md` and `write-service-protocol.md` gain a short historical note on the alternatives those records rejected (#424).
+- The work-package write routes (unit, batch, annotation, fact) refuse a status log that holds a complete line the status reader cannot read with `409 LEDGER_UNPARSEABLE`, as the Mission route refuses its own ledger (#431; Operator ruling of 26 December 2026 on #428, "Keep, make consistent"). Such a line (not JSON, not an object, invalid UTF-8 or a raw line separator, an object of no known kind, or a row whose fields the reader refuses, a float or numeric `event_id` included) answered a bare `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`; the read service reports the same kinds of line as `ledger_unparseable` (`409` on its work-package read routes; one line reader serves both services, #436). This is an intentional behaviour break; the generated types are unchanged. Nothing is written, and the detail echoes no line. A client routes a `409` on its `code`, never its status: `TRANSITION_REJECTED` means re-read the record and decide again, `LEDGER_UNPARSEABLE` means the ledger needs a fix by hand (the status-log repair leaves the line and reports `readableAfterRepair: false`). A torn tail keeps its meaning: an unterminated last line is not yet written, the write still answers `500`, and the repair completes or quarantines it. The `mission-write` contract documents the code on every work-package route.
+- **The documentation describes Events 13.0.0 as built** (#436, WP06; FR-060 to FR-062, SC-009). [`COMPATIBILITY.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/COMPATIBILITY.md) lists every 13.0.0 break with its reason: the Python package, its conformance gate, reducers, dossier rows, upcasters and the Java binding retired; the checks that no longer run and what replaces them; `event_id` record order, JCS lines, nested stored rows, host values served as sent and no redaction, `kind` on every row, one Mission envelope, absent apart from `null`, `Sent-At`, state names of at most 64 code points, the `(?![\s\S])` anchor guard; retries decided from the ledger and the `{eventIds}` acknowledgement; the read contract (no `seq`, history items in stored form, the `event_id` stream resume and the all-zero ULID); strict generated clients and "adds only in a major"; lockstep versions; `service-launch`; CloudEvents as a convention without `lamportclock` and `nodeid`. The docs home, context, glossary, API pages, architecture pages, guides, `contracts/README.md`, both service READMEs, `LAUNCHER.md`'s Missions-in-flight and retry sections and `tests/scenarios/README.md` describe the contracts, the two services and the three generated clients; `docs/api/ledger-write-contract.md` and the archived 2.4.0 dossier page are removed (#365 item 3), and the services' research pages are marked as historical records. The Python client guide is rewritten for the three wheels: what the clients refuse and keep, and why the generator is set so (FR-036, FR-039). Every page that names a mechanism Events retired says that Events no longer applies it and that this does not commission Core to reproduce it (spec C-008). Draft notes for Wayfinder's lander are in `kitty-specs/events-13-full-cut-01MASNQX/research/wayfinder-drafts.md`.
+- The contracts now state what the services do where the landing review found them silent or inaccurate (#436): an
+  `Idempotency-Key` names one logical write, and reusing it for a different, longer request is the client's error,
+  which the service completes as a retry and cannot tell apart; `IDEMPOTENCY_KEY_REUSED` also covers two lines stored
+  under the key that share an `event_id` and differ; a unit's, a batch's or a Mission write's rows are appended in one
+  write, and only a keyed retry completes one cut short (no longer "together or not at all"); a stream resume relies
+  on the ledger's file order being its `event_id` order; a `duplicate_event_id_disagrees` conflict is reported, not
+  decided, and writes to its work package stay accepted (the Operator's ruling Q-30); the read side serves a line the
+  fold reads as stored, without validating it against the schema (Q-29). `WorkPackageHistoryItem` and
+  `MissionHistoryItem` take the stored-row forms by reference. `getMission`'s `WorkPackageHistoryRefusal` 404 body and
+  its declared 500 are recorded in the `mission-status` changelog.
+- The contract tools now run in CI under the required `service-gate` (#436, landing review M4): a new
+  `contract-tools` job of `service.yml` runs `example_check`, `layout_check`, `structure_check`, `leak_scan`,
+  `enum_pin_check`, `provisional_check`, `cloudevents_check`, `gradle_pin_check`, `lint_check` (vacuum, as
+  `pins.json` pins it) over the bundles, and every planted negative case (`run_negative_cases`, with the JDK, the
+  pinned Gradle, vacuum and oasdiff, so none is skipped). Two baseline failures are fixed: `StatusLogRepairAck`'s
+  conditional `quarantinedFile` refinements carry a description, and the `gradle_pin_check` fixtures hold the
+  verification metadata where the root build keeps it. `verify_pins` is not run: it judges core's `contracts*.yml`
+  workflows, which this repository does not have; `contracts/README.md` now describes what runs.
+- **The checks follow the Python package's retirement under the same names** (#436, WP05, C-003). The required `acceptance` check runs the scenario contract and every Gradle project's `scenarios` task (the Cucumber-JVM `@jvm` scenarios, whose task fails unless the count and the set that ran equal what the tags select) and the development tooling's tests; it builds and type-checks no package. `service-gate` and `docs-build` keep their names. `service.yml` drops the package and `java/` paths and the `fromisoformat-vectors` job (the vectors had no reader left); `docs-site.yml` drops the package's schema paths, and `scripts/schema_pages.py` renders the contract's JSON Schema (the CloudEvents envelope) instead of the package's 168 schema pages, which are deleted with the `docs/events/` and producer-row sections. `sonar.yml` scans the Java sources only. `publish-release.yml` is deleted (#436's WP07 gives the release tags their workflow), and the service release no longer runs `scripts/release/check_service_events_version.py`, whose package-version pin retired with the package. `make test-java` is gone; `make test-fast`, `test-floor` and `test-full` run the tooling tests.
+- **An `event_id` is a ULID: its first character is `0` to `7`** (#436). Twenty-six characters of base 32 hold 130 bits and a ULID 128, so an id above `7ZZZ…` names no ULID; such an id sorted after every id the service mints and fixed a Mission's record order and position for good. `EventId`, `expectedPreviousEventId`, the stream cursor and the CloudEvents `id` now take the ULID form; a ledger line carrying another id is unparseable (409, corrected by hand), and a request or cursor naming one is refused with 400. The services never minted one.
+- **The read refusal bodies carry the open `ReadRefusalCode`** (#436, FR-029, FR-039): `StreamRefusal`, `WorkPackageHistoryRefusal` and `PageCursorRefusal` no longer close their `code` to their own values, so a code a later release adds on those routes reaches a client's generic handling instead of failing its decoding. The values served today are unchanged.
+- The write contract now states that a keyed retry is recognised before any ledger check: continuity judges only what the retry still appends, and `expectedPreviousEventId` only a write none of whose rows is stored, so an equal replay is never refused as stale (#436). The services already behaved so.
+- The served counters (`wpTotal`, `transitionCount`, the `StateCounts` values, `forceCount`, `factCount`, `anomalyCount`) and `StatusLogRepairAck.movedBytes` carry the ±(2^53−1) bound the other served integers carry (#436, FR-023).
+- `contracts/tools/breaking_check.py` no longer reports a value added to an open enum (`x-enum-open: true`) as breaking; the module's version must still move (#436, #151). A value added to a closed enum still is.
+- `breaking_check.py` reports an optional member added to a closed request form as breaking, as `contracts/versioning-and-compatibility.md` makes a form that accepts what it refused a major change; it was reported only when the member also surfaced in a response (#436). A new optional parameter is not raised, and the other request widenings are named in that document as not reported.
+- `contracts/tools/release_check.py` no longer prints a `gh release create contract-<module>-v<ver>` command (`GH_RELEASE_ARGS`) or takes `--args-file`: the one `v*` release publishes the bundles as its assets, and no per-module tag or release is made (#436). It still builds, checksums and verifies each bundle under its version, lockstep and CHANGELOG rules.
+- The docs site builds on `@open-kitty/doc-toolkit` 0.9.1 (was 0.9.0) and wears the Open Kitty theme from
+  `@open-kitty/design` 0.1.1 in place of the toolkit's Spec Kitty theme (#444). The Build Kitty logo and its
+  Aegean-blue accent layer are removed, as product-line logos are no longer used: the Open Kitty shield is the
+  logo and favicon, and `docs/guides/docsite.md` describes the Open Kitty theme. The site keeps listing
+  `starlight-openapi`, `@astrojs/markdown-satteri` and `playwright` at the versions the toolkit pins.
+
+### Removed
+
+- The release no longer ships `mission-status-api-<ver>-macos-arm64` or
+  `command-cli-<ver>-macos-arm64`, and `service.yml` builds the `native` and `native-command-cli`
+  legs on linux-x64, linux-arm64 and windows-x64 only. macOS stays supported: on a Mac, each
+  service runs as its jar on Java 25. This is the operator decision of
+  2026-12-18 ([open-kitty/wayfinder#81](https://github.com/open-kitty/wayfinder/pull/81), option C),
+  recorded with its rationale in
+  [ADR-0009](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0009-macos-runs-the-service-jars.md),
+  which amends ADR-0003 (#352).
+  - No macOS job replaces the native in CI (#407): the jars are expected to run on macOS, but CI does not
+    qualify them there.
+  - Releases already published keep their macOS assets.
+- `service.yml` no longer compares core and the services byte for byte (#389). The Operator retired byte-level
+  core-vs-Java parity on 2026-12-23 and confirmed on 2026-12-24 that this covers the read-side compare too: each
+  component's contract is the authority.
+  - **`nightly-corpus` is gone.** It ran core's Python oracle at the pinned SHA against the read service's jar
+    over core's `kitty-specs/` corpus, on the schedule and on dispatch. Core retires its
+    `mission_status_corpus_compare.py` on the same basis.
+  - **`write-core-parity` is gone.** Its three core drift checks (`status_append`, the status-transition parity
+    corpus and the ack bytes) no longer run.
+  - #436 retires the rest of the core coupling in CI (its `lock-interop` entry).
+- The service pipeline no longer runs on macOS. `jar-journey (macos)`, the macOS `lock-interop`
+  leg and the nightly schedule that ran that leg are removed from `service.yml`, and
+  `service-gate` needs no macOS job. On #387 (head `c61a736`) the hosted macOS runner was not
+  acquired three times in a row, so `service-gate` stayed red although the same tree had passed at
+  `f52592a`. The Operator, 2026-12-25: "stop retrying, disable the MacOs builder in a separate
+  PR, same as for charter. the Mac builder seems slow/flaky." (#407)
+  - The read service's golden replay against `java -jar` of its boot jar, which only the macOS jar
+    journey ran, now runs on Linux in the `gradle` job of every `service` run, release runs
+    included.
+  - The release guide's "Qualify on macOS" step is gone.
+  - On macOS the jars are expected to run on Java 25, but CI no longer qualifies them there. The
+    product code keeps its macOS paths, so the checks can still be run on a Mac by hand.
+
+  Recorded in
+  [ADR-0009](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0009-macos-runs-the-service-jars.md),
+  amendment 2026-12-25 (#407).
+- The `contracts/` policy documents no longer carry the discontinued hosted product's contracts (#421; Operator: "The SaaS system is gone and will not be maintained any longer"). `contracts/coordination-message.md` and `contracts/durable-work-observation.md` are removed with the package modules they governed, and `contracts/README.md` loses their rows and its "Teamspace Projection Inputs" section. `contracts/versioning-and-compatibility.md` drops the TeamSpace-ingress validity domain. The OpenAPI modules, the services and their behaviour are unchanged; the read service's flow tests keep proving that an unknown config key changes no answer and that the personal `config.toml` is never read, with a neutral key in place of the hosted `[hosted] drain`.
+- **Lock interop with core is retired** (#436, FR-042; the Operator's ruling "Retire it"). `service.yml` loses the `lock-interop` job and the `detect` step's reading of `service/core-pin.json`; the pin, `PythonPeer` and `LockInteropSpikeTest` (with the spike's other test code) are deleted. No CI job checks out core: the services have no test-time coupling to core ([ADR-0002](https://github.com/open-kitty/spec-kitty-events/blob/main/docs/adr/0002-events-domain-owns-its-services.md) decision 4 and the charter's Package Boundary and Services rules, amended). `service-gate` keeps its name and needs the remaining jobs. `LedgerLockProcessTest`, the Events-owned ledger lock across two processes, stays and runs in `verifyAll` on Linux.
+- **The Windows run of the ledger lock test is kept as its own job** (#436; the Operator's ruling "Keep it"). `service.yml` gains `ledger-lock (windows)`, which runs only `./gradlew :event-log:test --tests '*LedgerLockProcessTest'` on `windows-2025` with no core checkout and no Python, checks that the class ran with nothing skipped, and is needed by `service-gate`.
+- **The contracts no longer cite a source for every property** (#436, Operator ruling Q-24). The lint rule `resource-property-cited` and every `x-source` member are removed: the citations pointed at the Python sources that retired with the package, at Core's sources, or at an unfilled Mission template, and the contract is itself the authority over the wire (ADR-0011). `x-derived` stays only where it states a rule the description does not, naming a contract property or the Java class that carries the rule; the false `inputs: [row]` on `event_id`, `idempotency_key` and `sent_at` are gone. Only `x-` annotations change; no value is accepted or refused differently.
+- **Changes filed for 13.0.0 and superseded by the full cut before release** (#436, Operator ruling Q-25, "Prune and rewrite"). Their fragments were deleted, so these notes describe what ships; git history keeps their texts. Each was superseded as follows:
+  - #298 and #328 (the write fold's and the read service's scalar parity with the package's decoders): shipped in the `service-v0.1.0-rc.5` tag; the cut supersedes them, because the contract schemas, not the package's decoders, now decide which scalars a row may hold.
+  - #337 (an interim cadence for the macOS `lock-interop` leg): superseded before any release by the removal of the macOS jobs (#407), and the `lock-interop` job itself is retired.
+  - #377 (open state names and `definition` on the package's lane rows): the package is retired; the contracts' `StateName` and `definition` carry the rule.
+  - #379 (typed operational facts in the package): the package is retired; the contracts' `OperationalFactRow` carries them.
+  - #380 (the 12.x status-transition parity corpus removed from the package): the corpus went with the package; `COMPATIBILITY.md` 13.0.0 records it.
+  - #382 (the producer contract's `definition`, open state names and facts; the sync-lane mappings and `doing` removed): the producer contract retired with the package.
+  - #389 (CI stops checking the packaged parity fixtures for drift): the fixtures and the jobs retired with the package.
+  - #394 (`validate_transition` and the 12.x lane rules removed from the package): the package is retired.
+  - #396 (`definition` required; Events 12 logs refused with `EVENTS_12_LOG`): Events 12 data is not read at all, and `EVENTS_12_LOG` is removed with the special case.
+  - #397 (the domain reducers reduced to factual reconstruction): the reducers are retired; the read service serves the factual projections.
+  - #402 (Mission-level rows in the package's envelopes, and their migration note): replaced by the one typed Mission envelope of the contracts; the guidance for Missions in flight is in `COMPATIBILITY.md` 13.0.0.
+  - #411 (redacted `evidence` and review members in work-package history): redaction is removed; history serves the stored rows as written.
+  - #414 (`SECURITY-POSITION.md` points to Core's position and describes a library and two services): the file is removed; it was kept only because the retired package's test image copied it.
+  - #418 (an optional `idempotency_key` on the package's rows): the stored row's `idempotency_key` in the contracts carries it.
+  - #421 (the hosted-product modules, event types and fixtures removed from the package): the package is retired.
+  - open-kitty/spec-kitty#8177 (unforced review rejections in `validate_transition`; the fold judges `from_lane` continuity only): `validate_transition` is retired, and the one fold orders by `event_id`.
+
+### Fixed
+
+- The `pr:pause-ci` label works again: `.github/workflows/pr-pause-ci.yml` runs on `pull_request`
+  instead of `pull_request_target`, whose every run had ended in a startup failure since
+  2026-12-06 (#341). On a PR from a fork the pause cannot cancel runs or post the failing gates,
+  because the token is read-only there.
+- Removing the label no longer leaves the PR blocked. GitHub posts the pause's failing checks into
+  one of the gates' own check suites, and re-running that suite copied them in after its jobs, so
+  they outranked the real results. Resume now renames each of them (`pr:pause-ci (resumed): <gate>`,
+  neutral) before it re-runs the gates (#341).
+- `service.yml`'s `native` and `native-command-cli` legs restore the Gradle cache as the `gradle`
+  job does. Before this, every leg resolved its dependencies cold from Maven Central and failed
+  on its 429 responses (#337, #341). A release run still neither restores nor saves the cache.
+- On a pull request, `native` and `native-command-cli` run on linux-x64 only; a push to `main`,
+  a dispatch and the `service-release` build (tag push or rehearsal) run every release target, so
+  every release stays gated on every platform. A regression specific to linux-arm64 or windows-x64
+  is now caught on `main` after the merge instead of on the PR (Captain's ruling of 2026-12-17, #341).
+- The write service (`command-cli`) now exits within the launcher's 10 s stop budget (NFR-003)
+  when it is stopped during a stalled write. On macOS its jar exceeded the budget: closing the
+  web server blocked on the stalled connection, and nothing bounded that close (#354).
+  - `server.shutdown=immediate` is set explicitly. Spring Boot 4 defaults to a graceful
+    web-server phase, which the configuration's comment said was off. The service's own drain
+    (5 s at most) stays the only wait for requests in flight.
+  - The application close is bounded at 1 s (`ProcessShutdown.CLOSE_BUDGET`). After that the
+    lock is released and the process exits whether or not the close has returned.
+  - The production exit halts the process if the shutdown hooks are still running 1 s after
+    `System.exit` (`ProcessExit`). Spring's hook waits for a close in progress, so without this
+    it could still hold the process.
+  - The stop is bounded at 5 + 1 + 1 = 7 s against the 10 s budget. The ledger stays consistent:
+    a write is acknowledged only after its fsync under the Mission lock, no append starts once the
+    drain has begun, and a row torn by an ended process is refused and quarantined, never read.
+    A new process test stops the service during a stalled write and then checks that the next
+    instance finds the acknowledged row complete and nothing partial, and appends after it.
+- `service/command-cli/README.md` ("How core binds it") now gives core's binary resolution order
+  as core implements it at `75752b6`: the explicit path, then the pinned native (cache, offline
+  asset directory or download), then the jar on Java 25, then a refusal. It no longer lists the
+  `spec_kitty.service_binaries` entry point that core removed (open-kitty/spec-kitty#8366). The
+  section also states that core pins only the read service today (#361).
+- `service.yml`'s Gradle jobs no longer re-download the plugin classpath that setup-gradle's post-build cleanup purged from the cache entry `main` saves; those downloads were the source of the Maven Central 429 bursts traced in #363.
+  - The cleanup dropped the root build's plugin classpath (the Spring Boot, dependency-management and GraalVM buildtools plugins) from that entry as "not used", so every job that restored it fetched about 239 files from Maven Central, which throttles bursts with 429.
+  - The jobs now set `cache-cleanup: never`. In a diagnostic run, restoring a cache saved this way took the build from 239 downloads to none.
+  - Only `native-command-cli (linux-x64)` was diagnosed.
+  - The effect starts once a `main` run has saved an entry without cleanup.
+- One Mission folder that cannot be read no longer fails the whole Mission listing: `GET /api/v1/missions`
+  lists that Mission with `ledger: unreadable` and `missionLedger: unreadable`, nothing of its ledgers served, and
+  serves the other Missions (#384, the Operator's ruling Q-19 of 27 December 2026). The diagnostic
+  `mission_dir_unreadable` names its short id. Only a storage directory that cannot be listed still answers
+  `500 mission_dir_unreadable`, and `GET /api/v1/missions/{missionId}` for that one Mission still refuses with it.
+- The generated `mission-write` Python client now refuses an undeclared member on `StoredWorkPackageRow` and
+  `StoredMissionRow`, as on every other closed form (#436, landing review M2). No operation reaches these two forms,
+  and the generator left them open: it read their OpenAPI 3.1 `additionalProperties: false` as "any member" and kept
+  unknown members in `additional_properties`. The model view in `contracts/build.gradle` now drops a closed form's
+  `additionalProperties: false`, which the `disallowAdditionalPropertiesIfNotPresent` option already closes.
+- Every generated client's `from_dict` now refuses an explicit `null` for an optional member the contract does not
+  make nullable (an annotation's or a step's `authority`, `guard_outcomes`, a stored row's `idempotency_key`, among
+  others) instead of taking it and dropping it in `to_dict` (#436, landing review). `scripts/ci/python-client/exercise.py`
+  probes both.
+- A non-zero number that binary64 rounds to zero, such as `1e-400`, is now refused with 400 `REQUEST_MALFORMED`
+  wherever it stands in a write body, and a stored line holding one is unparseable (#436, landing review). The write
+  service stored it as `0`, another value than the one sent; Q-23's rule is that every number accepted is stored as
+  the value sent. A zero in any form is accepted as before.
+- A number whose exponent lies outside the reader's range (for example `1e2147483648` or `0.1e-99999999999`) is a malformed request (`400 REQUEST_MALFORMED`) and, on a ledger line, an unparseable line (`409`), never a fault (`500 SERVICE_FAULT`), which the exact number reader briefly answered before 13.0.0.
+- The write service no longer acknowledges a write whose stored line its own ledger reader refuses (#436, landing
+  review M1). A stored row carries the row one level deeper than a standalone annotation or fact body, or a
+  transition unit's annotation, so a body nested to the JSON reader's limit of 500 levels was acknowledged (201) and
+  left a line that made every later read and write of that ledger answer 409. The service now reads every line it
+  would append back by the ledger's own line rule first, and refuses the write with 400 `REQUEST_MALFORMED`,
+  appending nothing, when one does not read back.
+- A state directory bound by a development build before #434 (`binding.json` with a root and a storage directory but no service) still exits 3 with `STATE_DIR_ROOT_MISMATCH`, but now says so and advises removing the stale state directory or pointing `--state-dir` at a new one; before, it advised starting again with the same flags, which cannot succeed (#436, from the review of #442). Nothing migrates such a binding.
+- **A write can no longer leave a ledger its own reader refuses** (#436, Operator ruling Q-23). A number that is no integer literal but whose magnitude lies above 2^53−1 and below 1e21 (`1e16`, `9007199254740992.0`, `-1e20`), in any member of a write, an open one included, is now refused with `400 REQUEST_MALFORMED`. Before, the write was acknowledged with 201, JCS stored the number as an integer literal outside ±(2^53−1), and every later read and write of that ledger answered 409. Both services read a stored line by the same rule.
+- **One Mission folder the service cannot search no longer fails the whole listing** (#384, Q-19). A folder of mode `000`, or readable without execute, failed the stat by which `GET /api/v1/missions` finds its ledgers, and the listing answered `500 mission_dir_unreadable`; it is now listed with both ledgers `unreadable` and the other Missions are served. Only a storage directory that cannot be listed still refuses the listing.
+- A stream resumed from a kept position now passes over a JCS-equal copy of the resumed line appended later, as a resume that scans the ledger does, so a client is not sent the same `id` twice (#436).
+- The client-wheel packer (`scripts/release/python-client-wheel.py`) runs at the declared Python 3.10 floor: below 3.11 it reads TOML with `tomli`, declared as a dev dependency for those versions (#447). Its release-gate tests in `tests/test_service_workflows.py` and `tests/test_python_client_wheel.py` now run at the floor that `ci.yml`'s `suite` uses, where 18 had failed since 25 Dec 2026. The release workflows keep running it with the runner's Python 3.12, unchanged.
+
+### Security
+
+- The daily release-protection audit now expects the `service-release` environment's single-maintainer posture: administrators may bypass the approval, and the maintainer who pushes a release tag may approve its own release. It had failed every day since 2026-12-02 on these two settings alone, so a real drift would have been hidden in a check that was always red. The live settings are unchanged. The audit still reports any other drift and either setting being changed back. The guide records this as accepted risk D9, to revisit when a second maintainer joins (#329).
+
+### Compatibility
+
+- **Core's refuse-versus-serve detection through parity corpora is given up** (#436, [#376](https://github.com/open-kitty/spec-kitty-events/issues/376)). With the Python package and the parity jobs retired, nothing detects any longer, automatically, that Core's Python and the read service disagree on whether the same bytes are refused or served, nor that they report the same line. The read service's own failure table (`service/README.md`) defines what it does on input it cannot read; the fold's tests and the golden ledgers served over HTTP (`LedgerGoldenTest`) verify it.
+- **Do not publish event ledgers** (#436, FR-062). The services record and serve what a writer sends, host values included, with no redaction, and the authority sources rows name are identifiable. Treat the storage directory, and what the read service serves from it, as private to the machine and the people who run it.
+- **Missions in flight: finish them before upgrading; Core does not seed** (#436, FR-061; ADR-0010 D-6, amended on 26 December 2026). Events builds no migration machinery. A consumer that must carry a pre-13 Mission across logs it again through the generated write client (its first move from `from_step: null`, one transition per work package from `from_lane: null`); that is consumer guidance only, and nothing automates it ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)).
+- **A retry with an `Idempotency-Key` appends once; a retry without one appends again** (#436, FR-037). Send one key per logical write, and retry with that key and the same rows.
+
 ## [12.0.0] - 2026-12-16
 
 Major release. It ships:
