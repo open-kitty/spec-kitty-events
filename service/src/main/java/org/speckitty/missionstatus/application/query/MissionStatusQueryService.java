@@ -432,7 +432,8 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
   }
 
   /**
-   * One overview per listed Mission that can be read; the count and the items come from this one enumeration. The storage holds one folder
+   * One overview per listed Mission (a Mission folder that cannot be read is listed as unreadable, #384); the count and the items come from
+   * this one enumeration. The storage holds one folder
    * per Mission id, so no two items share an id. A Mission whose ledger holds a row of another Mission is left out with one
    * {@code mission_id_mismatch} diagnostic (spec-kitty-events#418).
    */
@@ -452,7 +453,7 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     try {
       return Optional.of(overviewOf(new Resolved(ref, id, id.mid8())));
     } catch (SourceFault fault) {
-      return omitted(fault, id.mid8());
+      return omitted(fault, id, id.mid8());
     } catch (Mismatch foreign) {
       return Optional.empty();
     }
@@ -523,12 +524,19 @@ public final class MissionStatusQueryService implements MissionStatusQuery {
     }
   }
 
-  /** The rows that leave a Mission out (L6, L9) and the rows that refuse the whole read (L11). */
-  private Optional<MissionOverview> omitted(SourceFault fault, String mid8) {
+  /**
+   * The rows that leave a Mission out (L6, L9), and L11 for one Mission folder: a folder that cannot be read is listed with both ledgers
+   * {@code unreadable} and nothing of them served, with one {@code mission_dir_unreadable} diagnostic, and the other Missions are served
+   * (spec-kitty-events#384, the Operator's ruling Q-19). Only a storage directory that cannot be listed refuses the whole listing.
+   */
+  private Optional<MissionOverview> omitted(SourceFault fault, MissionId id, String mid8) {
     switch (fault.kind()) {
       case VANISHED -> note(DiagnosticCode.MISSION_VANISHED, mid8);
       case PATH_REFUSED -> note(DiagnosticCode.PATH_REFUSED, mid8);
-      case DIR_UNREADABLE, LEDGER_UNREADABLE -> throw refuse(DiagnosticCode.MISSION_DIR_UNREADABLE, mid8, null);
+      case DIR_UNREADABLE, LEDGER_UNREADABLE -> {
+        note(DiagnosticCode.MISSION_DIR_UNREADABLE, mid8);
+        return Optional.of(new MissionOverview(id, LedgerState.UNREADABLE, null, null, MissionLedgerState.UNREADABLE, null, null, null, null));
+      }
     }
     return Optional.empty();
   }
