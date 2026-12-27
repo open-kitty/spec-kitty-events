@@ -37,8 +37,8 @@ tests/scenarios/<area>/PROMISES.md   # promise id -> guarantee, authority and bi
   there (for example, in `ledger/` "the class" is the manifest `fixture_type` and "the error
   code" is the `expected_error` refusal class name), so a binder in another language, or a
   later area, does not have to discover it (#281).
-- Step-binding helpers stay test-only, in `tests/support/` or the area's `conftest.py`. A new
-  public symbol in `spec_kitty_events` needs maintainer approval first (C-007).
+- Step code stays in test sources (a runner's glue package), never in a service's production
+  sources.
 
 ## Tags
 
