@@ -108,7 +108,7 @@ state exactly (FR-010).
 - **The event stream resumes from an `event_id`** (Operator ruling Q-6, 27 December 2026, "event_id outward").
   Clients see and send only `event_id`s on `GET /events`: a row event's SSE `id` is its `event_id`, a client
   resumes with it as `Last-Event-ID` or `streamCursor`, and the overview's `streamCursor` is the `event_id` of
-  the last line of the work-package ledger (null when it holds none). A resume delivers the rows appended after
+  the last line of the work-package ledger. A resume delivers the rows appended after
   the line holding that `event_id` (after the last of them when JCS-equal duplicates share it); the service
   mints each id above the ledger's greatest, so the append order is the `event_id` order. An `event_id` the
   ledger does not hold is no refusal: the stream opens with a `log-truncated` event (reason
@@ -117,6 +117,15 @@ state exactly (FR-010).
   consumed line (the former `offset:digest` cursor) stay an internal detail of the read service and are never
   served: the service keeps the position after recently served lines by their `event_id` (the overview's last
   line, each streamed row) and reads from it when that line still hashes to it, and scans the ledger otherwise.
+- **An empty ledger's resume point is the all-zero ULID** (Operator ruling Q-7, 27 December 2026, "Zero ULID").
+  The overview of a work-package ledger with no row serves `streamCursor` as `00000000000000000000000000`, not
+  null, so a client that reads that overview and then connects misses no row appended in between. The stream
+  takes that id, as `Last-Event-ID` or `streamCursor`, as the point before every row: it delivers every row of
+  the ledger from the start, whatever the ledger holds by then, and never answers it with `log-truncated`. The
+  id stays a valid `EventId` but is never a row's: the write service mints every id strictly above it, so even
+  a clock at the epoch drawing zero random bits mints `...0001`. `streamCursor` stays nullable on the overview
+  only where every member read from the ledger is null (the ledger unreadable or unparseable); the reset
+  cursor of a `log-truncated` event stays null, no position, and the client resumes from the overview's.
 
 ## Consequences
 
@@ -139,6 +148,8 @@ and the golden ledgers served over HTTP (`service/event-log/src/test/resources/l
 `LedgerGoldenTest`, with a page boundary at every position of a run of duplicates and a conflicting identity
 served from two orders of its lines). The stream tests over HTTP (`StreamDeliveryTest`, `StreamTruncationTest`,
 `StreamRefusalTest`), the port legs `Ac3ResumeAndBatchTest` and `SubscribeConnectTest` and the Python client check
-confirm D-4's resume from an `event_id`. The write service's `SentAtHttpTest` and the Python client check
+confirm D-4's resume from an `event_id`; `StreamStartTest`, `SubscribeConnectTest`, the `stream-start/empty-ledger`
+golden and the Python client check confirm the resume from the all-zero ULID, a row appended between the overview
+and the connect included, and `LedgerAppendTest` that the zero id is never minted. The write service's `SentAtHttpTest` and the Python client check
 (`scripts/ci/python-client/exercise.py`) confirm D-1's `sent_at`: a missing or malformed `Sent-At` is refused,
 and a keyed retry with a fresh one is recognised and appends nothing.
