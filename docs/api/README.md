@@ -1,6 +1,6 @@
 ---
 title: API & Contracts
-description: The consumable contract surface of spec-kitty-events — the envelope, the Python package, the lane vocabulary and the versioning policy.
+description: The consumable surface of Events — the OpenAPI contracts, the service APIs, the CloudEvents convention, state names and the versioning policy.
 doc_status: active
 updated: 2026-12-27T00:00:00Z
 type: API
@@ -10,39 +10,31 @@ okf_version: "0.2"
 
 # API & Contracts
 
-This section is the surface a **consumer** depends on: how to emit a well-formed envelope,
-validate a payload, reduce a stream, gate a durable record, and know what a version number
-promises. The event families the payloads belong to are in Event families; this
-section is the machinery around them.
+This section is the surface a **consumer** depends on: what the services accept and serve, how a row is stored and
+ordered, and what a version number promises.
 
-The normative contract lives in code (`src/spec_kitty_events/`) and in the repository-root
-[`contracts/`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/README.md)
-policy files. These pages explain and link to them; where a page summarises a durable
-contract, that root file governs.
+The normative contracts are the OpenAPI modules under
+[`contracts/`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/README.md), each with its
+`CHANGELOG.md`. These pages explain and link to them; where a page summarises a contract, the contract governs.
 
 ## Pages
 
-- [The envelope](/api/envelope/) — `Event`, the single top-level envelope every family rides
-  in, and each of its context fields.
-- [Service APIs](/api/services/) — the `mission-status` read service and `mission-write`
-  write service, the `service-v*` line they ship on, and their OpenAPI reference pages.
-- [Lane vocabulary](/api/lane-vocabulary/) — open state names under a definition, the
-  Events 12 refusal, and the removed `Lane` enum.
-- [Versioning & compatibility](/api/versioning-and-compatibility/) — the one lockstep contract version,
-  what makes a change major, and the artifacts a bump must ship.
-- [Ledger write contract](/api/ledger-write-contract/) — `persistence.append_event`, the
-  fail-closed, fixture-pinned append to a local JSONL ledger, unclocked envelopes, and
-  the removed `LOCAL_ONLY_EVENT_TYPES`.
-- [Consumer contract: mission dossier events (v2.4.0)](/api/consumer-contract-dossier-v2.4.0/)
-  — the archived 2.4.0 dossier contract and the current review-rejection backward-transition
-  family.
+- [Service APIs](/api/services/) — the write service and the read service, their three contract modules
+  (`mission-write`, `mission-status`, `service-launch`) and their OpenAPI reference pages.
+- [The envelope](/api/envelope/) — the stored row, and the CloudEvents 1.0 envelope it can be written in, a
+  convention of the contract with its type registry.
+- [State names](/api/lane-vocabulary/) — the open `StateName` a work package's state is recorded as, and the lane
+  names of 12.x.
+- [Versioning & compatibility](/api/versioning-and-compatibility/) — the one lockstep version of the contracts,
+  what makes a change major, and what a client may rely on.
 
-## The two operations a consumer uses
+## The operations a consumer uses
 
-| Operation | Entry point | When |
+| Operation | Contract and client | When |
 |---|---|---|
-| Validate a payload | `spec_kitty_events.conformance.validate_event(payload, event_type)` | checking one event's payload against its contract |
-| Reduce a stream | a family reducer, e.g. `reduce_status_events(events)` | folding an ordered stream into state |
+| Record rows | `mission-write`, `openkitty_events_mission_write_client` | a work package moves, is annotated or a fact is recorded; a Mission-level row |
+| Read records and projections | `mission-status`, `openkitty_events_mission_status_client` | the state of a Mission or work package, its history, the change stream |
+| Find, check and stop a service | `service-launch`, `openkitty_events_service_launch_client` | the launcher, or any client before its first call |
 
-The Python package these operations belonged to retired in 13.0.0 (#436): use the contracts and the
-[generated Python clients](/guides/python-client/).
+See [the Python client of the services](/guides/python-client/). The Python Events domain package retired in 13.0.0
+(#436); `COMPATIBILITY.md` says what replaced each of its parts.

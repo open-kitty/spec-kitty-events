@@ -8,24 +8,24 @@ sections:
     label: Context
     order: 10
     type: Context
-    purpose: What spec-kitty-events is, where it sits in the Build Kitty product line, and how the CLI produces events, the read and write services move them, and other systems consume the contract.
+    purpose: What Events is, where it sits in the Build Kitty product line, and how Core writes and reads its records through the write and read services.
 
   - id: api
     label: API & Contracts
     order: 30
     type: API
-    purpose: The consumable contract surface — the envelope, the Python package, lane vocabulary, versioning policy, and the service reference hub for the mission-status read and mission-write write APIs.
+    purpose: The consumable contract surface — the OpenAPI contracts, the service reference hub, the CloudEvents convention, state names and the versioning policy.
 
   - id: architecture
     label: Architecture
     order: 40
     type: Architecture
-    purpose: How the contract is shaped — the CloudEvents envelope, total order and reduction, the read and write services, and the BDD scenario suite that proves the contract black-box.
+    purpose: How Events is shaped — the record order and factual projections, the read and write services, the CloudEvents convention and the Cucumber-JVM scenario suite.
 
   - id: glossary
     label: Glossary
     order: 50
-    purpose: The vocabulary of the event contract — envelope, aggregate, Lamport clock, lane, reducer and forbidden keys.
+    purpose: The vocabulary of the contracts and services — rows, stored lines, event_id, record order, projections and anomalies.
 
   - id: adr
     label: Decision Records
@@ -37,7 +37,7 @@ sections:
     label: Guides
     order: 90
     type: Guide
-    purpose: Task-oriented how-tos for contributors, consumers of the contract and operators of the services.
+    purpose: Task-oriented how-tos for contributors, consumers of the contracts and generated clients, and operators of the services.
 
   - id: changelog
     label: Changelog
