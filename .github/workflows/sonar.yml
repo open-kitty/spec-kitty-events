@@ -61,9 +61,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # sonar.projectVersion: the package release tag (v*) on the scanned commit, without
-      # its leading v, so it matches pyproject.toml's spelling; else pyproject.toml's
-      # version. service-v* tags name the separate service line and are not used here.
+      # sonar.projectVersion: the release tag (v*, the one release line) on the scanned commit,
+      # without its leading v; else pyproject.toml's version, a label only (the release version
+      # is the contracts' info.version). The ended service-v* tags are not used here.
       - name: Derive sonar.projectVersion (release tag, else pyproject.toml)
         id: version
         if: steps.sonar_token.outputs.enabled == 'true'

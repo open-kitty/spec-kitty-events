@@ -132,16 +132,12 @@ gh workflow run sonar.yml --ref <branch>
 
 ## Recording the change
 
-Every pull request with a user-visible change adds one changelog fragment, and does **not** add
-entries to `[Unreleased]` in `CHANGELOG.md` or `service/CHANGELOG.md`. The fragment goes in the
-folder of the release line the change ships on
-([ADR 0004](../adr/0004-dual-artifact-line.md), amendment of 2026-11-29):
-
-- `docs/changelog/unreleased-service/<issue>-<slug>.md` for what ships: `service/`, `contracts/`, the clients and
-  the release, folded into `service/CHANGELOG.md`;
-- `docs/changelog/unreleased/<issue>-<slug>.md` held the package line's fragments (`v*`: `src/`, the schemas, the
-  fixtures, the Java binding). The package retired in 13.0.0 (#436); how the release folds the two folders into one
-  13.0.0 section is the release's (#436 WP07).
+Every pull request with a user-visible change adds one changelog fragment,
+`docs/changelog/unreleased/<issue>-<slug>.md`, and does **not** add entries to `[Unreleased]` in `CHANGELOG.md`.
+There is one release line, `v*` ([ADR-0003](../adr/0003-gradle-build-and-service-release-line.md), amendment of
+2026-12-27): a release folds the fragments into one section of `CHANGELOG.md`. The fragments filed for the ended
+`service-v*` line wait in `docs/changelog/unreleased-service/` and fold into the same section; file nothing new
+there. `service/CHANGELOG.md` is that line's released history.
 
 
 ```markdown
@@ -155,13 +151,10 @@ section: Added
 `section` is one of Breaking, Migration, Added, Changed, Deprecated, Removed, Fixed,
 Security or Compatibility; the body is one or more `- ` bullets with no headings. `make lint` runs
 `scripts/changelog.py check` (the fragments of both folders are well formed) and `guard` (nobody
-edited either changelog's `[Unreleased]` subsections by hand; the opening paragraph is free text,
-so a pull request that bumps the version may correct it). The release pull request runs
-`scripts/changelog.py collect` with `--version X.Y.Z --date YYYY-MM-DD` for a package `v*` release,
-or with `--service-version service-vX.Y.Z --date YYYY-MM-DD` for a `service-v*` release. Each
-folds only its own line's fragments into its changelog and deletes them; `preview` (with
-`--line service` for the service line) shows the result first. Parallel pull requests
-then never touch the same lines. See [ADR 0005](../adr/0005-parallel-landing.md) and
+edited `CHANGELOG.md`'s `[Unreleased]` subsections by hand; the opening paragraph is free text). The
+release pull request of each tag runs `scripts/changelog.py collect --version X.Y.Z[-pre] --date YYYY-MM-DD`,
+which folds both folders into one section and deletes the fragments; `preview` shows the result first.
+Parallel pull requests then never touch the same lines. See [ADR 0005](../adr/0005-parallel-landing.md) and
 `docs/changelog/unreleased/README.md`.
 
 ## When you change the contract
