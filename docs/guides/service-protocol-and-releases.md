@@ -201,7 +201,7 @@ the same commit gives the same sha256. `scripts/release/service-release-assets.s
 the set and fails when it differs from the table by one file. A release refuses a `-SNAPSHOT` contract
 (`SNAPSHOT_RELEASE_REFUSED`, step 2 of "Cut a release"), so a snapshot's wheel is never published.
 A wheel's name does not identify its bytes: they also depend on the generator pin, the template
-patch and model view in `contracts/build.gradle`, the generator options, the packer and `LICENSE`,
+patch and model view in `contracts/build.gradle`, the generator options, the packer, `LICENSE` and `NOTICE`,
 so a contract unchanged since the last release can ship a wheel with different bytes under the
 same name when that toolchain changed. Identify a client by the release tag and the wheel's sha256
 (`SHA256SUMS`, the attestation). Within one commit the wheels are packed reproducibly: CI generates

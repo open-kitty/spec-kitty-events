@@ -32,13 +32,6 @@ the MIT License, as do the releases made from those revisions. The last MIT
 releases are the tags v12.0.0 (the package line) and service-v0.1.0-rc.5 (the
 service line).
 
-Package metadata
-----------------
-
-The package and publication metadata (the Gradle publications, the generated
-Python client wheels and the tooling pyproject.toml) still name the MIT License.
-They are realigned to EUPL-1.2+ in a follow-up change after the Events 13 cut.
-
 Components under their own licences
 -----------------------------------
 
@@ -47,6 +40,10 @@ their licence says so:
 
 - gradlew, gradlew.bat, gradle/wrapper/gradle-wrapper.jar: the Gradle Wrapper,
   Apache License 2.0, copyright 2015 the original authors.
+- service/domain-model/src/testFixtures/resources/jcs/in-*.json and out-*.json:
+  the RFC 8785 test vectors of cyberphone/json-canonicalization, Apache
+  License 2.0, copied unchanged (test data only, not published); see the
+  README.md beside them.
 - The dependencies of the Gradle builds, the Python tooling and site/ are not
   vendored; each is under its own licence, as recorded in
   gradle/verification-metadata.xml, uv.lock and site/package-lock.json.

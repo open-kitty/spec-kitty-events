@@ -129,4 +129,8 @@ See [`AGENTS.md`](AGENTS.md) for the programme process and
 
 ## License
 
-[MIT](LICENSE) © 2026 Open Kitty Community and contributors.
+[EUPL-1.2](LICENSE) or later © 2026 Open Kitty Community and contributors.
+
+Releases made before the switch to the EUPL-1.2 remain available under the [MIT License](LICENSE-MIT).
+Files the tools generate or copy into your project may be used on any terms, and some components keep
+their own licences; [NOTICE](NOTICE) says which. Contributions are signed off under the [DCO](DCO).
