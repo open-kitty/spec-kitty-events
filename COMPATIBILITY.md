@@ -1,44 +1,266 @@
 # Compatibility Guide
 
-**Current package version**: `13.0.0`
+**Current release**: `13.0.0`
 
-The on-wire envelope schema version is `3.0.0` and has been unchanged since
-the cutover. The package version and the envelope schema version move
-independently — see
-[`contracts/versioning-and-compatibility.md`](contracts/versioning-and-compatibility.md).
+This is the public compatibility record of Events: the OpenAPI contracts under [`contracts/`](contracts/), the
+two services that implement them and the Python clients generated from them. Released sections are ordered newest
+first by the release that introduced them.
 
-`spec-kitty-events` is a fail-closed contract package. Released sections
-below are ordered newest-first by the release that introduced them. An
-unreleased `## Known gap (not yet closed)` section documents a gap no
-release has closed yet; it carries no version number and precedes every
-released section, regardless of when the gap it describes will close.
+> The single declaration above is the only place this document states the release. The package it once named
+> retired in 13.0.0 (#436), and with it `tests/test_compatibility_doc.py`, which pinned the line to the package's
+> `__version__`; the release that carries 13.0.0 (#436 WP07) decides what the line names from then on. Do not
+> restate it in prose.
 
-> The single declaration above is the only place this document states the
-> version. The package it named retired in 13.0.0 (#436), and with it
-> `tests/test_compatibility_doc.py`, which pinned the line to the package's
-> `__version__`; the release that carries 13.0.0 (#436 WP07) decides what
-> the line names from then on. Do not restate it in prose.
+Which contract version a release carries, and what makes a change major, is
+[`contracts/versioning-and-compatibility.md`](contracts/versioning-and-compatibility.md): every contract module
+carries the release version (full lockstep), and a member added to a served closed form waits for a major.
 
-This document is the public compatibility policy for consumers of:
+## `13.0.0` — the full cut: Java services, authoritative OpenAPI contracts, generated clients (breaking)
 
-- `spec-kitty-events`
-- `spec-kitty`
+`13.0.0` is a deliberate architectural break. The Operator ruled on 26 December 2026: "Backwards compatibility is
+explicitly not an objective of this reconstruction", and commissioned no transitional package, no compatibility
+adapter, no duplicate reducer or writer, no fallback implementation and no migration machinery. History is kept
+"without preserving its authority over the contemporary implementation": earlier releases, their artefacts and git
+history stay where they are, and the sections below this one describe them. Nothing in those sections binds 13.0.0.
 
+From 13.0.0 the OpenAPI contracts are the single source of truth
+([ADR-0011](docs/adr/0011-events-becomes-java-only.md)); their wire rules are
+[ADR-0012](docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md). Each contract module's
+`CHANGELOG.md` (`contracts/mission-write/`, `contracts/mission-status/`, `contracts/service-launch/`) lists every
+change in full; this section lists every break with its reason, so a reader can find why each retired capability
+went.
 
-## `13.0.0` — the Python Events domain package retires (breaking; pointer)
+### What to do
 
-> **Pointer for the documentation work of #436 (WP06), which writes this section in full.** Until then the
-> changelog fragments `docs/changelog/unreleased/436-package-retired.md` and
-> `docs/changelog/unreleased-service/436-python-retired-cloudevents.md` list what WP05 retired and why.
+| You are | What changes for you |
+|---|---|
+| **A writer (Core)** | Write through the `mission-write` client at protocol major `2`. Every write carries a `Sent-At` header. Send typed, closed rows; send no `event_id`. Send an `Idempotency-Key` per logical write if a lost answer may be retried. Finish open Missions before upgrading (below). |
+| **A reader** | Read through the `mission-status` client. Records come in `event_id` order, in their stored form, unredacted; resume the stream from an `event_id`. Read an open-enum value you do not know as unknown. |
+| **An importer of `spec_kitty_events`** | There is no 13.x package. Use the contracts and the generated clients. A ledger written for Events 12 is read with a 12.x release of the package, which stays where it was published. |
+| **A launcher** | Take the handshake, the health and the shutdown from the `service-launch` contract and its wheel. |
+| **Anyone holding ledgers** | Do not publish them (below). |
 
-From 13.0.0 the OpenAPI contracts under [`contracts/`](contracts/) are the single source of truth
-([ADR-0011](docs/adr/0011-events-becomes-java-only.md)). The Python Events domain package (its models, schemas,
-conformance fixtures and packaged gate, reducers, dossier and upcaster), the Java binding and its upcaster, the
-upcast corpus, `lane-vocabulary.md` and `total-order.md` are retired; no transitional package or adapter is
-published. The earlier "known gap" (the unreleased package no longer described the services' wire) closes with the
-package. CloudEvents stays as a convention of the contract, with its registry in `contracts/cloudevents/`
-([ADR-0001](docs/adr/0001-cloudevents-envelope.md), amended). The sections below describe the package's own 13.0.0
-changes on the way to its retirement; they are history for readers of the 12.x and earlier package.
+### Retired with the Python package
+
+- **The Python Events domain package (`spec_kitty_events`) is retired; no 13.x wheel and no transitional wheel is
+  published.** That covers its Pydantic models and event-type constants, the generated JSON Schemas, the producer
+  contract (`registry.json`, `data/`, `composed/`, the read profile), the persistence helpers
+  (`persistence.append_event`) and the Python upcaster. *Why:* the contract had two implementations, the package
+  and the Java services, held together by parity tests, and they had already diverged unnoticed (the canonical
+  key, [#438](https://github.com/open-kitty/spec-kitty-events/issues/438)). The Operator ruled that the Java
+  services are the sole implementation and that consumers use clients generated from published contracts, as
+  Charter does (ADR-0011, decisions 1 and 2).
+- **The packaged conformance gate and its fixtures are retired** (`pytest --pyargs spec_kitty_events.conformance`).
+  *Why:* they assured the package's own models, which are gone. The contracts and the services' tests are the
+  assurance now (below).
+- **The reducers are retired**: the status diary (`diary.reduce`), the dossier reducer and the other family folds.
+  *Why:* the Operator rejected both moving the status fold into Core and replacing it with another consumer-owned
+  reducer: the read service serves the factual projections (ADR-0011, decision 3; ADR-0012 D-3).
+- **The dossier rows, their models and schemas and `reduce_mission_dossier` are retired.** *Why:* the Operator
+  asked whether a legitimate consumer exists; Core's inventory found none (no code in Core reads a dossier row, and
+  its emitters have no callers), so the unused functionality goes (FR-044).
+- **The Java binding (`java/`), the Python and Java upcasters and the 347-case upcast corpus are retired.** *Why:*
+  `java/` held only the Java upcaster, and 13.0.0 reads no Events 12 data (below), so there is nothing to upcast;
+  migration machinery was not commissioned.
+- **`contracts/lane-vocabulary.md` and `contracts/total-order.md` are retired.** *Why:* a state name is the open
+  `StateName` of the contracts, and the services order a ledger by the `event_id` they mint (ADR-0012 D-2); there
+  is no closed lane vocabulary and no total order over envelopes left to govern.
+- **`docs/api/ledger-write-contract.md`, the archived dossier page `consumer-contract-dossier-v2.4.0.md` and the
+  lifecycle-reconciliation page are removed from the docs.** *Why:* each documented a part of the retired package
+  (`persistence.append_event`, the 2.4.0 dossier contract, the reconciliation of the package's lifecycle modules);
+  this document and git history keep what they recorded.
+
+### Checks that no longer run, and what replaces them
+
+These checks ran only against the Python package and are lost deliberately (spec, risk 5); nothing re-implements
+them.
+
+- **The total-order cases and the lifecycle replay checks.** *Why:* they tested the package's ordering over
+  envelopes and its replay of lifecycle families; the services order by `event_id` and replay no lifecycle.
+- **The parity corpora**: the 12.x status-transition parity corpus (#380), the byte-level core-versus-Java parity
+  jobs (#389), the canonical-key parity test, the fold differential the write service was held to, and the read
+  service's goldens compared with `diary.reduce`. *Why:* there is one implementation, so there is nothing to keep
+  in step.
+- **Core's refuse-versus-serve detection through parity corpora is given up**
+  ([#376](https://github.com/open-kitty/spec-kitty-events/issues/376)). Nothing detects any longer, automatically,
+  that Core's Python and the read service disagree on whether the same bytes are refused or served, nor that they
+  report the same line. The read service's own failure table (`service/README.md`) defines what it does on input it
+  cannot read (Operator ruling of 23 December 2026).
+- **The version-amend check** (`scripts/check_version_not_amended.py`, #180), the fromisoformat vectors and the
+  citation check (`citation_check.py`). *Why:* each guarded the package's version line, its Python time parsing or
+  its citations into the package.
+- **Lock interop with Core** (the `lock-interop` job, `service/core-pin.json`). *Why:* the services take their
+  ledger's own lock, and Core writes through the service (ADR-0010); no test checks out Core any more.
+
+**What replaces them**, and runs in `./gradlew verifyAll`: the fold's own tests (`LedgerFoldTest`: every
+permutation of the lines of each duplicate case gives the same folded ledger); the golden ledgers served over HTTP
+(`service/event-log/src/test/resources/ledger-goldens`, `LedgerGoldenTest`: one per fold rule and refusal); the
+write journeys over HTTP (`WorkPackageJourneysHttpTest`: a delayed observation, a ledger out of `event_id` order,
+two lines only JCS tells apart, the keyed retry, the write cut short); the RFC 8785 vectors on the JVM and in the
+native image (`JcsTest`, `WireInImageTest`); the tolerance agreement (`ToleranceAgreementTest`); the Cucumber-JVM
+`@jvm` scenarios; and the Python client check (`scripts/ci/python-client/`), which drives both services through
+the three published wheels.
+
+### The wire and the record
+
+- **Record order is the `event_id`, and `at` is only the occurrence time.** Every fold, the write service's
+  continuity check included, folds in ascending `event_id`, the order the service received the rows in; `at` is
+  never compared with another row's `at` or with the service clock. `at_regressed` and the check that refused an
+  `at` more than five minutes ahead of the service clock are removed. *Why:* the rule must not depend on a clock or
+  on line position, so the same lines in any order give the same result, and a delayed observation (an earlier
+  `at` reported later) is recorded instead of refused (ADR-0012 D-2; Operator, revision 2).
+- **A ledger line is the JCS form (RFC 8785) of a stored row**, `{event_id, idempotency_key?, sent_at, row}`,
+  with `row` the request's row unchanged (`StoredWorkPackageRow`, `StoredMissionRow`). A flat line of 12.x, or of
+  an earlier 13.0.0 snapshot, is no row: both services treat such a ledger as unparseable. *Why:* one byte rule
+  any language can implement replaces the Python `json.dumps` encoding, its float and escape quirks, and the
+  canonical key that normalised rows before comparing them (ADR-0012 D-1). The nested form keeps the writer's row
+  apart from what the service mints.
+- **Requests are I-JSON (RFC 7493) and every form is closed** except the named open objects
+  (`x-open: writer-vocabulary`): `policy_metadata`, `evidence`, `review_result` and `review` on the work-package
+  rows; `cleared_merge`, `significance_score`, the items of `actual_participants` and `policy_source` on the
+  Mission rows. A duplicate member, a non-finite number, an unpaired surrogate, an undeclared member or a request
+  row with an `event_id` is `400 REQUEST_MALFORMED`. *Why:* wire semantics are specified independently of any
+  language's quirks (ADR-0011, decision 4); a closed form is what a generated client can type.
+- **Host values are accepted and served as sent: nothing is redacted.** The read service's redaction and its
+  `leak-patterns.json` are removed, and an actor's `profile_source` is no longer checked against `profile` or a
+  closed list. *Why:* the Architect's appendix ruling "host values": Events records and serves what it is given,
+  and judges no value for what it is. **Do not publish event ledgers.** A ledger can hold host paths, account
+  names and whatever else a writer recorded, and the authority sources it names are identifiable (FR-062, the
+  redaction ruling). Treat the storage directory and anything the read service serves as private to the machine
+  and the people who run it.
+- **Every work-package row carries `kind`**: `WorkPackageRow` is a `oneOf` of `TransitionRow`, `AnnotationRow`
+  and `OperationalFactRow` on `kind`. `TransitionUnitRequest` `{transition, annotation?}` replaces
+  `TransitionUnit`: a claim is recorded only by its annotation. *Why:* a typed discriminator gives each row form
+  its own closed schema and a generated type (FR-001, FR-038).
+- **One Mission envelope.** `POST /missions/{missionId}/mission-rows` takes `MissionRow`, a `oneOf` of 33 closed
+  variants on `event_type`, each `{event_type, mission_id, at, definition, payload}`. The journal, lifecycle and
+  decision envelopes (`row_version`, `timestamp`, `aggregate_id`, `aggregate_type`, `schema_version`,
+  `project_uuid`, `project_slug`) are refused. `MissionNextInvoked` and `ProjectInitialized` are no variant.
+  *Why:* one envelope with typed payloads is the simplest shape that gives a generated client a type per row
+  (FR-036); `MissionNextInvoked` is retired, and `ProjectInitialized` is a project-level row, not a Mission's.
+- **Absent and `null` differ in a delta.** An annotation's member that is absent is not touched; one that is `null`
+  is cleared. The generated clients keep the two apart, sending exactly the keys given. *Why:* a delta that
+  releases a claim sends `null`, and a client that dropped it would leave the claim in place (FR-036).
+- **Every write carries `Sent-At`**, the client's claim of when it sent the write, stored as `sent_at` on every
+  line the write appends and served as sent; `recorded_at` is removed from the four DecisionPoint rows and from
+  `FollowUpRecorded`. *Why:* the Operator's ruling Q-5 separates when the fact occurred (`at`), when it was sent,
+  allegedly (`sent_at`), and the order it was received (`event_id`); the writer's record time now has one place.
+- **A state name is at most 64 code points and compared by code point**, with no Unicode normalisation and no
+  case folding. *Why:* Operator ruling Q-10 (#386 item 2): two services and a client must agree on when two names
+  are the same and on a bound.
+- **Every contract pattern ends with `(?![\s\S])`** instead of a bare `$`; the generated clients now refuse a
+  value with a trailing line break, as the services did. *Why:* Python's `re` and Java's `Matcher.find` also match a
+  bare `$` before a final line break, so the same pattern meant two things (Operator ruling Q-15, #386 item (b)).
+- **`AuthorityBasis` is replaced by `AssertedAuthority` and `VerifiedAuthority`**, a verified authority naming its
+  `source`. *Why:* a closed form says which members belong to which basis.
+
+### Writing
+
+- **Retries are decided from the ledger, and the acknowledgement is `{eventIds}`.** `Idempotency-Key` stays
+  optional. A keyed write whose rows equal those stored under the key appends nothing and answers the first ids; a
+  write cut short (a strict prefix stored) has the rest appended once; anything else is
+  `422 IDEMPOTENCY_KEY_REUSED`. `DurabilityAck` loses `fsynced`, `appendedLines` and `replayed`. *Why:* one
+  consistent acknowledgement, byte-identical for the first answer, a completing answer and a replay, and an
+  interrupted keyed write ends with each logical row recorded exactly once (FR-037; ADR-0010 D-4, amended).
+  **A retry without a key appends again**: an annotation or a fact is then recorded twice. Send one key per
+  logical write, and retry with the same key and the same rows.
+- **Refusals.** The reason is a `reason` member (`stale_from_lane`, `stale_from_step`, `stale_previous_event`),
+  not part of the `type`; `WriteRefusalCode` and `WriteRefusalReason` are open enums; `EVENTS_12_LOG` is removed
+  and `SERVICE_FAULT` (500) is added for a defect of the service. *Why:* a client routes a code it does not know to
+  generic handling instead of failing, and a defect is never answered as a refusal of the request (#440).
+- **The status-log repair quarantines every torn tail** of a work-package ledger to `<ledger>.torn`; it no longer
+  completes a torn line. *Why:* a row is appended only by a write, which a keyed retry repeats exactly once.
+- **The write protocol's major is `2`**; major `1` is refused (`400 PROTOCOL_VERSION_UNSUPPORTED`). *Why:* a
+  client of the Events 12 wire must not write to an Events 13 ledger.
+- **The Python-parity write path is removed**: the row sanitizer, the Python float and `json.dumps` encoders and
+  the canonical key of transitions (FR-027). *Why:* JCS replaces them.
+
+### Reading
+
+- **History serves the stored lines in record order.** A history item is the stored form, typed by the
+  `mission-write` row schemas; lines that share an `event_id` and are JCS-equal are one record, and lines that
+  share one and differ are served as none, reported by their `event_id` and marked (`conflicts`,
+  `missionPositionConflicts`). The history cursor is the last served record's `event_id`; there is a history route
+  over all work packages, and the Mission history takes `eventType` and `order`. *Why:* projections must not
+  depend on line position, and a conflicting identity must not be resolved by which line comes first (Operator,
+  revision 2).
+- **No line position (`seq`) is served anywhere.** *Why:* Operator ruling Q-4: the `event_id` answers "in what
+  order were the records received?", and a line position would make the same lines in another order a different
+  state. An unparseable line has no id, so a read reports only how many the ledger holds.
+- **New state and overview shapes.** `WorkPackageState` and a flat `MissionOverview`; `LedgerState` is
+  `read | unreadable | unparseable` (`events_12` is gone); the three-handle `Actor`, `reviewVerdict`,
+  `Events12Refusal` and the `422` answers, and the `projection_refused` code are removed; the status-ledger rows
+  are no longer merged into the Mission history. *Why:* the read routes serve what one fold computes (F0–F14) and
+  nothing it does not (FR-010 to FR-021).
+- **The event stream sends one `row` event per appended line and resumes from an `event_id`.** The
+  `transition`, `annotation`, `operational-fact` and `mission-event` events and the `offset:digest` cursor are gone;
+  an `event_id` the ledger does not hold opens the stream with `log-truncated`; an empty ledger's `streamCursor` is
+  the all-zero ULID `00000000000000000000000000`, from which the stream delivers every row. *Why:* Operator
+  rulings Q-6 ("event_id outward": clients see and send only `event_id`s, and the byte position stays internal) and
+  Q-7 ("Zero ULID": a client that read an empty overview and then connects misses no row).
+- **A stored fact of an unknown `fact_type` or closed value is served as written and reported** (anomaly F13).
+  *Why:* Operator ruling Q-2, "Serve with anomaly": the ledger stays readable. Such a line is outside what a 13.x
+  client reads.
+
+### Contracts, clients and versions
+
+- **The generated clients refuse an unknown member of a closed form and an unknown value of a closed enum, and
+  keep an unknown value of an open enum** (`WriteRefusalCode`, `WriteRefusalReason`, `ReadRefusalCode`,
+  `FoldAnomalyReason`) as an `UNKNOWN` member that holds the raw value. A discriminator (`kind`, `event_type`,
+  `fact_type`) is never open: a new row type is a new variant. *Why:* the clients are strict so that a consumer
+  sees a contract change instead of silently losing data (FR-039). **Adds only in a major:** a member added to a
+  served closed form waits for a major release unless it goes into a declared open object. This assumes the
+  clients and the services are installed at the same version.
+- **Every contract module carries the release version** (`13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then
+  `13.0.0`); the per-module `1.0.Z` line is closed. *Why:* Operator ruling "Full lockstep": one number says which
+  contracts, services and clients belong together.
+- **The launch routes are their own contract, `service-launch`.** `/handshake`, `/health`, `/shutdown`, the
+  endpoint file schema and `LAUNCHER.md` move there; the ledger clients lose their `ServiceApi`, and a third wheel,
+  `openkitty-events-service-launch-client`, carries it. *Why:* process-launching concerns stay separate from
+  ledger communication (ADR-0011, decision 4; FR-035).
+- **CloudEvents is a convention of the contract, not a wire format.** The envelope schema and the type registry
+  move to `contracts/cloudevents/` (`urn:org.open-kitty:schema:envelope.v2`): one type per stored row form, 36 in
+  all, each `dataschema` a `$ref` to the stored-row component. The per-type `data` schemas, the `composed/` rows,
+  the read profile, the legacy shapes, the `schemaversion`, `lamportclock` and `nodeid` attributes and the project
+  scope are gone. *Why:* no route speaks CloudEvents and nothing upcasts (ADR-0001, amended); `lamportclock` and
+  `nodeid` gave meaning to the retired total order, and record order is the ULID `event_id`, carried as `id`
+  (Operator ruling Q-17).
+
+### Missions in flight
+
+Events builds no migration machinery, and **Core does not seed** (ADR-0010 D-6, amended on 26 December 2026, #439). The
+default is to **finish open Missions before upgrading**: a Mission completed under 12.x stays readable with a
+12.x release. A consumer that must carry a pre-13 Mission across re-logs it through the generated write client:
+the Mission's first move as a `NextStepIssued` from `from_step: null`, and one transition per work package from
+`from_lane: null` to the state it is in. That is consumer guidance only, and nothing automates it;
+[`contracts/service-launch/LAUNCHER.md`](contracts/service-launch/LAUNCHER.md#missions-in-progress-at-the-upgrade-finish-them-first-core-does-not-seed)
+gives the details.
+
+### Retired mechanisms are not moved to Core
+
+Retiring a rule from Events does not move it to Core. The division is: Charter provides authored definitions,
+applicable governance and authorisation semantics; Core executes those definitions, evaluates declared guards and
+interprets recorded facts against applicable requirements; Events records, persists and serves operational facts
+and factual projections (spec C-008; the Operator's revision 2, §1,
+[`operator-steer-revision-2.md`](kitty-specs/events-13-full-cut-01MASNQX/research/operator-steer-revision-2.md)).
+
+Events no longer applies, and the contract names none of: an approval lift; hardcoded review-state behaviour,
+including clearing a verdict on a forced exit from review; approval bounds and evidence windows; claim sidecars
+and special transition rules; cancellation and review-independence assumptions; lane-name keying and `doing`
+(FR-015). That does not commission Core to reproduce any of them. Where a guarantee behind one is necessary, it is
+realised through definition-driven execution in Charter and Core; a mechanism that only preserved incumbent
+methodology is retired.
+
+Core recorded its own outcome (Core S1b-α's guarantee review, 26 December 2026, as spec C-008 relays it). It is
+Core's, not a rule of Events: Core retired those mechanisms as incumbent methodology, keeps one invariant of its
+own (only content covered by a recorded acceptance lands, read from Events' served history), and keeps two interim
+checks, `REVIEW_NOT_INDEPENDENT` and `IMPLEMENTATION_MISSING`, until definitions declare them as guards.
+
+## History: the package's unreleased 13.0.0 changes
+
+The sections from here down to `12.0.0` record what the Python package changed on `main` on its way to 13.0.0,
+before the cut retired it. No package release carried them. They are kept as history, and the section above
+supersedes them wherever they differ.
 
 ## `13.0.0` — Events records, Core decides: every status row carries `definition`, and Events 12 logs are refused (breaking)
 
