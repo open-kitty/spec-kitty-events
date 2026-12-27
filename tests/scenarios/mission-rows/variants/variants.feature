@@ -6,7 +6,7 @@
 
 Feature: A Mission-level row is recorded as sent when it is of its variant's form, and refused otherwise
   As Core, which writes a Mission's rows through the Mission route
-  I want every row of one of the 32 variants recorded unchanged and every other row refused
+  I want every row of one of the 33 variants recorded unchanged and every other row refused
   So that the Mission's ledger holds only the rows the contract defines, as I sent them
 
   @promise:PR-EVENTS-MISSION-ROWS-001 @jvm-only

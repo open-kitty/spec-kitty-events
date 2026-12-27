@@ -15,10 +15,11 @@ for byte as the first write and appends nothing (FR-037), a write without Sent-A
 sends its members as null, which the client must send, not drop (a null clear). Through the Mission route (#436, FR-004),
 it then writes two typed Mission-level rows (a first NextStepIssued, with its authority and guard outcomes, and a
 FollowUpRecorded pull request) under a key: its retry is answered byte for byte and appends nothing, the key reused for
-other rows is refused, a further unkeyed row (a WPCreated with agent and model beside its actor) is appended, and a
-retired type (MissionNextInvoked) is no row the client builds; the client refuses what the 13.0.0 additions refuse (a
-state name over 64 code points, a guard result of no closed value, a verified authority without its source, agent on a
-step row). It then stops the service. The read probe
+other rows is refused, two further unkeyed rows (a WPCreated with agent and model beside its actor, and a
+StepTransitionRefused from the step the Mission is at, with its guard outcomes) are appended, and a retired type
+(MissionNextInvoked) is no row the client builds; the client refuses what the 13.0.0 additions refuse (a state name
+over 64 code points, a guard result of no closed value, a verified authority without its source, agent on a step row,
+a refused step transition with no guard outcome). It then stops the service. The read probe
 (#434: the read service runs beside the write service on the same root and storage) reads its endpoint file, which has
 the write service's keys and the contract and storage it bound, is refused without the token the client sends from
 that file, checks the handshake and the health, lists the Mission with that row as its latest transition, reads the
@@ -27,7 +28,7 @@ history with the members #411 serves and the first attempt's sent_at, paged by i
 from an event_id (Q-6: the overview's streamCursor is the last line's event_id, the SSE id of a row its event_id, a byte
 cursor refused 400 invalid_stream_cursor) and from the all-zero ULID, which a Mission with an empty ledger serves as its
 streamCursor and from which the stream serves every row from the start (Q-7), reads the Mission's position and history
-from its own ledger, the 13.0.0 additions served as sent, and stops the
+from its own ledger (the refused step transition moving nothing), the 13.0.0 additions served as sent, and stops the
 service; every line of that ledger then reads as a StoredMissionRow, keyed and unkeyed, and is written back by the
 client as the same JCS bytes (FR-006, SC-010). Each
 probe also decodes an answer carrying an enum value the client does not know: a WriteRefusal code, an open enum
@@ -84,6 +85,15 @@ GUARD_OUTCOMES = [
     },
 ]
 PROVENANCE = {"agent": "codex", "model": None}
+# The guard outcomes of a step transition refused because no guard set passes (#393, Q-13): required and never empty.
+REFUSED_OUTCOMES = [
+    {
+        "guard": "transition-context-complete",
+        "result": "fail",
+        "blocking": True,
+        "findings": [{"message": "the actor was not named", "path": "actor", "severity": "error"}],
+    },
+]
 
 
 def check(condition: bool, message: str) -> None:
@@ -251,10 +261,11 @@ def write(endpoint_file: str, mission_id: str) -> None:
         f"write probe: handshake, health, one transition with its definition and its claim annotation, minted"
         f" {ack.event_ids}, its retry under the same Idempotency-Key with a fresh Sent-At answered byte for byte and appended"
         " nothing, a write without Sent-At refused 400, the key reused for another request refused 422, the claim released with null members; Mission rows"
-        f" {mission_ids} written (a step with its authority and guard outcomes, a lifecycle row with agent and model), their"
+        f" {mission_ids} written (a step with its authority and guard outcomes, a lifecycle row with agent and model, a refused"
+        " step transition), their"
         " keyed retry answered byte for byte, the key reused refused 422, MissionNextInvoked no row; a state name over 64"
-        " code points, a guard result of no closed value, a verified authority without its source and agent on a step row"
-        " refused by the client; shutdown answered; an unknown refusal code is kept as written"
+        " code points, a guard result of no closed value, a verified authority without its source, agent on a step row and"
+        " a refused step transition without guard outcomes refused by the client; shutdown answered; an unknown refusal code is kept as written"
     )
 
 
@@ -361,18 +372,20 @@ def mission_rows(client, api_client, mission_id: str) -> list[str]:
             WriteRefusal.from_json(refused.body).code == "IDEMPOTENCY_KEY_REUSED",
             f"the Mission refusal reads {refused.body}",
         )
-    # The unkeyed row is a lifecycle row naming its harness and, as unknown, no model (#261): null is sent, not dropped.
+    # The unkeyed rows: a lifecycle row naming its harness and, as unknown, no model (#261): null is sent, not dropped; and
+    # a step transition refused from the step the Mission is at (#393, Q-13), which moves nothing.
+    unkeyed_rows = [work_package_created(mission_id), step_transition_refused(mission_id)]
     created = MissionRowsRequest.from_dict(
-        {"rows": [work_package_created(mission_id)], "context": {"actor": "python-client-check"}}
+        {"rows": unkeyed_rows, "context": {"actor": "python-client-check"}}
     )
     check(
-        created.to_dict()["rows"] == [work_package_created(mission_id)],
-        f"the client changed the lifecycle row it sends: {created.to_dict()['rows']}",
+        created.to_dict()["rows"] == unkeyed_rows,
+        f"the client changed the rows it sends: {created.to_dict()['rows']}",
     )
     unkeyed = missions.record_mission_rows(mission_id, WRITE_PROTOCOL, RETRY_SENT_AT, created)
     check(
-        len(unkeyed.event_ids) == 1 and unkeyed.event_ids[0] > ids[1],
-        f"the unkeyed row was acknowledged as {unkeyed.event_ids}",
+        len(unkeyed.event_ids) == 2 and ids[1] < unkeyed.event_ids[0] < unkeyed.event_ids[1],
+        f"the unkeyed rows were acknowledged as {unkeyed.event_ids}",
     )
     # FR-047: MissionNextInvoked is retired; the client builds no such row.
     try:
@@ -404,9 +417,25 @@ def work_package_created(mission_id: str) -> dict[str, object]:
     )
 
 
+def step_transition_refused(mission_id: str) -> dict[str, object]:
+    """A StepTransitionRefused row (#393, Q-13): the transition from the step the Mission is at, refused, with its outcomes."""
+    return mission_row(
+        mission_id,
+        "StepTransitionRefused",
+        {
+            "run_id": "run-1",
+            "from_step": "assess",
+            "event": "next",
+            "actor": ACTOR,
+            "guard_outcomes": REFUSED_OUTCOMES,
+        },
+    )
+
+
 def additions_refused(mission_id: str) -> None:
     """The client refuses what the 13.0.0 additions refuse: a state name over 64 code points (#386), a guard result of no
-    closed value (#393), a verified authority without its source (#429), agent on a row with no actor handle (#261)."""
+    closed value (#393), a verified authority without its source (#429), agent on a row with no actor handle (#261), a
+    refused step transition without a guard outcome (#393, Q-13)."""
     from openkitty_events_mission_write_client.models.mission_row import MissionRow
     from openkitty_events_mission_write_client.models.transition_unit_request import (
         TransitionUnitRequest,
@@ -449,6 +478,19 @@ def additions_refused(mission_id: str) -> None:
         check(False, "the client built a NextStepIssued with agent")
     except ValueError:
         pass
+    refused = step_transition_refused(mission_id)
+    without = {
+        name: value for name, value in refused["payload"].items() if name != "guard_outcomes"
+    }
+    for payload in (without, {**without, "guard_outcomes": []}):
+        try:
+            MissionRow.from_dict({**refused, "payload": payload})
+            check(
+                False,
+                f"the client built a StepTransitionRefused with {payload.get('guard_outcomes', 'no')} guard outcomes",
+            )
+        except ValueError:
+            pass
 
 
 def mission_tolerance(mission_id: str) -> None:
@@ -732,7 +774,8 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
             written_back == line, f"the history item {written_back} is not the stored line {line}"
         )
 
-    # The Mission's own ledger (#436): the position the written NextStepIssued records, its three rows in the history,
+    # The Mission's own ledger (#436): the position the written NextStepIssued records (the StepTransitionRefused written
+    # after it moves nothing, #393, Q-13), its four rows in the history,
     # and each stored line read and written back by the generated client as the same JCS bytes.
     position = one.mission_position
     check(
@@ -740,7 +783,7 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         f"the Mission's position reads {position}",
     )
     served = [item.event_id for item in mission_history.rows]
-    check(len(served) == 3, f"the Mission's history holds {served}")
+    check(len(served) == 4, f"the Mission's history holds {served}")
     stored_round_trip(os.path.join(storage_dir, mission_id, "mission.events.jsonl"), served)
     # The 13.0.0 additions (#436 WP09) are served as the write probe sent them: the step's authority and guard outcomes
     # (#429, #393) and the lifecycle row's agent and model, the unknown model as null (#261).
@@ -759,6 +802,11 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         {name: created.get(name, "absent") for name in PROVENANCE} == PROVENANCE,
         f"the WPCreated is served as {created}",
     )
+    refused = payloads.get("StepTransitionRefused", {})
+    check(
+        refused.get("from_step") == "assess" and refused.get("guard_outcomes") == REFUSED_OUTCOMES,
+        f"the StepTransitionRefused is served as {refused}",
+    )
     print(
         f"status probe: the endpoint has both services' keys, a call without the token is refused 401, handshake and"
         f" health; Mission {mission_id} listed and read by its id with {written_id} as latest transition, WP01"
@@ -768,7 +816,8 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
         " the next line with its event_id as the SSE id, a byte cursor refused 400 invalid_stream_cursor;"
         " an empty ledger's streamCursor is the all-zero ULID, from which the stream serves the first row;"
         " the Mission's position and history read from its own ledger, whose stored rows round-trip through"
-        " StoredMissionRow, a step's authority and guard outcomes and a lifecycle row's agent and model served as sent;"
+        " StoredMissionRow, a step's authority and guard outcomes, a lifecycle row's agent and model and a refused step"
+        " transition served as sent, the refusal moving nothing;"
         " an unknown ledger state and an unknown member of a closed form are refused, an unknown"
         " anomaly reason and read refusal code are kept; shutdown answered"
     )

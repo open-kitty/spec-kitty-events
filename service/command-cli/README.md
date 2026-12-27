@@ -170,7 +170,7 @@ Mission-level route, appends to the Mission's own ledger beside it; see below):
 `expectedPreviousEventId`) appends the Mission's own rows to `<storage>/<missionId>/mission.events.jsonl`,
 under its own lock `mission.events.jsonl.lock`; it never writes the status ledger (it reads it only for a row of
 another Mission, which answers `404 MISSION_NOT_FOUND`, check 2), and the work-package routes refuse a
-Mission-level row. Each row is a `MissionRow` of the contract (#436, FR-004): one of 32 closed variants told
+Mission-level row. Each row is a `MissionRow` of the contract (#436, FR-004): one of 33 closed variants told
 apart by `event_type`, each the envelope `event_type`, `mission_id`, `at`, `definition` and its typed
 `payload`. The body is validated against the contract's `MissionRowsRequest` (`WriteSchemas`, as for the
 other routes; no schema is read from the Python package), every row must name the path's Mission in
@@ -181,7 +181,8 @@ Mission as a subject (`MissionContinuity`, beside `RecordContinuity`, over `Miss
 (ended from its `from_step`) in `event_id` order is the recorded position, and a new move must name it as its
 `from_step` (a `NextStepIssued`'s null only when none is held; a `MissionRunCompleted` always names a step);
 otherwise `409 TRANSITION_REJECTED` with reason `stale_from_step` and a fixed detail that names no step (the
-client re-reads `missionPosition`). The ledger is read by the rule the read service applies to it
+client re-reads `missionPosition`). Every other row moves nothing and has no continuity, `StepTransitionRefused`
+(a step transition refused because no guard set passes, #393) included, though it names a `from_step`. The ledger is read by the rule the read service applies to it
 (`MissionLedgerLine`): a complete line that is no stored Mission-level row of the Mission answers
 `409 LEDGER_UNPARSEABLE` and nothing is appended. A named `expectedPreviousEventId` that is not the ledger's
 greatest `event_id` is `409` `stale_previous_event`. Ids, the `Idempotency-Key` (a keyed retry decided from the

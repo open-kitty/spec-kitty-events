@@ -51,7 +51,7 @@ class MissionPositionTest {
   /**
    * The ledger's types are the variants of the write contract's {@code MissionRow} (FR-004, #436), the one authoritative list: each
    * variant file it lists states its {@code event_type} as a const. A type added to or removed from the contract without the services, or
-   * the reverse, fails here; so does a 33rd variant, or a retired type coming back.
+   * the reverse, fails here; so does a 34th variant, or a retired type coming back.
    */
   @Test
   void theLedgerTypesAreTheContractsMissionRowVariants() throws IOException {
@@ -65,9 +65,21 @@ class MissionPositionTest {
       assertThat(tag.find()).as("%s states its event_type as a const", ref.group(1)).isTrue();
       variants.add(tag.group(1));
     }
-    assertThat(variants).hasSize(32);
+    assertThat(variants).hasSize(33);
     assertThat(MissionPosition.LEDGER_TYPES).containsExactlyInAnyOrderElementsOf(variants);
     assertThat(MissionPosition.LEDGER_TYPES).doesNotContain("MissionNextInvoked", "ProjectInitialized");
+  }
+
+  /**
+   * A refused step transition (#393, Q-13) names the {@code from_step} and {@code event} a move names, and a step it did not take: it still
+   * moves nothing, so the position read after it is the last move's.
+   */
+  @Test
+  void aRefusedStepTransitionMovesNothingThoughItNamesAFromStepAndAnEvent() {
+    Map<String, Object> refused = row(MissionPosition.STEP_TRANSITION_REFUSED, "report", "close");
+    assertThat(MissionPosition.LEDGER_TYPES).contains(MissionPosition.STEP_TRANSITION_REFUSED);
+    assertThat(MissionPosition.moves(refused)).isFalse();
+    assertThat(MissionPosition.of(ID, refused)).isEmpty();
   }
 
   @Test

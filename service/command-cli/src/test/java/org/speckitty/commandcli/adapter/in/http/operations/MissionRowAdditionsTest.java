@@ -48,7 +48,8 @@ class MissionRowAdditionsTest {
 
   /**
    * #429 (Q-11): the optional {@code authority} record of a work-package transition goes on the step rows Core writes it on
-   * (NextStepIssued, NextStepAutoCompleted, MissionRunCompleted), in its two closed forms, and on no other row.
+   * (NextStepIssued, NextStepAutoCompleted, MissionRunCompleted) and on the refused step transition (StepTransitionRefused, Q-13), in its
+   * two closed forms, and on no other row.
    */
   @Test
   void anAuthorityRecordGoesOnTheThreeStepRowsInItsTwoClosedForms() throws IOException {
@@ -68,12 +69,14 @@ class MissionRowAdditionsTest {
           .as(type + ": a basis of no closed form").isFalse();
       assertThat(accepts(withPayload(row, "authority", null))).as(type + ": null is no record").isFalse();
     }
-    assertThat(accepting).containsExactlyInAnyOrder("NextStepIssued", "NextStepAutoCompleted", "MissionRunCompleted");
+    assertThat(accepting).containsExactlyInAnyOrder("NextStepIssued", "NextStepAutoCompleted", "MissionRunCompleted",
+        "StepTransitionRefused");
   }
 
   /**
-   * #393 (Q-9): the guard outcomes of a step transition go on the two rows that record the transition taken (NextStepIssued, and
-   * MissionRunCompleted for the final one), as the closed GuardOutcome a progression's fact carries, and on no other row.
+   * #393 (Q-9, Q-13): the guard outcomes of a step transition go on the two rows that record the transition taken (NextStepIssued, and
+   * MissionRunCompleted for the final one) and on the row that records it refused (StepTransitionRefused), as the closed GuardOutcome a
+   * progression's fact carries, and on no other row.
    */
   @Test
   void guardOutcomesGoOnTheTwoRowsThatRecordTheTransitionTaken() throws IOException {
@@ -93,7 +96,26 @@ class MissionRowAdditionsTest {
       assertThat(accepts(withPayload(row, "guard_outcomes", JSON.readTree("{\"guard\":\"g\",\"result\":\"pass\"}"))))
           .as(type + ": one outcome is no list").isFalse();
     }
-    assertThat(accepting).containsExactlyInAnyOrder("NextStepIssued", "MissionRunCompleted");
+    assertThat(accepting).containsExactlyInAnyOrder("NextStepIssued", "MissionRunCompleted", "StepTransitionRefused");
+  }
+
+  /**
+   * #393 (Q-13): a refused step transition states why: its guard outcomes are required and never empty, where they are optional on the
+   * rows of a transition taken. Its form is NextStepIssued's from_step, event and actor, with no step taken.
+   */
+  @Test
+  void aRefusedStepTransitionCarriesAtLeastOneGuardOutcomeAndNoStep() throws IOException {
+    JsonNode refused = example("StepTransitionRefused");
+    assertThat(accepts(refused)).isTrue();
+    ObjectNode none = (ObjectNode) refused.deepCopy();
+    ((ObjectNode) none.get("payload")).remove("guard_outcomes");
+    assertThat(accepts(none)).as("no guard outcomes").isFalse();
+    assertThat(accepts(withPayload(refused, "guard_outcomes", JSON.createArrayNode()))).as("no outcome in the list").isFalse();
+    assertThat(accepts(withPayload(refused, "from_step", null))).as("refused from no step held").isTrue();
+    assertThat(accepts(withPayload(refused, "step_id", "plan"))).as("a step taken").isFalse();
+    assertThat(accepts(withPayload(refused, "event", "next\n"))).as("an event with a trailing line break").isFalse();
+    JsonNode issued = example("NextStepIssued");
+    assertThat(accepts(withPayload(issued, "guard_outcomes", JSON.createArrayNode()))).as("NextStepIssued: an empty list").isTrue();
   }
 
   private boolean accepts(JsonNode row) {

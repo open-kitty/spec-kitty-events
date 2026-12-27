@@ -76,6 +76,19 @@ class MissionContinuityTest {
     assertThat(judge(log, List.of(created(), runStarted(), autocompleted("elsewhere"), answered()))).isInstanceOf(Judgement.Accepted.class);
   }
 
+  /**
+   * A refused step transition (#393, Q-13) names a from_step as a move does, but takes no step: it is not checked against the held position
+   * (a stale one is recorded as written) and leaves the position where it was, so the next move still names the held step.
+   */
+  @Test
+  void aRefusedStepTransitionIsNoMoveAndLeavesThePositionWhereItWas() {
+    List<StoredLine> log = log(issued(null, "assess"));
+    assertThat(judge(log, List.of(refused("elsewhere"), issued("assess", "report")))).isInstanceOf(Judgement.Accepted.class);
+    assertStale(judge(log, List.of(refused("assess"), issued("elsewhere", "report"))), 1);
+    List<StoredLine> after = log(issued(null, "assess"), refused("assess"));
+    assertThat(held(after)).contains(new MissionPosition(MissionPosition.State.AT, "assess", "next", id(1), AT));
+  }
+
   @Test
   void theExpectedTailIsCheckedOnlyWhenNamed() {
     List<StoredLine> log = log(issued(null, "assess"));
@@ -209,6 +222,15 @@ class MissionContinuityTest {
     Map<String, Object> row = journal("MissionRunCompleted");
     payload(row).put("from_step", from);
     payload(row).put("event", "next");
+    return row;
+  }
+
+  /** A refused transition, with even a step_id (the edge refuses one; this check reads the event_type alone): still no move. */
+  private static Map<String, Object> refused(String from) {
+    Map<String, Object> row = journal(MissionPosition.STEP_TRANSITION_REFUSED);
+    payload(row).put("from_step", from);
+    payload(row).put("event", "next");
+    payload(row).put("step_id", "report");
     return row;
   }
 
