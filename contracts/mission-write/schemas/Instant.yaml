@@ -1,9 +1,10 @@
 title: Instant
 description: >-
-  The time a writer asserts an occurrence happened (FR-026): YYYY-MM-DDTHH:MM:SS, an optional fraction of one
+  A time a writer asserts (FR-026): a row's at, when the occurrence happened, and the Sent-At of a write (sent_at),
+  when the writer sent it. Its form is YYYY-MM-DDTHH:MM:SS, an optional fraction of one
   to nine digits, and the offset +00:00, with an upper-case T. The pattern states the profile and the range of
   each field; the service also refuses a date the calendar does not have (a 30 February) as REQUEST_MALFORMED.
-  It is compared as an instant wherever it is compared. It does not order records (event_id does) and is
+  It is compared as an instant wherever it is compared (sent_at never is). It does not order records (event_id does) and is
   never compared with the service's clock: a row whose at is earlier than rows already recorded, a delayed
   observation, is accepted.
 type: string

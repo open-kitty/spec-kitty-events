@@ -1,9 +1,11 @@
 title: StoredMissionRow
 description: >-
   A Mission-level row as the Mission's ledger stores it (FR-006): the row exactly as the writer sent it, nested under
-  row, with the event_id the service minted and, when the write sent one, its Idempotency-Key. Closed. The ledger
+  row, with the event_id the service minted, the write's Sent-At as sent_at and, when the write sent one, its
+  Idempotency-Key. Closed. The ledger
   line is the JCS form (RFC 8785) of this object followed by a newline. Two stored rows are equal when their JCS
-  forms are equal byte for byte, event_id and idempotency_key included (FR-025).
+  forms are equal byte for byte, event_id, sent_at and
+  idempotency_key included (FR-025).
 type: object
 additionalProperties: false
 required:
