@@ -2,8 +2,8 @@ package org.speckitty.missionstatus.domain.readmodel.cursor;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.regex.Pattern;
 import org.speckitty.missionstatus.domain.fold.HistoryItem;
+import org.speckitty.missionstatus.domain.wire.EventIds;
 
 /**
  * The cursor of a history page (FR-021, FR-022, SC-011): the {@code event_id} of the last record served, which is unique among the
@@ -11,8 +11,6 @@ import org.speckitty.missionstatus.domain.fold.HistoryItem;
  * {@code event_id}.
  */
 public record HistoryCursor(String eventId) {
-
-  private static final Pattern FORM = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{26}$");
 
   /** The cursor naming {@code item}. */
   public static HistoryCursor of(HistoryItem item) {
@@ -36,7 +34,7 @@ public record HistoryCursor(String eventId) {
     } catch (IllegalArgumentException notBase64) {
       throw new InvalidHistoryCursor();
     }
-    if (!FORM.matcher(decoded).matches()) throw new InvalidHistoryCursor();
+    if (!EventIds.valid(decoded)) throw new InvalidHistoryCursor();
     return new HistoryCursor(decoded);
   }
 

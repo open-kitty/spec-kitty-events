@@ -1,10 +1,11 @@
 title: EventId
 description: >-
   The id the service mints for a stored row (ADR-0010 D-4): a ULID, exactly 26 characters of Crockford's base
-  32, upper case. The ids of a ledger increase in append order, and ascending event_id is the record order
+  32, upper case, the first of them 0 to 7 (26 characters hold 130 bits, a ULID 128; a larger first character
+  names no ULID, and a ledger line carrying one is unparseable). The ids of a ledger increase in append order, and ascending event_id is the record order
   (FR-020). A request row never carries one.
 type: string
-pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
+pattern: '^[0-7][0-9A-HJKMNP-TV-Z]{25}(?![\s\S])'
 x-source:
   path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
   symbol: 'rows.#418'

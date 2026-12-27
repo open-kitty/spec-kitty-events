@@ -37,8 +37,12 @@ class OccurrenceTimeTest {
   }
 
   @Test
-  void anEventIdIsExactlyTwentySixCrockfordCharacters() {
+  void anEventIdIsExactlyTwentySixCrockfordCharactersThatNameAUlid() {
     assertThat(EventIds.valid("01KQZ3Y5V9W8X7Y6Z5A4B3C2D1")).isTrue();
+    assertThat(EventIds.valid("7ZZZZZZZZZZZZZZZZZZZZZZZZZ")).as("the greatest ULID").isTrue();
+    // above 2^128: no ULID, and it would sort after every id the service mints
+    assertThat(EventIds.valid("8000000000000000000000000Z")).isFalse();
+    assertThat(EventIds.valid("ZZZZZZZZZZZZZZZZZZZZZZZZZZ")).isFalse();
     assertThat(EventIds.valid("01KQZ3Y5V9W8X7Y6Z5A4B3C2D")).isFalse();
     assertThat(EventIds.valid("01KQZ3Y5V9W8X7Y6Z5A4B3C2DI")).isFalse();
     assertThat(EventIds.valid("01kqz3y5v9w8x7y6z5a4b3c2d1")).isFalse();

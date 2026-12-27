@@ -29,7 +29,7 @@ properties:
       symbol: TransitionUnit.context
   expectedPreviousEventId:
     type: string
-    pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
+    pattern: '^[0-7][0-9A-HJKMNP-TV-Z]{25}(?![\s\S])'
     description: >-
       Optional. The event_id the caller expects the last row of the Mission's ledger to have, from an
       earlier acknowledgement or read. When present, any other last id (none included) refuses the

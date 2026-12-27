@@ -5,6 +5,13 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### A stream cursor is a ULID: its first character is `0` to `7` (#436)
+
+**Breaking.** `StreamCursor`, `LastEventId` and the `cursor` parameter take the ULID form of `EventId`
+(`^[0-7][0-9A-HJKMNP-TV-Z]{25}`); a cursor above 2^128 names no row the service can hold, and is now `400
+invalid_stream_cursor` instead of a `log-truncated` reset. A ledger line whose `event_id` is above 2^128 is
+unparseable.
+
 ### A Mission folder that cannot be read is listed as unreadable (#384, #436 WP07, Q-19)
 
 `GET /missions` no longer refuses the whole listing with `500 mission_dir_unreadable` when one Mission folder

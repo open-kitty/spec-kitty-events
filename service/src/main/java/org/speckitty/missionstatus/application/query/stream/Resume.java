@@ -39,29 +39,45 @@ public final class Resume {
     }
     Optional<StreamCursor> kept = points.find(ref, eventId);
     if (kept.isPresent()) {
-      StreamCursor after = kept.get();
-      LedgerWindow window = source.readLedgerFrom(ref, after.offset());
-      if (window.size() >= after.offset() && window.aligned() && window.precedingLineSha256().equals(after.invariant())) {
-        return forward(window.lines(), after, ref, id, points);
+      StreamCursor point = kept.get();
+      LedgerWindow window = source.readLedgerFrom(ref, point.offset());
+      if (window.size() >= point.offset() && window.aligned() && window.precedingLineSha256().equals(point.invariant())) {
+        // a JCS-equal copy of the line appended after the point was kept is passed over, as the scan below passes it over
+        Last last = last(window.lines(), eventId, point);
+        if (last.index() >= 0) points.record(ref, eventId, last.after());
+        return forward(window.lines().subList(last.index() + 1, window.lines().size()), last.after(), ref, id, points);
       }
     }
     List<LedgerLine> lines = source.readLedgerFrom(ref, 0).lines();
-    long offset = 0;
+    Last last = last(lines, eventId, StreamCursor.start());
+    if (last.index() < 0) {
+      return new Result(List.of(), last.end(), false, false);
+    }
+    points.record(ref, eventId, last.after());
+    return forward(lines.subList(last.index() + 1, lines.size()), last.after(), ref, id, points);
+  }
+
+  /**
+   * The last of {@code lines} (read from {@code from}) holding {@code eventId}: its index (-1 when none does), the position after it ({@code
+   * from} when none does), and the end of the lines.
+   */
+  private record Last(int index, StreamCursor after, StreamCursor end) {}
+
+  private static Last last(List<LedgerLine> lines, String eventId, StreamCursor from) {
+    long offset = from.offset();
+    String invariant = from.invariant();
     int found = -1;
-    StreamCursor after = StreamCursor.start();
+    StreamCursor after = from;
     for (int index = 0; index < lines.size(); index++) {
       LedgerLine line = lines.get(index);
       offset += line.byteLength();
+      invariant = line.rawLineSha256();
       if (LineDecoder.workPackage(line.line()) instanceof StoredLine.Stored stored && stored.eventId().equals(eventId)) {
         found = index;
-        after = new StreamCursor(offset, line.rawLineSha256());
+        after = new StreamCursor(offset, invariant);
       }
     }
-    if (found < 0) {
-      return new Result(List.of(), lines.isEmpty() ? StreamCursor.start() : new StreamCursor(offset, lines.getLast().rawLineSha256()), false, false);
-    }
-    points.record(ref, eventId, after);
-    return forward(lines.subList(found + 1, lines.size()), after, ref, id, points);
+    return new Last(found, after, new StreamCursor(offset, invariant));
   }
 
   private static Result forward(List<LedgerLine> lines, StreamCursor from, MissionRef ref, MissionId id, ResumePoints points) {

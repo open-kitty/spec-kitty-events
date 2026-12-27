@@ -45,8 +45,6 @@ public final class LedgerAppend {
   public static final Pattern KEY = IdempotencyKey.FORM;
 
   private static final String ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  /** A ULID as text: 26 of the alphabet, the first at most {@code 7}, so it is below 2^128. Any other {@code event_id} is no ULID to mint after. */
-  private static final Pattern ULID_TEXT = Pattern.compile("[0-7][0-9A-HJKMNP-TV-Z]{25}");
   /** One past the greatest ULID: a ULID is 128 bits, so its first character is at most {@code 7}. */
   private static final BigInteger LIMIT = BigInteger.ONE.shiftLeft(128);
   private static final int RANDOM_BITS = 80;
@@ -171,14 +169,14 @@ public final class LedgerAppend {
   }
 
   /**
-   * The greatest ULID-shaped {@code event_id} of the ledger, or null when it holds none. An id of 26 characters whose first is above
-   * {@code 7} is 2^128 or more, no ULID: it is ignored like any other id that is not one, so a hand-edited row cannot block the Mission.
+   * The greatest {@code event_id} of the ledger, or null when it holds none. Every stored line's id is a ULID ({@link EventIds#FORM}, below
+   * 2^128): a line with any other id is unparseable, and the write is refused before minting.
    */
   private static String lastId(RowCodec.DecodedLog log) {
     String last = null;
     for (RowCodec.Line line : log.lines()) {
       String id = line.value() instanceof StoredLine.Stored stored ? stored.eventId() : null;
-      if (id != null && ULID_TEXT.matcher(id).matches() && (last == null || id.compareTo(last) > 0)) last = id;
+      if (id != null && EventIds.valid(id) && (last == null || id.compareTo(last) > 0)) last = id;
     }
     return last;
   }
