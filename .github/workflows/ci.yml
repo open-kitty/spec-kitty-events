@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          # scripts/check_version_not_amended.py (in `make lint`) walks origin/main's history.
+          # scripts/changelog.py guard (in `make lint`) compares [Unreleased] with the merge-base on origin/main.
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
