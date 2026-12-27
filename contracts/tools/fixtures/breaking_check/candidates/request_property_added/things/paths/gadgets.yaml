@@ -1,0 +1,15 @@
+post:
+  operationId: makeGadget
+  summary: Make a gadget.
+  description: Makes a gadget.
+  tags:
+    - Things
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../schemas/GadgetRequest.yaml
+  responses:
+    '204':
+      description: Made.

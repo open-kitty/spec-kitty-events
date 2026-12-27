@@ -1,0 +1,18 @@
+title: Thing
+description: A thing.
+type: object
+additionalProperties: false
+required:
+  - id
+  - state
+  - shade
+properties:
+  id:
+    type: string
+    description: Identifier.
+  state:
+    $ref: State.yaml
+    description: The state, an open enum.
+  shade:
+    $ref: Shade.yaml
+    description: The shade, a closed enum.
