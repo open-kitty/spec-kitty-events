@@ -46,11 +46,21 @@ be generated from, and several of them made the record depend on line position o
   writer's own vocabulary. A closed form refuses an undeclared member whatever its name; the generated clients
   refuse one too, so a member added to a served closed form waits for a major release.
 - **A ledger line is JCS** (RFC 8785) of a stored row. A work-package line is
-  `{event_id, idempotency_key?, row}`, where `row` is the request's `WorkPackageRow` (a transition, an annotation
-  or an operational fact, discriminated by `kind`) unchanged. Both services read a line by one rule
+  `{event_id, idempotency_key?, sent_at, row}`, where `row` is the request's `WorkPackageRow` (a transition, an
+  annotation or an operational fact, discriminated by `kind`) unchanged; a Mission line is the same envelope
+  around a `MissionRow`. Both services read a line by one rule
   (`domain-model`'s `StoredLine`): a valid line that is not in JCS form is read, and lines are compared by
   their JCS form.
-- **`event_id` is a ULID** the service mints (ADR-0010 D-4); a request carries none.
+- **`event_id` is a ULID** the service mints (ADR-0010 D-4); a request carries none. It records the order the
+  service received the rows in.
+- **`sent_at` is the client's claim of when it sent the write** (Operator ruling Q-5, 27 December 2026): one
+  required `Sent-At` header per write request, an `Instant` of the form of `at`, stored as the `sent_at` of every
+  line the write appends. A missing or malformed value is `400 REQUEST_MALFORMED`. It answers "when was this
+  sent, allegedly?", beside `at` (when the fact occurred) and `event_id` (receipt order). It is served as sent,
+  never compared with the service clock or with `at`, and used by no projection. It is no part of a retry's
+  equivalence: under an `Idempotency-Key`, the lines a retry finds stored keep the first attempt's `sent_at`,
+  and the lines appended to complete a prefix carry the retry's own. The per-row writer record times
+  (`recorded_at` on the DecisionPoint and FollowUpRecorded rows) are folded into it and removed.
 - **Host values are accepted and served as sent.** Events strips, redacts or refuses no host or developer value
   for what it is, at any depth; an actor's `profile_source` and its pairing with `profile` are the writer's own
   rules. The documentation warns that a ledger is not for publishing. (The read service's redaction is removed
@@ -62,7 +72,7 @@ be generated from, and several of them made the record depend on line position o
   write service's continuity check included, folds in that order; no rule depends on line position, so the same
   lines in any order give the same result. Lines that share an `event_id` and are JCS-equal are one row; lines
   that share one and differ are a conflicting identity, of which none folds and none is chosen by position. The
-  conflict is reported once (`duplicate_event_id_disagrees`, naming the `event_id` and every `seq` of its lines,
+  conflict is reported once (`duplicate_event_id_disagrees`, naming the `event_id`,
   and `event_id_shared_with_lane_row` beside it when a transition and a fact share the id), and the projection
   it touches carries a marker listing the conflicting ids: `conflicts` on the work package's state and on the
   Mission overview, `missionPositionConflicts` beside the Mission position.
@@ -82,16 +92,19 @@ count, review result, claim slots, subtasks and review are projected from rows i
 pass (F10); facts are kept as written and their consistency is reported, never refused (F11–F13); the Mission
 aggregates count what was recorded (F14).
 
-### D-4: history positions and the cursor
+### D-4: no line positions; the history cursor is the `event_id`
 
-- **`seq` is a line's position**: its 1-based line number in the ledger, blank lines counted (a blank line is
-  never served and is no fault). It is served beside every history item and stream row and orders nothing:
-  history is served in record order, `event_id` then `seq`, so the lines of one identity are served together
-  and each line exactly once.
-- **The history cursor is the full position** of the last served item, `(event_id, seq)`, opaque to clients
-  (`next`, passed back as `after`). A page boundary inside a run of lines sharing one `event_id` is exact, and
-  the Mission history pages the same way in either order (`order=asc|desc`). An `after=<event_id>` cursor
-  could not split such a run.
+Amended by Operator ruling Q-4 (27 December 2026): no projection, history item, page, cursor, stream event or
+anomaly carries a line position (the former `seq`). With it gone, the same lines in any order fold to the same
+state exactly (FR-010).
+
+- **History serves records**, in record order (`event_id`): JCS-equal lines that share an `event_id` are served
+  as one record, and lines that share one and differ are served as none and reported by their `event_id` (D-2).
+- **The history cursor is the last served record's `event_id`**, opaque to clients (`next`, passed back as
+  `after`). The Mission history pages the same way in either order (`order=asc|desc`).
+- **A line no row can be read from has no `event_id`**: a read reports such lines by count alone
+  (`unparseableLines`, `missionLedgerUnparseableLines` on the overview); a write to that ledger stays
+  `409 LEDGER_UNPARSEABLE`.
 
 ## Consequences
 
@@ -109,6 +122,9 @@ The write service's tests over HTTP (`WorkPackageJourneysHttpTest`: a delayed ob
 `event_id` order, #438's two lines that only JCS tells apart, the keyed retry, the write cut short), the RFC 8785
 vectors on the JVM and in the native image (`JcsTest`, `WireInImageTest`), and the tolerance check
 (`ToleranceAgreementTest`) confirm D-1 and D-2. #436's WP04 confirms D-2's duplicate rule, D-3 and D-4: the fold's
-own tests (`LedgerFoldTest`, every permutation of the lines of each duplicate case) and the golden ledgers served
-over HTTP (`service/event-log/src/test/resources/ledger-goldens`, `LedgerGoldenTest`, with a page boundary at
-every position of a run of duplicates and a conflicting identity served from two orders of its lines).
+own tests (`LedgerFoldTest`, every permutation of the lines of each duplicate case giving the same folded ledger)
+and the golden ledgers served over HTTP (`service/event-log/src/test/resources/ledger-goldens`,
+`LedgerGoldenTest`, with a page boundary at every position of a run of duplicates and a conflicting identity
+served from two orders of its lines). The write service's `SentAtHttpTest` and the Python client check
+(`scripts/ci/python-client/exercise.py`) confirm D-1's `sent_at`: a missing or malformed `Sent-At` is refused,
+and a keyed retry with a fresh one is recognised and appends nothing.
