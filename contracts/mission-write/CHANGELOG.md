@@ -5,6 +5,16 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### A number JCS would write as an unsafe integer is refused (#436, Q-23)
+
+**Breaking.** `REQUEST_MALFORMED` (400) now also refuses a number that is no integer literal but whose
+magnitude lies above 2^53−1 and below 1e21, such as `1e16`, `9007199254740992.0` or `-1e20`, wherever it stands
+in the body (an open member included). JCS (ES6) writes every such number as an integer literal, which lies
+outside ±(2^53−1), and the ledger reader refuses that, so such a write was acknowledged (201) and left a line
+that made every later read and write of its ledger answer 409. A number below that range, or from 1e21 up
+(written `1e+21`), is accepted as before; the reader applies the same rule to a stored line. The rule is the
+one `WireJson` states for both services.
+
 ### Every pattern ends with the anchor guard `(?![\s\S])` (#386 item (b), #436 WP09, Q-15)
 
 **Breaking.** Every regular-expression `pattern` of the module now ends with `(?![\s\S])` ("no character

@@ -18,7 +18,10 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Refused: text that is not UTF-8; anything but exactly one JSON value (trailing tokens); a duplicate member name in any object; a
  * number that is not finite (the {@code NaN} family is no JSON, and a literal such as {@code 1e400} overflows binary64); an integer literal
- * outside ±(2^53−1), which binary64 cannot hold exactly, so its JCS form would change the value; and an unpaired surrogate, in a member name
+ * outside ±(2^53−1), which binary64 cannot hold exactly, so its JCS form would change the value; a number that is no integer literal but
+ * whose magnitude lies above 2^53−1 and below 1e21 (such as {@code 1e16} or {@code 9007199254740992.0}), because JCS writes it as an
+ * integer literal outside ±(2^53−1), which this reader refuses, so a line written from it could not be read back (Q-23); and an unpaired
+ * surrogate, in a member name
  * or a string, which the strict Jackson tree accepts as an escape (a backslash, {@code u}, then {@code d800}) and I-JSON does not. A refusal carries no text of the
  * input.
  *
@@ -28,6 +31,12 @@ public final class WireJson {
 
   /** The largest integer binary64 holds exactly, 2^53−1 (RFC 7493 section 2.2). */
   public static final long MAX_SAFE_INTEGER = 9_007_199_254_740_991L;
+
+  /**
+   * The magnitude from which ES6, and so JCS, writes a number in exponent form ({@code 1e+21}); below it, every binary64 above 2^53−1 is
+   * integral and is written as an integer literal.
+   */
+  private static final double ES6_EXPONENT_FROM = 1e21;
 
   private static final BigInteger MAX = BigInteger.valueOf(MAX_SAFE_INTEGER);
   private static final BigInteger MIN = MAX.negate();
@@ -100,8 +109,15 @@ public final class WireJson {
       if (value.compareTo(MIN) < 0 || value.compareTo(MAX) > 0) {
         throw new Refused("an integer outside +/-(2^53-1)");
       }
-    } else if (node.isNumber() && !Double.isFinite(node.doubleValue())) {
-      throw new Refused("a number that is not finite");
+    } else if (node.isNumber()) {
+      double value = node.doubleValue();
+      if (!Double.isFinite(value)) {
+        throw new Refused("a number that is not finite");
+      }
+      double magnitude = Math.abs(value);
+      if (magnitude > MAX_SAFE_INTEGER && magnitude < ES6_EXPONENT_FROM) {
+        throw new Refused("a number whose JCS form is an integer outside +/-(2^53-1)");
+      }
     }
   }
 
