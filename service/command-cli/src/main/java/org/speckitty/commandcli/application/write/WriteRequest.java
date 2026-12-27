@@ -12,7 +12,9 @@ import java.util.Objects;
  * no {@code event_id}: the service mints them ({@link LedgerAppend}, spec-kitty-events#418). {@code context} is the caller of a
  * Mission-level write (null on the work-package routes, whose rows name their actor). {@code idempotencyKey} is the
  * client's {@code Idempotency-Key}, or null when it sent none. {@code expectedPreviousEventId} is the optional expected tail of a
- * Mission-level write (spec-kitty-events#402), or null. {@code sentAt} is the client's {@code Sent-At}, the time it says it sent the
+ * Mission-level write (spec-kitty-events#402), or null. Every kind is appended in one write: a refusal appends nothing and an acknowledgement
+ * means all its rows are stored, but a write cut short between its rows (the service stopped before it answered) may leave only its first
+ * rows, and only a keyed retry completes it; an unkeyed retry is a new write. {@code sentAt} is the client's {@code Sent-At}, the time it says it sent the
  * write (Q-5), stored beside each line this write appends; null only until the transport sets it.
  */
 public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey,
@@ -57,8 +59,11 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
     /** One operational fact (spec-kitty-events#379): recorded with structure checks only, never judged. */
     FACT,
     /**
-     * The Mission-level rows of one write to the Mission's own ledger (spec-kitty-events#402): one unit, of no work package, whose rows land
-     * together or not at all, judged by Mission continuity.
+     * The Mission-level rows of one write to the Mission's own ledger (spec-kitty-events#402): one unit, of no work package, judged by
+     * Mission continuity and appended in one write. A refused write appends none of them and an acknowledged one holds all of them; a
+     * write cut short before its answer may hold only its first rows, and only a retry under the same idempotency key completes it
+     * ({@link LedgerAppend}). A key names one logical write: reusing it for a longer request whose first rows are the stored ones is the
+     * client's error, which the service completes as a retry and cannot tell apart.
      */
     MISSION_ROWS
   }

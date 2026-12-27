@@ -33,9 +33,9 @@ public final class WriteService {
   private static final System.Logger LOG = System.getLogger(WriteService.class.getName());
   static final String FAULT_DETAIL = "The service met a defect of its own; nothing was acknowledged.";
   static final String KEY_REUSED_DETAIL = "The Idempotency-Key names an earlier write in this Mission's work-package ledger whose rows are"
-      + " neither this request's rows nor their first rows; nothing was written.";
+      + " neither this request's rows nor their first rows, or two of whose stored lines share an event_id and differ; nothing was written.";
   static final String MISSION_KEY_REUSED_DETAIL = "The Idempotency-Key names an earlier write in this Mission's ledger whose rows are neither"
-      + " this request's rows nor their first rows; nothing was written.";
+      + " this request's rows nor their first rows, or two of whose stored lines share an event_id and differ; nothing was written.";
   private static final String PERSISTENCE_DETAIL = "The status event log could not be verified or persisted; nothing was acknowledged.";
   /** The refusal detail of a ledger that holds a complete line the fold cannot read: fixed text, naming no line content and no host path. */
   static final String STATUS_LOG_UNPARSEABLE_DETAIL = "The Mission's work-package ledger holds a line that is no stored work-package row, so"

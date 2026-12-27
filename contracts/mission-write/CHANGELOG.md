@@ -16,6 +16,27 @@ unit's annotation delta moves from the body's top into the stored row, so a body
 every later read and write of its ledger answer 409. A batch unit and a Mission-level row are stored shallower
 than they are sent and are not affected. No body of a depth below the limit is refused.
 
+### A non-zero number that rounds to zero is refused (#436, landing review)
+
+**Breaking.** `REQUEST_MALFORMED` (400) now also refuses a non-zero number that binary64 cannot hold and rounds to
+zero, such as `1e-400`, wherever it stands in the body: JCS would store it as `0`, another value than the one
+sent, which Q-23's rule (every accepted number is stored as the value sent) excludes. The ledger reader applies
+the same rule to a stored line. A zero written in any form (`0e-400`, `-0.0`) and every subnormal binary64 holds
+are accepted as before.
+
+### Descriptions (#436, landing review)
+
+**Clarified.** The `Idempotency-Key` parameter, the five write routes, `IdempotencyKeyReused` and `LedgerAppend`
+say that a key names one logical write: the prefix rule cannot tell a retry of a write cut short from a different,
+longer request under the same key, so reusing a key for one is the client's error, and it is completed as a retry
+(the `IdempotencyKeyReused` response no longer says such a request is refused). `IDEMPOTENCY_KEY_REUSED` also
+names its second case, two lines stored under the key that share an `event_id` and differ. `TransitionUnitRequest`,
+`TransitionBatch` and `MissionRowsRequest` no longer say their rows land "together or not at all": they are
+appended in one write, an acknowledged write holds them all, and only a keyed retry completes a write cut short.
+`StatusLogRepairAck`'s conditional `quarantinedFile` refinements carry a description. `expectedPreviousEventId`
+says what the service compares it with: the last record, so a conflicting identity's id is never the tail. No value
+is accepted or refused differently.
+
 ### A keyed retry is recognised before the ledger checks; descriptions (#436 review)
 
 **Clarified.** The `Idempotency-Key` parameter and the work-package transition and mission-rows routes now state what

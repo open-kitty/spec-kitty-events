@@ -1,7 +1,9 @@
 title: MissionRowsRequest
 description: >-
   The Mission-level rows of one write to the Mission's own ledger (spec-kitty-events#402), in the
-  order they are written, all or nothing. Core writes one advance as an ordered group (for example
+  order they are written, in one append: a refusal appends none of them, and an acknowledged write holds all
+  of them; a write cut short before its answer may hold only its first rows, and only a retry under the same
+  Idempotency-Key completes it (see the IdempotencyKey parameter). Core writes one advance as an ordered group (for example
   DecisionInputAnswered, NextStepAutoCompleted, NextStepIssued). Every row names the Mission of the
   request path, or the request is REQUEST_MALFORMED with instance #/rows/<index>. The client sends no
   ordering data (no lamportclock or nodeid): ordering and ids are the service's. Closed.
@@ -29,6 +31,7 @@ properties:
       earlier acknowledgement or read. When present, any other last id (none included) refuses the
       write with TRANSITION_REJECTED, reason stale_previous_event, and nothing is written; when absent
       the tail is not checked (Operator ruling of 25 December 2026: the transition is checked primarily
-      by state, not by id).
+      by state, not by id). The last row is the last record in event_id order: lines that share an event_id
+      and differ are no record, so their id is never the last one.
 examples:
   - $ref: ../examples/MissionRowsRequest.advance.yaml
