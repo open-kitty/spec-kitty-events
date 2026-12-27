@@ -38,6 +38,7 @@ went.
 | **A reader** | Read through the `mission-status` client. Records come in `event_id` order, in their stored form, unredacted; resume the stream from an `event_id`. Read an open-enum value you do not know as unknown. |
 | **An importer of `spec_kitty_events`** | There is no 13.x package. Use the contracts and the generated clients. A ledger written for Events 12 is read with a 12.x release of the package, which stays where it was published. |
 | **A launcher** | Take the handshake, the health and the shutdown from the `service-launch` contract and its wheel. |
+| **A release pinner or vendorer (Core's `service vendor` and pins)** | Pin a `vX.Y.Z[-pre]` tag of the one release line, not a `service-v*` tag: the tag pattern is `v*`. The asset set is in [ADR-0003, Release assets](docs/adr/0003-gradle-build-and-service-release-line.md#release-assets): the natives of both services for `linux-x64`, `linux-arm64` and `windows-x64` only (no `macos-arm64`: a Mac runs the jar), the two jars, `contract-bundles-<ver>.tar.gz`, `contract-tools-<ver>.tar.gz` and the three client wheels, each with its `.sha256`, plus `SHA256SUMS`; the asset names are unchanged apart from the version. There is no `conformance-fixtures-<ver>.tar.gz` (Operator ruling Q-20, "Drop it"). Attestations are signed by `open-kitty/spec-kitty-events/.github/workflows/service-release.yml`. |
 | **Anyone holding ledgers** | Do not publish them (below). |
 
 ### Retired with the Python package
@@ -126,6 +127,11 @@ the three published wheels.
   Mission rows. A duplicate member, a non-finite number, an unpaired surrogate, an undeclared member or a request
   row with an `event_id` is `400 REQUEST_MALFORMED`. *Why:* wire semantics are specified independently of any
   language's quirks (ADR-0011, decision 4); a closed form is what a generated client can type.
+- **A large number not written as an integer is refused at write.** A number such as `1e16` or `1.0e16`, whose
+  magnitude lies above 2^53−1 and below 1e21, is `400 REQUEST_MALFORMED`, in an open object too. *Why:* its JCS
+  form is an integer literal beyond the I-JSON range, which the reader refuses, so accepting it would store a line
+  that made every later read and write of the Mission's ledger answer `409`; the reader stays strict I-JSON
+  (Operator ruling Q-23, "Refuse at write"; ADR-0012 D-1).
 - **Host values are accepted and served as sent: nothing is redacted.** The read service's redaction and its
   `leak-patterns.json` are removed, and an actor's `profile_source` is no longer checked against `profile` or a
   closed list. *Why:* the Architect's appendix ruling "host values": Events records and serves what it is given,
@@ -228,6 +234,11 @@ the three published wheels.
 - **Every contract module carries the release version** (`13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then
   `13.0.0`); the per-module `1.0.Z` line is closed. *Why:* Operator ruling "Full lockstep": one number says which
   contracts, services and clients belong together.
+- **One release line, `v*`; the `service-v*` line has ended.** A `v*` tag publishes the services, the contract
+  bundles and tools and the three client wheels at one version, on GitHub only. No macOS native ships, and the
+  `conformance-fixtures` asset is gone, because what it staged retired with the Python package. A pinner moves to a
+  `v*` tag (the release-pinner row above). *Why:* the Operator's ruling "One v13.0.0 line" (ADR-0003, amendment of
+  2026-12-27; ADR-0004 superseded) and Q-20 ("Drop it"); macOS natives were dropped on 18 December 2026 (ADR-0009).
 - **The launch routes are their own contract, `service-launch`.** `/handshake`, `/health`, `/shutdown`, the
   endpoint file schema and `LAUNCHER.md` move there; the ledger clients lose their `ServiceApi`, and a third wheel,
   `openkitty-events-service-launch-client`, carries it. *Why:* process-launching concerns stay separate from

@@ -173,7 +173,7 @@ release gate and the asset contract.
 
 - **Provenance:** every asset except the `.sha256` files and `SHA256SUMS` has a
   build-provenance attestation
-  (`gh attestation verify <asset> --repo spec-kitty/spec-kitty-events --signer-workflow spec-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref
+  (`gh attestation verify <asset> --repo open-kitty/spec-kitty-events --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref
   refs/tags/<tag>`; without the signer and ref flags any workflow in the repository would pass).
 - **Tarballs** are built with a deterministic file order and owner
   (`tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@<commit-time>`, then
@@ -231,11 +231,16 @@ contract tools and the three client wheels, each with its `.sha256` and a proven
 - **Order.** `v13.0.0-rc.1`, Core S1b-α integrates, further release candidates if needed, then `v13.0.0` (FR-053).
   Tags are the Operator's act. Before the first `v13` tag the Operator adds a tag ruleset protecting `v*` and moves
   the `service-release` environment's tag policy from `service-v*` to `v*` (C-006); the environment keeps its name.
+  The Operator also deletes the `pypi` and `testpypi` environments, which nothing has used since #339 (ruling Q-28);
+  the release-protection audit no longer expects them.
 - **What ends.** The `service-v*` line: its released history stays in `service/CHANGELOG.md`, and its tags and
   releases stay as published. [ADR-0004](./0004-dual-artifact-line.md) (two independent lines) is superseded.
-- **Contract compatibility.** `contracts/tools/breaking_check.py` takes its baseline from the latest `v*` tag of the
-  line (major 13 or higher) and runs on pull requests that touch `contracts/` (#151, the runner part); it is advisory,
+- **Contract compatibility.** `contracts/tools/breaking_check.py` takes its baseline from the latest final `vX.Y.Z`
+  tag of the line (major 13 or higher; a release candidate is never a baseline, ruling Q-27) and runs on pull requests that touch `contracts/` (#151, the runner part); it is advisory,
   not a required check.
+- **Editorial correction.** The provenance command under [Release assets](#release-assets) names
+  `open-kitty/spec-kitty-events` as repository and signer, the repository 13.0.0 is built from; it named the former
+  `spec-kitty` org.
 
 ## Consequences
 

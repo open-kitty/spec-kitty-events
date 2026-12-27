@@ -221,6 +221,16 @@ ADR-0008 sets the boundary:
   recorded state means. A client that relied on a service to refuse an illegal move judges the
   move itself.
 
+**Note of 2026-12-27 (#436), on the two points above that the full cut changed.** The write service no longer
+has the `at` gate: `at` is the occurrence time the writer asserts, never compared with the service clock or with
+other rows, and the record order is `event_id`
+([ADR-0012](./0012-events-13-wire-semantics-record-order-and-factual-projections.md) D-2). And the division of
+responsibility is no longer "Core owns legality": Charter provides the authored definitions, applicable governance
+and authorisation semantics; Core executes those definitions and evaluates the guards they declare; Events records,
+persists and serves the facts and factual projections. A rule Events retires is not thereby moved to Core
+(`COMPATIBILITY.md` 13.0.0, "Retired mechanisms are not moved to Core"; Mission `events-13-full-cut-01MASNQX`,
+spec C-008).
+
 The rest of this record is unchanged.
 
 ## Consequences
