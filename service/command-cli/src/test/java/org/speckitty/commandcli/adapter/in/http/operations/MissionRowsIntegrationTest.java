@@ -501,7 +501,8 @@ class MissionRowsIntegrationTest {
   /**
    * A row of another Mission in the Mission's own ledger makes the Mission unknown for its status ledger too (Operator ruling of 26 December
    * 2026, "Write routes too"): a work-package write, unit or batch, and a repair of the status ledger are refused 404 MISSION_NOT_FOUND and
-   * touch nothing, also for a Mission whose status ledger is not there yet. The control: without the row the same writes are taken.
+   * touch nothing, also for a Mission whose status ledger is not there yet. The control: with the row not yet terminated (an append in
+   * flight) the same writes are taken.
    */
   @Test
   void aRowOfAnotherMissionInTheMissionLedgerRefusesWorkPackageWritesAndTheStatusRepair() throws Exception {
@@ -525,7 +526,8 @@ class MissionRowsIntegrationTest {
       assertThat(rig.log()).as("a refused first write creates no ledger").doesNotExist();
 
       Files.write(rig.log(), status);
-      Files.writeString(rig.missionLedger(), own);
+      // an unterminated last line is not yet written: the row of another Mission it begins is not judged
+      Files.writeString(rig.missionLedger(), own + foreign.strip());
       assertThat(rig.repair().status()).isEqualTo(200);
       assertThat(rig.post("unit", unit).status()).isEqualTo(201);
     }

@@ -16,8 +16,8 @@ import org.speckitty.missionstatus.testsupport.Rows;
 /**
  * The generator of the performance fixture: {@code count} Missions with synthetic ULIDs, ledgers of mixed length (2 to about 150 rows),
  * several work packages in different lanes whose rows are interleaved, written as a temporary project tree at test time. One Mission in
- * four ({@link #isEvents12}) is written for Events 12, as every Mission Core holds today is: its lane rows carry no {@code definition}, so
- * the overview lists it {@code ledger: events_12} and must judge it once per state of its log, not on every request (#387). The seed is
+ * four ({@link #isEvents12}) holds 12.x lane rows (flat, no {@code definition}), which the one line rule reads as unparseable (F0): the
+ * overview lists it {@code ledger: unparseable} and folds it once per state of its log, not on every request (#387). The seed is
  * fixed, so two runs produce the same bytes. Nothing it makes is committed (the repository is public).
  */
 public final class MissionCorpus {
@@ -45,13 +45,9 @@ public final class MissionCorpus {
     return index % 4 == 2;
   }
 
-  /** How many of {@code count} Missions the overview reduces (the others are Events 12 logs, judged and not reduced). */
+  /** How many of {@code count} Missions the overview folds on a cold call: every one, an unparseable ledger up to its bad line (F0). */
   public static int reducible(int count) {
-    int reducible = 0;
-    for (int i = 0; i < count; i++) {
-      reducible += isEvents12(i) ? 0 : 1;
-    }
-    return reducible;
+    return count;
   }
 
   /** The source-neutral description of {@code count} Missions. */

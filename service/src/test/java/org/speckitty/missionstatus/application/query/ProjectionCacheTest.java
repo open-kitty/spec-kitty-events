@@ -132,4 +132,17 @@ class ProjectionCacheTest {
     cache.retainOnly(Set.of());
     assertThat(cache.lookup(ref, stamp)).isEmpty();
   }
+
+  @Test
+  void aMissionLedgerFoldIsKeptExactlyForALedgerThatWasReadAndIsNoOtherMissions() {
+    LedgerFold.MissionLedger folded = ((LedgerFold.MissionRead) LedgerFold.mission(List.of(), Rows.ALPHA_ID)).ledger();
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.READ, null, false))
+        .as("a read ledger without its fold").isInstanceOf(IllegalArgumentException.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.READ, folded, true))
+        .as("a fold of a ledger that holds another Mission's row").isInstanceOf(IllegalArgumentException.class);
+    assertThat(new ProjectionCache.MissionLedgerReading(org.speckitty.missionstatus.domain.readmodel.overview.MissionLedgerState.UNPARSEABLE, null, false).ledger())
+        .isNull();
+  }
 }

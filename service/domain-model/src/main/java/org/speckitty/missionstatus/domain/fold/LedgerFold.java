@@ -48,20 +48,23 @@ import org.speckitty.missionstatus.domain.wire.WireValues;
  */
 public final class LedgerFold {
 
-  /** What folding a ledger gives: the ledger read, or the first line that is unparseable. */
-  public sealed interface Result permits Read, MissionRead, Unparseable, OtherMission {}
+  /** What folding a work-package ledger gives: the ledger read, or the first line that is unparseable. */
+  public sealed interface Result permits Read, Unparseable {}
+
+  /** What folding a Mission's own ledger gives: the ledger read, the first line that is unparseable, or a row of another Mission. */
+  public sealed interface MissionResult permits MissionRead, Unparseable, OtherMission {}
 
   /** A work-package ledger folded. */
   public record Read(FoldedLedger ledger) implements Result {}
 
   /** A Mission's own ledger folded. */
-  public record MissionRead(MissionLedger ledger) implements Result {}
+  public record MissionRead(MissionLedger ledger) implements MissionResult {}
 
   /** F0: the line at {@code seq} is unparseable for this ledger; the reason names no value of it. */
-  public record Unparseable(long seq, String reason) implements Result {}
+  public record Unparseable(long seq, String reason) implements Result, MissionResult {}
 
   /** The Mission's own ledger holds a stored row naming another Mission (its identity, spec-kitty-events#402): the line at {@code seq}. */
-  public record OtherMission(long seq) implements Result {}
+  public record OtherMission(long seq) implements MissionResult {}
 
   /**
    * A Mission's own ledger folded: its history items in record order, the position its last moving row records (null: none, F2 applied:
@@ -72,11 +75,6 @@ public final class LedgerFold {
       items = List.copyOf(items);
       conflicts = List.copyOf(conflicts);
       anomalies = List.copyOf(anomalies);
-    }
-
-    /** The position and its reports without the history items, as a cache keeps them (see {@link FoldedLedger#withoutItems}). */
-    public MissionLedger withoutItems() {
-      return new MissionLedger(List.of(), position, conflicts, anomalies, lastSeq);
     }
   }
 
@@ -111,7 +109,7 @@ public final class LedgerFold {
    * outranks a line that is unparseable ({@link OtherMission}: the Mission is unknown on every route); then F0 and F2 as for a work-package
    * ledger, and the position the last moving row records in record order ({@link MissionPosition}).
    */
-  public static Result mission(List<StoredLine> lines, String missionId) {
+  public static MissionResult mission(List<StoredLine> lines, String missionId) {
     for (int index = 0; index < lines.size(); index++) {
       if (lines.get(index) instanceof StoredLine.Stored stored && stored.row().get("mission_id") instanceof String named
           && !named.equals(missionId)) {
