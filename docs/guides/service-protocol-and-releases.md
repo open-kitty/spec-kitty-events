@@ -177,13 +177,13 @@ the service pipeline on 2026-12-25 (#407, ADR-0009 amendment of that date). Core
 | `mission-status-api-<ver>-linux-x64` | GraalVM native executable |
 | `mission-status-api-<ver>-linux-arm64` | GraalVM native executable |
 | `mission-status-api-<ver>-windows-x64.exe` | GraalVM native executable |
-| `mission-status-api-<ver>.jar` | Spring Boot executable jar, the JVM fallback |
+| `mission-status-api-<ver>.jar` | Spring Boot executable jar, the JVM fallback; `META-INF/LICENSE` and `META-INF/NOTICE` |
 | `command-cli-<ver>-linux-x64` | the write service: GraalVM native executable |
 | `command-cli-<ver>-linux-arm64` | the write service: GraalVM native executable |
 | `command-cli-<ver>-windows-x64.exe` | the write service: GraalVM native executable |
-| `command-cli-<ver>.jar` | the write service: Spring Boot executable jar, the JVM fallback on Java 25 |
-| `contract-bundles-<ver>.tar.gz` | `bundle/mission-status/openapi.yaml`, `bundle/mission-write/openapi.yaml`, `bundle/service-launch/openapi.yaml` |
-| `contract-tools-<ver>.tar.gz` | `contracts/tools/*.py`, `contracts/tools/pins.json`, `contracts/tools/enum_pins.json` |
+| `command-cli-<ver>.jar` | the write service: Spring Boot executable jar, the JVM fallback on Java 25; `META-INF/LICENSE` and `META-INF/NOTICE` |
+| `contract-bundles-<ver>.tar.gz` | `LICENSE`, `NOTICE`, `bundle/mission-status/openapi.yaml`, `bundle/mission-write/openapi.yaml`, `bundle/service-launch/openapi.yaml` |
+| `contract-tools-<ver>.tar.gz` | `LICENSE`, `NOTICE`, `contracts/tools/*.py`, `contracts/tools/pins.json`, `contracts/tools/enum_pins.json` |
 | `openkitty_events_mission_status_client-<pep440>-py3-none-any.whl` | the Python client of the read service, generated from its bundle ([Python client](./python-client.md)) |
 | `openkitty_events_mission_write_client-<pep440>-py3-none-any.whl` | the Python client of the write service, generated from its bundle |
 | `openkitty_events_service_launch_client-<pep440>-py3-none-any.whl` | the Python client of the launch contract both services serve |
@@ -211,7 +211,14 @@ fails `python-client-wheel.py verify` for the version of the bundle it ships wit
 version, METADATA and WHEEL, a self-consistent RECORD and no numbered class name. That the wheel
 was generated from that bundle rests on the release run's artifacts and attestation (#388).
 
-The two tarballs have fixed roots: `contract-bundles` starts at `bundle/`, `contract-tools` at `contracts/tools/`.
+The two tarballs have fixed roots: `contract-bundles` holds `LICENSE`, `NOTICE` and `bundle/`, `contract-tools` holds `LICENSE`,
+`NOTICE` and `contracts/tools/`.
+
+**The licence travels with every asset** (EUPL-1.2 Art. 5; the Operator's ruling "Before rc.1"). The jars carry
+`META-INF/LICENSE` and `META-INF/NOTICE`, which the assembly checks; the tarballs carry both at their root; the wheels
+carry both in their `dist-info`; every contract states `info.license` (`EUPL-1.2+`). A native is a single executable and
+cannot carry a file: the natives are distributed under the EUPL-1.2 or later, with `LICENSE` and `NOTICE` in the same
+release (the jars and both tarballs hold them).
 
 **Which natives a run builds.** A pull request builds and tests the native images on linux-x64 only; the push to
 `main` after a merge, a dispatch and every release run (the tag push and the rehearsal) build all three targets

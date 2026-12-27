@@ -19,7 +19,7 @@ related:
 ## One version: full lockstep
 
 Every contract module under `contracts/` carries exactly the release version as its `info.version`
-(`13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then `13.0.0`); there is no per-module version
+(`13.0.0-SNAPSHOT` on `main` until the first release pull request, then each release's version: `13.0.0-rc.N`, then `13.0.0`); there is no per-module version
 (Operator ruling "Full lockstep", #436). The generated Python clients carry the same version in its
 PEP 440 form, and the services that serve the contracts move with them. `breaking_check.py` and
 `release_check.py` refuse a module on another version (`VERSION_NOT_LOCKSTEP`).

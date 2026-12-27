@@ -53,7 +53,8 @@ Failure codes (exit 1), printed as ``CONTRACT-CHECK breaking_check: <CODE>: <mod
 *First release.* With no release tag the allowed state is a version on the initial line ``13.0.Z``, the first release of the
 contracts in full lockstep with the release (``13.0.0``, or a later patch), a release candidate ``13.0.Z-rc.N`` (``N`` a positive
 integer without leading zeros), or the snapshot ``13.0.Z-SNAPSHOT``, together with a heading of the same version in the module
-CHANGELOG (spec-kitty-events#436: every module carries exactly the release version, ``13.0.0-SNAPSHOT`` on ``main``). The
+CHANGELOG (spec-kitty-events#436: every module carries exactly the release version, ``13.0.0-SNAPSHOT`` on ``main`` until the first release pull
+request, then each release's version). The
 ``1.0.Z`` line the modules carried before is closed. It prints
 ``NO_BASELINE_INITIAL_VERSION`` loudly (and writes the job summary), exits 0, and is counted as ``no_baseline_initial`` in the ``counts:`` line; it is never silent.
 

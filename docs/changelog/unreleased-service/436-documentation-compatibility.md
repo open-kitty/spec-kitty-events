@@ -1,8 +1,0 @@
----
-section: Compatibility
----
-
-- **Core's refuse-versus-serve detection through parity corpora is given up** (#436, [#376](https://github.com/open-kitty/spec-kitty-events/issues/376)). With the Python package and the parity jobs retired, nothing detects any longer, automatically, that Core's Python and the read service disagree on whether the same bytes are refused or served, nor that they report the same line. The read service's own failure table (`service/README.md`) defines what it does on input it cannot read; the fold's tests and the golden ledgers served over HTTP (`LedgerGoldenTest`) verify it.
-- **Do not publish event ledgers** (#436, FR-062). The services record and serve what a writer sends, host values included, with no redaction, and the authority sources rows name are identifiable. Treat the storage directory, and what the read service serves from it, as private to the machine and the people who run it.
-- **Missions in flight: finish them before upgrading; Core does not seed** (#436, FR-061; ADR-0010 D-6, amended on 26 December 2026). Events builds no migration machinery. A consumer that must carry a pre-13 Mission across logs it again through the generated write client (its first move from `from_step: null`, one transition per work package from `from_lane: null`); that is consumer guidance only, and nothing automates it ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)).
-- **A retry with an `Idempotency-Key` appends once; a retry without one appends again** (#436, FR-037). Send one key per logical write, and retry with that key and the same rows.

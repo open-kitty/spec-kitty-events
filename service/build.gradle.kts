@@ -140,6 +140,11 @@ springBoot {
 
 tasks.bootJar {
     archiveFileName.set("mission-status-api.jar")
+    // The licence travels with every distributed copy (EUPL-1.2 Art. 5; Operator ruling "Before rc.1").
+    into("META-INF") {
+        from(rootProject.file("LICENSE"))
+        from(rootProject.file("NOTICE"))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

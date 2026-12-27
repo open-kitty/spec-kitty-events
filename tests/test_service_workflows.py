@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -576,6 +577,8 @@ def _fake_tree(base: Path, ver: str) -> tuple[Path, Path, Path]:
     (tools / "fixtures").mkdir()
     (tools / "fixtures" / "not-shipped.json").write_text("{}\n")
     (repo / "service").mkdir()
+    (repo / "LICENSE").write_text("EUPL-1.2\n")
+    (repo / "NOTICE").write_text("notice\n")
     bundle_out = base / "bundle-out"
     for module in MODULES:
         (bundle_out / "bundle" / module).mkdir(parents=True)
@@ -593,8 +596,19 @@ def _fake_tree(base: Path, ver: str) -> tuple[Path, Path, Path]:
             (natives / f"{deployable}-{ver}-{target}{exe}").write_bytes(
                 f"{deployable} {target}".encode()
             )
-        (natives / f"{deployable}-{ver}.jar").write_bytes(f"{deployable} jar".encode())
+        _fake_jar(natives / f"{deployable}-{ver}.jar", deployable)
     return repo, bundle_out, natives
+
+
+def _fake_jar(
+    path: Path, deployable: str, entries: tuple[str, ...] = ("META-INF/LICENSE", "META-INF/NOTICE")
+) -> None:
+    with zipfile.ZipFile(path, "w") as jar:
+        jar.writestr(
+            zipfile.ZipInfo("META-INF/MANIFEST.MF", (1980, 1, 1, 0, 0, 0)), f"{deployable}\n"
+        )
+        for entry in entries:
+            jar.writestr(zipfile.ZipInfo(entry, (1980, 1, 1, 0, 0, 0)), "text\n")
 
 
 def _run(repo: Path, bundle_out: Path, natives: Path, tag: str, out: Path) -> dict[str, str]:
@@ -631,6 +645,25 @@ def test_script_builds_exactly_the_contract_set_deterministically(tmp_path: Path
     ).stdout.split()
     assert "contracts/tools/fixtures/not-shipped.json" not in tools
     assert "contracts/tools/pins.json" in tools
+    # The licence travels with every asset (EUPL-1.2 Art. 5; the Operator's ruling "Before rc.1").
+    bundles = subprocess.run(
+        ["tar", "-tzf", str(tmp_path / "out1" / f"contract-bundles-{ver}.tar.gz")],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    for listing in (tools, bundles):
+        assert {"LICENSE", "NOTICE"} <= set(listing), listing
+
+
+@needs_tools
+@pytest.mark.parametrize("missing", ["META-INF/LICENSE", "META-INF/NOTICE"])
+def test_script_refuses_a_jar_without_the_licence(tmp_path: Path, missing: str) -> None:
+    repo, bundle_out, natives = _fake_tree(tmp_path, "1.0.0")
+    kept = tuple(e for e in ("META-INF/LICENSE", "META-INF/NOTICE") if e != missing)
+    _fake_jar(natives / "command-cli-1.0.0.jar", "command-cli", kept)
+    done = _run_refused(repo, bundle_out, natives, tmp_path / "out")
+    assert f"command-cli-1.0.0.jar has no {missing}" in done.stderr
 
 
 @needs_tools

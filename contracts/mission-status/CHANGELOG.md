@@ -3,7 +3,12 @@
 All notable changes to the `mission-status` contract are recorded here, newest first. The
 module version is the `info.version` of `openapi.yaml`.
 
-## 13.0.0-SNAPSHOT
+## 13.0.0-rc.1
+
+### The contract states its licence
+
+`info.license` is `EUPL-1.2-or-later` (SPDX `EUPL-1.2+`), so the bundle in the release names the licence it is
+distributed under (EUPL-1.2 Art. 5; the Operator's ruling "Before rc.1").
 
 ### `getMission` names its 404 body and declares its 500; descriptions (#436, landing review)
 
