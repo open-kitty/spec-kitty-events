@@ -19,7 +19,9 @@
 # another request is refused, and the claim is released with null members (#436); typed Mission-level rows are written
 # through the Mission route under a key, retried byte for byte, refused under a reused key and appended unkeyed (#436); against the
 # read service, which was running all along, the Mission is listed and read by its id alone, the row the write service
-# wrote is read back from the work package's history, the Mission's position and history are read from its own ledger,
+# wrote is read back from the work package's history (each stored line with its seq, round-tripping through the generated
+# items, paged by the full-position cursor; #436 WP04), the read contract's open enums keep an unknown value and its closed
+# forms refuse an unknown member, the Mission's position and history are read from its own ledger,
 # whose stored rows round-trip through the generated StoredMissionRow, a call without the read service's token is
 # refused, and the service is stopped.
 # Exit 0 when every probe answers as expected; 1 when one does not; 2 when the check could not run.
