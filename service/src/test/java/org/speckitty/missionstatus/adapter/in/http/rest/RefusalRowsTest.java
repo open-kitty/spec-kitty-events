@@ -210,6 +210,32 @@ class RefusalRowsTest {
     assertThat(built.diagnostics()).isNotEmpty().allMatch(d -> d.code() == DiagnosticCode.MISSION_DIR_UNREADABLE && d.mid8().equals(ALPHA_MID8));
   }
 
+  /**
+   * L11 at the listing itself (#384, Q-19): a Mission folder the service cannot search (mode {@code 000}, or read without execute) fails the
+   * stat by which the listing finds the folder's ledgers, with {@code EACCES}. The folder is still listed as a Mission whose ledgers are
+   * {@code unreadable}, the readable Mission beside it is served, and the body is the same golden as a folder that cannot be resolved. The
+   * diagnostics name the ledgers that could not be read, of that folder only.
+   */
+  @Test
+  void l11AMissionFolderThatCannotBeSearchedIsListedAsUnreadableAndTheOtherIsServed() throws IOException {
+    FilesystemFixtureFactory.Built built = recorded(pairSpec(RouteSupport.moves(1, 1)));
+    built.handles().allowlistRecorder().failWhen(a -> (a.pathClass() == PathClass.LEDGER || a.pathClass() == PathClass.MISSION_LEDGER)
+        && a.mode() == OpenMode.STAT && a.path().contains(Rows.ALPHA_ID), () -> new AccessDeniedException("injected"));
+    JsonNode golden = RouteSupport.JSON.readTree(new String(
+        java.util.Objects.requireNonNull(RefusalRowsTest.class.getResourceAsStream("/listing-goldens/one-unreadable-mission.json"), "the golden").readAllBytes(),
+        java.nio.charset.StandardCharsets.UTF_8));
+    try (HttpHarness server = HttpHarness.start(built)) {
+      HttpHarness.Response whole = server.get("/api/v1/missions");
+      assertThat(whole.status()).as(new String(whole.body(), java.nio.charset.StandardCharsets.UTF_8)).isEqualTo(200);
+      assertThat(CONTRACT.validateMissions(new String(whole.body(), java.nio.charset.StandardCharsets.UTF_8))).isEmpty();
+      assertThat(RouteSupport.tree(whole)).isEqualTo(golden);
+      HttpHarness.Response first = server.get("/api/v1/missions?pageSize=1");
+      assertThat(first.status()).isEqualTo(200);
+      assertThat(RouteSupport.tree(first).get("items").get(0)).isEqualTo(golden.get("items").get(0));
+    }
+    assertThat(built.diagnostics()).isNotEmpty().allMatch(d -> d.code() == DiagnosticCode.LEDGER_UNREADABLE && d.mid8().equals(ALPHA_MID8));
+  }
+
   @Test
   void anUnexpectedExceptionIsAGeneric500ProblemWithoutDetail() {
     FilesystemFixtureFactory.Built base = recorded(pairSpec(RouteSupport.moves(1, 1)));
