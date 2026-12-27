@@ -19,8 +19,8 @@ import org.speckitty.missionstatus.domain.model.CodePoints;
  * entry is not a Mission and nothing says so. No {@code meta.json} is read and no {@code kitty-specs/} is listed.
  *
  * <p>Faults: an unlistable storage directory is {@code DIR_UNREADABLE} (the whole read is refused); an absent one lists nothing; a Mission
- * folder that is gone by the time it is read is {@code VANISHED}; one that is a link or leaves the storage directory is
- * {@code PATH_REFUSED}.
+ * folder that cannot be searched is listed, so that its read reports it unreadable (#384); one that is gone by the time it is read is
+ * {@code VANISHED}; one that is a link or leaves the storage directory is {@code PATH_REFUSED}.
  */
 public final class Listing {
 
@@ -48,14 +48,26 @@ public final class Listing {
     }
     List<String> missions = new ArrayList<>();
     for (String entry : entries) {
-      // a Mission is a folder that holds either of its ledgers: a Mission without work packages has only its own (#402)
-      if (LedgerLayout.isMissionId(entry) && (files.statNoFollow(LedgerLayout.statusLedger(storage, entry)).isPresent()
-          || files.statNoFollow(LedgerLayout.missionLedger(storage, entry)).isPresent())) {
+      if (LedgerLayout.isMissionId(entry) && holdsALedger(storage, entry)) {
         missions.add(entry);
       }
     }
     missions.sort(CodePoints::compare);
     return missions;
+  }
+
+  /**
+   * Whether the folder named by a Mission id holds either of its ledgers: a Mission without work packages has only its own (#402). A folder
+   * the service cannot search (the stat of a ledger fails with anything but "nothing there", {@code EACCES} for one) counts as a Mission: it
+   * is listed, the read of it then fails, and the listing reports it unreadable and serves the others (#384, Q-19).
+   */
+  private boolean holdsALedger(Path storage, String entry) {
+    try {
+      return files.statNoFollow(LedgerLayout.statusLedger(storage, entry)).isPresent()
+          || files.statNoFollow(LedgerLayout.missionLedger(storage, entry)).isPresent();
+    } catch (SourceFault unsearchable) {
+      return true;
+    }
   }
 
   /**

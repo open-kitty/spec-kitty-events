@@ -6,9 +6,9 @@ get:
     (spec-kitty-events#418), each the MissionOverview of GET /missions/{missionId} with workPackages null
     (that route serves them). A Mission whose work-package ledger holds a line the one fold cannot read is
     listed with ledger unparseable and every member read from it null; one whose ledger cannot be read,
-    with ledger unreadable. A Mission folder that cannot be read is listed with ledger and missionLedger
-    unreadable and a mission_dir_unreadable diagnostic, and the other Missions are served
-    (spec-kitty-events#384); only a storage directory that cannot be listed answers 500
+    with ledger unreadable. A Mission folder that cannot be read or searched is listed with ledger and
+    missionLedger unreadable (a mission_dir_unreadable or ledger_unreadable diagnostic names it), and the
+    other Missions are served (spec-kitty-events#384); only a storage directory that cannot be listed answers 500
     mission_dir_unreadable. A Mission with a row of another Mission in either ledger is left out with a
     mission_id_mismatch diagnostic. The order is missionId descending. Paging uses the shared opaque page
     cursor: pass the nextPageCursor of one response as pageCursor, and stop when hasNextPage is false. A

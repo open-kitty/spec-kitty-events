@@ -8,7 +8,8 @@ module version is the `info.version` of `openapi.yaml`.
 ### A Mission folder that cannot be read is listed as unreadable (#384, #436 WP07, Q-19)
 
 `GET /missions` no longer refuses the whole listing with `500 mission_dir_unreadable` when one Mission folder
-cannot be read: that Mission is listed with `ledger` and `missionLedger` `unreadable` and every member read from
+cannot be read, or cannot be searched (mode `000`, or read without execute, so that even the stat by which the
+listing finds its ledgers fails): that Mission is listed with `ledger` and `missionLedger` `unreadable` and every member read from
 its ledgers null, and the other Missions are served. Only a storage directory that cannot be listed still answers
 `500 mission_dir_unreadable`. No value or member is added: `LedgerState` and `MissionLedgerState` describe the
 case under `unreadable`.
