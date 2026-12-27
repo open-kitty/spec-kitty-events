@@ -148,10 +148,13 @@
     },
     {
      "name": "position-conflict"
+    },
+    {
+     "name": "step-additions"
     }
    ],
    "parity": "golden",
-   "property": "position: FR-022: the Mission position is the last move of the Mission ledger in event_id order; Mission history serves its stored lines alone, with seq, in record order; position-conflict: T076 on the Mission ledger: two moves sharing an event_id that disagree fold neither, are reported, and mark the position (missionPositionConflicts)",
+   "property": "position: FR-022: the Mission position is the last move of the Mission ledger in event_id order; Mission history serves its stored lines alone, with seq, in record order; position-conflict: T076 on the Mission ledger: two moves sharing an event_id that disagree fold neither, are reported, and mark the position (missionPositionConflicts); step-additions: the 13.0.0 additions (#261 agent and model, #429 authority, #393 guard_outcomes) are served in Mission history as written and move nothing: the position is the last move's, read from from_step, step_id and event alone",
    "tag": "mission"
   },
   {
