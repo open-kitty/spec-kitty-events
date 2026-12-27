@@ -145,7 +145,7 @@ rules:
               - type: integer
               - type: "null"
 
-  # response object schemas are closed (D-2). Judged where a schema stands on its own: the response schema, a property,
+  # response object schemas are closed (D-2), except an object declared open (x-open, #436). Judged where a schema stands on its own: the response schema, a property,
   # an array item, a oneOf or anyOf member. An allOf branch is a part of its composite, which must be closed itself or
   # compose a closed branch.
   response-schema-closed:
@@ -162,10 +162,14 @@ rules:
       functionOptions:
         forceValidationOnCurrentNode: true
         schema:
+          # a declared open object (x-open, additionalProperties true: a writer's vocabulary served as sent) is open by design
           if:
-            anyOf:
-              - required: [properties]
-              - required: [allOf]
+            allOf:
+              - anyOf:
+                  - required: [properties]
+                  - required: [allOf]
+              - not:
+                  required: [x-open]
           then:
             anyOf:
               - required: [additionalProperties]
