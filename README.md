@@ -2,91 +2,56 @@
 
 # spec-kitty-events
 
-> [!WARNING]
-> **The unreleased package no longer describes the services' wire** (#436, FR-060). From Events 13.0.0 the
-> OpenAPI contracts under [`contracts/`](contracts/) are the single source of truth: the services read and write
-> JCS ledger lines of the stored rows those contracts define, ordered by `event_id`, and the Python models,
-> schemas and fixtures of this package describe the earlier flat rows. Generate a client from the contracts, or
-> install the generated clients a service release ships. The package itself retires in 13.0.0
-> ([ADR-0011](docs/adr/0011-events-becomes-java-only.md)); this notice goes with it.
+The **Events domain** of Spec Kitty: the services that record and serve what happened to a Mission and its work
+packages, the **OpenAPI contracts** they implement, and the **Python clients** generated from those contracts. This
+repository is the event surface of the [Build Kitty](https://github.com/open-kitty/spec-kitty) product line.
 
-**Package Version**: `13.0.0` | **Envelope Schema Version**: `3.0.0` | **Python**: `>=3.10`
-
-The **event contracts** of Spec Kitty: the canonical vocabulary the Spec Kitty CLI and
-runtime emit as a Mission moves through its lifecycle — **and the home of the events-domain
-services** that read and write those events. This repository is the
-event-contract surface of the [Build Kitty](https://github.com/open-kitty/spec-kitty)
-product line — the free CLI and its extension surface.
-
-`spec-kitty-events` owns the CloudEvents-shaped **envelope**, the **payload schemas** for
-every event family, the pure **reducers** that fold an event stream into state, the packaged
-**conformance fixtures**, and the **compatibility policy**. It is a small, dependency-light
-Python package with no runtime dependency on the CLI, so any system — a dashboard, an
-analytics job, the Events read service — can validate, order and reduce
-Spec Kitty events **orthogonally**, without coupling to the CLI's internals.
+From Events 13.0.0 the OpenAPI contracts under [`contracts/`](contracts/README.md) are the single source of truth
+([ADR-0011](docs/adr/0011-events-becomes-java-only.md)). The services store each row as one JCS ledger line of the
+stored form those contracts define, ordered by the `event_id` they mint, and serve the rows as stored and the factual
+projections folded from them. The Python Events domain package that earlier releases shipped (Pydantic models,
+generated schemas, conformance fixtures, reducers and an upcaster) is retired, and so are the Java binding and the
+upcasters; [`COMPATIBILITY.md`](COMPATIBILITY.md) lists each break and its reason.
 
 ```mermaid
 flowchart LR
-  cli["spec-kitty CLI / runtime<br/>(producer)"]
-  subgraph repo["This repository — two release lines"]
-    pkg["Contract package<br/>(GitHub releases v*)"]
-    contracts["contracts/<br/>OpenAPI bundles"]
+  core["Spec Kitty Core<br/>(writer and reader)"]
+  subgraph repo["This repository"]
+    contracts["contracts/<br/>OpenAPI modules"]
+    clients["generated Python clients"]
     read["mission-status-api<br/>read service"]
     write["command-cli<br/>write service"]
   end
-  log[("status.events.jsonl<br/>per-mission event log")]
-  dash["dashboards / analytics"]
+  ledgers[("Mission ledgers<br/>in the services' storage")]
 
-  cli -->|emits per the contract| log
+  contracts --> clients
   contracts --> read
   contracts --> write
-  write -->|appends — fail-closed<br/>until the write core lands| log
-  log -->|read| read
-  read -->|status over loopback HTTP| cli
-  pkg --> dash
+  core -->|writes through a client| write
+  write -->|appends JCS lines| ledgers
+  ledgers -->|read| read
+  read -->|state and history through a client| core
 ```
 
-## What this package gives you
+## What this repository gives you
 
-- **One envelope.** `Event` is the single top-level envelope every family rides in: a
-  stable set of context fields (identity, ordering clock, project, schema version) carrying
-  an opaque, per-family `payload`.
-- **Event families.** Typed Pydantic payload models and event-type constants for mission
-  lifecycle, work-package status, review and audit, runtime observation, and semantics and
-  analytics. See [Event families](docs/events/README.md).
-- **Deterministic reducers.** Pure functions that fold an ordered event stream into a frozen
-  state snapshot (work-package lanes, the mission run's record, the mission dossier, …).
-- **Conformance fixtures.** Valid/invalid payloads, replay streams and golden reducer
-  outputs, shipped in the package so every consumer validates against one corpus.
-
-## Documentation
-
-The documentation site follows the [doc-kitty](https://github.com/open-kitty/doc-kitty)
-convention and is published from `main` to
-<https://open-kitty.github.io/spec-kitty-events/>. Start at
-[`docs/README.md`](docs/README.md):
-
-- [Context](docs/context/README.md) — what the package is and how it is produced and consumed.
-- [Event families](docs/events/README.md) — the families grouped by concern.
-- [API & Contracts](docs/api/README.md) — the envelope, the Python package, the lane
-  vocabulary and the versioning policy.
-- [Service APIs](docs/api/services.md) — the read and write services and their `service-v*`
-  release line.
-- [Architecture](docs/architecture/README.md) — the envelope design, ordering and
-  reduction, the journal-versus-volatile durability split, and the services.
-- [Glossary](docs/glossary/README.md) · [Decision Records](docs/adr/README.md) ·
-  [Guides](docs/guides/README.md) · [Changelog](docs/changelog/README.md)
-
-The durable, governing contracts live in [`contracts/`](contracts/README.md);
-[`COMPATIBILITY.md`](COMPATIBILITY.md) is the public compatibility policy and the
-authoritative version-and-compatibility reference.
+- **The contracts.** Three OpenAPI modules, `mission-write` (the write routes and every row form, request and
+  stored), `mission-status` (the read routes, the history and the projections) and `service-launch` (the launcher
+  contract both services run under), each released at one lockstep version
+  ([versioning policy](contracts/versioning-and-compatibility.md)).
+- **The services.** The write service records rows and refuses a malformed one; the read service serves what the
+  ledgers record. Both are Java 25, ship as native binaries and a JVM jar, and listen on loopback only.
+- **The generated clients.** Each service release carries one Python client wheel per contract module, generated
+  from its bundle ([Python client of the services](docs/guides/python-client.md)).
+- **The CloudEvents convention.** [`contracts/cloudevents/`](contracts/cloudevents/) holds the CloudEvents 1.0
+  envelope of a stored row and the type registry of the 36 stored row forms
+  ([ADR-0001](docs/adr/0001-cloudevents-envelope.md), amended). No route speaks CloudEvents.
 
 ## Services
 
 Two **events-domain services** (Java, under [`service/`](service/README.md)) live here and
-ship on their own `service-v*` release line, versioned and released apart from the package
-([ADR 0003](docs/adr/0003-gradle-build-and-service-release-line.md),
-[ADR 0004](docs/adr/0004-dual-artifact-line.md)). Both are loopback-only: they bind
+ship on the `service-v*` release line
+([ADR 0003](docs/adr/0003-gradle-build-and-service-release-line.md)). Both are loopback-only: they bind
 `127.0.0.1` and answer to no other address.
 
 - **Read: `mission-status-api`** — a read-only HTTP service that reads the Mission ledgers in
@@ -111,10 +76,8 @@ ship on their own `service-v*` release line, versioned and released apart from t
 
 - **Write: `command-cli`** — the canonical event writer the CLI's launcher starts, checks
   ready and drives per git common dir; it publishes its port and bearer token in
-  `endpoint.json` for the launcher alone. Until the write core lands
-  ([#160](https://github.com/open-kitty/spec-kitty-events/issues/160),
-  [#161](https://github.com/open-kitty/spec-kitty-events/issues/161)) every write **refuses
-  fail-closed**. From a checkout, after building the jar the same way
+  `endpoint.json` for the launcher alone. It validates each request against `mission-write`
+  and appends the rows to the Mission's ledgers. From a checkout, after building the jar the same way
   (`./gradlew :command-cli:bootJar`):
 
   ```bash
@@ -126,121 +89,46 @@ ship on their own `service-v*` release line, versioned and released apart from t
 
 ## Contracts and API reference
 
-The normative contracts for both services live under `contracts/`
-([`contracts/mission-status`](contracts/mission-status),
-[`contracts/mission-write`](contracts/mission-write)); `contracts/tools/bundle.py` resolves
-each module to a single self-contained OpenAPI file, and the docs site renders them with the
-raw bundle and its sha256 alongside:
+The normative contracts live under `contracts/` ([`contracts/README.md`](contracts/README.md));
+`contracts/tools/bundle.py` resolves each module to a single self-contained OpenAPI file, and the docs site renders
+them with the raw bundle and its sha256 alongside:
 
-- [mission-status API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/mission-status/) — the read contract, which is wider than the routes the service serves today ([which routes](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/#routes)).
-- [mission-write API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/mission-write/) — the write service's endpoints.
+- [mission-status API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/mission-status/) — the read contract.
+- [mission-write API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/mission-write/) — the write contract.
 - [Service APIs](https://open-kitty.github.io/spec-kitty-events/api/services/) — the hub for both.
-- [Event envelope schema](https://open-kitty.github.io/spec-kitty-events/api/envelope/event-envelope/) — the normative envelope the Python payloads ride in.
+- [The envelope](https://open-kitty.github.io/spec-kitty-events/api/envelope/) — the CloudEvents convention and its schema.
 
 ## Installation
 
-Pin a **released version** (a `v<version>` tag), not a mainline commit — a package version
-is frozen only when it is tagged, so `main` may still move an unreleased version
-([versioning policy](contracts/versioning-and-compatibility.md)).
+Consumers install what a `service-v*` release ships, pinned by tag and sha256: the services (a native binary per
+platform, or the JVM jar on Java 25) and the generated Python client wheels. See
+[service protocol and releases](docs/guides/service-protocol-and-releases.md) for the assets and
+[Running the Mission Status Read API](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/)
+for running a service. No Python Events domain package is published from 13.0.0; earlier releases of it stay where
+they were published.
 
-From a GitHub release. Pin an explicit version: replace `<version>` below with a released
-version from the [Releases](https://github.com/open-kitty/spec-kitty-events/releases) page
-(`main` can declare a version that is not released yet), and see
-[`COMPATIBILITY.md`](COMPATIBILITY.md) for what a major bump means. The package is no longer
-published to PyPI (#339); each `v<version>` release carries the wheel and sdist, a `SHA256SUMS`
-and build provenance:
+## Documentation
 
-```bash
-pip install "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v<version>/spec_kitty_events-<version>-py3-none-any.whl"
-# with conformance-validation support:
-pip install "spec-kitty-events[conformance] @ https://github.com/open-kitty/spec-kitty-events/releases/download/v<version>/spec_kitty_events-<version>-py3-none-any.whl"
-```
-
-The same release files are also served from the open-kitty package index. Its dependencies
-(pydantic and the like) still come from PyPI, so add the index rather than replace PyPI, and keep
-the exact pin: PyPI still holds the earlier releases under the same name.
-
-```bash
-pip install --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ "spec-kitty-events==<version>"
-```
-
-With [uv](https://docs.astral.sh/uv/), install the exact versions pinned by the committed
-`uv.lock` — what CI and `make test-fast` / `make test-full` resolve against:
-
-```bash
-uv sync --locked --extra dev --extra conformance
-```
-
-## Quick start
-
-### Emit a canonical envelope
-
-```python
-import uuid
-from datetime import datetime, timezone
-
-from spec_kitty_events import Event
-
-event = Event(
-    event_id="01ARZ3NDEKTSV4RRFFQ69G5FAV",
-    event_type="WPStatusChanged",
-    aggregate_id="mission/WP01",
-    payload={
-        "mission_slug": "mission-001",
-        "wp_id": "WP01",
-        "from_lane": "planned",
-        "to_lane": "claimed",
-        "actor": "ci-bot",
-        "execution_mode": "worktree",
-    },
-    timestamp=datetime.now(timezone.utc),
-    build_id="build-2026-04-05",
-    node_id="runner-01",
-    lamport_clock=1,
-    project_uuid=uuid.uuid4(),
-    correlation_id="01ARZ3NDEKTSV4RRFFQ69G5FAV",
-    schema_version="3.0.0",
-)
-```
-
-### Validate a payload against the canonical contract
-
-```python
-from spec_kitty_events.conformance import validate_event
-
-result = validate_event(event.payload, "WPStatusChanged")
-assert result.valid
-```
-
-More, including reducing a stream into state, is in
-[API & Contracts](docs/api/README.md).
-
-## Versioning: two release lines
-
-The repository releases on **two independent lines**:
-
-- The **package line** — `v*` tags, published as GitHub releases — carries the Python contract package (current
-  version at the top of this file). Two version numbers move independently on it: the
-  **package version** (contract behaviour) and the on-wire envelope `schema_version`
-  (`3.0.0`, held stable across package majors).
-- The **service line** — `service-v*` tags, current release `service-v0.1.0-rc.2` — ships
-  the events-domain services as attested native binaries and JVM jars with the contract
-  bundles attached. See
-  [service protocol and releases](docs/guides/service-protocol-and-releases.md).
-
-A change is major if it flips the accept/reject boundary for any producer or consumer. The
-rules and the required artifacts on a bump are in
-[`contracts/versioning-and-compatibility.md`](contracts/versioning-and-compatibility.md).
+The documentation site follows the [doc-kitty](https://github.com/open-kitty/doc-kitty)
+convention and is published from `main` to
+<https://open-kitty.github.io/spec-kitty-events/>. Start at
+[`docs/README.md`](docs/README.md): [Context](docs/context/README.md),
+[API & Contracts](docs/api/README.md), [Service APIs](docs/api/services.md),
+[Architecture](docs/architecture/README.md), [Glossary](docs/glossary/README.md),
+[Decision Records](docs/adr/README.md), [Guides](docs/guides/README.md) and
+[Changelog](docs/changelog/README.md).
 
 ## Development
 
+The Python in this repository is development tooling: the contract tools under `contracts/tools/`, the docs,
+changelog and release scripts under `scripts/`, and their tests.
+
 ```bash
-make test-fast     # implementer blast-radius baseline
-make test-full     # whole suite with coverage (ci.yml's `suite` runs it)
-uv run pytest --pyargs spec_kitty_events.conformance   # packaged conformance gate — every PR
+make test-fast     # the tooling tests (implementer blast-radius baseline)
+make test-full     # everything ci.yml's `suite` runs: tooling tests on 3.10 and the default Python, lint, Gradle
 ruff check . && ruff format --check .                  # lint
-make test-java     # the Java binding check alone (JDK 25, provisioned if absent)
-make test-gradle   # the whole Gradle build — ./gradlew verifyAll over the binding, the services and the contracts
+make test-gradle   # the whole Gradle build: ./gradlew verifyAll over the services, the contracts and the @jvm scenarios
+./gradlew scenarios                                    # the @jvm BDD scenarios alone (what `acceptance` runs)
 ```
 
 The Gradle build is `./gradlew verifyAll` (run through [`scripts/verify_all.sh`](scripts/verify_all.sh),
