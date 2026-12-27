@@ -5,6 +5,17 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### No accepted write stores a line its reader refuses (#436, landing review M1)
+
+**Breaking.** `REQUEST_MALFORMED` (400) now also refuses a write one of whose rows would be stored as a ledger line
+that the ledger's own reader does not read, and appends nothing. The service reads every line it would append back
+by the rule both services read the ledger by before it judges or appends anything. The case it closes: a stored row
+carries the row one level deeper than a standalone annotation or operational-fact body does, and a transition
+unit's annotation delta moves from the body's top into the stored row, so a body nested to the reader's limit of
+500 levels (in an open member such as an annotation's `review`) was acknowledged (201) and left a line that made
+every later read and write of its ledger answer 409. A batch unit and a Mission-level row are stored shallower
+than they are sent and are not affected. No body of a depth below the limit is refused.
+
 ### A keyed retry is recognised before the ledger checks; descriptions (#436 review)
 
 **Clarified.** The `Idempotency-Key` parameter and the work-package transition and mission-rows routes now state what

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.UnaryOperator;
 import org.speckitty.commandcli.application.diagnostics.FailureRecord;
 import org.speckitty.commandcli.application.write.port.MissionRef;
 import org.speckitty.commandcli.application.write.port.RowCodec;
@@ -19,6 +20,8 @@ import org.speckitty.commandcli.domain.authority.LedgerIdentity;
 import org.speckitty.commandcli.domain.authority.Refusal;
 import org.speckitty.commandcli.domain.authority.UnitInput;
 import org.speckitty.missionstatus.domain.fold.LedgerFold;
+import org.speckitty.missionstatus.domain.fold.LineDecoder;
+import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.commandcli.domain.service.RefusalCode;
 import org.speckitty.commandcli.domain.service.RefusalReason;
 
@@ -42,6 +45,15 @@ public final class WriteService {
   static final String MISSION_LEDGER_UNPARSEABLE_DETAIL = "The Mission's ledger holds a line that is no stored Mission-level row, so its"
       + " position cannot be read; nothing was written. A line so damaged is corrected by hand (the status-log repair, with ledger mission,"
       + " completes or quarantines only an unterminated last line).";
+
+  /**
+   * The refusal detail of a request one of whose rows would be stored as a line its ledger's reader refuses (the landing review's M1): a
+   * stored row nests the row one level deeper than most bodies carry it, so a body at the reader's nesting limit (500 levels) can make a
+   * line past it. Fixed text, naming no value of the request.
+   */
+  static final String UNREADABLE_LINE_DETAIL = "A row of this request would be stored as a ledger line that the ledger's reader does not read"
+      + " (for one, nested deeper than 500 levels: a stored row carries the row one level deeper than the request body does); nothing was"
+      + " written.";
 
   private final StatusLog statusLog;
   private final RowCodec codec;
@@ -178,6 +190,8 @@ public final class WriteService {
     LedgerAppend.Plan plan = append.plan(request, log, codec);
     if (plan instanceof LedgerAppend.KeyReused) return refused(RefusalCode.IDEMPOTENCY_KEY_REUSED, KEY_REUSED_DETAIL, null);
     List<LedgerAppend.Unit> units = ((LedgerAppend.Append) plan).units();
+    WriteOutcome unreadable = unreadableLine(request, units, LineDecoder::workPackage);
+    if (unreadable != null) return unreadable;
     List<LedgerAppend.Unit> judged = units.stream().filter(LedgerAppend.Unit::whollyNew).toList();
     Judgement judgement = authority.judge(FoldView.of(read.ledger()), judged.stream().map(WriteService::input).toList(),
         request.kind() == WriteRequest.Kind.BATCH);
@@ -207,6 +221,8 @@ public final class WriteService {
     if (plan instanceof LedgerAppend.KeyReused) return refused(RefusalCode.IDEMPOTENCY_KEY_REUSED, MISSION_KEY_REUSED_DETAIL, null);
     LedgerAppend.Unit unit = ((LedgerAppend.Append) plan).units().getFirst();
     if (unit.encodedRows().isEmpty()) return acknowledged(request, List.of(unit));
+    WriteOutcome unreadable = unreadableLine(request, List.of(unit), LineDecoder::mission);
+    if (unreadable != null) return unreadable;
     List<Map<String, Object>> rows = unit.rows().subList(unit.rows().size() - unit.encodedRows().size(), unit.rows().size());
     Judgement judgement = authority.judgeMission(read.ledger(), rows, unit.whollyNew() ? request.expectedPreviousEventId() : null);
     if (judgement instanceof Judgement.Refused refused) {
@@ -216,6 +232,25 @@ public final class WriteService {
     }
     appendNewUnits(appendAndSync, List.of(unit));
     return acknowledged(request, List.of(unit));
+  }
+
+  /**
+   * The one rule that no accepted write stores a line its reader refuses (the landing review's M1): every line this write would append is
+   * read back by the codec and the ledger's own line rule ({@code rule}, F0), the rule the read service and every later write read it by,
+   * and a line that does not read back as a stored row refuses the whole request, 400 {@code REQUEST_MALFORMED}, before anything is judged
+   * or appended. It covers the nesting depth and any other difference between what the request reader accepts and what the line reader reads.
+   */
+  private WriteOutcome unreadableLine(WriteRequest request, List<LedgerAppend.Unit> units, UnaryOperator<StoredLine> rule) {
+    for (LedgerAppend.Unit unit : units) {
+      for (byte[] line : unit.encodedRows()) {
+        List<RowCodec.Line> read = codec.decode(line).lines();
+        if (read.size() != 1 || !(rule.apply(read.getFirst().value()) instanceof StoredLine.Stored)) {
+          return refused(RefusalCode.REQUEST_MALFORMED, UNREADABLE_LINE_DETAIL,
+              request.kind() == WriteRequest.Kind.BATCH ? unit.index() : null);
+        }
+      }
+    }
+    return null;
   }
 
   /**
