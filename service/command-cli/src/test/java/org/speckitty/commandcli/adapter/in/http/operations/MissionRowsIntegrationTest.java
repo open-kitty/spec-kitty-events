@@ -612,6 +612,34 @@ class MissionRowsIntegrationTest {
   }
 
   /**
+   * Q-23: a number in an open member whose JCS form is an integer outside ±(2^53−1) (here {@code 1e16} in an {@code actual_participants}
+   * item, which is open) is refused at the write edge with 400 and appends nothing. Accepted, it would be stored as {@code
+   * 10000000000000000}, which the ledger reader refuses, and every later read and write of the Mission would answer 409. The next write
+   * still lands; {@code 1e21}, which JCS writes as {@code 1e+21}, is accepted and stays readable.
+   */
+  @Test
+  void aNumberTheLedgerCouldNotReadBackIsRefusedAtTheEdge() throws Exception {
+    try (WriteRig rig = WriteRig.start()) {
+      rig.replaceMission(WriteRig.MISSION, null);
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.created())), 1);
+      byte[] before = Files.readAllBytes(rig.missionLedger());
+      String resolved = MissionRows.row("DecisionPointResolved");
+      assertThat(resolved).contains("\"participant_id\":\"claude\"");
+
+      JsonNode refused = assertRefusal(rig.post("mission-rows",
+          MissionRows.body(resolved.replace("\"participant_id\":\"claude\"", "\"participant_id\":\"claude\",\"weight\":1e16"))), 400,
+          "REQUEST_MALFORMED", null);
+      assertThat(refused.get("detail").asString()).isEqualTo(WriteBodies.NOT_I_JSON);
+      assertThat(Files.readAllBytes(rig.missionLedger())).isEqualTo(before);
+
+      acked(rig.post("mission-rows",
+          MissionRows.body(resolved.replace("\"participant_id\":\"claude\"", "\"participant_id\":\"claude\",\"weight\":1e21"))), 1);
+      assertThat(Files.readString(rig.missionLedger())).contains("\"weight\":1e+21");
+      acked(rig.post("mission-rows", MissionRows.body(MissionRows.runStarted())), 1);
+    }
+  }
+
+  /**
    * A complete line that is no row of the Mission is no torn tail: the write is the defined refusal LEDGER_UNPARSEABLE, and the repair
    * leaves the ledger as it is and reports it unreadable, the documented path being a correction by hand.
    */

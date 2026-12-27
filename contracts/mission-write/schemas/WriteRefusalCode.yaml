@@ -15,7 +15,8 @@ description: >-
   STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED (500): the append or its sync failed and nothing was
   acknowledged, or the ledger has a torn tail, which the status-log repair quarantines. REQUEST_MALFORMED
   (400): the body is not I-JSON (a duplicate member name, a non-finite number, an unpaired surrogate, an
-  integer beyond +/-(2^53-1)), does not validate against the request's schema (a member a closed form does
+  integer beyond +/-(2^53-1), or a number that is no integer literal but whose magnitude lies above 2^53-1 and
+  below 1e21, which JCS writes as such an integer, so its stored line could not be read back), does not validate against the request's schema (a member a closed form does
   not declare included, event_id and idempotency_key in a row among them), names another Mission than the
   path, has an at the calendar does not have, or the path's missionId or the Idempotency-Key header is not of
   its form; instance names a batch unit (#/units/<index>) or a Mission-level row (#/rows/<index>).
