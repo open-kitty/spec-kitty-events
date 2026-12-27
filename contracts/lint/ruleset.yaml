@@ -60,7 +60,7 @@ rules:
                                         const: Problem
 
   # every schema property is described. A refinement (a property redeclared with const or enum, as an allOf branch or an
-  # if/then does to narrow a property described in the schema it extends) is exempt, as it is for citation_check.py. The
+  # if/then does to narrow a property described in the schema it extends) is exempt. The
   # exemption is as narrow as the refinement: the node holds nothing but the const or the enum (maxProperties 1). A complete
   # property (a type, an enum and no description) is not a refinement and fails.
   property-described:
@@ -81,7 +81,7 @@ rules:
               maxProperties: 1
 
   # x-source or x-derived on the properties of every titled schema (a resource schema); the shared vocabulary
-  # (Problem, PageInfo, PageCursor) is cross-module and exempt. citation_check.py is the exhaustive check on the resolved tree.
+  # (Problem, PageInfo, PageCursor) is cross-module and exempt.
   resource-property-cited:
     description: Every property of a resource schema carries x-source or x-derived.
     severity: error

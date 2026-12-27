@@ -34,116 +34,69 @@ major moved).
 The rule assumes that Core installs the generated clients and the services at the same version (lockstep 13.x). Core's
 `>=13,<14` pin does not by itself make an older client safe against a newer service's additions.
 
-## What requires a major package bump
+## What requires a major release
 
-A change is major if it is a behaviour change for **any** role — producer or
-consumer. Concretely:
+A change is major if it is a behaviour change for **any** role, writer or reader, of any module. Concretely:
 
-- **Widening or narrowing the canonical lane vocabulary.** See
-  [lane-vocabulary.md](./lane-vocabulary.md). Consumers on the previous major
-  fail closed on a new lane value.
-- **Changing a typed payload's required fields, or renaming a field.** Producers
-  of the previous shape become invalid.
-- **Adding to the forbidden-key set, or widening where it is enforced.**
-  Envelopes that previously passed are now rejected.
-- **Any change to an existing event contract that makes a previously-accepted
-  envelope rejected, or a previously-rejected envelope accepted.**
+- **A request form refuses what it accepted, or accepts what it refused**, in any module: a required member added or
+  removed, a member renamed, a pattern or bound narrowed, a closed enum or a closed `oneOf` (`WorkPackageRow`'s kinds,
+  `MissionRow`'s variants) changed. A new row variant is a new member of a closed form, so it is major too.
+- **A served form changes** so that a generated client of the previous release refuses or misreads it (see "Adds only
+  in a major" above).
+- **A stored form changes** (`StoredWorkPackageRow`, `StoredMissionRow`, the history items): ledgers written under the
+  previous release must still be read.
+- **The CloudEvents convention changes** (`cloudevents/envelope.schema.json`, `cloudevents/registry.json`): a type
+  removed or renamed, or an entry naming another stored form.
 
-Adding a new event type with its own payload model is **additive** and takes a
-minor bump: the new event family is a new capability, while every existing
-event contract keeps the same accept/reject boundary. `6.1.0` added
-`MissionReopened` and `FollowUpRecorded` this way. A minor version does not make
-an unknown event safe for every consumer: producers MUST capability-gate
-emission until each intended consumer can validate and process the new type.
+`breaking_check.py` classifies a module's change against its baseline and refuses a breaking change without a major
+(`BREAKING_WITHOUT_MAJOR`).
 
-## Required artifacts on a major bump
+## Required artifacts on a release
 
-The work package landing the bump MUST update all of:
+The work package that lands a breaking change MUST update:
 
-1. **The changelog** — a `docs/changelog/unreleased/<issue>-<slug>.md` fragment (the package
-   line's folder; a service change uses `docs/changelog/unreleased-service/`, ADR 0004) with
-   `section: Breaking` naming each breaking change with a one-line summary and
-   the consumer-visible consequence. The release pull request folds it into
-   `CHANGELOG.md` with `scripts/changelog.py collect` (ADR 0005); no pull request
-   edits `[Unreleased]` by hand.
-2. **`COMPATIBILITY.md`** — the `Current package version` line (see below), plus
-   a section explaining the bump's drivers and the migration each affected role
-   must perform.
-3. **`pyproject.toml`** and `__version__`.
-4. **Every committed `*.schema.json`** under `src/spec_kitty_events/schemas/`,
-   regenerated from the updated Pydantic models.
-5. **Conformance fixtures** covering the new accept/reject boundary.
+1. **The changelog**: a fragment in the folder of the line it ships on (`docs/changelog/unreleased-service/` for the
+   services and contracts; ADR 0004 as amended, ADR 0005), naming each breaking change with a one-line summary and the
+   consumer-visible consequence. The release pull request folds the fragments in with `scripts/changelog.py collect`;
+   no pull request edits `[Unreleased]` by hand.
+2. **`COMPATIBILITY.md`**: a section explaining the change and the migration each affected role must perform.
+3. **Each changed module's `CHANGELOG.md`** under the release version heading (`structure_check.py`).
+4. **Examples** covering the new accept/refuse boundary (`x-invalid-examples` for what is now refused;
+   `example_check.py`).
 
-## The `Current package version` line
+## When a version is frozen (release tags, not mainline SHAs)
 
-`COMPATIBILITY.md` carries a single machine-readable declaration:
+A version is **spent the moment it is released**, tagged, not when it first lands on `main`. An unreleased version on
+`main` is still open. Consumers pin release tags, not mainline SHAs (operator ruling of 2026-10-19).
 
-```
-**Current package version**: `X.Y.Z`
-```
+Until 13.0.0, `scripts/check_version_not_amended.py` failed a change under the Python package's `src/` made under an
+already-tagged package version. It retired with the package (#436, #180, Operator ruling Q-12 of 27 December 2026):
+with no `src/` it had nothing to guard. That a released version is not amended is `breaking_check.py`'s to guard
+against the latest release tag (#436 WP07, #151).
 
-`tests/test_compatibility_doc.py` asserts it equals
-`spec_kitty_events.__version__`. This exists because
-`COMPATIBILITY.md` spent the whole of `6.0.0` and `6.1.0` asserting in
-present tense that the current release was `5.0.0` — a documented requirement
-that nothing in CI checked. State the version in that one place and reference it
-elsewhere; do not restate it in prose.
+## What 13.0.0 retired
 
-## When a package version is frozen (release tags, not mainline SHAs)
-
-A package version is **spent the moment it is released — tagged `v<version>`** — not when
-it first lands on `main`. An unreleased version sitting on `main` is still open: a later
-change under `src/` may keep the same version until the release is cut. Once `v<version>`
-is tagged, that version is frozen, and any further `src/` change must declare a new version.
-
-Consumers pin **release tags** (external consumers) or the tag-resolved version (internal
-consumers) — they do not pin mainline SHAs. This is the operator ruling of 2026-10-19 and
-supersedes the earlier main-SHA-pin rule; any consumer still pinning a mainline SHA must move
-to release tags.
-
-`scripts/check_version_not_amended.py` enforces exactly this: a `src/` change fails the
-guard only when a `v<version>` tag already exists for the working-tree version. It walks
-`git tag --list "v*"`, so CI must fetch tags (and full history) for the check to be sound.
-
-## Local-CLI compatibility vs canonical validity
-
-Two distinct validity domains. A row acceptable in one is not necessarily
-acceptable in the other, and `COMPATIBILITY.md` is the authoritative
-explanation:
-
-- **Local-CLI compatibility** — the `spec-kitty` CLI reads historical
-  `status.events.jsonl` rows off local disk permissively, tolerating pre-cutover
-  shapes so users never lose access to their own history. Not weakened by any
-  package bump.
-- **Canonical validity** — producers are expected to emit canonical envelopes,
-  but since 13.0.0 no package API enforces the whole envelope: the strict journal
-  profile (`validate_strict_envelope`) and the hosted TeamSpace ingress that applied
-  it were retired (#421). `persistence.append_event`/`build_record` check the
-  envelope model and the payload against its registered type, refusing an unknown
-  event type, but accept a naive timestamp, unknown envelope keys and a legacy
-  `feature/` aggregate prefix. See `COMPATIBILITY.md`, 13.0.0, #421, for what each
-  retired check left behind.
-
-The documented bridge between them is the CLI canonicalizer. Raw historical rows
-are not rewritten; consumers reading locally must not assume their rows have been
-canonicalized.
+Events 13.0.0 retired the Python Events domain package of the `v*` line, its schemas, its conformance fixtures and
+the packaged conformance gate (`pytest --pyargs` over the package's conformance module), the upcasters and the Java binding
+(#436, ADR-0011). The rules this document gave for them (the package version line of `COMPATIBILITY.md` pinned to
+`__version__`, regenerated `*.schema.json` files, the canonical lane vocabulary, the forbidden-key set, the strict
+envelope profile and the "local-CLI compatibility versus canonical validity" split) went with them. A reader of a
+pre-13 ledger reads it with a 12.x release of the package; the services read 13.0.0 ledgers only.
 
 ## Forbidden patterns
 
-- Changing `src/` under an already-**released** (tagged `v<version>`) version without declaring a new version.
-- Bumping any version without a changelog entry (a `docs/changelog/unreleased/` fragment, collected into `CHANGELOG.md` at release).
-- Editing `[Unreleased]` in `CHANGELOG.md` (or `service/CHANGELOG.md`) by hand instead of adding a fragment under `docs/changelog/unreleased/` (or `docs/changelog/unreleased-service/`).
-- Updating Pydantic models without regenerating `*.schema.json`.
+- Changing a released module without a new release version (`VERSION_NOT_LOCKSTEP`, `BREAKING_WITHOUT_MAJOR`).
+- Releasing without a changelog fragment for each change.
+- Editing `[Unreleased]` in `CHANGELOG.md` (or `service/CHANGELOG.md`) by hand instead of adding a fragment under
+  `docs/changelog/unreleased/` (or `docs/changelog/unreleased-service/`).
 - Documenting a breaking change as additive.
-- Restating the current package version in prose instead of referencing the
-  single declaration.
-- Weakening the local-CLI-compatibility wording to imply it has been reduced.
+- A second, hand-copied definition of a row (NFR-006): a stored form nests its request form, and the CloudEvents
+  registry `$ref`s both.
 
 ## Validation
 
-- The existing schema-drift CI check asserts committed `*.schema.json` files
-  match what the model regenerator produces.
-- `tests/test_lane_vocabulary.py::test_canonical_lane_set_is_pinned` fails on
-  any undeclared lane change.
-- `tests/test_compatibility_doc.py` fails when `COMPATIBILITY.md`'s declared
-  version drifts from the package version.
+- `contracts/tools/breaking_check.py` and `release_check.py`: lockstep versions and breaking changes against the
+  baseline.
+- `contracts/tools/example_check.py`: every example and invalid example against its schema.
+- `contracts/tools/cloudevents_check.py`: every registry `$ref` resolves and every stored form has exactly one type.
+- `contracts/tools/structure_check.py`: each module's `CHANGELOG.md` carries the release heading.
