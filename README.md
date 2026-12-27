@@ -49,43 +49,30 @@ flowchart LR
 
 ## Services
 
-Two **events-domain services** (Java, under [`service/`](service/README.md)) live here and
-ship on the `service-v*` release line
-([ADR 0003](docs/adr/0003-gradle-build-and-service-release-line.md)). Both are loopback-only: they bind
-`127.0.0.1` and answer to no other address.
+Two services under [`service/`](service/README.md) implement the contracts. Both are loopback-only (they bind
+`127.0.0.1` and answer to no other address), take a bearer token on every route, and are started by Core's launcher
+with one command line and one launcher contract
+([`contracts/service-launch/LAUNCHER.md`](contracts/service-launch/LAUNCHER.md)). Both keep to the record: they
+judge no lifecycle, legality or readiness; that is Core's.
 
-- **Read: `mission-status-api`** — a read-only HTTP service that reads the Mission ledgers in
-  the write service's storage directory and serves what they record (`GET /api/v1/missions`,
-  one Mission, one work package and their histories, and the `GET /api/v1/events` change
-  stream; see [`service/README.md`](service/README.md)).
-  Core's launcher starts it beside the write service, with the same launcher contract
-  ([`contracts/service-launch/LAUNCHER.md`](contracts/service-launch/LAUNCHER.md), #434). To start it by hand from a
-  checkout, after building the jar against the contract bundle
-  ([run from source](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/#run-from-source)):
+- **Write: `command-cli`** ([`service/command-cli/README.md`](service/command-cli/README.md)) validates each request
+  against `mission-write`, mints every row's `event_id` and appends the rows as JCS lines to the Mission's ledgers in
+  its storage directory, under the ledger's own lock. It records any row that continues the record; a keyed retry is
+  decided from the ledger. It runs no git and commits nothing.
+- **Read: `mission-status-api`** ([`service/README.md`](service/README.md)) reads those ledgers and serves what they
+  record: the Mission overviews, one Mission, one work package, the histories (the stored lines, in `event_id`
+  order, unredacted) and a change stream that resumes from an `event_id`. It never writes.
 
-  ```bash
-  java -jar service/build/libs/mission-status-api.jar serve --root <absolute repository root> --state-dir <absolute state directory>
-  ```
+From a checkout, after building the jars against the contract bundle
+([run from source](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/#run-from-source)):
 
-  It binds a port the operating system picks and publishes the port and its bearer token in
-  `<state-dir>/endpoint.json`; every route takes `Authorization: Bearer <token>`.
+```bash
+java -jar service/command-cli/build/libs/command-cli.jar serve --root <absolute repository root> --state-dir <absolute state directory>
+java -jar service/build/libs/mission-status-api.jar serve --root <absolute repository root> --state-dir <another absolute state directory>
+```
 
-  How to run it from a release or from source:
-  [Running the Mission Status Read API](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/);
-  details in [`service/README.md`](service/README.md).
-
-- **Write: `command-cli`** — the canonical event writer the CLI's launcher starts, checks
-  ready and drives per git common dir; it publishes its port and bearer token in
-  `endpoint.json` for the launcher alone. It validates each request against `mission-write`
-  and appends the rows to the Mission's ledgers. From a checkout, after building the jar the same way
-  (`./gradlew :command-cli:bootJar`):
-
-  ```bash
-  java -jar service/command-cli/build/libs/command-cli.jar serve --root <absolute repository root> --state-dir <absolute state directory>
-  ```
-
-  Details in [`service/command-cli/README.md`](service/command-cli/README.md) and the
-  [write-service protocol](https://open-kitty.github.io/spec-kitty-events/architecture/services/write-service-protocol/).
+Each publishes its port and bearer token in `<state-dir>/endpoint.json`. The ledgers record what writers send,
+host values included, unredacted: **do not publish event ledgers**, or what the read service serves from them.
 
 ## Contracts and API reference
 
@@ -95,13 +82,14 @@ them with the raw bundle and its sha256 alongside:
 
 - [mission-status API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/mission-status/) — the read contract.
 - [mission-write API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/mission-write/) — the write contract.
-- [Service APIs](https://open-kitty.github.io/spec-kitty-events/api/services/) — the hub for both.
+- [service-launch API reference](https://open-kitty.github.io/spec-kitty-events/reference/api/service-launch/) — the handshake, health and shutdown both services serve.
+- [Service APIs](https://open-kitty.github.io/spec-kitty-events/api/services/) — the hub for all three.
 - [The envelope](https://open-kitty.github.io/spec-kitty-events/api/envelope/) — the CloudEvents convention and its schema.
 
 ## Installation
 
-Consumers install what a `service-v*` release ships, pinned by tag and sha256: the services (a native binary per
-platform, or the JVM jar on Java 25) and the generated Python client wheels. See
+Consumers install what a release ships, pinned by tag and sha256: the services (a native binary per platform, or
+the JVM jar on Java 25), the contract bundles and the three generated Python client wheels. See
 [service protocol and releases](docs/guides/service-protocol-and-releases.md) for the assets and
 [Running the Mission Status Read API](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/)
 for running a service. No Python Events domain package is published from 13.0.0; earlier releases of it stay where

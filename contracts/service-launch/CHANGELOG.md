@@ -6,6 +6,13 @@ version is the `info.version` of `openapi.yaml`, the release version (full locks
 
 ## 13.0.0-SNAPSHOT
 
+### `LAUNCHER.md` follows the Events 13 wire (#436 WP06)
+
+Documentation only; no schema changes. The sections on Missions in progress, Missions in flight and retries no
+longer describe the retired behaviour: no five-minute clock gate on `at`, no `EVENTS_12_LOG`, no `replayed` or
+`fsynced` in the acknowledgement. A keyed retry is decided from the ledger (equal, a prefix completed once,
+otherwise `422`); a retry without a key appends again. Logging a Mission again stays consumer guidance only.
+
 ### Every pattern ends with the anchor guard `(?![\s\S])` (#386 item (b), #436 WP09, Q-15)
 
 **Breaking.** The patterns of `EndpointFile` (the token, the instance id), `Handshake` (the service version, the

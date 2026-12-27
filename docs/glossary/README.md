@@ -1,6 +1,6 @@
 ---
 title: Glossary
-description: The vocabulary of the Spec Kitty event contract and its services — envelope, aggregate, reducer, forbidden keys, the service-v* line.
+description: The vocabulary of the Events contracts and services — rows, stored lines, event_id, record order, projections, anomalies, the services and their launcher.
 doc_status: active
 updated: 2026-12-27T00:00:00Z
 kind: Glossary
@@ -9,117 +9,88 @@ okf_version: "0.2"
 
 # Glossary
 
-The terms the event contract uses, with a pointer to where each is defined in depth.
+The terms the contracts and the services use, with a pointer to where each is defined in depth. Terms of the
+retired Python package (the `Event` envelope, the Lamport clock, the total order, reducers, the conformance corpus,
+forbidden keys) are not used from 13.0.0; `COMPATIBILITY.md` says why each went.
 
-### Envelope (`Event`)
-The single top-level structure every event rides in: stable context fields carrying an opaque
-`payload`. Immutable. See [the envelope](/api/envelope/).
+### Contract module
+One OpenAPI module under `contracts/`: `mission-write`, `mission-status` or `service-launch`. Every module carries
+the release version (full lockstep). See [versioning & compatibility](/api/versioning-and-compatibility/).
 
-### Payload
-The event-specific data inside the envelope, opaque to the envelope and validated against the
-family's own typed model. See Event families.
+### Row
+What a writer sends for the record. A **work-package row** (`WorkPackageRow`) is a transition, an annotation or an
+operational fact, told apart by `kind`; a **Mission row** (`MissionRow`) is one of 33 variants, told apart by
+`event_type`. Every form is closed except the named open objects.
 
-### Event type
-The string (for example `WPStatusChanged`) that selects which payload contract applies. Each
-family exports its event-type constants and an `*_EVENT_TYPES` frozenset.
+### Stored line
+One line of a ledger: the JCS form (RFC 8785) of `{event_id, idempotency_key?, sent_at, row}`, `row` the request's
+row unchanged (`StoredWorkPackageRow`, `StoredMissionRow`). History serves it as written.
 
-### Aggregate (`aggregate_id`)
-The identity of the entity an event modifies, for example `mission/WP01` or `repo/<id>`.
+### `event_id`
+The ULID the write service mints for each row. A request carries none. Ascending `event_id` is the **record order**,
+the order the service received the rows in; every projection folds in it.
 
-### Build id / Node id
-`build_id` is the canonical checkout/worktree that produced an event — the only canonical
-build identity, build-scoped not team-scoped. `node_id` is the causal emitter, used for
-ordering and tie-breaking.
+### `at`
+The time the writer says the fact occurred. Checked for its form only; never used to order rows or compared with a
+clock.
 
-### Lamport clock
-The logical clock (`lamport_clock`) that, with `node_id`, owns event ordering. Wall-clock
-`timestamp` is never used to order. See [ordering and reduction](/architecture/ordering-and-reduction/).
+### `sent_at`
+The time the client says it sent the write (`Sent-At` header), stored on every line the write appends and served as
+sent.
 
-### Correlation id / Causation id
-`correlation_id` ties related events together; `causation_id` names the parent event
-(`None` for roots).
+### Idempotency key
+The optional `Idempotency-Key` header of a write, stored as the lines' `idempotency_key`. A retry with the same key
+and rows appends nothing (or completes a write cut short); without a key, a retry appends again.
 
-### Schema version
-`schema_version`, the on-wire compatibility signal, held at `3.0.0` across package majors.
-Distinct from the package version — see [versioning & compatibility](/api/versioning-and-compatibility/).
+### State name
+A work package's recorded state (`from_lane`, `to_lane`): an open name of the lifecycle definition the row carries,
+1 to 64 code points, compared by code point. See [state names](/api/lane-vocabulary/).
 
-### Data tier
-`data_tier` (0–4): the progressive data-sharing tier, from local (0) to telemetry (4).
+### Definition
+The `definition` a row carries: the reference to the lifecycle or Mission definition the row was made under. Events
+records it; it does not interpret it.
 
-### Lane
-A work package's recorded state (`from_lane`/`to_lane`): since 13.0.0 an open state name of the
-lifecycle definition the row carries, checked for form only; the package has no `Lane` enum. See
-[lane vocabulary](/api/lane-vocabulary/).
-
-### Reducer
-A pure function that folds an ordered event stream into a frozen state snapshot. All reducers
-share one filter → sort → dedup → fold → freeze pipeline. See
-[ordering and reduction](/architecture/ordering-and-reduction/).
-
-### Reduced state
-The immutable snapshot a reducer produces, e.g. `ReducedStatus`, `ReducedMissionRunState`.
+### Projection
+What the read service folds from a ledger and serves: a work package's state, its last transition, claim slots,
+subtasks and review, a Mission's position and counts. Projections state facts and judge nothing. See
+[record order and projections](/architecture/ordering-and-reduction/).
 
 ### Anomaly
-A typed record of something a reducer could not reconcile at the record level (a row that does
-not continue the recorded state, a payload that does not validate, an event naming another
-aggregate). Recorded on the reduced state rather than thrown. Since 13.0.0 no reducer reports
-legality, such as an authority violation or an event after a "terminal" state (#397).
+A typed report (`FoldAnomaly`) of something the record holds that a projection could not apply: a transition that
+does not continue the state held, a conflicting duplicate `event_id`, a fact of an unknown type. Reported, never
+refused.
 
-### Status diary
-The CLI's append-only `status.events.jsonl` log, folded by the standalone
-`spec_kitty_events.diary` reducer. See work & status.
+### Conflicting identity
+Two or more lines that share an `event_id` and differ as JCS. None of them folds, history serves none of them, and
+the projection they touch is marked (`conflicts`, `missionPositionConflicts`).
 
-### Total order
-The lexicographic `(h, c, t, i, s)` key over CloudEvents-form rows that makes reduction
-deterministic. See [ordering and reduction](/architecture/ordering-and-reduction/).
-
-### Conformance corpus
-The packaged valid/invalid payloads, replay streams and golden reducer outputs — the
-authoritative compatibility surface every consumer validates against.
-
-### Forbidden keys
-Legacy key names that `forbidden_keys.find_forbidden_keys` finds anywhere in an envelope, by a
-recursive walk.
-
-### Producer / Consumer
-The producer is the one sanctioned emitter (the Spec Kitty CLI / runtime). A consumer is any
-system that imports the contract to validate, order and reduce events. See [Context](/context/).
-
-### Read service
-`mission-status-api`: the loopback, read-only HTTP service that serves one project's Mission
-status — the project header, Mission pages, the SSE change stream and the artifacts. Built
-from `service/` and released on the `service-v*` line. See
-[running the service](/guides/running-the-service/).
+### Open enum, open object
+An enum marked `x-enum-open` (the write and read refusal codes and reasons, `FoldAnomalyReason`) or an object marked
+`x-open: writer-vocabulary` (for example `policy_metadata`). A client keeps a value or member there that it does not
+know; everywhere else it refuses one.
 
 ### Write service
-`command-cli`: the loopback write service, the canonical event writer — one resident process
-per git common dir that core's launcher starts, checks and stops. See
-[service protocol and releases](/guides/service-protocol-and-releases/).
+`command-cli`: the loopback service that validates rows against `mission-write` and appends them. See
+[`service/command-cli/README.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/service/command-cli/README.md).
 
-### `service-v*` line
-The release line of the services and the contract bundles — the `mission-status-api` and
-`command-cli` natives and jars, `contract-bundles-<ver>.tar.gz`, `contract-tools-<ver>.tar.gz`
-and the conformance fixtures — versioned and released apart from the package's `v*` line
-([ADR-0004](../adr/0004-dual-artifact-line.md)). See
-[service protocol and releases](/guides/service-protocol-and-releases/).
+### Read service
+`mission-status-api`: the loopback, read-only service that serves the ledgers' records and projections. See
+[running the service](/guides/running-the-service/).
+
+### Storage directory
+Where the write service keeps the ledgers, `<storage>/<mission_id>/`, by default `<root>/kitty-events`. Both services
+are given the same one.
 
 ### Launcher
-The core-side piece that finds or starts a service instance for a repository: it resolves
-a pinned asset (env override, the cached digest-checked native binary, the jar), spawns
-`serve --root <main working tree> --state-dir <git common dir>/spec-kitty-write-service`
-([#418](https://github.com/open-kitty/spec-kitty-events/issues/418)), waits for readiness
-(`endpoint.json`, handshake, health) and stops the instance. See [the CLI-to-write-service protocol](/guides/service-protocol-and-releases/).
+The Core-side piece that finds or starts a service instance for a repository: it resolves a pinned asset, spawns
+`serve --root <main working tree> --state-dir <state directory> [--storage-dir <dir>]`, waits for readiness
+(`endpoint.json`, handshake, health) and stops the instance. See
+[`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md).
 
 ### `endpoint.json`
-The file that binds a loopback service instance: the write service publishes it by rename into
-its state directory (the launcher names `<git-common-dir>/spec-kitty-write-service/`), carrying `schema_version`, the loopback host, the
-port, the bearer token, the `instance_id`, the protocol versions it speaks, plus `pid` and
-`started_at`. The client
-refuses an exposed, malformed or non-loopback file. See
-[finding and checking the endpoint file](/guides/service-protocol-and-releases/).
+The file a service publishes in its state directory once bound: `schema_version`, the loopback host, the port, the
+bearer token, the `instance_id`, `pid`, the protocol versions it speaks, `started_at`, `contract` and `storage_dir`.
 
-### Fail-closed write gate
-The write service's request gate: a write is refused unless the whole gate contract holds (Host
-and Origin guard, bearer token, protocol header, size cap, body shape), and a refusal writes
-nothing. The domain checks and the durable append follow the gate (#160, #161); see
-[reading a refusal](/guides/service-protocol-and-releases/).
+### CloudEvents convention
+The CloudEvents 1.0 envelope a stored line can be written in, with one registry type per stored row form. A
+convention only: no route speaks CloudEvents. See [the envelope](/api/envelope/).

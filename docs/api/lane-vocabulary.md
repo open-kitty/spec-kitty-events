@@ -1,6 +1,6 @@
 ---
-title: Lane vocabulary
-description: Open state names under a definition on every status row since 13.0.0, the refusal of Events 12 logs, and the removal of the Lane enum.
+title: State names
+description: A work package's state is an open StateName of its definition, 1 to 64 code points, compared by code point; Events keeps no lane vocabulary.
 doc_status: active
 updated: 2026-12-27T00:00:00Z
 type: API
@@ -9,45 +9,39 @@ related:
   - api/versioning-and-compatibility
 ---
 
-# Lane vocabulary
+# State names
 
-Since 13.0.0 a status row's states belong to its lifecycle definition, not to this package.
-Every status-diary lane row and every `WPStatusChanged` payload carries
-`definition: {lifecycle_id, definition_ref, revision}`, and its `from_lane`/`to_lane` are open
-state names: any non-empty string without whitespace or control characters, checked for form
-only (spec-kitty-events#377, #396). `from_lane: null` means no state held.
+A transition row records a work package's move between two states: `from_lane`, the state it leaves (`null` when
+no state is held), and `to_lane`, the state it enters. Both are names of the lifecycle definition the row carries in
+`definition`. Events names no state and keeps no vocabulary of them: what a state means, which may follow which,
+which one ends a lifecycle and how a screen groups them are the definition's and Core's.
 
-A row without `definition` was written for Events 12. The package refuses a log holding one,
-mixed logs included, with `Events12LogError`, stable code `EVENTS_12_LOG`; read such a log with
-a spec-kitty-events 12.x release. The log on disk is not changed.
+> **This page summarises. The governing schema is**
+> [`contracts/mission-write/schemas/StateName.yaml`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/mission-write/schemas/StateName.yaml).
 
-The package carries no `Lane` enum since 13.0.0: #396 removed it from the status row and the
-diary, #382 removed every recordable use (the sync-lane mappings; the subtask statuses and the producer contract's `lane.transitioned.v2` carry open state
-names), and #380 removed the enum and its `lane.schema.json` with its last user, the 12.x
-status-transition parity corpus. Which names display, end a lifecycle or alias another is the
-lifecycle definition's: the package keeps no `DISPLAY_LANES`, `NON_DISPLAY_LANES`,
-`TERMINAL_LANES`, `LANE_ALIASES` or `normalize_lane` (#396), and enforces no edge (#394).
+## The rule
 
-> **This page summarises. The governing contract is**
-> [`contracts/lane-vocabulary.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/lane-vocabulary.md),
-> enforced by `tests/test_lane_vocabulary.py`.
+- A `StateName` is 1 to 64 Unicode code points with no whitespace and no control character, kept as written.
+  The length counts code points, as JSON Schema does, not UTF-16 units.
+- Two names are the same name exactly when their code points are the same. There is no Unicode normalisation and
+  no case folding: an NFC and an NFD spelling of one name are two states (Operator ruling Q-10, #386 item 2).
+- The same rule covers a subtask's status and an operational fact's progression states (`from_state`,
+  `transition.to`).
+- The write service refuses a name not of the form (`400 REQUEST_MALFORMED`); the read service reads a stored line
+  holding one as unparseable.
 
-## The incumbent names, up to 12.x
+## What Events does with a state
 
-For a reader of Events 12 data: `genesis` (not displayed), `planned`, `claimed`, `in_progress`,
-`for_review`, `in_review`, `approved`, `done`, `blocked` and `canceled`. A 12.x release of the
-package still exports them as `Lane`.
+It records it and folds it: a transition applies when its `from_lane` names the state the record holds for the work
+package, and the state a work package holds is the `to_lane` of the last transition that applied, in `event_id`
+order. A transition that does not continue the record is refused on write (`409 TRANSITION_REJECTED`,
+`stale_from_lane`) and, should a ledger hold one, reported on read as an anomaly. Neither `force` nor any actor is
+exempt. Nothing else about a state is checked
+([record order and projections](/architecture/ordering-and-reduction/)).
 
-## Validation and forbidden patterns
+## The lane names of 12.x
 
-- A `WPStatusChanged` payload without `definition` is refused. Its state names are checked for
-  form only; no state is "outside the vocabulary".
-
-## Versioning
-
-Up to 12.x a `Lane` change was always a major package bump (precedent: `6.0.0` added `genesis`
-while the envelope stayed at `3.0.0`), because consumers on the previous major failed closed on a
-new value and untyped consumers (for example `spec-kitty-go`, which carries the lane as a bare
-string) accepted it silently. Since 13.0.0 the package fixes no state name; changing the form
-rule or what a row must carry is still major. See
-[versioning & compatibility](/api/versioning-and-compatibility/).
+Up to 12.x the package fixed a closed `Lane` enum: `planned`, `claimed`, `in_progress`, `for_review`, `in_review`,
+`approved`, `done`, `blocked`, `canceled`, with `genesis` not displayed. Events 13 carries no such list, and a state
+spelt like one of those lanes is no more than a name of its definition. The 12.x package still exports `Lane` for a
+reader of Events 12 data.
