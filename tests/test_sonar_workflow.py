@@ -27,7 +27,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 PIN_LINE = re.compile(r"^[^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
 TOKEN_OUTPUT = "steps.sonar_token.outputs.enabled == 'true'"
 BUILD_OUTCOMES = {
-    "PYTEST_OUTCOME": "pytest",
     "JDK_OUTCOME": "jdk",
     "BUNDLE_OUTCOME": "bundle",
     "GRADLE_OUTCOME": "gradle",
@@ -175,7 +174,9 @@ def test_coverage_is_generated_in_job_not_downloaded_from_another_run() -> None:
     text = SONAR.read_text(encoding="utf-8")
     assert "actions/download-artifact" not in text
     run = _step("coverage")["run"]
-    assert "coverage.xml" in run
+    # Java only (#436): the Python tooling is neither tested for coverage nor scanned here.
+    assert "coverage.xml" not in run
+    assert "pytest" not in text
     assert "jacocoTestReport.xml" in run
     assert "sonar.java.test.libraries" in run
     # The reports are bound to the revision being scanned.
@@ -223,14 +224,18 @@ def test_sonar_project_identity() -> None:
     properties = _properties()
     assert properties["sonar.projectKey"] == "spec-kitty_spec-kitty-events"
     assert properties["sonar.organization"] == "open-kitty"
-    assert "src" in properties["sonar.sources"].split(",")
-    assert "java/src/main/java" in properties["sonar.sources"].split(",")
-    assert "service/src/main/java" in properties["sonar.sources"].split(",")
+    sources = properties["sonar.sources"].split(",")
+    assert "service/src/main/java" in sources
+    # Java only (#436, ADR-0011): no Python package, no Java binding.
+    assert all(
+        source.startswith("service/") and source.endswith("/main/java") for source in sources
+    )
+    assert "sonar.python.version" not in properties
 
 
 def test_overlap_helper_uses_path_components() -> None:
-    assert _paths_overlap("java/src", "java/src/test/java")
-    assert not _paths_overlap("java/src", "java/src-other/test/java")
+    assert _paths_overlap("service/src", "service/src/test/java")
+    assert not _paths_overlap("service/src", "service/src-other/test/java")
 
 
 def test_sonar_source_roots_do_not_overlap_test_roots() -> None:
@@ -248,7 +253,7 @@ def test_sonar_source_roots_do_not_overlap_test_roots() -> None:
 
 @pytest.mark.parametrize(
     "key",
-    ["sonar.python.coverage.reportPaths", "sonar.coverage.jacoco.xmlReportPaths"],
+    ["sonar.coverage.jacoco.xmlReportPaths"],
 )
 def test_coverage_report_properties_are_declared(key: str) -> None:
     assert key in _properties()

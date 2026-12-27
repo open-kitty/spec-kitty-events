@@ -1,7 +1,6 @@
 # The JVM side of the events domain (ADR 0003): one Gradle build at the repository root.
 #
-# What runs today: `detect`, `gradle` (./gradlew verifyAll: the Java binding, the services and the
-# contracts), the guarded service jobs and the terminal `service-gate`. The services arrived with the
+# What runs today: `detect`, `gradle` (./gradlew verifyAll: the services and the contracts), the guarded service jobs and the terminal `service-gate`. The services arrived with the
 # cutover import (ADR 0002, mission WP07); `detect` reports whether service/build.gradle.kts exists,
 # and the service jobs carry `if: needs.detect.outputs.service == 'true'`, so a checkout without
 # service/ skips them with no edit to this file.
@@ -9,13 +8,13 @@
 # Jobs:
 #   detect          service/ present? does the change touch the Gradle build? and the native targets
 #   contract-bundle the contract bundle/ tree, built once by contracts/tools/bundle.py   [guarded]
-#   gradle          ./gradlew verifyAll, the bootJars (the JVM fallback assets), the golden replay
+#   gradle          ./gradlew verifyAll (the services, the contracts with the CloudEvents registry check,
+#                   and the @jvm scenarios), the bootJars (the JVM fallback assets), the golden replay
 #                   against the read service's jar on Java 25 (#407), and the Python client
 #                   wheels (#388), generated from the contract bundle and checked against both jars
 #   native          GraalVM native image on three targets, golden replay, size            [guarded]
 #   native-command-cli  the write service (command-cli, #156): native image, tagged native tests and the
 #                   launcher-contract smoke on the same three targets                    [guarded]
-#   fromisoformat-vectors  the PyIsoDateTime vectors equal CPython 3.11's fromisoformat  [guarded]
 #   ledger-lock-windows  LedgerLockProcessTest on Windows: the ledger lock across two processes  [guarded]
 #   service-gate    terminal: fails when any needed job failed; skipped counts as success
 #
@@ -24,6 +23,10 @@
 # services have no test-time coupling to Core (ADR-0002 D4 as amended); LedgerLockProcessTest, the
 # Events-owned ledger lock across two processes, runs in the gradle job's verifyAll on Linux and, by the
 # Operator's ruling "Keep it" (2026-12-26), in `ledger-lock-windows` on Windows.
+#
+# Retired (#436, WP05): `fromisoformat-vectors`, with the Python package, the Java binding (java/) and
+# scripts/conformance/: the vectors it proved against CPython 3.11 had no reader left (the services
+# carry no PyIsoDateTime port).
 #
 # Retired (#389): `write-core-parity` (drift of the core-generated fixtures against the pinned core)
 # and `nightly-corpus` (core's Python oracle against the service over core's corpus, byte for byte).
@@ -46,7 +49,6 @@ on:
     paths:
       - "service/**"
       - "contracts/**"
-      - "java/**"
       - "build-logic/**"
       - "gradle/**"
       - "settings.gradle.kts"
@@ -54,17 +56,13 @@ on:
       - "gradle.properties"
       - "gradlew"
       - "gradlew.bat"
-      # The Java binding reads the producer contract in place.
-      - "src/spec_kitty_events/producer_contract/**"
-      # The Java conformance runners consume this committed oracle (first generated from core;
-      # this repository's contract since #389).
-      - "src/spec_kitty_events/conformance/fixtures/status_append/**"
-      - "scripts/conformance/**"
       # The published Python clients (#388): their packer and their check run in the gradle job.
       - "scripts/release/python-client-wheel.py"
       - "scripts/ci/python-client/**"
-      # The Java binding's Cucumber-JVM run reads the @jvm BDD scenarios in place (#199).
+      # The Cucumber-JVM runs read the @jvm BDD scenarios in place (#199), and the scenarios task counts
+      # them with the scenario contract (#286).
       - "tests/scenarios/**"
+      - "scripts/ci/scenario_contract.py"
       - ".github/workflows/service.yml"
   # No path filter on pull requests (ADR 0005 D3): `service-gate` must report on
   # every PR to be a required check. `detect` diffs the change against the same paths as `push`
@@ -154,7 +152,7 @@ jobs:
         # A PR diffs its base tip against its head. If the SHAs cannot be fetched or diffed,
         # everything runs. The PATTERN mirrors the push paths (tests/test_ci_gate_workflows.py).
         run: |
-          PATTERN='^(service/|contracts/|java/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|src/spec_kitty_events/producer_contract/|src/spec_kitty_events/conformance/fixtures/status_append/|scripts/conformance/|scripts/release/python-client-wheel\.py$|scripts/ci/python-client/|tests/scenarios/|\.github/workflows/service\.yml$)'
+          PATTERN='^(service/|contracts/|build-logic/|gradle/|settings\.gradle\.kts$|build\.gradle\.kts$|gradle\.properties$|gradlew$|gradlew\.bat$|scripts/release/python-client-wheel\.py$|scripts/ci/python-client/|tests/scenarios/|scripts/ci/scenario_contract\.py$|\.github/workflows/service\.yml$)'
           case "$EVENT" in
             pull_request) base="$PR_BASE"; fetch_base="$PR_BASE"; head="$PR_HEAD" ;;
             *) echo "run=true" >> "$GITHUB_OUTPUT"; echo "$EVENT: every job runs"; exit 0 ;;
@@ -581,30 +579,6 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
-  # The Java PyIsoDateTime port and the package's 3.10 parser (_iso8601) read vectors.json as their
-  # oracle for CPython 3.11's datetime.fromisoformat. This proves the committed file is what CPython
-  # 3.11 produces for the generator's inputs; no other run has a 3.11 interpreter. Stdlib only: no
-  # core checkout (#389, which moved it here from the retired write-core-parity job).
-  fromisoformat-vectors:
-    needs: detect
-    if: needs.detect.outputs.service == 'true' && needs.detect.outputs.run == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        # pipefail keeps tee from hiding the generator's non-zero exit status.
-        shell: bash
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          version: "0.13.6"
-          python-version: "3.11"
-      - name: Check the fromisoformat vectors
-        run: uv run --no-project --python 3.11 python scripts/conformance/generate_fromisoformat_vectors.py --check | tee -a "$GITHUB_STEP_SUMMARY"
-
   # The Events-owned ledger lock across two processes on Windows (#436, the Operator's ruling "Keep it"),
   # where LedgerLocks takes FileChannel.lock (LockFileEx) instead of flock(2). The gradle job runs the same
   # test on Linux in verifyAll; this is its only Windows run. event-log needs no contract bundle, core or
@@ -655,7 +629,7 @@ jobs:
           overwrite: true
 
   service-gate:
-    needs: [detect, contract-bundle, gradle, native, native-command-cli, fromisoformat-vectors, ledger-lock-windows]
+    needs: [detect, contract-bundle, gradle, native, native-command-cli, ledger-lock-windows]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

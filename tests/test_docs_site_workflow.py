@@ -155,12 +155,12 @@ def test_the_drift_check_step_runs_the_bare_venv_python_from_repo_root() -> None
     assert '"$RUNNER_TEMP/docs-venv/bin/python" scripts/schema_pages.py --check' in step["run"]
 
 
-def test_the_count_gate_pins_the_three_schematic_trees_and_the_envelope_renames() -> None:
+def test_the_count_gate_pins_the_one_schematic_tree() -> None:
+    """#436: the package's schema trees retired; the contract's schemas render under the envelope
+    hub, and a staged schema carries its page's stem, so no name is renamed."""
     run = _step(_COUNT_GATE)["run"]
-    assert "site/dist/events/*/*/index.html" in run
-    assert "site/dist/architecture/producer-row-schemas/*/index.html" in run
-    assert "site/dist/api/envelope/*/index.html" in run
-    assert "event-envelope" in run and "producer-envelope-write" in run
+    assert "pages=(site/dist/api/envelope/*/index.html)" in run
+    assert "site/dist/events/" not in run and "producer-row-schemas" not in run
     # The error-SVG exclusion uses the markers demonstrated against the pinned
     # PlantUML server (recorded in the step comment).
     assert "Syntax Error?" in run and "Your data does not sound like JSON data" in run
@@ -170,7 +170,7 @@ def _fixture_built_site(tmp_path: Path, stems: list[str]) -> Path:
     site = tmp_path / "site"
     (site / "schemas").mkdir(parents=True)
     for stem in stems:
-        page = site / "dist" / "events" / "mission-lifecycle" / stem
+        page = site / "dist" / "api" / "envelope" / stem
         page.mkdir(parents=True)
         page.joinpath("index.html").write_text(
             '<html><figure class="dk-diagram" role="group"><svg xmlns="x"></svg></figure>',
@@ -209,7 +209,7 @@ def test_the_count_gate_fails_naming_a_page_whose_diagram_is_an_error_svg(
     tmp_path: Path,
 ) -> None:
     site = _fixture_built_site(tmp_path, ["alpha"])
-    broken = site / "dist" / "events" / "mission-lifecycle" / "alpha" / "index.html"
+    broken = site / "dist" / "api" / "envelope" / "alpha" / "index.html"
     broken.write_text(
         '<figure class="dk-diagram" x><svg>@Syntax Error?@</svg></figure>', encoding="utf-8"
     )

@@ -1,5 +1,6 @@
-# The whole suite (`make test-full`: the Python 3.10 floor, lint, every Gradle module and the
-# coverage run), self-contained on a GitHub-hosted runner (#341). The run's own result is the
+# The whole suite (`make test-full`: the tooling tests on the Python 3.10 floor and the default interpreter,
+# lint, and every Gradle module: the services, the contracts and the @jvm scenarios), self-contained on a
+# GitHub-hosted runner (#341). The Python here is development tooling only (#436). The run's own result is the
 # verdict.
 name: ci
 
