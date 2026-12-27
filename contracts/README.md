@@ -217,6 +217,16 @@ paths:
 Refusals: `BAD_REF_FORM` (a URL, an absolute path, a `~` escape or a brace) from
 `layout_check.py`, and `BRACE_IN_REF` from the resolver.
 
+A module may also refer to a sibling module's schema, one level above `_shared`'s
+reach (`$ref: ../../mission-write/schemas/WorkPackageRow.yaml`), when it serves what that
+module defines: `mission-status` serves the stored rows `mission-write` types (#436), so its
+history items and stream rows refer to `WorkPackageRow`, `MissionRow`, `EventId` and
+`IdempotencyKeyText` there rather than copying them. The resolver accepts a reference that
+stays inside the module's own directory, `_shared/` or a sibling module, and refuses any
+other with `ESCAPES_ROOT`; the bundle inlines the sibling's schema, so the bundled module
+still stands alone, and a change to the sibling's schema shows up in this module's bundle
+comparison.
+
 ### _shared admission
 
 Only cross-module pieces live in `_shared/`, and only under `schemas/`,

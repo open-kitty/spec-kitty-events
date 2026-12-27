@@ -2,7 +2,7 @@
 title: 'ADR-0012: Events 13 wire semantics, record order and factual projections'
 description: 'Accepted: I-JSON requests, JCS ledger lines, nested stored rows, event_id as the record order, at as occurrence time, host values as sent, projections that state facts.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -15,7 +15,7 @@ related:
 # ADR-0012: Events 13 wire semantics, record order and factual projections
 
 **Status:** Accepted. The wire rules and the record order are in force from #436's WP03 on; the one fold that
-implements the projections below lands with #436's WP04.
+implements the projections below, the duplicate rule and the history cursor land with #436's WP04.
 
 **Date:** 2026-12-26
 
@@ -61,7 +61,11 @@ be generated from, and several of them made the record depend on line position o
 - **The record order is ascending `event_id`**, the order the service recorded the rows in. Every fold, the
   write service's continuity check included, folds in that order; no rule depends on line position, so the same
   lines in any order give the same result. Lines that share an `event_id` and are JCS-equal are one row; lines
-  that share one and differ are a conflicting identity, of which none folds and none is chosen by position.
+  that share one and differ are a conflicting identity, of which none folds and none is chosen by position. The
+  conflict is reported once (`duplicate_event_id_disagrees`, naming the `event_id` and every `seq` of its lines,
+  and `event_id_shared_with_lane_row` beside it when a transition and a fact share the id), and the projection
+  it touches carries a marker listing the conflicting ids: `conflicts` on the work package's state and on the
+  Mission overview, `missionPositionConflicts` beside the Mission position.
 - **`at` is the occurrence time the writer asserts.** It is checked for its form (RFC 3339 with an offset) and
   never compared with another row's `at` or with the service clock: a delayed observation (an earlier `at`
   reported later) is recorded, and folds in `event_id` order. `at_regressed` and the clock-ahead check are
@@ -78,6 +82,17 @@ count, review result, claim slots, subtasks and review are projected from rows i
 pass (F10); facts are kept as written and their consistency is reported, never refused (F11–F13); the Mission
 aggregates count what was recorded (F14).
 
+### D-4: history positions and the cursor
+
+- **`seq` is a line's position**: its 1-based line number in the ledger, blank lines counted (a blank line is
+  never served and is no fault). It is served beside every history item and stream row and orders nothing:
+  history is served in record order, `event_id` then `seq`, so the lines of one identity are served together
+  and each line exactly once.
+- **The history cursor is the full position** of the last served item, `(event_id, seq)`, opaque to clients
+  (`next`, passed back as `after`). A page boundary inside a run of lines sharing one `event_id` is exact, and
+  the Mission history pages the same way in either order (`order=asc|desc`). An `after=<event_id>` cursor
+  could not split such a run.
+
 ## Consequences
 
 - The ledger's bytes change: lines written by 12.x and the flat lines of earlier 13.0.0 snapshots are not read
@@ -93,4 +108,7 @@ aggregates count what was recorded (F14).
 The write service's tests over HTTP (`WorkPackageJourneysHttpTest`: a delayed observation, a ledger out of
 `event_id` order, #438's two lines that only JCS tells apart, the keyed retry, the write cut short), the RFC 8785
 vectors on the JVM and in the native image (`JcsTest`, `WireInImageTest`), and the tolerance check
-(`ToleranceAgreementTest`) confirm D-1 and D-2. #436's WP04 confirms D-3.
+(`ToleranceAgreementTest`) confirm D-1 and D-2. #436's WP04 confirms D-2's duplicate rule, D-3 and D-4: the fold's
+own tests (`LedgerFoldTest`, every permutation of the lines of each duplicate case) and the golden ledgers served
+over HTTP (`service/event-log/src/test/resources/ledger-goldens`, `LedgerGoldenTest`, with a page boundary at
+every position of a run of duplicates and a conflicting identity served from two orders of its lines).

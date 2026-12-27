@@ -2,7 +2,7 @@
 title: 'ADR-0010: the Events services keep the status ledgers in their own storage, addressed by mission_id'
 description: 'Supersedes ADR-0007 and the #404 amendments of ADR-0008: ledgers at <storage>/<mission_id>/, ids minted by the service, retries by Idempotency-Key.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -302,10 +302,12 @@ wire rules are [ADR-0012](./0012-events-13-wire-semantics-record-order-and-factu
   first answer, the answer that completes a write cut short and the answer to a retry are byte-identical; each is
   given only after the ledger file, its folder and the storage directory are synced. The Mission-level route
   keeps its own rule (a prefix is refused) until its rows are re-specified.
-- **D-8, host values.** Host and developer values are served as written: no member is dropped for its name and
-  no value is nulled for its shape, in `evidence`, `review_result` or anywhere else. The redaction D-8 describes
-  is retired; the read service drops it with #436's WP04, and the documentation warns that a ledger is not for
-  publishing.
+- **D-8, no redaction; do not publish ledgers.** Host and developer values are served as written: no member is
+  dropped for its name and no value is nulled for its shape, in `evidence`, `review_result`, a Mission-level row's
+  payload or anywhere else, on every read route and on the stream (the appendix rulings Q2 and "host values" of
+  wayfinder `612f2bf`). The redaction D-8 describes is retired: #436's WP04 removed the read service's redaction
+  and its leak-pattern file. A ledger holds what its writers sent, so it is not for publishing; whoever publishes
+  one, or a read service's answers, decides what to remove first.
 
 ## Consequences
 
