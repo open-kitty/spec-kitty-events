@@ -193,13 +193,15 @@ def test_the_contract_tools_run_under_the_required_gate() -> None:
     assert "contract-bundle" in job["needs"]
     text = "\n".join(step.get("run", "") for step in job["steps"])
     loop = re.search(r"^\s*for check in ([\w ]+); do$", text, re.M)
-    looped = loop.group(1).split() if loop and 'contracts/tools/$check.py' in text else []
+    looped = loop.group(1).split() if loop and "contracts/tools/$check.py" in text else []
     for tool in CONTRACT_TOOLS:
         assert (ROOT / "contracts" / "tools" / f"{tool}.py").is_file(), tool
         invoked = re.search(rf"python contracts/tools/{tool}\.py ", text)
         assert invoked or tool in looped, f"contract-tools does not run {tool}"
     # vacuum (lint), oasdiff and the pinned Gradle (negative cases) come from pins.json, checked by sha256
-    install = next(step["run"] for step in job["steps"] if "install_tools.py" in step.get("run", ""))
+    install = next(
+        step["run"] for step in job["steps"] if "install_tools.py" in step.get("run", "")
+    )
     for tool in ("gradle", "vacuum", "oasdiff"):
         assert f"--only {tool}" in install, tool
     # the negative cases skip nothing: no --exclude-tag, and the JDK their jvm cases need is set up
@@ -207,7 +209,7 @@ def test_the_contract_tools_run_under_the_required_gate() -> None:
     assert any("actions/setup-java@" in step.get("uses", "") for step in job["steps"])
     # every check runs even when one fails, and any failure fails the job
     assert "set -e" not in text.replace("set -uo pipefail", "")
-    assert 'exit 1' in text
+    assert "exit 1" in text
 
 
 def test_gradle_job_runs_the_aggregate_verify_on_jdk_25() -> None:
