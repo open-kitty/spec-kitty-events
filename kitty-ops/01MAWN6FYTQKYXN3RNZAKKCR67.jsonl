@@ -1,0 +1,3 @@
+{"event": "started", "invocation_id": "01MAWN6FYTQKYXN3RNZAKKCR67", "profile_id": "reviewer-renata", "action": "audit", "request_text": "Events licence-metadata follow-up after #443 (Operation Common Charter, Workstream B): move the remaining MIT metadata to EUPL-1.2+, licence-only", "actor": "claude", "mode_of_work": "task_execution", "governance_context_hash": "4fb14da1d111b656", "governance_context_available": true, "started_at": "2026-12-27T21:06:14.439097+00:00"}
+{"event": "completed", "invocation_id": "01MAWN6FYTQKYXN3RNZAKKCR67", "completed_at": "2026-12-27T21:31:54.155996+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "commit_link", "invocation_id": "01MAWN6FYTQKYXN3RNZAKKCR67", "at": "2026-12-27T21:31:54.160493+00:00", "sha": "9c52ff05"}
