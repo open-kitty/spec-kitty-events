@@ -1,8 +1,8 @@
 ---
 title: Architectural Decision Records
-description: Index of architectural decision records for the spec-kitty-events contract package, with the naming convention and status vocabulary.
+description: Index of architectural decision records for the spec-kitty-events Events domain, with the naming convention and status vocabulary.
 doc_status: active
-updated: 2026-11-01T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: Hub
 okf_version: "0.2"
@@ -10,10 +10,11 @@ okf_version: "0.2"
 
 # Architectural Decision Records
 
-Architectural decisions for `spec-kitty-events`, the package that owns the Spec Kitty
-event envelope, payload schemas, conformance fixtures and compatibility policy. This
-folder was opened by the CloudEvents envelope ADR below; the package had no ADR folder
-before it.
+Architectural decisions for `spec-kitty-events`, the Events domain: its Java services, the
+OpenAPI contracts that are the single source of truth for their wire (with the CloudEvents
+convention), the Python clients generated from them, and the compatibility policy. Since
+13.0.0 there is no Python package here (ADR-0011). This folder was opened by the CloudEvents
+envelope ADR below; the repository had no ADR folder before it.
 
 ## Naming
 
