@@ -103,6 +103,11 @@ the three published wheels.
 
 ### The wire and the record
 
+- **Events 12 data is not read.** A ledger line written for Events 12 (a row without `definition`, a flat row) is
+  no stored row of 13.0.0, so both services treat its ledger as unparseable; nothing upcasts or migrates it, and
+  `EVENTS_12_LOG` goes with the special case. *Why:* the Operator ruled on 25 December 2026, "Require definition, we
+  will not support 12.x versions anymore. Clients using that version are welcome to use older versions of the code",
+  and the full cut commissions no migration machinery. A 12.x release of the package still reads such a ledger.
 - **Record order is the `event_id`, and `at` is only the occurrence time.** Every fold, the write service's
   continuity check included, folds in ascending `event_id`, the order the service received the rows in; `at` is
   never compared with another row's `at` or with the service clock. `at_regressed` and the check that refused an
@@ -136,8 +141,16 @@ the three published wheels.
   variants on `event_type`, each `{event_type, mission_id, at, definition, payload}`. The journal, lifecycle and
   decision envelopes (`row_version`, `timestamp`, `aggregate_id`, `aggregate_type`, `schema_version`,
   `project_uuid`, `project_slug`) are refused. `MissionNextInvoked` and `ProjectInitialized` are no variant.
+  The three Retrospective rows are Mission rows now (without `lamport`, `wp_id`, `force`, `execution_mode` and
+  `schema_version`), `FollowUpRecorded` is a commit or a pull request, never both, and `recorded_at` is gone (below).
   *Why:* one envelope with typed payloads is the simplest shape that gives a generated client a type per row
   (FR-036); `MissionNextInvoked` is retired, and `ProjectInitialized` is a project-level row, not a Mission's.
+- **The additions of 27 December are part of the break.** `agent` and `model` beside `actor` on the 13 lifecycle
+  rows (Q-8, #261), `guard_outcomes` on `NextStepIssued` and `MissionRunCompleted` (Q-9, #393), `authority` on the
+  three step rows (Q-11, #429), and a 33rd variant, `StepTransitionRefused` (Q-13, #393), which records a step
+  transition refused because no guard set passes and moves no position. Each is recorded and served as written and
+  read by no projection. *Why:* the Operator ruled them "Into 13.0.0", because under "adds only in a major" a later
+  carrier would be a 14.0 change; a client generated without them refuses them, as any member of a closed form.
 - **Absent and `null` differ in a delta.** An annotation's member that is absent is not touched; one that is `null`
   is cleared. The generated clients keep the two apart, sending exactly the keys given. *Why:* a delta that
   releases a claim sends `null`, and a client that dropped it would leave the claim in place (FR-036).
