@@ -13,9 +13,6 @@ allOf:
       code:
         $ref: ReadRefusalCode.yaml
         description: Why the read was refused.
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'
 examples:
   - $ref: ../examples/ReadRefusal.ledger-unparseable.yaml
   - $ref: ../examples/ReadRefusal.invalid-history-cursor.yaml

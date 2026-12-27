@@ -11,8 +11,8 @@ enum:
   - quarantined
 x-derived:
   rule: >-
-    Classify the torn tail explicitly instead of applying core writer's implicit LF-healing side
-    effect: none when no fragment exists, completed for one foldable row, quarantined otherwise.
+    Classify the ledger's tail: none when no unterminated fragment exists, completed when the fragment
+    is one whole row, quarantined otherwise.
   inputs:
-    - path: src/specify_cli/status/store.py
-      symbol: append_raw_rows_atomic
+    - path: service/event-log/src/main/java/org/speckitty/missionstatus/adapter/out/statuslog/TailClassifier.java
+      symbol: TailClassifier

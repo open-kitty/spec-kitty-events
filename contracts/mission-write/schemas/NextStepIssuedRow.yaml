@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: NextStepIssued
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -43,24 +40,15 @@ properties:
         description: Run identifier
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       step_id:
         description: 'Step being issued: the step moved to'
         type: string
         minLength: 1
         pattern: ^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       agent_id:
         description: Agent handling the step
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor:
         $ref: RunActor.yaml
         description: Actor who issued the step
@@ -80,18 +68,12 @@ properties:
           row records, from from_step on event, with the row's definition. The same GuardOutcome as a progression's
           (ProgressionOutcomeFact). Optional: absent when the transition has no guard or the writer records none.
           Recorded and served as written; Events judges none of it and no projection reads it.
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       mission_slug:
         description: Canonical mission slug (display; mission_id is the identity)
         type:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       from_step:
         description: 'The step left, as written; null on the Mission''s first move (not checked here: the write service''s
           continuity check holds the position)'
@@ -100,20 +82,11 @@ properties:
         - 'null'
         minLength: 1
         pattern: ^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       event:
         description: The event that triggered the move, as written (Core writes 'next' by default)
         type: string
         minLength: 1
         pattern: ^[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+(?![\s\S])
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/NextStepIssuedRow.row.yaml
 - $ref: ../examples/NextStepIssuedRow.authority-verified.yaml
@@ -122,6 +95,3 @@ x-invalid-examples:
 - $ref: ../examples/NextStepIssuedRow.invalid-no-event.yaml
 - $ref: ../examples/NextStepIssuedRow.invalid-authority-verified-without-source.yaml
 - $ref: ../examples/NextStepIssuedRow.invalid-guard-result.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

@@ -16,11 +16,5 @@ properties:
     items:
       $ref: TransitionUnitRequest.yaml
     description: The units, in the order they are written.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
 examples:
   - $ref: ../examples/TransitionBatch.two-units.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

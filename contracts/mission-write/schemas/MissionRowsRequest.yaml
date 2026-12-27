@@ -18,15 +18,9 @@ properties:
     items:
       $ref: MissionRow.yaml
     description: The rows, in the order they are written.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#436'
   context:
     $ref: RequestContext.yaml
     description: The request context of the write.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: TransitionUnit.context
   expectedPreviousEventId:
     type: string
     pattern: '^[0-7][0-9A-HJKMNP-TV-Z]{25}(?![\s\S])'
@@ -36,8 +30,5 @@ properties:
       write with TRANSITION_REJECTED, reason stale_previous_event, and nothing is written; when absent
       the tail is not checked (Operator ruling of 25 December 2026: the transition is checked primarily
       by state, not by id).
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: MissionRowsRequest.expected_previous_event_id
 examples:
   - $ref: ../examples/MissionRowsRequest.advance.yaml

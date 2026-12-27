@@ -16,7 +16,7 @@ Text.
 
 Text.
 
-## x-source, x-derived and x-provisional
+## x-derived and x-provisional
 
 Text.
 

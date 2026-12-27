@@ -8,6 +8,3 @@ type: string
 enum:
   - ready
   - draining
-x-source:
-  path: src/specify_cli/status/write_service_protocol.py
-  symbol: HEALTH_STATUSES

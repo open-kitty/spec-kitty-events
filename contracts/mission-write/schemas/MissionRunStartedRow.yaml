@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: MissionRunStarted
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -40,16 +37,10 @@ properties:
         description: Unique run identifier
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       mission_type:
         description: Mission workflow/template type being executed
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor:
         $ref: RunActor.yaml
         description: Actor who started the run
@@ -59,16 +50,7 @@ properties:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/MissionRunStartedRow.row.yaml
 x-invalid-examples:
 - $ref: ../examples/MissionRunStartedRow.invalid-row-version.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

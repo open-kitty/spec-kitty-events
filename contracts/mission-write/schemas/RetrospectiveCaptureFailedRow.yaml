@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: RetrospectiveCaptureFailed
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -49,31 +46,19 @@ properties:
         - schema_validation_error
         - io_error
         - other
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       failure_message:
         description: The failure, in the writer's words.
         type: string
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       remediation_hint:
         description: How to remedy the failure, or null.
         type:
         - string
         - 'null'
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       policy_source:
         description: 'Where the retrospective policy came from, in Core''s vocabulary. Open (x-open writer-vocabulary): it
           holds the writer''s own vocabulary, which Events does not interpret; every member is stored and served as sent.'
         type: object
         x-open: writer-vocabulary
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       attempted_provenance_kind:
         description: How the failed retrospective came to be attempted.
         type: string
@@ -84,9 +69,6 @@ properties:
         - explicit_create
         - backfill
         - synthesize_fabricate
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       missing_artifacts:
         description: The artifacts that were missing, or null.
         type:
@@ -94,19 +76,10 @@ properties:
         - 'null'
         items:
           type: string
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor:
         $ref: RetrospectiveActor.yaml
         description: Who made the row.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/RetrospectiveCaptureFailedRow.row.yaml
 x-invalid-examples:
 - $ref: ../examples/RetrospectiveCaptureFailedRow.invalid-lamport.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

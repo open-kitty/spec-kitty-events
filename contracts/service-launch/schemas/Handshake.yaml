@@ -21,25 +21,16 @@ properties:
     description: >-
       The protocol majors the service speaks, ascending. A write-service client sends one of them in
       its Spec-Kitty-Write-Protocol header; the read service's routes take no protocol header.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: Handshake.protocol_versions
   serviceVersion:
     type: string
     minLength: 1
     maxLength: 64
     pattern: '^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}(?![\s\S])'
     description: The version of the service build.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: Handshake.service_version
   instanceId:
     type: string
     pattern: '^[0-9A-HJKMNP-TV-Z]{26}(?![\s\S])'
     description: The ULID the service minted at start and wrote to its endpoint file.
-    x-source:
-      path: src/specify_cli/status/write_service_protocol.py
-      symbol: WriteServiceEndpoint.instance_id
   repositoryId:
     type: string
     pattern: '^[0-9a-f]{64}(?![\s\S])'
@@ -54,7 +45,7 @@ properties:
         its separators written as forward slashes, as lowercase hex. The client's repository_id computes the
         digest it compares with this one, over the root it starts the service on (not the git common dir).
       inputs:
-        - path: src/specify_cli/status/write_service_protocol.py
-          symbol: repository_id
+        - path: service/launcher/src/main/java/org/speckitty/launcher/filesystem/RepositoryIdentity.java
+          symbol: RepositoryIdentity
 examples:
   - $ref: ../examples/Handshake.example.yaml

@@ -11,23 +11,11 @@ properties:
     type: string
     minLength: 1
     description: The kind of authority, in the writer's vocabulary.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#429'
   basis:
     type: string
     const: verified
     description: The authority was verified against source.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#429'
   source:
     type: string
     pattern: '^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+(?![\s\S])'
     description: The URI the authority was verified against.
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: 'rows.#429'
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#429'

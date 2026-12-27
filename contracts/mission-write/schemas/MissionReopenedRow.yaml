@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: MissionReopened
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -41,30 +38,18 @@ properties:
         description: Human handle (display).
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       reason:
         description: Audit reason for the re-open (non-empty).
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       reopened_by:
         description: Detected actor who re-opened the mission.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       reopened_at:
         description: Event time (ISO-8601 UTC).
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       cleared_merge:
         description: 'Snapshot of the merged_* fields cleared from meta.json (for reversibility/audit); null when no merge
           metadata was cleared. Open (x-open writer-vocabulary): it holds the writer''s own vocabulary, which Events does
@@ -73,16 +58,7 @@ properties:
         - object
         - 'null'
         x-open: writer-vocabulary
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/MissionReopenedRow.row.yaml
 x-invalid-examples:
 - $ref: ../examples/MissionReopenedRow.invalid-aggregate-id.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

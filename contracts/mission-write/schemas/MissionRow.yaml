@@ -53,6 +53,3 @@ x-invalid-examples:
   - $ref: ../examples/MissionRow.invalid-event-id.yaml
   - $ref: ../examples/MissionRow.invalid-mission-next-invoked.yaml
   - $ref: ../examples/MissionRow.invalid-project-initialized.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

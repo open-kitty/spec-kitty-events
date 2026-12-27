@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: DecisionAuthorityDenied
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -44,16 +41,10 @@ properties:
         description: The run the row belongs to, Core's opaque id.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       decision_id:
         description: The decision, Core's opaque id.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor_type:
         description: The kind of actor.
         type: string
@@ -61,61 +52,34 @@ properties:
         - human
         - llm
         - service
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor_id:
         description: The actor, Core's id for it.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       authority_role:
         description: The role whose authority was checked.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       rationale_linkage:
         description: A link to the rationale, or null.
         type:
         - string
         - 'null'
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       reason:
         description: Why, in the writer's words.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       raci_source:
         description: Where the RACI binding came from, or null.
         type:
         - string
         - 'null'
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       override_reason:
         description: Why the binding was overridden, or null.
         type:
         - string
         - 'null'
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/DecisionAuthorityDeniedRow.row.yaml
 x-invalid-examples:
 - $ref: ../examples/DecisionAuthorityDeniedRow.invalid-row-version.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436

@@ -176,7 +176,7 @@ def build_lint_forbidden_property(work: Path) -> tuple[Path, Path]:
     document = yaml.safe_load((REPO_ROOT / LINT_CLEAN_CONTROL).read_text(encoding="utf-8"))
     schema = document["paths"]["/things"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     name = "work" + "tree" + "Path"
-    schema["properties"][name] = {"type": "string", "description": "A local path.", "x-source": {"path": "src/example/things.py", "symbol": "Thing.id"}}
+    schema["properties"][name] = {"type": "string", "description": "A local path."}
     plant = work / "forbidden-property.yaml"
     plant.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
     return plant, REPO_ROOT / LINT_CLEAN_CONTROL

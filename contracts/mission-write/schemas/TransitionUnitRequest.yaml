@@ -27,6 +27,3 @@ x-invalid-examples:
   - $ref: ../examples/TransitionUnitRequest.invalid-state-name-too-long.yaml
   - $ref: ../examples/TransitionUnitRequest.invalid-state-name-trailing-newline.yaml
   - $ref: ../examples/TransitionUnitRequest.invalid-mission-id-trailing-newline.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: 'rows.#436'

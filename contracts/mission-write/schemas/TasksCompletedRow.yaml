@@ -14,9 +14,6 @@ properties:
     description: The row type; it selects this variant.
     type: string
     const: TasksCompleted
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
   mission_id:
     $ref: MissionId.yaml
     description: The Mission; the missionId of the request path.
@@ -41,9 +38,6 @@ properties:
         description: Canonical mission slug.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       mission_number:
         description: Canonical mission number; ``None`` pre-merge.
         type:
@@ -51,16 +45,10 @@ properties:
         - 'null'
         minimum: 1
         maximum: 9007199254740991
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       actor:
         description: Actor driving the phase transition.
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       agent:
         description: >-
           The harness that ran the operation (for example codex or claude), as it reports itself, beside actor
@@ -71,9 +59,6 @@ properties:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       model:
         description: >-
           The model behind the harness, as the harness reports it, beside actor (#261). Optional: absent or null
@@ -83,49 +68,28 @@ properties:
         - string
         - 'null'
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       at:
         description: Wall-clock timestamp for the phase transition.
         type:
         - string
         - 'null'
         pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?([Zz]|[+-][0-9]{2}:[0-9]{2})(?![\s\S])
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       artifact_path:
         description: Repo-relative path to the tasks artifact (e.g. tasks.md).
         type: string
         minLength: 1
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       wp_count:
         description: Number of work-packages produced by the tasks phase.
         type: integer
         minimum: 0
         maximum: 9007199254740991
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
       summary:
         title: DecisionSummary
         description: A summary of the resolution, or null. Closed.
         type:
         - string
         - 'null'
-        x-source:
-          path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-          symbol: rows.#436
-    x-source:
-      path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-      symbol: rows.#436
 examples:
 - $ref: ../examples/TasksCompletedRow.row.yaml
 x-invalid-examples:
 - $ref: ../examples/TasksCompletedRow.invalid-aggregate-id.yaml
-x-source:
-  path: kitty-specs/events-13-full-cut-01MASNQX/issue-matrix.json
-  symbol: rows.#436
