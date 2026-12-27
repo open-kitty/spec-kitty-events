@@ -6,14 +6,14 @@ Generated: 2026-04-20T07:35:23Z
 
 ## Testing Standards
 
-- Use pytest, hypothesis, schema drift checks, and conformance fixture validation for any event contract change.
-- Java code is tested with JUnit and ArchUnit; ArchUnit onion and boundary rules are mandatory for service modules. The services also run contract conformance tests against `contracts/`, and release builds run native smoke tests.
-- Every binding passes the shared conformance fixtures (see Language Bindings).
+- A contract change is checked by the contract tools (`contracts/tools/`: examples, lint, layout, breaking changes, the CloudEvents registry) and by the services' conformance tests against `contracts/`.
+- Java code is tested with JUnit and ArchUnit; ArchUnit onion and boundary rules are mandatory for service modules. The services also run contract conformance tests against `contracts/`, the golden ledgers of the read fold, and the @jvm BDD scenarios; release builds run native smoke tests.
+- The development tooling (contract tools, docs, changelog and release scripts) is tested with pytest.
 
 ## Quality Gates
 
-- pytest, committed schema generation checks, and mypy --strict must pass before merge.
-- Every PR also passes `uv run pytest --pyargs spec_kitty_events.conformance` (the packaged conformance gate) and a green Gradle check: `./gradlew verifyAll` runs every module's `check`; `make test-java` runs the Java binding's `check` through the JDK 25 helper.
+- The required checks (`acceptance`, `service-gate`, `docs-build`) must pass before merge, and every PR keeps a green Gradle check: `./gradlew verifyAll` runs every module's `check` (the services, the contracts with the CloudEvents registry check, and the @jvm scenarios).
+- The packaged conformance gate (`pytest --pyargs` over the Python package's conformance module) and mypy --strict over the package retired with the package (13.0.0, #436; amendment of 2026-12-27).
 - The Java build runs under strict Gradle dependency verification (`gradle/verification-metadata.xml`) with a sha256-pinned Gradle wrapper. Every action in the service workflows and in any workflow added or changed from this amendment on is pinned by a 40-hex commit SHA (ADR 0003, NFR-003). Unchanged workflows that predate this amendment still reference actions by tag; they move to SHA pins when they are next changed.
 
 ## Performance Benchmarks
@@ -23,7 +23,7 @@ Generated: 2026-04-20T07:35:23Z
 ## Branch Strategy
 
 - Any change to event envelopes, payload fields, schema versioning, or conformance fixtures requires deliberate compatibility review.
-- Deployment constraints: Package must ship as a Python library with committed schemas and fixtures (GitHub releases, tag `v*`, no longer PyPI since 2026-12-16 (#339); pinned by SHA under the programme exception, see Package Boundary), and the Java binding is versioned with it (see Language Bindings). The services ship on a separate `service-v*` line of GitHub releases carrying per-OS native binaries, a JVM jar, contract bundles, contract tools and conformance fixtures, each with a sha256 and build provenance (ADR 0003); the two lines are versioned independently (ADR 0004). Live consumers rely on fail-closed compatibility behavior.
+- Deployment constraints: Events ships as GitHub releases only (no PyPI since 2026-12-16, #339): the services' per-OS native binaries, a JVM jar, the contract bundles, the contract tools and the generated Python clients, each with a sha256 and build provenance (ADR 0003), at one lockstep version (`contracts/versioning-and-compatibility.md`). No Python Events domain package ships from 13.0.0 (ADR-0011). Live consumers rely on fail-closed compatibility behavior.
 
 ## Governance Activation
 
@@ -38,12 +38,12 @@ template_set: software-dev-default
 ## Policy Summary
 
 - Intent: Publish canonical event envelopes, conformance fixtures, and compatibility rules consumed by Spec Kitty systems.
-- Languages/Frameworks: Python 3.10+ with Pydantic event models, committed JSON Schemas, and conformance fixtures as part of the public contract. Java 25 for the Java binding (see Language Bindings) and the events-domain services (see Services), built with Gradle (Kotlin DSL) as the single Java toolchain; the services also build as GraalVM native images.
-- Testing: Use pytest, hypothesis, schema drift checks, and conformance fixture validation for any event contract change. Java code is tested with JUnit and ArchUnit (onion and boundary rules are mandatory for service modules), contract conformance tests against `contracts/`, and native smoke tests for release builds. Every binding passes the shared conformance fixtures.
-- Quality Gates: pytest, committed schema generation checks, and mypy --strict must pass before merge. Every PR also passes `uv run pytest --pyargs spec_kitty_events.conformance` and a green Gradle check (`./gradlew verifyAll`, or `make test-java` for the Java binding), with strict Gradle dependency verification and SHA-pinned actions in the service workflows and in any workflow added or changed from this amendment on.
+- Languages/Frameworks: the OpenAPI contracts under `contracts/` are the public contract. Java 25 for the events-domain services (see Services), built with Gradle (Kotlin DSL) as the single Java toolchain; the services also build as GraalVM native images. Python 3.10+ for development tooling only (contract tools, docs, changelog and release scripts) and for the Python clients generated from the contracts.
+- Testing: The contract tools and the services' conformance tests check every contract change. Java code is tested with JUnit and ArchUnit (onion and boundary rules are mandatory for service modules), contract conformance tests against `contracts/`, golden ledgers, @jvm BDD scenarios, and native smoke tests for release builds. The development tooling is tested with pytest.
+- Quality Gates: the required checks (`acceptance`, `service-gate`, `docs-build`) and a green Gradle check (`./gradlew verifyAll`) must pass before merge, with strict Gradle dependency verification and SHA-pinned actions in the service workflows and in any workflow added or changed from the amendment of 2026-10-29 on. No packaged conformance gate and no mypy gate remain (13.0.0, #436).
 - Review Policy: Any change to event envelopes, payload fields, schema versioning, or conformance fixtures requires deliberate compatibility review.
 - Performance Targets: Validation and replay helpers should stay deterministic and efficient for normal CLI and Events-service event volumes.
-- Deployment Constraints: Package must ship as a Python library with committed schemas and fixtures (GitHub releases, tag `v*`, no longer PyPI since 2026-12-16 (#339); pinned by SHA under the programme exception, see Package Boundary), and the Java binding is versioned with it (see Language Bindings). The services ship on a separate `service-v*` line of GitHub releases carrying per-OS native binaries, a JVM jar, contract bundles, contract tools and conformance fixtures, each with a sha256 and build provenance (ADR 0003); the two lines are versioned independently (ADR 0004). Live consumers rely on fail-closed compatibility behavior.
+- Deployment Constraints: Events ships as GitHub releases only (no PyPI since 2026-12-16, #339): the services' per-OS native binaries, a JVM jar, the contract bundles, the contract tools and the generated Python clients, each with a sha256 and build provenance (ADR 0003), at one lockstep version (`contracts/versioning-and-compatibility.md`). No Python Events domain package ships from 13.0.0 (ADR-0011). Live consumers rely on fail-closed compatibility behavior.
 
 ## Project Directives
 
@@ -63,23 +63,21 @@ template_set: software-dev-default
 
 ## Package Boundary
 
-- `spec-kitty-events` is the canonical external package for Spec Kitty event envelopes, payload schemas, conformance fixtures, replay helpers, and compatibility policy.
-- The package must remain independent of CLI, tracker, and runtime implementation code. It should not import or depend on `spec-kitty`, `spec-kitty-tracker`, or `spec-kitty-runtime`.
-- **No test-time coupling either** (ADR 0002, decision 4, amended 2026-12-26; the Operator's ruling "Retire it", wayfinder `612f2bf`; spec-kitty-events#436): the test-only exception that let service CI check out `spec-kitty/spec-kitty` at a pinned SHA is retired with its last peer, lock interop. No CI job checks out core and no core SHA is pinned here; no build, runtime, test, packaging or Python-package dependency on core is allowed. The package rule above is unchanged.
-- The CLI and other consumers consume this package through released artifacts (GitHub releases since 2026-12-16, #339; earlier versions on PyPI). Do not rely on consumer vendoring, committed editable installs, path dependencies, or moving git refs as the production integration model.
-- **Programme exception (temporary, `EXPERIMENTAL-spec-kitty-*` only):** for the duration of that programme, `PROGRAM.md` §2 governs instead of the released-artifact rule above — every consumer pins an exact, immutable git SHA to this package rather than resolving a released artifact, via `[tool.uv.sources]` (source consumers) or a PEP 508 direct git reference (wheel-installed consumers, e.g. the CLI). An exact SHA pin that only moves through a reviewed PR is not a "moving git ref"; the ban above still applies in full to actually-moving refs (branches, tags that get re-pointed), vendoring, committed editable installs, and path/workspace dependencies. See `decisions/ADR-INTERNAL-PYTHON-PACKAGE-DISTRIBUTION-2026-08-27.md` in `EXPERIMENTAL-spec-kitty-planning`.
-- Use SemVer to communicate compatibility. Breaking event contract changes require a major release or an explicitly documented cutover policy.
-- Consumer compatibility should be proven with package conformance fixtures and downstream consumer tests rather than by forcing unrelated package releases into lockstep.
+- `spec-kitty-events` is the canonical home of the Events contract: the OpenAPI modules under `contracts/` (with the CloudEvents convention in `contracts/cloudevents/`), the services that serve them, and the compatibility policy. Since 13.0.0 it ships no Python Events domain package (ADR-0011, #436).
+- The services and the contract tooling must remain independent of CLI, tracker, and runtime implementation code. They do not import or depend on `spec-kitty`, `spec-kitty-tracker`, or `spec-kitty-runtime`.
+- **No test-time coupling either** (ADR 0002, decision 4, amended 2026-12-26; the Operator's ruling "Retire it", wayfinder `612f2bf`; spec-kitty-events#436): the test-only exception that let service CI check out `spec-kitty/spec-kitty` at a pinned SHA is retired with its last peer, lock interop. No CI job checks out core and no core SHA is pinned here; no build, runtime, test or packaging dependency on core is allowed.
+- The CLI and other consumers consume Events through released artifacts: the `service-v*` GitHub releases (the services, the contract bundles and the generated Python clients), pinned by tag and sha256. Do not rely on consumer vendoring, committed editable installs, path dependencies, or moving git refs as the production integration model.
+- Every contract module, generated client and service carries one release version, in lockstep (`contracts/versioning-and-compatibility.md`, superseding the programme exception's SHA pins for the retired package, Operator ruling of 2026-10-19). A breaking contract change requires a major release.
+- Consumer compatibility is proven by the contract tools, the services' conformance tests and golden ledgers, the generated clients' checks, and downstream consumer tests.
 
 ## Language Bindings
 
-Amendment of 2026-10-15 (spec-kitty/spec-kitty#6117 decision 11; unblocks spec-kitty/spec-kitty-events#92).
+Amendment of 2026-10-15 (spec-kitty/spec-kitty#6117 decision 11), amended 2026-12-26 and 2026-12-27 (#436).
 
 - The published OpenAPI contracts under `contracts/` are the single source of truth for the event contract. Clients are generated from them, or tested against them.
-- The Python binding (Python 3.10+ with Pydantic event models) remains required and keeps shipping as a Python library with committed schemas and fixtures.
-- The Java binding (`java/`) ships beside the Python binding, is built with Gradle (ADR 0003), and is versioned with the package (ADR 0004).
 - The services are tested against the contracts in their own tests.
-- Pydantic models stay the Python binding's models. How the schemas are authored and generated, the envelope, and which shape CloudEvents replaces are not decided here; ADR 0001 and the pull requests that implement it decide them. Every other rule in this charter, including the review policy for envelope changes, the fail-closed behavior and the package boundary, applies to every binding unchanged.
+
+The Python binding (the Pydantic package with committed schemas and fixtures) and the Java binding (`java/`, which held only the upcaster) retired in 13.0.0 (ADR-0011; amendment of 2026-12-27). The Python clients generated from the contracts are not a binding in that sense: they are built from the contract bundles and ship on the release line.
 
 ## Services
 
@@ -88,7 +86,7 @@ Amendment of 2026-10-29 (spec-kitty/spec-kitty-events#147; [ADR 0002](../../docs
 - This repository owns the events-domain services: the Mission Status Read API and the Mission Write API / event-log write core, their OpenAPI contracts under `contracts/`, and their `service-v*` release line (ADR 0002). The service code lives under `service/` from cutover.
 - Core and every other consumer pin released `service-v*` assets by tag and sha256 only (ADR 0002, ADR 0004). No consumer builds the services from source or fetches an asset by a moving reference.
 - The services must not depend on core (`spec-kitty/spec-kitty`) at build time, at run time or at test time; no coupling to core is allowed (amended 2026-12-26, spec-kitty-events#436: the test-only core pin is retired, see Package Boundary).
-- The services are Java 25, built in the same Gradle build as the Java binding, and ship as GraalVM native images plus a JVM jar (ADR 0003). The rules in Testing Standards and Quality Gates apply to them.
+- The services are Java 25, built in the repository's one Gradle build, and ship as GraalVM native images plus a JVM jar (ADR 0003). The rules in Testing Standards and Quality Gates apply to them.
 
 ## Documentation
 
@@ -111,6 +109,7 @@ Update the charter through pull request review by maintainers when governance or
 | 2026-12-26 | Package Boundary: the SaaS no longer appears as a package this one must not depend on or as a consumer ("The CLI and other consumers consume this package through released artifacts"). Performance targets name CLI and Events-service event volumes instead of SaaS volumes; the interview answer is updated to match, and the charter is not regenerated. | spec-kitty-events#421 |
 | 2026-12-26 | Package Boundary and Services: the test-only core pin is retired with the lock-interop job, its Python peer and `service/core-pin.json`. The services have no test-time coupling to core; no CI job checks out core. `charter.yaml` and the interview answers carry no rule about the pin, so they are unchanged. | spec-kitty-events#436 (FR-042); the Operator's ruling "Retire it" (wayfinder `612f2bf`); ADR 0002 decision 4, amended 2026-12-26 |
 | 2026-12-26 | Language Bindings, bullets 1 and 4: the published OpenAPI contracts under `contracts/` are the single source of truth for the event contract, and clients are generated from them or tested against them; the services are tested against the contracts in their own tests. Bullets 2, 3 and 5 stand until #436's WP05 retires the Python binding. `charter.yaml` and the interview answers carry no rule about the source of truth, so they are unchanged. | spec-kitty-events#436 (C-002, T023); [ADR-0011](../../docs/adr/0011-events-becomes-java-only.md), [ADR-0012](../../docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md); the Architect's direction "Events 13.0.0 as a full architectural cut" (wayfinder `612f2bf`) |
+| 2026-12-27 | The Python Events domain package, the upcasters and the Java binding retire (#436 WP05). Language Bindings: bullets 2, 3 and 5 removed. Package Boundary: no Python library; one lockstep release version for modules, clients and services; no package SemVer or package-fixture rule; the programme exception (SHA pins of the package, superseded by `contracts/versioning-and-compatibility.md` since the operator ruling of 2026-10-19) removed with the package. Policy Summary (Languages/Frameworks, Testing, Quality Gates, Deployment Constraints), Testing Standards, Quality Gates and Branch Strategy: no pytest, schema-generation, mypy or `--pyargs` gate for a package; Python is development tooling. Services: one Gradle build. `charter.yaml`: `testing.framework` is JUnit and `testing.type_checking` is empty. | spec-kitty-events#436 (C-002, FR-040, FR-041, T048); [ADR-0011](../../docs/adr/0011-events-becomes-java-only.md); the Architect's direction "Events 13.0.0 as a full architectural cut" (wayfinder `612f2bf`) and the Appendix rulings of its mission |
 
 ## Exception Policy
 

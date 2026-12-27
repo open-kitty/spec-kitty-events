@@ -1,8 +1,8 @@
 ---
 title: 'ADR-0001: Adopt CloudEvents 1.0 as the event envelope'
-description: 'Accepted: CloudEvents 1.0 structured JSON is the Spec Kitty event-log envelope; the 3.0.0 envelope and status-diary row are legacy inputs to a read-time upcaster.'
+description: 'Accepted, amended for 13.0.0: CloudEvents 1.0 is the contract''s envelope convention, its hand-written registry in contracts/cloudevents/; no route speaks it, no upcaster.'
 doc_status: active
-updated: 2026-12-26T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -12,7 +12,35 @@ authors:
 
 # ADR: adopt CloudEvents 1.0 as the event envelope
 
-**Status:** Accepted
+**Status:** Accepted; amended 2026-12-27 (CloudEvents is a convention of the contract, see below).
+
+**Amended 2026-12-27 ([#436](https://github.com/open-kitty/spec-kitty-events/issues/436),
+[ADR-0011](./0011-events-becomes-java-only.md)):** Events 13.0.0 is a full cut to the Java services and
+their OpenAPI contracts. The Architect's ruling (wayfinder `612f2bf`, the CloudEvents ruling of #436's
+Appendix): CloudEvents **stays as the contract's envelope convention, and the upcasters go**. This
+amendment does not supersede the ADR; it narrows what carries it out:
+
+- **The convention lives in `contracts/cloudevents/`:** `envelope.schema.json` (the envelope of a stored
+  row, `$id` `urn:org.open-kitty:schema:envelope.v2`) and `registry.json`, the type registry, both written
+  by hand. The registry has one entry per stored row form, 36 in all: the three work-package kinds
+  (`lane.transitioned.v2`, `wp.innerstate.changed.v1`, `wp.fact.recorded.v1`) and the 33 Mission-level
+  variants under their type names, `run.step.refused.v2` (`StepTransitionRefused`, #393, Q-13) new and at
+  `.v2` like every Mission-level type of 13.0.0. Each entry's `dataschema` is a `$ref` to the OpenAPI
+  stored-row component (`StoredWorkPackageRow`, `StoredMissionRow`) and its `row` a `$ref` to the variant
+  that form holds, so the row schemas have one representation. A CloudEvent of the convention carries
+  that `$ref` as `dataschema` and the stored row as `data`; `id` is the row's `event_id`.
+- **Not served.** No route of the services speaks CloudEvents. `contracts/tools/cloudevents_check.py`,
+  run with the contract tools and by `:contracts:check`, proves that every registry `$ref` resolves and
+  that every stored row form has exactly one type.
+- **Retired:** the Python and Java upcasters, the Java binding (`java/`, which held only the upcaster),
+  the 347-case upcast corpus and its generator, the read profile (`envelope.read.schema.json`), the
+  `data/` and `composed/` schemas of the producer contract, the `legacy_shapes` and the `dataschema` URN
+  base, the `schemaversion` attribute and the project scope (`ProjectInitialized` is no Mission row,
+  FR-045). The total order this ADR proposes retired with `contracts/total-order.md`; the services order a
+  ledger by the `event_id` they mint ([ADR-0012](./0012-events-13-wire-semantics-record-order-and-factual-projections.md)). The envelope
+  keeps `lamportclock` and `nodeid` as attributes of the convention.
+- **Superseded text.** Below, the upcaster, the legacy forms, the read profile, the producer contract under
+  `src/` and the Java binding describe what 13.0.0 removed. They are history, not obligations.
 
 **Amended 2026-12-15:** question 4's prefix moves from `ai.spec-kitty` to `org.open-kitty`
 (operator decision: the spec-kitty.ai domain is gone and the project moved to the open-kitty

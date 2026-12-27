@@ -3,8 +3,8 @@ governance:
   testing:
     min_coverage: 0
     tdd_required: false
-    framework: pytest
-    type_checking: mypy --strict
+    framework: junit
+    type_checking: ''
   quality:
     linting: ''
     pr_approvals: 1

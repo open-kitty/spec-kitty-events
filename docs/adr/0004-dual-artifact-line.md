@@ -2,7 +2,7 @@
 title: 'ADR-0004: two independent release lines, the PyPI package and the services'
 description: 'Accepted: the PyPI package (v*) and the services (service-v*) are versioned independently; the Java binding follows the package; core pins each line separately.'
 doc_status: active
-updated: 2026-12-16T00:00:00Z
+updated: 2026-12-27T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -251,6 +251,20 @@ Where this record says "PyPI" for the package line, read "the GitHub release". B
 ship as GitHub releases; they stay versioned independently, and only the package release is
 marked latest. Consumers install the release's wheel by URL or pin a git SHA, as core already
 does under the programme exception. Earlier PyPI releases stay on PyPI unchanged.
+
+## Amendment of 2026-12-27: the package line retires
+
+The Python Events domain package retired in 13.0.0 ([ADR-0011](./0011-events-becomes-java-only.md), #436 WP05),
+and the Java binding with it. What this ADR decided for them no longer applies:
+
+- **The package line.** No Python Events domain package is built or released; `publish-release.yml` is deleted.
+  `pyproject.toml` stays as the manifest of the development tooling only. Which line carries 13.0.0, and the `v*`
+  tags, are #436's WP07 (a single release line); until it lands, no workflow publishes on `v*`.
+- **The binding follows the package.** The Java binding (`java/`) is deleted, so nothing is versioned with the
+  package. The services, the contract modules and their generated clients carry one lockstep version
+  (`contracts/versioning-and-compatibility.md`).
+- **The release gate's package-version guard** (`scripts/release/check_service_events_version.py`, #323) is
+  deleted: the conformance manifest and the reducer port pin it compared with the package version are gone.
 
 ## Alternatives considered
 
