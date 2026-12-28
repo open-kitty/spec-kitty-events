@@ -282,8 +282,8 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   sees a contract change instead of silently losing data (FR-039). **Adds only in a major:** a member added to a
   served closed form waits for a major release unless it goes into a declared open object. This assumes the
   clients and the services are installed at the same version.
-- **Every contract module carries the release version** (`13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then
-  `13.0.0`); the per-module `1.0.Z` line is closed. *Why:* Operator ruling "Full lockstep": one number says which
+- **Every contract module carries the release version** (`13.0.0-rc.N`, then `13.0.0`, at the tag; between tags
+  `main` carries the next development version, `<next>-SNAPSHOT`, #452); the per-module `1.0.Z` line is closed. *Why:* Operator ruling "Full lockstep": one number says which
   contracts, services and clients belong together.
 - **One release line, `v*`; the `service-v*` line has ended.** A `v*` tag publishes the services, the contract
   bundles and tools and the three client wheels at one version, on GitHub only. No macOS native ships, and the

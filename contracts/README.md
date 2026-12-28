@@ -346,8 +346,8 @@ column is a convention of that consumer and its definitions, not part of any con
 
 **Full lockstep** (Operator ruling "Full lockstep"; spec-kitty-events#436, FR-052;
 [`versioning-and-compatibility.md`](./versioning-and-compatibility.md)). Every module's
-`info.version` is exactly the release version: `13.0.0-SNAPSHOT` on `main`, then `13.0.0-rc.N`, then
-`13.0.0`. No module has a version of its own, so a module that did not change still moves with the
+`info.version` is exactly the release version: `13.0.0-rc.N`, then `13.0.0`, at the tag, and between tags the
+next development version, `<next>-SNAPSHOT`, on `main` (#452). No module has a version of its own, so a module that did not change still moves with the
 release. `breaking_check.py` and `release_check.py` refuse a module on another version
 (`VERSION_NOT_LOCKSTEP`; both take `--release-version` to name it).
 

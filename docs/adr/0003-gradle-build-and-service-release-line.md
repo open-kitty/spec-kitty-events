@@ -1,8 +1,8 @@
 ---
 title: 'ADR-0003: one Gradle build and the release line (service-v*, ended 2026-12-27; now v*)'
-description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; the release asset contract. Amended: Groovy contracts build; no macOS natives (ADR-0009); one v* line.'
+description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; the release asset contract. Amended: Groovy contracts; no macOS natives; one v* line; snapshot between tags.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -242,6 +242,29 @@ contract tools and the three client wheels, each with its `.sha256` and a proven
 - **Editorial correction.** The provenance command under [Release assets](#release-assets) names
   `open-kitty/spec-kitty-events` as repository and signer, the repository 13.0.0 is built from; it named the former
   `spec-kitty` org.
+
+## Amendment of 2026-12-28: `main` reopens a development version after every tag
+
+**Decision.** Between tags `main` carries a development version, `<next>-SNAPSHOT`, in every contract module's
+`info.version` and as the top heading of every module `CHANGELOG.md` (the Operator's decision on #452, option B,
+2026-12-28). The release pull request still sets the release version, and the tag names its merge commit. A small
+reopening pull request after the tag then moves `main` on:
+
+- after a release candidate `X.Y.Z-rc.N`, to `X.Y.Z-SNAPSHOT`;
+- after a final `X.Y.Z`, to `X.Y.(Z+1)-SNAPSHOT`. A later pull request whose change needs a minor or a major raises
+  it, in every module at once.
+
+**Why.** Without the step, `main` went on naming a released version after `v13.0.0-rc.1`. The next contract change
+then had nowhere to record itself: a module `CHANGELOG.md` heading for a version already released, or a heading
+of its own invention (#460 added `## Unreleased`). After a final tag, the next contract change would also have had to
+move every module's version itself (#180's hotspot). The rejected option was to keep the released version on `main`
+and teach the tools to read it as the next one not yet named. That changes the version rules of two tools, while this
+option uses the snapshot reading that `breaking_check.py` and `release_check.py` already have.
+
+**Consequences.** One more small pull request per tag. `13.0.0-SNAPSHOT` after `13.0.0-rc.1` sorts below the release
+candidate by semver precedence, though it is the later work. No check compares the two: a release candidate is never a
+baseline (ruling Q-27), and a snapshot is never released (`SNAPSHOT_RELEASE_REFUSED`). The steps are in the release
+guide, [Cut a release](../guides/service-protocol-and-releases.md#cut-a-release), step 8.
 
 ## Consequences
 
