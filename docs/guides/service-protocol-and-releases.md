@@ -253,10 +253,10 @@ pins the services, the bundles and the clients together; they cannot disagree on
 ### Cut a release
 
 **Pushing a `v*` tag is the Operator's act.** Never push `main`. Each tag gets its own small release pull request
-(the Operator's ruling Q-1 of Mission `events-13-full-cut-01MASNQX`). `main` carries `13.0.0-SNAPSHOT` only until the
-first release pull request merges; from then on it carries the version of the last release pull request, and the next
-one moves it on (step 2). No step reopens a `-SNAPSHOT` version: after the final `13.0.0` tag, the next development
-version is set by a follow-up (tracked in a follow-up issue).
+(the Operator's ruling Q-1 of Mission `events-13-full-cut-01MASNQX`). Between tags `main` carries a development version,
+`<next>-SNAPSHOT`, never a released one (the Operator's decision on #452, 2026-12-28). The release pull request moves
+it to the release version (step 2), the tag names that version, and a reopening pull request moves `main` on to the
+next development version (step 8).
 
 1. **Choose the version.** The line's semantic version: `13.0.0-rc.N` for a release candidate, `13.0.0` for the final.
 2. **Open the release pull request.** In it:
@@ -311,6 +311,18 @@ version is set by a follow-up (tracked in a follow-up issue).
    attestation from any workflow or branch in the repository. After publishing, run the release-protection audit by
    hand; it must stay green (see [Run and read the audit](#run-and-read-the-audit)).
 7. **Hand the pins to core**: the tag, the asset names and their sha256 sums.
+8. **Reopen the next development version** in a small pull request once the tag is pushed. It cannot be part of the
+   release pull request, whose merge commit the tag names at the release version. Move `info.version` in each
+   `contracts/<module>/openapi.yaml` to `<next>-SNAPSHOT`, and give each `contracts/<module>/CHANGELOG.md` a new top
+   heading `## <next>-SNAPSHOT` above the released one:
+   - after a release candidate `X.Y.Z-rc.N`, `<next>` is `X.Y.Z` (the version the candidates lead to);
+   - after a final `X.Y.Z`, `<next>` is `X.Y.(Z+1)`. A later pull request whose change needs a minor or a major
+     (a breaking change, or an add to a served closed form, see `contracts/README.md`) raises the snapshot to it, in
+     every module at once.
+
+   `13.0.0-SNAPSHOT` reopened after `13.0.0-rc.1` sorts below `13.0.0-rc.1` by semver precedence, though it is the
+   later work: as in Maven, a snapshot is read as the work in progress of `X.Y.Z`. No check compares the two, because a
+   release candidate is never a baseline (`breaking_check.py`, ruling Q-27), and a snapshot is never released.
 
 A failed run publishes nothing. Fix on `main` by a reviewed PR, then tag a new version; do
 not move or re-push a tag.

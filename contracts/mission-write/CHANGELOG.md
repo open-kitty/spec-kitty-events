@@ -3,6 +3,10 @@
 All notable changes to the `mission-write` contract are recorded here, newest first. The module
 version is the `info.version` of `openapi.yaml`.
 
+## 13.0.0-SNAPSHOT
+
+No change since `13.0.0-rc.1` yet.
+
 ## 13.0.0-rc.1
 
 ### The contract states its licence
