@@ -302,6 +302,31 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   `nodeid` gave meaning to the retired total order, and record order is the ULID `event_id`, carried as `id`
   (Operator ruling Q-17).
 
+### Authored events: the `emission` operational fact (after `13.0.0-rc.1`; #459)
+
+- **A fifth operational fact, `fact_type: emission`,** records an event authored by an `emit` action of a
+  work-package lifecycle transition (Charter ADR-0096, `on_transition`). The writer executes the `emit` by recording
+  the fact through `POST /missions/{missionId}/operational-facts`; the stored row is the event, and its
+  service-minted `event_id` is the event's identity. The payload is closed:
+  `{event: {namespace, type}, transition: {from, to, event?}, action_index, definition, lane_event_id}`, beside the
+  fact's `mission_id`, `wp_id`, `at` and `actor`, which are the context the event carries. *Why:* an `emit` names
+  only an event type, takes no configuration, and its registry declares no payload (Charter ADR-0051 decisions 1
+  and 12), so nothing authored is open; `transition`, `action_index` and `definition` name the declaration that
+  produced the event, and `lane_event_id` the transition row it belongs to.
+- **Events checks the form only.** It never resolves the event type against a registry and never reads the
+  definition. A `lane_event_id` that names no earlier transition of the work package is recorded and reported
+  (`lane_event_id_unknown`, F12), as for every fact. A retry is an `Idempotency-Key` retry; without a key, a retry
+  records the event twice.
+- **Where it is read.** History and the stream serve it as written, as every fact: CloudEvents type
+  `org.open-kitty.wp.fact.recorded.v1`, the authored type in `row.payload.event`. It counts in `factCount` and
+  moves no state.
+- **Against `13.0.0-rc.1`:** the request form accepts more, and the served forms carry a variant an rc.1 client
+  does not know, so a client generated from rc.1 refuses a history item or stream event holding an emission.
+  Upgrade the clients and the services together (lockstep), as the contracts require. Against `12.0.0`, the last
+  final release, it is part of the `13.0.0` major.
+- **Not in this change:** a failure form of `LandingFact`. Core records a failed landing as a refused
+  `progression_outcome`.
+
 ### Missions in flight
 
 Events builds no migration machinery, and **Core does not seed** (ADR-0010 D-6, amended on 26 December 2026, #439). The

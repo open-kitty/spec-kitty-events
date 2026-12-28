@@ -101,7 +101,8 @@ class OperationsTest {
         Arguments.of("AnnotationRow.attestation", base + "/inner-state-annotations", examples.resolve("AnnotationRow.attestation.yaml")),
         Arguments.of("OperationalFactRow.landing", base + "/operational-facts", examples.resolve("OperationalFactRow.landing.yaml")),
         Arguments.of("OperationalFactRow.progression-outcome", base + "/operational-facts",
-            examples.resolve("OperationalFactRow.progression-outcome.yaml")));
+            examples.resolve("OperationalFactRow.progression-outcome.yaml")),
+        Arguments.of("OperationalFactRow.emission", base + "/operational-facts", examples.resolve("OperationalFactRow.emission.yaml")));
   }
 
   /** The example's value, with each row's mission_id set to the Mission of the path. */

@@ -1,9 +1,11 @@
 title: OperationalFactPayload
 description: >-
-  The payload of an operational fact, one of four, selected by its fact_type (FR-032). fact_type is a
-  discriminator value, so it is closed: a new fact type is a new variant, in a major release.
+  The payload of an operational fact, one of five, selected by its fact_type (FR-032): an admission, a
+  contribution boundary, a landing, a progression outcome or an emission (#459). fact_type is a discriminator
+  value, so it is closed: a new fact type is a new variant, in a major release.
 oneOf:
   - $ref: AdmissionFact.yaml
   - $ref: ContributionBoundaryFact.yaml
+  - $ref: EmissionFact.yaml
   - $ref: LandingFact.yaml
   - $ref: ProgressionOutcomeFact.yaml

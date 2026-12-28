@@ -1,0 +1,81 @@
+title: EmissionFact
+description: >-
+  An authored event the writer emitted (#459): the event type an emit action of a work-package lifecycle
+  transition names (Charter ADR-0096 decision 2, on_transition), with the declaration that produced it and the
+  transition it belongs to. The row is the event: its event_id, minted by the service, is the event's identity,
+  and mission_id, wp_id, at and actor are the transition context the event carries (Charter ADR-0051 decision 12:
+  the client fills the data, the registry declares no payload). Closed; every closed value types what the fact
+  says, never whether it should have happened. Events checks the form only: it never resolves the event type
+  against a registry, never reads the definition and never consults Charter.
+type: object
+additionalProperties: false
+required:
+  - fact_type
+  - event
+  - transition
+  - action_index
+  - definition
+  - lane_event_id
+properties:
+  fact_type:
+    type: string
+    const: emission
+    description: The fact type; it selects this payload.
+  event:
+    title: EmittedEventType
+    type: object
+    additionalProperties: false
+    required:
+      - namespace
+      - type
+    properties:
+      namespace:
+        type: string
+        minLength: 1
+        pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+        description: The event type's namespace, a definition string, as the resolved definition serves it (for example com.acme).
+      type:
+        type: string
+        minLength: 1
+        pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+        description: >-
+          The event type's local name with its version, a definition string, as the resolved definition serves it
+          (for example review.requested.v1).
+    description: >-
+      The event type emitted, as {namespace, type}, the canonical form the resolved definition serves for an emit
+      (Charter ADR-0051, Amendment 2026-12-25). Opaque to Events.
+  transition:
+    title: EmissionTransition
+    type: object
+    additionalProperties: false
+    required:
+      - from
+      - to
+    properties:
+      from:
+        $ref: StateName.yaml
+        description: The state the transition left, an open state name (for a "*" or list from, the expanded edge's).
+      to:
+        $ref: StateName.yaml
+        description: The state the transition entered, an open state name.
+      event:
+        type: string
+        minLength: 1
+        pattern: '^(?=[^\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])(?!.*[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?![\s\S]))[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+(?![\s\S])'
+        description: The lifecycle transition's event, a definition string. Optional, as it is on the transition.
+    description: The lifecycle transition whose on_transition list declared the emit.
+  action_index:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    description: >-
+      The emit's position in that transition's on_transition list, counted from 0, in declaration order. With
+      definition and transition it names the declaration that produced the event.
+  definition:
+    $ref: DefinitionReference.yaml
+    description: The lifecycle definition the emit was declared in.
+  lane_event_id:
+    $ref: EventId.yaml
+    description: >-
+      The event_id of the transition row the emit belongs to. Events does not refuse one that names no transition;
+      the reader reports it (F12).

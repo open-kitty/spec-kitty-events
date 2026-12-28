@@ -210,6 +210,26 @@ class LedgerFoldTest {
   }
 
   @Test
+  void f11ToF13AnEmissionIsAKnownFactWhoseTransitionMustComeEarlier() {
+    Map<String, Object> emission = Map.of("fact_type", "emission", "event", Map.of("namespace", "com.acme", "type", "review.requested.v1"),
+        "transition", Map.of("from", "for_review", "to", "in_review", "event", "start_review"), "action_index", 0,
+        "definition", Rows.DEFINITION, "lane_event_id", id(1));
+    Map<String, Object> early = new LinkedHashMap<>(emission);
+    early.put("lane_event_id", id(9));
+    FoldedLedger ledger = fold(List.of(
+        line(id(1), transition("WP01", null, "claimed")),
+        line(id(2), fact("WP01", emission)),
+        // emitted for a transition recorded only later: unknown (F12), recorded all the same
+        line(id(3), fact("WP01", early)),
+        line(id(9), transition("WP01", "claimed", "in_progress"))));
+    assertThat(ledger.anomalies()).extracting(FoldAnomaly::reason).containsExactly(FoldAnomaly.Reason.LANE_EVENT_ID_UNKNOWN);
+    assertThat(ledger.anomalies().get(0).eventId()).isEqualTo(id(3));
+    WorkPackageProjection wp = ledger.workPackage("WP01").orElseThrow();
+    assertThat(wp.factCount()).isEqualTo(2);
+    assertThat(wp.state()).isEqualTo("in_progress");
+  }
+
+  @Test
   void f12AFactSharingItsEventIdWithATransitionIsAConflictReportedBothWays() {
     StoredLine move = line(id(1), transition("WP01", null, "claimed"));
     StoredLine fact = line(id(1), fact("WP01", Map.of("fact_type", "contribution_boundary", "contribution_id", "c1")));

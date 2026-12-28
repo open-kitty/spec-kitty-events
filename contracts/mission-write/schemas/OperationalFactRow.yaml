@@ -34,6 +34,10 @@ properties:
 examples:
   - $ref: ../examples/OperationalFactRow.landing.yaml
   - $ref: ../examples/OperationalFactRow.progression-outcome.yaml
+  - $ref: ../examples/OperationalFactRow.emission.yaml
 x-invalid-examples:
   - $ref: ../examples/OperationalFactRow.invalid-event-id.yaml
   - $ref: ../examples/OperationalFactRow.invalid-payload-type.yaml
+  - $ref: ../examples/OperationalFactRow.invalid-emission-joined-event.yaml
+  - $ref: ../examples/OperationalFactRow.invalid-emission-data.yaml
+  - $ref: ../examples/OperationalFactRow.invalid-emission-without-transition-row.yaml

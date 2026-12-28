@@ -5,7 +5,18 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
-No change since `13.0.0-rc.1` yet.
+### An operational fact records an authored event (#459)
+
+**Breaking against `13.0.0-rc.1`** (within the `13.0.0` major). `OperationalFactPayload` gains a fifth variant,
+`EmissionFact` (`fact_type: emission`): an event authored by an `emit` action of a work-package lifecycle
+transition (Charter ADR-0096, `on_transition`), which the writer executes by recording this fact on
+`recordOperationalFact`. Closed: `event` (`{namespace, type}`, the form the resolved definition serves),
+`transition` (`{from, to, event?}`, the edge whose `on_transition` declared the emit), `action_index` (its position
+in that list, from 0), `definition` (a `DefinitionReference`) and `lane_event_id` (required), beside the row's
+`mission_id`, `wp_id`, `at` and `actor`. The stored row is the event; its `event_id` is the event's identity. The
+service checks the form only and never resolves the event type. The request form accepts what it refused; the
+new `x-invalid-examples` pin what it still refuses: the joined event identifier, an undeclared member (`data`) and
+an emission without `lane_event_id`.
 
 ## 13.0.0-rc.1
 
