@@ -10,7 +10,7 @@ description: >-
   refused. The row is the event: its event_id, minted by the service, is the event's identity, and mission_id,
   wp_id, at and actor are the context the event carries (Charter ADR-0051 decision 12: the client fills the data,
   the registry declares no payload). A write's Idempotency-Key, stored beside the row, only de-duplicates retries
-  of that one write (ADR-0010 D-4); it links no write to another. The row's run_id names the attempt, which pairs
+  of that one write (ADR-0010 D-4); it links no write to another. Its attempt_id names the attempt, which pairs
   the emission with the progression outcome of the same attempt. Closed; every closed value types what the fact says, never whether it should have happened. Events
   checks the form only: it never resolves the event type against a registry, never reads the definition and
   never consults Charter.
@@ -22,6 +22,7 @@ required:
   - transition
   - action_index
   - definition
+  - attempt_id
 properties:
   fact_type:
     type: string
@@ -80,6 +81,15 @@ properties:
   definition:
     $ref: DefinitionReference.yaml
     description: The lifecycle definition the emit was declared in.
+  attempt_id:
+    type: string
+    minLength: 1
+    pattern: '^[^\u0000-\u0020\u007f-\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]+(?![\s\S])'
+    description: >-
+      The attempt this fact belongs to: one attempt of one move, which Core names (a ULID per attempt, or the
+      consolidation id for a consolidation's facts). It pairs an emission with the other facts of the same attempt, across
+      a refusal and a retry (Operator ruling of 28 December 2026). Required. Events records it as written and
+      links nothing by it.
   authority:
     $ref: AuthorityRecord.yaml
     description: >-

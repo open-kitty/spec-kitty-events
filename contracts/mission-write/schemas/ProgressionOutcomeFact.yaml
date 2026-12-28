@@ -9,6 +9,7 @@ required:
   - transition
   - result
   - definition
+  - attempt_id
 properties:
   fact_type:
     type: string
@@ -55,6 +56,15 @@ properties:
   lane_event_id:
     $ref: EventId.yaml
     description: The event_id of the transition the progression took. Optional.
+  attempt_id:
+    type: string
+    minLength: 1
+    pattern: '^[^\u0000-\u0020\u007f-\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]+(?![\s\S])'
+    description: >-
+      The attempt this fact belongs to: one attempt of one move, which Core names (a ULID per attempt, or the
+      consolidation id for a consolidation's facts). It pairs a progression outcome with the other facts of the same attempt, across
+      a refusal and a retry (Operator ruling of 28 December 2026). Required. Events records it as written and
+      links nothing by it.
   definition:
     $ref: DefinitionReference.yaml
     description: The definition the progression was evaluated under; required on this fact (FR-032).

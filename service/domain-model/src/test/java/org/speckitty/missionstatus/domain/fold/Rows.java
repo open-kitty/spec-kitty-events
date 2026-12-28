@@ -39,7 +39,6 @@ final class Rows {
 
   static Map<String, Object> fact(String wp, Map<String, Object> payload) {
     Map<String, Object> row = base("operational_fact", wp);
-    row.put("run_id", "run-1");
     row.put("payload", payload);
     return row;
   }

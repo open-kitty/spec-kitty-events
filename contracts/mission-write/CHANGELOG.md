@@ -5,14 +5,14 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
-### Every operational fact names its run (#459)
+### A progression outcome names its attempt (#459)
 
-**Breaking.** `OperationalFactRow` requires `run_id` (string, at least one character, the form of the Mission-level
-rows' `run_id`): the run, or attempt, the fact was produced in (Wayfinder Events-402 disposition C3; Operator ruling
-of 28 December 2026). It pairs the facts of one attempt, an emission with the same attempt's progression outcome
-included, across a refusal and a retry. A fact without it is refused (`x-invalid-examples`:
-`OperationalFactRow.invalid-without-run-id`); every fact example and the stored examples carry it. The
-`Idempotency-Key` stays what ADR-0010 D-4 makes it, retry de-duplication of one write, and correlates nothing.
+**Breaking.** `ProgressionOutcomeFact` requires `attempt_id`, as `EmissionFact` does: the attempt of one move the fact
+belongs to, named by Core (a ULID per attempt, or the consolidation id), in the form of `LandingFact`'s
+`consolidation_id` (no whitespace or control character). It pairs an attempt's emissions with its progression
+outcome across a refusal and a retry (Operator ruling of 28 December 2026). A progression outcome without it is
+refused (`x-invalid-examples`: `OperationalFactRow.invalid-progression-without-attempt-id`). It is not the
+Mission-level `run_id`, and the `Idempotency-Key` stays retry de-duplication of one write (ADR-0010 D-4).
 
 ### An operational fact records an authored event (#459)
 
@@ -21,7 +21,7 @@ included, across a refusal and a retry. A fact without it is refused (`x-invalid
 transition (Charter ADR-0096, `on_transition`), which the writer executes by recording this fact on
 `recordOperationalFact`. Closed: `event` (`{namespace, type}`, the form the resolved definition serves),
 `transition` (`{from, to, event?}`, the edge whose `on_transition` declared the emit), `action_index` (its position
-in that list, from 0), `definition` (a `DefinitionReference`) and an optional `authority` (`AuthorityRecord`),
+in that list, from 0), `definition` (a `DefinitionReference`), `attempt_id` and an optional `authority` (`AuthorityRecord`),
 beside the row's `mission_id`, `wp_id`, `at` and `actor`. It names no transition row: an action runs before the
 progression is recorded, so the emission stands whatever follows it. The stored row is the event; its `event_id` is
 the event's identity. The service checks the form only and never resolves the event type. The request form accepts

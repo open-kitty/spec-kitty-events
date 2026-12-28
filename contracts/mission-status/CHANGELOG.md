@@ -5,11 +5,11 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
-### Served facts carry their run (#459)
+### Served progression outcomes carry their attempt (#459)
 
-**Breaking.** A served operational fact (history items, stream row events) nests the 13.0.0 `OperationalFactRow`,
-which requires `run_id`. A 13.0.0 client refuses a fact line stored without it, such as one written under
-`13.0.0-rc.1`; the service still reads such a line (its line reader checks the generic members only) and folds it.
+**Breaking.** A served progression outcome (history items, stream row events) requires `attempt_id`. A 13.0.0 client
+refuses a progression outcome line stored without it, such as one written under `13.0.0-rc.1`; the service still
+reads such a line (its line reader checks the generic members only) and folds it.
 
 ### History and the stream serve the emission fact (#459)
 

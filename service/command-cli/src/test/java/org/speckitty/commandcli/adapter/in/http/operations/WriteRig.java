@@ -377,7 +377,7 @@ final class WriteRig implements AutoCloseable {
     String body = "\"fact_type\":\"" + type + "\"" + (members.isBlank() ? "" : "," + members)
         + (definition == null ? "" : ",\"definition\":" + definition);
     return "{\"kind\":\"operational_fact\",\"event_id\":\"" + id + "\",\"mission_id\":\"" + MISSION
-        + "\",\"wp_id\":\"" + wp + "\",\"run_id\":\"run-1\",\"at\":\"2026-12-24T10:00:00+00:00\",\"actor\":\"java-jenny\",\"payload\":{" + body + "}}";
+        + "\",\"wp_id\":\"" + wp + "\",\"at\":\"2026-12-24T10:00:00+00:00\",\"actor\":\"java-jenny\",\"payload\":{" + body + "}}";
   }
 
   /** The body of one operational fact: the {@code OperationalFactRow} itself. */

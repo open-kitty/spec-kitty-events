@@ -26,7 +26,7 @@ class EventDataContractTest {
 
   private static String fact(String eventId, String payload) {
     return Rows.stored(eventId, "{\"actor\":\"claude\",\"at\":\"2026-09-01T10:01:30+00:00\",\"kind\":\"operational_fact\",\"mission_id\":\"" + Rows.ALPHA_ID
-        + "\",\"payload\":" + payload + ",\"run_id\":\"run-1\",\"wp_id\":\"WP01\"}");
+        + "\",\"payload\":" + payload + ",\"wp_id\":\"WP01\"}");
   }
 
   /** One row of each kind: a transition, an operational fact and an annotation. */

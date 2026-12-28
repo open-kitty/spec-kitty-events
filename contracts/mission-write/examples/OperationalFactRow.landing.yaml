@@ -1,7 +1,6 @@
 kind: operational_fact
 mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
 wp_id: WP01
-run_id: run-01M5Z6N5
 at: '2026-12-26T11:00:00+00:00'
 actor: claude
 payload:

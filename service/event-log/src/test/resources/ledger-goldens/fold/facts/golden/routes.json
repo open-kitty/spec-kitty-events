@@ -216,7 +216,6 @@
             "contribution_id" : "c-1",
             "fact_type" : "contribution_boundary"
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
@@ -234,7 +233,6 @@
             "strategy" : "squash",
             "target" : "main"
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
@@ -246,6 +244,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -268,7 +267,6 @@
               "to" : "in_progress"
             }
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
@@ -280,6 +278,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -301,7 +300,6 @@
               "to" : "in_progress"
             }
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
@@ -313,6 +311,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -335,7 +334,6 @@
               "to" : "in_progress"
             }
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
@@ -347,6 +345,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -369,7 +368,6 @@
               "to" : "in_progress"
             }
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
@@ -384,7 +382,6 @@
             "fact_type" : "a_later_fact",
             "x" : "y"
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
@@ -396,6 +393,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -417,7 +415,6 @@
               "to" : "in_progress"
             }
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"
@@ -433,7 +430,6 @@
             "fact_type" : "admission",
             "reason" : "r"
           },
-          "run_id" : "r-1",
           "wp_id" : "WP01"
         },
         "sent_at" : "2026-09-01T10:00:01+00:00"

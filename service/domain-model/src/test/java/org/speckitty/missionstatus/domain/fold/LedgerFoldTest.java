@@ -213,9 +213,9 @@ class LedgerFoldTest {
   void f11ToF13AnEmissionIsAKnownFactThatStandsWhenTheProgressionIsRefused() {
     // An emit runs after the guards and before the progression is recorded, so the emission names no transition row.
     Map<String, Object> emission = Map.of("fact_type", "emission", "event", Map.of("namespace", "com.acme", "type", "review.requested.v1"),
-        "transition", Map.of("from", "claimed", "to", "in_progress", "event", "start"), "action_index", 0, "definition", Rows.DEFINITION);
+        "transition", Map.of("from", "claimed", "to", "in_progress", "event", "start"), "action_index", 0, "definition", Rows.DEFINITION, "attempt_id", "a-1");
     Map<String, Object> refused = Map.of("fact_type", "progression_outcome", "occurrence", "o1",
-        "transition", Map.of("to", "in_progress", "event", "start"), "result", "refused", "definition", Rows.DEFINITION);
+        "transition", Map.of("to", "in_progress", "event", "start"), "result", "refused", "definition", Rows.DEFINITION, "attempt_id", "a-1");
     FoldedLedger ledger = fold(List.of(
         line(id(1), transition("WP01", null, "claimed")),
         line(id(2), fact("WP01", emission)),
