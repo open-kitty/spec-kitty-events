@@ -1,12 +1,18 @@
 title: EmissionFact
 description: >-
   An authored event the writer emitted (#459): the event type an emit action of a work-package lifecycle
-  transition names (Charter ADR-0096 decision 2, on_transition), with the declaration that produced it and the
-  transition it belongs to. The row is the event: its event_id, minted by the service, is the event's identity,
-  and mission_id, wp_id, at and actor are the transition context the event carries (Charter ADR-0051 decision 12:
-  the client fills the data, the registry declares no payload). Closed; every closed value types what the fact
-  says, never whether it should have happened. Events checks the form only: it never resolves the event type
-  against a registry, never reads the definition and never consults Charter.
+  transition names (Charter ADR-0096 decision 2, on_transition), recorded when the action ran. What happened is
+  the event and when (event, at); its provenance is the definition, the transition and the action's position in
+  authored order (definition, transition, action_index); its attribution is the row's actor and, when the writer
+  names one, the authority (authority). An action runs after the transition's guards and before its progression
+  is recorded, which is recorded only if every action succeeds (Operator ruling), so an emission names no
+  transition row and stands as recorded whatever follows it: a later action failing, or the progression being
+  refused. The row is the event: its event_id, minted by the service, is the event's identity, and mission_id,
+  wp_id, at and actor are the context the event carries (Charter ADR-0051 decision 12: the client fills the data,
+  the registry declares no payload). A write's Idempotency-Key, stored beside the row, correlates it as it does
+  every row. Closed; every closed value types what the fact says, never whether it should have happened. Events
+  checks the form only: it never resolves the event type against a registry, never reads the definition and
+  never consults Charter.
 type: object
 additionalProperties: false
 required:
@@ -15,7 +21,6 @@ required:
   - transition
   - action_index
   - definition
-  - lane_event_id
 properties:
   fact_type:
     type: string
@@ -74,8 +79,8 @@ properties:
   definition:
     $ref: DefinitionReference.yaml
     description: The lifecycle definition the emit was declared in.
-  lane_event_id:
-    $ref: EventId.yaml
+  authority:
+    $ref: AuthorityRecord.yaml
     description: >-
-      The event_id of the transition row the emit belongs to. Events does not refuse one that names no transition;
-      the reader reports it (F12).
+      The authority the writer acts under in taking the transition (Charter ADR-0097), in the form a transition row
+      records it (#429). Optional, as on the transition row.

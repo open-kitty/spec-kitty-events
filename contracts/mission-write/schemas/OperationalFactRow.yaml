@@ -40,4 +40,4 @@ x-invalid-examples:
   - $ref: ../examples/OperationalFactRow.invalid-payload-type.yaml
   - $ref: ../examples/OperationalFactRow.invalid-emission-joined-event.yaml
   - $ref: ../examples/OperationalFactRow.invalid-emission-data.yaml
-  - $ref: ../examples/OperationalFactRow.invalid-emission-without-transition-row.yaml
+  - $ref: ../examples/OperationalFactRow.invalid-emission-without-action-index.yaml

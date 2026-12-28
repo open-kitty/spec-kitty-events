@@ -58,7 +58,7 @@ class WriteBodiesTest {
   @ParameterizedTest
   @ValueSource(strings = {"OperationalFactRow.invalid-event-id.yaml", "OperationalFactRow.invalid-payload-type.yaml",
       "OperationalFactRow.invalid-emission-joined-event.yaml", "OperationalFactRow.invalid-emission-data.yaml",
-      "OperationalFactRow.invalid-emission-without-transition-row.yaml"})
+      "OperationalFactRow.invalid-emission-without-action-index.yaml"})
   void theFactsTheContractRefusesAreRefused(String example) {
     assertThat(failure(bodies.parseFact(MISSION, example(example))).detail()).isEqualTo(WriteBodies.NOT_OF_FORM);
   }

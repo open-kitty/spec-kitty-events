@@ -210,23 +210,20 @@ class LedgerFoldTest {
   }
 
   @Test
-  void f11ToF13AnEmissionIsAKnownFactWhoseTransitionMustComeEarlier() {
+  void f11ToF13AnEmissionIsAKnownFactThatStandsWhenTheProgressionIsRefused() {
+    // An emit runs after the guards and before the progression is recorded, so the emission names no transition row.
     Map<String, Object> emission = Map.of("fact_type", "emission", "event", Map.of("namespace", "com.acme", "type", "review.requested.v1"),
-        "transition", Map.of("from", "for_review", "to", "in_review", "event", "start_review"), "action_index", 0,
-        "definition", Rows.DEFINITION, "lane_event_id", id(1));
-    Map<String, Object> early = new LinkedHashMap<>(emission);
-    early.put("lane_event_id", id(9));
+        "transition", Map.of("from", "claimed", "to", "in_progress", "event", "start"), "action_index", 0, "definition", Rows.DEFINITION);
+    Map<String, Object> refused = Map.of("fact_type", "progression_outcome", "occurrence", "o1",
+        "transition", Map.of("to", "in_progress", "event", "start"), "result", "refused", "definition", Rows.DEFINITION);
     FoldedLedger ledger = fold(List.of(
         line(id(1), transition("WP01", null, "claimed")),
         line(id(2), fact("WP01", emission)),
-        // emitted for a transition recorded only later: unknown (F12), recorded all the same
-        line(id(3), fact("WP01", early)),
-        line(id(9), transition("WP01", "claimed", "in_progress"))));
-    assertThat(ledger.anomalies()).extracting(FoldAnomaly::reason).containsExactly(FoldAnomaly.Reason.LANE_EVENT_ID_UNKNOWN);
-    assertThat(ledger.anomalies().get(0).eventId()).isEqualTo(id(3));
+        line(id(3), fact("WP01", refused))));
+    assertThat(ledger.anomalies()).isEmpty();
     WorkPackageProjection wp = ledger.workPackage("WP01").orElseThrow();
     assertThat(wp.factCount()).isEqualTo(2);
-    assertThat(wp.state()).isEqualTo("in_progress");
+    assertThat(wp.state()).isEqualTo("claimed");
   }
 
   @Test

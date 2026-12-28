@@ -308,15 +308,17 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   work-package lifecycle transition (Charter ADR-0096, `on_transition`). The writer executes the `emit` by recording
   the fact through `POST /missions/{missionId}/operational-facts`; the stored row is the event, and its
   service-minted `event_id` is the event's identity. The payload is closed:
-  `{event: {namespace, type}, transition: {from, to, event?}, action_index, definition, lane_event_id}`, beside the
+  `{event: {namespace, type}, transition: {from, to, event?}, action_index, definition, authority?}`, beside the
   fact's `mission_id`, `wp_id`, `at` and `actor`, which are the context the event carries. *Why:* an `emit` names
   only an event type, takes no configuration, and its registry declares no payload (Charter ADR-0051 decisions 1
   and 12), so nothing authored is open; `transition`, `action_index` and `definition` name the declaration that
-  produced the event, and `lane_event_id` the transition row it belongs to.
+  produced the event, and `actor` and `authority` who acted.
+- **It names no transition row.** An action runs after the guards and before the progression is recorded, which is
+  recorded only if every action succeeds (Operator ruling), so the emission is recorded first and stands whatever
+  follows: a later action failing or the progression refused. A write's `Idempotency-Key`, stored beside the row,
+  correlates it as it does every row; there is no other correlation member.
 - **Events checks the form only.** It never resolves the event type against a registry and never reads the
-  definition. A `lane_event_id` that names no earlier transition of the work package is recorded and reported
-  (`lane_event_id_unknown`, F12), as for every fact. A retry is an `Idempotency-Key` retry; without a key, a retry
-  records the event twice.
+  definition. A retry is an `Idempotency-Key` retry; without a key, a retry records the event twice.
 - **Where it is read.** History and the stream serve it as written, as every fact: CloudEvents type
   `org.open-kitty.wp.fact.recorded.v1`, the authored type in `row.payload.event`. It counts in `factCount` and
   moves no state.

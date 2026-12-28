@@ -16,4 +16,3 @@ payload:
     lifecycle_id: work-package
     definition_ref: kitty-specs/044-crossroads/mission-type/
     revision: 'sha256:1f0c6e0d'
-  lane_event_id: 01M5Z6N5ZM0000000000000003

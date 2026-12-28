@@ -12,11 +12,12 @@ version is the `info.version` of `openapi.yaml`.
 transition (Charter ADR-0096, `on_transition`), which the writer executes by recording this fact on
 `recordOperationalFact`. Closed: `event` (`{namespace, type}`, the form the resolved definition serves),
 `transition` (`{from, to, event?}`, the edge whose `on_transition` declared the emit), `action_index` (its position
-in that list, from 0), `definition` (a `DefinitionReference`) and `lane_event_id` (required), beside the row's
-`mission_id`, `wp_id`, `at` and `actor`. The stored row is the event; its `event_id` is the event's identity. The
-service checks the form only and never resolves the event type. The request form accepts what it refused; the
-new `x-invalid-examples` pin what it still refuses: the joined event identifier, an undeclared member (`data`) and
-an emission without `lane_event_id`.
+in that list, from 0), `definition` (a `DefinitionReference`) and an optional `authority` (`AuthorityRecord`),
+beside the row's `mission_id`, `wp_id`, `at` and `actor`. It names no transition row: an action runs before the
+progression is recorded, so the emission stands whatever follows it. The stored row is the event; its `event_id` is
+the event's identity. The service checks the form only and never resolves the event type. The request form accepts
+what it refused; the new `x-invalid-examples` pin what it still refuses: the joined event identifier, an undeclared
+member (`data`) and an emission without `action_index`.
 
 ## 13.0.0-rc.1
 

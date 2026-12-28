@@ -10,9 +10,8 @@ module version is the `info.version` of `openapi.yaml`.
 **Breaking against `13.0.0-rc.1`** (within the `13.0.0` major). The work-package history items and the stream's row
 events nest `StoredWorkPackageRow`, whose operational fact payload gains the `EmissionFact` variant
 (`fact_type: emission`, see `mission-write`). A client generated from `13.0.0-rc.1` refuses an item holding one;
-upgrade clients and services together. The fold knows the fact type (no `fact_type_unknown`), counts it in
-`factCount` and reports a `lane_event_id` that names no earlier transition (`lane_event_id_unknown`, F12). It moves
-no state.
+upgrade clients and services together. The fold knows the fact type (no `fact_type_unknown`) and counts it in
+`factCount`; it moves no state, and a later refused progression changes nothing of it.
 
 ## 13.0.0-rc.1
 
