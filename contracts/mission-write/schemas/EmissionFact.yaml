@@ -9,8 +9,9 @@ description: >-
   transition row and stands as recorded whatever follows it: a later action failing, or the progression being
   refused. The row is the event: its event_id, minted by the service, is the event's identity, and mission_id,
   wp_id, at and actor are the context the event carries (Charter ADR-0051 decision 12: the client fills the data,
-  the registry declares no payload). A write's Idempotency-Key, stored beside the row, correlates it as it does
-  every row. Closed; every closed value types what the fact says, never whether it should have happened. Events
+  the registry declares no payload). A write's Idempotency-Key, stored beside the row, only de-duplicates retries
+  of that one write (ADR-0010 D-4); it links no write to another. The row's run_id names the attempt, which pairs
+  the emission with the progression outcome of the same attempt. Closed; every closed value types what the fact says, never whether it should have happened. Events
   checks the form only: it never resolves the event type against a registry, never reads the definition and
   never consults Charter.
 type: object

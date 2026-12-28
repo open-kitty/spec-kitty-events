@@ -5,6 +5,12 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Served facts carry their run (#459)
+
+**Breaking.** A served operational fact (history items, stream row events) nests the 13.0.0 `OperationalFactRow`,
+which requires `run_id`. A 13.0.0 client refuses a fact line stored without it, such as one written under
+`13.0.0-rc.1`; the service still reads such a line (its line reader checks the generic members only) and folds it.
+
 ### History and the stream serve the emission fact (#459)
 
 **Breaking against `13.0.0-rc.1`** (within the `13.0.0` major). The work-package history items and the stream's row

@@ -5,6 +5,15 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Every operational fact names its run (#459)
+
+**Breaking.** `OperationalFactRow` requires `run_id` (string, at least one character, the form of the Mission-level
+rows' `run_id`): the run, or attempt, the fact was produced in (Wayfinder Events-402 disposition C3; Operator ruling
+of 28 December 2026). It pairs the facts of one attempt, an emission with the same attempt's progression outcome
+included, across a refusal and a retry. A fact without it is refused (`x-invalid-examples`:
+`OperationalFactRow.invalid-without-run-id`); every fact example and the stored examples carry it. The
+`Idempotency-Key` stays what ADR-0010 D-4 makes it, retry de-duplication of one write, and correlates nothing.
+
 ### An operational fact records an authored event (#459)
 
 **Breaking against `13.0.0-rc.1`** (within the `13.0.0` major). `OperationalFactPayload` gains a fifth variant,

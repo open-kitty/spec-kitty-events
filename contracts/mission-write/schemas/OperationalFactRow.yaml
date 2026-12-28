@@ -8,6 +8,7 @@ required:
   - kind
   - mission_id
   - wp_id
+  - run_id
   - at
   - actor
   - payload
@@ -22,6 +23,14 @@ properties:
   wp_id:
     $ref: WpId.yaml
     description: The work package the fact is about.
+  run_id:
+    type: string
+    minLength: 1
+    description: >-
+      The run the fact was produced in: the execution or attempt within the undertaking (Wayfinder, Events-402
+      disposition C3), in the form of the Mission-level rows' run_id. Required (Operator ruling of 28 December 2026). It
+      is what pairs facts of one attempt, an emission with the progression outcome of the same attempt included, across
+      a refusal and a retry. Events records it as written and links nothing by it.
   at:
     $ref: Instant.yaml
     description: When the fact occurred, as the writer asserts it.
@@ -41,3 +50,4 @@ x-invalid-examples:
   - $ref: ../examples/OperationalFactRow.invalid-emission-joined-event.yaml
   - $ref: ../examples/OperationalFactRow.invalid-emission-data.yaml
   - $ref: ../examples/OperationalFactRow.invalid-emission-without-action-index.yaml
+  - $ref: ../examples/OperationalFactRow.invalid-without-run-id.yaml

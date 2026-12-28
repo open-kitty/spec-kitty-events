@@ -316,7 +316,15 @@ the three published wheels. On the contracts themselves, the contract tools (`co
 - **It names no transition row.** An action runs after the guards and before the progression is recorded, which is
   recorded only if every action succeeds (Operator ruling), so the emission is recorded first and stands whatever
   follows: a later action failing or the progression refused. A write's `Idempotency-Key`, stored beside the row,
-  correlates it as it does every row; there is no other correlation member.
+  only de-duplicates retries of that one write (ADR-0010 D-4): it is no correlation and links no write to another.
+- **Every operational fact names its run (`run_id`, required).** The run is the execution or attempt within the
+  undertaking (Wayfinder Events-402 disposition C3), in the form of the Mission-level rows' `run_id`. It pairs the
+  facts of one attempt, an emission with that attempt's `progression_outcome` included, across a refusal and a retry
+  (Operator ruling of 28 December 2026). This changes every fact type, not only the new one: a writer adds `run_id`
+  to admission, contribution boundary, landing and progression outcome facts too. A fact line written under rc.1
+  without it is still read by the services' tolerant line reader, but is not of the 13.0.0 stored form, so a 13.0.0
+  client refuses it when served; finish Missions written under rc.1 before upgrading, as for every rc.1 ledger.
+  Transitions and annotations do not take it.
 - **Events checks the form only.** It never resolves the event type against a registry and never reads the
   definition. A retry is an `Idempotency-Key` retry; without a key, a retry records the event twice.
 - **Where it is read.** History and the stream serve it as written, as every fact: CloudEvents type
