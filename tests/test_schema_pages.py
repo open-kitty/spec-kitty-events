@@ -113,6 +113,8 @@ def test_write_produces_the_page_and_the_hub_block_and_check_is_clean(tmp_path: 
     ]
     page = (root / "docs/api/envelope/alpha.md").read_text(encoding="utf-8")
     assert "\nkind: Schematic\n" in page
+    # A generated page takes no page comments: they could not reach the schema (ADR-0094).
+    assert "\nfeedback: false\n" in page
     # The staged name is the page's stem (site/scripts/stage-docs-inputs.mjs).
     assert "\nschematic_path: schemas/alpha.schema.json\n" in page
     assert '\ndescription: "The alpha schema."\n' in page

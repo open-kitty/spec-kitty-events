@@ -2,11 +2,12 @@
 title: "Schema: CloudEvents envelope"
 description: "The CloudEvents 1.0 structured-JSON envelope of a stored Events row (ADR-0001, amended 2026-12-27; spec-kitty-events#436, FR-031): a convention of the contract, not a wire format."
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: API
 kind: Schematic
 schematic_path: schemas/cloudevents-envelope.schema.json
 editUrl: false
+feedback: false
 ---
 
 # Schema: CloudEvents envelope

@@ -243,6 +243,9 @@ def _page_body(page: Page, hubs: dict[str, Hub], run_date: str) -> str:
         # doc-kitty treats only its own producers as generated, so the page opts out of
         # Starlight's edit link itself (#371).
         ("editUrl", "false"),
+        # No page comments either (ADR-0094's reason for generated pages): a comment here
+        # cannot reach the schema it describes, and the page is rewritten from it.
+        ("feedback", "false"),
     ):
         lines.append(f"{key}: {value}")
     lines.append("---")
