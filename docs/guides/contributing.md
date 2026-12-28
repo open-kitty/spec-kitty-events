@@ -2,7 +2,7 @@
 title: Contributing
 description: How a change lands in spec-kitty-events — the branch-and-PR flow, the tests and contract checks to run, and a review proportionate to risk.
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -182,7 +182,13 @@ are.
 
 ### Sign-off (DCO)
 
-Every commit carries a `Signed-off-by:` line with your real name and email, made with `git commit
--s`. By signing off you certify the [Developer Certificate of Origin
+Every commit carries a `Signed-off-by:` line, made with `git commit -s`. By signing off you certify
+the [Developer Certificate of Origin
 1.1](https://github.com/open-kitty/spec-kitty-events/blob/main/DCO) for that commit. The pull
-request template asks you to confirm it.
+request template asks you to confirm it. Sign off with the name you are known by in the project (no
+anonymous contributions); a [GitHub no-reply
+address](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address)
+is fine if you'd rather not publish your email. The organisation's [contributing
+guide](https://github.com/open-kitty/.github/blob/main/CONTRIBUTING.md#developer-certificate-of-origin)
+explains what the certification means, how to add a missing sign-off, and how sign-offs are kept
+when work lands.
