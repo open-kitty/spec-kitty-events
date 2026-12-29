@@ -124,12 +124,11 @@ def test_only_the_publish_and_packages_jobs_can_write() -> None:
         "id-token": "write",
         "attestations": "write",
     }
-    # #472: packages writes packages and image attestations only; it cannot touch the release or the repository.
+    # #472: packages writes packages only; it cannot touch the release or the repository. The image attestations
+    # (id-token, attestations) return with the image push (#476).
     assert jobs["packages"]["permissions"] == {
         "contents": "read",
         "packages": "write",
-        "id-token": "write",
-        "attestations": "write",
     }
     for name in ("publish", "packages"):
         assert jobs[name]["if"] == "github.event_name == 'push'"
