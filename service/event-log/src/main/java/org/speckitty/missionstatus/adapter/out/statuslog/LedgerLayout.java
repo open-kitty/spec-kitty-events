@@ -4,8 +4,8 @@ import java.nio.file.Path;
 import java.util.regex.Pattern;
 
 /**
- * Where the services keep a Mission's ledgers in the storage directory they are configured with (spec-kitty-events#418, Operator rulings
- * of 25 December 2026, "Land #416, follow up" and "Repository folder for now"): one folder per Mission, named by its {@code mission_id},
+ * Where the services keep a Mission's ledgers in the storage directory they are configured with (spec-kitty-events#418, Operator ruling
+ * of 25 December 2026, "Land #416, follow up"; the storage directory is always named by the launcher, spec-kitty-events#465): one folder per Mission, named by its {@code mission_id},
  * with the Mission's work-package status ledger in it, {@code <storage>/<mission_id>/status.events.jsonl}, and beside it the Mission's own
  * ledger of Mission-level rows, {@code <storage>/<mission_id>/mission.events.jsonl} (spec-kitty-events#402). Each ledger file has its own
  * lock ({@link LedgerLockPath}), so a write to one never waits for the other.
@@ -16,13 +16,6 @@ import java.util.regex.Pattern;
  * 26-character ULID in Crockford base32, upper case (so it is one safe segment on every platform, and two ids never differ by case only).
  */
 public final class LedgerLayout {
-
-  /**
-   * The storage directory's name under the root when none is configured: a visible folder beside Core's {@code kitty-specs/} and
-   * {@code kitty-ops/}, owned by Events and outside {@code .kittify/} (Core's and the Charter's tree), so the user's ordinary commits
-   * carry it.
-   */
-  public static final String DEFAULT_STORAGE_DIRECTORY = "kitty-events";
 
   /** The file name of a Mission's work-package status ledger in its folder. */
   public static final String STATUS_LEDGER = "status.events.jsonl";
@@ -40,11 +33,6 @@ public final class LedgerLayout {
   /** Whether {@code missionId} is a Mission id this layout accepts as a folder name: exactly a ULID, upper case. */
   public static boolean isMissionId(String missionId) {
     return missionId != null && MISSION_ID.matcher(missionId).matches();
-  }
-
-  /** The storage directory under {@code root} when none is configured. */
-  public static Path defaultStorage(Path root) {
-    return root.resolve(DEFAULT_STORAGE_DIRECTORY);
   }
 
   /**

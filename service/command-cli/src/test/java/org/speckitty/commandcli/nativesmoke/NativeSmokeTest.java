@@ -107,7 +107,8 @@ class NativeSmokeTest {
       assertThat(Files.readString(service.endpointFile())).as("the running instance's endpoint file is untouched").isEqualTo(published);
 
       List<String> otherRoot = new ArrayList<>(ServiceProcess.argvPrefix());
-      otherRoot.addAll(List.of("serve", "--root", other.toAbsolutePath().toString(), "--state-dir", state.toAbsolutePath().toString()));
+      otherRoot.addAll(List.of("serve", "--root", other.toAbsolutePath().toString(), "--state-dir", state.toAbsolutePath().toString(),
+          "--storage-dir", ServiceProcess.storageDirectory(repository).toAbsolutePath().toString()));
       try (ServiceProcess mismatch = ServiceProcess.start(repository, otherRoot)) {
         assertThat(mismatch.awaitExit(Duration.ofSeconds(15))).as("another root on the bound state directory").isTrue();
         assertThat(mismatch.process.exitValue()).isEqualTo(3);

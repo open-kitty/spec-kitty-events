@@ -24,7 +24,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 /**
  * A real temporary root and the production HTTP application started on it, with its state directory outside the root and its storage
- * directory the default {@code <root>/kitty-events} (spec-kitty-events#418). The rig's Mission's ledger is seeded with one row.
+ * directory the tests' {@code <root>/kitty-events} (spec-kitty-events#418; the service has no default, #465). The rig's Mission's ledger is seeded with one row.
  */
 final class WriteRig implements AutoCloseable {
   static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
@@ -53,7 +53,7 @@ final class WriteRig implements AutoCloseable {
     SecureRandom random = new SecureRandom();
     token = ServiceToken.mint(random);
     runtime = new ServeRuntime(
-        new ServeOptions(repository, directory.path(), Duration.ofMinutes(5)), directory, serviceLock,
+        new ServeOptions(repository, directory.path(), repository.resolve("kitty-events"), Duration.ofMinutes(5)), directory, serviceLock,
         InstanceId.mint(System.currentTimeMillis(), random), token, RepositoryIdentity.of(repository),
         "0.0.0-dev", ignored -> { });
     ServeRuntime.install(runtime);

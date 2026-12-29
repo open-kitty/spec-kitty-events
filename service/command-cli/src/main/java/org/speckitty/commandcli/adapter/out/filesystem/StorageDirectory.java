@@ -15,9 +15,9 @@ import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 
 /**
- * The directory the service keeps its ledgers in (spec-kitty-events#418, Operator ruling of 25 December 2026, "Repository folder for now"):
- * {@code --storage-dir}, by default {@code <root>/kitty-events} ({@code LedgerLayout}). Events owns it and its layout; the user's ordinary
- * commits carry it, and the service runs no git. It is created at startup when absent (its parent must exist), with the access the
+ * The directory the service keeps its ledgers in (spec-kitty-events#418): {@code --storage-dir}, which the launcher always names; the
+ * service has no default of its own (spec-kitty-events#465). Events owns it and its layout; whoever keeps the ledgers in git commits it,
+ * a dedicated ledger worktree being the recommended arrangement, and the service runs no git. It is created at startup when absent (its parent must exist), with the access the
  * user's other files get, and its entries are made durable by syncing it and its parent at every start; its real path is taken once then: every ledger path is
  * computed under that real path. Where it will be ({@link #locate}) is known before it is created, so a start that is refused (another
  * root on a bound state directory) creates nothing.

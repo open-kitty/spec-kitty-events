@@ -64,7 +64,7 @@ public final class FilesystemMissionEventSource implements MissionEventSource {
 
   /**
    * The production source over the storage directory given as text, so that {@code config} (which may not name a file API, ArchUnit rule 7)
-   * can construct it from the storage directory the service was started on ({@code serve --storage-dir}, or {@code <root>/kitty-events}).
+   * can construct it from the storage directory the service was started on ({@code serve --storage-dir}).
    */
   public static FilesystemMissionEventSource forStorage(String storageDirectory) {
     return new FilesystemMissionEventSource(Path.of(storageDirectory));

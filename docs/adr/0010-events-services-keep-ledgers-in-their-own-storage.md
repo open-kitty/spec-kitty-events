@@ -2,7 +2,7 @@
 title: 'ADR-0010: the Events services keep the status ledgers in their own storage, addressed by mission_id'
 description: 'Supersedes ADR-0007 and the #404 amendments of ADR-0008: ledgers at <storage>/<mission_id>/, ids minted by the service, retries by Idempotency-Key.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-29T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -71,8 +71,9 @@ The Operator ruled on 25 December 2026:
 
 ### D-1: one storage directory, one folder per Mission
 
-The write service is started with `serve --root <root> --state-dir <dir> [--storage-dir <dir>]`. The storage
-directory defaults to `<root>/kitty-events`: a visible folder of the repository, beside Core's `kitty-specs/`
+The write service is started with `serve --root <root> --state-dir <dir> [--storage-dir <dir>]`. *(Since the
+[amendment of 2026-12-29](#amendment-of-2026-12-29-the-launcher-always-names-the-storage-directory-465),
+`--storage-dir` is required and there is no default.)* The storage directory defaulted to `<root>/kitty-events`: a visible folder of the repository, beside Core's `kitty-specs/`
 and `kitty-ops/` and outside `.kittify/`, so a repository can commit it like any other file (ruling 2). A
 Mission's ledger is `<storage>/<mission_id>/status.events.jsonl`, and its lock the empty sibling
 `status.events.jsonl.lock`, one per ledger file. The folder name is the Mission's id under the strict grammar
@@ -187,7 +188,8 @@ acknowledged.
 
 Git itself is an unlocked writer of the folder; the hazards are in the negative consequences. Their mitigation is
 a repository standing rule, not service machinery: keep the ledgers in a dedicated ledger worktree, and commit
-them frequently (ruling 9). **The default does not follow that rule**: `<main working tree>/kitty-events` is in
+them frequently (ruling 9). *(Superseded by the [amendment of 2026-12-29](#amendment-of-2026-12-29-the-launcher-always-names-the-storage-directory-465):
+the dedicated worktree is the recommended arrangement and there is no default.)* **The default did not follow that rule**: `<main working tree>/kitty-events` was in
 the very working tree whose checkout, reset, stash, pull or merge the rule warns about. The dedicated worktree is
 opt-in and documented (ruling 11), in `LAUNCHER.md`:
 
@@ -274,7 +276,7 @@ the record mechanics D-6 states.
 
 By Operator ruling of 26 December 2026, "Mirror write launcher". The read service no longer takes
 `mission-status.project-root`, `mission-status.storage-dir` and `mission-status.port`: it is started as the write service is,
-`serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]`, from the shared launcher both services
+`serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <s>]` (`--storage-dir` required since the amendment of 2026-12-29), from the shared launcher both services
 run (`service/launcher`), with its own state directory, `<git common dir>/spec-kitty-read-service`, and its own
 `binding.json`. Core passes both services the same `--storage-dir`; a read service whose binding disagrees exits 3
 (`STATE_DIR_ROOT_MISMATCH`). Where this record names `mission-status.storage-dir`, read the read service's
@@ -309,6 +311,35 @@ wire rules are [ADR-0012](./0012-events-13-wire-semantics-record-order-and-factu
   and its leak-pattern file. A ledger holds what its writers sent, so it is not for publishing; whoever publishes
   one, or a read service's answers, decides what to remove first.
 
+## Amendment of 2026-12-29: the launcher always names the storage directory (#465)
+
+By Operator ruling of 29 December 2026, superseding ruling 2 ("Repository folder for now") and ruling 11 (the
+dedicated worktree "Opt-in, documented"), under the standing direction "refuse early in Core, fix the underlying
+problem in Events".
+
+**Problem.** Core's WP15 work showed the default's hazard with the real CLI and the pinned services: a ledger
+committed on a Mission branch in `<main working tree>/kitty-events` was taken away when Core moved the root checkout
+back to the original branch, and the next write failed `MISSION_LEDGER_NOT_FOUND`. No rows were lost; they were still
+on the Mission branch. Core's `LEDGER_COMMITTED_ON_MISSION_BRANCH` refusal is the interim guard.
+
+**Decision.**
+
+1. **`--storage-dir` is required** on both services' command line, and the services have no default: a start
+   without it exits 2 and creates nothing. Storage stays file-based, in the directory named, with the layout of D-1.
+   No storage-type option is added; selectable arrangements stay #417's design.
+2. **The recommended arrangement is a dedicated ledger worktree**, opened by the client that launches the services
+   (Core), which commits the ledger updates there and pushes them independently of the rest of the checkout. The
+   services run no git. The user may select any other directory; outside every working tree, the ledgers travel
+   with no commit.
+3. D-1 and D-7 are read with this amendment: where they name the default `<root>/kitty-events`, there is none.
+
+**Consequences.** A branch switch, reset or stash in the checkout the user works in no longer touches the ledgers
+once the launcher names a directory outside it. The hazards of D-7 remain for whichever working tree holds the
+ledgers, which is why that tree should be one no one switches. A launcher that relied on the default exits 2 and
+must name the directory; Core already passes `--storage-dir`, and moves it to the ledger worktree on its side.
+Ledgers already in `<main working tree>/kitty-events` are not moved (D-6, no migration): stop the services, move the
+folder's contents and remove both `binding.json` (D-7) before starting with the new directory.
+
 ## Consequences
 
 ### Positive
@@ -329,9 +360,10 @@ wire rules are [ADR-0012](./0012-events-13-wire-semantics-record-order-and-factu
   the service writes can lose rows the service already acknowledged. A merge of two branches' ledgers can
   conflict, or leave ids out of order in the merged file; a conflicted merge leaves conflict markers, the
   Mission is then unreducible, and writes to it are refused until the file is fixed by hand. The mitigation is a
-  repository standing rule (D-7): a dedicated ledger worktree, and frequent commits. **The default storage does
-  not follow it**: `<main working tree>/kitty-events` is in the working tree the rule warns about, and the
-  dedicated worktree is opt-in (`--storage-dir`, set before the first start, D-7). Possible later hardening, not
+  repository standing rule (D-7): a dedicated ledger worktree, and frequent commits. Since the amendment
+  of 2026-12-29 (#465) the launcher always names the storage directory, and a dedicated ledger worktree is the
+  recommended arrangement; until then the default, `<main working tree>/kitty-events`, was in the working tree the
+  rule warns about. Possible later hardening, not
   built: a random id step, so that ledgers appended on two branches do not mint the same ids, and a re-check of
   the ledger's inode under the lock.
 - **A bare repository:** the default storage is then under the git directory, so no commit carries it.

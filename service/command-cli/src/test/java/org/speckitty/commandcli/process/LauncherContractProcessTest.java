@@ -164,7 +164,8 @@ public class LauncherContractProcessTest {
   void aStartWithAnotherRootOnABoundStateDirectoryExitsThreeByName() throws Exception {
     Path worktree = Files.createDirectories(root.resolve(".worktrees/feature"));
     List<String> mismatched = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
-    mismatched.addAll(List.of("serve", "--root", worktree.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString()));
+    mismatched.addAll(List.of("serve", "--root", worktree.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString(),
+        "--storage-dir", worktree.resolve("kitty-events").toString()));
     try (ServiceProcess bound = ServiceProcess.launch(root)) {
       JsonNode endpoint = assertReady(bound);
       try (ServiceProcess other = ServiceProcess.start(root, mismatched)) {
@@ -185,13 +186,27 @@ public class LauncherContractProcessTest {
     assertThat(worktree.resolve("kitty-events")).as("the refused start prepared no storage").doesNotExist();
   }
 
-  /** #418: --storage-dir names the storage directory; the default is <root>/kitty-events, created at startup. */
+  /**
+   * #465: the service has no storage directory of its own choosing. A start without --storage-dir exits 2 and creates nothing under the
+   * root (a default inside the working tree let a branch switch take the ledgers away); the one it is given is created at startup, and
+   * another one on the bound state directory is another binding.
+   */
   @Test
-  void theStorageDirectoryDefaultsToKittyEventsUnderTheRootAndCanBeNamed() throws Exception {
+  void theStorageDirectoryIsRequiredCreatedAtStartupAndBound() throws Exception {
+    List<String> unnamed = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
+    unnamed.addAll(List.of("serve", "--root", root.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString()));
+    try (ServiceProcess service = ServiceProcess.start(root, unnamed)) {
+      assertThat(service.awaitExit(Duration.ofSeconds(15))).as("a start without --storage-dir").isTrue();
+      assertThat(service.process.exitValue()).isEqualTo(2);
+    }
+    assertThat(ServiceProcess.storageDirectory(root)).as("no storage under the root").doesNotExist();
+    assertThat(ServiceProcess.stateDirectory(root).resolve("binding.json")).as("nothing bound").doesNotExist();
+
+    Path ledgers = ServiceProcess.storageDirectory(root);
     try (ServiceProcess service = ServiceProcess.launch(root)) {
       JsonNode endpoint = assertReady(service);
-      assertThat(root.resolve("kitty-events")).isDirectory();
-      assertThat(root.resolve("kitty-events/.gitignore")).as("lock and quarantine files stay out of commits").content().contains("*.lock", "*.torn");
+      assertThat(ledgers).isDirectory();
+      assertThat(ledgers.resolve(".gitignore")).as("lock and quarantine files stay out of commits").content().contains("*.lock", "*.torn");
       assertThat(ServiceProcess.shutdown(endpoint).status()).isEqualTo(202);
       assertThat(service.awaitExit(Duration.ofSeconds(10))).isTrue();
     }
@@ -230,7 +245,7 @@ public class LauncherContractProcessTest {
     Path storage = Files.createDirectories(root.resolve("kitty-events"));
     Path inside = storage.resolve("state");
     List<String> command = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
-    command.addAll(List.of("serve", "--root", root.toString(), "--state-dir", inside.toString()));
+    command.addAll(List.of("serve", "--root", root.toString(), "--state-dir", inside.toString(), "--storage-dir", storage.toString()));
     try (ServiceProcess service = ServiceProcess.start(root, command)) {
       assertThat(service.awaitExit(Duration.ofSeconds(15))).isTrue();
       assertThat(service.process.exitValue()).isEqualTo(1);
@@ -266,7 +281,8 @@ public class LauncherContractProcessTest {
       assumeTrue(false, "symbolic links are not available here");
     }
     List<String> command = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
-    command.addAll(List.of("serve", "--root", root.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString()));
+    command.add("serve");
+    command.addAll(ServiceProcess.serveFlags(root));
     try (ServiceProcess service = ServiceProcess.start(root, command)) {
       assertThat(service.awaitExit(Duration.ofSeconds(15))).isTrue();
       assertThat(service.process.exitValue()).isEqualTo(1);

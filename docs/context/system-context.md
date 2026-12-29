@@ -48,7 +48,7 @@ provides ([write-service protocol](/architecture/services/write-service-protocol
 
 ## Where the records are kept
 
-Each Mission has two ledgers in the services' storage directory, by default `<repository root>/kitty-events`: the
+Each Mission has two ledgers in the services' storage directory, which the launcher names (`--storage-dir`, #465; a dedicated ledger worktree is recommended): the
 work-package ledger `<mission_id>/status.events.jsonl` (transitions, annotations and operational facts) and the
 Mission's own ledger `<mission_id>/mission.events.jsonl` (the Mission-level rows). The write service is their only
 writer ([ADR-0010](/adr/0010-events-services-keep-ledgers-in-their-own-storage/)). The ledgers under `kitty-specs/`

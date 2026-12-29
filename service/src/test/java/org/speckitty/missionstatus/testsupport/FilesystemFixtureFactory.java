@@ -68,7 +68,7 @@ public final class FilesystemFixtureFactory {
     return over(root, null);
   }
 
-  /** The storage directory of a project root: the default, {@code <root>/kitty-events} (spec-kitty-events#418). */
+  /** The storage directory of a project root in the tests, {@code <root>/kitty-events} (spec-kitty-events#418; the service has no default, #465). */
   public static Path storage(Path root) {
     return root.resolve(FixtureTrees.STORAGE);
   }

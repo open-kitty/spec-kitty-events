@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(MissionStatusProperties.class)
 class ServiceWiring {
 
-  /** The ledgers of the storage directory the service was started on (its {@code --storage-dir}, or {@code <root>/kitty-events}). */
+  /** The ledgers of the storage directory the service was started on (its {@code --storage-dir}). */
   @Bean
   MissionEventSource missionEventSource(ServeRuntime runtime) {
     return FilesystemMissionEventSource.forStorage(runtime.launch().storagePath());

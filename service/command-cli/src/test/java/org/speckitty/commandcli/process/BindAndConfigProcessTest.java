@@ -26,7 +26,8 @@ class BindAndConfigProcessTest {
 
   private List<String> serve() {
     List<String> command = new ArrayList<>(ServiceProcess.argvPrefix());
-    command.addAll(List.of("serve", "--root", root.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString()));
+    command.addAll(List.of("serve", "--root", root.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString(),
+        "--storage-dir", ServiceProcess.storageDirectory(root).toString()));
     return command;
   }
 

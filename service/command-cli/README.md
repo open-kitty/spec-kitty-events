@@ -19,7 +19,7 @@ torn-tail refusal ([ADR-0012](../../docs/adr/0012-events-13-wire-semantics-recor
 
 **Ledgers addressed by `mission_id` (#418).** The service is started on a root (`--root`) and keeps
 each Mission's status log at `<storage>/<mission_id>/status.events.jsonl`, in the storage directory
-it was started with (`--storage-dir`, by default `<root>/kitty-events`). A request names its Mission in
+it was started with (`--storage-dir`, required). A request names its Mission in
 the path and nothing else: no location travels, so there is nothing to verify, and the request
 context is the actor only. Every row must carry the path's `mission_id`. The first write of a Mission
 creates its ledger. The service mints every row's `event_id` and answers it; a client that may retry a write
@@ -45,7 +45,7 @@ then through definition-driven execution in Charter and Core (spec C-008 of #436
 ## How to run
 
 ```bash
-java -jar build/libs/command-cli.jar serve --root <absolute directory> --state-dir <absolute path> [--storage-dir <absolute path>] [--idle-timeout <seconds>]
+java -jar build/libs/command-cli.jar serve --root <absolute directory> --state-dir <absolute path> --storage-dir <absolute path> [--idle-timeout <seconds>]
 ```
 
 The native binary takes the same arguments. That is the whole command line
@@ -59,10 +59,11 @@ The native binary takes the same arguments. That is the whole command line
   directory (lock, endpoint, log, `binding.json`), one service per state directory. Core's launcher
   names `<git common dir>/spec-kitty-write-service`, where it already reads the endpoint. It may not
   lie inside the storage directory.
-- `--storage-dir` is optional, absolute. It is where the ledgers are kept; without it,
-  `<root>/kitty-events`, a visible folder of the repository that Core can commit like any other file
-  (Operator ruling of 25 December 2026, "Repository folder for now"). It is created on the first start
-  that holds the service lock.
+- `--storage-dir` is required, absolute. It is where the ledgers are kept; the service has no default (#465,
+  Operator ruling of 29 December 2026: a default in the working tree let a branch switch take the ledgers away).
+  The recommended arrangement is `<ledger worktree>/kitty-events` in a dedicated ledger worktree
+  ([`LAUNCHER.md`](../../contracts/service-launch/LAUNCHER.md#the-storage-folder-in-git)). It is created on the
+  first start that holds the service lock.
 - `--idle-timeout` is a positive number of seconds. The default is 1800.
 - Anything else exits 2 and publishes nothing.
 

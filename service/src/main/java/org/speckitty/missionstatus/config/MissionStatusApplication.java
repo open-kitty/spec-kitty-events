@@ -16,7 +16,7 @@ import org.springframework.context.annotation.ImportRuntimeHints;
 
 /**
  * Entry point of the Mission Status API service, started by core's launcher as
- * {@code mission-status-api serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]}
+ * {@code mission-status-api serve --root <abs> --state-dir <abs> --storage-dir <abs> [--idle-timeout <seconds>]}
  * (contracts/service-launch/LAUNCHER.md; spec-kitty-events#434). The start before the application, its order and its exit codes are the
  * write service's, run by the shared launcher ({@link Launcher}, service-launcher): the command line (exit 2), the storage directory and
  * the state directory (exit 1), the binding (exit 3, {@code STATE_DIR_ROOT_MISMATCH}) and the single-instance lock (held: exit 0, nothing
@@ -37,7 +37,7 @@ public class MissionStatusApplication {
       new ServiceName(
           "mission-status-api",
           "read service",
-          "usage: mission-status-api serve --root <absolute directory> --state-dir <absolute path> [--storage-dir <absolute path>] [--idle-timeout <seconds>]");
+          "usage: mission-status-api serve --root <absolute directory> --state-dir <absolute path> --storage-dir <absolute path> [--idle-timeout <seconds>]");
 
   public static void main(String[] args) {
     if (Boolean.getBoolean(AOT_PROCESSING)) {

@@ -9,8 +9,8 @@ kind: Explanation
 
 # Event-log lock and append
 
-> **Current layout.** Each Mission has two ledgers in the write service's own storage (`--storage-dir`, by default
-> `<root>/kitty-events`): `<storage>/<mission_id>/status.events.jsonl` (the work packages') and
+> **Current layout.** Each Mission has two ledgers in the write service's own storage (`--storage-dir`, required since
+> #465): `<storage>/<mission_id>/status.events.jsonl` (the work packages') and
 > `mission.events.jsonl` (the Mission's own rows). Each has its own sibling lock file, `<ledger>.lock`
 > ([ADR-0010](../../adr/0010-events-services-keep-ledgers-in-their-own-storage.md), #418). The service runs no git
 > (#404), and Core writes through the service only (Operator ruling of 25 December 2026, "Services only"), so the lock

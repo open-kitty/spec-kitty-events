@@ -13,7 +13,7 @@ kind: Explanation
 > [ADR-0010](../../adr/0010-events-services-keep-ledgers-in-their-own-storage.md) (#418) and
 > [ADR-0012](../../adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md) set it: the write
 > service keeps each Mission's ledgers in its own storage, `<storage>/<mission_id>/status.events.jsonl` and
-> `mission.events.jsonl` (`--storage-dir`, by default `<root>/kitty-events`), a request names its Mission in the
+> `mission.events.jsonl` (`--storage-dir`, required since #465), a request names its Mission in the
 > path only, and the service mints every row's `event_id` and stores each row as one JCS line. It runs no git and commits nothing (#404). The process contract is
 > [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md).
 
@@ -244,10 +244,10 @@ is the normative text; the summary below follows it. Parts of it already stood i
 ADR 2026-10-27-1 (D-2, open question 6) and the OpenAPI document.
 
 - **Start.** The launcher runs
-  `<binary> serve --root <absolute directory> --state-dir <absolute path> [--storage-dir <absolute path>] [--idle-timeout <seconds>]`
+  `<binary> serve --root <absolute directory> --state-dir <absolute path> --storage-dir <absolute path> [--idle-timeout <seconds>]`
   (#404, #418). Core names the repository's main working tree as the root and
   `<git common dir>/spec-kitty-write-service` as the state directory, so every checkout reaches one
-  service; the storage directory defaults to `<root>/kitty-events`. Without `--idle-timeout`, the
+  service; the storage directory is required and has no default (#465). Without `--idle-timeout`, the
   service's default of 1800 s applies. A state directory bound to another root or storage directory
   exits 3 (`STATE_DIR_ROOT_MISMATCH`).
 - **Single instance.** The service takes `<state-dir>/service.lock` and publishes `endpoint.json` by

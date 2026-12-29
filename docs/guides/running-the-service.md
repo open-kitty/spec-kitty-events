@@ -90,13 +90,14 @@ Pick one:
    chmod +x "$asset"
    repo=/path/to/main/working/tree
    gcd="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)"
-   ./"$asset" serve --root "$repo" --state-dir "$gcd/spec-kitty-read-service" &
+   ledgers=/path/to/ledger/worktree   # the write service's, for instance: git worktree add --orphan -b ledgers "$ledgers"
+   ./"$asset" serve --root "$repo" --state-dir "$gcd/spec-kitty-read-service" --storage-dir "$ledgers/kitty-events" &
    # or the JVM fallback
-   java -jar mission-status-api-${ver}.jar serve --root "$repo" --state-dir "$gcd/spec-kitty-read-service" &
+   java -jar mission-status-api-${ver}.jar serve --root "$repo" --state-dir "$gcd/spec-kitty-read-service" --storage-dir "$ledgers/kitty-events" &
    ```
 
-   Pass the write service's `--storage-dir` too when it was started with one: both services read and write
-   the same storage directory.
+   Pass the write service's `--storage-dir`: both services read
+   and write the same storage directory, and neither has a default (#465).
 
 4. **Check** it answers, with the port and the token of its endpoint file:
 
@@ -125,7 +126,7 @@ export CONTRACT_BUNDLE="$out/bundle/mission-status/openapi.yaml"
 export CONTRACT_BUNDLE_SHA256="$(sha256sum "$CONTRACT_BUNDLE" | cut -d' ' -f1)"
 
 ./gradlew --no-daemon verifyAll                  # every module, the service's check included
-./gradlew :mission-status-api:bootRun --args='serve --root /path/to/project --state-dir /path/to/state/spec-kitty-read-service'
+./gradlew :mission-status-api:bootRun --args='serve --root /path/to/project --state-dir /path/to/state/spec-kitty-read-service --storage-dir /path/to/ledgers/kitty-events'
 ./gradlew :mission-status-api:nativeCompile     # GraalVM CE 25; the binary is in service/build/native/nativeCompile/
 ```
 
@@ -139,7 +140,7 @@ module (`bundle/mission-status`, `bundle/mission-write`, `bundle/service-launch`
 
 The service is started with the write service's command line (README, "How to run";
 [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md)):
-`serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]`. Any other command line
+`serve --root <abs> --state-dir <abs> --storage-dir <abs> [--idle-timeout <seconds>]`. Any other command line
 exits 2; the former keys `mission-status.project-root`, `mission-status.storage-dir` and `mission-status.port`
 were removed by #434 with no compatibility layer.
 
@@ -147,7 +148,7 @@ were removed by #434 with no compatibility layer.
 |---|---|---|
 | `--root` | none, required | The repository's main working tree, the root the write service serves. Its digest is the handshake's `repositoryId`. |
 | `--state-dir` | none, required | The read service's own directory: Core names `<git common dir>/spec-kitty-read-service`, the sibling of the write service's. It holds `binding.json`, `service.lock`, `endpoint.json` and `service.log`. |
-| `--storage-dir` | `<root>/kitty-events` | The write service's storage directory (the same `--storage-dir`); the ledgers read are its `<mission_id>/status.events.jsonl`. It need not exist yet: the listing is then empty. |
+| `--storage-dir` | none, required (#465) | The write service's storage directory (the same `--storage-dir`); the ledgers read are its `<mission_id>/status.events.jsonl`. It need not exist yet: the listing is then empty. |
 | `--idle-timeout` | `1800` | Seconds without a request (an open event stream counts as one) before the service drains and exits. |
 
 The port is the one the operating system picks; the service publishes it, with a bearer token every route
@@ -207,17 +208,24 @@ a Mission's identity is its folder name and its rows' `mission_id`, so a ledger 
 Mission is left out of the listing and is an unknown Mission (`404`) on a per-Mission route. A
 Mission's slug, friendly name, number, type, target branch and creation date are not served.
 
-**Where the ledgers are.** By default both services keep the ledgers in `<main working tree>/kitty-events`.
-**That default does not follow the standing rule** for ledgers in git: keep them in a dedicated ledger
-worktree and commit them frequently, because a checkout, reset, stash, pull or merge of the working tree
-that holds them takes no lock and can lose rows the write service has acknowledged. A conflicted merge
-leaves conflict markers in a ledger: the Mission is then unreducible, and the write service refuses every
-write to it until the file is fixed by hand. The dedicated worktree is opt-in:
+**Where the ledgers are.** Where you say: both services take the same required `--storage-dir`, and neither has
+a default (#465). Until 13.0.0 they defaulted to `<main working tree>/kitty-events`, where a branch switch in that
+checkout could take the ledgers away. **The recommended arrangement is a dedicated ledger worktree**, committed and
+pushed independently of the rest of the checkout (Core keeps it open for ledger updates): a checkout, reset, stash,
+pull or merge of a working tree that holds ledgers takes no lock and can lose rows the write service has
+acknowledged. A conflicted merge leaves conflict markers in a ledger: the Mission is then unreducible, and the write
+service refuses every write to it until the file is fixed by hand. Any other directory you select works the same;
+outside every working tree, the ledgers travel with no commit.
 
-1. Create a dedicated ledger worktree, for instance `git worktree add <ledger worktree> -b <ledger branch>`.
+1. Create a dedicated ledger worktree on a branch of its own with no other files, for instance
+   `git worktree add --orphan -b <ledger branch> <ledger worktree>` (git 2.42 or later; with an older git,
+   `git worktree add --detach <ledger worktree>` and then `git switch --orphan <ledger branch>` in it). When the
+   ledger branch already exists, as after a fresh clone, use `git worktree add <ledger worktree> <ledger branch>`
+   instead, before the first start, so the ledgers recorded so far are there
+   ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md#the-storage-folder-in-git)).
 2. Start both services with `--storage-dir <ledger worktree>/kitty-events`; both keep the main working tree
    as their root.
-3. Do it before the services' first start: each state directory's `binding.json` pins the storage it was
+3. Choose it before the services' first start: each state directory's `binding.json` pins the storage it was
    first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To move later, stop
    both services, move the ledgers yourself, and remove both `<state-dir>/binding.json` before starting them
    with the new `--storage-dir`
