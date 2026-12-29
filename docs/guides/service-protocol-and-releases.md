@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the one v* release line and its assets, how core pins a release, how to cut one, and its protection.'
 doc_status: active
-updated: 2026-12-28T00:00:00Z
+updated: 2026-12-29T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -228,6 +228,45 @@ windows-x64 is therefore caught on `main` after the merge, not on the pull reque
 on every platform it ships. The Operator observed this arrangement on #446; it is recorded here, and nothing
 monitors or gates it beyond the release run itself.
 
+### GitHub Packages
+
+Every release since `v13.0.0` also publishes to GitHub Packages (#472; the Operator's decision of 2026-12-29), from
+the `packages` job, after the release exists and from the release's own files. The packages are the release assets:
+nothing is rebuilt, so a Maven artifact has the sha256 of its asset in `SHA256SUMS`, and the release's attestations
+cover it.
+
+| Package | Where | Content |
+|---|---|---|
+| `org.open-kitty.events:mission-status-api:<ver>` | Maven, `https://maven.pkg.github.com/open-kitty/spec-kitty-events` | `mission-status-api-<ver>.jar` |
+| `org.open-kitty.events:command-cli:<ver>` | Maven, the same | `command-cli-<ver>.jar` |
+| `org.open-kitty.events:contract-bundles:<ver>@tar.gz` | Maven, the same | `contract-bundles-<ver>.tar.gz` |
+| `ghcr.io/open-kitty/spec-kitty-events/mission-status-api:<ver>` | container, ghcr.io | the read service's linux native, `linux/amd64` and `linux/arm64` |
+| `ghcr.io/open-kitty/spec-kitty-events/command-cli:<ver>` | container, ghcr.io | the write service's linux native, the same platforms |
+
+- **The images** (`scripts/release/container/Dockerfile`, `scripts/release/publish-images.sh`) copy the release's
+  linux natives onto a pinned `debian:bookworm-slim`, since the natives link glibc and libz. They run as user `65532`,
+  carry `LICENSE` and `NOTICE` under `/usr/share/doc/events/` and the OCI labels (source, version, revision, licence
+  `EUPL-1.2+`), and their entrypoint is the service, so `docker run <image> serve --root … --state-dir …
+  --storage-dir …` starts it. A service binds `127.0.0.1` only (`LAUNCHER.md`): run it with `--network host`, or reach
+  it from inside the container's network namespace. Bind-mounted `--root`, `--state-dir` and `--storage-dir`
+  directories must be usable by user `65532` (the launcher refuses a state directory others can reach), or run the
+  container with `--user <your uid>`. Each architecture is also tagged `<ver>-linux-amd64` and `<ver>-linux-arm64`.
+  Each index has a build-provenance attestation in the registry. The images are reproducible: every file and the
+  image config date from the tagged commit (`SOURCE_DATE_EPOCH`, `rewrite-timestamp`), so building them again gives
+  the same digests.
+- **The Maven artifacts** (`scripts/release/packages/`, a build of its own that resolves no dependency) carry a POM
+  naming the licence and the tag. GitHub's Maven registry asks for a token with `read:packages` even to read.
+- **No wheels.** GitHub Packages has no Python registry: the client wheels are on the release only.
+- **Visibility.** The Maven packages follow the repository's visibility, so they are public with it. A new container
+  image is private until an organisation owner makes it public, which is the Operator's act, once per image.
+- **A failed `packages` job** leaves the release in place. Re-run it: the Maven step skips an artifact already
+  published with the release's bytes and refuses one with other bytes (`scripts/release/maven-published.sh`; the
+  registry refuses to overwrite a version), and the images push again with the same digests.
+- **Only the release's files.** The job downloads them from the release, and the release's `SHA256SUMS` must be
+  byte-identical to the one the run assembled and attested.
+- **The rehearsal** builds the images and the Maven artifacts locally in `assemble`, so a rehearsal shows they build;
+  it publishes nothing.
+
 ### How core pins a release
 
 Core pins a `vX.Y.Z[-pre]` tag and the sha256 of each asset it uses, and moves the pin
@@ -298,19 +337,23 @@ next development version (step 8).
    not at exactly `<ver>` or without its heading (`release_check.py --release-version`, #314), a `-SNAPSHOT` contract,
    and a commit that is not an ancestor of `origin/main`, all before anything is built. It builds through
    `service.yml` (natives on three targets, golden replay, the jars and the wheels) in read-only jobs. Only `publish`
-   holds a write token, and it runs in the `service-release` environment: the run waits until
-   a required reviewer approves it under Actions → the run → Review deployments (see
-   [Release protection](#release-protection)). Before approving, the reviewer confirms that the
+   and `packages` hold a write token, and both run in the `service-release` environment: the run waits until
+   a required reviewer approves `publish` under Actions → the run → Review deployments, and once more for `packages`
+   after the release exists (see [Release protection](#release-protection)). Before approving, the reviewer confirms that the
    release run's own `service-gate` passed. Then it checks every asset
    against `SHA256SUMS`, attests provenance, re-checks that the tag still names the built commit, and runs
    `gh release create --verify-tag`, with `--prerelease --latest=false` for a `-` suffix and `--latest` for a final.
-   An existing release of the tag fails the step; a release is never replaced.
+   An existing release of the tag fails the step; a release is never replaced. `packages` then downloads the release
+   it created, checks it against `SHA256SUMS` and publishes it to GitHub Packages (see [GitHub Packages](#github-packages)).
 6. **Verify** the published release: download every asset, run
    `sha256sum --check --strict SHA256SUMS` and
    `gh attestation verify <asset> --repo open-kitty/spec-kitty-events --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`
    for each non-checksum asset. The signer and ref flags matter: `--repo` alone accepts an
    attestation from any workflow or branch in the repository. After publishing, run the release-protection audit by
-   hand; it must stay green (see [Run and read the audit](#run-and-read-the-audit)).
+   hand; it must stay green (see [Run and read the audit](#run-and-read-the-audit)). Then verify the packages: each
+   Maven artifact's sha256 equals its release asset's line in `SHA256SUMS`, and each image index holds `linux/amd64`
+   and `linux/arm64` and verifies with
+   `gh attestation verify oci://ghcr.io/open-kitty/spec-kitty-events/<service>:<ver> --repo open-kitty/spec-kitty-events --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`.
 7. **Hand the pins to core**: the tag, the asset names and their sha256 sums.
 8. **Reopen the next development version** in a small pull request once the tag is pushed. It cannot be part of the
    release pull request, whose merge commit the tag names at the release version. Move `info.version` in each
@@ -330,8 +373,8 @@ not move or re-push a tag.
 
 ### Release protection
 
-The workflow side is in `service-release.yml`: `publish` declares `environment: service-release`
-(#152). The protection itself is repository settings, which only an administrator can change. Keep the environment
+The workflow side is in `service-release.yml`: `publish` and `packages` declare `environment: service-release`
+(#152, #472). The protection itself is repository settings, which only an administrator can change. Keep the environment
 in place: a run that names a missing environment makes GitHub create it with no protection.
 
 **Before the first `v13` tag the Operator changes three settings personally** (C-006 of Mission
@@ -361,10 +404,10 @@ before the first tag. Items 1 and 2 below describe the settings once these acts 
      (accepted risk D9 under [Release-protection posture](#release-protection-posture); #329).
    - *Deployment branches and tags*: *Selected branches and tags*, with one tag rule, `v*` (`service-v*` until the
      Operator's act above).
-     A run from any other ref cannot enter the environment, so `publish` never runs there. The
-     environment guards only `publish`: another workflow that asks for `contents: write` (for
+     A run from any other ref cannot enter the environment, so neither `publish` nor `packages` runs there. The
+     environment guards only those two: another workflow that asks for `contents: write` (for
      example on a branch with an edited workflow) is not held by it (#221). See [Release-protection posture](#release-protection-posture).
-   - No environment secrets are needed: `publish` uses the job's `GITHUB_TOKEN` and OIDC.
+   - No environment secrets are needed: `publish` and `packages` use the job's `GITHUB_TOKEN` and OIDC.
 2. **Two tag rulesets.** `release-tags` (the Operator's act above), target `refs/tags/v*`, and `service-release-tags`
    (`26752412`, applied on 2026-11-07), target `refs/tags/service-v*`, which keeps the ended line's tags. Both are
    *Active*, with *Restrict creations*, *Restrict updates*, *Restrict deletions* and *Block force pushes*; only
@@ -387,7 +430,7 @@ gh api repos/open-kitty/spec-kitty-events/rulesets --jq '.[] | {id, name, target
 
 ### Release-protection posture
 
-The environment guards only `publish`. This section lists every other path to a release of the line (`v13` and
+The environment guards only `publish` and `packages`. This section lists every other path to a release of the line (`v13` and
 later, and the ended `service-v*` releases) and what covers it. The audit (`release-protection-audit.yml`, daily and read-only) is the compensating control.
 
 | Vector | Control | Status | Check it |
@@ -399,7 +442,8 @@ later, and the ended `service-v*` releases) and what covers it. The audit (`rele
 | The PR-lane canary (`ci-pr-lane-canary.yml`) minted a `spec-kitty-factory-ci` App token for every repository the former org-wide installation reached. | None needed. | **Retired** with the canary on the move off the planning-driven CI lane (#341). D7 (signed off by `stijn-dejongh` on 2026-11-11, #239; decision record `DM-01M755JB9N018XSX5VJ39HQRXP`) no longer applies. | None. |
 | The `service-release` environment lets the maintainer who pushes a `v*` tag approve its `publish`, and lets administrators bypass the approval, so the approval is not a second person's check. | The `release-tags` ruleset (`service-release-tags` for the ended line) restricts tag creation to `stijn-dejongh` and the `admins` team; its bypass list is checked by hand only (D6). The `gate` job's ancestor-of-`main` check is only as strong as D5. The audit expects exactly this posture and reports any change to it. | **Accepted risk, D9.** Signed off by `stijn-dejongh` on 2026-12-12 (#329). With one maintainer, *Prevent self-review* made every release unapprovable (it blocked rc.3). Combined with D5, one account controls the whole path from `main` through the tag and the approval to `publish`. Revisit when a second maintainer exists: turn *Prevent self-review* on and admin bypass off, then regenerate the expected file. | `gh api repos/open-kitty/spec-kitty-events/environments/service-release --jq '{can_admins_bypass, prevent_self_review: [.protection_rules[] \| select(.type=="required_reviewers") \| .prevent_self_review]}'` |
 | The rulesets' bypass lists. The audit's read-only token cannot read them (`bypass_actors` comes back null), so adding a bypass actor is not detected. | None in the audit. | **Accepted risk, D6.** Signed off by `stijn-dejongh` on 2026-11-11 (#239; decision record `DM-01M755J5E9J11CFV1JEA9T2X1A`). Revisit if GitHub exposes the lists to read tokens. | Run by hand with an admin login: `gh api repos/open-kitty/spec-kitty-events/rulesets/<id> --jq '.bypass_actors'` for `26558116`, `26752412` and the `release-tags` ruleset's id. Expected: `main` → the user `stijn-dejongh` (always); `service-release-tags` and `release-tags` → the `admins` team and `stijn-dejongh` (always). |
-| A published release's assets are replaced, or assets are added to it later. | The audit re-verifies every asset's digest and attestation each day. | **Detected daily, not prevented.** *Immutable releases* (Settings → General → Releases) would prevent it; it is off today. | The audit run. |
+| A published release's assets are replaced, or assets are added to it later. | The audit re-verifies every asset's digest and attestation each day. *Immutable releases* (Settings → General → Releases) prevents it: it is on, enforced by the owner, as the API reported on 2026-12-29 (`gh api repos/open-kitty/spec-kitty-events/immutable-releases`). | **Prevented; also detected daily.** The audit does not yet check that the setting stays on. | The audit run. |
+| A GitHub Packages tag is moved or an extra version is published outside the release run (#472): another workflow that asks for `packages: write`, for example on a branch with an edited workflow, or a maintainer token. A container tag can be overwritten; a Maven version cannot. | Consumers pin an image by digest and verify its attestation (`gh attestation verify oci://…`), and a Maven artifact by its release asset's sha256. | **Not detected yet.** The audit checks release assets only; extending it to the packages is #474. | — |
 | The audit itself is silenced: the workflow is disabled, its scheduled run is cancelled, or someone dispatches it from a branch with an edited script. | Trust only `schedule` runs and dispatch runs on `main`. A missing or cancelled daily run on `main` is itself a red signal. | **Residual risk, not yet signed off** (anyone with write access can do this; the audit cannot stop it; #254). | Actions → release-protection-audit, filtered to `main`. |
 
 A final release flagged by the audit is untrusted. Do not pin it, and investigate how it was created.

@@ -115,24 +115,39 @@ def test_workflow_token_is_read_only_by_default(path: Path) -> None:
     assert _load(path)["permissions"] == {"contents": "read"}
 
 
-def test_only_the_publish_job_can_write() -> None:
+def test_only_the_publish_and_packages_jobs_can_write() -> None:
     jobs = _load(RELEASE)["jobs"]
     writers = {name for name, job in jobs.items() if "permissions" in job}
-    assert writers == {"publish"}
+    assert writers == {"publish", "packages"}
     assert jobs["publish"]["permissions"] == {
         "contents": "write",
         "id-token": "write",
         "attestations": "write",
     }
-    assert jobs["publish"]["if"] == "github.event_name == 'push'"
+    # #472: packages writes packages and image attestations only; it cannot touch the release or the repository.
+    assert jobs["packages"]["permissions"] == {
+        "contents": "read",
+        "packages": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    for name in ("publish", "packages"):
+        assert jobs[name]["if"] == "github.event_name == 'push'"
+
+
+def test_packages_publish_only_after_the_release_exists() -> None:
+    # #472: a package is never published for a release that was not created.
+    needs = _load(RELEASE)["jobs"]["packages"]["needs"]
+    assert "publish" in needs
 
 
 def test_publish_runs_in_the_protected_release_environment() -> None:
     # #152: the environment carries the required reviewers and the v* tag policy, so the
     # write token is only issued after a reviewer approves the run.
     jobs = _load(RELEASE)["jobs"]
-    assert jobs["publish"]["environment"] == "service-release"
-    assert all("environment" not in job for name, job in jobs.items() if name != "publish")
+    writers = {"publish", "packages"}
+    assert all(jobs[name]["environment"] == "service-release" for name in writers)
+    assert all("environment" not in job for name, job in jobs.items() if name not in writers)
 
 
 def test_only_the_release_workflow_owns_v_tags() -> None:
@@ -985,3 +1000,21 @@ def test_contract_pull_requests_run_the_advisory_contract_checks() -> None:
     assert "contracts/tools/release_check.py --root contracts" in runs
     assert "contract-compatibility" not in jobs["service-gate"]["needs"]
     assert jobs["detect"]["outputs"]["contracts"] == "${{ steps.changes.outputs.contracts }}"
+
+
+def test_the_write_jobs_interpolate_nothing_into_their_scripts() -> None:
+    # #472: the two jobs that hold a write token pass every value through env:, never `${{ }}` inside run:, so no
+    # value can change the script it runs in.
+    jobs = _load(RELEASE)["jobs"]
+    for name in ("publish", "packages"):
+        for step in jobs[name]["steps"]:
+            assert "${{" not in step.get("run", ""), (name, step.get("name"))
+
+
+def test_packages_publish_the_release_this_run_assembled() -> None:
+    # #472: the packages are made of the release's files, and the release's SHA256SUMS must be the one this run
+    # built and attested (the service-release artifact), so a release changed since cannot be republished.
+    steps = _load(RELEASE)["jobs"]["packages"]["steps"]
+    assert any(step.get("with", {}).get("name") == "service-release" for step in steps)
+    download = next(step for step in steps if step.get("name") == "Download the release")
+    assert 'cmp dist/SHA256SUMS "$ASSEMBLED/SHA256SUMS"' in download["run"]

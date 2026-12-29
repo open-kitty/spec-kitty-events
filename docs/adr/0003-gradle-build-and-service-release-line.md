@@ -2,7 +2,7 @@
 title: 'ADR-0003: one Gradle build and the release line (service-v*, ended 2026-12-27; now v*)'
 description: 'Accepted: Gradle Kotlin DSL on JDK 25 builds every Java artifact; the release asset contract. Amended: Groovy contracts; no macOS natives; one v* line; snapshot between tags.'
 doc_status: active
-updated: 2026-12-28T00:00:00Z
+updated: 2026-12-29T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -265,6 +265,32 @@ option uses the snapshot reading that `breaking_check.py` and `release_check.py`
 candidate by semver precedence, though it is the later work. No check compares the two: a release candidate is never a
 baseline (ruling Q-27), and a snapshot is never released (`SNAPSHOT_RELEASE_REFUSED`). The steps are in the release
 guide, [Cut a release](../guides/service-protocol-and-releases.md#cut-a-release), step 8.
+
+## Amendment of 2026-12-29: releases also publish to GitHub Packages
+
+**Decision.** From `v13.0.0` a release also publishes to GitHub Packages (#472; the Operator's decision of
+2026-12-29, which held the tag for it). The service jars and the contract bundles go to the Maven registry as
+`org.open-kitty.events:<name>:<ver>`, and one container image per service, built from its linux natives, goes to
+`ghcr.io/open-kitty/spec-kitty-events/<service>:<ver>`. The GitHub release stays the canonical distribution and keeps
+every asset of the table above; the wheels stay there only, since GitHub Packages has no Python registry.
+
+**How.** A second write job, `packages`, runs after `publish` in the same `service-release` environment, with
+`packages: write` and what the image attestations need, and no `contents: write`. It downloads the release
+`publish` created, checks it against `SHA256SUMS`, and publishes those files: nothing is rebuilt, so a Maven artifact
+has its asset's sha256 and the release's attestations cover it, and an image holds its asset's bytes on a pinned base.
+The images get attestations of their own. The read-only `assemble` job builds both locally on every run, so a
+rehearsal shows they build.
+
+**Why this way.** Publishing from the assembled, attested files keeps one build and one set of bytes per version. A
+separate job after the release keeps `publish` as it was. It also means no package exists for a release that was not
+created, and a failed package step can be re-run without touching the release: the Maven step skips what is already
+published with the release's bytes, and the images are reproducible, so they push again with the same digests. The cost is a second approval per
+release.
+
+**Consequences.** The Maven packages follow the repository's visibility; a new container image is private until an
+organisation owner makes it public. Reading from GitHub's Maven registry needs a token even when a package is
+public. A package tag moved outside the release run is not yet detected by the audit (#474). The steps and the table are in the release guide,
+[GitHub Packages](../guides/service-protocol-and-releases.md#github-packages).
 
 ## Consequences
 
