@@ -20,7 +20,9 @@ release, and consumers use the Python clients generated from them. It is the fir
 line, so its contracts are the first a consumer can pin as released, and the API reference pages are marked released.
 The tag `v13.0.0` publishes, on GitHub only, the same asset set as `v13.0.0-rc.1`: the two services as natives
 (linux-x64, linux-arm64, windows-x64) and jars, the contract bundles and tools of `mission-write`, `mission-status`
-and `service-launch` at `13.0.0`, and the three client wheels.
+and `service-launch` at `13.0.0`, and the three client wheels. New with this release, the same files are also
+published to GitHub Packages: the jars and the contract bundles to the Maven registry, and one container image per
+service, built from its linux natives, to ghcr.io.
 
 Since `13.0.0-rc.1` it adds what Core's lifecycle needs from Events: an authored event recorded as an operational fact,
 the attempt that pairs emissions with a progression outcome, and the project (activation) a ledger line can name.
@@ -65,6 +67,16 @@ later, with `LICENSE` and `NOTICE` in the same release.
   activation, as in a project without Charter.
   - Move the clients and both services together: one that does not know `activation_id` refuses a line that carries it.
 
+- Every release now also publishes to GitHub Packages (#472). The read service's and write service's jars and the
+  contract bundles go to the Maven registry as `org.open-kitty.events:<name>:<ver>`. One container image per service,
+  built from its linux natives for `linux/amd64` and `linux/arm64`, goes to
+  `ghcr.io/open-kitty/spec-kitty-events/<service>:<ver>`, with a build-provenance attestation in the registry.
+  - Nothing is rebuilt: each package is published from the release's own files, after the release exists. A Maven
+    artifact therefore has its release asset's sha256 and is covered by the release's attestations.
+  - The GitHub release is still the canonical distribution. The client wheels are only there, since GitHub Packages
+    has no Python registry.
+  - Recorded as ADR-0003's amendment of 2026-12-29 and in the release guide, "GitHub Packages".
+
 ### Changed
 
 - `main` carries a development version between tags (#452). After each `v*` tag, a small pull request moves every
@@ -84,6 +96,12 @@ later, with `LICENSE` and `NOTICE` in the same release.
   ruling of 29 December 2026, replacing that part of #326). A finding may be left out only if it takes significant
   effort, needs its own reviewable pull request or needs a significant operator decision. Each one left out is filed
   as an issue the same day and named in the pull request. Review in proportion to risk is unchanged.
+
+### Fixed
+
+- The Python clients generate at a final version (#475). The build gave the generator a final version, such as
+  `13.0.0`, as a Groovy string rather than a `String`, and generation failed. A release candidate or a `-SNAPSHOT`
+  never took that path, so the first final release found it in its rehearsal.
 
 ### Security
 
