@@ -97,7 +97,8 @@ def pep440 = { String version ->
     return "${release}${[rc: 'rc', alpha: 'a', beta: 'b'][candidate.group(1)]}${candidate.group(2)}".toString()
 }
 
-// Two templates of the pinned generator are changed (#436, FR-036, as WP01 settled them), each at an anchor that must
+// Two model templates of the pinned generator are changed (#436, FR-036, as WP01 settled them), and three packaging
+// templates for the urllib3 floor (#356, below), each at an anchor that must
 // occur exactly once, so a generator bump that moves one fails the build instead of generating a different client:
 // - model_generic.mustache: from_dict passes model_validate only the members the input holds, so an absent member
 //   stays absent and a null stays null (absent means "no change" and null "clear" in an AnnotationDelta); the stock
@@ -131,6 +132,12 @@ def pythonEnumMissing = """{{#vendorExtensions.x-enum-open}}
 
 {{/vendorExtensions.x-enum-open}}
 """
+// The client's urllib3 floor (#356): the generator's templates require urllib3 >=2.7.0, which admits a version with
+// known advisories (PYSEC-2026-4175, -4176, -4177; fixed in 2.8.0). Each template names the floor in a fixed number
+// of places; another count fails the build, so a generator bump that changes them is looked at, not silently kept.
+def pythonUrllib3Floors = ['python/pyproject.mustache': 2, 'python/requirements.mustache': 1, 'python/setup.mustache': 1]
+def pythonUrllib3Old = ~/(?<pre>urllib3[^\n]*?)2\.7\.0/
+def pythonUrllib3New = '${pre}2.8.0'
 // The generator jar on the build's class path: a bump changes its name, so the templates are written again.
 def generatorJar = new File(OpenAPINormalizer.protectionDomain.codeSource.location.toURI()).name
 def templateText = { String resource ->
@@ -147,9 +154,10 @@ def requireOnce = { String text, String anchor, String what ->
     }
 }
 def pythonClientTemplates = tasks.register('pythonClientTemplates') {
-    description = 'Writes the Python model templates with the from_dict and _missing_ changes, from the pinned generator.'
+    description = 'Writes the Python model templates with the from_dict and _missing_ changes, and the urllib3 floor, from the pinned generator.'
     inputs.property('generatorJar', generatorJar)
     inputs.property('anchors', [pythonFromDictStart, pythonFromDictEnd, pythonNullRefusal, pythonEnumAnchor, pythonEnumMissing].join('\u0000'))
+    inputs.property('urllib3Floors', pythonUrllib3Floors.toString() + pythonUrllib3New)
     outputs.dir(pythonTemplateDir)
     doLast {
         def generic = templateText('python/model_generic.mustache')
@@ -166,6 +174,14 @@ def pythonClientTemplates = tasks.register('pythonClientTemplates') {
         pythonTemplateDir.mkdirs()
         new File(pythonTemplateDir, 'model_generic.mustache').setText(generic, 'UTF-8')
         new File(pythonTemplateDir, 'model_enum.mustache').setText(enumTemplate, 'UTF-8')
+        pythonUrllib3Floors.each { String resource, int expected ->
+            def text = templateText(resource)
+            def found = (text =~ pythonUrllib3Old).size()
+            if (found != expected) {
+                throw new GradleException("the Python ${resource} template names the urllib3 floor 2.7.0 ${found} times, not ${expected}; check it")
+            }
+            new File(pythonTemplateDir, resource.substring('python/'.length())).setText(text.replaceAll(pythonUrllib3Old, pythonUrllib3New), 'UTF-8')
+        }
     }
 }
 
