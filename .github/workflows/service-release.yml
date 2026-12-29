@@ -17,12 +17,16 @@
 # is given and uploads them as the artifact `service-release`. The publish job does not run. Its release notes and
 # lockstep checks only warn; the snapshot refusal still stops it.
 #
-# Jobs: gate -> build (service.yml, workflow_call) -> assemble (read-only) -> publish (tag push only,
-# the only job with a write token). publish runs in the `service-release` environment, so it waits for
-# a required reviewer, and the environment admits only v* tags (#152; the settings are listed in
-# docs/guides/service-protocol-and-releases.md, "Release protection").
-# The environment holds only `publish`: the paths it does not hold (another workflow with `contents: write`,
-# settings drift) are watched by the daily read-only `release-protection-audit.yml` (#221, #239).
+# Jobs: gate -> build (service.yml, workflow_call) -> assemble (read-only) -> publish (tag push only) -> packages
+# (tag push only). publish and packages are the only jobs with a write token: publish creates the GitHub release,
+# packages then publishes the same assembled bytes to GitHub Packages (#472): the service jars and the contract
+# bundles to the Maven registry, and one container image per service, from its linux natives, to ghcr.io. Both run in
+# the `service-release` environment, so each waits for a required reviewer, and the environment admits only v* tags
+# (#152; the settings are listed in docs/guides/service-protocol-and-releases.md, "Release protection"). assemble
+# builds the images and the Maven artifacts locally on every run, the rehearsal included, so a rehearsal shows they
+# build.
+# The environment holds only `publish` and `packages`: the paths it does not hold (another workflow with
+# `contents: write`, settings drift) are watched by the daily read-only `release-protection-audit.yml` (#221, #239).
 name: service-release
 
 on:
@@ -141,7 +145,7 @@ jobs:
   assemble:
     needs: [gate, build]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -170,6 +174,20 @@ jobs:
           TAG: ${{ needs.gate.outputs.tag }}
           BUNDLE_OUT: ${{ runner.temp }}/bundle-out
         run: scripts/release/service-release-assets.sh "$TAG" dist "$RUNNER_TEMP/natives"
+      # #472: the packages job publishes these same files; build them here first, read-only, so a rehearsal fails on
+      # what would fail there. The images go to the local image store, the Maven artifacts to a file:// repository.
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25.0.5"
+      - name: Check the images build
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: scripts/release/publish-images.sh "$TAG" dist ghcr.io/${{ github.repository }}
+      - name: Check the Maven artifacts publish
+        env:
+          VER: ${{ needs.gate.outputs.ver }}
+        run: ./gradlew --no-daemon -p scripts/release/packages publish -Pdist="$PWD/dist" -Pver="$VER" -PmavenUrl="file://$RUNNER_TEMP/m2"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: service-release
@@ -248,3 +266,78 @@ jobs:
           for name in "${listed[@]}"; do files+=("dist/$name" "dist/$name.sha256"); done
           gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" "${flags[@]}" \
             --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
+
+  # #472: publishes to GitHub Packages exactly the files the release now holds, after it exists, so a package is never
+  # published for a release that is not. It builds nothing but the image layers (a copy of the natives on a pinned
+  # base, container/Dockerfile) and holds only packages: write and what the image attestations need.
+  # A re-run after a failure republishes what it can: ghcr.io takes the same tags again, and the Maven registry
+  # refuses a version that is already there.
+  packages:
+    needs: [gate, publish]
+    if: github.event_name == 'push'
+    environment: service-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25.0.5"
+      # The release's own assets, from the release itself, checked against its SHA256SUMS.
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$REPO" --dir dist
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+      - name: Publish the jars and the contract bundles to the Maven registry
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VER: ${{ needs.gate.outputs.ver }}
+        run: >-
+          ./gradlew --no-daemon -p scripts/release/packages publish -Pdist="$PWD/dist" -Pver="$VER"
+          -PmavenUrl="https://maven.pkg.github.com/${{ github.repository }}"
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Publish the container images
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+          IMAGES_OUT: ${{ runner.temp }}/images.txt
+        run: scripts/release/publish-images.sh "$TAG" dist "ghcr.io/${{ github.repository }}" --push
+      - name: Name the images to attest
+        id: images
+        env:
+          IMAGES_OUT: ${{ runner.temp }}/images.txt
+        run: |
+          set -euo pipefail
+          while IFS=@ read -r name digest; do
+            case "$name" in */mission-status-api) echo "status_name=$name" >> "$GITHUB_OUTPUT"; echo "status_digest=$digest" >> "$GITHUB_OUTPUT" ;;
+                            */command-cli) echo "cli_name=$name" >> "$GITHUB_OUTPUT"; echo "cli_digest=$digest" >> "$GITHUB_OUTPUT" ;;
+            esac
+          done < "$IMAGES_OUT"
+      # The jars and the tarball need no attestation of their own: the release's attestations name their sha256.
+      - name: Attest the read service's image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.images.outputs.status_name }}
+          subject-digest: ${{ steps.images.outputs.status_digest }}
+          push-to-registry: true
+      - name: Attest the write service's image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.images.outputs.cli_name }}
+          subject-digest: ${{ steps.images.outputs.cli_digest }}
+          push-to-registry: true

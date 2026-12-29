@@ -115,24 +115,39 @@ def test_workflow_token_is_read_only_by_default(path: Path) -> None:
     assert _load(path)["permissions"] == {"contents": "read"}
 
 
-def test_only_the_publish_job_can_write() -> None:
+def test_only_the_publish_and_packages_jobs_can_write() -> None:
     jobs = _load(RELEASE)["jobs"]
     writers = {name for name, job in jobs.items() if "permissions" in job}
-    assert writers == {"publish"}
+    assert writers == {"publish", "packages"}
     assert jobs["publish"]["permissions"] == {
         "contents": "write",
         "id-token": "write",
         "attestations": "write",
     }
-    assert jobs["publish"]["if"] == "github.event_name == 'push'"
+    # #472: packages writes packages and image attestations only; it cannot touch the release or the repository.
+    assert jobs["packages"]["permissions"] == {
+        "contents": "read",
+        "packages": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    for name in ("publish", "packages"):
+        assert jobs[name]["if"] == "github.event_name == 'push'"
+
+
+def test_packages_publish_only_after_the_release_exists() -> None:
+    # #472: a package is never published for a release that was not created.
+    needs = _load(RELEASE)["jobs"]["packages"]["needs"]
+    assert "publish" in needs
 
 
 def test_publish_runs_in_the_protected_release_environment() -> None:
     # #152: the environment carries the required reviewers and the v* tag policy, so the
     # write token is only issued after a reviewer approves the run.
     jobs = _load(RELEASE)["jobs"]
-    assert jobs["publish"]["environment"] == "service-release"
-    assert all("environment" not in job for name, job in jobs.items() if name != "publish")
+    writers = {"publish", "packages"}
+    assert all(jobs[name]["environment"] == "service-release" for name in writers)
+    assert all("environment" not in job for name, job in jobs.items() if name not in writers)
 
 
 def test_only_the_release_workflow_owns_v_tags() -> None:
