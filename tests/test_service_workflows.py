@@ -1000,3 +1000,21 @@ def test_contract_pull_requests_run_the_advisory_contract_checks() -> None:
     assert "contracts/tools/release_check.py --root contracts" in runs
     assert "contract-compatibility" not in jobs["service-gate"]["needs"]
     assert jobs["detect"]["outputs"]["contracts"] == "${{ steps.changes.outputs.contracts }}"
+
+
+def test_the_write_jobs_interpolate_nothing_into_their_scripts() -> None:
+    # #472: the two jobs that hold a write token pass every value through env:, never `${{ }}` inside run:, so no
+    # value can change the script it runs in.
+    jobs = _load(RELEASE)["jobs"]
+    for name in ("publish", "packages"):
+        for step in jobs[name]["steps"]:
+            assert "${{" not in step.get("run", ""), (name, step.get("name"))
+
+
+def test_packages_publish_the_release_this_run_assembled() -> None:
+    # #472: the packages are made of the release's files, and the release's SHA256SUMS must be the one this run
+    # built and attested (the service-release artifact), so a release changed since cannot be republished.
+    steps = _load(RELEASE)["jobs"]["packages"]["steps"]
+    assert any(step.get("with", {}).get("name") == "service-release" for step in steps)
+    download = next(step for step in steps if step.get("name") == "Download the release")
+    assert 'cmp dist/SHA256SUMS "$ASSEMBLED/SHA256SUMS"' in download["run"]

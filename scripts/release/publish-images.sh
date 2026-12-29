@@ -20,10 +20,14 @@ ver=${BASH_REMATCH[1]}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 revision=$(git -C "$repo" rev-parse HEAD)
+# Reproducible images: every file of the build context and the image config date from the tagged commit, so a re-run
+# builds the same digests and re-pushing a tag does not move it.
+export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$repo" log -1 --format=%ct HEAD)}
 
 context=$(mktemp -d)
 trap 'rm -rf "$context"' EXIT
 cp "$repo/LICENSE" "$repo/NOTICE" "$here/container/Dockerfile" "$context/"
+touch -d "@$SOURCE_DATE_EPOCH" "$context"/*
 
 : > "${IMAGES_OUT:-/dev/null}"
 for service in mission-status-api command-cli; do
@@ -35,16 +39,23 @@ for service in mission-status-api command-cli; do
     line=$(grep -x "[0-9a-f]\{64\}  $asset" "$dist/SHA256SUMS") || { echo "$asset is not in SHA256SUMS" >&2; exit 1; }
     (cd "$dist" && sha256sum --check --strict --quiet <<<"$line")
     cp "$dist/$asset" "$context/$service-$arch"
+    touch -d "@$SOURCE_DATE_EPOCH" "$context/$service-$arch"
     ref="$image:$ver-linux-$arch"
-    docker build --quiet --platform "linux/$arch" --provenance=false \
+    docker build --quiet --no-cache --platform "linux/$arch" --provenance=false \
       --build-arg SERVICE="$service" --build-arg VERSION="$ver" --build-arg REVISION="$revision" \
-      -t "$ref" "$context" >/dev/null
+      --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+      --output "type=image,name=$ref,rewrite-timestamp=true" "$context" >/dev/null
     echo "built $ref"
     if [ "$push" = --push ]; then docker push --quiet "$ref" >/dev/null; refs+=("$ref"); fi
     rm "$context/$service-$arch"
   done
   if [ "$push" = --push ]; then
-    docker buildx imagetools create --tag "$image:$ver" "${refs[@]}"
+    # The index carries the description and source, so the package page shows them.
+    docker buildx imagetools create --tag "$image:$ver" \
+      --annotation "index:org.opencontainers.image.source=https://github.com/open-kitty/spec-kitty-events" \
+      --annotation "index:org.opencontainers.image.description=The Events $service service, the GraalVM native of release $tag." \
+      --annotation "index:org.opencontainers.image.licenses=EUPL-1.2+" \
+      "${refs[@]}"
     digest=$(docker buildx imagetools inspect "$image:$ver" --format '{{json .Manifest}}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')
     echo "pushed $image:$ver@$digest"
     echo "$image@$digest" >> "${IMAGES_OUT:-/dev/null}"

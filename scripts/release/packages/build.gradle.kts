@@ -4,7 +4,7 @@
 // attestations (keyed by digest) cover them too. It resolves no dependency (maven-publish is a core plugin), so it needs
 // no dependency verification of its own.
 //
-//   ./gradlew -p scripts/release/packages publish -Pdist=<dir> -Pver=<X.Y.Z[-pre]> -PmavenUrl=<url>
+//   ./gradlew -p scripts/release/packages publish -Pdist=<dir> -Pver=<X.Y.Z[-pre]> -PmavenUrl=<url> [-Pskip=<ids>]
 //
 // GitHub Packages takes the GITHUB_ACTOR and GITHUB_TOKEN of the environment as credentials.
 
@@ -35,6 +35,10 @@ fun asset(name: String): File {
 
 data class Item(val artifactId: String, val file: String, val extension: String, val description: String)
 
+// -Pskip=<artifactId>,…: the artifacts the registry already holds with the release's bytes (maven-published.sh), so a
+// re-run publishes only what is missing.
+val skip: Set<String> = providers.gradleProperty("skip").orNull?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
+
 val items = listOf(
     Item("mission-status-api", "mission-status-api-$ver.jar", "jar",
         "The Events read service (Mission Status API): a Spring Boot executable jar, run with java -jar on Java 25."),
@@ -46,7 +50,7 @@ val items = listOf(
 
 publishing {
     publications {
-        items.forEach { item ->
+        items.filter { it.artifactId !in skip }.forEach { item ->
             create<MavenPublication>(item.artifactId.replace("-", "")) {
                 artifactId = item.artifactId
                 artifact(asset(item.file)) { extension = item.extension }

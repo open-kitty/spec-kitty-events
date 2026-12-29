@@ -283,11 +283,13 @@ rehearsal shows they build.
 
 **Why this way.** Publishing from the assembled, attested files keeps one build and one set of bytes per version. A
 separate job after the release keeps `publish` as it was. It also means no package exists for a release that was not
-created, and a failed package step can be re-run without touching the release. The cost is a second approval per
+created, and a failed package step can be re-run without touching the release: the Maven step skips what is already
+published with the release's bytes, and the images are reproducible, so they push again with the same digests. The cost is a second approval per
 release.
 
-**Consequences.** Packages are private until an organisation owner changes their visibility. Reading from GitHub's
-Maven registry needs a token even when a package is public. The steps and the table are in the release guide,
+**Consequences.** The Maven packages follow the repository's visibility; a new container image is private until an
+organisation owner makes it public. Reading from GitHub's Maven registry needs a token even when a package is
+public. A package tag moved outside the release run is not yet detected by the audit (#474). The steps and the table are in the release guide,
 [GitHub Packages](../guides/service-protocol-and-releases.md#github-packages).
 
 ## Consequences

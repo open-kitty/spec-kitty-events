@@ -1,5 +1,5 @@
 # Release-protection audit (#239, closes #221): the compensating control for the paths the
-# `service-release` environment does not hold (it guards only service-release.yml's `publish` job).
+# `service-release` environment does not hold (it guards only service-release.yml's `publish` and `packages` jobs).
 # Daily and on demand, read-only:
 #  - the live release-protection settings (environments, the service-release environment's
 #    reviewers and tag policy, the rulesets) must equal scripts/release/release-protection-expected.json;

@@ -11,13 +11,14 @@ LABEL org.opencontainers.image.source="https://github.com/open-kitty/spec-kitty-
       org.opencontainers.image.url="https://github.com/open-kitty/spec-kitty-events/releases/tag/v${VERSION}" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
-      org.opencontainers.image.licenses="EUPL-1.2-or-later" \
+      org.opencontainers.image.licenses="EUPL-1.2+" \
       org.opencontainers.image.title="Events ${SERVICE}" \
       org.opencontainers.image.description="The Events ${SERVICE} service, the GraalVM native of release v${VERSION}."
 COPY LICENSE NOTICE /usr/share/doc/events/
 # One fixed path for both services, since an exec-form ENTRYPOINT cannot name a build argument.
 COPY --chmod=0755 ${SERVICE}-${TARGETARCH} /usr/local/bin/events-service
-# The service needs no root; 65532 is the conventional unprivileged id.
+# The service needs no root; 65532 is the conventional unprivileged id. A bind-mounted --state-dir or --storage-dir
+# must be owned by it (the launcher refuses a state directory others can reach), or run with --user <your uid>.
 USER 65532:65532
 # The services bind 127.0.0.1 only (LAUNCHER.md): run the container with --network host, or reach it from inside.
 ENTRYPOINT ["/usr/local/bin/events-service"]

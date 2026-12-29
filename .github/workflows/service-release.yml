@@ -183,7 +183,8 @@ jobs:
       - name: Check the images build
         env:
           TAG: ${{ needs.gate.outputs.tag }}
-        run: scripts/release/publish-images.sh "$TAG" dist ghcr.io/${{ github.repository }}
+          REPO: ${{ github.repository }}
+        run: scripts/release/publish-images.sh "$TAG" dist "ghcr.io/$REPO"
       - name: Check the Maven artifacts publish
         env:
           VER: ${{ needs.gate.outputs.ver }}
@@ -195,7 +196,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The only job that can write: it builds nothing, only checks and publishes what assemble built.
+  # One of the two jobs that can write (with packages): it builds nothing, only checks and publishes what assemble
+  # built.
   publish:
     needs: [gate, assemble]
     if: github.event_name == 'push'
@@ -267,11 +269,12 @@ jobs:
           gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" "${flags[@]}" \
             --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
 
-  # #472: publishes to GitHub Packages exactly the files the release now holds, after it exists, so a package is never
-  # published for a release that is not. It builds nothing but the image layers (a copy of the natives on a pinned
-  # base, container/Dockerfile) and holds only packages: write and what the image attestations need.
-  # A re-run after a failure republishes what it can: ghcr.io takes the same tags again, and the Maven registry
-  # refuses a version that is already there.
+  # #472: publishes to GitHub Packages exactly the files the release holds, after it exists, so a package is never
+  # published for a release that is not. The release's files must equal what this run assembled (SHA256SUMS
+  # compared). It builds nothing but the image layers (a copy of the natives on a pinned base, container/Dockerfile)
+  # and holds only packages: write and what the image attestations need. A re-run after a failure completes the
+  # job: the Maven step skips an artifact already published with the release's bytes (maven-published.sh), and the
+  # images are reproducible, so pushing them again gives the same digests.
   packages:
     needs: [gate, publish]
     if: github.event_name == 'push'
@@ -291,23 +294,41 @@ jobs:
         with:
           distribution: temurin
           java-version: "25.0.5"
-      # The release's own assets, from the release itself, checked against its SHA256SUMS.
+      # What this run assembled, to compare the release with.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: service-release
+          path: ${{ runner.temp }}/assembled
+      # The files the packages are made of, from the release itself: they must be the release's, and the release's
+      # SHA256SUMS must be the one this run built and attested.
       - name: Download the release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG: ${{ needs.gate.outputs.tag }}
+          VER: ${{ needs.gate.outputs.ver }}
+          ASSEMBLED: ${{ runner.temp }}/assembled
         run: |
           set -euo pipefail
-          gh release download "$TAG" --repo "$REPO" --dir dist
-          (cd dist && sha256sum --check --strict SHA256SUMS)
+          gh release download "$TAG" --repo "$REPO" --dir dist --pattern SHA256SUMS \
+            --pattern "mission-status-api-$VER.jar" --pattern "command-cli-$VER.jar" \
+            --pattern "contract-bundles-$VER.tar.gz" \
+            --pattern "mission-status-api-$VER-linux-x64" --pattern "mission-status-api-$VER-linux-arm64" \
+            --pattern "command-cli-$VER-linux-x64" --pattern "command-cli-$VER-linux-arm64"
+          cmp dist/SHA256SUMS "$ASSEMBLED/SHA256SUMS"
+          (cd dist && sha256sum --check --strict --ignore-missing SHA256SUMS)
+          [ "$(ls dist | wc -l)" -eq 8 ]
       - name: Publish the jars and the contract bundles to the Maven registry
         env:
           GITHUB_TOKEN: ${{ github.token }}
           VER: ${{ needs.gate.outputs.ver }}
-        run: >-
-          ./gradlew --no-daemon -p scripts/release/packages publish -Pdist="$PWD/dist" -Pver="$VER"
-          -PmavenUrl="https://maven.pkg.github.com/${{ github.repository }}"
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          url="https://maven.pkg.github.com/$REPO"
+          skip=$(scripts/release/maven-published.sh dist "$VER" "$url")
+          echo "already published with the release's bytes: ${skip:-none}"
+          ./gradlew --no-daemon -p scripts/release/packages publish -Pdist="$PWD/dist" -Pver="$VER" -PmavenUrl="$url" -Pskip="$skip"
       - name: Log in to ghcr.io
         env:
           GH_TOKEN: ${{ github.token }}
@@ -315,8 +336,9 @@ jobs:
       - name: Publish the container images
         env:
           TAG: ${{ needs.gate.outputs.tag }}
+          REPO: ${{ github.repository }}
           IMAGES_OUT: ${{ runner.temp }}/images.txt
-        run: scripts/release/publish-images.sh "$TAG" dist "ghcr.io/${{ github.repository }}" --push
+        run: scripts/release/publish-images.sh "$TAG" dist "ghcr.io/$REPO" --push
       - name: Name the images to attest
         id: images
         env:
