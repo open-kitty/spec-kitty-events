@@ -64,10 +64,12 @@ maintainer rather than infer it.
   review. In the PR, describe the review actually performed and the limitations that
   materially affect confidence in its conclusions. Sharing a model, session or briefing with
   the author does not by itself make a review not independent, and differing in them does not
-  by itself make it independent. Fix blocking findings (those the reviewer marks must-fix,
-  conventionally `[MAJOR]`) before merge and file the rest as issues. This replaces the earlier
-  rule of exactly one adversarial-squad review per PR, by operator ruling of
-  2026-12-08 (#326). Merging stays as above (implementers never merge); no approving
+  by itself make it independent. This replaces the earlier rule of exactly one
+  adversarial-squad review per PR, by operator ruling of 2026-12-08 (#326). Fix every finding,
+  major, minor or note, on the branch before merge (operator ruling of 2026-12-29, #466,
+  replacing #326's "fix blocking findings and file the rest"). Leave one out only if it takes
+  significant effort, needs its own reviewable PR or needs a significant operator decision;
+  file an issue for each the same day and name it in the PR. Merging stays as above (implementers never merge); no approving
   review is enforced on GitHub (`.github/CODEOWNERS`). `ci.yml`'s optional `suite` job runs
   on a PR only once it carries `squad:passed` or `squad:exhausted`; a PR reviewed without the
   squad may add the label by hand or rely on the required checks.

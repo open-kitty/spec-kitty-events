@@ -2,7 +2,7 @@
 title: Contributing
 description: How a change lands in spec-kitty-events — the branch-and-PR flow, the tests and contract checks to run, and a review proportionate to risk.
 doc_status: active
-updated: 2026-12-28T00:00:00Z
+updated: 2026-12-29T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -55,8 +55,9 @@ open-kitty, and the re-run went with it.
   adversarial squad is a recommended way to carry out a review, not a mandated one. State the
   change's risk and describe in the PR the review actually performed and the limitations that
   materially affect confidence in it; the merging
-  maintainer may ask for a fuller review. Fix blocking findings (must-fix, conventionally
-  `[MAJOR]`) before merge and file the rest as issues. The binding rule is the "Purpose before proxy" directive in
+  maintainer may ask for a fuller review. Fix every finding, major, minor or note, on the branch before merge
+  (#466). Leave one out only if it takes significant effort, needs its own reviewable pull request or needs a
+  significant operator decision; file an issue for each the same day and name it in the pull request. The binding rule is the "Purpose before proxy" directive in
   [`AGENTS.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/AGENTS.md) (#326).
 
 ## Commands
