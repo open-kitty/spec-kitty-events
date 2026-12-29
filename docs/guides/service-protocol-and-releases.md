@@ -152,11 +152,13 @@ which retired with the package (ADR-0011; its last release is a 12.x, and `publi
 services' `service-vX.Y.Z[-pre]`, which has ended. The `service-v0.1.0-rc.1` to `rc.5` releases stay as published;
 their notes are in `service/CHANGELOG.md` and the dated pages under `docs/changelog/`.
 
-The order is `v13.0.0-rc.1`, then Core S1b-α integrates the release candidate, then further release candidates if
-needed, then `v13.0.0` (FR-053). Tags are the Operator's act.
+The order was `v13.0.0-rc.1`, then Core S1b-α integrated the release candidate (it pins rc.1's services), then
+further release candidates if needed, then `v13.0.0` (FR-053). The Operator ruled on 2026-12-29 that 13.0.0 needs
+no further candidate: one is cut only if Core needs a published artefact before the final. Tags are the Operator's
+act.
 
-**The first tag waits for two things.** The Operator's settings acts (see [Release protection](#release-protection)),
-and the Lab's licence-metadata pull request: no release is cut before that pull request has merged.
+**The first tag waited for two things.** The Operator's settings acts (see [Release protection](#release-protection)),
+and the Lab's licence-metadata pull request: no release was cut before that pull request had merged.
 
 **The docs site flipped on the first final tag.** The services' OpenAPI reference pages on
 the docs site ([mission-status](/reference/api/mission-status/),
@@ -303,12 +305,12 @@ next development version (step 8).
 2. **Open the release pull request.** In it:
    - **Give every contract the release version** (full lockstep; Operator decision of 2026-12-24, "Finalise contracts
      on release", #388): `info.version` in each `contracts/<module>/openapi.yaml` and the top heading of each
-     `contracts/<module>/CHANGELOG.md` move from `13.0.0-SNAPSHOT` to `<ver>`. The version names the natives, the
+     `contracts/<module>/CHANGELOG.md` move from the development version `<next>-SNAPSHOT` to `<ver>`. The version names the natives, the
      jars and the client wheels, so a snapshot's wheel is never published.
    - **Collect the release notes**: `uv run python scripts/changelog.py collect --version <ver> --date <YYYY-MM-DD>`
      folds both fragment folders (`docs/changelog/unreleased/` and `docs/changelog/unreleased-service/`) into a new
      `## [<ver>]` section of `CHANGELOG.md`. Write its opening paragraph and add a dated `docs/changelog/` notes page.
-   - For `v13.0.0` only: set `released: true` for both specs in `site/astro.config.mjs`.
+   - For `v13.0.0` only: set `released: true` for every spec (three) in `site/astro.config.mjs`.
 
    Check it locally before it merges: `uv run python scripts/changelog.py release-check --version <ver>`,
    `uv run --frozen python contracts/tools/release_check.py --root contracts --out <dir> --release-version <ver>`

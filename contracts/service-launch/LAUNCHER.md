@@ -251,7 +251,7 @@ Both services' `endpoint.json` have the same keys, in this order, so Core parses
 ([`schemas/EndpointFile.yaml`](./schemas/EndpointFile.yaml) is the file's schema):
 
 ```json
-{"schema_version":1,"host":"127.0.0.1","port":49731,"token":"<43 characters>","instance_id":"01M5Z6N54A59R5FVKJRAGZNTVK","pid":4242,"protocol_versions":[1],"started_at":"2026-12-26T10:00:00.123Z","contract":{"name":"mission-status","version":"13.0.0-rc.1"},"storage_dir":"/work/repo/kitty-events"}
+{"schema_version":1,"host":"127.0.0.1","port":49731,"token":"<43 characters>","instance_id":"01M5Z6N54A59R5FVKJRAGZNTVK","pid":4242,"protocol_versions":[1],"started_at":"2026-12-26T10:00:00.123Z","contract":{"name":"mission-status","version":"13.0.0"},"storage_dir":"/work/repo-ledger/kitty-events"}
 ```
 
 - `port` is the port the operating system picked: the service binds port 0, on `127.0.0.1` only.

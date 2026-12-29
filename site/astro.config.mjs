@@ -28,7 +28,7 @@ export default defineConfig({
     exclude: ['changelog/unreleased', 'changelog/unreleased-service'],
     // The service contracts (the two ledger contracts and service-launch, #436) as API reference pages at <base>/reference/api/<label>/, each from the
     // single-file bundle staged by scripts/stage-docs-inputs.mjs (#194). Released since the first final
-    // v* tag of the line, v13.0.0, whose release pull request flipped them; the rule lives in docs/api/services.md (FR-009).
+    // v* tag of the line, v13.0.0, whose release pull request flipped them; they follow main's contracts, not a tag (docs/api/services.md, FR-009).
     openapi: {
       renderer: starlightOpenAPI,
       specs: [

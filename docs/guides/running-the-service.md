@@ -2,7 +2,7 @@
 title: Running the Mission Status Read API
 description: 'How to run the Mission Status Read API from a v* release or from source: verify the download, start it, configure it, and which routes it serves.'
 doc_status: active
-updated: 2026-12-28T00:00:00Z
+updated: 2026-12-29T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -50,7 +50,7 @@ Pick one:
    [ADR-0003](../adr/0003-gradle-build-and-service-release-line.md):
 
    ```bash
-   ver=13.0.0-rc.1       # the tag without its leading v
+   ver=13.0.0            # the tag without its leading v
    asset=mission-status-api-${ver}-linux-x64
    gh release download "v${ver}" --repo open-kitty/spec-kitty-events \
      --pattern "$asset" --pattern "$asset.sha256"

@@ -2,7 +2,7 @@
 title: Python client of the services
 description: 'Install and use the three generated Python clients every release ships (mission-write, mission-status, service-launch): what they refuse and keep, retries, Missions in flight.'
 doc_status: active
-updated: 2026-12-28T00:00:00Z
+updated: 2026-12-29T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -24,8 +24,8 @@ consumer, talks to the services: there is no Events domain package to import fro
 | `service-launch` | `openkitty-events-service-launch-client` | `openkitty_events_service_launch_client` | the handshake, health and shutdown of either service |
 
 - **Version.** Every wheel carries the release version in PEP 440 form (full lockstep): `13.0.0-rc.1` is
-  `13.0.0rc1`, `13.0.0` is `13.0.0`. The wheels CI builds on pull requests and `main` carry the version of `main`'s contracts (`13.0.0rc1` after
-  this release) and are
+  `13.0.0rc1`, `13.0.0` is `13.0.0`. The wheels CI builds on pull requests and `main` carry the version of `main`'s contracts in PEP 440 form
+  (`<next>.dev0` for the development version `<next>-SNAPSHOT` between tags) and are
   never published. **Install the three clients and the services at the same version**: the "adds only in a major"
   rule ([versioning](/api/versioning-and-compatibility/)) rests on it.
 - **Python 3.10 or later.** The runtime requirements are `urllib3`, `python-dateutil`, `pydantic` and
