@@ -218,7 +218,11 @@ service refuses every write to it until the file is fixed by hand. Any other dir
 outside every working tree, the ledgers travel with no commit.
 
 1. Create a dedicated ledger worktree on a branch of its own with no other files, for instance
-   `git worktree add --orphan -b <ledger branch> <ledger worktree>` (git 2.42 or later).
+   `git worktree add --orphan -b <ledger branch> <ledger worktree>` (git 2.42 or later; with an older git,
+   `git worktree add --detach <ledger worktree>` and then `git switch --orphan <ledger branch>` in it). When the
+   ledger branch already exists, as after a fresh clone, use `git worktree add <ledger worktree> <ledger branch>`
+   instead, before the first start, so the ledgers recorded so far are there
+   ([`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md#the-storage-folder-in-git)).
 2. Start both services with `--storage-dir <ledger worktree>/kitty-events`; both keep the main working tree
    as their root.
 3. Choose it before the services' first start: each state directory's `binding.json` pins the storage it was

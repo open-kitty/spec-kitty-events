@@ -217,7 +217,12 @@ commits are pushed independently of the rest of the checkout. The client that la
 keeps it open and commits the ledger updates there; the service runs no git.
 
 1. Create the ledger worktree on a branch of its own with no other files, for instance
-   `git worktree add --orphan -b <ledger branch> <ledger worktree>` (git 2.42 or later).
+   `git worktree add --orphan -b <ledger branch> <ledger worktree>` (git 2.42 or later). With an older git:
+   `git worktree add --detach <ledger worktree>`, then in it `git switch --orphan <ledger branch>` (git 2.23 or
+   later). When the ledger branch already exists, locally or on the remote (after a fresh clone, for instance),
+   create the worktree from it instead: `git worktree add <ledger worktree> <ledger branch>`, so the ledgers
+   recorded so far are there before the services start. The launching client does this, before the first start;
+   the services never create, fetch or check out anything.
 2. Start the write service with `--storage-dir <ledger worktree>/kitty-events`, and the read service with the
    same `--storage-dir`. `--root` stays the main working tree.
 3. Commit and push the ledgers on the ledger branch.
