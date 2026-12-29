@@ -56,6 +56,8 @@ MISSION_KEY = "python-client-check.advance-1"
 # The Sent-At every write carries (Q-5), and the later one a retry sends: sent_at takes no part in a retry's equivalence.
 SENT_AT = "2026-11-07T10:00:01+00:00"
 RETRY_SENT_AT = "2026-11-07T10:03:00+00:00"
+# The activation the first write names its project by (#461); its retry and the release send none.
+ACTIVATION_ID = "python-client-check"
 # The definition both rows are made under, as check.sh seeds it.
 DEFINITION = {
     "lifecycle_id": "python-client-check",
@@ -182,7 +184,12 @@ def write(endpoint_file: str, mission_id: str) -> None:
         )
         work_packages = client.WorkPackagesApi(api_client)
         first = work_packages.record_work_package_transition_without_preload_content(
-            mission_id, WRITE_PROTOCOL, SENT_AT, unit, idempotency_key=KEY
+            mission_id,
+            WRITE_PROTOCOL,
+            SENT_AT,
+            unit,
+            idempotency_key=KEY,
+            activation_id=ACTIVATION_ID,
         )
         check(first.status == 201, f"the write answered {first.status}: {first.data!r}")
         first_bytes = first.data
@@ -842,6 +849,11 @@ def status(endpoint_file: str, mission_id: str, storage_dir: str) -> None:
     check(
         [item.sent_at for item in rows[1:]] == [SENT_AT] * 3,
         f"the written lines were sent at {[item.sent_at for item in rows[1:]]}",
+    )
+    # The first attempt's activation_id, on both its lines; the release sent none (#461).
+    check(
+        [item.activation_id for item in rows] == [None, ACTIVATION_ID, ACTIVATION_ID, None],
+        f"the lines carry the activation ids {[item.activation_id for item in rows]}",
     )
     written = rows[1].row.actual_instance
     check(

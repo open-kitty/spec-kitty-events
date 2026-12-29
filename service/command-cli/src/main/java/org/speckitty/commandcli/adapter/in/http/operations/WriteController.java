@@ -26,6 +26,8 @@ class WriteController {
   /** The optional request header naming a write for its retries (spec-kitty-events#418). */
   static final String IDEMPOTENCY_KEY = "Idempotency-Key";
   static final String SENT_AT = "Sent-At";
+  /** The optional request header naming the writer's project by its activation (spec-kitty-events#461). */
+  static final String ACTIVATION_ID = "Activation-Id";
   private static final String UNEXPECTED_DETAIL = "The service met a defect of its own; nothing was acknowledged.";
 
   private final ServiceLifecycle lifecycle;
@@ -43,29 +45,33 @@ class WriteController {
   @PostMapping(path = "/api/v1/missions/{missionId}/work-package-transitions")
   ResponseEntity<byte[]> recordWorkPackageTransition(@PathVariable("missionId") String missionId,
       @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
-      @RequestHeader(name = SENT_AT, required = false) String sentAt, @RequestBody(required = false) byte[] body) {
-    return write("recordWorkPackageTransition", missionId, idempotencyKey, sentAt, () -> bodies.parseUnit(missionId, body));
+      @RequestHeader(name = SENT_AT, required = false) String sentAt,
+      @RequestHeader(name = ACTIVATION_ID, required = false) String activationId, @RequestBody(required = false) byte[] body) {
+    return write("recordWorkPackageTransition", missionId, new Headers(idempotencyKey, sentAt, activationId), () -> bodies.parseUnit(missionId, body));
   }
 
   @PostMapping(path = "/api/v1/missions/{missionId}/work-package-transitions/batch")
   ResponseEntity<byte[]> recordWorkPackageTransitionBatch(@PathVariable("missionId") String missionId,
       @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
-      @RequestHeader(name = SENT_AT, required = false) String sentAt, @RequestBody(required = false) byte[] body) {
-    return write("recordWorkPackageTransitionBatch", missionId, idempotencyKey, sentAt, () -> bodies.parseBatch(missionId, body));
+      @RequestHeader(name = SENT_AT, required = false) String sentAt,
+      @RequestHeader(name = ACTIVATION_ID, required = false) String activationId, @RequestBody(required = false) byte[] body) {
+    return write("recordWorkPackageTransitionBatch", missionId, new Headers(idempotencyKey, sentAt, activationId), () -> bodies.parseBatch(missionId, body));
   }
 
   @PostMapping(path = "/api/v1/missions/{missionId}/inner-state-annotations")
   ResponseEntity<byte[]> recordInnerStateAnnotation(@PathVariable("missionId") String missionId,
       @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
-      @RequestHeader(name = SENT_AT, required = false) String sentAt, @RequestBody(required = false) byte[] body) {
-    return write("recordInnerStateAnnotation", missionId, idempotencyKey, sentAt, () -> bodies.parseAnnotation(missionId, body));
+      @RequestHeader(name = SENT_AT, required = false) String sentAt,
+      @RequestHeader(name = ACTIVATION_ID, required = false) String activationId, @RequestBody(required = false) byte[] body) {
+    return write("recordInnerStateAnnotation", missionId, new Headers(idempotencyKey, sentAt, activationId), () -> bodies.parseAnnotation(missionId, body));
   }
 
   @PostMapping(path = "/api/v1/missions/{missionId}/operational-facts")
   ResponseEntity<byte[]> recordOperationalFact(@PathVariable("missionId") String missionId,
       @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
-      @RequestHeader(name = SENT_AT, required = false) String sentAt, @RequestBody(required = false) byte[] body) {
-    return write("recordOperationalFact", missionId, idempotencyKey, sentAt, () -> bodies.parseFact(missionId, body));
+      @RequestHeader(name = SENT_AT, required = false) String sentAt,
+      @RequestHeader(name = ACTIVATION_ID, required = false) String activationId, @RequestBody(required = false) byte[] body) {
+    return write("recordOperationalFact", missionId, new Headers(idempotencyKey, sentAt, activationId), () -> bodies.parseFact(missionId, body));
   }
 
   /**
@@ -75,18 +81,22 @@ class WriteController {
   @PostMapping(path = "/api/v1/missions/{missionId}/mission-rows")
   ResponseEntity<byte[]> recordMissionRows(@PathVariable("missionId") String missionId,
       @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
-      @RequestHeader(name = SENT_AT, required = false) String sentAt, @RequestBody(required = false) byte[] body) {
-    return write("recordMissionRows", missionId, idempotencyKey, sentAt, () -> bodies.parseMissionRows(missionId, body), "#/rows/");
+      @RequestHeader(name = SENT_AT, required = false) String sentAt,
+      @RequestHeader(name = ACTIVATION_ID, required = false) String activationId, @RequestBody(required = false) byte[] body) {
+    return write("recordMissionRows", missionId, new Headers(idempotencyKey, sentAt, activationId), () -> bodies.parseMissionRows(missionId, body), "#/rows/");
   }
 
-  private ResponseEntity<byte[]> write(String operation, String missionId, String idempotencyKey, String sentAt, Supplier<WriteBodies.Parsed> shape) {
-    return write(operation, missionId, idempotencyKey, sentAt, shape, "#/units/");
+  /** What a write says of itself beside its body, stored beside each row it appends: the values as sent, null when absent. */
+  private record Headers(String idempotencyKey, String sentAt, String activationId) {}
+
+  private ResponseEntity<byte[]> write(String operation, String missionId, Headers headers, Supplier<WriteBodies.Parsed> shape) {
+    return write(operation, missionId, headers, shape, "#/units/");
   }
 
-  private ResponseEntity<byte[]> write(String operation, String missionId, String idempotencyKey, String sentAt, Supplier<WriteBodies.Parsed> shape,
+  private ResponseEntity<byte[]> write(String operation, String missionId, Headers headers, Supplier<WriteBodies.Parsed> shape,
       String pointer) {
     try {
-      return checkedWrite(missionId, idempotencyKey, sentAt, shape, pointer);
+      return checkedWrite(missionId, headers, shape, pointer);
     } catch (RuntimeException unexpected) {
       // Errors deliberately remain uncaught and propagate to Spring's default handling.
       LOG.log(System.Logger.Level.WARNING, FailureRecord.describe(operation, RefusalCode.SERVICE_FAULT.name(), unexpected));
@@ -94,18 +104,21 @@ class WriteController {
     }
   }
 
-  private ResponseEntity<byte[]> checkedWrite(String missionId, String idempotencyKey, String sentAt, Supplier<WriteBodies.Parsed> shape,
+  private ResponseEntity<byte[]> checkedWrite(String missionId, Headers headers, Supplier<WriteBodies.Parsed> shape,
       String pointer) {
     if (lifecycle.draining()) return refuse(RefusalBody.of(RefusalCode.SERVICE_DRAINING));
     var invalidMission = bodies.missionId(missionId);
     if (invalidMission.isPresent()) return malformed(invalidMission.orElseThrow());
-    var invalidKey = bodies.idempotencyKey(idempotencyKey);
+    var invalidKey = bodies.idempotencyKey(headers.idempotencyKey());
     if (invalidKey.isPresent()) return malformed(invalidKey.orElseThrow());
-    var invalidSentAt = bodies.sentAt(sentAt);
+    var invalidSentAt = bodies.sentAt(headers.sentAt());
     if (invalidSentAt.isPresent()) return malformed(invalidSentAt.orElseThrow());
+    var invalidActivation = bodies.activationId(headers.activationId());
+    if (invalidActivation.isPresent()) return malformed(invalidActivation.orElseThrow());
     WriteBodies.Parsed parsed = shape.get();
     if (parsed instanceof WriteBodies.Parsed.Failure failure) return malformed(failure.malformed());
-    WriteRequest request = ((WriteBodies.Parsed.Success) parsed).request().withIdempotencyKey(idempotencyKey).withSentAt(sentAt);
+    WriteRequest request = ((WriteBodies.Parsed.Success) parsed).request().withIdempotencyKey(headers.idempotencyKey())
+        .withSentAt(headers.sentAt()).withActivationId(headers.activationId());
     WriteOutcome outcome = writes.write(request);
     if (outcome instanceof WriteOutcome.Acked ack) {
       return ResponseEntity.status(201).contentType(MediaType.APPLICATION_JSON).body(AckBody.bytes(ack, mapper));

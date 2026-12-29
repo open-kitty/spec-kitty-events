@@ -11,7 +11,7 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
  * F0 (FR-030): the one rule by which both services read a terminated line of a ledger. A line is blank, a stored row the ledger reads, or
- * unparseable; nothing else. The raw line is read by {@link StoredLine#read} (I-JSON, a stored row {@code {event_id, idempotency_key?, row}},
+ * unparseable; nothing else. The raw line is read by {@link StoredLine#read} (I-JSON, a stored row {@code {event_id, idempotency_key?, sent_at, activation_id?, row}},
  * FR-006); then each ledger's rule says which stored rows it reads, and the rest is {@link StoredLine.Unparseable}, with a reason that names
  * no value of the line. An unparseable line answers {@code 409 LEDGER_UNPARSEABLE} on a write route and {@code 409 ledger_unparseable} on a
  * read route; it is a result, never an exception, so any exception on a ledger's path is a defect ({@code SERVICE_FAULT}, #440).

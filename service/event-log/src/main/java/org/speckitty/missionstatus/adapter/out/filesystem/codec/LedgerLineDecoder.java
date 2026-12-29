@@ -16,7 +16,7 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
  * The one place the read service frames a ledger into lines. It turns raw ledger bytes into {@link LedgerLine} records, each read by the
- * rule both services read a line by ({@link StoredLine#read}: I-JSON, a stored row {@code {event_id, idempotency_key?, row}}, compared as
+ * rule both services read a line by ({@link StoredLine#read}: I-JSON, a stored row {@code {event_id, idempotency_key?, sent_at, activation_id?, row}}, compared as
  * JCS, a valid non-JCS line read), and classifies the unterminated tail. Which stored rows a ledger reads is the one fold's rule
  * ({@code LineDecoder}, F0), applied by {@code LedgerFold}. It has no file API: the filesystem adapter hands it bytes, and the in-memory
  * test source hands it raw lines, so both read a line the same way (plan section 13, E-13).

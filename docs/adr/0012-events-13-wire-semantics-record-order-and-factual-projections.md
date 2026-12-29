@@ -2,7 +2,7 @@
 title: 'ADR-0012: Events 13 wire semantics, record order and factual projections'
 description: 'Accepted: I-JSON requests, JCS ledger lines, nested stored rows, event_id as the record order, at as occurrence time, host values as sent, projections that state facts.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -51,7 +51,7 @@ be generated from, and several of them made the record depend on line position o
   (the `contracts/README.md` list is the authority). A closed form refuses an undeclared member whatever its name; the generated clients
   refuse one too, so a member added to a served closed form waits for a major release.
 - **A ledger line is JCS** (RFC 8785) of a stored row. A work-package line is
-  `{event_id, idempotency_key?, sent_at, row}`, where `row` is the request's `WorkPackageRow` (a transition, an
+  `{event_id, idempotency_key?, sent_at, activation_id?, row}`, where `row` is the request's `WorkPackageRow` (a transition, an
   annotation or an operational fact, discriminated by `kind`) unchanged; a Mission line is the same envelope
   around a `MissionRow`. Both services read a line by one rule
   (`domain-model`'s `StoredLine`): a valid line that is not in JCS form is read, and lines are compared by
@@ -66,6 +66,34 @@ be generated from, and several of them made the record depend on line position o
   equivalence: under an `Idempotency-Key`, the lines a retry finds stored keep the first attempt's `sent_at`,
   and the lines appended to complete a prefix carry the retry's own. The per-row writer record times
   (`recorded_at` on the DecisionPoint and FollowUpRecorded rows) are folded into it and removed.
+- **`activation_id` names the project a line belongs to** (added 28 December 2026,
+  [#461](https://github.com/open-kitty/spec-kitty-events/issues/461), which the Operator requires for 13.0.0 "so
+  ledgers can be aggregated per project"). It is the id of the Charter activation the writer's project works under.
+  Five points were decided:
+  - **Where: on every line, beside the row.** One optional `Activation-Id` header per write is stored as the
+    `activation_id` of each line the write appends, as `Sent-At` is. A Mission has two ledger files written by
+    different routes, either may exist without the other, and no row type is certain to come first, so an id on the
+    first row alone would leave a ledger that does not name its project. A project can also be established, or
+    established anew, while a Mission is under way; a line then says what held when it was written, and nothing
+    earlier is reinterpreted. Ledger metadata would be a second, mutable record beside an append-only one. As an
+    envelope member it is stated once for both ledgers and every row form, so a new row variant needs nothing.
+  - **Who: the writer.** Core knows the activation it consults Charter under. The service has no configured value and
+    derives none: it knows a storage directory, not a project.
+  - **Form: opaque text**, 1 to 128 of `A-Z a-z 0-9 . _ : -` (the form of an `Idempotency-Key`, which keeps it safe in
+    a header). Served as sent, never parsed and never resolved against Charter, whose own rule for the id is narrower
+    and stays Charter's. A value not of the form is `400 REQUEST_MALFORMED`.
+  - **Optional.** A project without Charter has no activation, and Core runs without one, so a required id would have
+    to be invented. A line without it says only that its writer named no activation: Events infers nothing from other
+    lines, from the storage or from its own configuration.
+  - **Recorded, not judged.** Lines of one ledger that differ in it, or lack it, are served as they are, with no
+    anomaly, and no projection reads it. It takes no part in a retry's equivalence: the lines a retry finds stored
+    keep the first attempt's, and the lines appended to complete a prefix carry the retry's own.
+  - **Not in the Mission listing** (`MissionOverview`). An aggregator reads it from a ledger's lines. No consumer was
+    found that needs it in the listing; that form is closed, so adding it after 13.0.0 waits for a major.
+
+  Charter leaves it to the client what one activation stands for (its ADR-0020 D2), so aggregating by it gives one
+  group per project only while a project keeps one activation of its own. An aggregator that must follow a project
+  across activations, or tell apart projects sharing one, needs that mapping from whoever owns it.
 - **A state name is compared by code point** (Operator ruling Q-10, 27 December 2026, #386 item 2). A
   `StateName` (and `TransitionRow`'s `from_lane`, of its form) is 1 to 64 Unicode code points with no whitespace
   or control character; two names are the same exactly when their code points are, with no Unicode
@@ -174,7 +202,8 @@ confirm D-4's resume from an `event_id`; `StreamStartTest`, `SubscribeConnectTes
 golden and the Python client check confirm the resume from the all-zero ULID, a row appended between the overview
 and the connect included, and `LedgerAppendTest` that the zero id is never minted. The write service's `SentAtHttpTest` and the Python client check
 (`scripts/ci/python-client/exercise.py`) confirm D-1's `sent_at`: a missing or malformed `Sent-At` is refused,
-and a keyed retry with a fresh one is recognised and appends nothing. `LineDecoderTest`, `WriteBodiesTest` and the
+and a keyed retry with a fresh one is recognised and appends nothing. `ActivationIdHttpTest`, `LedgerAppendTest`,
+`ActivationIdServedTest`, `StreamDeliveryTest` and the Python client check confirm its `activation_id`. `LineDecoderTest`, `WriteBodiesTest` and the
 Python client check confirm D-1's state names: 64 code points accepted, astral ones included, and 65 refused on
 both sides; `WriteBodiesTest`, `LineDecoderTest`, the two `TransitionUnitRequest` trailing-newline examples
 (`example_check`, Python's `re`) and the Python client check that a trailing line break is refused. `MissionRowAdditionsTest`, the `mission/step-additions` golden and the Python client check confirm

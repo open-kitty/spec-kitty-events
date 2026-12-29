@@ -1,0 +1,16 @@
+name: Activation-Id
+in: header
+required: false
+description: >-
+  Optional (spec-kitty-events#461). The id of the Charter activation the writer's project works under when it sends
+  the write, sent once. It is recorded to identify the project the ledger belongs to, so that ledgers can be
+  aggregated per project; that holds while a project keeps one activation of its own, which is the writer's to
+  decide, not this service's. The writer supplies it from its own binding to Charter; the service has no value of its own and derives
+  none. The service stores it as the activation_id of every line the write appends, serves it as sent, and never
+  resolves it, compares it with another line's or uses it in a projection: lines of one ledger may carry different
+  ids, or none. A writer whose project has no activation sends no header, and the line then says nothing about its
+  project. It takes no part in a retry's equivalence: under an Idempotency-Key, the lines a retry finds stored keep
+  the first attempt's activation_id, and the lines appended to complete a prefix carry the retry's own. A value
+  not of the form is REQUEST_MALFORMED (400) and nothing is written.
+schema:
+  $ref: ../schemas/ActivationIdText.yaml

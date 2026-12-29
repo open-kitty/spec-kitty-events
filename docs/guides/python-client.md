@@ -2,7 +2,7 @@
 title: Python client of the services
 description: 'Install and use the three generated Python clients every release ships (mission-write, mission-status, service-launch): what they refuse and keep, retries, Missions in flight.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -139,7 +139,9 @@ The write service speaks protocol major `2` only; negotiate it from the handshak
 ## Record rows
 
 Every write takes, after the path's Mission id, the `Spec-Kitty-Write-Protocol` major and the `Sent-At` time (when
-you send the write, in the form of `at`), then the body, and optionally an `Idempotency-Key`. A row carries no
+you send the write, in the form of `at`), then the body, and optionally an `Idempotency-Key` and an `Activation-Id`:
+pass `activation_id=` the id of your project's Charter activation, if it has one, on every write, so that its ledgers
+can be aggregated per project (#461). A row carries no
 `event_id`: the service mints it and answers it.
 
 ```python
@@ -230,7 +232,7 @@ with status.ApiClient(configuration) as api_client:
     later = missions.get_work_package_history(mission_id, "WP01", after=history.next)
 ```
 
-- **History** is the stored lines as written (`event_id`, `idempotency_key`, `sent_at`, `row`), in `event_id`
+- **History** is the stored lines as written (`event_id`, `idempotency_key`, `sent_at`, `activation_id`, `row`), in `event_id`
   order, unredacted, with the page's `anomalies`; `next` is the cursor for the following page. The Mission history
   (`get_mission_history`) serves the Mission's own ledger and takes `event_type` and `order`; the history of every
   work package is `get_work_packages_history`.

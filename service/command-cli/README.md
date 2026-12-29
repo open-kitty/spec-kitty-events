@@ -13,7 +13,7 @@ Mac runs it, [ADR 0009](../../docs/adr/0009-macos-runs-the-service-jars.md)), on
 networknt JSON Schema 2020-12), mints every row's `event_id`, checks that the record continues (a transition's
 `from_lane`, a Mission move's `from_step`) on the ledger folded in `event_id` order by the one fold both services
 share (`LedgerFold`, `domain-model`), and appends each row as one JCS line `{event_id, idempotency_key?, sent_at,
-row}` with one `O_APPEND` write and `fsync`, under the ledger's own lock (`<ledger>.lock`), with rollback and a
+activation_id?, row}` with one `O_APPEND` write and `fsync`, under the ledger's own lock (`<ledger>.lock`), with rollback and a
 torn-tail refusal ([ADR-0012](../../docs/adr/0012-events-13-wire-semantics-record-order-and-factual-projections.md);
 #380, Operator ruling "Ledger checks only", 25 December 2026).
 
@@ -114,7 +114,8 @@ Every path is under `/api/v1`, the contract's server prefix
 | `POST /api/v1/missions/{missionId}/status-log-repairs` | `200` `StatusLogRepairAck` (`action` `none`, `completed` or `quarantined`), or a refusal; explicit and operator-invoked, never part of a write (#222); `ledger: mission` repairs the Mission's own ledger (#402) |
 
 The handshake, the health and the shutdown are the `service-launch` contract's, which the read service serves too;
-the write routes are `mission-write`'s. Every write route but the repair requires `Sent-At`.
+the write routes are `mission-write`'s. Every write route but the repair requires `Sent-At`
+and takes an optional `Activation-Id`.
 
 The service reads and writes Events 13 ledgers only (Operator ruling of 25 December 2026: "Require definition,
 we will not support 12.x versions anymore"): a line written for Events 12, or a flat line of an earlier 13.0.0
@@ -146,13 +147,14 @@ annotation that records a claim), a batch of 1 to 64 units, one standalone `Anno
 `OperationalFactRow`. The fifth, `POST /missions/{missionId}/mission-rows`, writes the Mission's own ledger,
 `<storage>/<missionId>/mission.events.jsonl`, with 1 to 64 `MissionRow`s. Every row names the path's Mission in
 `mission_id` and carries no `event_id`: the service mints it. A request carries `Spec-Kitty-Write-Protocol: 2`, a
-`Sent-At` time and optionally an `Idempotency-Key`; a write is one append and one sync.
+`Sent-At` time and optionally an `Idempotency-Key` and an `Activation-Id` (the Charter activation that identifies the
+writer's project, #461); a write is one append and one sync.
 
 `application.write.WriteService` runs the checks in this order. The first failure answers, and nothing before the
 append is written:
 
 1. **Edge and shape** — the Host/Origin guard, the bearer token, a canonical request target, the protocol header,
-   the 1 MiB cap, draining, the `Sent-At` and `Idempotency-Key` headers' forms, then the body: I-JSON (no duplicate
+   the 1 MiB cap, draining, the `Sent-At`, `Idempotency-Key` and `Activation-Id` headers' forms, then the body: I-JSON (no duplicate
    member, non-finite number or unpaired surrogate) validated against the contract's schemas (`WriteSchemas`), and every
    row names the path's Mission. A unit's annotation is written with its transition's `mission_id`, `wp_id`, `at`
    and `actor`. See [the refusal codes](#the-refusal-codes).
@@ -166,13 +168,13 @@ append is written:
    complete line that is no stored row of the ledger is `409 LEDGER_UNPARSEABLE`, corrected by hand; a torn tail
    (an unterminated last line, not yet written) is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
 6. **The key and the ids** — with an `Idempotency-Key` the ledger holds, the rows stored under it are compared, as
-   JCS, with the rows the request makes (`event_id`, `idempotency_key` and `sent_at` take no part): equal, nothing is
+   JCS, with the rows the request makes (`event_id`, `idempotency_key`, `sent_at` and `activation_id` take no part): equal, nothing is
    appended; a strict prefix, only the missing rows are appended; otherwise `422 IDEMPOTENCY_KEY_REUSED`, as also
    when two lines stored under the key share an `event_id` and differ. A key names one logical write: the prefix rule
    cannot tell a retry of a write cut short from a different, longer request sent under the same key, so reusing a
    key for a longer request is the client's error, and the service completes it as a retry. Each new
-   row gets a ULID minted above every id of the ledger, the key when one was sent, and the request's `Sent-At` as
-   `sent_at`. Every line the write would append is then read back by the codec and the ledger's own line rule (F0);
+   row gets a ULID minted above every id of the ledger, the key when one was sent, the request's `Sent-At` as
+   `sent_at` and, when it sent one, its `Activation-Id` as `activation_id`. Every line the write would append is then read back by the codec and the ledger's own line rule (F0);
    one that does not read back refuses the whole write, `400 REQUEST_MALFORMED`, before anything is judged or
    appended (a stored row carries the row one level deeper than a standalone annotation or fact body, so a body
    nested to the reader's limit of 500 levels is refused here).
@@ -186,7 +188,7 @@ append is written:
    work package's other rows fold to: a write to that work package is still accepted, judged against that state, and
    the read service keeps serving the `duplicate_event_id_disagrees` anomaly (the Operator's ruling Q-30, "Accept and
    report"; Core or an operator decides which line stands).
-8. **One append and one sync** of the new lines, each the JCS form of `{event_id, idempotency_key?, sent_at, row}`,
+8. **One append and one sync** of the new lines, each the JCS form of `{event_id, idempotency_key?, sent_at, activation_id?, row}`,
    then `201` with `{eventIds}`. The append is the last step. A retry that appends nothing still syncs the ledger
    before it answers, since the write that first appended the rows may have ended before its own sync.
 
@@ -272,7 +274,8 @@ path:
   legal, the guards, the claim rules and dependency gating are Core's, under the definitions Charter provides.
 - **Name the Mission in the path, and in every row's `mission_id`.** Send `context` as `actor` only. Send no
   `event_id`: read each row's id from the acknowledgement (an operational fact's `lane_event_id` is the id the
-  service answered for that transition). Send `Sent-At` with every write.
+  service answered for that transition). Send `Sent-At` with every write, and the
+  project's Charter activation id as `Activation-Id` when it has one.
 - **Send one `Idempotency-Key` per logical write** if a lost answer may be retried, and retry with that key and the
   same rows: the retry appends nothing, or completes a write cut short. Without a key a retry appends again, and a
   write cut short between its rows (a unit's transition without its annotation, part of a batch) stays cut short:

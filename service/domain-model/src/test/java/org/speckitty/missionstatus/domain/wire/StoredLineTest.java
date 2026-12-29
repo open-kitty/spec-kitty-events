@@ -84,7 +84,9 @@ class StoredLineTest {
             "{\"event_id\":\"" + ID + "\",\"sent_at\":\"2026-12-26T10:00:01+00:00\",\"row\":[]}",
             // a stored row names the writer's send time (Q-5), an Instant
             "{\"event_id\":\"" + ID + "\",\"row\":{}}",
-            "{\"event_id\":\"" + ID + "\",\"row\":{},\"sent_at\":\"2026-12-26T10:00:01Z\"}")) {
+            "{\"event_id\":\"" + ID + "\",\"row\":{},\"sent_at\":\"2026-12-26T10:00:01Z\"}",
+            // an activation_id is text (spec-kitty-events#461)
+            "{\"activation_id\":7,\"event_id\":\"" + ID + "\",\"row\":{},\"sent_at\":\"2026-12-26T10:00:01+00:00\"}")) {
       assertThat(read(line)).as(line).isInstanceOf(StoredLine.Unparseable.class);
     }
   }

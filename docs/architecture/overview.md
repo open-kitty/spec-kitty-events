@@ -2,7 +2,7 @@
 title: Overview
 description: The shape of Events from 13.0.0 — three OpenAPI contracts, two Java services that implement them, and the Python clients generated from them.
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: Architecture
 kind: Explanation
 related:
@@ -48,8 +48,8 @@ flowchart LR
   write["write service"]
   ledger[("ledger<br/>JCS lines in event_id order")]
   read["read service"]
-  core -->|"row, Sent-At, Idempotency-Key?"| write
-  write -->|"{event_id, idempotency_key?, sent_at, row}"| ledger
+  core -->|"row, Sent-At, Idempotency-Key?, Activation-Id?"| write
+  write -->|"{event_id, idempotency_key?, sent_at, activation_id?, row}"| ledger
   write -->|"{eventIds}"| core
   ledger --> read
   read -->|"stored lines, projections"| core

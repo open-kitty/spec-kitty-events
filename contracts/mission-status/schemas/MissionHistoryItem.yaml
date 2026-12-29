@@ -1,7 +1,7 @@
 title: MissionHistoryItem
 description: >-
   One record of a Mission's own ledger (mission.events.jsonl) as history serves it (FR-022): the stored row
-  exactly as the ledger holds it (the write contract's StoredMissionRow, by reference: event_id, idempotency_key when the write sent one,
+  exactly as the ledger holds it (the write contract's StoredMissionRow, by reference: event_id, idempotency_key and activation_id when the write sent them,
   sent_at, and the Mission-level row as the writer sent it), unredacted. Lines sharing an event_id that are
   JCS-equal are one record; lines sharing one that differ are a conflicting identity, served as no record
   and reported by its event_id (Q-4). Closed.

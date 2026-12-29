@@ -5,6 +5,19 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### A write names its project by its activation: `Activation-Id` (#461)
+
+**Added.** The five write routes take an optional `Activation-Id` header (`ActivationIdText`: 1 to 128 of the
+characters `A-Z a-z 0-9 . _ : -`), the id of the Charter activation the writer's project works under, so that ledgers
+can be aggregated per project. The service stores it as the optional `activation_id` of every line the write appends
+(`StoredWorkPackageRow`, `StoredMissionRow`), as sent. It is opaque: never resolved, compared or inferred, and a
+line without it says only that its writer named none. A retry's equivalence ignores it, as it ignores `sent_at`. A
+value not of the form is `REQUEST_MALFORMED`. The status-log repair takes no such header: it appends no row.
+
+**Breaking against `13.0.0-rc.1` for a reader** (within the `13.0.0` major): the stored forms are closed, so an rc.1
+client refuses a line that carries `activation_id`, and an rc.1 service finds its ledger unparseable. A request rc.1
+accepted is accepted, and every line rc.1 stored is still read.
+
 ### A progression outcome names its attempt (#459)
 
 **Breaking.** `ProgressionOutcomeFact` requires `attempt_id`, as `EmissionFact` does: the attempt of one move the fact

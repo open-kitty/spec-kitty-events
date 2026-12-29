@@ -14,8 +14,8 @@ post:
     (<storage>/<missionId>/mission.events.jsonl, with its own lock mission.events.jsonl.lock), never to the
     work-package ledger; a write here never reads or waits for the work packages' ledger, and the
     work-package routes refuse Mission-level rows. Each row is stored as a StoredMissionRow, the row
-    unchanged under row beside the event_id the service mints and the request's Idempotency-Key, one JCS
-    line (RFC 8785) each. The rows land together, in one O_APPEND write, synced, or none does; the service
+    unchanged under row beside the event_id the service mints and the request's Idempotency-Key, Sent-At
+    and Activation-Id, one JCS line (RFC 8785) each. The rows land together, in one O_APPEND write, synced, or none does; the service
     answers 201 once they are durable, with one acknowledgement whose eventIds name the rows in order. The
     first write of a Mission creates its ledger; a first write that is refused creates nothing. The rows are
     recorded with the ledger's checks only: Mission continuity and the optional expected tail. Mission
@@ -55,6 +55,7 @@ post:
     - $ref: ../parameters/WriteProtocolVersion.yaml
     - $ref: ../parameters/IdempotencyKey.yaml
     - $ref: ../parameters/SentAt.yaml
+    - $ref: ../parameters/ActivationId.yaml
   requestBody:
     required: true
     content:

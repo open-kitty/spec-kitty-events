@@ -2,7 +2,7 @@
 title: Write-service protocol
 description: 'How Core reaches its write service: loopback HTTP, a bearer token, the handshake, the write path, retries decided from the ledger, refusal codes and the launcher contract.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: Architecture
 kind: Explanation
 ---
@@ -98,13 +98,14 @@ annotation that records a claim), a batch of 1 to 64 units, one standalone `Anno
 `OperationalFactRow`. The fifth, `POST /missions/{missionId}/mission-rows`, writes the Mission's own ledger,
 `<storage>/<missionId>/mission.events.jsonl`, with 1 to 64 `MissionRow`s. Every row names the path's Mission in
 `mission_id` and carries no `event_id`: the service mints it. A request carries `Spec-Kitty-Write-Protocol: 2`, a
-`Sent-At` time and optionally an `Idempotency-Key`; a write is one append and one sync.
+`Sent-At` time and optionally an `Idempotency-Key` and an `Activation-Id` (the Charter activation that identifies the
+writer's project, #461); a write is one append and one sync.
 
 `application.write.WriteService` runs the checks in this order. The first failure answers, and nothing before the
 append is written:
 
 1. **Edge and shape** — the Host/Origin guard, the bearer token, a canonical request target, the protocol header,
-   the 1 MiB cap, draining, the `Sent-At` and `Idempotency-Key` headers' forms, then the body: I-JSON (no duplicate
+   the 1 MiB cap, draining, the `Sent-At`, `Idempotency-Key` and `Activation-Id` headers' forms, then the body: I-JSON (no duplicate
    member, non-finite number or unpaired surrogate) validated against the contract's schemas (`WriteSchemas`), and every
    row names the path's Mission. A unit's annotation is written with its transition's `mission_id`, `wp_id`, `at`
    and `actor`. See [Refusals](#refusals).
@@ -118,10 +119,10 @@ append is written:
    complete line that is no stored row of the ledger is `409 LEDGER_UNPARSEABLE`, corrected by hand; a torn tail
    (an unterminated last line, not yet written) is `500 STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED`.
 6. **The key and the ids** — with an `Idempotency-Key` the ledger holds, the rows stored under it are compared, as
-   JCS, with the rows the request makes (`event_id`, `idempotency_key` and `sent_at` take no part): equal, nothing is
+   JCS, with the rows the request makes (`event_id`, `idempotency_key`, `sent_at` and `activation_id` take no part): equal, nothing is
    appended; a strict prefix, only the missing rows are appended; otherwise `422 IDEMPOTENCY_KEY_REUSED`. Each new
-   row gets a ULID minted above every id of the ledger, the key when one was sent, and the request's `Sent-At` as
-   `sent_at`.
+   row gets a ULID minted above every id of the ledger, the key when one was sent, the request's `Sent-At` as
+   `sent_at` and, when it sent one, its `Activation-Id` as `activation_id`.
 7. **Continuity**, over the new rows in order, on the ledger folded in `event_id` order: a transition's `from_lane`
    names the state the record holds for its work package (`null` for none held), else
    `409 TRANSITION_REJECTED` with reason `stale_from_lane`; a Mission move (`NextStepIssued`,
@@ -129,7 +130,7 @@ append is written:
    `expectedPreviousEventId` that is not the Mission ledger's greatest `event_id` is `stale_previous_event`. No force
    or actor is exempt; `force` and `reason` are recorded as written. `at` is never compared with a clock or with
    another row's `at`.
-8. **One append and one sync** of the new lines, each the JCS form of `{event_id, idempotency_key?, sent_at, row}`,
+8. **One append and one sync** of the new lines, each the JCS form of `{event_id, idempotency_key?, sent_at, activation_id?, row}`,
    then `201` with `{eventIds}`. The append is the last step. A retry that appends nothing still syncs the ledger
    before it answers, since the write that first appended the rows may have ended before its own sync.
 

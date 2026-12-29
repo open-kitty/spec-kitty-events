@@ -65,6 +65,20 @@ class StreamDeliveryTest {
     }
   }
 
+  /** spec-kitty-events#461: a follower learns the project of a row from the event itself. */
+  @Test
+  void aRowEventCarriesTheActivationIdOfItsLine() {
+    try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {
+      String row = Rows.status(Rows.id(3), "2026-09-01T10:02:00+00:00", "WP01", "claimed", "in_progress");
+      rig.append("alpha", "{\"activation_id\":\"checkout-7\"," + row.substring(1));
+      rig.tick();
+
+      JsonNode data = JSON.readTree(ValidatedEvents.valid(client.nextEvent(BOUND)).data());
+
+      assertThat(data.get("activation_id").asString()).isEqualTo("checkout-7");
+    }
+  }
+
   @Test
   void aStructuredActorIsServedAsWrittenModelAndSentinelsIncluded() {
     try (SseClient client = rig.scoped(Rows.ALPHA_ID)) {

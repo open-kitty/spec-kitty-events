@@ -7,7 +7,7 @@ wire rules are [ADR-0012](../docs/adr/0012-events-13-wire-semantics-record-order
 
 | Directory | What it holds |
 |---|---|
-| [`mission-write/`](./mission-write/openapi.yaml) | The write service's routes and every row form, request and stored: `WorkPackageRow` (a transition, an annotation or an operational fact, on `kind`), `MissionRow` (33 variants, on `event_type`), `StoredWorkPackageRow` and `StoredMissionRow` (`{event_id, idempotency_key?, sent_at, row}`), the acknowledgement and the refusals. |
+| [`mission-write/`](./mission-write/openapi.yaml) | The write service's routes and every row form, request and stored: `WorkPackageRow` (a transition, an annotation or an operational fact, on `kind`), `MissionRow` (33 variants, on `event_type`), `StoredWorkPackageRow` and `StoredMissionRow` (`{event_id, idempotency_key?, sent_at, activation_id?, row}`), the acknowledgement and the refusals. |
 | [`mission-status/`](./mission-status/openapi.yaml) | The read service's routes: the Mission overview, the work-package state, the history items (the stored rows, by `$ref` to `mission-write`), the change stream and the read refusals and anomalies. |
 | [`service-launch/`](./service-launch/openapi.yaml) | What both services serve for their launcher: `/handshake`, `/health`, `/shutdown`, the `endpoint.json` schema (`schemas/EndpointFile.yaml`, which no route reaches, so the bundle does not carry it) and [`LAUNCHER.md`](./service-launch/LAUNCHER.md). |
 | `_shared/` | Vocabulary more than one module uses (`Problem`, `PageInfo`, `PageCursor`, `ProtocolVersion`). |

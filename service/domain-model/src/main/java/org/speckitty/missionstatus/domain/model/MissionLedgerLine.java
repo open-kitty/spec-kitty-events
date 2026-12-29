@@ -10,7 +10,7 @@ import java.util.Map;
  * the other serves.
  *
  * <p>A line is a {@link Verdict#ROW row} of the Mission's ledger when it is a stored Mission-level row (FR-006): a {@code StoredMissionRow}
- * {@code {event_id, idempotency_key?, row}} ({@code LineDecoder.mission}, F0), whose {@code row} has an {@code event_type} of the Mission-level types
+ * {@code {event_id, idempotency_key?, sent_at, activation_id?, row}} ({@code LineDecoder.mission}, F0), whose {@code row} has an {@code event_type} of the Mission-level types
  * ({@link MissionPosition#LEDGER_TYPES}), names the Mission in a text {@code mission_id} and, for a row that moves the position, has a move
  * that can be read ({@link MissionPosition#of}). A row naming another Mission is {@link Verdict#OTHER_MISSION}: the ledger is not this
  * Mission's. Anything else, a flat row of an earlier release, a work-package row and a row of any other {@code event_type} included, is

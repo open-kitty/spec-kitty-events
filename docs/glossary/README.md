@@ -2,7 +2,7 @@
 title: Glossary
 description: The vocabulary of the Events contracts and services — rows, stored lines, event_id, record order, projections, anomalies, the services and their launcher.
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 kind: Glossary
 okf_version: "0.2"
 ---
@@ -23,7 +23,7 @@ operational fact, told apart by `kind`; a **Mission row** (`MissionRow`) is one 
 `event_type`. Every form is closed except the named open objects.
 
 ### Stored line
-One line of a ledger: the JCS form (RFC 8785) of `{event_id, idempotency_key?, sent_at, row}`, `row` the request's
+One line of a ledger: the JCS form (RFC 8785) of `{event_id, idempotency_key?, sent_at, activation_id?, row}`, `row` the request's
 row unchanged (`StoredWorkPackageRow`, `StoredMissionRow`). History serves it as written.
 
 ### `event_id`
@@ -37,6 +37,11 @@ clock.
 ### `sent_at`
 The time the client says it sent the write (`Sent-At` header), stored on every line the write appends and served as
 sent.
+
+### `activation_id`
+The id of the Charter activation the writer's project works under (optional `Activation-Id` header), stored on every
+line the write appends and served as sent. It identifies the project, so that ledgers can be aggregated per project;
+Events never resolves it.
 
 ### Idempotency key
 The optional `Idempotency-Key` header of a write, stored as the lines' `idempotency_key`. A retry with the same key

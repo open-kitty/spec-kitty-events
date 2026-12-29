@@ -19,6 +19,7 @@ post:
     - $ref: ../parameters/WriteProtocolVersion.yaml
     - $ref: ../parameters/IdempotencyKey.yaml
     - $ref: ../parameters/SentAt.yaml
+    - $ref: ../parameters/ActivationId.yaml
   requestBody:
     required: true
     content:

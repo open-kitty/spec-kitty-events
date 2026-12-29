@@ -1,7 +1,7 @@
 title: RowEvent
 description: >-
   The data of a row event of the change feed (FR-014): one line appended to a Mission's work-package ledger,
-  as the stored row (event_id, idempotency_key when present, sent_at, row) with the Mission, unredacted.
+  as the stored row (event_id, idempotency_key and activation_id when present, sent_at, row) with the Mission, unredacted.
   Every appended line that is a stored row is one; nothing is folded. Closed.
 type: object
 additionalProperties: false
@@ -23,8 +23,12 @@ properties:
   sent_at:
     $ref: ../../mission-write/schemas/Instant.yaml
     description: The Sent-At of the write that appended the row, the writer's claim of when it sent it (Q-5), as sent.
+  activation_id:
+    $ref: ../../mission-write/schemas/ActivationIdText.yaml
+    description: The Activation-Id of the write that appended the row, recorded to identify the writer's project, as sent; absent when the write sent none.
   row:
     $ref: ../../mission-write/schemas/WorkPackageRow.yaml
     description: The row as the writer sent it.
 examples:
   - $ref: ../examples/RowEvent.annotation.yaml
+  - $ref: ../examples/RowEvent.annotation-activation.yaml

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.speckitty.commandcli.application.write.LedgerAppend;
 import org.speckitty.commandcli.application.write.WriteRequest;
 import org.speckitty.commandcli.application.write.port.MissionRef;
+import org.speckitty.commandcli.domain.service.ActivationId;
 import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
 import org.speckitty.missionstatus.domain.model.MissionPosition;
 import org.speckitty.missionstatus.domain.wire.OccurrenceTime;
@@ -273,6 +274,16 @@ public final class WriteBodies {
     return sentAt != null && org.speckitty.missionstatus.domain.wire.OccurrenceTime.valid(sentAt)
         ? Optional.empty()
         : bad("The Sent-At header is required: the time the write was sent, RFC 3339 in UTC with +00:00, for example 2026-12-27T10:00:00+00:00.");
+  }
+
+  /**
+   * The {@code Activation-Id} header (spec-kitty-events#461): absent, or 1 to 128 of the characters {@code A-Z a-z 0-9 . _ : -}. Sent more
+   * than once it arrives joined by commas, which the form refuses. It is stored as sent and never resolved.
+   */
+  public Optional<Malformed> activationId(String activationId) {
+    return activationId == null || ActivationId.FORM.matcher(activationId).matches()
+        ? Optional.empty()
+        : bad("The Activation-Id header must be 1 to 128 of the characters A-Z a-z 0-9 . _ : - (sent once).");
   }
 
   private static Optional<Malformed> context(JsonNode context) {

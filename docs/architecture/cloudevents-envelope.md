@@ -2,7 +2,7 @@
 title: The CloudEvents convention
 description: 'CloudEvents 1.0 as a convention of the Events contract from 13.0.0: the envelope of a stored row, the registry of 36 types, what retired and why.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: Architecture
 kind: Explanation
 related:
@@ -32,7 +32,7 @@ Events records in that form.
 | `time` | an RFC 3339 instant |
 | `datacontenttype` | `application/json` |
 | `dataschema` | the registry entry's `$ref` to the stored-row component |
-| `data` | the stored row, `{event_id, idempotency_key?, sent_at, row}`, as the ledger holds it |
+| `data` | the stored row, `{event_id, idempotency_key?, sent_at, activation_id?, row}`, as the ledger holds it |
 | `missionid`, `missionslug`, `actor`, `executionmode` | optional extensions |
 
 The envelope is closed. Record order is the `event_id`, carried as `id`.

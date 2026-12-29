@@ -112,7 +112,7 @@ class WriteServiceTest {
   void aLedgerHoldingAnotherMissionsRowIsNotFound() {
     Map<String, Object> foreign = new LinkedHashMap<>(transition("WP01", null, "planned"));
     foreign.put("mission_id", "01J6XW9KQT7M0YB3N4R5CQZ2EY");
-    log.seed(new String(CODEC.encodeStored(Lines.id(1), null, "2026-12-26T10:00:01+00:00", foreign), StandardCharsets.UTF_8));
+    log.seed(new String(CODEC.encodeStored(Lines.id(1), null, "2026-12-26T10:00:01+00:00", null, foreign), StandardCharsets.UTF_8));
 
     assertThat(service.write(unit(null, annotation("WP01", "n"))))
         .isInstanceOfSatisfying(WriteOutcome.Refused.class, refused -> assertThat(refused.code()).isEqualTo(RefusalCode.MISSION_NOT_FOUND));
