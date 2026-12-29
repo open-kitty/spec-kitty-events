@@ -15,7 +15,7 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
  * Framing, hashing and tail classification of the read service's ledger lines, each line read by the rule both services share
- * ({@link StoredLine#read}, #436): blank, a stored row {@code {event_id, idempotency_key?, row}}, or unparseable. Which stored rows a ledger
+ * ({@link StoredLine#read}, #436): blank, a stored row {@code {event_id, idempotency_key?, sent_at, activation_id?, row}}, or unparseable. Which stored rows a ledger
  * reads is the one fold's rule ({@code LineDecoder}, tested with the fold). Synthetic ULIDs only.
  */
 class LedgerLineDecoderTest {

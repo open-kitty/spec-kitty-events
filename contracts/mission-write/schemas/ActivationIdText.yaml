@@ -1,0 +1,8 @@
+title: ActivationIdText
+description: >-
+  A stored row's activation_id: the Activation-Id header of the write that appended it, as sent. It is opaque to
+  Events: served as written, never parsed and never resolved against Charter. The form (that of
+  IdempotencyKeyText, 1 to 128 of the characters A-Z a-z 0-9 . _ : -) only keeps the value safe in a header; which
+  ids exist is Charter's. Present only when the write sent one.
+type: string
+pattern: '^[A-Za-z0-9._:-]{1,128}(?![\s\S])'

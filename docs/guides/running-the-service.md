@@ -2,7 +2,7 @@
 title: Running the Mission Status Read API
 description: 'How to run the Mission Status Read API from a v* release or from source: verify the download, start it, configure it, and which routes it serves.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -194,7 +194,7 @@ a running service serves it at `/api/v1/openapi.yaml`, and the
 | `GET /api/v1/handshake`, `GET /api/v1/health` | What the service is (`protocolVersions`, `serviceVersion`, `instanceId`, `repositoryId`) and whether it is `ready` or `draining`, as the write service answers them (`service-launch`). |
 | `POST /api/v1/shutdown` | Drain and exit (`202`); the endpoint file is removed. |
 
-A history item is the stored line itself, `{event_id, idempotency_key?, sent_at, row}`, typed by the
+A history item is the stored line itself, `{event_id, idempotency_key?, sent_at, activation_id?, row}`, typed by the
 `mission-write` row schemas. Lines that share an `event_id` and are equal as JCS are served as one record; lines
 that share one and differ are served as none, reported as a `duplicate_event_id_disagrees` anomaly naming the
 `event_id`, and mark the projection they touch (`conflicts`). The history cursor (`next`, passed back as `after`)

@@ -1,4 +1,5 @@
 files:
+  - ActivationIdText.yaml
   - Actor.yaml
   - ActorRecord.yaml
   - AdmissionFact.yaml

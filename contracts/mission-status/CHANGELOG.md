@@ -5,6 +5,14 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
+### Histories and the stream serve a line's `activation_id` (#461)
+
+**Changed since `13.0.0-rc.1`.** `RowEvent` gains the optional `activation_id`, and the
+items of the three history routes gain it with the stored rows of `mission-write` they nest: the id of the Charter
+activation the writer's project worked under, as sent, absent when the write sent none. A client
+generated without the member refuses a line that carries it: move clients and services together. No projection reads it, the
+overviews do not serve it, and lines of one ledger that differ in it are no anomaly.
+
 ### Served progression outcomes carry their attempt (#459)
 
 **Breaking.** A served progression outcome (history items, stream row events) requires `attempt_id`. A 13.0.0 client

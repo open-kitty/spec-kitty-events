@@ -1,7 +1,7 @@
 title: WorkPackageHistoryItem
 description: >-
   One record of a work-package ledger as history serves it (FR-021): the stored row exactly as the ledger
-  holds it (the write contract's StoredWorkPackageRow, by reference: event_id, idempotency_key when the write sent one, sent_at, and the row as
+  holds it (the write contract's StoredWorkPackageRow, by reference: event_id, idempotency_key and activation_id when the write sent them, sent_at, and the row as
   the writer sent it). Nothing else wraps it, and nothing of it is redacted: host and developer values are
   served as written (FR-027). Lines sharing an event_id that are JCS-equal are one record; lines sharing one
   that differ are a conflicting identity, served as no record and reported by its event_id (Q-4). Closed. A

@@ -2,7 +2,7 @@
 title: Service protocol and releases
 description: 'The CLI-to-write-service protocol in practice, the one v* release line and its assets, how core pins a release, how to cut one, and its protection.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -95,7 +95,8 @@ Check the handshake the way the CLI does:
    forward-slash form (#404).
 3. Pick the highest major in both `protocolVersions` and the client's list (the write service speaks
    `2` only) and send it as `Spec-Kitty-Write-Protocol: <major>` on every request except
-   `/handshake` and `/health`. Every write also carries `Sent-At`, and may carry an `Idempotency-Key`.
+   `/handshake` and `/health`. Every write also carries `Sent-At`, and may carry an `Idempotency-Key`
+   and an `Activation-Id`.
 
 ### Read a refusal
 

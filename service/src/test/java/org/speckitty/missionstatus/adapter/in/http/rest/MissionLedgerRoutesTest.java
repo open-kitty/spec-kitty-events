@@ -27,7 +27,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The Mission's own ledger on the read routes (spec-kitty-events#402, #436): {@code <storage>/<missionId>/mission.events.jsonl}, one stored
- * Mission-level row {@code {event_id, idempotency_key?, row}} per line. A Mission that holds only it is listed and served; its history
+ * Mission-level row {@code {event_id, idempotency_key?, sent_at, activation_id?, row}} per line. A Mission that holds only it is listed and served; its history
  * serves each record (one per event_id) as stored, in record order (event_id); {@code missionPosition} is the last position-moving row in event_id
  * order, as written, and nothing of the work packages moves it.
  */

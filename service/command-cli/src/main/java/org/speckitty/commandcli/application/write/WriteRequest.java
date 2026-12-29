@@ -15,10 +15,12 @@ import java.util.Objects;
  * Mission-level write (spec-kitty-events#402), or null. Every kind is appended in one write: a refusal appends nothing and an acknowledgement
  * means all its rows are stored, but a write cut short between its rows (the service stopped before it answered) may leave only its first
  * rows, and only a keyed retry completes it; an unkeyed retry is a new write. {@code sentAt} is the client's {@code Sent-At}, the time it says it sent the
- * write (Q-5), stored beside each line this write appends; null only until the transport sets it.
+ * write (Q-5), stored beside each line this write appends; null only until the transport sets it. {@code activationId} is the client's
+ * {@code Activation-Id}, which identifies its project (spec-kitty-events#461), stored the same way and never resolved, or null when it sent
+ * none.
  */
 public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey,
-    String expectedPreviousEventId, String sentAt) {
+    String expectedPreviousEventId, String sentAt, String activationId) {
 
   public WriteRequest {
     Objects.requireNonNull(missionId, "missionId");
@@ -29,12 +31,12 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
   /** A request as its body gives it: no {@code Sent-At} yet (the transport adds it, {@link #withSentAt}). */
   public WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey,
       String expectedPreviousEventId) {
-    this(missionId, kind, units, context, idempotencyKey, expectedPreviousEventId, null);
+    this(missionId, kind, units, context, idempotencyKey, expectedPreviousEventId, null, null);
   }
 
   /** A request without an expected tail (every request but a Mission-level one, spec-kitty-events#402). */
   public WriteRequest(String missionId, Kind kind, List<UnitRequest> units, Context context, String idempotencyKey) {
-    this(missionId, kind, units, context, idempotencyKey, null, null);
+    this(missionId, kind, units, context, idempotencyKey, null, null, null);
   }
 
   /** A request without an idempotency key. */
@@ -44,12 +46,17 @@ public record WriteRequest(String missionId, Kind kind, List<UnitRequest> units,
 
   /** The same request under the client's idempotency key (null: none). */
   public WriteRequest withIdempotencyKey(String key) {
-    return new WriteRequest(missionId, kind, units, context, key, expectedPreviousEventId, sentAt);
+    return new WriteRequest(missionId, kind, units, context, key, expectedPreviousEventId, sentAt, activationId);
   }
 
   /** The same request with the client's {@code Sent-At}. */
   public WriteRequest withSentAt(String sent) {
-    return new WriteRequest(missionId, kind, units, context, idempotencyKey, expectedPreviousEventId, sent);
+    return new WriteRequest(missionId, kind, units, context, idempotencyKey, expectedPreviousEventId, sent, activationId);
+  }
+
+  /** The same request with the client's {@code Activation-Id} (null: none). */
+  public WriteRequest withActivationId(String activation) {
+    return new WriteRequest(missionId, kind, units, context, idempotencyKey, expectedPreviousEventId, sentAt, activation);
   }
 
   public enum Kind {

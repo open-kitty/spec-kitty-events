@@ -8,7 +8,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * One terminated line of a ledger, read as both services read it (FR-006, FR-023, FR-024, FR-030): blank, a stored row
- * {@code {event_id, idempotency_key?, sent_at, row}} (either ledger's), or unparseable. The line is parsed by the strict reader ({@link WireJson}), so a
+ * {@code {event_id, idempotency_key?, sent_at, activation_id?, row}} (either ledger's), or unparseable. The line is parsed by the strict reader ({@link WireJson}), so a
  * valid line that is not in JCS form (a hand edit) is read, and its JCS form is what it is compared by; a line that is no I-JSON (a duplicate
  * name, a non-finite number, an unpaired surrogate, bytes that are not UTF-8), no object, or an object that is no stored row (a flat row of an
  * earlier release included) is unparseable. Which stored rows a ledger reads is the ledger's rule ({@code domain.fold.LineDecoder}).
@@ -22,17 +22,18 @@ public sealed interface StoredLine {
   String NOT_A_STORED_ROW = "not a stored row";
 
   /** The members of a stored row. */
-  Set<String> STORED_MEMBERS = Set.of("event_id", "idempotency_key", "sent_at", "row");
+  Set<String> STORED_MEMBERS = Set.of("event_id", "idempotency_key", "sent_at", "activation_id", "row");
 
   /** A line of nothing but spaces, tabs and a carriage return. */
   record Blank() implements StoredLine {}
 
   /**
    * A stored row: its {@code event_id} (of the ULID form), its {@code idempotency_key} (null when absent), its {@code sent_at} (the
-   * writer's claim of when it sent the write, an {@code Instant}, served as sent and compared with nothing, Q-5), its {@code row} as plain
+   * writer's claim of when it sent the write, an {@code Instant}, served as sent and compared with nothing, Q-5), its {@code activation_id} (null when
+   * absent; the project's activation as the writer named it, opaque and never resolved, spec-kitty-events#461), its {@code row} as plain
    * values, and the JCS form of the whole line, by which two lines are equal (FR-025).
    */
-  record Stored(String eventId, String idempotencyKey, String sentAt, Map<String, Object> row, byte[] canonical) implements StoredLine {
+  record Stored(String eventId, String idempotencyKey, String sentAt, String activationId, Map<String, Object> row, byte[] canonical) implements StoredLine {
     public Stored {
       Objects.requireNonNull(eventId, "eventId");
       Objects.requireNonNull(sentAt, "sentAt");
@@ -91,14 +92,17 @@ public sealed interface StoredLine {
     JsonNode eventId = node.get("event_id");
     JsonNode key = node.get("idempotency_key");
     JsonNode sentAt = node.get("sent_at");
+    JsonNode activationId = node.get("activation_id");
     JsonNode row = node.get("row");
     if (eventId == null || !eventId.isString() || !EventIds.valid(eventId.asString())) return new Unparseable("no event_id of its form");
     if (key != null && !key.isString()) return new Unparseable("an idempotency_key that is no string");
     if (sentAt == null || !sentAt.isString() || !OccurrenceTime.valid(sentAt.asString())) return new Unparseable("no sent_at of its form");
+    if (activationId != null && !activationId.isString()) return new Unparseable("an activation_id that is no string");
     if (!row.isObject()) return new Unparseable("a row that is no object");
     @SuppressWarnings("unchecked")
     Map<String, Object> value = (Map<String, Object>) WireValues.value(row);
-    return new Stored(eventId.asString(), key == null ? null : key.asString(), sentAt.asString(), value, Jcs.bytes(node));
+    return new Stored(eventId.asString(), key == null ? null : key.asString(), sentAt.asString(),
+        activationId == null ? null : activationId.asString(), value, Jcs.bytes(node));
   }
 
   private static boolean blank(byte[] line) {

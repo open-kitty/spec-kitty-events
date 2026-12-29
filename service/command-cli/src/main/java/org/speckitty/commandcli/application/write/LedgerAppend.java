@@ -33,7 +33,7 @@ import org.speckitty.commandcli.domain.service.IdempotencyKey;
  * duplicates of one are one. A request without a key is always new. A key names one logical write: the prefix rule cannot tell a retry of
  * a write cut short from a different, longer request whose first rows are the stored ones, so reusing a key for one is the client's error,
  * and it is completed as a retry. The work-package ledger and the Mission's own ledger (spec-kitty-events#402)
- * store their rows alike, {@code {event_id, idempotency_key?, row}} (FR-006), so one rule serves both; a key is scoped to its ledger.
+ * store their rows alike, {@code {event_id, idempotency_key?, sent_at, activation_id?, row}} (FR-006), so one rule serves both; a key is scoped to its ledger.
  */
 public final class LedgerAppend {
 
@@ -123,8 +123,9 @@ public final class LedgerAppend {
         } else {
           last = next(last);
           ids.add(last);
-          // a line appended by this write carries this write's Sent-At; lines a retry finds stored keep the first attempt's (Q-5)
-          encoded.add(codec.encodeStored(last, key, request.sentAt(), value));
+          // a line appended by this write carries this write's Sent-At and Activation-Id; lines a retry finds stored keep the first
+          // attempt's (Q-5, spec-kitty-events#461)
+          encoded.add(codec.encodeStored(last, key, request.sentAt(), request.activationId(), value));
         }
         position++;
       }

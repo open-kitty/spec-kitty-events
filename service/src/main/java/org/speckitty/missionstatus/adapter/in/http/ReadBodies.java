@@ -19,7 +19,7 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
  * The bodies of the read routes and the change feed, as the contract ({@code mission-status} 13.0.0) writes them: plain maps, written by the
- * service's mapper in member-name order with explicit nulls, so an optional member ({@code idempotency_key}, {@code authority}) is absent
+ * service's mapper in member-name order with explicit nulls, so an optional member ({@code idempotency_key}, {@code activation_id}, {@code authority}) is absent
  * exactly when the row has none. Hand-written from the domain: a stored row is served as written, unredacted (FR-027), member names as the
  * writer wrote them; a projection's members are the contract's. Nothing here judges anything.
  */
@@ -155,6 +155,7 @@ final class ReadBodies {
     body.put("event_id", stored.eventId());
     if (stored.idempotencyKey() != null) body.put("idempotency_key", stored.idempotencyKey());
     body.put("sent_at", stored.sentAt());
+    if (stored.activationId() != null) body.put("activation_id", stored.activationId());
     body.put("row", stored.row());
     return body;
   }

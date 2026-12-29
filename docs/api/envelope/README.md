@@ -2,7 +2,7 @@
 title: The envelope
 description: The CloudEvents 1.0 envelope of a stored Events row, a convention of the contract, and its type registry in contracts/cloudevents/.
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-28T00:00:00Z
 type: API
 kind: Hub
 okf_version: "0.2"
@@ -14,7 +14,7 @@ related:
 
 The services store and serve rows in the forms the OpenAPI contracts define: a work-package row
 as a `StoredWorkPackageRow`, a Mission-level row as a `StoredMissionRow` (`event_id`, the
-optional `idempotency_key`, `sent_at` and the `row` as the writer sent it). No route speaks
+optional `idempotency_key` and `activation_id`, `sent_at` and the `row` as the writer sent it). No route speaks
 CloudEvents.
 
 CloudEvents 1.0 stays the contract's envelope **convention** (ADR-0001, amended for 13.0.0): a

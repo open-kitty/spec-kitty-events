@@ -23,7 +23,7 @@ class HistoryPageTest {
   }
 
   private static HistoryItem item(int n) {
-    return new HistoryItem(new StoredLine.Stored(id(n), null, "2026-12-26T10:00:01+00:00", Map.of("kind", "transition"),
+    return new HistoryItem(new StoredLine.Stored(id(n), null, "2026-12-26T10:00:01+00:00", null, Map.of("kind", "transition"),
         ("{\"event_id\":\"" + id(n) + "\"}").getBytes(StandardCharsets.UTF_8)));
   }
 

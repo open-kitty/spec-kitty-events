@@ -1,11 +1,11 @@
 title: StoredMissionRow
 description: >-
   A Mission-level row as the Mission's ledger stores it (FR-006): the row exactly as the writer sent it, nested under
-  row, with the event_id the service minted, the write's Sent-At as sent_at and, when the write sent one, its
-  Idempotency-Key. Closed. The ledger
+  row, with the event_id the service minted, the write's Sent-At as sent_at and, when the write sent them, its
+  Idempotency-Key and its Activation-Id. Closed. The ledger
   line is the JCS form (RFC 8785) of this object followed by a newline. Two stored rows are equal when their JCS
-  forms are equal byte for byte, event_id, sent_at and
-  idempotency_key included (FR-025).
+  forms are equal byte for byte, event_id, sent_at,
+  idempotency_key and activation_id included (FR-025).
 type: object
 additionalProperties: false
 required:
@@ -31,6 +31,13 @@ properties:
       stored as sent. It is not the occurrence time (at) and not the receipt order (event_id); the service never
       compares it with its clock or with at, no projection reads it, and a retry's equivalence ignores it (the
       lines a retry finds stored keep the first attempt's sent_at).
+  activation_id:
+    $ref: ActivationIdText.yaml
+    description: >-
+      The Activation-Id of the write that appended the row: the Charter activation the writer's project worked under,
+      recorded to identify the project (spec-kitty-events#461). Stored as sent, never resolved, and read by no
+      projection; a retry's equivalence ignores it. Absent when the write sent none, which says only that the
+      writer named no activation.
   row:
     $ref: MissionRow.yaml
     description: The row as the writer sent it.
@@ -38,6 +45,7 @@ examples:
   - $ref: ../examples/StoredMissionRow.next-step-issued.yaml
   - $ref: ../examples/StoredMissionRow.next-step-issued-keyed.yaml
   - $ref: ../examples/StoredMissionRow.follow-up-keyed.yaml
+  - $ref: ../examples/StoredMissionRow.next-step-issued-activation.yaml
 x-invalid-examples:
   - $ref: ../examples/StoredMissionRow.invalid-flat.yaml
   - $ref: ../examples/StoredMissionRow.invalid-unknown-member.yaml

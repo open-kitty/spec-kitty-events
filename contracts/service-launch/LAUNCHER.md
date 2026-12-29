@@ -192,7 +192,7 @@ Operator ruled on 26 December 2026: "both, the default being: 'finish your open 
 `Idempotency-Key` is optional (FR-037), and a client chooses per write:
 
 - **A keyed retry is decided from the ledger.** The rows stored under the key are compared, as JCS, with the
-  rows the request makes; the service-minted members and `sent_at` take no part. Equal: nothing is appended,
+  rows the request makes; the service-minted members, `sent_at` and `activation_id` take no part. Equal: nothing is appended,
   and the answer carries the first ids. A strict prefix (a write cut short, the service stopped between its
   rows): only the missing rows are appended, once. Otherwise: `422 IDEMPOTENCY_KEY_REUSED`, nothing appended.
   A retry that re-stamps `at` is otherwise. The acknowledgement, `{eventIds}`, is byte-identical for a first

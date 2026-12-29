@@ -21,10 +21,10 @@ class EventLogRowCodecTest {
     row.put("kind", "annotation");
     row.put("delta", Map.of("note", "caf\u00e9 \u2028"));
 
-    assertThat(new String(codec.encodeStored(ID, "k-1", "2026-12-26T10:00:01+00:00", row), StandardCharsets.UTF_8))
+    assertThat(new String(codec.encodeStored(ID, "k-1", "2026-12-26T10:00:01+00:00", null, row), StandardCharsets.UTF_8))
         .isEqualTo("{\"event_id\":\"" + ID + "\",\"idempotency_key\":\"k-1\",\"row\":{\"delta\":{\"note\":\"caf\u00e9 \u2028\"},"
             + "\"kind\":\"annotation\",\"wp_id\":\"WP01\"},\"sent_at\":\"2026-12-26T10:00:01+00:00\"}\n");
-    assertThat(new String(codec.encodeStored(ID, null, "2026-12-26T10:00:01+00:00", row), StandardCharsets.UTF_8)).doesNotContain("idempotency_key");
+    assertThat(new String(codec.encodeStored(ID, null, "2026-12-26T10:00:01+00:00", null, row), StandardCharsets.UTF_8)).doesNotContain("idempotency_key");
   }
 
   @Test

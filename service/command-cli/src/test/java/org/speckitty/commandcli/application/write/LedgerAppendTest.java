@@ -141,6 +141,20 @@ class LedgerAppendTest {
     assertThat(unit.whollyNew()).as("its transition is stored already, so it is not judged again").isFalse();
   }
 
+  /** spec-kitty-events#461: a line says what the write that appended it said, so the completing line carries the retry's own id. */
+  @Test
+  void theLineThatCompletesAPrefixCarriesTheRetrysActivationIdAndNotTheFirstAttempts() {
+    String first = new String(CODEC.encodeStored(PRIOR, "k-1", "2026-12-26T10:00:01+00:00", "first", transition("WP01", null, "planned")),
+        StandardCharsets.UTF_8);
+    WriteRequest retry = unitRequest("k-1", transition("WP01", null, "planned"), claim()).withActivationId("second");
+
+    LedgerAppend.Append plan = (LedgerAppend.Append) append.plan(retry, CODEC.decode(first.getBytes(StandardCharsets.UTF_8)), CODEC);
+
+    assertThat(plan.appendedLines()).isEqualTo(1);
+    StoredLine.Stored completing = (StoredLine.Stored) CODEC.decode(plan.units().getFirst().encodedRows().getFirst()).values().getFirst();
+    assertThat(completing.activationId()).isEqualTo("second");
+  }
+
   @Test
   void aKeyWhoseRowsAreNeitherTheRequestsNorAPrefixOfThemIsReused() {
     RowCodec.DecodedLog log = CODEC.decode(line(PRIOR, "k-1", transition("WP01", null, "planned")).getBytes(StandardCharsets.UTF_8));
@@ -193,7 +207,7 @@ class LedgerAppendTest {
   }
 
   private static String line(String id, String key, Map<String, Object> row) {
-    return new String(CODEC.encodeStored(id, key, "2026-12-26T10:00:01+00:00", row), StandardCharsets.UTF_8);
+    return new String(CODEC.encodeStored(id, key, "2026-12-26T10:00:01+00:00", null, row), StandardCharsets.UTF_8);
   }
 
   private static byte[] join(List<byte[]> lines) {

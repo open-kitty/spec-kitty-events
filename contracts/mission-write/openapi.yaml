@@ -14,7 +14,7 @@ info:
     runs no git. The service is a ledger: it records, and does not adjudicate. Every work-package row is a
     closed, kind-discriminated form (WorkPackageRow) defined once, and every Mission-level row a closed,
     event_type-discriminated form of 33 variants (MissionRow); the ledger stores each unchanged under row,
-    beside the event_id the service mints and the write's Idempotency-Key (StoredWorkPackageRow,
+    beside the event_id the service mints and the write's Sent-At, Idempotency-Key and Activation-Id (StoredWorkPackageRow,
     StoredMissionRow), as one JCS line (RFC 8785). Requests are I-JSON (RFC 7493) and are validated against this contract's schemas. A
     transition is checked for its form, its Mission and continuity of its from_lane against the state the
     record holds, folded in event_id order; at is the occurrence time the writer asserts and is never

@@ -6,7 +6,7 @@ import org.speckitty.missionstatus.domain.wire.StoredLine;
 
 /**
  * One record of a ledger as history serves it (FR-021, FR-022): the stored row as written ({@code event_id}, {@code idempotency_key}
- * when present, {@code sent_at}, {@code row}), unredacted. Lines sharing an {@code event_id} that are JCS-equal are one record; lines
+ * and {@code activation_id} when present, {@code sent_at}, {@code row}), unredacted. Lines sharing an {@code event_id} that are JCS-equal are one record; lines
  * sharing one that differ are a conflicting identity, served as no record and reported by its {@code event_id} (Q-4).
  */
 public record HistoryItem(StoredLine.Stored stored) {

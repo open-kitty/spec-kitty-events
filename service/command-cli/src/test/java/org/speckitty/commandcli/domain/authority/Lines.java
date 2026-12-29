@@ -6,7 +6,7 @@ import java.util.Map;
 import org.speckitty.missionstatus.domain.wire.StoredLine;
 import org.speckitty.missionstatus.domain.wire.WireValues;
 
-/** Ledger lines of the work-package ledger, for the fold and judge tests: stored rows {@code {event_id, idempotency_key?, row}}. */
+/** Ledger lines of the work-package ledger, for the fold and judge tests: stored rows {@code {event_id, idempotency_key?, sent_at, activation_id?, row}}. */
 public final class Lines {
   public static final String MISSION = "01J6XW9KQT7M0YB3N4R5CQZ2EX";
 

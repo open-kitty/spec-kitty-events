@@ -34,7 +34,7 @@ went.
 
 | You are | What changes for you |
 |---|---|
-| **A writer (Core)** | Write through the `mission-write` client at protocol major `2`. Every write carries a `Sent-At` header. Send typed, closed rows; send no `event_id`. Send an `Idempotency-Key` per logical write if a lost answer may be retried. Finish open Missions before upgrading (below). |
+| **A writer (Core)** | Write through the `mission-write` client at protocol major `2`. Every write carries a `Sent-At` header, and an `Activation-Id` when the project has a Charter activation. Send typed, closed rows; send no `event_id`. Send an `Idempotency-Key` per logical write if a lost answer may be retried. Finish open Missions before upgrading (below). |
 | **A reader** | Read through the `mission-status` client. Records come in `event_id` order, in their stored form, unredacted; resume the stream from an `event_id`. Read an open-enum value you do not know as unknown. |
 | **An importer of `spec_kitty_events`** | There is no 13.x package. Use the contracts and the generated clients. A ledger written for Events 12 is read with a 12.x release of the package, which stays where it was published. |
 | **A launcher** | Take the handshake, the health and the shutdown from the `service-launch` contract and its wheel. |
@@ -116,7 +116,8 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   `at` more than five minutes ahead of the service clock are removed. *Why:* the rule must not depend on a clock or
   on line position, so the same lines in any order give the same result, and a delayed observation (an earlier
   `at` reported later) is recorded instead of refused (ADR-0012 D-2; Operator, revision 2).
-- **A ledger line is the JCS form (RFC 8785) of a stored row**, `{event_id, idempotency_key?, sent_at, row}`,
+- **A ledger line is the JCS form (RFC 8785) of a stored row**,
+  `{event_id, idempotency_key?, sent_at, activation_id?, row}`,
   with `row` the request's row unchanged (`StoredWorkPackageRow`, `StoredMissionRow`). A flat line of 12.x, or of
   an earlier 13.0.0 snapshot, is no row: both services treat such a ledger as unparseable. *Why:* one byte rule
   any language can implement replaces the Python `json.dumps` encoding, its float and escape quirks, and the
@@ -193,6 +194,16 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   line the write appends and served as sent; `recorded_at` is removed from the four DecisionPoint rows and from
   `FollowUpRecorded`. *Why:* the Operator's ruling Q-5 separates when the fact occurred (`at`), when it was sent,
   allegedly (`sent_at`), and the order it was received (`event_id`); the writer's record time now has one place.
+- **A write may carry `Activation-Id`**, the id of the Charter activation the writer's project works under, stored as
+  `activation_id` on every line the write appends, in either ledger, and served as sent by both histories and the
+  stream (after `13.0.0-rc.1`; #461). It is optional and opaque: Events never resolves it, and a line without it says
+  only that its writer named none. *Why:* the Operator requires it for 13.0.0, so that ledgers can be aggregated per
+  project; until now only the place a service keeps its files implied one (ADR-0012 D-1 records the decisions).
+  - **Core** sends the `activation_id` of the project's `.kittify/charter/charter-service.json` on every write, and
+    no header when there is no such file.
+  - **Move the clients and both services together.** The stored forms are closed, so a client or service that does not
+    know the member refuses a line that carries it. The Mission listing is unchanged. Release candidates are
+    development versions: working with `13.0.0-rc.1` clients, services or ledgers is not promised.
 - **A state name is at most 64 code points and compared by code point**, with no Unicode normalisation and no
   case folding. *Why:* Operator ruling Q-10 (#386 item 2): two services and a client must agree on when two names
   are the same and on a bound.

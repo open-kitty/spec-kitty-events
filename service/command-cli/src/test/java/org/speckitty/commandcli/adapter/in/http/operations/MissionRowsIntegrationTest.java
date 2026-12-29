@@ -12,7 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The Mission-level route over real HTTP (spec-kitty-events#402, #436): typed Mission-level rows (FR-004) land in the Mission's own ledger,
- * {@code <storage>/<missionId>/mission.events.jsonl}, as stored rows {@code {event_id, idempotency_key?, row}} (FR-006), under Mission
+ * {@code <storage>/<missionId>/mission.events.jsonl}, as stored rows {@code {event_id, idempotency_key?, sent_at, activation_id?, row}} (FR-006), under Mission
  * continuity folded in event_id order, never in the work packages' status ledger. Every refusal asserts its code, reason and detail and that
  * nothing was appended, so it fails when its check is removed.
  */
