@@ -293,6 +293,11 @@ organisation owner makes it public. Reading from GitHub's Maven registry needs a
 public. A package tag moved outside the release run is not yet detected by the audit (#474). The steps and the table are in the release guide,
 [GitHub Packages](../guides/service-protocol-and-releases.md#github-packages).
 
+**Follow-up of the same day: the images are off (#476).** The `v13.0.0` run published the Maven packages and then
+failed creating the images' index: on the GitHub-hosted runner the per-architecture images carry Docker media types,
+and a Docker manifest list takes no annotations. The Operator turned the image push off until it is revisited, so
+`packages` publishes to the Maven registry only and holds `packages: write` alone. `assemble` still builds the images.
+
 ## Consequences
 
 ### Positive

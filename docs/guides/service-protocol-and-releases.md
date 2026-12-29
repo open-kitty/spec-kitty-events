@@ -238,6 +238,11 @@ the `packages` job, after the release exists and from the release's own files. T
 nothing is rebuilt, so a Maven artifact has the sha256 of its asset in `SHA256SUMS`, and the release's attestations
 cover it.
 
+> **The container images are not published for now (#476).** The `v13.0.0` run failed creating their index (index
+> annotations on Docker media types), and the Operator turned the image push off on 2026-12-29 until it is revisited.
+> `v13.0.0` shipped the Maven packages only. `assemble` still builds the images, read-only, so a fix can be
+> rehearsed. The image rows and notes below describe the design that returns with the fix.
+
 | Package | Where | Content |
 |---|---|---|
 | `org.open-kitty.events:mission-status-api:<ver>` | Maven, `https://maven.pkg.github.com/open-kitty/spec-kitty-events` | `mission-status-api-<ver>.jar` |
@@ -264,7 +269,7 @@ cover it.
   image is private until an organisation owner makes it public, which is the Operator's act, once per image.
 - **A failed `packages` job** leaves the release in place. Re-run it: the Maven step skips an artifact already
   published with the release's bytes and refuses one with other bytes (`scripts/release/maven-published.sh`; the
-  registry refuses to overwrite a version), and the images push again with the same digests.
+  registry refuses to overwrite a version).
 - **Only the release's files.** The job downloads them from the release, and the release's `SHA256SUMS` must be
   byte-identical to the one the run assembled and attested.
 - **The rehearsal** builds the images and the Maven artifacts locally in `assemble`, so a rehearsal shows they build;
@@ -354,8 +359,8 @@ next development version (step 8).
    for each non-checksum asset. The signer and ref flags matter: `--repo` alone accepts an
    attestation from any workflow or branch in the repository. After publishing, run the release-protection audit by
    hand; it must stay green (see [Run and read the audit](#run-and-read-the-audit)). Then verify the packages: each
-   Maven artifact's sha256 equals its release asset's line in `SHA256SUMS`, and each image index holds `linux/amd64`
-   and `linux/arm64` and verifies with
+   Maven artifact's sha256 equals its release asset's line in `SHA256SUMS` (a token with `read:packages`). Once the
+   images return (#476), each image index holds `linux/amd64` and `linux/arm64` and verifies with
    `gh attestation verify oci://ghcr.io/open-kitty/spec-kitty-events/<service>:<ver> --repo open-kitty/spec-kitty-events --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`.
 7. **Hand the pins to core**: the tag, the asset names and their sha256 sums.
 8. **Reopen the next development version** in a small pull request once the tag is pushed. It cannot be part of the
