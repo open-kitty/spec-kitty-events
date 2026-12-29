@@ -27,9 +27,11 @@ the attempt that pairs emissions with a progression outcome, and the project (ac
 Both services now require the storage directory, so the ledgers no longer sit where a branch switch can take them.
 It ships Tomcat and Jackson without the known advisories the release's dependency audit found. The changes since
 `13.0.0-rc.1` are below; everything since 12 is in `[13.0.0-rc.1]`. **Clients and both services move together**: a
-`13.0.0-rc.1` client refuses an emission and any line carrying `activation_id`. Rows written under `13.0.0-rc.1` are
+`13.0.0-rc.1` client refuses an emission, any line carrying `activation_id` and every progression outcome recorded
+under 13.0.0 (it carries `attempt_id`). Rows written under `13.0.0-rc.1` are
 not migrated: a 13.0.0 client refuses a progression outcome stored without `attempt_id` (see "Breaking" and
-[`COMPATIBILITY.md`](COMPATIBILITY.md)).
+[`COMPATIBILITY.md`](COMPATIBILITY.md)). As for `13.0.0-rc.1`, every asset is distributed under the EUPL-1.2 or
+later, with `LICENSE` and `NOTICE` in the same release.
 
 ### Breaking
 
@@ -38,8 +40,8 @@ not migrated: a 13.0.0 client refuses a progression outcome stored without `atte
   attempt (a ULID per attempt, or the consolidation id); Events records it and links nothing by it. A writer adds it
   to every progression outcome; one without it is refused (`REQUEST_MALFORMED`), and a 13.0.0 client refuses a served
   progression outcome stored without it, such as one written under `13.0.0-rc.1`.
-- Both services require `--storage-dir`, and neither has a default storage directory any more (#465). Until now they
-  kept the ledgers in `<main working tree>/kitty-events`, where a branch switch in that checkout could take the
+- Both services require `--storage-dir`, and neither has a default storage directory any more (#465). Until
+  `13.0.0-rc.1` they kept the ledgers in `<main working tree>/kitty-events`, where a branch switch in that checkout could take the
   ledgers away (`MISSION_LEDGER_NOT_FOUND` on the next write). A start without `--storage-dir` exits 2 and creates
   nothing. The recommended arrangement is a dedicated ledger worktree, which the launching client (Core) keeps open
   and commits and pushes independently of the rest of the checkout; any other directory works the same. Ledgers

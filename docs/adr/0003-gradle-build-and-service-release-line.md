@@ -228,7 +228,8 @@ contract tools and the three client wheels, each with its `.sha256` and a proven
   artifact-conformance cases and the leak patterns it staged were retired with the Python package (#436 WP05), so
   `scripts/release/service-release-assets.sh` staged paths that no longer exist and would have failed. Removing an
   asset needs a new ADR (decision 3); this amendment is that record.
-- **Order.** `v13.0.0-rc.1`, Core S1b-α integrates, further release candidates if needed, then `v13.0.0` (FR-053).
+- **Order.** `v13.0.0-rc.1`, Core S1b-α integrates, further release candidates if needed, then `v13.0.0` (FR-053;
+  the Operator ruled on 2026-12-29 that no further candidate is needed, so `v13.0.0` follows `v13.0.0-rc.1`).
   Tags are the Operator's act. Before the first `v13` tag the Operator adds a tag ruleset protecting `v*` and, only
   after it is in place, moves the `service-release` environment's tag policy from `service-v*` to `v*` (C-006), so no
   unprotected `v*` tag can reach the environment; the environment keeps its name.

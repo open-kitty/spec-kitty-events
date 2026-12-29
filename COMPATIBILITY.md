@@ -349,8 +349,10 @@ the three published wheels. On the contracts themselves, the contract tools (`co
 - **Where it is read.** History and the stream serve it as written, as every fact: CloudEvents type
   `org.open-kitty.wp.fact.recorded.v1`, the authored type in `row.payload.event`. It counts in `factCount` and
   moves no state.
-- **Against `13.0.0-rc.1`:** the request form accepts more, and the served forms carry a variant an rc.1 client
-  does not know, so a client generated from rc.1 refuses a history item or stream event holding an emission.
+- **Against `13.0.0-rc.1`:** the request form accepts more (an emission) and less (a progression outcome without
+  `attempt_id` is refused), and the served forms carry what an rc.1 client does not know, so a client generated
+  from rc.1 refuses a history item or stream event holding an emission or a progression outcome recorded under
+  13.0.0, which carries `attempt_id`.
   Upgrade the clients and the services together (lockstep), as the contracts require. Against `12.0.0`, the last
   final release, it is part of the `13.0.0` major.
 - **Not in this change:** a failure form of `LandingFact`. Core records a failed landing as a refused

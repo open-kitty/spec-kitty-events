@@ -64,5 +64,7 @@ those files byte for byte (CI compares digests), so the reference pages always m
 **The references are released** since `v13.0.0`, the first final tag of the one `v*` release line. Until it
 existed, no tag meant no released contract for a consumer to pin, and a release candidate (`v13.0.0-rc.N`) did not
 count. The flip rule (#194): the release pull request of `v13.0.0` set `released: true` for every spec in `site/astro.config.mjs`
-(the three of `mission-status`, `mission-write` and `service-launch`). The same rule is recorded in
+(the three of `mission-status`, `mission-write` and `service-launch`). The pages follow `main`'s contracts,
+not a tag: their `info.version` shows whether that is a release (`13.0.0`) or the development version between tags
+(`-SNAPSHOT`). Pin a release from its `contract-bundles` asset. The same rule is recorded in
 [Service protocol and releases](/guides/service-protocol-and-releases/).
