@@ -165,7 +165,7 @@ public class LauncherContractProcessTest {
     Path worktree = Files.createDirectories(root.resolve(".worktrees/feature"));
     List<String> mismatched = new java.util.ArrayList<>(ServiceProcess.argvPrefix());
     mismatched.addAll(List.of("serve", "--root", worktree.toString(), "--state-dir", ServiceProcess.stateDirectory(root).toString(),
-        "--storage-dir", ServiceProcess.storageDirectory(root).toString()));
+        "--storage-dir", worktree.resolve("kitty-events").toString()));
     try (ServiceProcess bound = ServiceProcess.launch(root)) {
       JsonNode endpoint = assertReady(bound);
       try (ServiceProcess other = ServiceProcess.start(root, mismatched)) {

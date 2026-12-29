@@ -306,8 +306,9 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   to `<main working tree>/kitty-events`, where a branch switch in that checkout could take the ledgers away. The
   recommended arrangement is a dedicated ledger worktree that the launching client (Core) keeps open, commits and
   pushes independently. *Why:* Operator ruling of 29 December 2026, superseding "Repository folder for now" (ADR-0010,
-  amendment of 2026-12-29). Ledgers already in the old folder are not moved: move them yourself before the first
-  start with the new directory (ADR-0010 D-7).
+  amendment of 2026-12-29). Ledgers already in the old folder are not moved: stop both services, move the folder's
+  contents and remove both `<state-dir>/binding.json` before the first start with the new directory, or that start
+  exits 3, `STATE_DIR_ROOT_MISMATCH` (ADR-0010 D-7).
 - **The launch routes are their own contract, `service-launch`.** `/handshake`, `/health`, `/shutdown`, the
   endpoint file schema and `LAUNCHER.md` move there; the ledger clients lose their `ServiceApi`, and a third wheel,
   `openkitty-events-service-launch-client`, carries it. *Why:* process-launching concerns stay separate from

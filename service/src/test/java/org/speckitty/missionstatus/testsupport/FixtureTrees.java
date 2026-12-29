@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  */
 final class FixtureTrees {
 
-  /** The storage directory of a tree: the default, {@code <root>/kitty-events}. */
+  /** The storage directory of a tree in the tests, {@code <root>/kitty-events}. */
   static final String STORAGE = "kitty-events";
 
   private FixtureTrees() {}

@@ -101,7 +101,7 @@ Cases decided beyond the table:
 
 ## Read allowlist
 
-The Mission status reads (the overview page, the per-Mission routes and the stream) open exactly these paths, read-only, and list exactly this directory. Nothing else is opened: never `meta.json`, `kitty-specs/`, `tasks/*.md`, `spec.md`, `plan.md` or any other planning artifact, WP frontmatter, `status.json`, `lanes.json`, `.kittify/`, `.git/`, the write service's lock files, or the personal `config.toml`, and nothing outside the storage directory. `<storage>` is the storage directory (`--storage-dir`, by default `<root>/kitty-events`); `<mission_id>` is a Mission id, the only folder name that is read. The service resolves nothing of Core's layout. One path pattern per line; a test compares this list with the `Allowlist` constant in the code, entry for entry and in order.
+The Mission status reads (the overview page, the per-Mission routes and the stream) open exactly these paths, read-only, and list exactly this directory. Nothing else is opened: never `meta.json`, `kitty-specs/`, `tasks/*.md`, `spec.md`, `plan.md` or any other planning artifact, WP frontmatter, `status.json`, `lanes.json`, `.kittify/`, `.git/`, the write service's lock files, or the personal `config.toml`, and nothing outside the storage directory. `<storage>` is the storage directory (`--storage-dir`, required; #465); `<mission_id>` is a Mission id, the only folder name that is read. The service resolves nothing of Core's layout. One path pattern per line; a test compares this list with the `Allowlist` constant in the code, entry for entry and in order.
 
 ```
 <storage>/<mission_id>/status.events.jsonl

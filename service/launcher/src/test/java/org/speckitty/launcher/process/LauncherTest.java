@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 class LauncherTest {
 
   static final ServiceName WRITE =
-      new ServiceName("command-cli", "write service", "usage: command-cli serve --root <absolute directory> --state-dir <absolute path> [--idle-timeout <seconds>]");
+      new ServiceName("command-cli", "write service", "usage: command-cli serve --root <absolute directory> --state-dir <absolute path> --storage-dir <absolute path> [--idle-timeout <seconds>]");
 
   static final StorageRole NONE =
       new StorageRole() {

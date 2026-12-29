@@ -90,7 +90,7 @@ Pick one:
    chmod +x "$asset"
    repo=/path/to/main/working/tree
    gcd="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)"
-   ledgers=/path/to/ledger/worktree   # the write service's, for instance: git worktree add "$ledgers" -b ledgers
+   ledgers=/path/to/ledger/worktree   # the write service's, for instance: git worktree add --orphan -b ledgers "$ledgers"
    ./"$asset" serve --root "$repo" --state-dir "$gcd/spec-kitty-read-service" --storage-dir "$ledgers/kitty-events" &
    # or the JVM fallback
    java -jar mission-status-api-${ver}.jar serve --root "$repo" --state-dir "$gcd/spec-kitty-read-service" --storage-dir "$ledgers/kitty-events" &
@@ -217,7 +217,8 @@ acknowledged. A conflicted merge leaves conflict markers in a ledger: the Missio
 service refuses every write to it until the file is fixed by hand. Any other directory you select works the same;
 outside every working tree, the ledgers travel with no commit.
 
-1. Create a dedicated ledger worktree, for instance `git worktree add <ledger worktree> -b <ledger branch>`.
+1. Create a dedicated ledger worktree on a branch of its own with no other files, for instance
+   `git worktree add --orphan -b <ledger branch> <ledger worktree>` (git 2.42 or later).
 2. Start both services with `--storage-dir <ledger worktree>/kitty-events`; both keep the main working tree
    as their root.
 3. Choose it before the services' first start: each state directory's `binding.json` pins the storage it was

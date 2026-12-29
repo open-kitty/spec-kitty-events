@@ -216,7 +216,8 @@ worktree of the repository on a branch of its own that holds only the ledgers, w
 commits are pushed independently of the rest of the checkout. The client that launches the services (Core)
 keeps it open and commits the ledger updates there; the service runs no git.
 
-1. Create the ledger worktree, for instance `git worktree add <ledger worktree> -b <ledger branch>`.
+1. Create the ledger worktree on a branch of its own with no other files, for instance
+   `git worktree add --orphan -b <ledger branch> <ledger worktree>` (git 2.42 or later).
 2. Start the write service with `--storage-dir <ledger worktree>/kitty-events`, and the read service with the
    same `--storage-dir`. `--root` stays the main working tree.
 3. Commit and push the ledgers on the ledger branch.
