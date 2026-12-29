@@ -34,7 +34,7 @@ public final class TestRuntime implements AutoCloseable {
     stateDirectory = Files.createTempDirectory("mission-status-state").resolve("spec-kitty-read-service");
     Launch launch;
     try {
-      launch = Launch.prepare(new ServeOptions(root, stateDirectory, idleTimeout), MissionStatusApplication.NAME, StorageRole.READ_ONLY).orElseThrow(() -> new IOException("the state directory's lock is held"));
+      launch = Launch.prepare(new ServeOptions(root, stateDirectory, root.resolve("kitty-events"), idleTimeout), MissionStatusApplication.NAME, StorageRole.READ_ONLY).orElseThrow(() -> new IOException("the state directory's lock is held"));
     } catch (org.speckitty.launcher.filesystem.StateDirectoryRefused | Launch.RootMismatch refused) {
       throw new IOException("the test state directory was refused: " + refused);
     }

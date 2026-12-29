@@ -16,7 +16,7 @@ import org.speckitty.launcher.process.StorageRole;
 import org.springframework.boot.SpringApplication;
 
 /**
- * The process entry point: {@code command-cli serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]}
+ * The process entry point: {@code command-cli serve --root <abs> --state-dir <abs> --storage-dir <abs> [--idle-timeout <seconds>]}
  * (contracts/service-launch/LAUNCHER.md). The start before the application, its order and its exit codes are the shared launcher's
  * ({@link Launcher}, service-launcher, spec-kitty-events#434): the command line (exit 2), the storage directory and the state directory
  * (exit 1), the state directory's binding (exit 3, {@code STATE_DIR_ROOT_MISMATCH}) and the single-instance lock (held: exit 0, nothing

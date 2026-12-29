@@ -83,12 +83,12 @@ know; everywhere else it refuses one.
 [running the service](/guides/running-the-service/).
 
 ### Storage directory
-Where the write service keeps the ledgers, `<storage>/<mission_id>/`, by default `<root>/kitty-events`. Both services
-are given the same one.
+Where the write service keeps the ledgers, `<storage>/<mission_id>/`: the required `--storage-dir`, with no default (#465);
+a dedicated ledger worktree is the recommended place. Both services are given the same one.
 
 ### Launcher
 The Core-side piece that finds or starts a service instance for a repository: it resolves a pinned asset, spawns
-`serve --root <main working tree> --state-dir <state directory> [--storage-dir <dir>]`, waits for readiness
+`serve --root <main working tree> --state-dir <state directory> --storage-dir <dir>`, waits for readiness
 (`endpoint.json`, handshake, health) and stops the instance. See
 [`LAUNCHER.md`](https://github.com/open-kitty/spec-kitty-events/blob/main/contracts/service-launch/LAUNCHER.md).
 

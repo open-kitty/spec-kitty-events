@@ -68,8 +68,8 @@ From a checkout, after building the jars against the contract bundle
 ([run from source](https://open-kitty.github.io/spec-kitty-events/guides/running-the-service/#run-from-source)):
 
 ```bash
-java -jar service/command-cli/build/libs/command-cli.jar serve --root <absolute repository root> --state-dir <absolute state directory>
-java -jar service/build/libs/mission-status-api.jar serve --root <absolute repository root> --state-dir <another absolute state directory>
+java -jar service/command-cli/build/libs/command-cli.jar serve --root <absolute repository root> --state-dir <absolute state directory> --storage-dir <absolute ledger directory>
+java -jar service/build/libs/mission-status-api.jar serve --root <absolute repository root> --state-dir <another absolute state directory> --storage-dir <the same ledger directory>
 ```
 
 Each publishes its port and bearer token in `<state-dir>/endpoint.json`. The ledgers record what writers send,

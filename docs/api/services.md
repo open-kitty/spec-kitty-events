@@ -21,7 +21,7 @@ contract bundles and a generated Python client per contract, all at one version
 
 - The **write service**, `command-cli` (contract `mission-write`), validates each request against the contract,
   mints every row's `event_id`, and appends the rows as JCS lines to the Mission's ledgers in its own storage
-  (`<storage>/<mission_id>/`, by default `<root>/kitty-events`), under each ledger's own lock and with a sync; it
+  (`<storage>/<mission_id>/`, the required `--storage-dir`), under each ledger's own lock and with a sync; it
   commits nothing ([ADR-0010](/adr/0010-events-services-keep-ledgers-in-their-own-storage/)). It records any row
   that continues the record and decides nothing else.
 - The **read service**, `mission-status-api` (contract `mission-status`), reads those ledgers and serves the stored

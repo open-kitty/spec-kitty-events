@@ -72,11 +72,13 @@ class NativeSmokeTest {
       OwnerOnlyAssert.file(endpoint);
       String published = Files.readString(endpoint);
 
-      Exited second = run(binary, base.resolve("second.log"), "serve", "--root", root.toString(), "--state-dir", service.state().toString());
+      Exited second = run(binary, base.resolve("second.log"), "serve", "--root", root.toString(), "--state-dir", service.state().toString(),
+          "--storage-dir", root.resolve("kitty-events").toString());
       assertThat(second.exitCode()).as("a second instance on the held state directory; " + second.output()).isZero();
       assertThat(Files.readString(endpoint)).as("the running instance's endpoint file is untouched").isEqualTo(published);
 
-      Exited mismatch = run(binary, base.resolve("mismatch.log"), "serve", "--root", other.toString(), "--state-dir", service.state().toString());
+      Exited mismatch = run(binary, base.resolve("mismatch.log"), "serve", "--root", other.toString(), "--state-dir", service.state().toString(),
+          "--storage-dir", root.resolve("kitty-events").toString());
       assertThat(mismatch.exitCode()).as("another root on the bound state directory; " + mismatch.output()).isEqualTo(3);
       assertThat(mismatch.output()).contains("STATE_DIR_ROOT_MISMATCH");
       assertThat(Files.readString(endpoint)).isEqualTo(published);
@@ -120,7 +122,8 @@ class NativeSmokeTest {
         this.log = Files.createTempFile("mission-status-smoke-", ".log");
         this.state = Files.createTempDirectory("mission-status-smoke-state-").resolve("spec-kitty-read-service");
         this.process =
-            new ProcessBuilder(binary.toString(), "serve", "--root", projectRoot.toString(), "--state-dir", state.toString())
+            new ProcessBuilder(binary.toString(), "serve", "--root", projectRoot.toString(), "--state-dir", state.toString(),
+                    "--storage-dir", projectRoot.resolve("kitty-events").toString())
                 .redirectErrorStream(true)
                 .redirectOutput(log.toFile())
                 .start();

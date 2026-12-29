@@ -46,7 +46,7 @@ class LaunchTest {
   }
 
   private ServeOptions options() {
-    return new ServeOptions(root, state(), ServeOptions.DEFAULT_IDLE_TIMEOUT);
+    return new ServeOptions(root, state(), root.resolve("kitty-events"), ServeOptions.DEFAULT_IDLE_TIMEOUT);
   }
 
   @Test
@@ -94,7 +94,7 @@ class LaunchTest {
     } finally {
       bound.releaseLock();
     }
-    assertThatThrownBy(() -> prepare(new ServeOptions(worktree, state(), ServeOptions.DEFAULT_IDLE_TIMEOUT))).isInstanceOf(Launch.RootMismatch.class);
+    assertThatThrownBy(() -> prepare(new ServeOptions(worktree, state(), worktree.resolve("kitty-events"), ServeOptions.DEFAULT_IDLE_TIMEOUT))).isInstanceOf(Launch.RootMismatch.class);
   }
 
   /** Core passes both services the same storage directory; another one on a bound state directory fails closed. */

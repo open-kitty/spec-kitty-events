@@ -37,7 +37,7 @@ went.
 | **A writer (Core)** | Write through the `mission-write` client at protocol major `2`. Every write carries a `Sent-At` header, and an `Activation-Id` when the project has a Charter activation. Send typed, closed rows; send no `event_id`. Send an `Idempotency-Key` per logical write if a lost answer may be retried. Finish open Missions before upgrading (below). |
 | **A reader** | Read through the `mission-status` client. Records come in `event_id` order, in their stored form, unredacted; resume the stream from an `event_id`. Read an open-enum value you do not know as unknown. |
 | **An importer of `spec_kitty_events`** | There is no 13.x package. Use the contracts and the generated clients. A ledger written for Events 12 is read with a 12.x release of the package, which stays where it was published. |
-| **A launcher** | Take the handshake, the health and the shutdown from the `service-launch` contract and its wheel. |
+| **A launcher** | Take the handshake, the health and the shutdown from the `service-launch` contract and its wheel. Always pass `--storage-dir`, the same to both services: there is no default (#465). Name a dedicated ledger worktree, or another directory outside the checkout the user switches. |
 | **A release pinner or vendorer (Core's `service vendor` and pins)** | Pin a `vX.Y.Z[-pre]` tag of the one release line, not a `service-v*` tag: the tag pattern is `v*`. The asset set is in [ADR-0003, Release assets](docs/adr/0003-gradle-build-and-service-release-line.md#release-assets): the natives of both services for `linux-x64`, `linux-arm64` and `windows-x64` only (no `macos-arm64`: a Mac runs the jar), the two jars, `contract-bundles-<ver>.tar.gz`, `contract-tools-<ver>.tar.gz` and the three client wheels, each with its `.sha256`, plus `SHA256SUMS`; the asset names are unchanged apart from the version. There is no `conformance-fixtures-<ver>.tar.gz` (Operator ruling Q-20, "Drop it"). Attestations are signed by `open-kitty/spec-kitty-events/.github/workflows/service-release.yml`. |
 | **Anyone holding ledgers** | Do not publish them (below). |
 
@@ -301,6 +301,13 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   `conformance-fixtures` asset is gone, because what it staged retired with the Python package. A pinner moves to a
   `v*` tag (the release-pinner row above). *Why:* the Operator's ruling "One v13.0.0 line" (ADR-0003, amendment of
   2026-12-27; ADR-0004 superseded) and Q-20 ("Drop it"); macOS natives were dropped on 18 December 2026 (ADR-0009).
+- **The launcher always names the storage directory (after `13.0.0-rc.1`; #465).** `--storage-dir` is required on
+  both services' command line; a start without it exits 2 and creates nothing. Until 13.0.0 the services defaulted
+  to `<main working tree>/kitty-events`, where a branch switch in that checkout could take the ledgers away. The
+  recommended arrangement is a dedicated ledger worktree that the launching client (Core) keeps open, commits and
+  pushes independently. *Why:* Operator ruling of 29 December 2026, superseding "Repository folder for now" (ADR-0010,
+  amendment of 2026-12-29). Ledgers already in the old folder are not moved: move them yourself before the first
+  start with the new directory (ADR-0010 D-7).
 - **The launch routes are their own contract, `service-launch`.** `/handshake`, `/health`, `/shutdown`, the
   endpoint file schema and `LAUNCHER.md` move there; the ledger clients lose their `ServiceApi`, and a third wheel,
   `openkitty-events-service-launch-client`, carries it. *Why:* process-launching concerns stay separate from

@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The command line of LAUNCHER.md, both services': {@code serve --root <abs> --state-dir <abs> [--storage-dir <abs>] [--idle-timeout <seconds>]}
+ * The command line of LAUNCHER.md, both services': {@code serve --root <abs> --state-dir <abs> --storage-dir <abs> [--idle-timeout <seconds>]}
  * (FR-001, #404, #434).
  */
 @Tag("native")
@@ -27,27 +27,31 @@ class ServeOptionsTest {
     return root.resolve("state").toString();
   }
 
-  @Test
-  void parsesTheLauncherCommandLineWithTheDefaultIdleTimeout() {
-    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--root", root.toString(), "--state-dir", state()});
-
-    assertThat(options.root()).isEqualTo(root.toAbsolutePath());
-    assertThat(options.stateDirectory()).isEqualTo(Path.of(state()));
-    assertThat(options.idleTimeout()).isEqualTo(Duration.ofSeconds(1800));
-    assertThat(options.storageDirectory()).as("<root>/kitty-events").isEqualTo(root.toAbsolutePath().resolve("kitty-events"));
+  private String storage() {
+    return root.resolve("ledgers").toString();
   }
 
   @Test
-  void parsesANamedStorageDirectory() {
-    String storage = root.resolve("ledgers").toString();
-    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--root", root.toString(), "--state-dir", state(), "--storage-dir", storage});
+  void parsesTheLauncherCommandLineWithTheDefaultIdleTimeout() {
+    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--root", root.toString(), "--state-dir", state(), "--storage-dir", storage()});
 
-    assertThat(options.storageDirectory()).isEqualTo(Path.of(storage));
+    assertThat(options.root()).isEqualTo(root.toAbsolutePath());
+    assertThat(options.stateDirectory()).isEqualTo(Path.of(state()));
+    assertThat(options.storageDirectory()).isEqualTo(Path.of(storage()));
+    assertThat(options.idleTimeout()).isEqualTo(Duration.ofSeconds(1800));
+  }
+
+  /** #465: the service has no storage of its own choosing, so a command line without one is refused rather than given a default. */
+  @Test
+  void refusesACommandLineWithoutAStorageDirectory() {
+    assertThatThrownBy(() -> ServeOptions.parse(new String[] {"serve", "--root", root.toString(), "--state-dir", state()}))
+        .isInstanceOf(UsageException.class)
+        .hasMessageContaining("--storage-dir is required");
   }
 
   @Test
   void parsesAnExplicitIdleTimeoutAndTheEqualsForm() {
-    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--root=" + root, "--state-dir=" + state(), "--idle-timeout", "2"});
+    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--root=" + root, "--state-dir=" + state(), "--storage-dir=" + storage(), "--idle-timeout", "2"});
 
     assertThat(options.root()).isEqualTo(root.toAbsolutePath());
     assertThat(options.idleTimeout()).isEqualTo(Duration.ofSeconds(2));
@@ -55,7 +59,7 @@ class ServeOptionsTest {
 
   @Test
   void acceptsTheFlagsInAnyOrder() {
-    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--idle-timeout=60", "--state-dir", state(), "--root", root.toString()});
+    ServeOptions options = ServeOptions.parse(new String[] {"serve", "--idle-timeout=60", "--storage-dir", storage(), "--state-dir", state(), "--root", root.toString()});
 
     assertThat(options.idleTimeout()).isEqualTo(Duration.ofSeconds(60));
     assertThat(options.root()).isEqualTo(root.toAbsolutePath());

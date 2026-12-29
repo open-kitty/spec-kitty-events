@@ -47,7 +47,7 @@ public final class EdgeRig implements AutoCloseable {
     token = ServiceToken.mint(random);
     runtime =
         new ServeRuntime(
-            new ServeOptions(root, root.resolve("spec-kitty-write-service"), idleTimeout),
+            new ServeOptions(root, root.resolve("spec-kitty-write-service"), root.resolve("kitty-events"), idleTimeout),
             directory,
             lock,
             InstanceId.mint(System.currentTimeMillis(), random),

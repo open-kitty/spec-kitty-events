@@ -40,8 +40,11 @@ class LauncherTest {
   private final List<Integer> exits = new ArrayList<>();
   private final ByteArrayOutputStream err = new ByteArrayOutputStream();
 
+  /** Starts with {@code argv} and, as every launcher must name one (#465), {@code --storage-dir <root>/kitty-events} after it. */
   private Optional<Launch> start(String... argv) {
-    return Launcher.start(argv, WRITE, NONE, exits::add, new PrintStream(err, true, StandardCharsets.UTF_8));
+    List<String> withStorage = new ArrayList<>(List.of(argv));
+    withStorage.addAll(List.of("--storage-dir", root.resolve("kitty-events").toString()));
+    return Launcher.start(withStorage.toArray(String[]::new), WRITE, NONE, exits::add, new PrintStream(err, true, StandardCharsets.UTF_8));
   }
 
   private String err() {
@@ -109,7 +112,7 @@ class LauncherTest {
     ServiceName read = new ServiceName("mission-status-api", "read service", "usage: mission-status-api serve ...");
 
     Optional<Launch> other =
-        Launcher.start(new String[] {"serve", "--root", root.toString(), "--state-dir", state()}, read, NONE, exits::add, new PrintStream(err, true, StandardCharsets.UTF_8));
+        Launcher.start(new String[] {"serve", "--root", root.toString(), "--state-dir", state(), "--storage-dir", root.resolve("kitty-events").toString()}, read, NONE, exits::add, new PrintStream(err, true, StandardCharsets.UTF_8));
 
     assertThat(other).isEmpty();
     assertThat(exits).containsExactly(Launcher.EXIT_ROOT_MISMATCH);

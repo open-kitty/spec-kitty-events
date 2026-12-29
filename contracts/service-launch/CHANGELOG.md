@@ -6,7 +6,13 @@ version is the `info.version` of `openapi.yaml`, the release version (full locks
 
 ## 13.0.0-SNAPSHOT
 
-No change since `13.0.0-rc.1` yet.
+### The launcher always names the storage directory (#465)
+
+**Breaking.** `LAUNCHER.md`'s command line requires `--storage-dir`; the services have no default storage
+directory, and a start without one exits 2 (usage) and creates nothing. The former default,
+`<main working tree>/kitty-events`, was in the working tree a branch switch could take the ledgers away from. A
+dedicated ledger worktree, committed and pushed by the launching client, is the recommended arrangement (Operator
+ruling of 29 December 2026; ADR-0010, amendment of 2026-12-29).
 
 ## 13.0.0-rc.1
 

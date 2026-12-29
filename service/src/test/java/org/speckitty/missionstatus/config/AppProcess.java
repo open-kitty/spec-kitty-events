@@ -44,9 +44,15 @@ final class AppProcess {
     }
   }
 
-  /** {@code serve --root <root> --state-dir <state>} and {@code extra}. */
+  /**
+   * {@code serve --root <root> --state-dir <state> --storage-dir <root>/kitty-events} and {@code extra}; without that
+   * {@code --storage-dir} when {@code extra} names one, so a test can name its own.
+   */
   static List<String> serve(Path root, Path state, String... extra) {
     List<String> arguments = new ArrayList<>(List.of("serve", "--root", root.toString(), "--state-dir", state.toString()));
+    if (java.util.Arrays.stream(extra).noneMatch(a -> a.equals("--storage-dir") || a.startsWith("--storage-dir="))) {
+      arguments.addAll(List.of("--storage-dir", root.resolve("kitty-events").toString()));
+    }
     arguments.addAll(List.of(extra));
     return arguments;
   }

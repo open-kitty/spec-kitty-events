@@ -48,9 +48,21 @@ public final class ServiceProcess implements AutoCloseable {
     return root.resolve("spec-kitty-write-service");
   }
 
-  /** {@code --root <root> --state-dir <root>/spec-kitty-write-service}, both absolute. */
+  /** The storage directory the tests name with {@code --storage-dir} unless a test names its own: {@code <root>/kitty-events}. */
+  public static Path storageDirectory(Path root) {
+    return root.resolve("kitty-events");
+  }
+
+  /** {@code --root <root> --state-dir <root>/spec-kitty-write-service --storage-dir <root>/kitty-events}, all absolute. */
   public static List<String> serveFlags(Path root) {
-    return List.of("--root", root.toAbsolutePath().toString(), "--state-dir", stateDirectory(root).toAbsolutePath().toString());
+    return List.of("--root", root.toAbsolutePath().toString(), "--state-dir", stateDirectory(root).toAbsolutePath().toString(),
+        "--storage-dir", storageDirectory(root).toAbsolutePath().toString());
+  }
+
+  /** {@link #serveFlags}, without {@code --storage-dir} when {@code extraArgs} names one, so a test can name its own. */
+  private static List<String> serveFlags(Path root, String... extraArgs) {
+    boolean named = java.util.Arrays.stream(extraArgs).anyMatch(a -> a.equals("--storage-dir") || a.startsWith("--storage-dir="));
+    return named ? serveFlags(root).subList(0, 4) : serveFlags(root);
   }
 
   /** Creates the state directory as the launcher does, owner-only (0700), when it is absent. */
@@ -70,7 +82,7 @@ public final class ServiceProcess implements AutoCloseable {
     createStateDirectory(root);
     List<String> command = new ArrayList<>(argvPrefix());
     command.add("serve");
-    command.addAll(serveFlags(root));
+    command.addAll(serveFlags(root, extraArgs));
     command.addAll(List.of(extraArgs));
     return start(root, command);
   }

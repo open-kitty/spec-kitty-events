@@ -19,7 +19,7 @@ open question 6). `/shutdown` and the `draining` health status were settled when
 state directory instead of a git common dir, runs no git, and models no Git commit or publication. Since
 [#418](https://github.com/open-kitty/spec-kitty-events/issues/418) the ledgers live in a storage directory
 of the services' own, addressed by `mission_id`: no request names a path (Operator rulings of 25 December
-2026, "Land #416, follow up" and "Repository folder for now"). The Operator ruled on 26 December 2026 that
+2026, "Land #416, follow up"); since [#465](https://github.com/open-kitty/spec-kitty-events/issues/465) the launcher always names that directory. The Operator ruled on 26 December 2026 that
 the read service gets the write service's launcher contract ("Mirror write launcher",
 [#434](https://github.com/open-kitty/spec-kitty-events/issues/434)); its shapes were agreed with Core's
 consumer (open-kitty/spec-kitty#8538, S1b-α). Since
@@ -35,17 +35,16 @@ since open-kitty/spec-kitty#6910.
 ## Start
 
 The launcher runs either service with the same command line:
-`<binary> serve --root <absolute directory> --state-dir <absolute path> [--storage-dir <absolute path>] [--idle-timeout <seconds>]`.
-Without `--storage-dir` the storage directory is `<root>/kitty-events`; without `--idle-timeout`, the
-service's default applies: 1800 seconds. Any other command line exits 2 and publishes nothing: a
+`<binary> serve --root <absolute directory> --state-dir <absolute path> --storage-dir <absolute path> [--idle-timeout <seconds>]`.
+`--storage-dir` is required (#465): the service keeps no ledgers in a place of its own choosing. Without
+`--idle-timeout`, the service's default applies: 1800 seconds. Any other command line exits 2 and publishes nothing: a
 `--git-common-dir` of a launcher older than #404, the read service's keys before #434
 (`--mission-status.project-root`, `--mission-status.storage-dir`, `--mission-status.port`) and any
 `--server.*` or `--spring.*` key included, since neither application takes command-line properties. The service logs to stdout and stderr,
 which the launcher appends to `service.log`.
 
 - `--root` is the repository the service serves: an existing directory, whose real path the service
-  takes at startup. Its digest is the handshake's `repositoryId`, and the default storage directory is
-  under it. The service runs no git and reads no `meta.json` or other Core file under it. **The root is
+  takes at startup. Its digest is the handshake's `repositoryId`. The service runs no git and reads no `meta.json` or other Core file under it. **The root is
   the same from every checkout of the repository:** Core's launcher passes the repository's main
   working tree, the path of the first `worktree` entry of `git worktree list --porcelain`, never the top
   level of the linked worktree it runs in. A Core in `.worktrees/<name>` therefore names the same root,
@@ -63,13 +62,13 @@ which the launcher appends to `service.log`.
   carries, so a state directory elsewhere under the root is not refused. There is one service per state
   directory.
 - `--storage-dir` is where the write service keeps the ledgers and the read service reads them, and Events
-  owns it and its layout. **Core passes the same `--storage-dir` to both services**, so the read service
-  serves what the write service wrote. By default
-  it is `<root>/kitty-events`: a visible folder of the repository, beside `kitty-specs/`, outside
-  `.kittify/` (Core's and the Charter's tree), so the user's ordinary commits carry it ("Repository folder
-  for now"; options, and any Git interaction on the service's side, may come later). The default does not
-  follow the standing rule for the ledgers in git; see [the storage folder in git](#the-storage-folder-in-git)
-  for the opt-in. A `--storage-dir` must be a normal absolute path, without `.` or `..` segments (exit 2
+  owns its layout. **It is required, and Core passes the same `--storage-dir` to both services**, so the read
+  service serves what the write service wrote. The service has no default: until 13.0.0 it defaulted to
+  `<root>/kitty-events`, a folder of the working tree that a branch switch in that checkout could take away
+  with the ledgers in it (#465; Operator ruling of 29 December 2026, superseding "Repository folder for now").
+  Where the ledgers live is the launcher's choice. The recommended arrangement is a dedicated ledger worktree
+  ([the storage folder in git](#the-storage-folder-in-git)); any other directory the user selects works the
+  same. A `--storage-dir` must be a normal absolute path, without `.` or `..` segments (exit 2
   otherwise). The write service creates the storage directory at startup when it is absent (its parent must
   exist), syncs it and its parent at every start, and takes its real path then. The read service never
   creates the storage directory or anything in it: until the write service has, it lists no Mission, and a
@@ -81,8 +80,9 @@ which the launcher appends to `service.log`.
   start, and an existing one is left as it is. A Mission's ledger is
   `<storage>/<mission_id>/status.events.jsonl`, created by the Mission's first write; the folder leaves room
   for another ledger of the same Mission beside it. Core never names a ledger path and runs no git for the
-  ledgers: it addresses a Mission by its `mission_id` only. **The user commits the storage folder**, with
-  their ordinary commits; neither Core nor the service commits it.
+  ledgers through the services: it addresses a Mission by its `mission_id` only. The service never commits the
+  storage folder; whoever keeps it in git (Core's ledger worktree, or the user) does, independently of the
+  rest of the checkout.
 
 ### The binding of a state directory
 
@@ -206,25 +206,25 @@ So a client that may retry sends one key per logical write and retries with that
 
 Git is a writer of the storage folder that takes no lock. A checkout, reset, stash, pull or merge that
 rewrites the folder while the service writes can lose rows the service has already acknowledged, and a
-merge of two branches' ledgers can conflict or leave ids out of order in the merged file. The service
-builds nothing against this. A conflicted merge leaves conflict markers in a ledger: the Mission is then
-unreducible, and every write to it is refused until the file is fixed by hand. The mitigation is a
-repository standing rule: keep the ledgers in a dedicated ledger worktree, and commit them frequently. (A
-random id step and a re-check of the ledger under the lock are possible later hardening; neither is
-built.) In a bare repository the default storage lands in the git directory, so no commit carries it: a
-known limitation.
+merge of two branches' ledgers can conflict or leave ids out of order in the merged file. A branch switch in a
+checkout whose branches differ in the folder takes it away (#465). The service builds nothing against this.
+A conflicted merge leaves conflict markers in a ledger: the Mission is then unreducible, and every write to it
+is refused until the file is fixed by hand.
 
-**The default does not follow the standing rule.** `<main working tree>/kitty-events` is in the very
-working tree whose checkout, reset, stash, pull or merge the rule warns about. Keeping the ledgers in a
-dedicated worktree is opt-in (Operator decision of 26 December 2026, "Opt-in, documented"):
+**The recommended arrangement is a dedicated ledger worktree** (Operator ruling of 29 December 2026, #465): a
+worktree of the repository on a branch of its own that holds only the ledgers, which no one switches, and whose
+commits are pushed independently of the rest of the checkout. The client that launches the services (Core)
+keeps it open and commits the ledger updates there; the service runs no git.
 
-1. Create a dedicated ledger worktree of the repository, for instance
-   `git worktree add <ledger worktree> -b <ledger branch>`, and commit the ledgers there.
+1. Create the ledger worktree, for instance `git worktree add <ledger worktree> -b <ledger branch>`.
 2. Start the write service with `--storage-dir <ledger worktree>/kitty-events`, and the read service with the
    same `--storage-dir`. `--root` stays the main working tree.
-3. Do it **before the write service's first start** on the state directory: `binding.json` pins the storage
-   directory it was first started with, and a start with another exits 3 (`STATE_DIR_ROOT_MISMATCH`). To
-   move later, follow [the binding of a state directory](#the-binding-of-a-state-directory).
+3. Commit and push the ledgers on the ledger branch.
+
+A storage directory outside every working tree (one the user selects) is equally valid; its ledgers then travel
+with no commit. The storage directory is pinned by `binding.json` at the write service's first start on the state
+directory; to move it later, follow [the binding of a state directory](#the-binding-of-a-state-directory). In a
+bare repository there is no working tree: name a storage directory outside the git directory.
 
 ### Several services of one root
 

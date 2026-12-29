@@ -28,7 +28,7 @@ class ServiceWiringTest {
     StateDirectory state = StateDirectory.prepare(stateDirectory);
     try (ServiceLock lock = ServiceLock.tryAcquire(state).orElseThrow()) {
       SecureRandom random = new SecureRandom();
-      ServeRuntime runtime = new ServeRuntime(new ServeOptions(repository, stateDirectory, Duration.ofMinutes(1)), state, lock,
+      ServeRuntime runtime = new ServeRuntime(new ServeOptions(repository, stateDirectory, repository.resolve("kitty-events"), Duration.ofMinutes(1)), state, lock,
           InstanceId.mint(System.currentTimeMillis(), random), ServiceToken.mint(random), RepositoryIdentity.of(repository),
           "test", ignored -> { });
       ServiceWiring wiring = new ServiceWiring();

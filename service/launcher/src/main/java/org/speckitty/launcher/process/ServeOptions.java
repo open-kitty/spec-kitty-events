@@ -4,21 +4,22 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
-import org.speckitty.missionstatus.adapter.out.statuslog.LedgerLayout;
 
 /**
  * The command line core's launcher runs, the same for both services (contracts/service-launch/LAUNCHER.md):
- * {@code serve --root <absolute directory> --state-dir <absolute path> [--storage-dir <absolute path>] [--idle-timeout <seconds>]}. Flags
+ * {@code serve --root <absolute directory> --state-dir <absolute path> --storage-dir <absolute path> [--idle-timeout <seconds>]}. Flags
  * take their value as the next
  * argument or after {@code =}; each flag may appear once; nothing else is accepted. A refusal never echoes a value it was given (the
  * value may be a path).
  *
- * @param root the repository the service serves: its identity is the handshake's {@code repositoryId}, and the default storage directory
- *     is under it (spec-kitty-events#404 and #418); the service runs no git and reads no Core layout
+ * @param root the repository the service serves: its identity is the handshake's {@code repositoryId} (spec-kitty-events#404); the
+ *     service runs no git and reads no Core layout
  * @param stateDirectory the service's own directory, which holds its single-instance lock, its endpoint file and its binding to the root;
  *     one service per state directory (the launcher names it, so the launcher keeps finding the endpoint where it looks)
- * @param storageDirectory where the ledgers are kept, {@code <storage>/<mission_id>/status.events.jsonl}: {@code --storage-dir}, or
- *     {@code <root>/kitty-events} when it is not given (Operator ruling of 25 December 2026, "Repository folder for now")
+ * @param storageDirectory where the ledgers are kept, {@code <storage>/<mission_id>/status.events.jsonl}: {@code --storage-dir}, which
+ *     is required. The service has no default of its own: a default inside the repository's working tree let a branch switch take the
+ *     ledgers away (spec-kitty-events#465, Operator ruling of 29 December 2026); the launcher names it, a dedicated ledger worktree
+ *     being the recommended arrangement
  * @param idleTimeout how long the service stays up without a request before it drains and exits
  */
 public record ServeOptions(Path root, Path stateDirectory, Path storageDirectory, Duration idleTimeout) {
@@ -31,11 +32,6 @@ public record ServeOptions(Path root, Path stateDirectory, Path storageDirectory
   private static final String STATE_DIR = "--state-dir";
   private static final String STORAGE_DIR = "--storage-dir";
   private static final String IDLE_TIMEOUT = "--idle-timeout";
-
-  /** The options with the default storage directory, {@code <root>/kitty-events}. */
-  public ServeOptions(Path root, Path stateDirectory, Duration idleTimeout) {
-    this(root, stateDirectory, LedgerLayout.defaultStorage(root), idleTimeout);
-  }
 
   /** Parses the launcher's command line or throws {@link UsageException}. */
   public static ServeOptions parse(String[] argv) {
@@ -102,8 +98,12 @@ public record ServeOptions(Path root, Path stateDirectory, Path storageDirectory
     if (!Files.isDirectory(rootPath)) {
       throw new UsageException(ROOT + " is not a directory");
     }
-    Path storagePath = storageDirectory == null ? LedgerLayout.defaultStorage(rootPath) : normal(STORAGE_DIR, storageDirectory);
-    return new ServeOptions(rootPath, absolute(STATE_DIR, stateDirectory), storagePath, idleTimeout(idleTimeout));
+    Path statePath = absolute(STATE_DIR, stateDirectory);
+    Duration idle = idleTimeout(idleTimeout);
+    if (storageDirectory == null) {
+      throw new UsageException(STORAGE_DIR + " is required: the service keeps no ledgers of its own choosing");
+    }
+    return new ServeOptions(rootPath, statePath, normal(STORAGE_DIR, storageDirectory), idle);
   }
 
   /**

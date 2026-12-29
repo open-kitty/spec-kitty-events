@@ -53,7 +53,7 @@ final class WriteRig implements AutoCloseable {
     SecureRandom random = new SecureRandom();
     token = ServiceToken.mint(random);
     runtime = new ServeRuntime(
-        new ServeOptions(repository, directory.path(), Duration.ofMinutes(5)), directory, serviceLock,
+        new ServeOptions(repository, directory.path(), repository.resolve("kitty-events"), Duration.ofMinutes(5)), directory, serviceLock,
         InstanceId.mint(System.currentTimeMillis(), random), token, RepositoryIdentity.of(repository),
         "0.0.0-dev", ignored -> { });
     ServeRuntime.install(runtime);
