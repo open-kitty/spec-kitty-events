@@ -555,7 +555,7 @@ def _fake_wheel(base: Path, module: str, contract: Path, out: Path) -> Path:
     (package / "__init__.py").write_text(f'__version__ = "{version}"\n')
     (generated / "pyproject.toml").write_text(
         f'[project]\nversion = "{version}"\nrequires-python = ">=3.10"\n'
-        'dependencies = ["urllib3 (>=2.7.0,<3.0.0)", "pydantic (>=2.11)"]\n'
+        'dependencies = ["urllib3 (>=2.8.0,<3.0.0)", "pydantic (>=2.11)"]\n'
     )
     done = subprocess.run(
         ["python3", "-I", str(WHEEL_TOOL), "pack", module, str(generated), str(contract), str(out)],

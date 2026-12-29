@@ -58,7 +58,7 @@ MODULE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 SEMVER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(.+))?")
 PRE = re.compile(r"(rc|alpha|beta)\.(0|[1-9]\d*)")
 PEP440_PRE = {"rc": "rc", "alpha": "a", "beta": "b"}
-# The generator writes "urllib3 (>=2.7.0,<3.0.0)"; PEP 508 allows it, but the plain form is what tools expect.
+# The generator writes "urllib3 (>=2.8.0,<3.0.0)" (its floor patched in contracts/build.gradle, #356); PEP 508 allows it, but the plain form is what tools expect.
 PARENTHESISED = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*\((.*)\)$")
 
 

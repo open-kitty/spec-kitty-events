@@ -21,8 +21,8 @@ spring-boot = "4.1.4"
 spring-dependency-management = "1.1.7"
 # Equal to contracts/tools/pins.json and the plugin line of contracts/build.gradle (gradle_pin_check.py compares those two).
 openapi-generator = "7.25.0"
-# The Native Build Tools version of spring-boot-dependencies 4.1.1, kept on the bump to Boot 4.1.4 (#356, which manages 1.1.21):
-# the entries only the native build resolves cannot be regenerated without GraalVM (see gradle/verification-metadata.xml).
+# The Native Build Tools version of spring-boot-dependencies 4.1.1, kept on the bump to Boot 4.1.4 (#356); Boot 4.1.4
+# manages 1.1.21. The entries only the native build resolves cannot be regenerated without GraalVM (gradle/verification-metadata.xml, #470).
 graalvm-native = "1.1.8"
 jacoco = "0.8.15"
 archunit = "1.4.2"

@@ -217,7 +217,7 @@ class HostTableTest {
     }
   }
 
-  // F3: requests the container answers by itself before any filter, observed on Tomcat 11.0.24 and pinned as literal container-owned rows
+  // F3: requests the container answers by itself before any filter, observed on Tomcat 11.0.24 (and still on 11.0.30) and pinned as literal container-owned rows
   // (the same treatment as rows 8 and E1-E3): the guard is not reached, nothing is read, and the foreign Host is not echoed.
 
   private record ContainerRow(String name, String requestLine, int status) {

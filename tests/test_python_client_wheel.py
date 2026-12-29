@@ -81,7 +81,7 @@ def _generated(base: Path, version: str) -> Path:
     (package / "__pycache__" / "unit.cpython-312.pyc").write_bytes(b"\0")
     (base / "pyproject.toml").write_text(
         f'[project]\nversion = "{version}"\nrequires-python = ">=3.10"\n'
-        'dependencies = ["urllib3 (>=2.7.0,<3.0.0)", "pydantic (>=2.11)"]\n'
+        'dependencies = ["urllib3 (>=2.8.0,<3.0.0)", "pydantic (>=2.11)"]\n'
     )
     return base
 
@@ -128,7 +128,7 @@ def test_a_packed_wheel_is_standard_and_reproducible(tmp_path: Path) -> None:
     assert "Name: openkitty-events-mission-write-client\n" in metadata
     assert "Version: 1.0.1.dev0\n" in metadata
     assert "Requires-Python: >=3.10\n" in metadata
-    assert "Requires-Dist: urllib3>=2.7.0,<3.0.0\n" in metadata
+    assert "Requires-Dist: urllib3>=2.8.0,<3.0.0\n" in metadata
     verified = _run("verify", "mission-write", str(contract), str(wheels[0]))
     assert verified.returncode == 0, verified.stderr
 
