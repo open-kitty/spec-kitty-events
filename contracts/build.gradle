@@ -82,7 +82,9 @@ def pep440 = { String version ->
     if (!match) {
         throw new GradleException("the contract version ${version} is not a semantic version")
     }
-    def release = "${match.group(1)}.${match.group(2)}.${match.group(3)}"
+    // A String, not a GString: the generator casts packageVersion to String, and a final version returns this
+    // value as it is (the first final release, v13.0.0, failed its rehearsal on it).
+    def release = "${match.group(1)}.${match.group(2)}.${match.group(3)}".toString()
     def pre = match.group(4)
     if (pre == null) {
         return release
