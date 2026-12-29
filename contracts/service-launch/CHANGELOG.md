@@ -4,7 +4,7 @@ All notable changes to the `service-launch` contract are recorded here, newest f
 version is the `info.version` of `openapi.yaml`, the release version (full lockstep,
 [`../versioning-and-compatibility.md`](../versioning-and-compatibility.md)).
 
-## 13.0.0-SNAPSHOT
+## 13.0.0
 
 ### The launcher always names the storage directory (#465)
 

@@ -1,8 +1,8 @@
 ---
 title: Service APIs
-description: 'The write service and the read service, their three contract modules (mission-write, mission-status, service-launch) and their unreleased OpenAPI reference pages.'
+description: 'The write service and the read service, their three contract modules (mission-write, mission-status, service-launch) and their OpenAPI reference pages, released with v13.0.0.'
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2026-12-29T00:00:00Z
 type: API
 kind: Hub
 related:
@@ -61,8 +61,8 @@ those files byte for byte (CI compares digests), so the reference pages always m
 - [service-launch API reference](/reference/api/service-launch/) — the handshake, health and shutdown both services
   serve.
 
-**The references are unreleased** until the first final tag of the one `v*` release line, `v13.0.0`, exists: no tag
-means no released contract for a consumer to pin, and a release candidate (`v13.0.0-rc.N`) does not count. The flip
-rule (#194): the release pull request of `v13.0.0` sets `released: true` for every spec in `site/astro.config.mjs`
+**The references are released** since `v13.0.0`, the first final tag of the one `v*` release line. Until it
+existed, no tag meant no released contract for a consumer to pin, and a release candidate (`v13.0.0-rc.N`) did not
+count. The flip rule (#194): the release pull request of `v13.0.0` set `released: true` for every spec in `site/astro.config.mjs`
 (the three of `mission-status`, `mission-write` and `service-launch`). The same rule is recorded in
 [Service protocol and releases](/guides/service-protocol-and-releases/).

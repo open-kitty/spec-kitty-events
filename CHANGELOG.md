@@ -12,6 +12,87 @@ line's released history stays in [`service/CHANGELOG.md`](service/CHANGELOG.md).
 
 ## [Unreleased]
 
+## [13.0.0] - 2026-12-29
+
+13.0.0, the full architectural cut (#436, [ADR-0011](docs/adr/0011-events-becomes-java-only.md)): the Java services
+are the only Events implementation, the OpenAPI contracts are authoritative and versioned in lockstep with the
+release, and consumers use the Python clients generated from them. It is the first final release of the one `v*`
+line, so its contracts are the first a consumer can pin as released, and the API reference pages are marked released.
+The tag `v13.0.0` publishes, on GitHub only, the same asset set as `v13.0.0-rc.1`: the two services as natives
+(linux-x64, linux-arm64, windows-x64) and jars, the contract bundles and tools of `mission-write`, `mission-status`
+and `service-launch` at `13.0.0`, and the three client wheels.
+
+Since `13.0.0-rc.1` it adds what Core's lifecycle needs from Events: an authored event recorded as an operational fact,
+the attempt that pairs emissions with a progression outcome, and the project (activation) a ledger line can name.
+Both services now require the storage directory, so the ledgers no longer sit where a branch switch can take them.
+It ships Tomcat and Jackson without the known advisories the release's dependency audit found. The changes since
+`13.0.0-rc.1` are below; everything since 12 is in `[13.0.0-rc.1]`. **Clients and both services move together**: a
+`13.0.0-rc.1` client refuses an emission and any line carrying `activation_id`. Rows written under `13.0.0-rc.1` are
+not migrated: a 13.0.0 client refuses a progression outcome stored without `attempt_id` (see "Breaking" and
+[`COMPATIBILITY.md`](COMPATIBILITY.md)).
+
+### Breaking
+
+- An emission and a progression outcome name their attempt: `attempt_id`, required on both payloads (#459). It pairs
+  an attempt's emissions with its progression outcome, taken or refused, across a refusal and a retry. Core names the
+  attempt (a ULID per attempt, or the consolidation id); Events records it and links nothing by it. A writer adds it
+  to every progression outcome; one without it is refused (`REQUEST_MALFORMED`), and a 13.0.0 client refuses a served
+  progression outcome stored without it, such as one written under `13.0.0-rc.1`.
+- Both services require `--storage-dir`, and neither has a default storage directory any more (#465). Until now they
+  kept the ledgers in `<main working tree>/kitty-events`, where a branch switch in that checkout could take the
+  ledgers away (`MISSION_LEDGER_NOT_FOUND` on the next write). A start without `--storage-dir` exits 2 and creates
+  nothing. The recommended arrangement is a dedicated ledger worktree, which the launching client (Core) keeps open
+  and commits and pushes independently of the rest of the checkout; any other directory works the same. Ledgers
+  already in the old folder are not moved (ADR-0010, amendment of 2026-12-29).
+
+### Added
+
+- An operational fact records an authored event: `fact_type: emission` (#459), the fifth variant of
+  `OperationalFactPayload`. A writer executes a work-package lifecycle transition's `emit` action (Charter
+  ADR-0096, `on_transition`) by recording it through `POST /missions/{missionId}/operational-facts`; the stored row
+  is the event and its `event_id` the event's identity. Its closed payload names the event type
+  (`event: {namespace, type}`), its attempt (`attempt_id`), its provenance (`transition`, `action_index` in authored order, `definition`) and,
+  optionally, the `authority` the writer acts under; `at` and `actor` record when and by whom. An action runs before
+  the progression is recorded, so the fact names no transition row and stands whatever follows it, a later action
+  failing or the progression refused. Events checks the form only; the fold knows the type and moves no state. A client generated from `13.0.0-rc.1` does
+  not know the variant and refuses a served row holding one: upgrade clients and services together.
+- Ledgers record the project they belong to (#461): a write may carry an `Activation-Id` header, the id of the Charter
+  activation the writer's project works under, and the service stores it as the optional `activation_id` of every line
+  the write appends, in both of a Mission's ledgers. Both histories and the event stream serve it as sent, so ledgers
+  can be aggregated per project. Events never resolves it; a line without it says only that its writer named no
+  activation, as in a project without Charter.
+  - Move the clients and both services together: one that does not know `activation_id` refuses a line that carries it.
+
+### Changed
+
+- `main` carries a development version between tags (#452). After each `v*` tag, a small pull request moves every
+  contract module's `info.version`, and its `CHANGELOG.md` top heading, to the next `-SNAPSHOT`: `X.Y.Z-SNAPSHOT`
+  after a release candidate `X.Y.Z-rc.N`, and `X.Y.(Z+1)-SNAPSHOT` after a final `X.Y.Z`. A change that needs a minor
+  or a major raises it. `main` reopened `13.0.0-SNAPSHOT` after `v13.0.0-rc.1` this way, and moves to `13.0.1-SNAPSHOT` after this tag. Recorded in the release
+  guide's "Cut a release" (step 8) and as an amendment of 2026-12-28 to ADR-0003.
+- The docs site builds on `@open-kitty/doc-toolkit` 0.10.0 (was 0.9.1) and turns on page comments through the
+  Open Kitty Discussions hub (#456). Its `validate` passes `--root ..`, since 0.10.0 keeps command paths inside
+  the project root. Generated schema pages take no comments (`feedback: false`, written by
+  `scripts/schema_pages.py`): a comment there could not reach the schema the page is rewritten from. The
+  diagram cache key moves to 0.10.0 with the pin.
+- The contributing guide asks you to sign off with the name you are known by in the project, not necessarily your
+  real name, and accepts a GitHub no-reply address (#457). It links the organisation's guidance on the DCO, on
+  adding a missing sign-off and on how sign-offs are kept when work lands. The DCO requirement is unchanged.
+- A pull request lands with every review finding fixed on its branch, not only the blocking ones (#466; operator
+  ruling of 29 December 2026, replacing that part of #326). A finding may be left out only if it takes significant
+  effort, needs its own reviewable pull request or needs a significant operator decision. Each one left out is filed
+  as an issue the same day and named in the pull request. Review in proportion to risk is unchanged.
+
+### Security
+
+- The services run on Spring Boot 4.1.4 (was 4.1.1), so they ship Tomcat 11.0.30 and Jackson 3.1.9 instead of Tomcat
+  11.0.24 and Jackson 3.1.5, which carried known advisories (#356): five critical in Tomcat, in features the services
+  do not use, and seven high or moderate in Jackson, judged from the code (not
+  tested) reachable only by a local client holding the bearer token.
+- The three client wheels require `urllib3>=2.8.0` (was `>=2.7.0`), leaving out a urllib3 with three known
+  advisories (PYSEC-2026-4175, -4176, -4177). The hashed lock `scripts/ci/python-client/requirements.txt` already
+  pinned 2.8.1.
+
 ## [13.0.0-rc.1] - 2026-12-27
 
 First release candidate of 13.0.0, the full architectural cut (#436, [ADR-0011](docs/adr/0011-events-becomes-java-only.md);
