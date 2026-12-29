@@ -158,11 +158,12 @@ needed, then `v13.0.0` (FR-053). Tags are the Operator's act.
 **The first tag waits for two things.** The Operator's settings acts (see [Release protection](#release-protection)),
 and the Lab's licence-metadata pull request: no release is cut before that pull request has merged.
 
-**The docs site flips on the first final tag.** The services' OpenAPI reference pages on
+**The docs site flipped on the first final tag.** The services' OpenAPI reference pages on
 the docs site ([mission-status](/reference/api/mission-status/),
-[mission-write](/reference/api/mission-write/)) show `unreleased` until the first final `v*` tag of the line,
-`v13.0.0`, exists (see [the services hub](../api/services.md)); the release pull request of `v13.0.0` flips them by
-setting `released: true` for both specs in `site/astro.config.mjs` (#194). A release candidate does not flip them.
+[mission-write](/reference/api/mission-write/), [service-launch](/reference/api/service-launch/)) showed
+`unreleased` until the first final `v*` tag of the line, `v13.0.0` (see [the services hub](../api/services.md)); its
+release pull request flipped them by setting `released: true` for every spec in `site/astro.config.mjs` (#194). A
+release candidate does not flip them.
 
 ### The assets
 
