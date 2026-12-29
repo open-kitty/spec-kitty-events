@@ -3,6 +3,8 @@
 All notable changes to the `mission-write` contract are recorded here, newest first. The module
 version is the `info.version` of `openapi.yaml`.
 
+## 13.0.1-SNAPSHOT
+
 ## 13.0.0
 
 ### A write names its project by its activation: `Activation-Id` (#461)

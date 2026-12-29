@@ -3,6 +3,8 @@
 All notable changes to the `mission-status` contract are recorded here, newest first. The
 module version is the `info.version` of `openapi.yaml`.
 
+## 13.0.1-SNAPSHOT
+
 ## 13.0.0
 
 ### Histories and the stream serve a line's `activation_id` (#461)
