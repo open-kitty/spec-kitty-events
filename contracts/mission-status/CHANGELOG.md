@@ -7,10 +7,10 @@ module version is the `info.version` of `openapi.yaml`.
 
 ### Histories and the stream serve a line's `activation_id` (#461)
 
-**Breaking against `13.0.0-rc.1`** (within the `13.0.0` major). `RowEvent` gains the optional `activation_id`, and the
+**Changed since `13.0.0-rc.1`.** `RowEvent` gains the optional `activation_id`, and the
 items of the three history routes gain it with the stored rows of `mission-write` they nest: the id of the Charter
-activation the writer's project worked under, as sent, absent when the write sent none. A client generated from
-`13.0.0-rc.1` refuses a line that carries it; upgrade clients and services together. No projection reads it, the
+activation the writer's project worked under, as sent, absent when the write sent none. A client
+generated without the member refuses a line that carries it: move clients and services together. No projection reads it, the
 overviews do not serve it, and lines of one ledger that differ in it are no anomaly.
 
 ### Served progression outcomes carry their attempt (#459)

@@ -2,7 +2,7 @@
 title: 'ADR-0012: Events 13 wire semantics, record order and factual projections'
 description: 'Accepted: I-JSON requests, JCS ledger lines, nested stored rows, event_id as the record order, at as occurrence time, host values as sent, projections that state facts.'
 doc_status: active
-updated: 2026-12-28T00:00:00Z
+updated: 2026-12-29T00:00:00Z
 type: ADR
 kind: ADR
 authors:
@@ -69,7 +69,7 @@ be generated from, and several of them made the record depend on line position o
 - **`activation_id` names the project a line belongs to** (added 28 December 2026,
   [#461](https://github.com/open-kitty/spec-kitty-events/issues/461), which the Operator requires for 13.0.0 "so
   ledgers can be aggregated per project"). It is the id of the Charter activation the writer's project works under.
-  Five points were decided:
+  Six points were decided:
   - **Where: on every line, beside the row.** One optional `Activation-Id` header per write is stored as the
     `activation_id` of each line the write appends, as `Sent-At` is. A Mission has two ledger files written by
     different routes, either may exist without the other, and no row type is certain to come first, so an id on the
@@ -88,8 +88,10 @@ be generated from, and several of them made the record depend on line position o
   - **Recorded, not judged.** Lines of one ledger that differ in it, or lack it, are served as they are, with no
     anomaly, and no projection reads it. It takes no part in a retry's equivalence: the lines a retry finds stored
     keep the first attempt's, and the lines appended to complete a prefix carry the retry's own.
-  - **Not in the Mission listing** (`MissionOverview`). An aggregator reads it from a ledger's lines. No consumer was
-    found that needs it in the listing; that form is closed, so adding it after 13.0.0 waits for a major.
+  - **Not in the Mission listing** (`MissionOverview`; Operator ruling of 29 December 2026). An aggregator reads it
+    from a ledger's lines. No consumer requirement was identified, rc.1 read clients would refuse every overview,
+    and which id to serve is ambiguous when a Mission's lines name different ones. That the closed form makes a later
+    addition wait for a major does not by itself justify adding it now.
 
   Charter leaves it to the client what one activation stands for (its ADR-0020 D2), so aggregating by it gives one
   group per project only while a project keeps one activation of its own. An aggregator that must follow a project

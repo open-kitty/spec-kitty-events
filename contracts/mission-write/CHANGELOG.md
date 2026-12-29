@@ -14,9 +14,8 @@ can be aggregated per project. The service stores it as the optional `activation
 line without it says only that its writer named none. A retry's equivalence ignores it, as it ignores `sent_at`. A
 value not of the form is `REQUEST_MALFORMED`. The status-log repair takes no such header: it appends no row.
 
-**Breaking against `13.0.0-rc.1` for a reader** (within the `13.0.0` major): the stored forms are closed, so an rc.1
-client refuses a line that carries `activation_id`, and an rc.1 service finds its ledger unparseable. A request rc.1
-accepted is accepted, and every line rc.1 stored is still read.
+The stored forms are closed, so a client or service generated without the member refuses a line that carries it: move
+clients and both services together.
 
 ### A progression outcome names its attempt (#459)
 

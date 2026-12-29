@@ -198,15 +198,12 @@ the three published wheels. On the contracts themselves, the contract tools (`co
   `activation_id` on every line the write appends, in either ledger, and served as sent by both histories and the
   stream (after `13.0.0-rc.1`; #461). It is optional and opaque: Events never resolves it, and a line without it says
   only that its writer named none. *Why:* the Operator requires it for 13.0.0, so that ledgers can be aggregated per
-  project; until now only the place a service keeps its files implied one (ADR-0012 D-1 records the five decisions).
+  project; until now only the place a service keeps its files implied one (ADR-0012 D-1 records the decisions).
   - **Core** sends the `activation_id` of the project's `.kittify/charter/charter-service.json` on every write, and
     no header when there is no such file.
-  - **Against `13.0.0-rc.1`:** an rc.1 client still writes to a newer service, and every ledger rc.1 wrote is still
-    read. In the other direction nothing is tolerated: an rc.1 client refuses a served line that carries the member,
-    and an **rc.1 service treats a ledger holding one such line as unparseable** (every write to it, and every
-    history read, is refused). An **rc.1 write service ignores the header**: it answers `201` and the id is lost, and
-    the lines it appends never name their project. Upgrade the clients and both services together, and do not go
-    back to rc.1 on a storage a newer service has written with the header.
+  - **Move the clients and both services together.** The stored forms are closed, so a client or service that does not
+    know the member refuses a line that carries it. The Mission listing is unchanged. Release candidates are
+    development versions: working with `13.0.0-rc.1` clients, services or ledgers is not promised.
 - **A state name is at most 64 code points and compared by code point**, with no Unicode normalisation and no
   case folding. *Why:* Operator ruling Q-10 (#386 item 2): two services and a client must agree on when two names
   are the same and on a bound.
