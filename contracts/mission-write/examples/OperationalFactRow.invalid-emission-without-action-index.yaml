@@ -1,0 +1,20 @@
+# Refused: an emission records its provenance in full. Without action_index it does not name which of the
+# transition's on_transition actions produced the event.
+kind: operational_fact
+mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+wp_id: WP01
+at: '2026-12-28T10:05:00+00:00'
+actor: claude
+payload:
+  fact_type: emission
+  attempt_id: 01M5Z6N5Y0000000000000000A
+  event:
+    namespace: com.acme
+    type: review.requested.v1
+  transition:
+    from: for_review
+    to: in_review
+  definition:
+    lifecycle_id: work-package
+    definition_ref: kitty-specs/044-crossroads/mission-type/
+    revision: 'sha256:1f0c6e0d'

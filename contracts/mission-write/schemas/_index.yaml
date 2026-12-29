@@ -19,6 +19,7 @@ files:
   - DefinitionMarker.yaml
   - DefinitionReference.yaml
   - DurabilityAck.yaml
+  - EmissionFact.yaml
   - EventId.yaml
   - FollowUpRecordedRow.yaml
   - GuardOutcome.yaml

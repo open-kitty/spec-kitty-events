@@ -244,6 +244,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -277,6 +278,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -309,6 +311,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -342,6 +345,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",
@@ -389,6 +393,7 @@
           "kind" : "operational_fact",
           "mission_id" : "01K00000000000000000000010",
           "payload" : {
+            "attempt_id" : "a-1",
             "definition" : {
               "definition_ref" : "kitty-specs/fixture/mission-type/",
               "lifecycle_id" : "fixture-lanes",

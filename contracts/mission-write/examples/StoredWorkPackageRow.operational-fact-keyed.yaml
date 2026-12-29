@@ -9,6 +9,7 @@ row:
   actor: claude
   payload:
     fact_type: progression_outcome
+    attempt_id: 01M5Z6N5Y0000000000000000A
     occurrence: requested
     from_state: investigating
     transition:

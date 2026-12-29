@@ -1,0 +1,27 @@
+# Refused: a progression outcome names its attempt (attempt_id), so it can be paired with the attempt's emissions.
+kind: operational_fact
+mission_id: 01M5Z6N54A59R5FVKJRAGZNTVK
+wp_id: WP01
+at: '2026-12-26T10:03:00+00:00'
+actor: claude
+payload:
+  fact_type: progression_outcome
+  occurrence: requested
+  from_state: investigating
+  transition:
+    to: accepted
+    event: accept
+  result: refused
+  reason: blocking guard failed
+  guard_outcomes:
+    - guard: evidence-cited
+      result: fail
+      blocking: true
+      findings:
+        - message: no source cited
+          path: research.md
+          severity: error
+  definition:
+    lifecycle_id: research-inquiry
+    definition_ref: kitty-specs/044-crossroads/mission-type/
+    revision: 'sha256:1f0c6e0d'

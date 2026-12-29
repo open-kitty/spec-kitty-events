@@ -66,7 +66,8 @@ class WriteBodiesTest {
     for (String example : List.of("AnnotationRow.note.yaml", "AnnotationRow.attestation.yaml")) {
       assertThat(bodies.parseAnnotation(MISSION, example(example))).as(example).isInstanceOf(WriteBodies.Parsed.Success.class);
     }
-    for (String example : List.of("OperationalFactRow.landing.yaml", "OperationalFactRow.progression-outcome.yaml")) {
+    for (String example : List.of("OperationalFactRow.landing.yaml", "OperationalFactRow.progression-outcome.yaml",
+        "OperationalFactRow.emission.yaml")) {
       assertThat(bodies.parseFact(MISSION, example(example))).as(example).isInstanceOf(WriteBodies.Parsed.Success.class);
     }
     WriteRequest batch = success(bodies.parseBatch(MISSION, example("TransitionBatch.two-units.yaml")));

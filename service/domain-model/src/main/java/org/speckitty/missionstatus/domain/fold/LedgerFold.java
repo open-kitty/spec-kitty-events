@@ -84,7 +84,7 @@ public final class LedgerFold {
   private static final String TRANSITION = "transition";
   private static final String ANNOTATION = "annotation";
   private static final String PROGRESSION = "progression_outcome";
-  private static final Set<String> KNOWN_FACT_TYPES = Set.of("admission", "contribution_boundary", "landing", PROGRESSION);
+  private static final Set<String> KNOWN_FACT_TYPES = Set.of("admission", "contribution_boundary", "emission", "landing", PROGRESSION);
 
   private LedgerFold() {}
 

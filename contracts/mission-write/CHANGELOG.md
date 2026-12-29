@@ -5,7 +5,28 @@ version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
-No change since `13.0.0-rc.1` yet.
+### A progression outcome names its attempt (#459)
+
+**Breaking.** `ProgressionOutcomeFact` requires `attempt_id`, as `EmissionFact` does: the attempt of one move the fact
+belongs to, named by Core (a ULID per attempt, or the consolidation id), in the form of `LandingFact`'s
+`consolidation_id` (no whitespace or control character). It pairs an attempt's emissions with its progression
+outcome across a refusal and a retry (Operator ruling of 28 December 2026). A progression outcome without it is
+refused (`x-invalid-examples`: `OperationalFactRow.invalid-progression-without-attempt-id`). It is not the
+Mission-level `run_id`, and the `Idempotency-Key` stays retry de-duplication of one write (ADR-0010 D-4).
+
+### An operational fact records an authored event (#459)
+
+**Breaking against `13.0.0-rc.1`** (within the `13.0.0` major). `OperationalFactPayload` gains a fifth variant,
+`EmissionFact` (`fact_type: emission`): an event authored by an `emit` action of a work-package lifecycle
+transition (Charter ADR-0096, `on_transition`), which the writer executes by recording this fact on
+`recordOperationalFact`. Closed: `event` (`{namespace, type}`, the form the resolved definition serves),
+`transition` (`{from, to, event?}`, the edge whose `on_transition` declared the emit), `action_index` (its position
+in that list, from 0), `definition` (a `DefinitionReference`), `attempt_id` and an optional `authority` (`AuthorityRecord`),
+beside the row's `mission_id`, `wp_id`, `at` and `actor`. It names no transition row: an action runs before the
+progression is recorded, so the emission stands whatever follows it. The stored row is the event; its `event_id` is
+the event's identity. The service checks the form only and never resolves the event type. The request form accepts
+what it refused; the new `x-invalid-examples` pin what it still refuses: the joined event identifier, an undeclared
+member (`data`) and an emission without `action_index`.
 
 ## 13.0.0-rc.1
 

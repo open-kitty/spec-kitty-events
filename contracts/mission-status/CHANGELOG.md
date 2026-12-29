@@ -5,7 +5,19 @@ module version is the `info.version` of `openapi.yaml`.
 
 ## 13.0.0-SNAPSHOT
 
-No change since `13.0.0-rc.1` yet.
+### Served progression outcomes carry their attempt (#459)
+
+**Breaking.** A served progression outcome (history items, stream row events) requires `attempt_id`. A 13.0.0 client
+refuses a progression outcome line stored without it, such as one written under `13.0.0-rc.1`; the service still
+reads such a line (its line reader checks the generic members only) and folds it.
+
+### History and the stream serve the emission fact (#459)
+
+**Breaking against `13.0.0-rc.1`** (within the `13.0.0` major). The work-package history items and the stream's row
+events nest `StoredWorkPackageRow`, whose operational fact payload gains the `EmissionFact` variant
+(`fact_type: emission`, see `mission-write`). A client generated from `13.0.0-rc.1` refuses an item holding one;
+upgrade clients and services together. The fold knows the fact type (no `fact_type_unknown`) and counts it in
+`factCount`; it moves no state, and a later refused progression changes nothing of it.
 
 ## 13.0.0-rc.1
 

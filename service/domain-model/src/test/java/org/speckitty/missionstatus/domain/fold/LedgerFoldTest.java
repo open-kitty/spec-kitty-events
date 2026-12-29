@@ -210,6 +210,23 @@ class LedgerFoldTest {
   }
 
   @Test
+  void f11ToF13AnEmissionIsAKnownFactThatStandsWhenTheProgressionIsRefused() {
+    // An emit runs after the guards and before the progression is recorded, so the emission names no transition row.
+    Map<String, Object> emission = Map.of("fact_type", "emission", "event", Map.of("namespace", "com.acme", "type", "review.requested.v1"),
+        "transition", Map.of("from", "claimed", "to", "in_progress", "event", "start"), "action_index", 0, "definition", Rows.DEFINITION, "attempt_id", "a-1");
+    Map<String, Object> refused = Map.of("fact_type", "progression_outcome", "occurrence", "o1",
+        "transition", Map.of("to", "in_progress", "event", "start"), "result", "refused", "definition", Rows.DEFINITION, "attempt_id", "a-1");
+    FoldedLedger ledger = fold(List.of(
+        line(id(1), transition("WP01", null, "claimed")),
+        line(id(2), fact("WP01", emission)),
+        line(id(3), fact("WP01", refused))));
+    assertThat(ledger.anomalies()).isEmpty();
+    WorkPackageProjection wp = ledger.workPackage("WP01").orElseThrow();
+    assertThat(wp.factCount()).isEqualTo(2);
+    assertThat(wp.state()).isEqualTo("claimed");
+  }
+
+  @Test
   void f12AFactSharingItsEventIdWithATransitionIsAConflictReportedBothWays() {
     StoredLine move = line(id(1), transition("WP01", null, "claimed"));
     StoredLine fact = line(id(1), fact("WP01", Map.of("fact_type", "contribution_boundary", "contribution_id", "c1")));
