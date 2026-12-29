@@ -1,7 +1,8 @@
-"""The service contracts publish as unreleased OpenAPI reference pages (issue #194, WP03).
+"""The service contracts publish as OpenAPI reference pages (issue #194, WP03), released since v13.0.0.
 
-``site/astro.config.mjs`` declares both service bundles with ``released: false`` (the flip
-rule for the first final ``service-v*`` tag lives in ``docs/api/services.md``),
+``site/astro.config.mjs`` declares the three service bundles with ``released: true``: the release
+pull request of ``v13.0.0``, the line's first final tag, flipped them (the rule lives in
+``docs/api/services.md``),
 ``site/package.json`` exact-pins the toolkit's OpenAPI renderer peers, the API section index
 links the services hub, and the fail-closed staging script reads both bundles from
 ``SKE_CONTRACT_BUNDLES_DIR``. Coarse textual pins only; the end-to-end proof is the workflow
@@ -31,11 +32,11 @@ def _spec_pattern(module: str) -> "re.Pattern[str]":
         + module
         + r"\.yaml',\s*label:\s*'"
         + module
-        + r"',\s*released:\s*false\s*\}"
+        + r"',\s*released:\s*true\s*\}"
     )
 
 
-def test_astro_config_declares_both_service_specs_unreleased() -> None:
+def test_astro_config_declares_every_service_spec_released() -> None:
     text = _ASTRO_CONFIG.read_text(encoding="utf-8")
     assert "openapi:" in text
     for module in _MODULES:
