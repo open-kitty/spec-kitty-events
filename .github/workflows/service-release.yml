@@ -281,7 +281,7 @@ jobs:
   # compared). It builds nothing but the image layers (a copy of the natives on a pinned base, container/Dockerfile)
   # and holds only packages: write and what the image attestations need. A re-run after a failure completes the
   # job: the Maven step skips an artifact already published with the release's bytes (maven-published.sh), and the
-  # images are reproducible, so pushing them again gives the same digests.
+  # images push again under the same tags (whether with the same digests on this runner is not yet shown, #476).
   packages:
     needs: [gate, publish]
     if: github.event_name == 'push'

@@ -20,8 +20,9 @@ ver=${BASH_REMATCH[1]}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 revision=$(git -C "$repo" rev-parse HEAD)
-# Reproducible images: every file of the build context and the image config date from the tagged commit, so a re-run
-# builds the same digests and re-pushing a tag does not move it.
+# Every file of the build context and the image config date from the tagged commit. On a containerd image store a
+# re-run builds the same digests; with Docker's classic store (GitHub's runner) that is not yet shown, so a re-push
+# may move a tag to a new digest of the same content (#476).
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$repo" log -1 --format=%ct HEAD)}
 
 context=$(mktemp -d)
@@ -50,7 +51,6 @@ for service in mission-status-api command-cli; do
     rm "$context/$service-$arch"
   done
   if [ "$push" = --push ]; then
-    # The index carries the description and source, so the package page shows them.
     # No index annotations: with Docker's classic image store (GitHub's runner) the images carry Docker media types,
     # and a Docker manifest list takes none (the v13.0.0 run failed on it, #476). Each image's labels carry the same
     # source, description and licence.

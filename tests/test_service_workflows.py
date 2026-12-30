@@ -1025,7 +1025,7 @@ def test_assemble_publishes_the_images_to_a_throwaway_registry() -> None:
     # which every rehearsal runs, pushes the images to a registry on the runner and builds their index there; it
     # holds no token that could reach ghcr.io.
     job = _load(RELEASE)["jobs"]["assemble"]
-    assert "permissions" not in job or "packages" not in job["permissions"]
+    assert job.get("permissions", {}) in ({}, {"contents": "read"})
     registry = job["services"]["registry"]
     assert re.fullmatch(r"registry:2@sha256:[0-9a-f]{64}", registry["image"])
     port = registry["ports"][0].split(":")[0]
