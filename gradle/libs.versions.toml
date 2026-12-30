@@ -28,6 +28,9 @@ jacoco = "0.8.15"
 archunit = "1.4.2"
 # Cucumber-JVM for the @jvm BDD scenarios (spec-kitty-events#199), run by command-cli. Matches core's acceptance-jvm/.
 cucumber = "7.20.1"
+# Cucumber's JUnit and TestNG formatters ask for `query` as a range, [12.2.0,13.0.0). One strict version keeps Gradle from looking up
+# the published versions, a download no checksum pins (#296). Check it when cucumber moves.
+cucumber-query = { strictly = "12.2.0" }
 
 [libraries]
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
@@ -39,6 +42,7 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 cucumber-java = { module = "io.cucumber:cucumber-java", version.ref = "cucumber" }
+cucumber-query = { module = "io.cucumber:query", version.ref = "cucumber-query" }
 
 # The services: versions managed by the Spring Boot BOM.
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web" }

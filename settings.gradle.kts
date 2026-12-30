@@ -1,16 +1,23 @@
 // spec-kitty-events: one Gradle build for the events domain (ADR 0003, ADR-0011): the services and the contracts.
 // Conventions live under build-logic/.
+// Repositories (#296, as spec-kitty-charter's ADR-0079). Maven Central rate-limits by address (HTTP 429), and the CI runners
+// share addresses, so Google's mirror of Central comes first everywhere. The strict SHA-256 dependency verification
+// (gradle/verification-metadata.xml) checks every artifact, whichever repository served it. Gradle moves to the next repository
+// only on a 404, never on an error. Plugins: the mirror, then the plugin portal, which redirects what it does not host to Central.
+// Libraries: the mirror, then Central, for an artifact the mirror does not hold yet. build-logic/settings.gradle.kts declares
+// the same mirror; gradle.properties sets the retries.
 pluginManagement {
     includeBuild("build-logic")
     repositories {
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         gradlePluginPortal()
-        mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
     }
 }
