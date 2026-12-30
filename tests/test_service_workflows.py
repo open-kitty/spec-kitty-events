@@ -124,11 +124,12 @@ def test_only_the_publish_and_packages_jobs_can_write() -> None:
         "id-token": "write",
         "attestations": "write",
     }
-    # #472: packages writes packages only; it cannot touch the release or the repository. The image attestations
-    # (id-token, attestations) return with the image push (#476).
+    # #472: packages writes packages and image attestations only; it cannot touch the release or the repository.
     assert jobs["packages"]["permissions"] == {
         "contents": "read",
         "packages": "write",
+        "id-token": "write",
+        "attestations": "write",
     }
     for name in ("publish", "packages"):
         assert jobs[name]["if"] == "github.event_name == 'push'"
@@ -1017,3 +1018,21 @@ def test_packages_publish_the_release_this_run_assembled() -> None:
     assert any(step.get("with", {}).get("name") == "service-release" for step in steps)
     download = next(step for step in steps if step.get("name") == "Download the release")
     assert 'cmp dist/SHA256SUMS "$ASSEMBLED/SHA256SUMS"' in download["run"]
+
+
+def test_assemble_publishes_the_images_to_a_throwaway_registry() -> None:
+    # #476: the v13.0.0 run failed building the images' index, a step a build-only check never reached. assemble,
+    # which every rehearsal runs, pushes the images to a registry on the runner and builds their index there; it
+    # holds no token that could reach ghcr.io.
+    job = _load(RELEASE)["jobs"]["assemble"]
+    assert "permissions" not in job or "packages" not in job["permissions"]
+    registry = job["services"]["registry"]
+    assert re.fullmatch(r"registry:2@sha256:[0-9a-f]{64}", registry["image"])
+    port = registry["ports"][0].split(":")[0]
+    runs = [step.get("run", "") for step in job["steps"]]
+    assert any(
+        "scripts/release/publish-images.sh" in run
+        and f'"localhost:{port}/' in run
+        and "--push" in run
+        for run in runs
+    )

@@ -20,11 +20,11 @@
 # Jobs: gate -> build (service.yml, workflow_call) -> assemble (read-only) -> publish (tag push only) -> packages
 # (tag push only). publish and packages are the only jobs with a write token: publish creates the GitHub release,
 # packages then publishes the same assembled bytes to GitHub Packages (#472): the service jars and the contract
-# bundles to the Maven registry. The container images are built in assemble but not published (#476). Both run in
+# bundles to the Maven registry, and one container image per service, from its linux natives, to ghcr.io. Both run in
 # the `service-release` environment, so each waits for a required reviewer, and the environment admits only v* tags
 # (#152; the settings are listed in docs/guides/service-protocol-and-releases.md, "Release protection"). assemble
-# builds the images and the Maven artifacts locally on every run, the rehearsal included, so a rehearsal shows they
-# build.
+# builds the images and the Maven artifacts locally on every run, the rehearsal included: it pushes the images to a
+# throwaway registry on the runner and builds their index there, so a rehearsal shows they publish.
 # The environment holds only `publish` and `packages`: the paths it does not hold (another workflow with
 # `contents: write`, settings drift) are watched by the daily read-only `release-protection-audit.yml` (#221, #239).
 name: service-release
@@ -146,6 +146,13 @@ jobs:
     needs: [gate, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # A throwaway registry on the runner, so the image check pushes and builds the multi-architecture index the way
+    # packages does on ghcr.io (#476: the v13.0.0 run failed at that index, which a build-only check never reached).
+    services:
+      registry:
+        image: registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+        ports:
+          - 5000:5000
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -180,11 +187,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "25.0.5"
-      - name: Check the images build
+      - name: Check the images build and publish
         env:
           TAG: ${{ needs.gate.outputs.tag }}
           REPO: ${{ github.repository }}
-        run: scripts/release/publish-images.sh "$TAG" dist "ghcr.io/$REPO"
+        run: scripts/release/publish-images.sh "$TAG" dist "localhost:5000/$REPO" --push
       - name: Check the Maven artifacts publish
         env:
           VER: ${{ needs.gate.outputs.ver }}
@@ -271,8 +278,10 @@ jobs:
 
   # #472: publishes to GitHub Packages exactly the files the release holds, after it exists, so a package is never
   # published for a release that is not. The release's files must equal what this run assembled (SHA256SUMS
-  # compared). It builds nothing and holds only packages: write. A re-run after a failure completes the job: the
-  # Maven step skips an artifact already published with the release's bytes (maven-published.sh).
+  # compared). It builds nothing but the image layers (a copy of the natives on a pinned base, container/Dockerfile)
+  # and holds only packages: write and what the image attestations need. A re-run after a failure completes the
+  # job: the Maven step skips an artifact already published with the release's bytes (maven-published.sh), and the
+  # images are reproducible, so pushing them again gives the same digests.
   packages:
     needs: [gate, publish]
     if: github.event_name == 'push'
@@ -282,6 +291,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -325,7 +336,37 @@ jobs:
           skip=$(scripts/release/maven-published.sh dist "$VER" "$url")
           echo "already published with the release's bytes: ${skip:-none}"
           ./gradlew --no-daemon -p scripts/release/packages publish -Pdist="$PWD/dist" -Pver="$VER" -PmavenUrl="$url" -Pskip="$skip"
-      # The container images are not published (#476): the v13.0.0 run failed creating their index (annotations on
-      # Docker media types), and the Operator turned the push off until it is revisited. assemble still builds them,
-      # read-only, so a fix can be rehearsed; scripts/release/publish-images.sh --push and the attestation steps return
-      # with the fix.
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Publish the container images
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+          REPO: ${{ github.repository }}
+          IMAGES_OUT: ${{ runner.temp }}/images.txt
+        run: scripts/release/publish-images.sh "$TAG" dist "ghcr.io/$REPO" --push
+      - name: Name the images to attest
+        id: images
+        env:
+          IMAGES_OUT: ${{ runner.temp }}/images.txt
+        run: |
+          set -euo pipefail
+          while IFS=@ read -r name digest; do
+            case "$name" in */mission-status-api) echo "status_name=$name" >> "$GITHUB_OUTPUT"; echo "status_digest=$digest" >> "$GITHUB_OUTPUT" ;;
+                            */command-cli) echo "cli_name=$name" >> "$GITHUB_OUTPUT"; echo "cli_digest=$digest" >> "$GITHUB_OUTPUT" ;;
+            esac
+          done < "$IMAGES_OUT"
+      # The jars and the tarball need no attestation of their own: the release's attestations name their sha256.
+      - name: Attest the read service's image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.images.outputs.status_name }}
+          subject-digest: ${{ steps.images.outputs.status_digest }}
+          push-to-registry: true
+      - name: Attest the write service's image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.images.outputs.cli_name }}
+          subject-digest: ${{ steps.images.outputs.cli_digest }}
+          push-to-registry: true

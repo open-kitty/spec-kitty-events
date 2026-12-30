@@ -51,11 +51,10 @@ for service in mission-status-api command-cli; do
   done
   if [ "$push" = --push ]; then
     # The index carries the description and source, so the package page shows them.
-    docker buildx imagetools create --tag "$image:$ver" \
-      --annotation "index:org.opencontainers.image.source=https://github.com/open-kitty/spec-kitty-events" \
-      --annotation "index:org.opencontainers.image.description=The Events $service service, the GraalVM native of release $tag." \
-      --annotation "index:org.opencontainers.image.licenses=EUPL-1.2+" \
-      "${refs[@]}"
+    # No index annotations: with Docker's classic image store (GitHub's runner) the images carry Docker media types,
+    # and a Docker manifest list takes none (the v13.0.0 run failed on it, #476). Each image's labels carry the same
+    # source, description and licence.
+    docker buildx imagetools create --tag "$image:$ver" "${refs[@]}"
     digest=$(docker buildx imagetools inspect "$image:$ver" --format '{{json .Manifest}}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')
     echo "pushed $image:$ver@$digest"
     echo "$image@$digest" >> "${IMAGES_OUT:-/dev/null}"

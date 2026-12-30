@@ -279,13 +279,13 @@ every asset of the table above; the wheels stay there only, since GitHub Package
 `packages: write` and what the image attestations need, and no `contents: write`. It downloads the release
 `publish` created, checks it against `SHA256SUMS`, and publishes those files: nothing is rebuilt, so a Maven artifact
 has its asset's sha256 and the release's attestations cover it, and an image holds its asset's bytes on a pinned base.
-The images get attestations of their own. The read-only `assemble` job builds both locally on every run, so a
-rehearsal shows they build.
+The images get attestations of their own. The read-only `assemble` job builds both on every run and publishes them
+to a throwaway registry and a local directory, so a rehearsal shows they publish.
 
 **Why this way.** Publishing from the assembled, attested files keeps one build and one set of bytes per version. A
 separate job after the release keeps `publish` as it was. It also means no package exists for a release that was not
 created, and a failed package step can be re-run without touching the release: the Maven step skips what is already
-published with the release's bytes, and the images are reproducible, so they push again with the same digests. The cost is a second approval per
+published with the release's bytes, and the images push again under the same tags. The cost is a second approval per
 release.
 
 **Consequences.** The Maven packages follow the repository's visibility; a new container image is private until an
@@ -293,10 +293,11 @@ organisation owner makes it public. Reading from GitHub's Maven registry needs a
 public. A package tag moved outside the release run is not yet detected by the audit (#474). The steps and the table are in the release guide,
 [GitHub Packages](../guides/service-protocol-and-releases.md#github-packages).
 
-**Follow-up of the same day: the images are off (#476).** The `v13.0.0` run published the Maven packages and then
-failed creating the images' index: on the GitHub-hosted runner the per-architecture images carry Docker media types,
-and a Docker manifest list takes no annotations. The Operator turned the image push off until it is revisited, so
-`packages` publishes to the Maven registry only and holds `packages: write` alone. `assemble` still builds the images.
+**Follow-up of 2026-12-30 (#476).** The `v13.0.0` run published the Maven packages and then failed building the
+images' index: on GitHub's runner the images carry Docker media types, and a Docker manifest list takes no
+annotations. The index no longer carries any (the image labels hold the same facts), and `assemble` now pushes the
+images to a throwaway registry and builds the index there, since a build-only check had not reached that step.
+`v13.0.0` has no images; they publish from the next release.
 
 ## Consequences
 

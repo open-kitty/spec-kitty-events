@@ -236,12 +236,8 @@ monitors or gates it beyond the release run itself.
 Every release since `v13.0.0` also publishes to GitHub Packages (#472; the Operator's decision of 2026-12-29), from
 the `packages` job, after the release exists and from the release's own files. The packages are the release assets:
 nothing is rebuilt, so a Maven artifact has the sha256 of its asset in `SHA256SUMS`, and the release's attestations
-cover it.
-
-> **The container images are not published for now (#476).** The `v13.0.0` run failed creating their index (index
-> annotations on Docker media types), and the Operator turned the image push off on 2026-12-29 until it is revisited.
-> `v13.0.0` shipped the Maven packages only. `assemble` still builds the images, read-only, so a fix can be
-> rehearsed. The image rows and notes below describe the design that returns with the fix.
+cover it. `v13.0.0` published the Maven packages only: its image index failed (#476), and images publish
+from the next release.
 
 | Package | Where | Content |
 |---|---|---|
@@ -259,9 +255,11 @@ cover it.
   it from inside the container's network namespace. Bind-mounted `--root`, `--state-dir` and `--storage-dir`
   directories must be usable by user `65532` (the launcher refuses a state directory others can reach), or run the
   container with `--user <your uid>`. Each architecture is also tagged `<ver>-linux-amd64` and `<ver>-linux-arm64`.
-  Each index has a build-provenance attestation in the registry. The images are reproducible: every file and the
-  image config date from the tagged commit (`SOURCE_DATE_EPOCH`, `rewrite-timestamp`), so building them again gives
-  the same digests.
+  Each index has a build-provenance attestation in the registry, and no annotations of its own: on GitHub's runner
+  the images carry Docker media types, and a Docker manifest list takes none (#476); each image's labels name the
+  source, description and licence. Every file and the image config date from the tagged commit
+  (`SOURCE_DATE_EPOCH`, `rewrite-timestamp`). On a containerd image store two builds gave the same digests; whether
+  a push from GitHub's runner, with Docker's classic store, repeats its digests is not yet shown.
 - **The Maven artifacts** (`scripts/release/packages/`, a build of its own that resolves no dependency) carry a POM
   naming the licence and the tag. GitHub's Maven registry asks for a token with `read:packages` even to read.
 - **No wheels.** GitHub Packages has no Python registry: the client wheels are on the release only.
@@ -269,11 +267,12 @@ cover it.
   image is private until an organisation owner makes it public, which is the Operator's act, once per image.
 - **A failed `packages` job** leaves the release in place. Re-run it: the Maven step skips an artifact already
   published with the release's bytes and refuses one with other bytes (`scripts/release/maven-published.sh`; the
-  registry refuses to overwrite a version).
+  registry refuses to overwrite a version), and the images push again under the same tags.
 - **Only the release's files.** The job downloads them from the release, and the release's `SHA256SUMS` must be
   byte-identical to the one the run assembled and attested.
-- **The rehearsal** builds the images and the Maven artifacts locally in `assemble`, so a rehearsal shows they build;
-  it publishes nothing.
+- **The rehearsal** builds the images and the Maven artifacts in `assemble`: it pushes the images to a throwaway
+  registry on the runner and builds their index there, and publishes the Maven artifacts to a local directory. So a
+  rehearsal shows both publish; it publishes nothing outside the run.
 
 ### How core pins a release
 
@@ -359,8 +358,8 @@ next development version (step 8).
    for each non-checksum asset. The signer and ref flags matter: `--repo` alone accepts an
    attestation from any workflow or branch in the repository. After publishing, run the release-protection audit by
    hand; it must stay green (see [Run and read the audit](#run-and-read-the-audit)). Then verify the packages: each
-   Maven artifact's sha256 equals its release asset's line in `SHA256SUMS` (a token with `read:packages`). Once the
-   images return (#476), each image index holds `linux/amd64` and `linux/arm64` and verifies with
+   Maven artifact's sha256 equals its release asset's line in `SHA256SUMS`, and each image index holds `linux/amd64`
+   and `linux/arm64` and verifies with
    `gh attestation verify oci://ghcr.io/open-kitty/spec-kitty-events/<service>:<ver> --repo open-kitty/spec-kitty-events --signer-workflow open-kitty/spec-kitty-events/.github/workflows/service-release.yml --source-ref refs/tags/<tag>`.
 7. **Hand the pins to core**: the tag, the asset names and their sha256 sums.
 8. **Reopen the next development version** in a small pull request once the tag is pushed. It cannot be part of the
