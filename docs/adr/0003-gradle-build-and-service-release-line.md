@@ -295,9 +295,10 @@ public. A package tag moved outside the release run is not yet detected by the a
 
 **Follow-up of 2026-12-30 (#476).** The `v13.0.0` run published the Maven packages and then failed building the
 images' index: on GitHub's runner the images carry Docker media types, and a Docker manifest list takes no
-annotations. The index no longer carries any (the image labels hold the same facts), and `assemble` now pushes the
-images to a throwaway registry and builds the index there, since a build-only check had not reached that step.
-`v13.0.0` has no images; they publish from the next release.
+annotations. The images are now built as the Charter's are (its `scripts/release/publish-image.sh`): a BuildKit
+builder created for the run, pinned by digest, builds both platforms and pushes OCI images, whose index keeps its
+annotations, under one tag per release. `assemble` now pushes the images to a throwaway registry, since a build-only
+check had not reached the push. `v13.0.0` has no images; they publish from the next release.
 
 ## Consequences
 

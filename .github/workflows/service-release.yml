@@ -182,7 +182,7 @@ jobs:
           BUNDLE_OUT: ${{ runner.temp }}/bundle-out
         run: scripts/release/service-release-assets.sh "$TAG" dist "$RUNNER_TEMP/natives"
       # #472: the packages job publishes these same files; build them here first, read-only, so a rehearsal fails on
-      # what would fail there. The images go to the local image store, the Maven artifacts to a file:// repository.
+      # what would fail there. The images go to a throwaway registry, the Maven artifacts to a file:// repository.
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
@@ -281,7 +281,7 @@ jobs:
   # compared). It builds nothing but the image layers (a copy of the natives on a pinned base, container/Dockerfile)
   # and holds only packages: write and what the image attestations need. A re-run after a failure completes the
   # job: the Maven step skips an artifact already published with the release's bytes (maven-published.sh), and the
-  # images push again under the same tags (whether with the same digests on this runner is not yet shown, #476).
+  # images push again under the same tag (whether with the same digests on this runner is not yet shown, #476).
   packages:
     needs: [gate, publish]
     if: github.event_name == 'push'
