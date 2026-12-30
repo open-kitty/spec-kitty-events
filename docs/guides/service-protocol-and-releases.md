@@ -254,12 +254,12 @@ from the next release.
   --storage-dir …` starts it. A service binds `127.0.0.1` only (`LAUNCHER.md`): run it with `--network host`, or reach
   it from inside the container's network namespace. Bind-mounted `--root`, `--state-dir` and `--storage-dir`
   directories must be usable by user `65532` (the launcher refuses a state directory others can reach), or run the
-  container with `--user <your uid>`. Each architecture is also tagged `<ver>-linux-amd64` and `<ver>-linux-arm64`.
-  Each index has a build-provenance attestation in the registry, and no annotations of its own: on GitHub's runner
-  the images carry Docker media types, and a Docker manifest list takes none (#476); each image's labels name the
-  source, description and licence. Every file and the image config date from the tagged commit
-  (`SOURCE_DATE_EPOCH`, `rewrite-timestamp`). On a containerd image store two builds gave the same digests; whether
-  a push from GitHub's runner, with Docker's classic store, repeats its digests is not yet shown.
+  container with `--user <your uid>`. There is one tag per release, `<ver>`, and no `latest`. The images are built
+  as the Charter's are: a BuildKit builder created for the run (`docker-container` driver, `moby/buildkit` pinned by
+  digest) builds both platforms and pushes OCI images, so each index carries the source, description and licence
+  annotations (#476), and has a build-provenance attestation in the registry. Every file and the image config date
+  from the tagged commit (`SOURCE_DATE_EPOCH`, `rewrite-timestamp`); two builds on this machine gave the same
+  digests, a repeat on GitHub's runner is not yet shown.
 - **The Maven artifacts** (`scripts/release/packages/`, a build of its own that resolves no dependency) carry a POM
   naming the licence and the tag. GitHub's Maven registry asks for a token with `read:packages` even to read.
 - **No wheels.** GitHub Packages has no Python registry: the client wheels are on the release only.
