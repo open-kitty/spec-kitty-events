@@ -30,9 +30,12 @@ public final class CommandCliMain {
 
   static final String DEVELOPMENT_VERSION = "0.0.0-dev";
 
-  /** How the write service names itself on stderr and in its threads; its usage line is the one it has always printed. */
+  /** How the write service names itself on stderr and in its threads, and the usage line it prints. */
   public static final ServiceName NAME =
-      new ServiceName("command-cli", "write service", "usage: command-cli serve --root <absolute directory> --state-dir <absolute path> [--idle-timeout <seconds>]");
+      new ServiceName(
+          "command-cli",
+          "write service",
+          "usage: command-cli serve --root <absolute directory> --state-dir <absolute path> --storage-dir <absolute path> [--idle-timeout <seconds>]");
 
   /** The write service creates its storage directory under the lock, so a refused start creates nothing (spec-kitty-events#418). */
   static final StorageRole STORAGE =
