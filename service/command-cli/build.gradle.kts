@@ -38,6 +38,7 @@ val serviceVersion: String = providers.gradleProperty("releaseVersion").orElse("
 
 dependencies {
     testImplementation(libs.cucumber.java)
+    constraints { testImplementation(libs.cucumber.query) }
     implementation(project(":domain-model"))
     implementation(project(":event-log"))
     // The launcher contract both services run under (spec-kitty-events#434).

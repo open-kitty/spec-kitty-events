@@ -61,6 +61,7 @@ dependencies {
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.json.schema.validator)
     testImplementation(libs.cucumber.java)
+    constraints { testImplementation(libs.cucumber.query) }
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
