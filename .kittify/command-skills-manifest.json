@@ -4,127 +4,118 @@
       "agents": [
         "codex"
       ],
-      "content_hash": "74622529ceae9a4f47c1c8cfdd97b051ad74b13b78335da2d54476d0048b5639",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.accept/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "8b514cfed3fe7899e30c962fe2303247e42f845e860fc3a136ae17ccc97e838a",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-accept/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "31dc17225bc43503fa05e30e61b43bd01e736508448dfc7995116a1b1ef0f911",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.analyze/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "22f0311c689dd03538250015388d1ae6a2feddf9d5677a6deea4c8d73f9b93f4",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-analyze/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "d0e58ec71ff7f404e2a013ab187ab6618532eadcff5aded57285f3547766f2f5",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.charter/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "2c743d0caebcf1fc632afac90e7bca50acfabf6fe1e2bfda98ead9df28d2cb5e",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-consolidate/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "380b6abead8db46cb8be4868f31a4f858a9fd863a3c8e3ec5170c243c9d46c63",
-      "installed_at": "2026-10-13T16:36:37.259164+00:00",
-      "path": ".agents/skills/spec-kitty.consolidate/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "3b50bf8fdd3ec9ce325c8d4e6f726abbdd703bac2c47953e68f80133ff4db295",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-implement/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "8e8a3bfbe81c37893e607d3d16ea8c1099a635168dbfb0dcd43f56c26b8f9a3e",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.implement/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "124119168f9542bc3ae59c3290aba0dde398a6badd039f0e6ce6d0fba423a400",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-plan/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "ce341b81bf997e57c44c16693b169889aba1565f355e7d12ec9c5a12e1e734bf",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.plan/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "2c5a66ab2a4d9172e2558eaa1902ecb95d6cf2bceffea3766682a635b59912b1",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-research/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "ec5894e7477fc3553ff56750abca013070de4e55bc70cc0d2ad18099743792df",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.research/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "895d0564dfcacf180a09029ae58e06ff904a0245fb6e1260061556d8b7d19ac1",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-review/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "0ee4aea2dedbf357b665f88ea5542753ad24cbe25172e062f31824f4af04fe2b",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.review/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "d6da24787781e761d8630efe819203ab44d4e5f60ed744a18d2fb0bb86a6ab42",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-specify/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "f592e441568197b5a97d89197340cd2ee1a0b2b793f1d8e7731e540ba40909ac",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.specify/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "73d2791c7e8b48dd05581ba8a0b8d83c9e05c36e5d612ecba31561bd5ae9dd42",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-status/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "92da5ec247818c494ac9a75f3e3b789e7da9fbf0ebf38e2f94995cfb03e0351c",
-      "installed_at": "2026-10-13T16:36:37.259164+00:00",
-      "path": ".agents/skills/spec-kitty.status/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "4d4153df047b1c38c592f8d2052cab299b069a32aea1ca7ff76be7fa48b6f7f5",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-tasks-finalize/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "7124d1d8f5e3f4a1e65f021a1de7e879305f715bde7866363c8cbd737d3dbd51",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.tasks-finalize/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "d0d2501d4e7086e762a9a51a8fbc2e5273395606929ae314411771744e0afb3c",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-tasks-outline/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "378818fed5e9d25b97c326aa2c157e09e14ee4f641064cc8047f025d01e630bf",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.tasks-outline/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "4f6b2be24b7fa70540021422be7642a6a5c710a1bc7ad7d6a9e2f2aa345ea336",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-tasks-packages/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     },
     {
       "agents": [
         "codex"
       ],
-      "content_hash": "a483889ca9b5bbdfbe1f7442c7b6c1ffaf1becae20b57a01f1794ca116b67c47",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.tasks-packages/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
-    },
-    {
-      "agents": [
-        "codex"
-      ],
-      "content_hash": "367867351ba61ac18b47258a65d488f7c6d5cfd7cb5d32c07767aaf916bfe366",
-      "installed_at": "2026-10-13T16:54:54.649664+00:00",
-      "path": ".agents/skills/spec-kitty.tasks/SKILL.md",
-      "spec_kitty_version": "4.0.0rc7"
+      "content_hash": "e59e2ee018f690ebb532af899da99594db0d9499fd361ee7dabbbcc04ba9d859",
+      "installed_at": "2026-12-31T12:35:46.951868+00:00",
+      "path": ".agents/skills/spec-kitty-tasks/SKILL.md",
+      "spec_kitty_version": "4.0.0rc10"
     }
   ],
   "schema_version": 1

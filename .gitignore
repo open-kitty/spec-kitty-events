@@ -53,16 +53,6 @@ env/
 # on every machine. Do not re-ignore it.
 
 # Added by Spec Kitty CLI (auto-managed)
-.claude/
-.opencode/
-.windsurf/
-.gemini/
-.qwen/
-.kilocode/
-.augment/
-.roo/
-.amazonq/
-.github/copilot/
 .kittify/.dashboard
 .kittify/missions/__pycache__/
 .kittify/derived/
@@ -79,13 +69,9 @@ env/
 kitty-ops/ops-index.jsonl
 .kittify/migrations/
 .kittify/logs/
-.agents/skills/
 .kittify/skills-manifest.json
 .kittify/.kitty.env
 .kittify/lint-report.json
-.cursor/rules/spec-kitty.mdc
-.cursor/commands/
-.cursor/skills/
 
 # Local scratch (engineering notes, throwaway scripts) — never committed
 work/
@@ -100,3 +86,87 @@ java/build/
 # The CI diagram render cache when a local build-mode run sets DK_BEOE_CACHE_DIR the
 # way docs-site.yml does (docs/guides/docsite.md).
 .dk-diagram-cache/
+.kittify/dossiers/
+.kittify/events/
+.kittify/merge-state.json
+.kittify/workspaces/
+kitty-specs/*/.kittify/dossiers/
+
+# >>> Spec Kitty agent files (auto-managed; lines in this block are replaced) >>>
+.codex/auth.json
+.codex/history.jsonl
+.codex/sessions/
+.codex/archived_sessions/
+.codex/log/
+.codex/*.sqlite*
+.codex/models_cache.json
+.codex/version.json
+.codex/rules/default.rules
+.codex/tmp/
+.codex/shell_snapshots/
+.codex/memories/
+.codex/skills/.system/
+.claude/settings.local.json
+.gemini/.env
+.qwen/.env
+.llxprt/.env
+.vibe/
+.pi/
+.letta/
+.devin/
+.github/copilot/
+.agents/skills/adversarial-squad/
+.agents/skills/spec-kitty-*/
+.agents/skills/spec-kitty.*/
+.agents/skills/spec-kitty/
+.agents/skills/spk-*/
+.claude/agents/analyst-annie.md
+.claude/agents/architect-alphonso.md
+.claude/agents/comms-cleo.md
+.claude/agents/curator-carla.md
+.claude/agents/debugger-debbie.md
+.claude/agents/designer-dagmar.md
+.claude/agents/diagram-daisy.md
+.claude/agents/doctrine-daphne.md
+.claude/agents/generic-agent.md
+.claude/agents/implementer-ivan.md
+.claude/agents/lexical-larry.md
+.claude/agents/minutes-mahad.md
+.claude/agents/paula-patterns.md
+.claude/agents/planner-priti.md
+.claude/agents/python-pedro.md
+.claude/agents/randy-reducer.md
+.claude/agents/researcher-robbie.md
+.claude/agents/retrospective-facilitator.md
+.claude/agents/reviewer-renata.md
+.claude/agents/scribe-sally.md
+.claude/agents/synthesizer-sam.md
+.claude/commands/spec-kitty.*
+.claude/skills/adversarial-squad/
+.claude/skills/spec-kitty-*/
+.claude/skills/spec-kitty.*/
+.claude/skills/spec-kitty/
+.claude/skills/spk-*/
+.codex/agents/analyst-annie.toml
+.codex/agents/architect-alphonso.toml
+.codex/agents/comms-cleo.toml
+.codex/agents/curator-carla.toml
+.codex/agents/debugger-debbie.toml
+.codex/agents/designer-dagmar.toml
+.codex/agents/diagram-daisy.toml
+.codex/agents/doctrine-daphne.toml
+.codex/agents/generic-agent.toml
+.codex/agents/implementer-ivan.toml
+.codex/agents/lexical-larry.toml
+.codex/agents/minutes-mahad.toml
+.codex/agents/paula-patterns.toml
+.codex/agents/planner-priti.toml
+.codex/agents/python-pedro.toml
+.codex/agents/randy-reducer.toml
+.codex/agents/researcher-robbie.toml
+.codex/agents/retrospective-facilitator.toml
+.codex/agents/reviewer-renata.toml
+.codex/agents/scribe-sally.toml
+.codex/agents/synthesizer-sam.toml
+.opencode/command/spec-kitty.*
+# <<< Spec Kitty agent files <<<

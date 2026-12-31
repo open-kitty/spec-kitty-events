@@ -22,8 +22,8 @@
     "@astrojs/markdown-satteri": "0.4.4",
     "@astrojs/sitemap": "^3.7.4",
     "@astrojs/starlight": "^0.42.6",
-    "@open-kitty/design": "0.2.0",
-    "@open-kitty/doc-toolkit": "0.12.0",
+    "@open-kitty/design": "0.3.0",
+    "@open-kitty/doc-toolkit": "0.12.1",
     "astro": "^7.4.13",
     "sharp": "^0.34.5",
     "starlight-openapi": "0.27.0"

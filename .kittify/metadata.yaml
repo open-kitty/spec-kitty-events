@@ -3,9 +3,9 @@
 # DO NOT EDIT MANUALLY
 
 spec_kitty:
-  version: 4.0.0rc8
+  version: 4.0.0rc10
   initialized_at: '2026-02-07T07:46:50.090112'
-  last_upgraded_at: '2026-10-19T06:06:33.052291+00:00'
+  last_upgraded_at: '2026-12-31T12:35:47.144411+00:00'
   schema_version: 3
   schema_capabilities:
     canonical_context: true
