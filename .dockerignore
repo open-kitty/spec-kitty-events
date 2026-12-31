@@ -50,6 +50,11 @@
 # Agent state may contain credentials; generated Spec Kitty state is local.
 **/.claude
 **/.codex
+**/.vibe
+**/.pi
+**/.letta
+**/.devin
+**/.llxprt/.env
 **/.opencode
 **/.windsurf
 **/.gemini
@@ -77,6 +82,11 @@
 **/.kittify/skills-manifest.json
 **/.kittify/.kitty.env
 **/.kittify/lint-report.json
+**/.kittify/dossiers
+**/.kittify/events
+**/.kittify/merge-state.json
+**/.kittify/workspaces
+**/kitty-specs/*/.kittify/dossiers
 **/.agents/skills
 **/kitty-ops/ops-index.jsonl
 **/.worktrees
