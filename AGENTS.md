@@ -83,52 +83,31 @@ in proportion to the risk of the work; it is available guidance, not a gate.
 Without web access, read it in a clone of open-kitty/open-packs at `71814e0`,
 under `packs/foundation/procedures/`.
 
+## Guidance
+
+This file and [`.kittify/charter/charter.md`](./.kittify/charter/charter.md) come first. Where a Charter service is available, this repository's
+activation there is `spec-kitty-events`: ask for the step you are doing (for example `software-dev`,
+`implement`) and an agent profile that fits, then read the few items that bear on the task. Only an
+item in state `active` binds. Consulting Charter needs no Mission and no Op. Without a
+service, carry on with the repository's own rules.
+
+`spec-kitty` itself is not connected to Charter here, and since 4.0.0rc10 it ships no Mission Type. To run a Mission,
+first add one, as the [upgrade guide](https://open-kitty.github.io/spec-kitty/guides/how-to/installation/upgrade-to-4-0/) describes.
+
+Before a decision that reaches other repositories, such as a contract they consume, read the intended
+architecture in [open-kitty/wayfinder](https://github.com/open-kitty/wayfinder/blob/main/docs/README.md). Accepted ADRs there are
+ratified, drafts are candidates, and research is evidence.
+
 ## Engineering directive: Purpose before proxy
 
 Binding by operator instruction of 2026-12-08 (#326). Where other guidance in this repository
 conflicts with it, the directive wins. These stay in force regardless: the required checks,
 the conformance gate (the packaged gate retired with the package by the charter amendment of 2026-12-27, #436; the
 contract tools, which `service.yml` runs on the contracts under `service-gate`, and the services' conformance tests
-replace it), and the release gates and protections. The foundation pack is getting the
-directive's authoritative text. Once it lands there, this section shrinks to a pointer. Until
-then, the text is held here verbatim:
-
-> Engineering practices exist to realise benefits. Observable adherence is not a substitute for those benefits.
->
-> **Verification**
-> - Verify meaningful behaviour, contracts, architectural boundaries and operational guarantees.
-> - Prefer verification that remains valid under behaviour-preserving implementation changes.
-> - Do not introduce tests solely to increase coverage, mutation scores, test counts or other quantitative indicators.
-> - Do not assert incidental implementation names, private structure or interaction sequences unless they represent an intentional guarantee.
-> - Preserve meaningful negative cases and evidence that verification can detect relevant failures.
->
-> **Engineering practices**
-> - Use test-first development where it provides useful feedback, design discovery or defect reproduction.
-> - Do not retrospectively manufacture procedural compliance.
-> - Report the actual development sequence and evidence honestly.
-> - Treat recommendations as recommendations unless their applicable governance explicitly establishes an obligation.
->
-> **Enforcement**
-> - Distinguish the importance of an expectation from the appropriate consequence of deviation.
-> - Exercise explicitly permitted discretion.
-> - Do not introduce additional enforcement merely because an expectation exists.
-> - Establish whether an existing actor, mechanism or boundary already provides the necessary protection.
-> - Escalate consequential ambiguity rather than inventing additional obligations.
->
-> **Complexity**
-> - Before introducing a compensating mechanism, investigate whether the generating constraint can be removed, simplified or relocated.
-> - Prefer a single authoritative representation of a rule where practical.
-> - Consider the maintenance burden introduced by implementation and verification together.
-> - Do not undertake unrelated historical cleanup merely to demonstrate compliance with this directive.
->
-> **Evidence and authority**
-> - State what verification establishes and what remains unverified.
-> - Do not describe delegated review as independent without describing the review actually performed and its limitations; a different actor, session or model does not by itself establish independence.
-> - Technical permission does not establish delegated decision authority.
-> - Existing integrity protections, mandatory checks and release requirements remain in force.
->
-> The objective is improved engineering outcomes, not additional compliance artefacts.
-> No separate attestation, checklist, test suite or recurring report is required merely to demonstrate adherence to this directive.
+replace it), and the release gates and protections. The text is Open Packs' foundation directive
+[`DIRECTIVE_056`](https://github.com/open-kitty/open-packs/blob/v0.8.0/packs/foundation/directives/056-purpose-before-proxy.directive.yaml);
+read it there, or from Charter. In short: practices exist for their benefits, and visible adherence does not replace them.
+No separate attestation, checklist, test suite or recurring report is required merely to demonstrate adherence to it.
 
 ## Commands
 
