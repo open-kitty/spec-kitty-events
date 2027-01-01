@@ -117,7 +117,21 @@ def test_the_readiness_probe_stays_within_the_nfr_002_bound() -> None:
 
 def test_install_skips_scripts_and_the_comment_pins_the_reason() -> None:
     install = _step("Install")
-    assert install["run"].strip() == "npm ci --ignore-scripts"
+    assert install["run"].strip() == "pnpm install --frozen-lockfile --ignore-scripts"
+
+
+def test_pnpm_is_set_up_before_node_at_the_version_the_site_pins() -> None:
+    # setup-node's `cache: pnpm` asks pnpm for its store, so pnpm comes first; its version
+    # is the `packageManager` field of site/package.json, which the action reads.
+    names = [s.get("name") for s in _load()["jobs"]["build"]["steps"]]
+    node = "Set up Node 22.23 with the GitHub Packages registry"
+    assert names.index("Set up pnpm") < names.index(node)
+    assert _step("Set up pnpm")["with"]["package_json_file"] == "site/package.json"
+    assert _step(node)["with"]["cache-dependency-path"] == "site/pnpm-lock.yaml"
+    package = json.loads(_PACKAGE_JSON.read_text(encoding="utf-8"))
+    assert re.fullmatch(r"pnpm@\d+\.\d+\.\d+", package["packageManager"])
+    assert (_REPO_ROOT / "site" / "pnpm-lock.yaml").is_file()
+    assert not (_REPO_ROOT / "site" / "package-lock.json").exists()
 
 
 def test_the_job_name_and_id_stay_byte_identical() -> None:

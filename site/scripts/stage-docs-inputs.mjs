@@ -5,7 +5,7 @@
 //      each schema scripts/schema_pages_map.json maps (contracts/**/*.schema.json; #436 retired
 //      the Python package's schemas) -> site/schemas/<page stem>.schema.json, so the staged name,
 //      the page's route and its built directory share one stem. ONE script owns every staged
-//      input and the npm prebuild stays a single call.
+//      input and the prebuild stays a single call.
 //   3. assert parity, fail closed: the staged schema set must equal the set of
 //      `schematic_path:` values across the mapped pages' directories (FR-007's build-time
 //      backstop; scripts/schema_pages.py --check is the source-of-truth drift check).

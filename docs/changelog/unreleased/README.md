@@ -6,7 +6,7 @@ matches core and doc-kitty (doc-kitty ADR-0072).
 
 This folder holds **entries, not pages**. It is outside the docs site: the site build and
 the local gates exclude it natively (toolkit 0.6.0's `exclude`, in `site/astro.config.mjs`
-and in `--exclude` on `npm run validate`; #181), a change here alone does not trigger the
+and in `--exclude` on `pnpm run validate`; #181), a change here alone does not trigger the
 docs build, and no index lists it.
 
 ## Which folder

@@ -10,7 +10,7 @@ collided. The committed README now holds only an empty marker pair::
     <!-- END GENERATED: index -->
 
 and this script fills it from the pages themselves at docs-site build time
-(``site/package.json`` ``prevalidate``, so before ``npm run validate`` checks
+(``site/package.json`` ``prevalidate``, so before ``pnpm run validate`` checks
 the links). Nothing is written back to ``main``.
 
 - changelog: one ``- [YYYY-MM-DD — <title>](./<file>)`` line per page, the date from

@@ -46,4 +46,4 @@ their licence says so:
   README.md beside them.
 - The dependencies of the Gradle builds, the Python tooling and site/ are not
   vendored; each is under its own licence, as recorded in
-  gradle/verification-metadata.xml, uv.lock and site/package-lock.json.
+  gradle/verification-metadata.xml, uv.lock and site/pnpm-lock.yaml.

@@ -1,0 +1,6 @@
+# pnpm settings for the docs site. pnpm 11 fails an install when a dependency has an
+# install script that is neither allowed nor refused here. sharp is the only one, and its
+# script is refused: CI installs with --ignore-scripts, and sharp takes its binary from
+# its prebuilt optional package, so the build does not need the script.
+allowBuilds:
+  sharp: false
