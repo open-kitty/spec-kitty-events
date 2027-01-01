@@ -4,7 +4,7 @@
 lists that every pull request adding a page appended to, and whose ``updated:``
 line it bumped, so parallel pull requests collided on them. The lists are now
 generated between markers by ``scripts/docs_index.py`` at docs-site build time
-(``npm run validate``'s ``prevalidate``); the committed README keeps only the
+(``pnpm run validate``'s ``prevalidate``); the committed README keeps only the
 empty markers, and ``--check`` (``make lint``) holds it there.
 """
 

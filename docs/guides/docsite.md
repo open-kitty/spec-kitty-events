@@ -2,7 +2,7 @@
 title: Building the docsite
 description: How the docs/ tree becomes a doc-kitty site — building it locally with OpenAPI and schema staging and build-time diagrams, writing links, and what CI runs.
 doc_status: active
-updated: 2026-12-27T00:00:00Z
+updated: 2027-01-01T00:00:00Z
 type: Guide
 kind: How-To
 related:
@@ -18,8 +18,11 @@ directly. The docs tree lives at the **repository root**, not under `site/`.
 
 ## Build locally
 
-You need Node 22.23.4 or later and a GitHub token with the `read:packages` scope, because the
-toolkit is published to GitHub Packages.
+You need Node 22.23.4 or later, [pnpm](https://pnpm.io/installation) and a GitHub token with the
+`read:packages` scope, because the toolkit is published to GitHub Packages. The pnpm version is the
+`packageManager` field of `site/package.json`; a pnpm you already have switches to it in `site/`.
+pnpm links the libraries from one store on the machine, so a second checkout or worktree costs
+almost no disk space.
 
 1. Put the token in your **user-level** `~/.npmrc`, never in the project file:
 
@@ -42,18 +45,18 @@ toolkit is published to GitHub Packages.
    export SKE_CONTRACT_BUNDLES_DIR="$(mktemp -d)/bundle-out/bundle"
    uv run --frozen --no-sync python contracts/tools/bundle.py --root contracts --out "$(dirname "$SKE_CONTRACT_BUNDLES_DIR")" --bundle-only
    cd site
-   npm ci                      # installs exactly what package-lock.json records
-   npx playwright install chromium   # once per machine; CI gets Chromium from the container image
-   npm run validate            # generates the section indexes, then checks frontmatter and source links in ../docs
+   pnpm install --frozen-lockfile     # installs exactly what pnpm-lock.yaml records
+   pnpm exec playwright install chromium   # once per machine; CI gets Chromium from the container image
+   pnpm run validate           # generates the section indexes, then checks frontmatter and source links in ../docs
    DK_DIAGRAM_BUILD_RENDER=build \
    DK_PLANTUML_SERVER_URL=http://localhost:8080/svg/ \
    DK_PUBLISH_DRAFTS=on \
-     npm run build             # writes site/dist, with diagrams rendered to static SVG
-   npm run check:built-links   # every link in the built site resolves under the base
-   npm run preview
+     pnpm run build            # writes site/dist, with diagrams rendered to static SVG
+   pnpm run check:built-links  # every link in the built site resolves under the base
+   pnpm run preview
    ```
 
-`npm run validate` natively excludes the two fragment folders (`../docs/changelog/unreleased`
+`pnpm run validate` natively excludes the two fragment folders (`../docs/changelog/unreleased`
 and `../docs/changelog/unreleased-service`, via `--exclude`; they hold fragments, not pages —
 ADR 0005, ADR 0004 amendment of 2026-11-29).
 
@@ -62,9 +65,9 @@ Without the PlantUML server the build still succeeds in client mode
 uses it (the workflow guards against it), and schematic pages omit their diagrams
 without the server, so the local site no longer matches the published one.
 
-`npm run validate`, `npm run build` and `npm run dev` first fill the generated lists in
+`pnpm run validate`, `pnpm run build` and `pnpm run dev` first fill the generated lists in
 `docs/changelog/README.md` and `docs/adr/README.md` from the pages themselves
-(`scripts/docs_index.py --write`, as npm's `pre` scripts). Those lists are never committed:
+(`scripts/docs_index.py --write`, as the `pre` scripts of `site/package.json`). Those lists are never committed:
 run `python3 scripts/docs_index.py --clean` from the repository root before you commit or
 run the tests, or `make lint` (`--check`) and
 `tests/test_docs_index.py::test_the_repository_indexes_are_committed_empty_and_generate`
@@ -113,7 +116,7 @@ the theme finds the toolkit from there to set the favicon.
 Link between pages with **root-absolute routes**, such as `/events/work-and-status/` or
 `/api/envelope/`. The toolkit prefixes them with the site's base path
 (`/spec-kitty-events`). Links to files outside `docs/` (code, the repository root,
-`contracts/`) use full GitHub URLs. The `npm run validate` step checks relative source links;
+`contracts/`) use full GitHub URLs. The `pnpm run validate` step checks relative source links;
 the built-link check catches a broken route after the build.
 
 ## Sections and the navbar
@@ -132,10 +135,10 @@ is its index and carries frontmatter; the required fields are `title`, `descript
 `scripts/docs_index.py` or the workflow itself, and publishes it to GitHub Pages from `main` (the push trigger lists
 the same paths). The `build` job runs in the digest-pinned Playwright container with a
 digest-pinned, SANDBOX-profiled PlantUML service, waits for that service (bounded at
-120 s, failing with the service's name), then runs `npm run validate`, then
-`npm run build` with `DK_DIAGRAM_BUILD_RENDER=build` — guarded in-step so a drift back
-to client mode fails the job — then `npm run check:built-links`, so a frontmatter or
-link mistake fails the PR before it can publish. `npm run validate` generates the
+120 s, failing with the service's name), then runs `pnpm run validate`, then
+`pnpm run build` with `DK_DIAGRAM_BUILD_RENDER=build` — guarded in-step so a drift back
+to client mode fails the job — then `pnpm run check:built-links`, so a frontmatter or
+link mistake fails the PR before it can publish. `pnpm run validate` generates the
 section indexes first, so the built site lists every page and their links are checked
 too.
 

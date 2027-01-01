@@ -122,7 +122,7 @@ No separate attestation, checklist, test suite or recurring report is required m
 | Java build and tests, every Gradle module (services, contracts, `@jvm` scenarios), with the contract bundle — part of `make test-full` | `make test-gradle` |
 | The same by hand: export `CONTRACT_BUNDLE` and `CONTRACT_BUNDLE_SHA256` first ([runbook §5](./docs/guides/service-cutover-runbook.md#5-verification)) | `./gradlew verifyAll` |
 | The `@jvm` BDD scenarios alone (what `acceptance` runs) | `./gradlew scenarios` |
-| Docs frontmatter and source links (the doc-toolkit `site/package.json` pins, natively excluding the changelog fragments) | `cd site && npm run validate` |
+| Docs frontmatter and source links (the doc-toolkit `site/package.json` pins, natively excluding the changelog fragments) | `cd site && pnpm run validate` |
 
 The packaged conformance gate (`pytest --pyargs` over the package's conformance module) retired with the Python
 package in 13.0.0 (#436); there is no Python package to test or type-check. Its replacement is the contract tools
@@ -133,7 +133,7 @@ package in 13.0.0 (#436); there is no Python package to test or type-check. Its 
 `docs/` follows the DocKitty convention; start at [`docs/README.md`](./docs/README.md).
 Each section's `README.md` is its index and carries frontmatter (`title`, `description`
 ≤ 180 chars, `doc_status`, `updated`, plus `type`/`kind`). Validate locally from `site/`
-with `npm run validate`, which runs the published doc-toolkit's (the version `site/package.json` pins)
+with `pnpm run validate`, which runs the published doc-toolkit's (the version `site/package.json` pins)
 `validate-frontmatter` and `check-links` against `../docs` with
 `--exclude ../docs/changelog/unreleased --exclude ../docs/changelog/unreleased-service`; the site
 build excludes the same folders through `exclude:` in `site/astro.config.mjs`. Both hold changelog
